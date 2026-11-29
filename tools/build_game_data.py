@@ -1,0 +1,1292 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+Генератор игровых данных SkyNew из локальных CSV-таблиц (TH1-TH10).
+
+Читает data-tables/csv/*.csv и пишет:
+  js/data/buildings.js   -> Sky.Data.buildings
+  js/data/units.js       -> Sky.Data.units
+  js/data/townhall.js    -> Sky.Data.townHall
+  js/data/spells.js      -> Sky.Data.spells
+  js/data/index.js       -> Sky.Data.meta
+  BALANCE.md             -> человекочитаемая сводка
+
+Скрипт идемпотентен: каждый запуск полностью перезаписывает выходные файлы,
+содержимое детерминировано (без таймстемпов).
+
+Правила "причёсывания" баланса (заказчик):
+  * HP  -> кратно 5 (для значений >= 100; мелкие юниты не теряют гранулярность)
+  * цена -> "красивое" число (250, 500, 1000, 2500, 5000, 10000, 25000, ...)
+  * DPS -> x1.1, округление до целого
+  * время -> max(5, round(base_seconds * 0.12)) секунд
+  * всё, что открывается на TH > 10, отбрасывается.
+"""
+
+from __future__ import annotations
+
+import csv
+import json
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+CSV_DIR = ROOT / "data-tables" / "csv"
+OUT_DIR = ROOT / "js" / "data"
+
+MAX_TH = 10
+TIME_SCALE = 0.12
+DPS_SCALE = 1.1
+HERO_ALTAR_UNLOCK = 7  # алтарь открывается вместе с Королём
+
+CURRENCY = {"золото": "gold", "эликсир": "elixir", "т. эликсир": "dark"}
+
+# ---------------------------------------------------------------------------
+# helpers
+# ---------------------------------------------------------------------------
+
+def read_rows(name: str) -> list[dict]:
+    path = CSV_DIR / name
+    with path.open("r", encoding="utf-8-sig", newline="") as fh:
+        return list(csv.DictReader(fh, delimiter=";"))
+
+
+def to_int(value, default=None):
+    if value is None:
+        return default
+    text = str(value).strip().replace("\u00a0", "").replace(" ", "").replace(",", "")
+    if text in ("", "-", "—", "–", "N/A"):
+        return default
+    try:
+        return int(round(float(text)))
+    except ValueError:
+        return default
+
+
+def to_float(value, default=None):
+    if value is None:
+        return default
+    text = str(value).strip().replace("\u00a0", "").replace(" ", "").replace(",", ".")
+    if text in ("", "-", "—", "–"):
+        return default
+    try:
+        return float(text)
+    except ValueError:
+        return default
+
+
+_LADDER = (1.0, 1.25, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5,
+           5.0, 5.5, 6.0, 6.5, 7.0, 7.5, 8.0, 9.0, 10.0)
+
+
+def nice(value) -> int:
+    """Округление цены до «красивого» числа: 250, 500, 1000, 2500, 5000, 10000..."""
+    value = int(round(value or 0))
+    if value <= 0:
+        return 0
+    if value < 10:
+        return value
+    exp = 10 ** (len(str(value)) - 1)
+    mantissa = value / exp
+    best = min(_LADDER, key=lambda c: (abs(c - mantissa), c))
+    return int(round(best * exp))
+
+
+def round_hp(value) -> int:
+    """HP кратно 5; значения < 100 сохраняем как есть (мелкие юниты)."""
+    value = int(round(value or 0))
+    if value <= 0:
+        return 0
+    if value < 100:
+        return value
+    return int(round(value / 5.0)) * 5
+
+
+def scaled_dps(value) -> int:
+    return int(round((value or 0) * DPS_SCALE))
+
+
+def snap(value, step: int) -> int:
+    """Округление до заданного шага (для цен героев в тёмном эликсире)."""
+    value = int(round(value or 0))
+    if value <= 0:
+        return 0
+    return int(round(value / step)) * step
+
+
+def compress_time(seconds) -> int:
+    seconds = int(round(seconds or 0))
+    if seconds <= 0:
+        return 0
+    # 0.12 от базового времени, но не дольше 9 часов: даже 5-дневные апгрейды
+    # в браузерной игре не должны занимать больше игрового вечера.
+    return min(9 * 3600, max(5, int(round(seconds * TIME_SCALE))))
+
+
+def parse_attack_speed(text) -> float:
+    text = (text or "").strip()
+    if not text:
+        return 1.0
+    value = to_float(text.replace("s", "").replace("с", ""))
+    return value if value and value > 0 else 1.0
+
+
+def parse_range(text) -> float:
+    text = (text or "").strip()
+    if not text or text in ("—", "-"):
+        return 0.4
+    value = to_float(text.split()[0])
+    return value if value is not None else 0.4
+
+
+def parse_targets(text) -> str:
+    text = (text or "").strip().lower()
+    if "воздух" in text and "земл" in text:
+        return "both"
+    if "воздух" in text:
+        return "air"
+    if "земл" in text:
+        return "ground"
+    return "ground"
+
+
+def parse_extra(text, key):
+    """Достаёт число из строки вида 'Push Strength: 1.6 tiles; Hitpoints: 750'."""
+    if not text:
+        return None
+    for chunk in str(text).split(";"):
+        if ":" not in chunk:
+            continue
+        name, raw = chunk.split(":", 1)
+        if key.lower() in name.strip().lower():
+            raw = raw.strip().replace(",", "").split()[0]
+            return to_float(raw)
+    return None
+
+
+# ---------------------------------------------------------------------------
+# source tables
+# ---------------------------------------------------------------------------
+
+TH_ROWS = {int(r["TH"]): r for r in read_rows("01_ratusha_TH.csv")}
+LIMIT_ROWS = read_rows("02_kolichestvo_zdaniy.csv")
+MAXLVL_ROWS = read_rows("03_maks_urovni.csv")
+WALL_ROWS = read_rows("04_steny.csv")
+DEFENSE_ROWS = read_rows("05_oborona.csv")
+RESOURCE_ROWS = read_rows("06_resursy.csv")
+ARMY_ROWS = read_rows("07_armiya.csv")
+TROOP_ROWS = read_rows("09_voyska.csv")
+HERO_ROWS = read_rows("10_geroi.csv")
+SPELL_ROWS = read_rows("12_zaklinaniya.csv")
+
+
+def group_by(rows, key):
+    out = {}
+    for row in rows:
+        out.setdefault(row[key].strip(), []).append(row)
+    return out
+
+
+DEFENSE_BY_NAME = group_by(DEFENSE_ROWS, "Здание")
+RESOURCE_BY_NAME = group_by(RESOURCE_ROWS, "Здание")
+ARMY_BY_NAME = group_by(ARMY_ROWS, "Здание")
+TROOP_BY_NAME = group_by(TROOP_ROWS, "Юнит")
+HERO_BY_NAME = group_by(HERO_ROWS, "Юнит")
+
+# ---------------------------------------------------------------------------
+# описания зданий (id -> метаданные)
+# ---------------------------------------------------------------------------
+
+BUILDING_ORDER = [
+    "townhall", "wall", "cannon", "archer_tower", "mortar", "air_defense",
+    "wizard_tower", "air_sweeper", "hidden_tesla", "bomb_tower", "xbow",
+    "inferno_tower", "gold_mine", "elixir_collector", "dark_drill",
+    "gold_storage", "elixir_storage", "dark_storage", "army_camp", "barracks",
+    "dark_barracks", "spell_factory", "dark_spell_factory", "laboratory",
+    "clan_castle", "builder_hut", "hero_altar",
+]
+
+# id -> (категория, размер, имя для CSV (05/06/07), слаг группы)
+BUILDING_SPECS = [
+    dict(id="cannon", name="Пушка", table="def", src="Пушка", category="defense",
+         size=(3, 3), color="#8b93a1", targets="ground", range=9, minRange=0,
+         attackSpeed=0.8, damageType="single", splashRadius=0, projectile="cannonball",
+         desc="Базовая наземная турель. Бьёт одну цель на короткой дистанции, дёшева и доступна с первого уровня ратуши."),
+    dict(id="archer_tower", name="Башня лучников", table="def", src="Башня лучников", category="defense",
+         size=(3, 3), color="#b08968", targets="both", range=10, minRange=0,
+         attackSpeed=1.0, damageType="single", splashRadius=0, projectile="arrow",
+         desc="Высокая башня с лучницами: достаёт и землю, и воздух, стреляет дальше пушки, но урон ниже."),
+    dict(id="mortar", name="Мортира", table="def", src="Мортира", category="defense",
+         size=(3, 3), color="#6b7280", targets="ground", range=11, minRange=4,
+         attackSpeed=5.0, damageType="splash", splashRadius=1.5, projectile="shell",
+         desc="Навесной миномёт с уроном по площади. Вплотную к себе не попадает — у неё есть слепая зона."),
+    dict(id="air_defense", name="ПВО", table="def", src="ПВО", category="defense",
+         size=(3, 3), color="#7c9cb5", targets="air", range=10, minRange=0,
+         attackSpeed=1.0, damageType="single", splashRadius=0, projectile="rocket",
+         desc="Ракетная установка, работающая только по воздуху. Больно бьёт по драконам и шарам, но по земле бесполезна."),
+    dict(id="wizard_tower", name="Башня магов", table="def", src="Башня магов", category="defense",
+         size=(3, 3), color="#7b6bb0", targets="both", range=7, minRange=0,
+         attackSpeed=1.3, damageType="splash", splashRadius=1.2, projectile="magic",
+         desc="Магическая башня с площадным уроном по земле и воздуху. Медленная, зато накрывает целые группы."),
+    dict(id="air_sweeper", name="Воздуходув", table="def", src="Воздуходув", category="defense",
+         size=(3, 3), color="#7fb2c9", targets="air", range=6, minRange=0,
+         attackSpeed=0, damageType="push", splashRadius=0, projectile="wind",
+         desc="Урона не наносит: потоком воздуха отталкивает воздушные войска и срывает вражеский тайминг."),
+    dict(id="hidden_tesla", name="Скрытая тесла", table="def", src="Скрытая тесла", category="defense",
+         size=(2, 2), color="#5b6ee1", targets="both", range=7, minRange=0,
+         attackSpeed=0.6, damageType="single", splashRadius=0, projectile="spark",
+         desc="Не видна до подхода врага. Бьёт электричеством и по земле, и по воздуху, но радиус небольшой."),
+    dict(id="bomb_tower", name="Бомбовая башня", table="def", src="Бомбовая башня", category="defense",
+         size=(3, 3), color="#8a6d3b", targets="ground", range=7, minRange=0,
+         attackSpeed=1.1, damageType="splash", splashRadius=1.5, projectile="bomb",
+         desc="Кидает бомбы по наземным войскам, а после разрушения взрывается сама, задевая всё вокруг."),
+    dict(id="xbow", name="X-Bow", table="def", src="X-Bow", category="defense",
+         size=(3, 3), color="#6d5a3f", targets="both", range=10, minRange=0,
+         attackSpeed=0.25, damageType="single", splashRadius=0, projectile="bolt",
+         desc="Автоматическая установка с большой дальностью и ровным уроном. Дорогая, но отлично держит танков."),
+    dict(id="inferno_tower", name="Башня инферно", table="def", src="Башня инферно", category="defense",
+         size=(2, 2), color="#d9622b", targets="both", range=9, minRange=0,
+         attackSpeed=0.4, damageType="beam", splashRadius=0, projectile="beam",
+         desc="Прожигает цель лучом: урон растёт, пока цель жива. Главное оружие против танков и героев."),
+    dict(id="gold_mine", name="Золотая шахта", table="res", src="Золотая шахта", category="resource",
+         size=(3, 3), color="#d4af37", resource="gold", targets="ground", range=0,
+         attackSpeed=0, damageType="none", splashRadius=0, projectile="none",
+         desc="Добывает золото сама и копит его, пока вы не соберёте. Лёгкая добыча для гоблинов."),
+    dict(id="elixir_collector", name="Коллектор эликсира", table="res", src="Коллектор эликсира", category="resource",
+         size=(3, 3), color="#b45fd8", resource="elixir", targets="ground", range=0,
+         attackSpeed=0, damageType="none", splashRadius=0, projectile="none",
+         desc="Автоматически качает эликсир и хранит его до сбора."),
+    dict(id="dark_drill", name="Тёмная буровая", table="res", src="Тёмная буровая", category="resource",
+         size=(3, 3), color="#6b3fa0", resource="dark", targets="ground", range=0,
+         attackSpeed=0, damageType="none", splashRadius=0, projectile="none",
+         desc="Медленно добывает тёмный эликсир — редкий ресурс для тёмных войск и героев."),
+    dict(id="gold_storage", name="Золотой склад", table="res", src="Золотой склад", category="storage",
+         size=(3, 3), color="#c9a227", resource="gold", targets="ground", range=0,
+         attackSpeed=0, damageType="none", splashRadius=0, projectile="none",
+         desc="Хранит золото и защищает часть запаса от разграбления. Ставьте под прикрытие обороны."),
+    dict(id="elixir_storage", name="Склад эликсира", table="res", src="Склад эликсира", category="storage",
+         size=(3, 3), color="#9b59b6", resource="elixir", targets="ground", range=0,
+         attackSpeed=0, damageType="none", splashRadius=0, projectile="none",
+         desc="Хранит эликсир. Обычно стоит в центре базы, подальше от края."),
+    dict(id="dark_storage", name="Тёмный склад", table="res", src="Тёмный склад", category="storage",
+         size=(3, 3), color="#4b2e83", resource="dark", targets="ground", range=0,
+         attackSpeed=0, damageType="none", splashRadius=0, projectile="none",
+         desc="Единственное хранилище тёмного эликсира — цель номер один для любой атаки."),
+    dict(id="army_camp", name="Лагерь армии", table="army", src="Лагерь армии", category="army",
+         size=(4, 4), color="#7a8f3a", targets="ground", range=0,
+         attackSpeed=0, damageType="none", splashRadius=0, projectile="none",
+         desc="Определяет, сколько войск вообще помещается в армию: каждый лагерь даёт места под юнитов."),
+    dict(id="barracks", name="Казарма", table="army", src="Казарма", category="army",
+         size=(3, 3), color="#a8563a", targets="ground", range=0,
+         attackSpeed=0, damageType="none", splashRadius=0, projectile="none",
+         desc="Обучает обычные войска за эликсир. Уровень казармы открывает новых бойцов и ускоряет обучение."),
+    dict(id="dark_barracks", name="Тёмная казарма", table="army", src="Тёмная казарма", category="army",
+         size=(3, 3), color="#5a3a7a", targets="ground", range=0,
+         attackSpeed=0, damageType="none", splashRadius=0, projectile="none",
+         desc="Обучает тёмные войска за тёмный эликсир — от бесов до лавовых гончих."),
+    dict(id="spell_factory", name="Фабрика заклинаний", table="army", src="Фабрика заклинаний", category="army",
+         size=(3, 3), color="#4f7fd0", targets="ground", range=0,
+         attackSpeed=0, damageType="none", splashRadius=0, projectile="none",
+         desc="Готовит заклинания за эликсир и хранит их. Уровень открывает новые заклинания и добавляет слоты."),
+    dict(id="dark_spell_factory", name="Тёмная фабрика заклинаний", table="army", src="Тёмная фабрика заклинаний", category="army",
+         size=(3, 3), color="#6a4fa0", targets="ground", range=0,
+         attackSpeed=0, damageType="none", splashRadius=0, projectile="none",
+         desc="Готовит тёмные заклинания за тёмный эликсир, например яд."),
+    dict(id="laboratory", name="Лаборатория", table="army", src="Лаборатория", category="army",
+         size=(3, 3), color="#3f8f7a", targets="ground", range=0,
+         attackSpeed=0, damageType="none", splashRadius=0, projectile="none",
+         desc="Улучшает войска и заклинания: здесь растут их DPS, HP и сила эффектов."),
+    dict(id="clan_castle", name="Замок клана", table="army", src="Замок клана", category="army",
+         size=(4, 4), color="#9aa3ad", targets="ground", range=0,
+         attackSpeed=0, damageType="none", splashRadius=0, projectile="none",
+         desc="Хранит подкрепления соклановцев и защищает базу в бою. Уровень повышает вместимость."),
+    dict(id="builder_hut", name="Хижина строителя", table="none", src="", category="other",
+         size=(2, 2), color="#c0873f", targets="ground", range=0,
+         attackSpeed=0, damageType="none", splashRadius=0, projectile="none",
+         desc="Даёт одного строителя: чем больше хижин, тем больше улучшений идёт параллельно."),
+    dict(id="hero_altar", name="Алтарь героя", table="army", src="Зал героев", category="army",
+         size=(3, 3), color="#c9b037", targets="ground", range=0,
+         attackSpeed=0, damageType="none", splashRadius=0, projectile="none",
+         desc="Алтарь героя: здесь герои отдыхают после боя, восстанавливаются и получают новые уровни."),
+]
+
+# ---------------------------------------------------------------------------
+# имена зданий из 02/03 -> id
+# ---------------------------------------------------------------------------
+
+NAME_TO_ID = {
+    "Пушка": "cannon",
+    "Башня лучников": "archer_tower",
+    "Мортира": "mortar",
+    "ПВО": "air_defense",
+    "Башня магов": "wizard_tower",
+    "Воздуходув": "air_sweeper",
+    "Скрытая тесла": "hidden_tesla",
+    "Бомбовая башня": "bomb_tower",
+    "X-Bow": "xbow",
+    "Башня инферно": "inferno_tower",
+    "Золотая шахта": "gold_mine",
+    "Коллектор эликсира": "elixir_collector",
+    "Золотой склад": "gold_storage",
+    "Склад эликсира": "elixir_storage",
+    "Тёмная буровая": "dark_drill",
+    "Тёмный склад": "dark_storage",
+    "Лагерь армии": "army_camp",
+    "Казарма": "barracks",
+    "Тёмная казарма": "dark_barracks",
+    "Фабрика заклинаний": "spell_factory",
+    "Тёмная фабрика заклинаний": "dark_spell_factory",
+    "Лаборатория": "laboratory",
+    "Замок клана": "clan_castle",
+    "Зал героев": "hero_altar",
+    "Стена": "wall",
+}
+
+# Лимиты хижин строителей не заданы в CSV (в оригинале они покупаются за кристаллы).
+# Для игры: 2 -> 3 -> 4 -> 5 построек по мере роста базы.
+BUILDER_HUT_LIMITS = {1: 2, 2: 2, 3: 3, 4: 3, 5: 3, 6: 3, 7: 4, 8: 4, 9: 5, 10: 5}
+
+
+def limits_by_th() -> dict[str, dict[int, int]]:
+    """02_kolichestvo_zdaniy.csv -> {id: {th: count}} для TH1-10."""
+    out: dict[str, dict[int, int]] = {bid: {} for bid in BUILDING_ORDER}
+    for row in LIMIT_ROWS:
+        name = (row.get("Здание") or "").strip()
+        bid = NAME_TO_ID.get(name)
+        if not bid:
+            continue
+        for th in range(1, MAX_TH + 1):
+            raw = (row.get(f"TH{th}") or "").strip().rstrip("*").strip()
+            out[bid][th] = to_int(raw, 0) if raw not in ("", "-", "—") else 0
+    out["builder_hut"] = dict(BUILDER_HUT_LIMITS)
+    out["townhall"] = {th: 1 for th in range(1, MAX_TH + 1)}
+    # стена: столбец «Стена» задаёт количество сегментов
+    for th in range(1, MAX_TH + 1):
+        out["wall"][th] = to_int(TH_ROWS[th]["Стен, шт"], 0) or 0
+    return out
+
+
+def max_levels_by_th() -> dict[str, dict[int, int]]:
+    out: dict[str, dict[int, int]] = {}
+    for row in MAXLVL_ROWS:
+        name = (row.get("Здание") or "").strip()
+        bid = NAME_TO_ID.get(name)
+        if not bid:
+            continue
+        values = {}
+        for th in range(1, MAX_TH + 1):
+            raw = (row.get(f"TH{th}") or "").strip().replace("+", " ").split()
+            values[th] = to_int(raw[0], 0) if raw else 0
+        out[bid] = values
+    return out
+
+
+LIMITS = limits_by_th()
+MAX_LEVELS = max_levels_by_th()
+
+# ---------------------------------------------------------------------------
+# здания: оборона
+# ---------------------------------------------------------------------------
+
+def build_defense(spec) -> dict:
+    levels = []
+    for row in DEFENSE_BY_NAME[spec["src"]]:
+        th = to_int(row["Требуется TH"])
+        if th is None or th > MAX_TH:
+            continue
+        dps = to_float(row["DPS"])
+        entry = {
+            "lvl": to_int(row["Уровень"]),
+            "th": th,
+            "hp": round_hp(to_float(row["HP"])),
+            "dps": scaled_dps(dps) if dps is not None and dps > 0 else 0,
+        }
+        if spec["damageType"] == "push":
+            push = parse_extra(row["Доп. параметры"], "Push Strength")
+            if push:
+                entry["pushStrength"] = round(push, 1)
+        entry["cost"] = nice(to_float(row["Стоимость"]))
+        entry["currency"] = CURRENCY.get((row["Валюта"] or "").strip(), "gold")
+        entry["time"] = compress_time(to_float(row["Время (сек)"]))
+        levels.append(entry)
+    return levels
+
+
+# ---------------------------------------------------------------------------
+# здания: ресурсы и склады
+# ---------------------------------------------------------------------------
+
+def build_resource(spec) -> dict:
+    levels = []
+    is_storage = spec["category"] == "storage"
+    for row in RESOURCE_BY_NAME[spec["src"]]:
+        th = to_int(row["Требуется TH"])
+        if th is None or th > MAX_TH:
+            continue
+        entry = {"lvl": to_int(row["Уровень"]), "th": th, "hp": round_hp(to_float(row["HP"]))}
+        if is_storage:
+            entry["capacity"] = to_int(row["Вместимость"], 0)
+        else:
+            entry["production"] = to_int(row["Добыча/час"], 0)
+            entry["capacity"] = to_int(row["Вместимость"], 0)
+        entry["cost"] = nice(to_float(row["Стоимость"]))
+        entry["currency"] = CURRENCY.get((row["Валюта"] or "").strip(), "gold")
+        entry["time"] = compress_time(to_float(row["Время (сек)"]))
+        levels.append(entry)
+    return levels
+
+
+# ---------------------------------------------------------------------------
+# здания: армия
+# ---------------------------------------------------------------------------
+
+def build_army(spec) -> dict:
+    levels = []
+    for row in ARMY_BY_NAME[spec["src"]]:
+        th = to_int(row["Требуется TH"])
+        if th is None or th > MAX_TH:
+            continue
+        if spec["id"] == "hero_altar":
+            # Алтарь героя открывается вместе с Королём (TH7), даже если
+            # в исходной таблице «Зал героев» стоит с TH4.
+            th = max(th, HERO_ALTAR_UNLOCK)
+        lvl = to_int(row["Уровень"])
+        entry = {"lvl": lvl, "th": th, "hp": round_hp(to_float(row["HP"]))}
+        capacity = to_int(row["Вместимость"])
+        if capacity is not None and capacity > 0:
+            entry["capacity"] = capacity
+        if spec["id"] == "laboratory":
+            entry["capacity"] = lvl
+            entry["labLevel"] = lvl
+        if spec["id"] == "dark_spell_factory":
+            entry["capacity"] = lvl
+        if spec["id"] == "clan_castle":
+            spells = parse_extra(row["Доп. параметры"], "Spell Capacity")
+            if spells:
+                entry["spellCapacity"] = int(spells)
+        if spec["id"] == "hero_altar":
+            slots = parse_extra(row["Доп. параметры"], "Hero Slots")
+            entry["capacity"] = int(slots) if slots else 1
+        if spec["id"] in ("barracks", "dark_barracks"):
+            # множитель времени обучения: 1.0 на 1 ур. и -2.5% за уровень
+            entry["trainTime"] = round(max(0.6, 1.0 - 0.025 * (lvl - 1)), 2)
+        entry["cost"] = nice(to_float(row["Стоимость"]))
+        entry["currency"] = CURRENCY.get((row["Валюта"] or "").strip(), "elixir")
+        entry["time"] = compress_time(to_float(row["Время (сек)"]))
+        levels.append(entry)
+    return levels
+
+
+# ---------------------------------------------------------------------------
+# ратуша, стены, хижина строителя
+# ---------------------------------------------------------------------------
+
+def build_townhall() -> dict:
+    levels = []
+    for th in range(1, MAX_TH + 1):
+        row = TH_ROWS[th]
+        levels.append({
+            "lvl": th,
+            "th": th,
+            "hp": round_hp(to_float(row["HP"])),
+            "cost": nice(to_float(row["Цена (золото)"])),
+            "currency": "gold",
+            "time": 0,
+        })
+    # время постройки ратуши берём из 01 (формат "10с", "30м", "3ч", "1д", "6д 12ч")
+    def th_time(text: str) -> int:
+        text = (text or "").strip()
+        if not text or text in ("—", "-"):
+            return 0
+        total = 0
+        for part in text.split():
+            unit = part[-1]
+            value = to_float(part[:-1], 0) or 0
+            total += value * {"с": 1, "м": 60, "ч": 3600, "д": 86400}.get(unit, 0)
+        return compress_time(total)
+
+    for item, th in zip(levels, range(1, MAX_TH + 1)):
+        item["time"] = th_time(TH_ROWS[th]["Время"])
+    return levels
+
+
+def build_wall() -> dict:
+    levels = []
+    raw = []
+    for row in WALL_ROWS:
+        th = to_int(row["Требуется TH"])
+        if th is None or th > MAX_TH:
+            continue
+        raw.append({
+            "th": th,
+            "hp": round_hp(to_float(row["HP"])),
+            "cost": nice(to_float(row["Цена (золото)"])),
+        })
+    # Первый уровень в таблице — фантомная «бесплатная» стена (100 HP, цена 0),
+    # которой в игре не существует. Выбрасываем и перенумеровываем 1..N.
+    for lvl, item in enumerate(raw[1:], start=1):
+        levels.append({
+            "lvl": lvl,
+            "th": item["th"],
+            "hp": item["hp"],
+            "cost": item["cost"],
+            "currency": "gold",
+            "time": 0,
+        })
+    return levels
+
+
+def build_builder_hut(spec) -> dict:
+    # Хижины покупаются за кристаллы и не улучшаются: один уровень.
+    return [{"lvl": 1, "th": 1, "hp": 250, "cost": 0, "currency": "gems", "time": 0}]
+
+
+# ---------------------------------------------------------------------------
+# сборка зданий
+# ---------------------------------------------------------------------------
+
+def max_level_from_table(bid: str) -> int:
+    table = MAX_LEVELS.get(bid)
+    return table.get(MAX_TH, 0) if table else 0
+
+
+def build_buildings() -> tuple[dict, list[str]]:
+    warnings: list[str] = []
+    buildings: dict[str, dict] = {}
+
+    th_levels = build_townhall()
+    wall_levels = build_wall()
+
+    buildings["townhall"] = {
+        "id": "townhall",
+        "name": "Ратуша",
+        "category": "other",
+        "size": [4, 4],
+        "unlockTH": 1,
+        "maxLevel": len(th_levels),
+        "targets": "ground",
+        "range": 0,
+        "minRange": 0,
+        "attackSpeed": 0,
+        "damageType": "none",
+        "splashRadius": 0,
+        "projectile": "none",
+        "color": "#b08d57",
+        "desc": "Сердце базы. Уровень ратуши открывает новые здания, войска и повышает все лимиты.",
+        "levels": th_levels,
+    }
+    buildings["wall"] = {
+        "id": "wall",
+        "name": "Стена",
+        "category": "wall",
+        "size": [1, 1],
+        "unlockTH": 2,
+        "maxLevel": len(wall_levels),
+        "targets": "ground",
+        "range": 0,
+        "minRange": 0,
+        "attackSpeed": 0,
+        "damageType": "none",
+        "splashRadius": 0,
+        "projectile": "none",
+        "color": "#9c8b6e",
+        "desc": "Стена не атакует, но направляет движение наземных войск и заставляет их ломать проход.",
+        "levels": wall_levels,
+    }
+
+    for spec in BUILDING_SPECS:
+        if spec["table"] == "def":
+            levels = build_defense(spec)
+        elif spec["table"] == "res":
+            levels = build_resource(spec)
+        elif spec["table"] == "army":
+            levels = build_army(spec)
+        else:
+            levels = build_builder_hut(spec)
+
+        if not levels:
+            warnings.append(f"{spec['id']}: нет уровней для TH1-{MAX_TH}, здание пропущено")
+            continue
+
+        unlock_th = min(l["th"] for l in levels)
+        expected = max_level_from_table(spec["id"])
+        if expected and expected != len(levels):
+            warnings.append(
+                f"{spec['id']}: уровней в 05/06/07 = {len(levels)}, а в 03 на TH{MAX_TH} = {expected}"
+            )
+        # ограничиваем сверху значением из 03 (источник истины по max level)
+        if expected and expected < len(levels):
+            levels = [l for l in levels if l["lvl"] <= expected]
+
+        entity = {
+            "id": spec["id"],
+            "name": spec["name"],
+            "category": spec["category"],
+            "size": list(spec["size"]),
+            "unlockTH": unlock_th,
+            "maxLevel": len(levels),
+            "targets": spec.get("targets", "ground"),
+            "range": spec.get("range", 0),
+            "minRange": spec.get("minRange", 0),
+            "attackSpeed": spec.get("attackSpeed", 0),
+            "damageType": spec.get("damageType", "none"),
+            "splashRadius": spec.get("splashRadius", 0),
+            "projectile": spec.get("projectile", "none"),
+            "color": spec["color"],
+            "desc": spec["desc"],
+        }
+        if spec.get("resource"):
+            entity["resource"] = spec["resource"]
+        if spec["table"] == "army" and spec["id"] == "laboratory":
+            entity["labLevel"] = True
+        entity["levels"] = levels
+        buildings[spec["id"]] = entity
+
+    ordered = {bid: buildings[bid] for bid in BUILDING_ORDER if bid in buildings}
+    return ordered, warnings
+
+
+# ---------------------------------------------------------------------------
+# войска
+# ---------------------------------------------------------------------------
+
+UNIT_ORDER = [
+    "knight", "archer", "giant", "goblin", "wall_breaker", "balloon", "wizard",
+    "healer", "dragon", "lancer", "baby_dragon", "miner", "minion", "hog",
+    "valkyrie", "golem", "witch", "lava_hound", "bowler", "ice_golem",
+]
+
+UNIT_SPECS = [
+    dict(id="knight", name="Рыцарь", src="Варвар", role="melee", cost=25, projectile="none",
+         color="#e0b060", barracks=1,
+         desc="Дешёвый боец ближнего боя. Быстрый и хорошо работает большой группой."),
+    dict(id="archer", name="Лучница", src="Лучница", role="ranged", cost=50, projectile="arrow",
+         color="#d98fb0", barracks=2,
+         desc="Стреляет по земле и воздуху с безопасной дистанции, но очень хрупкая."),
+    dict(id="giant", name="Гигант", src="Гигант", role="tank", cost=250, projectile="none",
+         color="#c98b4b", barracks=3,
+         desc="Медленный танк, который идёт к обороне и принимает весь урон на себя."),
+    dict(id="goblin", name="Гоблин", src="Гоблин", role="melee", cost=50, projectile="none",
+         color="#7fae4d", barracks=4,
+         desc="Быстро бегает, бьёт слабо, зато обожает ресурсы и склады."),
+    dict(id="wall_breaker", name="Стенобой", src="Стенобой", role="melee", cost=100, projectile="none",
+         color="#b9b3a5", barracks=5,
+         desc="Взрывается о стену и пробивает проход для остальной армии."),
+    dict(id="balloon", name="Шар", src="Шар", role="air", cost=250, projectile="bomb",
+         color="#c96a4a", barracks=6,
+         desc="Летит к обороне и сбрасывает бомбы: медленный, зато бьёт по площади и больно."),
+    dict(id="wizard", name="Маг", src="Маг", role="ranged", cost=400, projectile="magic",
+         color="#5f7fe0", barracks=7,
+         desc="Дальний маг с площадным уроном и по земле, и по воздуху."),
+    dict(id="healer", name="Лекарь", src="Лекарь", role="support", cost=500, projectile="heal",
+         color="#e8e2b0", barracks=8,
+         desc="Не атакует: висит позади и лечит наземные войска вокруг себя."),
+    dict(id="dragon", name="Дракон", src="Дракон", role="air", cost=2500, projectile="fire",
+         color="#7a4fd0", barracks=9,
+         desc="Летающий танк с площадным уроном. Дорогой, но очень мощный."),
+    dict(id="lancer", name="Латник", src="ПЕККА", role="melee", cost=3000, projectile="none",
+         color="#8fa7c9", barracks=10,
+         desc="Тяжёлый латник: огромный урон и много HP, но идёт медленно."),
+    dict(id="baby_dragon", name="Дракончик", src="Малый дракон", role="air", cost=2000, projectile="fire",
+         color="#6fc7b0", barracks=11,
+         desc="Летающий стрелок: без других драконов получает бонус к урону."),
+    dict(id="miner", name="Шахтёр", src="Шахтёр", role="melee", cost=1500, projectile="none",
+         color="#a07850", barracks=12,
+         desc="Копает под землёй и выходит прямо под обороной, игнорируя стены."),
+    dict(id="minion", name="Бес", src="Миньон", role="air", cost=20, projectile="dark_bolt",
+         color="#6b4fa8", barracks=1, dark=True,
+         desc="Дешёвый воздушный стрелок. Хорош роем, но быстро падает от ПВО."),
+    dict(id="hog", name="Кабанщик", src="Хог", role="melee", cost=60, projectile="none",
+         color="#b06a3a", barracks=2, dark=True,
+         desc="Перепрыгивает стены и идёт прямо к обороне, не тратя время на проход."),
+    dict(id="valkyrie", name="Валькирия", src="Валькирия", role="melee", cost=90, projectile="none",
+         color="#d07a3a", barracks=3, dark=True,
+         desc="Ближний бой с площадным уроном: крутит топор и задевает всех вокруг."),
+    dict(id="golem", name="Голем", src="Голем", role="tank", cost=250, projectile="none",
+         color="#8a7f6a", barracks=4, dark=True,
+         desc="Очень живучий танк; после смерти распадается на маленьких големят."),
+    dict(id="witch", name="Ведьма", src="Ведьма", role="ranged", cost=150, projectile="dark_bolt",
+         color="#4fa06a", barracks=5, dark=True,
+         desc="Призывает скелетов, которые отвлекают оборону и добивают раненых."),
+    dict(id="lava_hound", name="Лавовый гончий", src="Лавовый гончий", role="air", cost=300, projectile="none",
+         color="#d04a2a", barracks=6, dark=True,
+         desc="Летающий танк, который после гибели распадается на лавовых щенков."),
+    dict(id="bowler", name="Камнемёт", src="Боулер", role="ranged", cost=200, projectile="boulder",
+         color="#6a8fb0", barracks=7, dark=True,
+         desc="Катает камни: урон по площади и по цели за первой."),
+    dict(id="ice_golem", name="Ледяной голем", src="Ледяной голем", role="tank", cost=350, projectile="none",
+         color="#7fd0e0", barracks=8, dark=True, unlock_override=10, max_level_override=1,
+         desc="Морозный танк: при гибели замораживает оборону вокруг себя."),
+]
+
+HERO_SPECS = [
+    dict(id="king", name="Король", src="Король варваров", unlock=7, range=1.0, attackSpeed=1.2,
+         speed=16, color="#e0a030", projectile="none",
+         lvl1_override={"dps": 102, "hp": 1445},
+         desc="Король — танковый герой ближнего боя. Держит удар и разбрасывает врагов вокруг себя."),
+    dict(id="queen", name="Королева", src="Королева лучниц", unlock=9, range=5.0, attackSpeed=0.75,
+         speed=24, color="#c060a0", projectile="arrow",
+         desc="Королева — дальний герой: наносит огромный урон с безопасной дистанции."),
+]
+
+
+def build_unit_levels(spec) -> list[dict]:
+    levels = []
+    for row in TROOP_BY_NAME[spec["src"]]:
+        th = to_int(row["Мин. TH"])
+        if th is None or (th > MAX_TH and not spec.get("unlock_override")):
+            continue
+        lvl = to_int(row["Уровень"])
+        if spec.get("max_level_override") and lvl > spec["max_level_override"]:
+            continue
+        unlock = spec.get("unlock_override") or th
+        level_th = unlock if spec.get("unlock_override") else max(th, unlock)
+        entry = {"lvl": lvl, "th": level_th}
+        dps = to_float(row["DPS/эффект"])
+        if spec["id"] == "healer":
+            entry["healPerSec"] = scaled_dps(dps)
+        else:
+            entry["dps"] = scaled_dps(dps)
+        entry["hp"] = round_hp(to_float(row["HP"]))
+        entry["cost"] = nice(spec["cost"])
+        entry["currency"] = CURRENCY.get((row["Валюта"] or "").strip(), "dark" if spec.get("dark") else "elixir")
+        entry["trainTime"] = 3 + to_int(row["Место"], 1) * 2
+        entry["labLevel"] = to_int(row["Лаб. ур."], 0) or 0
+        levels.append(entry)
+    return levels
+
+
+def build_units() -> dict:
+    units = {}
+    for spec in UNIT_SPECS:
+        rows = TROOP_BY_NAME[spec["src"]]
+        first = rows[0]
+        levels = build_unit_levels(spec)
+        unlock_th = min(l["th"] for l in levels)
+        units[spec["id"]] = {
+            "id": spec["id"],
+            "name": spec["name"],
+            "kind": "troop",
+            "role": spec["role"],
+            "housing": to_int(first["Место"], 1),
+            "unlockTH": unlock_th,
+            "unlockBarracks": spec["barracks"],
+            "targets": parse_targets(first["Цели"]),
+            "speed": to_int(first["Скорость"], 16),
+            "attackSpeed": parse_attack_speed(first["Ск. атаки"]),
+            "range": parse_range(first["Дальность"]),
+            "projectile": spec["projectile"],
+            "color": spec["color"],
+            "desc": spec["desc"],
+            "levels": levels,
+        }
+        if spec["id"] == "healer":
+            units[spec["id"]]["attackSpeed"] = 1
+            units[spec["id"]]["targets"] = "ground"
+
+    for spec in HERO_SPECS:
+        levels = []
+        for row in HERO_BY_NAME[spec["src"]]:
+            th = to_int(row["Мин. TH"])
+            if th is None or th > MAX_TH:
+                continue
+            lvl = to_int(row["Уровень"])
+            dps = to_float(row["DPS/эффект"])
+            hp = to_float(row["HP"])
+            if lvl == 1 and "lvl1_override" in spec:
+                dps = spec["lvl1_override"]["dps"]
+                hp = spec["lvl1_override"]["hp"]
+            levels.append({
+                "lvl": lvl,
+                "th": max(th, spec["unlock"]),
+                "dps": scaled_dps(dps),
+                "hp": round_hp(hp),
+                "cost": snap(to_float(row["Стоимость"]), 500),
+                "currency": "dark",
+                "time": compress_time(to_float(row["Время (сек)"])),
+                "trainTime": 0,
+                "labLevel": 0,
+            })
+        units[spec["id"]] = {
+            "id": spec["id"],
+            "name": spec["name"],
+            "kind": "hero",
+            "role": "hero",
+            "housing": 0,
+            "unlockTH": spec["unlock"],
+            "unlockBarracks": 0,
+            "targets": "ground",
+            "speed": spec["speed"],
+            "attackSpeed": spec["attackSpeed"],
+            "range": spec["range"],
+            "projectile": spec["projectile"],
+            "color": spec["color"],
+            "desc": spec["desc"],
+            "levels": levels,
+        }
+    return units
+
+
+# ---------------------------------------------------------------------------
+# заклинания
+# ---------------------------------------------------------------------------
+
+SPELL_SPECS = [
+    dict(id="lightning", name="Молния", csv="Молния", unlockTH=5, housing=1, radius=2,
+         effect="damage", projectile="lightning", color="#f2d24b",
+         values=[150, 180, 210, 240, 270, 320, 400], ths=[5, 5, 5, 5, 8, 9, 10],
+         costs=[800, 1000, 1200, 1500, 2000, 2500, 3000],
+         times=[20, 25, 30, 35, 45, 60, 75], duration=lambda lvl: 0,
+         desc="Бьёт молнией по небольшой площади. Хорошо добивает раненую оборону."),
+    dict(id="heal", name="Лечение", csv="Лечение", unlockTH=5, housing=2, radius=5,
+         effect="heal", projectile="heal", color="#6fe0a0",
+         values=[615, 820, 1025, 1230, 1435, 1640, 1845], ths=[5, 6, 6, 7, 8, 9, 10],
+         costs=[1500, 1750, 2000, 2250, 2500, 2750, 3000],
+         times=[30, 35, 40, 45, 50, 55, 60], duration=lambda lvl: 12,
+         desc="Накрывает зону и постепенно лечит войска внутри. Держит армию живой под обстрелом."),
+    dict(id="rage", name="Ярость", csv="Ярость", unlockTH=6, housing=2, radius=5,
+         effect="factor", projectile="rage", color="#e05a2a",
+         values=[1.3, 1.4, 1.5, 1.6, 1.7], ths=[6, 7, 7, 7, 8],
+         costs=[2000, 2500, 3000, 3500, 4000],
+         times=[40, 45, 50, 55, 60], duration=lambda lvl: 18,
+         desc="Ускоряет и усиливает войска в зоне: больше урона, больше скорости."),
+    dict(id="jump", name="Прыжок", csv="Прыжок", unlockTH=9, housing=2, radius=4,
+         effect="none", projectile="jump", color="#c07ad0",
+         values=[1, 1, 1], ths=[9, 9, 10],
+         costs=[2500, 3000, 3500],
+         times=[45, 60, 75], duration=lambda lvl: [20, 40, 60][lvl - 1],
+         desc="Открывает проход в стенах: войска проходят сквозь них, пока действует заклинание."),
+    dict(id="freeze", name="Заморозка", csv="Заморозка", unlockTH=9, housing=1, radius=4,
+         effect="none", projectile="freeze", color="#7fd0f0",
+         values=[2.5, 3.0, 3.5, 4.0, 4.5], ths=[9, 9, 10, 10, 10],
+         costs=[2000, 2200, 2500, 2700, 3000],
+         times=[45, 55, 65, 75, 90], duration=lambda lvl: [2.5, 3.0, 3.5, 4.0, 4.5][lvl - 1],
+         desc="Замораживает оборону в зоне: она не стреляет, пока действует лёд."),
+    dict(id="poison", name="Яд", csv="Яд", unlockTH=9, housing=1, radius=4,
+         effect="dps", projectile="poison", color="#7fbf3f",
+         values=[90, 115, 145, 180], ths=[9, 9, 9, 10],
+         costs=[300, 400, 500, 700],
+         times=[60, 70, 80, 90], duration=lambda lvl: 8,
+         desc="Травит войска в зоне и замедляет их. Лучшее средство против роёв и скелетов."),
+]
+
+
+def build_spells() -> dict:
+    spells = {}
+    for spec in SPELL_SPECS:
+        levels = []
+        for idx, (value, th, cost, time) in enumerate(
+                zip(spec["values"], spec["ths"], spec["costs"], spec["times"]), start=1):
+            entry = {
+                "lvl": idx,
+                "th": th,
+                "cost": cost,
+                "currency": "dark" if spec["id"] == "poison" else "elixir",
+                "time": time,
+                "radius": spec["radius"],
+                "duration": spec["duration"](idx),
+            }
+            if spec["effect"] == "damage":
+                entry["damage"] = int(round(value / 5.0) * 5)
+            elif spec["effect"] == "heal":
+                entry["heal"] = int(round(value / 5.0) * 5)
+            elif spec["effect"] == "factor":
+                entry["factor"] = value
+            elif spec["effect"] == "dps":
+                entry["dps"] = scaled_dps(value)
+            levels.append(entry)
+        spells[spec["id"]] = {
+            "id": spec["id"],
+            "name": spec["name"],
+            "kind": "spell",
+            "unlockTH": spec["unlockTH"],
+            "housing": spec["housing"],
+            "radius": spec["radius"],
+            "color": spec["color"],
+            "projectile": spec["projectile"],
+            "desc": spec["desc"],
+            "levels": levels,
+        }
+    return spells
+
+
+# ---------------------------------------------------------------------------
+# ратуша по уровням
+# ---------------------------------------------------------------------------
+
+def build_townhall_table(buildings, units, spells) -> dict:
+    def unlock_map(items):
+        result = {}
+        for key, item in items.items():
+            result.setdefault(item["unlockTH"], []).append(key)
+        return result
+
+    b_unlocks = unlock_map(buildings)
+    u_unlocks = unlock_map(units)
+    s_unlocks = unlock_map(spells)
+
+    levels = []
+    for th in range(1, MAX_TH + 1):
+        row = TH_ROWS[th]
+        max_levels = MAX_LEVELS.get("laboratory", {})
+        limits = {
+            bid: (LIMITS.get(bid, {}).get(th, 0) if buildings[bid]["unlockTH"] <= th else 0)
+            for bid in BUILDING_ORDER
+        }
+        unlocks = (
+            [bid for bid in BUILDING_ORDER if bid in b_unlocks.get(th, [])]
+            + [uid for uid in UNIT_ORDER if uid in u_unlocks.get(th, [])]
+            + [hero["id"] for hero in HERO_SPECS if hero["id"] in u_unlocks.get(th, [])]
+            + [sid for sid in (s["id"] for s in SPELL_SPECS) if sid in s_unlocks.get(th, [])]
+        )
+        levels.append({
+            "lvl": th,
+            "hp": round_hp(to_float(row["HP"])),
+            "cost": nice(to_float(row["Цена (золото)"])),
+            "time": buildings["townhall"]["levels"][th - 1]["time"],
+            "currency": "gold",
+            "maxBuildings": to_int(row["Макс. построек"], 0),
+            "maxTraps": to_int(row["Макс. ловушек"], 0) or 0,
+            "maxWalls": limits["wall"],
+            "wallHp": to_int(row["HP стены"], 0) or 0,
+            "wallCost": nice(to_float(row["Цена 1 стены"])),
+            "storageCap": {
+                "gold": to_int(row["Золото/эликсир всего"], 0),
+                "elixir": to_int(row["Золото/эликсир всего"], 0),
+                "dark": to_int(row["Тёмный эликсир всего"], 0) or 0,
+            },
+            "armyCap": to_int(row["Вместимость армии"], 0),
+            "labLevel": max_levels.get(th, 0) if th >= 3 else 0,
+            "limits": limits,
+            "unlocks": unlocks,
+        })
+    return {"maxTH": MAX_TH, "levels": levels}
+
+
+# ---------------------------------------------------------------------------
+# запись файлов
+# ---------------------------------------------------------------------------
+
+HEADER = "/* AUTO-GENERATED by tools/build_game_data.py — не редактировать вручную. */\n"
+
+_NUM_ARRAY = re.compile(r"\[\s*\n((?:\s*-?\d+(?:\.\d+)?,?\s*\n)+)\s*\]")
+
+
+def _compact_arrays(text: str) -> str:
+    def repl(match):
+        items = [chunk.strip().rstrip(",") for chunk in match.group(1).strip().splitlines()]
+        return "[" + ", ".join(items) + "]"
+    return _NUM_ARRAY.sub(repl, text)
+
+
+def write_js(filename: str, varname: str, payload) -> None:
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    body = _compact_arrays(json.dumps(payload, ensure_ascii=False, indent=2))
+    text = (
+        HEADER
+        + "(function () {\n"
+        + "  window.Sky = window.Sky || {};\n"
+        + "  Sky.Data = Sky.Data || {};\n"
+        + f"  Sky.Data.{varname} = {body};\n"
+        + "})();\n"
+    )
+    (OUT_DIR / filename).write_text(text, encoding="utf-8", newline="\n")
+
+
+# ---------------------------------------------------------------------------
+# BALANCE.md
+# ---------------------------------------------------------------------------
+
+def fmt_num(value) -> str:
+    if value is None:
+        return "—"
+    if isinstance(value, float) and value.is_integer():
+        value = int(value)
+    if isinstance(value, int) and abs(value) >= 10000:
+        return f"{value:,}".replace(",", " ")
+    return str(value)
+
+
+def fmt_time(seconds: int) -> str:
+    if not seconds:
+        return "0"
+    seconds = int(seconds)
+    if seconds < 60:
+        return f"{seconds} с"
+    minutes = seconds // 60
+    if minutes < 60:
+        return f"{minutes} мин"
+    hours, rest = divmod(minutes, 60)
+    return f"{hours} ч" + (f" {rest} мин" if rest else "")
+
+
+def build_balance_md(buildings, units, spells, townhall, warnings) -> str:
+    lines: list[str] = []
+    add = lines.append
+
+    add("# SkyNew — баланс TH1–TH10")
+    add("")
+    add("Файл сгенерирован `tools/build_game_data.py` из `data-tables/csv/`. "
+        "Не редактируйте вручную — правьте CSV или скрипт и перезапускайте.")
+    add("")
+    add("## Правила пересчёта")
+    add("")
+    add("- HP: кратно 5 для значений ≥ 100; мелкие юниты (< 100 HP) оставлены как есть, чтобы не терять гранулярность.")
+    add("- Стоимость: округление до «красивого» числа (250, 500, 1000, 2500, 5000, 10 000, 25 000…).")
+    add("- DPS: базовый DPS × 1.1, округление до целого.")
+    add("- Время: `max(5, round(базовые_секунды × 0.12))` с потолком 9 часов — даже 5-дневные апгрейды "
+        "превращаются в ~14 часов по формуле, поэтому упираются в 9-часовой потолок.")
+    add("- Всё, что открывается на TH11+, в игру не попало (см. `Sky.Data.meta.comingSoon`).")
+    add("")
+
+    add("## Ратуша по уровням")
+    add("")
+    add("| TH | HP | Цена | Время | Построек | Ловушек | Стен | HP стены | Цена стены | Склад зол./эликс. | Склад т.эликс. | Армия | Лаб. |")
+    add("|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
+    for lvl in townhall["levels"]:
+        add("| {lvl} | {hp} | {cost} | {time} | {mb} | {mt} | {mw} | {wh} | {wc} | {sc} | {sd} | {ac} | {lab} |".format(
+            lvl=lvl["lvl"], hp=fmt_num(lvl["hp"]),
+            cost=fmt_num(lvl["cost"]) if lvl["cost"] else "—",
+            time=fmt_time(lvl["time"]) if lvl["time"] else "—",
+            mb=lvl["maxBuildings"], mt=lvl["maxTraps"], mw=lvl["maxWalls"],
+            wh=fmt_num(lvl["wallHp"]) if lvl["wallHp"] else "—",
+            wc=fmt_num(lvl["wallCost"]) if lvl["wallCost"] else "—",
+            sc=fmt_num(lvl["storageCap"]["gold"]), sd=fmt_num(lvl["storageCap"]["dark"]) if lvl["storageCap"]["dark"] else "—",
+            ac=lvl["armyCap"], lab=lvl["labLevel"] or "—"))
+    add("")
+
+    add("## Что открывается на каждом TH")
+    add("")
+    for lvl in townhall["levels"]:
+        if not lvl["unlocks"]:
+            continue
+        names = []
+        for uid in lvl["unlocks"]:
+            if uid in buildings:
+                names.append(buildings[uid]["name"])
+            elif uid in units:
+                names.append(units[uid]["name"])
+            elif uid in spells:
+                names.append(f'{spells[uid]["name"]} (заклинание)')
+        add(f"- **TH{lvl['lvl']}**: " + ", ".join(names))
+    add("")
+
+    add("## Лимиты зданий по TH")
+    add("")
+    add("| Здание | " + " | ".join(f"TH{th}" for th in range(1, MAX_TH + 1)) + " |")
+    add("|---|" + "---:|" * MAX_TH)
+    for bid in BUILDING_ORDER:
+        if bid not in buildings:
+            continue
+        row = [str(LIMITS.get(bid, {}).get(th, 0) or "—") for th in range(1, MAX_TH + 1)]
+        add(f"| {buildings[bid]['name']} | " + " | ".join(row) + " |")
+    add("")
+
+    add("## Оборона")
+    add("")
+    add("| Здание | Размер | Откр. | Ур. | Цели | Дальность | DPS L1 → макс | HP L1 → макс | Цена L1 → макс |")
+    add("|---|---|---:|---:|---|---:|---:|---:|---:|")
+    for bid in BUILDING_ORDER:
+        b = buildings.get(bid)
+        if not b or b["category"] != "defense":
+            continue
+        lv = b["levels"]
+        add("| {name} | {w}×{h} | TH{th} | {lvl} | {tgt} | {rng} | {d1} → {d2} | {h1} → {h2} | {c1} → {c2} |".format(
+            name=b["name"], w=b["size"][0], h=b["size"][1], th=b["unlockTH"], lvl=b["maxLevel"],
+            tgt={"ground": "земля", "air": "воздух", "both": "земля+воздух"}[b["targets"]],
+            rng=b["range"] if b["damageType"] != "push" else "—",
+            d1=lv[0]["dps"], d2=lv[-1]["dps"], h1=fmt_num(lv[0]["hp"]), h2=fmt_num(lv[-1]["hp"]),
+            c1=fmt_num(lv[0]["cost"]), c2=fmt_num(lv[-1]["cost"])))
+    add("")
+
+    add("## Ресурсы, склады и армейские здания")
+    add("")
+    add("| Здание | Откр. | Ур. | Что даёт L1 → макс | HP L1 → макс | Цена L1 → макс |")
+    add("|---|---:|---:|---|---:|---:|")
+    for bid in BUILDING_ORDER:
+        b = buildings.get(bid)
+        if not b or b["category"] not in ("resource", "storage", "army"):
+            continue
+        lv = b["levels"]
+        if "production" in lv[0]:
+            what = f"{fmt_num(lv[0]['production'])} → {fmt_num(lv[-1]['production'])}/час, буфер {fmt_num(lv[0]['capacity'])}"
+        elif "capacity" in lv[0] and b["category"] == "army":
+            what = f"вместимость {fmt_num(lv[0]['capacity'])} → {fmt_num(lv[-1]['capacity'])}"
+        elif "capacity" in lv[0]:
+            what = f"склад {fmt_num(lv[0]['capacity'])} → {fmt_num(lv[-1]['capacity'])}"
+        else:
+            what = "—"
+        add("| {name} | TH{th} | {lvl} | {what} | {h1} → {h2} | {c1} → {c2} |".format(
+            name=b["name"], th=b["unlockTH"], lvl=b["maxLevel"], what=what,
+            h1=fmt_num(lv[0]["hp"]), h2=fmt_num(lv[-1]["hp"]),
+            c1=fmt_num(lv[0]["cost"]), c2=fmt_num(lv[-1]["cost"])))
+    add("")
+
+    add("## Стены")
+    add("")
+    add("| Ур. | TH | HP | Цена |")
+    add("|---:|---:|---:|---:|")
+    for l in buildings["wall"]["levels"]:
+        add(f"| {l['lvl']} | TH{l['th']} | {fmt_num(l['hp'])} | {fmt_num(l['cost'])} |")
+    add("")
+
+    add("## Войска")
+    add("")
+    add("| Войско | Роль | Место | Откр. | Казарма | Цена | DPS L1 → макс | HP L1 → макс | Ур. |")
+    add("|---|---|---:|---:|---:|---:|---:|---:|---:|")
+    for uid in UNIT_ORDER:
+        u = units[uid]
+        lv = u["levels"]
+        dps = f"{lv[0]['dps']} → {lv[-1]['dps']}" if "dps" in lv[0] else f"лечит {lv[0]['healPerSec']} → {lv[-1]['healPerSec']}/с"
+        add("| {name} | {role} | {house} | TH{th} | {bar} | {cost} | {dps} | {h1} → {h2} | {n} |".format(
+            name=u["name"], role=u["role"], house=u["housing"], th=u["unlockTH"], bar=u["unlockBarracks"],
+            cost=fmt_num(lv[0]["cost"]), dps=dps,
+            h1=fmt_num(lv[0]["hp"]), h2=fmt_num(lv[-1]["hp"]), n=len(lv)))
+    add("")
+
+    add("## Герои")
+    add("")
+    add("| Герой | Откр. | Ур. | DPS L1 → макс | HP L1 → макс | Цена L1 → макс (т.эликс.) |")
+    add("|---|---:|---:|---:|---:|---:|")
+    for hero in HERO_SPECS:
+        u = units[hero["id"]]
+        lv = u["levels"]
+        add("| {name} | TH{th} | {n} | {d1} → {d2} | {h1} → {h2} | {c1} → {c2} |".format(
+            name=u["name"], th=u["unlockTH"], n=len(lv), d1=lv[0]["dps"], d2=lv[-1]["dps"],
+            h1=fmt_num(lv[0]["hp"]), h2=fmt_num(lv[-1]["hp"]),
+            c1=fmt_num(lv[0]["cost"]) if lv[0]["cost"] else "—",
+            c2=fmt_num(lv[-1]["cost"])))
+    add("")
+
+    add("## Заклинания")
+    add("")
+    add("| Заклинание | Откр. | Место | Ур. | Эффект L1 → макс | Цена L1 → макс | Время L1 → макс |")
+    add("|---|---:|---:|---:|---|---:|---:|")
+    for spec in SPELL_SPECS:
+        s = spells[spec["id"]]
+        lv = s["levels"]
+        if "damage" in lv[0]:
+            effect = f"{lv[0]['damage']} → {lv[-1]['damage']} урона"
+        elif "heal" in lv[0]:
+            effect = f"{lv[0]['heal']} → {lv[-1]['heal']} лечения"
+        elif "factor" in lv[0]:
+            effect = f"×{lv[0]['factor']} → ×{lv[-1]['factor']} урона"
+        elif "dps" in lv[0]:
+            effect = f"{lv[0]['dps']} → {lv[-1]['dps']} DPS"
+        else:
+            effect = f"{lv[0]['duration']} → {lv[-1]['duration']} с"
+        add("| {name} | TH{th} | {house} | {n} | {eff} | {c1} → {c2} | {t1} → {t2} |".format(
+            name=s["name"], th=s["unlockTH"], house=s["housing"], n=len(lv), eff=effect,
+            c1=fmt_num(lv[0]["cost"]), c2=fmt_num(lv[-1]["cost"]),
+            t1=fmt_time(lv[0]["time"]), t2=fmt_time(lv[-1]["time"])))
+    add("")
+
+    add("## Допущения и отклонения от исходных таблиц")
+    add("")
+    add("1. **TH11+ вырезано.** Орёл-артиллерия, скаттершот, монолит, башня заклинаний, "
+        "мульти-башни, кузница, дом питомцев, мастерская, отряды и питомцы не сгенерированы. "
+        "Их список лежит в `Sky.Data.meta.comingSoon`.")
+    add("2. **Королева открывается на TH9** (по ТЗ). В исходных данных она появляется на TH8; "
+        "из-за этого её уровни 1–30 доступны на TH9 (уровни 1–10 из таблицы «подтянуты» до TH9).")
+    add("3. **Заклинания открываются раньше, чем в исходных данных:** лечение на TH5 (там TH6), ярость на TH6 (TH7), "
+        "яд на TH9 (TH8). Значения урона/лечения — из таблицы, цены и время готовки — дизайнерские.")
+    add("4. **Ледяной голем** в исходных данных открывается на TH11. Оставлен в игре как «предпросмотр» на TH10 "
+        "с одним уровнем и помечен в таблице; при желании можно убрать.")
+    add("5. **Король, уровень 1**: в исходной таблице у него три варианта (TH4/TH5/TH6), CSV взял самый слабый. "
+        "Так как герой у нас открывается на TH7, взят вариант TH6–7 (102 DPS / 1445 HP), чтобы прогрессия 1→2 не прыгала вдвое.")
+    add("6. **Хижины строителей** не описаны в CSV (в оригинале покупаются за кристаллы). "
+        "Лимит задан дизайнерски: 2 на TH1–2, 3 на TH3–6, 4 на TH7–8, 5 на TH9–10.")
+    add("7. **Стоимость обучения войск** фиксирована по типу войск и не растёт с уровнем: "
+        "прокачка в лаборатории делает юнита сильнее, а не дороже.")
+    add("8. **Ловушки не реализованы** в v1, но `maxTraps` в ратуше остался.")
+    add("9. **Скорость атаки, радиус сплэша, projectile и цвета** для зданий — дизайнерские: "
+        "в CSV этих полей нет.")
+    add("10. **Заклинания**: радиус и длительность взяты из исходной таблицы; "
+        "для молнии длительность 0 (мгновенный удар), у яда — DPS на 8 секунд.")
+    add("11. **Стены**: в исходной таблице первый уровень (100 HP, цена 0) — служебный, "
+        "а не игровой. Он убран, уровни перенумерованы 1–10: 200 HP / 1000 … 5000 HP / 500 000. "
+        "Стены строятся и улучшаются мгновенно (`time: 0`).")
+    add("12. **Валюты**: в данных только `gold`, `elixir`, `dark`, `gems`. Тёмный эликсир везде — `dark`.")
+    add("")
+
+    if warnings:
+        add("## Предупреждения генератора")
+        add("")
+        for w in warnings:
+            add(f"- {w}")
+        add("")
+
+    return "\n".join(lines)
+
+
+# ---------------------------------------------------------------------------
+# main
+# ---------------------------------------------------------------------------
+
+def main() -> None:
+    buildings, warnings = build_buildings()
+    units = build_units()
+    spells = build_spells()
+    townhall = build_townhall_table(buildings, units, spells)
+
+    total_levels = sum(len(b["levels"]) for b in buildings.values())
+    unit_levels = sum(len(u["levels"]) for u in units.values())
+    spell_levels = sum(len(s["levels"]) for s in spells.values())
+
+    meta = {
+        "maxTH": MAX_TH,
+        "version": 1,
+        "comingSoon": [
+            "TH11+",
+            "Орёл-артиллерия",
+            "Скаттершот",
+            "Монолит",
+            "Башня заклинаний",
+            "Мульти-башня лучников",
+            "Рикошет-пушка",
+            "Мульти-гир-башня",
+            "Огнемёт",
+            "Башня мести",
+            "Супер-башня магов",
+            "Шипастая башня",
+            "Башня-фейерверк",
+            "Станция крафта",
+            "Кузница",
+            "Дом питомцев",
+            "Мастерская",
+            "Казарма отрядов",
+            "Питомцы",
+            "Осадные машины",
+            "Герои TH11+",
+        ],
+        "counts": {
+            "buildings": len(buildings),
+            "buildingLevels": total_levels,
+            "units": len(units),
+            "unitLevels": unit_levels,
+            "spells": len(spells),
+            "spellLevels": spell_levels,
+            "townHallLevels": len(townhall["levels"]),
+        },
+    }
+
+    write_js("buildings.js", "buildings", buildings)
+    write_js("units.js", "units", units)
+    write_js("spells.js", "spells", spells)
+    write_js("townhall.js", "townHall", townhall)
+    write_js("index.js", "meta", meta)
+
+    (ROOT / "BALANCE.md").write_text(
+        build_balance_md(buildings, units, spells, townhall, warnings),
+        encoding="utf-8", newline="\n")
+
+    print("[build_game_data] готово")
+    print(f"  зданий: {len(buildings)} (уровней {total_levels})")
+    print(f"  войск/героев: {len(units)} (уровней {unit_levels})")
+    print(f"  заклинаний: {len(spells)} (уровней {spell_levels})")
+    print(f"  TH: {len(townhall['levels'])}")
+    for w in warnings:
+        print("  ! " + w)
+
+
+if __name__ == "__main__":
+    main()

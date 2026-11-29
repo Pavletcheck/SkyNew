@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SkyNew — 100 PvE-баз (приёмка)</title>
+<style>
+  :root{
+    --bg:#0e1420; --panel:#161f31; --panel2:#1d2940; --line:#2a3954;
+    --text:#eef3ff; --dim:#93a3bf; --gold:#f2c14e; --red:#e5533d;
+    --green:#54c96b; --violet:#a06be0; --blue:#4a90d9;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:
+    radial-gradient(1200px 700px at 50% -10%, #1b2a45 0%, #0b101a 60%, #080c14 100%);
+    color:var(--text);font:14px/1.45 -apple-system,Segoe UI,Roboto,Arial,sans-serif}
+  header{padding:26px 30px 10px}
+  h1{margin:0 0 6px;font-size:24px;letter-spacing:.2px}
+  h1 span{color:var(--gold)}
+  .sub{color:var(--dim);font-size:13px;max-width:900px}
+  .legend{display:flex;flex-wrap:wrap;gap:14px;margin:14px 0 0;color:var(--dim);font-size:12px}
+  .legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+  #stats{display:none}
+  main{padding:18px 30px 60px}
+  .row{display:flex;align-items:stretch;gap:10px;margin-bottom:10px}
+  .rowhdr{width:64px;flex:0 0 64px;display:flex;flex-direction:column;justify-content:center;
+    align-items:flex-start;color:var(--dim);font-size:11px;letter-spacing:.4px;text-transform:uppercase}
+  .rowhdr b{color:var(--text);font-size:15px;letter-spacing:0}
+  .cells{display:grid;grid-template-columns:repeat(10,1fr);gap:10px;flex:1}
+  .cell{position:relative;border-radius:12px;overflow:hidden;background:#101826;
+    border:1px solid var(--line);cursor:pointer;transition:transform .12s,border-color .12s,box-shadow .12s}
+  .cell:hover{transform:translateY(-2px);border-color:#4a6392;box-shadow:0 8px 22px rgba(0,0,0,.45)}
+  .cell canvas{display:block;width:100%;height:auto}
+  .cell .cap{position:absolute;left:0;right:0;bottom:0;padding:4px 7px 5px;
+    background:linear-gradient(transparent,rgba(6,10,18,.92));font-size:10px;color:#cfdaf2;
+    display:flex;justify-content:space-between;gap:6px;pointer-events:none}
+  .cell .cap b{color:#fff;font-weight:600}
+  .cell .thbadge{position:absolute;top:6px;right:6px;font-size:10px;padding:1px 6px;border-radius:999px;
+    background:rgba(10,16,28,.78);border:1px solid rgba(255,255,255,.14);color:#dbe6ff}
+
+  #modal{position:fixed;inset:0;background:rgba(5,8,14,.82);backdrop-filter:blur(4px);
+    display:none;align-items:center;justify-content:center;padding:24px;z-index:9}
+  #modal.on{display:flex}
+  .panel{width:min(1080px,96vw);max-height:94vh;overflow:auto;background:var(--panel);
+    border:1px solid var(--line);border-radius:18px;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+  .phead{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;
+    padding:18px 22px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel);z-index:2}
+  .phead h2{margin:0;font-size:19px}
+  .phead .meta{color:var(--dim);font-size:12px;margin-top:3px}
+  .close{background:var(--panel2);border:1px solid var(--line);color:var(--text);
+    width:34px;height:34px;border-radius:10px;font-size:18px;cursor:pointer}
+  .close:hover{background:#26344e}
+  .pbody{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:20px;padding:20px 22px 24px}
+  #big{width:100%;height:auto;border-radius:14px;background:#0b111c;display:block}
+  aside{font-size:13px;color:var(--dim)}
+  aside h3{margin:0 0 8px;color:var(--text);font-size:13px;letter-spacing:.3px;text-transform:uppercase}
+  .kv{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px dashed rgba(255,255,255,.07)}
+  .kv b{color:var(--text);font-weight:600}
+  .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+  .tag{font-size:11px;padding:3px 8px;border-radius:999px;background:#202c44;border:1px solid var(--line);color:#c9d6f0}
+  .note{margin-top:14px;font-size:12px;color:#7f8fac;line-height:1.5}
+  .bar{height:6px;border-radius:99px;background:#22304a;overflow:hidden;margin-top:6px}
+  .bar i{display:block;height:100%;background:linear-gradient(90deg,#54c96b,#f2c14e,#e5533d)}
+  @media (max-width:900px){
+    .pbody{grid-template-columns:1fr}
+    .cell .cap{font-size:9px}
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Sky<span>New</span> · 100 стратегических PvE-баз</h1>
+  <div class="sub">10 Цитаделей × 10 уровней. Генератор собирает 26 архетипов из исследования:
+    цитадель, кольца стен с воротами, камеры-компартменты, оборона внутри, добыча снаружи.
+    Клик по базе — увеличенный вид с подписями.</div>
+  <div class="legend" id="legend"></div>
+</header>
+<main id="grid"></main>
+
+<div id="modal">
+  <div class="panel">
+    <div class="phead">
+      <div>
+        <h2 id="m-title">—</h2>
+        <div class="meta" id="m-sub"></div>
+      </div>
+      <button class="close" id="m-close">✕</button>
+    </div>
+    <div class="pbody">
+      <div><canvas id="big" width="880" height="880"></canvas></div>
+      <aside>
+        <h3>Состав</h3>
+        <div id="m-info"></div>
+      </aside>
+    </div>
+  </div>
+</div>
+
+<script src="js/config.js"></script>
+<script src="js/data/buildings.js"></script>
+<script src="js/data/townhall.js"></script>
+<script src="js/data/index.js"></script>
+<script src="js/data/econ.js"></script>
+<script src="js/pve/levels.js"></script>
+<script src="js/pve/layouts_data.js"></script>
+<script src="js/pve/layouts.js"></script>
+<script>
+(function () {
+  'use strict';
+  const N = Sky.Config.GRID;
+  const CAT = {
+    townhall: { fill: '#f2c14e', ink: '#3a2a05' },
+    defense: { fill: '#e5533d', ink: '#2b0b06' },
+    storage: { fill: '#a06be0', ink: '#1d0f30' },
+    resource: { fill: '#54c96b', ink: '#0a2410' },
+    army: { fill: '#4a90d9', ink: '#06182b' },
+    other: { fill: '#9aa4b2', ink: '#12161d' },
+    wall: { fill: '#5a6678', ink: '#202834' }
+  };
+  const SHORT = {
+    townhall: 'ЦИТ', cannon: 'ПУШ', archer_tower: 'БАШ', mortar: 'МОР',
+    air_defense: 'ПВО', wizard_tower: 'МАГ', air_sweeper: 'ВОЗ', hidden_tesla: 'ТЕС',
+    bomb_tower: 'БОМ', xbow: 'X-BO', inferno_tower: 'ИНФ', gold_mine: 'ШАХ',
+    elixir_collector: 'КОЛ', dark_drill: 'БУР', gold_storage: 'ЗОЛ', elixir_storage: 'ЭЛИ',
+    dark_storage: 'ДЭ', army_camp: 'ДИР', barracks: 'КАЗ', dark_barracks: 'ТКА',
+    spell_factory: 'ФАБ', dark_spell_factory: 'ТФА', laboratory: 'ЛАБ', clan_castle: 'ЗАМ',
+    builder_hut: 'МАС', hero_altar: 'ГЕР'
+  };
+
+  const levels = Sky.PveData.list;
+  const bases = [];
+  for (const lv of levels) {
+    const b = Sky.PveLayouts.build(lv);
+    bases.push({ lv: lv, base: b });
+  }
+
+  function defOf(t) { return Sky.Data.buildings[t]; }
+  function catOf(b) {
+    if (b.wall) return 'wall';
+    if (b.type === 'townhall') return 'townhall';
+    const d = defOf(b.type);
+    return (d && d.category) || 'other';
+  }
+
+  function drawBase(cv, base, opts) {
+    opts = opts || {};
+    const ctx = cv.getContext('2d');
+    const W = cv.width, H = cv.height;
+    const cell = Math.min(W, H) / N;
+    const ox = (W - cell * N) / 2, oy = (H - cell * N) / 2;
+    ctx.clearRect(0, 0, W, H);
+
+    // поле
+    ctx.fillStyle = '#5f9b4a';
+    ctx.fillRect(ox, oy, cell * N, cell * N);
+    const g = ctx.createRadialGradient(W / 2, H / 2, cell * 6, W / 2, H / 2, cell * 30);
+    g.addColorStop(0, 'rgba(150,220,120,.20)');
+    g.addColorStop(1, 'rgba(10,30,10,.24)');
+    ctx.fillStyle = g;
+    ctx.fillRect(ox, oy, cell * N, cell * N);
+
+    if (!base) {
+      ctx.fillStyle = '#c33';
+      ctx.font = 'bold 14px sans-serif';
+      ctx.fillText('нет базы', 10, 24);
+      return;
+    }
+
+    if (!opts.plain) {
+      ctx.strokeStyle = 'rgba(20,50,20,.14)';
+      ctx.lineWidth = 1;
+      const step = opts.gridStep || 2;
+      for (let i = 0; i <= N; i += step) {
+        ctx.beginPath();
+        ctx.moveTo(ox + i * cell, oy);
+        ctx.lineTo(ox + i * cell, oy + N * cell);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(ox, oy + i * cell);
+        ctx.lineTo(ox + N * cell, oy + i * cell);
+        ctx.stroke();
+      }
+    }
+
+    // стены
+    ctx.fillStyle = CAT.wall.fill;
+    for (const w of base.walls) {
+      ctx.fillRect(ox + w.x * cell, oy + w.y * cell, cell + .4, cell + .4);
+    }
+    // здания
+    for (const b of base.buildings) {
+      if (b.wall) continue;
+      const cat = catOf(b);
+      const c = CAT[cat] || CAT.other;
+      const x = ox + b.x * cell, y = oy + b.y * cell;
+      const w = (b.w || 1) * cell, h = (b.h || 1) * cell;
+      const r = Math.min(cell * .55, w * .22);
+      ctx.fillStyle = c.fill;
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(x + .5, y + .5, w - 1, h - 1, r);
+      else ctx.rect(x + .5, y + .5, w - 1, h - 1);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,.35)';
+      ctx.lineWidth = Math.max(1, cell * .09);
+      ctx.stroke();
+      if (b.type === 'townhall') {
+        ctx.fillStyle = '#2b1d02';
+        ctx.beginPath();
+        ctx.arc(x + w / 2, y + h / 2, Math.max(2, cell * .55), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      if (opts.labels && w >= cell * 2.6) {
+        const label = SHORT[b.type] || '';
+        if (label) {
+          ctx.fillStyle = c.ink;
+          ctx.font = 'bold ' + Math.max(9, Math.min(15, cell * 1.05)) + 'px -apple-system,Segoe UI,Arial';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(label, x + w / 2, y + h / 2 + 0.5);
+        }
+      }
+    }
+
+    if (opts.labels) {
+      // подписи снаружи не нужны, но рамку поля нарисуем
+      ctx.strokeStyle = 'rgba(0,0,0,.25)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(ox, oy, cell * N, cell * N);
+    }
+  }
+
+  /* ---------- легенда ---------- */
+  const legend = document.getElementById('legend');
+  const LS = [
+    ['#f2c14e', 'Цитадель'], ['#e5533d', 'Оборона'], ['#a06be0', 'Склады'],
+    ['#54c96b', 'Добыча'], ['#4a90d9', 'Армия / замок'], ['#9aa4b2', 'Прочее'],
+    ['#5a6678', 'Стены']
+  ];
+  legend.innerHTML = LS.map(function (p) {
+    return '<span><i style="background:' + p[0] + '"></i>' + p[1] + '</span>';
+  }).join('');
+
+  /* ---------- сетка ---------- */
+  const grid = document.getElementById('grid');
+  const rows = 10, cols = 10;
+  for (let r = 0; r < rows; r++) {
+    const row = document.createElement('div');
+    row.className = 'row';
+    const hdr = document.createElement('div');
+    hdr.className = 'rowhdr';
+    hdr.innerHTML = '<b>TH' + (r + 1) + '</b><span>' + bases[r * 10].lv.regionName + '</span>';
+    row.appendChild(hdr);
+    const cells = document.createElement('div');
+    cells.className = 'cells';
+    for (let c = 0; c < cols; c++) {
+      const idx = r * cols + c;
+      const item = bases[idx];
+      const el = document.createElement('div');
+      el.className = 'cell';
+      const cv = document.createElement('canvas');
+      cv.width = 150; cv.height = 150;
+      el.appendChild(cv);
+      drawBase(cv, item.base, { plain: false, gridStep: 4 });
+      const cap = document.createElement('div');
+      cap.className = 'cap';
+      cap.innerHTML = '<span><b>' + item.lv.id + '</b> ' + item.lv.name + '</span><span>' +
+        (item.base ? item.base.walls.length + ' ст.' : '—') + '</span>';
+      el.appendChild(cap);
+      const badge = document.createElement('div');
+      badge.className = 'thbadge';
+      badge.textContent = 'ур.' + item.lv.params;
+      el.appendChild(badge);
+      el.addEventListener('click', function () { open(idx); });
+      cells.appendChild(el);
+    }
+    row.appendChild(cells);
+    grid.appendChild(row);
+  }
+
+  /* ---------- модалка ---------- */
+  const modal = document.getElementById('modal');
+  const big = document.getElementById('big');
+  const mTitle = document.getElementById('m-title');
+  const mSub = document.getElementById('m-sub');
+  const mInfo = document.getElementById('m-info');
+
+  function shortName(t) {
+    const d = defOf(t);
+    return d ? d.name : t;
+  }
+
+  function open(idx) {
+    const item = bases[idx];
+    const b = item.base;
+    const lv = item.lv;
+    mTitle.textContent = lv.id + '. ' + lv.name;
+    const spec = b && b.specId ? Sky.PveLayoutData.byId[b.specId] : null;
+    mSub.textContent = 'Цитадель ' + lv.th + ' · уровень ' + lv.params + '/10 · ' +
+      (spec ? spec.name : '—') + (b ? ' · ' + b.specId : '');
+    drawBase(big, b, { labels: true });
+
+    if (!b) { mInfo.innerHTML = '<div class="kv"><b>База не собрана</b></div>'; modal.classList.add('on'); return; }
+
+    const counts = {};
+    for (const x of b.buildings) {
+      if (x.wall) continue;
+      counts[x.type] = (counts[x.type] || 0) + 1;
+    }
+    const order = ['townhall', 'clan_castle', 'laboratory', 'hero_altar',
+      'gold_storage', 'elixir_storage', 'dark_storage',
+      'inferno_tower', 'xbow', 'air_defense', 'bomb_tower', 'hidden_tesla', 'air_sweeper',
+      'wizard_tower', 'mortar', 'archer_tower', 'cannon',
+      'gold_mine', 'elixir_collector', 'dark_drill', 'army_camp', 'barracks',
+      'dark_barracks', 'spell_factory', 'dark_spell_factory', 'builder_hut'];
+    let html = '';
+    for (const t of order) {
+      if (!counts[t]) continue;
+      html += '<div class="kv"><span>' + shortName(t) + '</span><b>×' + counts[t] + '</b></div>';
+    }
+    html += '<div class="kv"><span>Стены</span><b>' + b.walls.length + '</b></div>';
+    html += '<div class="kv"><span>Лут</span><b>' + b.loot.gold.toLocaleString('ru-RU') + ' зол.</b></div>';
+    html += '<div class="kv"><span>Тёмный эликсир</span><b>' + b.loot.dark.toLocaleString('ru-RU') + '</b></div>';
+    html += '<h3 style="margin-top:18px">Сложность</h3><div class="bar"><i style="width:' +
+      (lv.params * 10) + '%"></i></div>';
+    html += '<div class="tags">' + ((spec && spec.weak) || []).map(function (w) {
+      return '<span class="tag">' + w + '</span>';
+    }).join('') + '</div>';
+    html += '<div class="note">Кольца: ' + (b.rings.length ? b.rings.join(' / ') : 'без стен') +
+      '. Камер: ~' + b.compartments + '.</div>';
+    mInfo.innerHTML = html;
+    modal.classList.add('on');
+  }
+
+  document.getElementById('m-close').addEventListener('click', function () {
+    modal.classList.remove('on');
+  });
+  modal.addEventListener('click', function (e) {
+    if (e.target === modal) modal.classList.remove('on');
+  });
+  window.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') modal.classList.remove('on');
+  });
+
+  window.__PVE_PREVIEW__ = { bases: bases };
+
+  // Прямая ссылка на базу: pve_preview.html?base=55
+  const qp = /[?&]base=(\d+)/.exec(location.search);
+  if (qp) {
+    const id = Math.max(1, Math.min(100, parseInt(qp[1], 10) || 1));
+    setTimeout(function () { open(id - 1); }, 60);
+  }
+})();
+</script>
+</body>
+</html>

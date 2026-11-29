@@ -1,0 +1,1985 @@
+/* SkyNew — панели: магазин, армия, карточка здания, настройки, модалки, док */
+(function () {
+  window.Sky = window.Sky || {};
+  Sky.UI = Sky.UI || {};
+  const UI = Sky.UI;
+  const C = Sky.Config || {};
+
+  /* ================================================================
+     Утилиты
+     ================================================================ */
+  const icon = function (id, cls) { return UI._icon ? UI._icon(id, cls) : ''; };
+
+  function airshipIcon() {
+    return '<svg viewBox="0 0 24 24" aria-hidden="true">' +
+      '<ellipse cx="12" cy="9.5" rx="9" ry="5" fill="#dfe7f5" stroke="#2b3a5b" stroke-width="2"/>' +
+      '<path d="M7 14.5h10l-2 3.2h-6z" fill="#ffcf57" stroke="#2b3a5b" stroke-width="1.6"/>' +
+      '<path d="M3 7.5v4M21 7.5v4" stroke="#2b3a5b" stroke-width="2" stroke-linecap="round"/>' +
+      '</svg>';
+  }
+
+  function fmt(n) {
+    return Sky.State && Sky.State.formatNumber ? Sky.State.formatNumber(n) : String(Math.floor(n || 0));
+  }
+  function timeStr(sec) {
+    sec = Math.max(0, Math.ceil(sec));
+    if (sec < 60) return sec + 'с';
+    const d = Math.floor(sec / 86400);
+    const h = Math.floor((sec % 86400) / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    const s = sec % 60;
+    if (d > 0) return d + 'д' + (h > 0 ? ' ' + h + 'ч' : '');
+    if (h > 0) return h + 'ч' + (m > 0 ? ' ' + m + 'м' : '');
+    return m + 'м' + (s > 0 ? ' ' + s + 'с' : '');
+  }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c];
+    });
+  }
+  function curIcon(cur) {
+    if (cur === 'elixir') return '#i-elixir';
+    if (cur === 'dark') return '#i-dark';
+    if (cur === 'gems') return '#i-gem';
+    return '#i-gold';
+  }
+  function curClass(cur) {
+    if (cur === 'elixir' || cur === 'dark' || cur === 'gems') return cur;
+    return 'gold';
+  }
+  function curName(cur) {
+    return (Sky.State && Sky.State.currencyName) ? Sky.State.currencyName(cur) : 'ресурсы';
+  }
+  function defOf(type) {
+    return (Sky.Data && Sky.Data.buildings && Sky.Data.buildings[type]) || null;
+  }
+  function thName() {
+    const d = defOf('townhall');
+    return (d && d.name) || 'Ратуша';
+  }
+  function thWhere() {
+    const n = thName();
+    if (n === 'Цитадель') return 'Цитадели';
+    if (/[ая]$/i.test(n)) return n.slice(0, -1) + 'е';
+    if (/[бвгджзклмнпрстфхцчшщ]$/i.test(n)) return n + 'е';
+    return n;
+  }
+  function unitOf(id) {
+    return (Sky.Data && Sky.Data.units && Sky.Data.units[id]) || null;
+  }
+  function sceneUI() {
+    return document.getElementById('scene-ui') || document.getElementById('ui') || document.body;
+  }
+
+  function syncPanelOpen() {
+    const any = !!(shopEl || sheetEl || armyEl || (modalBG && modalBG.parentNode));
+    document.body.classList.toggle('sky-panel-open', any);
+  }
+  function sfx(name) {
+    try { if (Sky.Audio && Sky.Audio.play) Sky.Audio.play(name || 'click'); } catch (e) { /* без звука */ }
+  }
+  function byLvl(type, lvl) {
+    const d = defOf(type);
+    if (!d || !d.levels) return null;
+    for (let i = 0; i < d.levels.length; i++) {
+      if (d.levels[i].lvl === lvl) return d.levels[i];
+    }
+    return null;
+  }
+  function maxLvlOf(type) {
+    const d = defOf(type);
+    if (!d || !d.levels || !d.levels.length) return 1;
+    return d.levels[d.levels.length - 1].lvl;
+  }
+  function countOf(type) {
+    return Sky.State && Sky.State.countOf ? Sky.State.countOf(type) : 0;
+  }
+  function limitOf(type) {
+    return Sky.State && Sky.State.limitOf ? Sky.State.limitOf(type) : 0;
+  }
+  function thLevel() {
+    return Sky.State && Sky.State.thLevel ? Sky.State.thLevel() : 1;
+  }
+
+  /* ================================================================
+     Стили
+     ================================================================ */
+  UI._style('panels', [
+    /* --- общая круглая кнопка закрытия --- */
+    '.sky-close{flex:none;width:56px;height:56px;min-width:56px;padding:0;border-radius:50%;',
+    '  border:3px solid var(--line,#0f1729);background:linear-gradient(180deg,#ff9a88,#d8442f);',
+    '  color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;',
+    '  box-shadow:0 4px 0 rgba(0,0,0,.32);}',
+    '.sky-close:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.32);}',
+    '.sky-close svg{width:26px;height:26px;}',
+    '.sky-modal-x{position:sticky;top:0;margin-left:auto;margin-bottom:-56px;z-index:4;}',
+    '.modal{position:relative;}',
+    '.modal-title{padding:0 46px;}',
+    '.modal-actions{flex-wrap:wrap;}',
+    '.modal-actions .btn{flex:1 1 128px;}',
+    '.modal-body{line-height:1.35;}',
+    '.gem-hint{display:flex;align-items:center;gap:8px;background:rgba(0,0,0,.2);border-radius:14px;',
+    '  padding:8px 10px;margin:0 0 12px;font-size:14px;line-height:1.25;color:#c9d6ee;text-align:left;}',
+    '.gem-hint svg{width:26px;height:26px;flex:none;}',
+    '.builder-info{display:block;background:rgba(0,0,0,.2);border-radius:14px;padding:8px 10px;',
+    '  margin:0 0 10px;font-size:14px;color:var(--dim);text-align:center;line-height:1.3;}',
+    '.builder-info b{color:var(--text);}',
+    '.btn-block{width:100%;}',
+    '.btn.poor{filter:grayscale(.55) brightness(.9);opacity:.85;}',
+    '.sky-empty{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;gap:10px;',
+    '  padding:30px 12px;color:var(--dim);font-size:16px;text-align:center;}',
+    '.sky-empty svg{width:48px;height:48px;opacity:.8;}',
+
+    /* --- магазин --- */
+    '.shop{z-index:34;padding:10px;}',
+    '@media (max-width:520px){.shop{top:calc(118px + var(--safe-t));}}',
+    '.shop-head{display:flex;align-items:center;gap:8px;margin-bottom:8px;flex:none;}',
+    '.shop-title{font-size:24px;flex:1;white-space:nowrap;}',
+    '.sky-tabs{display:flex;gap:6px;margin-bottom:8px;flex:none;}',
+    '.sky-tabs .tab{flex:1 1 0;min-width:0;min-height:64px;padding:4px 2px;border-radius:14px;',
+    '  flex-direction:column;gap:2px;font-size:14px;line-height:1.05;}',
+    '.sky-tabs .tab svg{width:26px;height:26px;}',
+    '@media (min-width:700px){.sky-tabs .tab{flex-direction:row;gap:7px;min-height:58px;font-size:16px;}}',
+    '.shop-grid{grid-template-columns:repeat(auto-fill,minmax(142px,1fr));padding-bottom:30px;align-content:start;}',
+    '@media (max-width:430px){.shop-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}}',
+    '@media (max-width:520px){',
+    '  .shop-grid{padding-bottom:40px;}',
+    '  .shop::after{content:"Листай ▼";position:absolute;left:0;right:0;bottom:0;height:36px;',
+    '    display:flex;align-items:flex-end;justify-content:center;padding-bottom:2px;',
+    '    background:linear-gradient(180deg,rgba(30,41,66,0),rgba(30,41,66,.96));',
+    '    font-size:12px;color:var(--dim);opacity:.95;pointer-events:none;z-index:2;',
+    '    border-radius:0 0 22px 22px;}',
+    '}',
+    '.card{min-height:150px;justify-content:flex-start;gap:5px;}',
+    '.card .card-name{width:100%;font-size:15px;font-weight:800;line-height:1.1;text-align:center;',
+    '  min-height:18px;display:flex;align-items:center;justify-content:center;}',
+    '.card .card-art{position:relative;width:100%;height:84px;}',
+    '.card .card-art canvas{width:100%;height:100%;display:block;}',
+    '.card .cnt-badge{position:absolute;top:2px;left:2px;z-index:3;padding:2px 8px;border-radius:999px;',
+    '  background:rgba(0,0,0,.58);color:#fff;font-size:12px;font-weight:800;line-height:1.25;}',
+    '.card .lvl-badge{position:absolute;top:2px;right:2px;z-index:3;padding:2px 7px;border-radius:999px;',
+    '  background:rgba(255,207,87,.94);color:#3a2a00;font-size:14px;font-weight:800;line-height:1.25;',
+    '  box-shadow:0 2px 0 rgba(0,0,0,.25);}',
+    '.card .status-badge{position:absolute;left:2px;bottom:2px;z-index:3;display:flex;align-items:center;',
+    '  gap:3px;max-width:calc(100% - 4px);padding:2px 6px;border-radius:999px;background:rgba(10,16,30,.7);',
+    '  color:#dbe4f7;font-size:11px;font-weight:800;line-height:1.2;white-space:nowrap;}',
+    '.card .status-badge svg{width:14px;height:14px;filter:brightness(1.5);flex:none;}',
+    '.card .status-badge.maxed{background:rgba(84,201,107,.92);color:#0d3a18;}',
+    '.card .card-cost{font-size:16px;}',
+    '.card-cost.elixir{color:#eec6ff;}',
+    '.card-cost.dark{color:#cbb6ff;}',
+    '.card-cost.gems{color:#b8f7c4;}',
+    '.card.locked{filter:none;}',
+    '.card.locked .card-cost{opacity:.7;}',
+    '@media (max-width:430px){',
+    '  .shop-title{font-size:21px;}',
+    '  .shop-head .sky-close{width:52px;height:52px;min-width:52px;}',
+    '  .shop-head .sky-close svg{width:24px;height:24px;}',
+    '  .sky-tabs .tab{min-height:58px;font-size:14px;}',
+    '  .sky-tabs .tab svg{width:23px;height:23px;}',
+    '}',
+
+    /* --- армия --- */
+    '.sky-army{position:absolute;left:0;right:0;bottom:0;top:calc(64px + var(--safe-t));',
+    '  z-index:35;display:flex;flex-direction:column;padding:10px 10px calc(8px + var(--safe-b));',
+    '  border-radius:24px 24px 0 0;}',
+    '@media (max-width:520px){.sky-army{top:calc(118px + var(--safe-t));}}',
+    '.sky-army > *{width:100%;max-width:980px;margin-left:auto;margin-right:auto;}',
+    '.army-head{display:flex;align-items:center;gap:8px;flex:none;}',
+    '.army-h-title{display:flex;align-items:center;gap:6px;font-size:21px;white-space:nowrap;}',
+    '.army-h-title svg{width:30px;height:30px;}',
+    '.army-cap{margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:1px;',
+    '  font-size:15px;color:var(--dim);white-space:nowrap;line-height:1.15;}',
+    '.army-cap b{color:var(--text);font-size:19px;}',
+    '.army-ships{display:flex;align-items:center;gap:4px;font-size:14px;}',
+    '.army-ships svg{width:20px;height:20px;flex:none;}',
+    '.army-cap.overflow .army-troops b, .army-cap.overflow .cap-all{color:#ffb3a8;}',
+    '.cap-warn{color:#ffb3a8;font-weight:800;}',
+    '.army-bar{margin:8px auto 6px;flex:none;}',
+    '.army-bar.overflow > i{background:linear-gradient(90deg,#ff9a88,#d8442f);}',
+    '.army-queue{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 8px;flex:none;scrollbar-width:none;}',
+    '.army-queue::-webkit-scrollbar{display:none;}',
+    '.q-card{position:relative;flex:none;width:212px;display:flex;gap:6px;align-items:center;padding:6px;',
+    '  border-radius:14px;background:rgba(0,0,0,.24);border:2px solid rgba(255,255,255,.08);}',
+    '.q-card.active{border-color:var(--accent);}',
+    '.q-art{width:44px;height:44px;flex:none;}',
+    '.q-art canvas{width:100%;height:100%;display:block;}',
+    '.q-mid{flex:1;min-width:0;}',
+    '.q-name{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
+    '.q-sub{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:2px;}',
+    '.q-lvl{font-size:14px;color:#ffd257;font-weight:800;line-height:1;}',
+    '.q-time{font-size:12px;color:var(--dim);margin-top:0;line-height:1;font-variant-numeric:tabular-nums;}',
+    '.q-bar{height:10px;margin-top:4px;}',
+    '.q-cancel{width:44px;height:44px;min-width:44px;padding:0;border-radius:50%;border:2px solid var(--line);',
+    '  background:linear-gradient(180deg,#ff9a88,#d8442f);display:flex;align-items:center;justify-content:center;cursor:pointer;}',
+    '.q-cancel svg{width:20px;height:20px;}',
+    '.army-body{flex:1;overflow-y:auto;min-height:0;padding:2px;margin:0 auto 6px;-webkit-overflow-scrolling:touch;}',
+    '.army-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}',
+    '@media (min-width:460px) and (max-width:699px){.army-grid{grid-template-columns:repeat(3,minmax(0,1fr));}}',
+    '@media (min-width:700px){.army-grid{grid-template-columns:repeat(auto-fill,175px);justify-content:center;gap:10px;}}',
+    '.unit-card{background:linear-gradient(180deg,#3a4c73,#28365a);border:3px solid var(--line);border-radius:16px;',
+    '  padding:6px;display:flex;flex-direction:column;align-items:center;gap:3px;box-shadow:0 4px 0 rgba(0,0,0,.3);}',
+    '.uc-art{position:relative;width:100%;height:74px;}',
+    '.uc-art canvas{width:100%;height:100%;display:block;}',
+    '.unit-card.locked-barracks .uc-art canvas{filter:grayscale(.85) brightness(.72);}',
+    '.unit-card.locked-barracks .uc-cost{opacity:.55;}',
+    '.unit-card.locked-barracks .uc-btns .btn{filter:grayscale(.8) brightness(.85);opacity:.7;}',
+    '.uc-lock{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;',
+    '  justify-content:center;gap:2px;padding:2px;border-radius:10px;background:rgba(12,18,32,.5);',
+    '  color:#fff;font-size:12px;font-weight:800;text-align:center;line-height:1.1;}',
+    '.uc-lock svg{width:26px;height:26px;filter:brightness(1.45) drop-shadow(0 2px 2px rgba(0,0,0,.45));}',
+    '.uc-lock b{font-size:13px;}',
+    '.uc-count{position:absolute;right:0;top:0;background:rgba(0,0,0,.62);border-radius:999px;',
+    '  font-size:12px;padding:1px 8px;color:#b8f7c4;}',
+    '.uc-name{font-size:15px;line-height:1.1;text-align:center;}',
+    '.uc-lvl{font-size:14px;color:#c3cee4;}',
+    '.uc-cost{display:flex;align-items:center;gap:3px;font-size:14px;color:#eec6ff;line-height:1;}',
+    '.uc-cost.gold{color:#ffe9a8;} .uc-cost.dark{color:#cbb6ff;} .uc-cost.gems{color:#b8f7c4;}',
+    '.uc-cost svg{width:18px;height:18px;}',
+    '.uc-btns{display:flex;gap:5px;width:100%;margin-top:2px;}',
+    '.uc-btns .btn{height:56px;min-height:56px;padding:0 6px;font-size:19px;border-radius:14px;}',
+    '.uc-btns .uc-add{flex:1;min-width:0;}',
+    '.uc-btns .uc-x5{width:56px;min-width:56px;font-size:16px;}',
+    '.army-tabs{display:flex;gap:8px;flex:none;padding-top:6px;border-top:2px solid rgba(0,0,0,.25);',
+    '  max-width:520px;margin-left:auto;margin-right:auto;}',
+    '.atab{flex:1;min-height:58px;border-radius:14px;border:3px solid var(--line);background:#22304d;',
+    '  color:var(--dim);font:inherit;font-size:15px;display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;}',
+    '.atab svg{width:24px;height:24px;}',
+    '.atab.active{background:linear-gradient(180deg,#ffe28a,var(--accent-2));color:#3a2a00;}',
+    '.army-hint{font-size:14px;color:var(--dim);text-align:center;padding:8px;}',
+    '.army-empty{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;gap:12px;',
+    '  padding:24px 10px;text-align:center;color:var(--dim);}',
+    '.army-empty .empty-title{font-size:16px;color:var(--text);line-height:1.25;}',
+    '.army-empty > svg{width:54px;height:54px;opacity:.6;}',
+    '.hero-row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;}',
+    '.hero-locked{width:124px;padding:8px;border-radius:16px;background:rgba(0,0,0,.22);',
+    '  border:2px dashed rgba(255,255,255,.2);display:flex;flex-direction:column;align-items:center;gap:3px;}',
+    '.hero-locked .uc-art{height:66px;width:100%;}',
+    '.hero-locked canvas{width:100%;height:100%;display:block;filter:brightness(0) opacity(.34);}',
+    '.hero-locked b{font-size:14px;}',
+    '.hero-locked span{font-size:12px;color:var(--dim);}',
+
+    /* --- карточка здания --- */
+    '.sky-sheet{z-index:36;padding:12px 12px 14px;}',
+    '.sky-sheet .sheet-head{gap:10px;align-items:flex-start;}',
+    '.sky-sheet .sheet-art{width:64px;height:64px;}',
+    '.sky-sheet .sheet-art canvas{width:100%;height:100%;display:block;}',
+    '.sheet-title-wrap{flex:1;min-width:0;padding-top:1px;}',
+    '.sky-sheet .sheet-title{font-size:20px;}',
+    '.sky-sheet .sheet-sub{font-size:14px;}',
+    '.sky-sheet .stat-row{margin-top:8px;}',
+    '.sky-sheet .stat{padding:5px 9px;font-size:14px;}',
+    '.sky-sheet .stat b{font-size:17px;}',
+    '.sky-sheet .stat .up{font-size:14px;margin-left:2px;}',
+    '.sheet-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;}',
+    '.sheet-main .btn{width:100%;padding:0 6px;font-size:16px;gap:5px;}',
+    '.sheet-main .btn svg{width:22px;height:22px;}',
+    '.sheet-main .btn-cost{font-size:15px;margin-left:2px;}',
+    '.sheet-main .btn-icon{width:auto;}',
+    '.sheet-main .sheet-boost{font-size:17px;}',
+    '.sheet-boost .btn-cost{font-size:16px;}',
+    '.sheet-timer{flex-direction:column;gap:4px;padding:6px 8px;align-items:stretch;}',
+    '.sheet-timer-row{display:flex;align-items:center;justify-content:center;gap:5px;line-height:1.1;}',
+    '.sheet-timer .sheet-bar{display:block;height:8px;margin-top:1px;}',
+    '.sheet-bar{height:12px;flex:none;}',
+    '.btn-cost{display:inline-flex;align-items:center;gap:3px;margin-left:4px;font-size:17px;}',
+    '.btn-cost svg{width:20px;height:20px;}',
+    '.sky-sheet .sheet-actions{margin-top:10px;align-items:flex-start;}',
+    '.sky-sheet .sheet-actions .btn-icon{height:56px;min-height:56px;align-self:flex-start;}',
+    '@media (max-width:380px){',
+    '  .sky-sheet .sheet-title{font-size:18px;}',
+    '  .sheet-main .btn{font-size:15px;gap:4px;padding:0 4px;}',
+    '  .sheet-main .btn svg{width:20px;height:20px;}',
+    '  .sheet-main .btn-cost{font-size:14px;}',
+    '  .sheet-main .sheet-timer{font-size:14px;}',
+    '}',
+
+    /* --- настройки --- */
+    '.set-row{display:flex;align-items:center;gap:10px;background:rgba(0,0,0,.2);border-radius:16px;padding:8px 10px;margin-bottom:8px;}',
+    '.set-ico{width:38px;height:38px;flex:none;display:flex;align-items:center;justify-content:center;}',
+    '.set-ico svg{width:32px;height:32px;}',
+    '.set-label{flex:1;font-size:17px;}',
+    '.sky-toggle{min-width:116px;min-height:56px;padding:0 12px;border-radius:16px;border:3px solid var(--line);',
+    '  font:inherit;font-size:16px;display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;',
+    '  background:linear-gradient(180deg,#46588a,#2b3a5b);color:#dbe4f7;box-shadow:0 4px 0 rgba(0,0,0,.3);}',
+    '.sky-toggle svg{width:22px;height:22px;}',
+    '.sky-toggle.on{background:linear-gradient(180deg,#8aea9e,#43b45b);color:#0d3a18;}',
+    '.set-wide{width:100%;margin-top:8px;}',
+    '.set-meta{text-align:center;color:var(--dim);font-size:14px;margin-top:12px;}',
+    '.how-list{display:flex;flex-direction:column;gap:10px;margin:4px 0 8px;}',
+    '.how-row{display:flex;align-items:center;gap:10px;background:rgba(0,0,0,.2);border-radius:14px;padding:8px 10px;font-size:16px;}',
+    '.how-row svg{width:34px;height:34px;flex:none;}',
+    '.set-section{display:flex;align-items:center;gap:8px;margin:14px 0 6px;font-size:17px;color:var(--dim);}',
+    '.set-section svg{width:24px;height:24px;}',
+    '.soon-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;}',
+    '.soon-item{display:flex;align-items:center;gap:7px;background:rgba(0,0,0,.2);border-radius:12px;',
+    '  padding:8px 10px;font-size:15px;color:#dbe4f7;line-height:1.15;}',
+    '.soon-item .dot{width:9px;height:9px;border-radius:50%;background:var(--accent);flex:none;}',
+    '.soon-more{grid-column:1/-1;text-align:center;color:var(--dim);font-size:15px;padding:4px 0 0;}',
+
+    /* --- док --- */
+    '.dock-btn .lbl{font-size:14px;line-height:1;letter-spacing:-.4px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
+    '.dock-btn.big .lbl{font-size:15px;}',
+    '@media (max-width:520px){',
+    '  #dock{gap:6px;}',
+    '  .dock-btn{width:80px;}',
+    '  .dock-btn.big{width:96px;}',
+    '  .dock-btn .lbl{font-size:14px;letter-spacing:-.5px;}',
+    '}',
+    '@media (max-width:370px){.dock-btn{width:76px;}}',
+    '@media (min-width:521px) and (max-width:899px){',
+    '  #dock{gap:8px;}',
+    '  .dock-btn{width:82px;height:82px;}',
+    '  .dock-btn.big{width:96px;height:96px;}',
+    '}',
+    'body.sky-panel-open #collect-all{visibility:hidden !important;pointer-events:none !important;}',
+    '.set-sep{height:2px;background:rgba(255,255,255,.1);border-radius:2px;margin:14px 0 2px;}',
+    '.set-reset{background:rgba(229,83,61,.16);color:#ffb3a8;border-color:rgba(0,0,0,.5);box-shadow:none;}',
+    '.how-row.hero-how{background:rgba(255,207,87,.12);}'
+  ].join('\n'));
+
+  /* ================================================================
+     Модалки
+     ================================================================ */
+  let modalBG = null;
+  let modalPanel = null;
+
+  function modalRoot() {
+    let r = document.getElementById('modal-root');
+    if (!r) {
+      r = document.createElement('div');
+      r.id = 'modal-root';
+      document.body.appendChild(r);
+    }
+    return r;
+  }
+
+  const KIND_CLASS = { primary: 'btn-primary', green: 'btn-green', red: 'btn-red', dark: 'btn-dark', plain: '' };
+
+  UI.modal = function (opts) {
+    opts = opts || {};
+    const root = modalRoot();
+    UI.closeModal();
+
+    const bg = document.createElement('div');
+    bg.className = 'modal-bg';
+    const panel = document.createElement('div');
+    panel.className = 'modal panel';
+
+    let actions = Array.isArray(opts.actions) ? opts.actions.slice() : [];
+    if (!actions.length) actions = [{ label: 'Понятно', kind: 'primary' }];
+
+    panel.innerHTML = [
+      '<button type="button" class="sky-close sky-modal-x" data-close aria-label="Закрыть">' + icon('x') + '</button>',
+      opts.icon ? '<div class="modal-icon">' + icon(opts.icon) + '</div>' : '',
+      opts.title ? '<div class="modal-title">' + esc(opts.title) + '</div>' : '',
+      opts.text ? '<div class="modal-text">' + esc(opts.text) + '</div>' : '',
+      opts.bodyHTML ? '<div class="modal-body">' + opts.bodyHTML + '</div>' : '',
+      '<div class="modal-actions"></div>'
+    ].join('');
+
+    const row = panel.querySelector('.modal-actions');
+    actions.forEach(function (act) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'btn ' + (KIND_CLASS[act.kind] || '');
+      if (act.disabled) b.disabled = true;
+      b.innerHTML = (act.icon ? icon(act.icon) : '') + '<span>' + esc(act.label || '') + '</span>';
+      b.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        if (act.disabled) return;
+        UI.closeModal();
+        if (typeof act.onClick === 'function') act.onClick(ev);
+      });
+      row.appendChild(b);
+    });
+
+    panel.querySelector('[data-close]').addEventListener('click', function () {
+      UI.closeModal();
+    });
+
+    if (opts.dismissible !== false) {
+      bg.addEventListener('click', function (ev) {
+        if (ev.target === bg) UI.closeModal();
+      });
+    }
+
+    bg.appendChild(panel);
+    root.appendChild(bg);
+    modalBG = bg;
+    modalPanel = panel;
+    syncPanelOpen();
+    return panel;
+  };
+
+  UI.closeModal = function () {
+    if (modalBG && modalBG.parentNode) modalBG.parentNode.removeChild(modalBG);
+    modalBG = null;
+    modalPanel = null;
+    syncPanelOpen();
+  };
+
+  UI.confirm = function (o) {
+    o = o || {};
+    UI.modal({
+      title: o.title || 'Точно?',
+      icon: o.icon || '#i-check',
+      text: o.text || '',
+      dismissible: o.dismissible !== false,
+      actions: [
+        {
+          label: o.noLabel || 'Отмена',
+          kind: 'dark',
+          onClick: function () { if (typeof o.onNo === 'function') o.onNo(); }
+        },
+        {
+          label: o.yesLabel || 'Да',
+          kind: o.kind || 'primary',
+          onClick: function () { if (typeof o.onYes === 'function') o.onYes(); }
+        }
+      ]
+    });
+  };
+
+  /* ================================================================
+     Рисовалки-превью (с запасным вариантом, если Sky.Art не готов)
+     ================================================================ */
+  function prep(canvas, w, h) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.max(1, Math.round(w * dpr));
+    canvas.height = Math.max(1, Math.round(h * dpr));
+    const ctx = canvas.getContext('2d');
+    // арт рисует в координатах самого канваса (canvas.width / canvas.height)
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    return ctx;
+  }
+
+  function hasInk(canvas) {
+    try {
+      const ctx = canvas.getContext('2d');
+      const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      for (let i = 3; i < data.length; i += 32) {
+        if (data[i] > 8) return true;
+      }
+    } catch (e) { return true; }
+    return false;
+  }
+
+  function tint(hex, amt) {
+    if (typeof hex !== 'string' || hex.charAt(0) !== '#' || hex.length < 7) return hex || '#8fb3e0';
+    const n = parseInt(hex.slice(1, 7), 16);
+    let r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+    r = Math.max(0, Math.min(255, Math.round(r + amt)));
+    g = Math.max(0, Math.min(255, Math.round(g + amt)));
+    b = Math.max(0, Math.min(255, Math.round(b + amt)));
+    return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
+  }
+
+  function fallbackBuilding(ctx, w, h, def) {
+    const col = (def && def.color) || '#8fb3e0';
+    const cx = w / 2;
+    const cy = h * 0.72;
+    const bw = Math.min(w * 0.66, 118);
+    const bh = bw * 0.46;
+    const ht = bw * 0.36;
+
+    ctx.save();
+    // земля
+    ctx.globalAlpha = 0.22;
+    ctx.fillStyle = '#000';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + bh * 0.2, bw * 0.52, bh * 0.34, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    const top = { x: cx, y: cy - bh / 2 - ht };
+    const right = { x: cx + bw / 2, y: cy - ht };
+    const bottom = { x: cx, y: cy + bh / 2 - ht };
+    const left = { x: cx - bw / 2, y: cy - ht };
+    const baseR = { x: cx + bw / 2, y: cy };
+    const baseB = { x: cx, y: cy + bh / 2 };
+    const baseL = { x: cx - bw / 2, y: cy };
+
+    ctx.strokeStyle = 'rgba(0,0,0,.4)';
+    ctx.lineWidth = 2;
+
+    // левая грань
+    ctx.beginPath();
+    ctx.moveTo(baseL.x, baseL.y);
+    ctx.lineTo(baseB.x, baseB.y);
+    ctx.lineTo(bottom.x, bottom.y);
+    ctx.lineTo(left.x, left.y);
+    ctx.closePath();
+    ctx.fillStyle = tint(col, -46);
+    ctx.fill();
+    ctx.stroke();
+
+    // правая грань
+    ctx.beginPath();
+    ctx.moveTo(baseR.x, baseR.y);
+    ctx.lineTo(baseB.x, baseB.y);
+    ctx.lineTo(bottom.x, bottom.y);
+    ctx.lineTo(right.x, right.y);
+    ctx.closePath();
+    ctx.fillStyle = tint(col, -22);
+    ctx.fill();
+    ctx.stroke();
+
+    // верх
+    ctx.beginPath();
+    ctx.moveTo(top.x, top.y);
+    ctx.lineTo(right.x, right.y);
+    ctx.lineTo(bottom.x, bottom.y);
+    ctx.lineTo(left.x, left.y);
+    ctx.closePath();
+    ctx.fillStyle = tint(col, 30);
+    ctx.fill();
+    ctx.stroke();
+
+    // дверь
+    ctx.fillStyle = 'rgba(40,25,10,.55)';
+    ctx.beginPath();
+    ctx.ellipse(cx - bw * 0.13, cy + bh * 0.06, bw * 0.075, bh * 0.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function fallbackUnit(ctx, w, h, u) {
+    const col = (u && u.color) || '#ffcf57';
+    const cx = w / 2;
+    const cy = h * 0.58;
+    const r = Math.min(w, h) * 0.24;
+
+    ctx.save();
+    ctx.globalAlpha = 0.22;
+    ctx.fillStyle = '#000';
+    ctx.beginPath();
+    ctx.ellipse(cx, h * 0.9, r * 1.1, r * 0.34, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    // тело
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + r * 0.55, r * 0.85, r * 1.15, 0, 0, Math.PI * 2);
+    ctx.fillStyle = tint(col, -20);
+    ctx.fill();
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = 'rgba(0,0,0,.4)';
+    ctx.stroke();
+
+    // голова
+    ctx.beginPath();
+    ctx.arc(cx, cy - r * 0.65, r * 0.72, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffd9a8';
+    ctx.fill();
+    ctx.stroke();
+
+    // шлем
+    ctx.beginPath();
+    ctx.arc(cx, cy - r * 0.72, r * 0.78, Math.PI * 1.02, Math.PI * 1.98);
+    ctx.closePath();
+    ctx.fillStyle = col;
+    ctx.fill();
+    ctx.stroke();
+
+    // глаза
+    ctx.fillStyle = '#26324a';
+    ctx.beginPath();
+    ctx.arc(cx - r * 0.26, cy - r * 0.55, r * 0.1, 0, Math.PI * 2);
+    ctx.arc(cx + r * 0.26, cy - r * 0.55, r * 0.1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawBuilding(canvas, type, level) {
+    if (!canvas) return;
+    const w = canvas.clientWidth || canvas.parentElement && canvas.parentElement.clientWidth || 130;
+    const h = canvas.clientHeight || canvas.parentElement && canvas.parentElement.clientHeight || 84;
+    prep(canvas, w, h);
+
+    if (Sky.Art && typeof Sky.Art.buildingThumb === 'function') {
+      try {
+        Sky.Art.buildingThumb(canvas, type, level || 1);
+        if (hasInk(canvas)) return;
+      } catch (e) { /* рисуем запасной вариант */ }
+      prep(canvas, w, h);
+    }
+    const ctx = canvas.getContext('2d');
+    fallbackBuilding(ctx, canvas.width, canvas.height, defOf(type));
+  }
+
+  function drawUnit(canvas, id) {
+    if (!canvas) return;
+    const w = canvas.clientWidth || canvas.parentElement && canvas.parentElement.clientWidth || 72;
+    const h = canvas.clientHeight || canvas.parentElement && canvas.parentElement.clientHeight || 72;
+    prep(canvas, w, h);
+
+    if (Sky.Art && typeof Sky.Art.unitThumb === 'function') {
+      try {
+        Sky.Art.unitThumb(canvas, id);
+        if (hasInk(canvas)) return;
+      } catch (e) { /* запасной вариант */ }
+      prep(canvas, w, h);
+    }
+    const ctx = canvas.getContext('2d');
+    fallbackUnit(ctx, canvas.width, canvas.height, unitOf(id));
+  }
+
+  const OBSTACLE_NAMES = {
+    bush: 'Куст',
+    rock: 'Камень',
+    stump: 'Пень',
+    mushroom: 'Грибы',
+    flower: 'Цветы'
+  };
+
+  function drawObstacle(canvas, kind) {
+    if (!canvas) return;
+    const w = canvas.clientWidth || 64;
+    const h = canvas.clientHeight || 64;
+    prep(canvas, w, h);
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width;
+    const H = canvas.height;
+    ctx.clearRect(0, 0, W, H);
+    const s = Math.min(W, H);
+    const cx = W / 2;
+    const cy = H * 0.76;
+    const lw = Math.max(1.5, s / 28);
+
+    ctx.fillStyle = 'rgba(0,0,0,.22)';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + s * 0.02, s * 0.3, s * 0.09, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,.4)';
+    ctx.lineWidth = lw;
+
+    if (kind === 'rock') {
+      ctx.beginPath();
+      ctx.moveTo(cx - s * 0.26, cy);
+      ctx.lineTo(cx - s * 0.18, cy - s * 0.28);
+      ctx.lineTo(cx + s * 0.02, cy - s * 0.4);
+      ctx.lineTo(cx + s * 0.26, cy - s * 0.2);
+      ctx.lineTo(cx + s * 0.22, cy);
+      ctx.closePath();
+      ctx.fillStyle = '#98a2b5';
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,.28)';
+      ctx.beginPath();
+      ctx.moveTo(cx - s * 0.12, cy - s * 0.24);
+      ctx.lineTo(cx + s * 0.02, cy - s * 0.34);
+      ctx.lineTo(cx + s * 0.08, cy - s * 0.24);
+      ctx.closePath();
+      ctx.fill();
+    } else if (kind === 'stump') {
+      ctx.fillStyle = '#8a5a2b';
+      ctx.beginPath();
+      ctx.roundRect ? ctx.roundRect(cx - s * 0.17, cy - s * 0.3, s * 0.34, s * 0.3, s * 0.05)
+        : ctx.rect(cx - s * 0.17, cy - s * 0.3, s * 0.34, s * 0.3);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#c89a5b';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy - s * 0.3, s * 0.17, s * 0.06, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(90,55,20,.6)';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy - s * 0.3, s * 0.09, s * 0.03, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (kind === 'mushroom') {
+      ctx.fillStyle = '#f0e6d2';
+      ctx.beginPath();
+      ctx.roundRect ? ctx.roundRect(cx - s * 0.06, cy - s * 0.22, s * 0.12, s * 0.22, s * 0.04)
+        : ctx.rect(cx - s * 0.06, cy - s * 0.22, s * 0.12, s * 0.22);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(cx, cy - s * 0.24, s * 0.24, s * 0.14, 0, Math.PI, Math.PI * 2);
+      ctx.closePath();
+      ctx.fillStyle = '#d9534f';
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#fff';
+      [[-0.1, -0.29], [0.08, -0.33], [0.16, -0.24]].forEach(function (p) {
+        ctx.beginPath();
+        ctx.arc(cx + s * p[0], cy + s * p[1], s * 0.035, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    } else if (kind === 'flower') {
+      ctx.strokeStyle = '#4f8a3b';
+      ctx.lineWidth = lw * 2;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx, cy - s * 0.26);
+      ctx.stroke();
+      ctx.fillStyle = '#5f9440';
+      ctx.beginPath();
+      ctx.ellipse(cx - s * 0.1, cy - s * 0.12, s * 0.1, s * 0.045, -0.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ff9ec4';
+      for (let i = 0; i < 5; i++) {
+        const a = -Math.PI / 2 + i * Math.PI * 2 / 5;
+        ctx.beginPath();
+        ctx.arc(cx + Math.cos(a) * s * 0.1, cy - s * 0.28 + Math.sin(a) * s * 0.1, s * 0.075, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = '#ffd257';
+      ctx.beginPath();
+      ctx.arc(cx, cy - s * 0.28, s * 0.055, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      // куст
+      ctx.fillStyle = '#4f8a3b';
+      [[-0.15, 0.02, 0.15], [0.12, 0.02, 0.14], [0, -0.12, 0.18]].forEach(function (p) {
+        ctx.beginPath();
+        ctx.arc(cx + s * p[0], cy - s * p[1], s * p[2], 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      });
+      ctx.fillStyle = '#68a84c';
+      ctx.beginPath();
+      ctx.arc(cx - s * 0.1, cy - s * 0.18, s * 0.11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#e5533d';
+      ctx.beginPath();
+      ctx.arc(cx + s * 0.1, cy - s * 0.18, s * 0.035, 0, Math.PI * 2);
+      ctx.arc(cx - s * 0.03, cy - s * 0.02, s * 0.035, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  /* ================================================================
+     Док
+     ================================================================ */
+  let dockItems = [];
+
+  UI.setDock = function (items) {
+    const dock = document.getElementById('dock');
+    if (!dock) return;
+    dockItems = Array.isArray(items) ? items.slice() : [];
+    dock.innerHTML = '';
+    dockItems.forEach(function (it) {
+      if (!it) return;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'dock-btn' + (it.big ? ' big' : '') + (it.active ? ' active' : '');
+      if (it.id != null) b.setAttribute('data-id', String(it.id));
+      const href = UI._iconHref(it.icon);
+      let badge = '';
+      const n = parseInt(it.badge, 10);
+      if (n > 0) badge = '<span class="dot">' + (n > 99 ? '99+' : n) + '</span>';
+      b.innerHTML = (href ? '<svg aria-hidden="true"><use href="' + href + '"/></svg>' : '') +
+        '<span class="lbl">' + esc(it.label || '') + '</span>' + badge;
+      b.addEventListener('click', function () {
+        sfx('click');
+        if (typeof it.onClick === 'function') it.onClick();
+      });
+      dock.appendChild(b);
+    });
+  };
+
+  UI.setDockVisible = function (v) {
+    const dock = document.getElementById('dock');
+    if (dock) dock.classList.toggle('hidden', !v);
+  };
+
+  /* ================================================================
+     Магазин
+     ================================================================ */
+  const SHOP_CATS = [
+    { id: 'defense', label: 'Оборона', icon: '#i-shield', match: ['defense'] },
+    { id: 'resource', label: 'Ресурсы', icon: '#i-gold', match: ['resource', 'storage'] },
+    { id: 'army', label: 'Армия', icon: '#i-people', match: ['army'] },
+    { id: 'other', label: 'Прочее', icon: '#i-gear', match: ['other', 'trap', 'wall'] }
+  ];
+
+  let shopEl = null;
+  let shopOpts = {};
+  let shopCat = 'defense';
+
+  function shopList(catId) {
+    const all = (Sky.Data && Sky.Data.buildings) || {};
+    const cat = SHOP_CATS.filter(function (c) { return c.id === catId; })[0] || SHOP_CATS[3];
+    const list = [];
+    Object.keys(all).forEach(function (type) {
+      const d = all[type];
+      if (!d || d.hidden || type === 'townhall' || type === 'builder_hut') return;
+      const c = d.category || 'other';
+      // неизвестную категорию показываем в «Прочее»
+      const known = SHOP_CATS.some(function (x) { return x.match.indexOf(c) >= 0; });
+      const inCat = cat.match.indexOf(c) >= 0 || (cat.id === 'other' && !known);
+      if (!inCat) return;
+      list.push(type);
+    });
+    list.sort(function (a, b) {
+      const da = defOf(a) || {}, db = defOf(b) || {};
+      const ua = (da.unlockTH || 1) <= thLevel() ? 0 : 1;
+      const ub = (db.unlockTH || 1) <= thLevel() ? 0 : 1;
+      if (ua !== ub) return ua - ub;
+      if ((da.unlockTH || 1) !== (db.unlockTH || 1)) return (da.unlockTH || 1) - (db.unlockTH || 1);
+      return String(da.name || a).localeCompare(String(db.name || b), 'ru');
+    });
+    return list;
+  }
+
+  function ownedLevel(type) {
+    const g = Sky.State && Sky.State.game;
+    if (!g || !g.buildings) return 0;
+    let best = 0;
+    for (let i = 0; i < g.buildings.length; i++) {
+      const b = g.buildings[i];
+      if (b.type === type && (b.level || 0) > best) best = b.level | 0;
+    }
+    return best;
+  }
+
+  function shopCardHTML(type) {
+    const d = defOf(type) || {};
+    const ld = (Sky.State.levelDef && Sky.State.levelDef(type, 1)) || {};
+    const cost = ld.cost || 0;
+    const cur = ld.currency || d.currency || 'gold';
+    const unlockTH = d.unlockTH || 1;
+    const locked = unlockTH > thLevel();
+    const limit = limitOf(type);
+    const have = countOf(type);
+    const maxed = limit > 0 && have >= limit;
+    const myLvl = ownedLevel(type);
+    const cls = 'card' + (locked ? ' locked' : '') + (maxed ? ' maxed' : '');
+
+    let status = '';
+    if (locked) {
+      status = '<div class="status-badge">' + icon('lock') + '<span>' + esc(thName()) + ' ' + unlockTH + '</span></div>';
+    } else if (maxed) {
+      status = '<div class="status-badge maxed"><span>Все построены</span></div>';
+    }
+
+    return [
+      '<div class="' + cls + '" data-type="' + esc(type) + '" role="button" tabindex="0">',
+      '  <div class="card-name">' + esc(d.name || type) + '</div>',
+      '  <div class="card-art"><canvas></canvas>' +
+        (limit > 0 ? '<span class="cnt-badge">' + have + '/' + limit + '</span>' : '') +
+        (myLvl > 0 ? '<span class="lvl-badge" title="Твой максимальный уровень">Ур. ' + myLvl + '</span>' : '') +
+        status +
+        '</div>',
+      maxed ? '' : '<div class="card-cost ' + curClass(cur) + '">' + icon(curIcon(cur)) + '<span>' + fmt(cost) + '</span></div>',
+      '</div>'
+    ].join('');
+  }
+
+  function renderShop() {
+    if (!shopEl) return;
+    const grid = shopEl.querySelector('.shop-grid');
+    if (!grid) return;
+    grid.scrollTop = 0;
+
+    shopEl.querySelectorAll('.tab').forEach(function (t) {
+      t.classList.toggle('active', t.getAttribute('data-cat') === shopCat);
+    });
+
+    const list = shopList(shopCat);
+    if (!list.length) {
+      grid.innerHTML = '<div class="sky-empty">' + icon('lock') + '<div>Пока пусто</div></div>';
+      return;
+    }
+    grid.innerHTML = list.map(shopCardHTML).join('');
+
+    list.forEach(function (type) {
+      const card = grid.querySelector('[data-type="' + type + '"]');
+      if (!card) return;
+      drawBuilding(card.querySelector('canvas'), type, 1);
+
+      const d = defOf(type) || {};
+      const unlockTH = d.unlockTH || 1;
+      const limit = limitOf(type);
+      const maxed = limit > 0 && countOf(type) >= limit;
+      card.addEventListener('click', function () {
+        if (unlockTH > thLevel()) {
+          UI.toast('Нужна ' + thName() + ' ' + unlockTH, 'bad', '#i-lock');
+          return;
+        }
+        if (maxed) {
+          UI.toast('Все построены', 'bad', '#i-lock');
+          return;
+        }
+        sfx('click');
+        if (typeof shopOpts.onPick === 'function') {
+          try { shopOpts.onPick(type); } catch (e) { console.error('[shop]', e); }
+        }
+        UI.closeShop();
+      });
+    });
+  }
+
+  UI.openShop = function (opts) {
+    shopOpts = opts || {};
+    if (sheetEl) UI.closeSheet();
+    if (armyEl) UI.closeArmy();
+    if (!shopEl) {
+      shopEl = document.createElement('div');
+      shopEl.className = 'shop panel';
+      shopEl.innerHTML = [
+        '<div class="shop-head">',
+        '  <div class="shop-title">Магазин</div>',
+        '  <button type="button" class="sky-close" data-close aria-label="Закрыть">' + icon('x') + '</button>',
+        '</div>',
+        '<div class="tabs sky-tabs">' + SHOP_CATS.map(function (c) {
+          return '<button type="button" class="tab" data-cat="' + c.id + '">' + icon(c.icon) + '<span>' + c.label + '</span></button>';
+        }).join('') + '</div>',
+        '<div class="shop-grid"></div>'
+      ].join('');
+      sceneUI().appendChild(shopEl);
+
+      shopEl.querySelector('[data-close]').addEventListener('click', function () {
+        UI.closeShop();
+      });
+      shopEl.querySelectorAll('.tab').forEach(function (tab) {
+        tab.addEventListener('click', function () {
+          sfx('click');
+          shopCat = tab.getAttribute('data-cat') || 'defense';
+          renderShop();
+        });
+      });
+    }
+    renderShop();
+    syncPanelOpen();
+  };
+
+  UI.closeShop = function (silent) {
+    if (!shopEl) return;
+    if (shopEl.parentNode) shopEl.parentNode.removeChild(shopEl);
+    shopEl = null;
+    syncPanelOpen();
+    const cb = shopOpts && shopOpts.onClose;
+    shopOpts = {};
+    if (!silent && typeof cb === 'function') {
+      try { cb(); } catch (e) { console.error('[shop] onClose', e); }
+    }
+  };
+
+  /* ================================================================
+     Армия
+     ================================================================ */
+  let armyEl = null;
+  let armyTab = 'troops';
+  let armyTimer = null;
+  let armyDockWasHidden = false;
+  let armyHadDock = false;
+
+  function armyUnits() {
+    const all = (Sky.Data && Sky.Data.units) || {};
+    const th = thLevel();
+    const out = [];
+    Object.keys(all).forEach(function (id) {
+      const u = all[id];
+      if (!u || u.kind !== 'troop') return;
+      if ((u.unlockTH || 1) > th) return;
+      out.push(u);
+    });
+    out.sort(function (a, b) {
+      const ua = a.unlockTH || 1;
+      const ub = b.unlockTH || 1;
+      if (ua !== ub) return ua - ub;
+      const ha = a.housing || 1;
+      const hb = b.housing || 1;
+      if (ha !== hb) return ha - hb;
+      const sa = (Sky.State.unitStats && Sky.State.unitStats(a.id)) || {};
+      const sb = (Sky.State.unitStats && Sky.State.unitStats(b.id)) || {};
+      if ((sa.cost || 0) !== (sb.cost || 0)) return (sa.cost || 0) - (sb.cost || 0);
+      return String(a.name || a.id).localeCompare(String(b.name || b.id), 'ru');
+    });
+    return out;
+  }
+
+  function heroUnits() {
+    const all = (Sky.Data && Sky.Data.units) || {};
+    const th = thLevel();
+    const out = [];
+    Object.keys(all).forEach(function (id) {
+      const u = all[id];
+      if (!u || u.kind !== 'hero') return;
+      if ((u.unlockTH || 1) > th) return;
+      out.push(u);
+    });
+    return out;
+  }
+
+  function barracksNeed(u) {
+    if (!u) return 1;
+    return u.unlockBarracks != null ? u.unlockBarracks : (u.unlockTH || 1);
+  }
+
+  function troopCardHTML(u) {
+    const stats = (Sky.State.unitStats && Sky.State.unitStats(u.id)) || u.levels[0] || {};
+    const cur = stats.currency || 'elixir';
+    const have = (Sky.State.game.army && Sky.State.game.army[u.id]) || 0;
+    const lvl = (Sky.State.unitLevel && Sky.State.unitLevel(u.id)) || 1;
+    const need = barracksNeed(u);
+    const bLvl = (Sky.State.barracksLevel && Sky.State.barracksLevel()) || 0;
+    const locked = bLvl < need;
+    return [
+      '<div class="unit-card' + (locked ? ' locked-barracks' : '') + '" data-unit="' + esc(u.id) + '">',
+      '  <div class="uc-art"><canvas></canvas>' +
+        (have > 0 ? '<span class="uc-count">×' + have + '</span>' : '') +
+        (locked ? '<div class="uc-lock">' + icon('lock') + '<b>Казарма ' + need + '</b></div>' : '') +
+        '</div>',
+      '  <div class="uc-name">' + esc(u.name || u.id) + '</div>',
+      '  <div class="uc-lvl">Ур. ' + lvl + '</div>',
+      '  <div class="uc-cost ' + curClass(cur) + '">' + icon(curIcon(cur)) + '<span>' + fmt(stats.cost || 0) + '</span></div>',
+      '  <div class="uc-btns">',
+      '    <button type="button" class="btn btn-green uc-add"' + (locked ? ' disabled' : '') + '>+1</button>',
+      '    <button type="button" class="btn uc-x5"' + (locked ? ' disabled' : '') + '>×5</button>',
+      '  </div>',
+      '</div>'
+    ].join('');
+  }
+
+  function heroCardHTML(u) {
+    const lvl = (Sky.State.heroLevel && Sky.State.heroLevel(u.id)) || 0;
+    const next = (u.levels && u.levels[lvl]) || null;
+    let label, costHTML = '', cls = 'btn btn-primary uc-add', dis = '';
+    if (!next) {
+      label = 'Максимум';
+      dis = ' disabled';
+    } else if ((next.th || 1) > thLevel()) {
+      label = thName() + ' ' + (next.th || 1);
+      dis = ' disabled';
+    } else {
+      label = lvl > 0 ? 'Улучшить' : 'Нанять';
+      costHTML = '<div class="uc-cost dark">' + icon('#i-dark') + '<span>' + fmt(next.cost || 0) + '</span></div>';
+      const afford = !!(Sky.State.canAfford && Sky.State.canAfford(next.cost || 0, next.currency || 'dark'));
+      if (!afford) cls += ' poor';
+    }
+    return [
+      '<div class="unit-card" data-hero="' + esc(u.id) + '">',
+      '  <div class="uc-art"><canvas></canvas></div>',
+      '  <div class="uc-name">' + esc(u.name || u.id) + '</div>',
+      '  <div class="uc-lvl">' + (lvl > 0 ? 'Уровень ' + lvl : 'Не нанят') + '</div>',
+      costHTML,
+      '  <div class="uc-btns">',
+      '    <button type="button" class="' + cls + '"' + dis + '>' + label + '</button>',
+      '  </div>',
+      '</div>'
+    ].join('');
+  }
+
+  function train(id, n) {
+    if (!Sky.State || !Sky.State.train) return;
+    const u = unitOf(id);
+    const need = barracksNeed(u);
+    const bLvl = (Sky.State.barracksLevel && Sky.State.barracksLevel()) || 0;
+    if (bLvl < need) {
+      UI.toast('Нужна казарма ' + need, 'bad', '#i-lock');
+      return;
+    }
+    const r = Sky.State.train(id, n);
+    if (!r || !r.ok) {
+      UI.toast((r && r.error) || 'Не получилось', 'bad', '#i-x');
+    }
+  }
+
+  function bindTroopCard(card) {
+    const id = card.getAttribute('data-unit');
+    const add = card.querySelector('.uc-add');
+    const x5 = card.querySelector('.uc-x5');
+
+    if (add) add.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      train(id, 1);
+    });
+    if (x5) x5.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      train(id, 5);
+    });
+
+    let pressTimer = null;
+    let longPressed = false;
+
+    card.addEventListener('pointerdown', function (ev) {
+      if (ev.target.closest('button')) return;
+      longPressed = false;
+      clearTimeout(pressTimer);
+      pressTimer = setTimeout(function () {
+        longPressed = true;
+        if (navigator.vibrate) { try { navigator.vibrate(12); } catch (e) { /* ignore */ } }
+        train(id, 5);
+      }, 550);
+    });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (t) {
+      card.addEventListener(t, function () { clearTimeout(pressTimer); });
+    });
+    card.addEventListener('click', function (ev) {
+      if (ev.target.closest('button')) return;
+      if (longPressed) { longPressed = false; return; }
+      train(id, 1);
+    });
+  }
+
+  function bindHeroCard(card) {
+    const id = card.getAttribute('data-hero');
+    const btn = card.querySelector('.uc-add');
+    if (!btn || btn.disabled) return;
+    btn.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      const r = Sky.State.upgradeHero(id);
+      if (!r || !r.ok) UI.toast((r && r.error) || 'Не получилось', 'bad', '#i-x');
+      else {
+        sfx('build');
+        UI.toast('Герой стал сильнее!', 'good', '#i-up');
+      }
+    });
+  }
+
+  function renderTroops() {
+    const grid = armyEl.querySelector('.army-grid');
+    const list = armyUnits();
+    if (!list.length) {
+      const th = thLevel();
+      const all = (Sky.Data && Sky.Data.units) || {};
+      let gate = null;
+      Object.keys(all).forEach(function (id) {
+        const u = all[id];
+        if (!u || u.kind !== 'troop') return;
+        const need = u.unlockTH || 1;
+        if (need > th && (gate == null || need < gate)) gate = need;
+      });
+      grid.innerHTML = '<div class="army-empty">' + icon('shield') +
+        '<div class="empty-title">' + (gate
+          ? 'Войска откроются на ' + esc(thWhere()) + ' ' + gate
+          : 'Казарма пока пуста') + '</div></div>';
+      return;
+    }
+    grid.innerHTML = list.map(troopCardHTML).join('');
+    const bLvl = (Sky.State.barracksLevel && Sky.State.barracksLevel()) || 0;
+    list.forEach(function (u) {
+      const card = grid.querySelector('[data-unit="' + u.id + '"]');
+      if (!card) return;
+      drawUnit(card.querySelector('canvas'), u.id);
+      if (bLvl < barracksNeed(u)) {
+        card.addEventListener('click', function (ev) {
+          if (ev.target.closest('button')) return;
+          UI.toast('Нужна казарма ' + barracksNeed(u), 'bad', '#i-lock');
+        });
+        return;
+      }
+      bindTroopCard(card);
+    });
+  }
+
+  function renderHeroes() {
+    const grid = armyEl.querySelector('.army-grid');
+    const list = heroUnits();
+    if (!list.length) {
+      const th = thLevel();
+      const king = unitOf('king') || { name: 'Король', unlockTH: 7 };
+      const queen = unitOf('queen') || { name: 'Королева', unlockTH: 9 };
+      const gate = Math.min(king.unlockTH || 7, queen.unlockTH || 9);
+      const card = function (u) {
+        return '<div class="hero-locked" data-hero-sil="' + esc(u.id || u.name) + '">' +
+          '<div class="uc-art"><canvas data-sil="' + esc(u.id || '') + '"></canvas></div>' +
+          '<b>' + esc(u.name) + '</b>' +
+          '<span>' + esc(thName()) + ' ' + (u.unlockTH || 7) + '</span></div>';
+      };
+      grid.innerHTML = '<div class="army-empty">' +
+        '<div class="empty-title">Герои откроются на ' + esc(thWhere()) + ' ' + gate + '</div>' +
+        '<div class="hero-row">' + card(king) + card(queen) + '</div></div>';
+      grid.querySelectorAll('canvas[data-sil]').forEach(function (cv) {
+        const id = cv.getAttribute('data-sil');
+        if (id) drawUnit(cv, id);
+      });
+      return;
+    }
+    grid.innerHTML = list.map(heroCardHTML).join('');
+    list.forEach(function (u) {
+      const card = grid.querySelector('[data-hero="' + u.id + '"]');
+      if (!card) return;
+      drawUnit(card.querySelector('canvas'), u.id);
+      bindHeroCard(card);
+    });
+  }
+
+  function renderQueue() {
+    if (!armyEl) return;
+    const box = armyEl.querySelector('.army-queue');
+    const q = (Sky.State.game && Sky.State.game.training) || [];
+    if (!q.length) {
+      box.classList.add('hidden');
+      box.innerHTML = '';
+      return;
+    }
+    box.classList.remove('hidden');
+    box.innerHTML = q.map(function (t, i) {
+      const u = unitOf(t.unitId) || {};
+      const lvl = (Sky.State.unitLevel && Sky.State.unitLevel(t.unitId)) || 1;
+      return [
+        '<div class="q-card" data-i="' + i + '">',
+        '  <div class="q-art"><canvas></canvas></div>',
+        '  <div class="q-mid">',
+        '    <div class="q-name">' + esc(u.name || t.unitId) + ' ×' + (t.count || 1) + '</div>',
+        '    <div class="q-sub"><span class="q-lvl">Ур. ' + lvl + '</span><span class="q-time">…</span></div>',
+        '    <div class="bar slim q-bar"><i></i></div>',
+        '  </div>',
+        '  <button type="button" class="q-cancel" aria-label="Отменить">' + icon('x') + '</button>',
+        '</div>'
+      ].join('');
+    }).join('');
+
+    q.forEach(function (t, i) {
+      const card = box.querySelector('[data-i="' + i + '"]');
+      if (!card) return;
+      drawUnit(card.querySelector('canvas'), t.unitId);
+      card.querySelector('.q-cancel').addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        const r = Sky.State.cancelTrain(i);
+        if (!r || !r.ok) UI.toast('Не получилось отменить', 'bad', '#i-x');
+      });
+    });
+    updateQueueTimers();
+  }
+
+  function updateQueueTimers() {
+    if (!armyEl) return;
+    const box = armyEl.querySelector('.army-queue');
+    if (!box) return;
+    const q = (Sky.State.game && Sky.State.game.training) || [];
+    const now = Date.now();
+    q.forEach(function (t, i) {
+      const card = box.querySelector('[data-i="' + i + '"]');
+      if (!card) return;
+      const bar = card.querySelector('.q-bar i');
+      const label = card.querySelector('.q-time');
+      const start = t.startAt != null ? t.startAt : t.endAt - 1000;
+      const total = Math.max(1, t.endAt - start);
+      const p = Math.max(0, Math.min(1, (now - start) / total));
+      if (bar) bar.style.width = Math.round(p * 100) + '%';
+      if (label) {
+        if (start > now + 60) label.textContent = 'Ждёт';
+        else label.textContent = timeStr(Math.max(0, (t.endAt - now) / 1000));
+      }
+      card.classList.toggle('active', start <= now && t.endAt > now);
+    });
+  }
+
+  function updateArmyCapacity() {
+    if (!armyEl) return;
+    const cap = (Sky.State.armyCap && Sky.State.armyCap()) || 0;
+    const used = ((Sky.State.armyUsed && Sky.State.armyUsed()) || 0) +
+      ((Sky.State.trainingUsed && Sky.State.trainingUsed()) || 0);
+    const usedEl = armyEl.querySelector('.army-troops b');
+    const allEl = armyEl.querySelector('.army-cap .cap-all');
+    const fill = armyEl.querySelector('.army-bar i');
+    if (usedEl) usedEl.textContent = String(used);
+    if (allEl) allEl.textContent = '/' + cap;
+    const capEl = armyEl.querySelector('.army-cap');
+    const overflow = used > cap;
+    if (capEl) {
+      const ships = (Sky.State.countOf && Sky.State.countOf('army_camp')) || 0;
+      const shipsEl = capEl.querySelector('.cap-ships');
+      if (shipsEl) shipsEl.textContent = String(ships);
+      const warn = capEl.querySelector('.cap-warn');
+      if (warn) warn.classList.toggle('hidden', !overflow);
+      capEl.classList.toggle('overflow', overflow);
+      capEl.setAttribute('aria-label', 'Занято ' + used + ' из ' + cap + ' мест; дирижаблей: ' + ships);
+    }
+    if (fill) fill.style.width = (cap > 0 ? Math.min(100, Math.round(used / cap * 100)) : 0) + '%';
+    const bar = armyEl.querySelector('.army-bar');
+    if (bar) bar.classList.toggle('overflow', overflow);
+  }
+
+  function renderArmy() {
+    if (!armyEl) return;
+    armyEl.querySelectorAll('.atab').forEach(function (t) {
+      t.classList.toggle('active', t.getAttribute('data-tab') === armyTab);
+    });
+    updateArmyCapacity();
+    renderQueue();
+    if (armyTab === 'heroes') renderHeroes();
+    else renderTroops();
+  }
+
+  UI.openArmy = function () {
+    if (armyEl) {
+      if (document.body.contains(armyEl)) { renderArmy(); return; }
+      // панель осталась от прошлой сцены и уже detached — пересоздаём
+      clearInterval(armyTimer);
+      armyTimer = null;
+      armyEl = null;
+      armyHadDock = false;
+    }
+    if (sheetEl) UI.closeSheet();
+    if (shopEl) UI.closeShop();
+
+    // прячем док, чтобы вкладки панели были доступны
+    const dock = document.getElementById('dock');
+    armyHadDock = !!dock;
+    armyDockWasHidden = dock ? dock.classList.contains('hidden') : true;
+    UI.setDockVisible(false);
+
+    armyEl = document.createElement('div');
+    armyEl.className = 'sky-army panel';
+    armyEl.innerHTML = [
+      '<div class="army-head">',
+      '  <div class="army-h-title">' + icon('shield') + '<span>Армия</span></div>',
+      '  <div class="army-cap" role="status" aria-label="Занято 0 из 0 мест">',
+      '    <div class="army-ships">' + airshipIcon() + '<span>Дирижабли: <b class="cap-ships">0</b></span></div>',
+      '    <div class="army-troops">Войска: <b>0</b><span class="cap-all">/0</span> <span class="cap-warn hidden">Переполнено</span></div>',
+      '  </div>',
+      '  <button type="button" class="sky-close" data-close aria-label="Закрыть">' + icon('x') + '</button>',
+      '</div>',
+      '<div class="bar army-bar"><i style="width:0%"></i></div>',
+      '<div class="army-queue hidden"></div>',
+      '<div class="army-body"><div class="army-grid"></div></div>',
+      '<div class="army-tabs">',
+      '  <button type="button" class="atab" data-tab="troops">' + icon('swords') + '<span>Войска</span></button>',
+      '  <button type="button" class="atab" data-tab="heroes">' + icon('people') + '<span>Герои</span></button>',
+      '</div>'
+    ].join('');
+    sceneUI().appendChild(armyEl);
+
+    armyEl.querySelector('[data-close]').addEventListener('click', function () {
+      UI.closeArmy();
+    });
+    armyEl.querySelectorAll('.atab').forEach(function (tab) {
+      tab.addEventListener('click', function () {
+        sfx('click');
+        armyTab = tab.getAttribute('data-tab') || 'troops';
+        renderArmy();
+      });
+    });
+
+    clearInterval(armyTimer);
+    armyTimer = setInterval(function () {
+      if (!armyEl) { clearInterval(armyTimer); armyTimer = null; return; }
+      if (!document.body.contains(armyEl)) {
+        // панель осталась от прошлой сцены — больше не тикаем
+        clearInterval(armyTimer);
+        armyTimer = null;
+        armyEl = null;
+        armyHadDock = false;
+        return;
+      }
+      updateQueueTimers();
+      updateArmyCapacity();
+    }, 1000);
+
+    renderArmy();
+    syncPanelOpen();
+  };
+
+  UI.closeArmy = function () {
+    clearInterval(armyTimer);
+    armyTimer = null;
+    const wasOpen = !!armyEl;
+    const wasAttached = !!(armyEl && document.body.contains(armyEl));
+    if (armyEl && armyEl.parentNode) armyEl.parentNode.removeChild(armyEl);
+    armyEl = null;
+    if (wasOpen && wasAttached && armyHadDock) UI.setDockVisible(!armyDockWasHidden);
+    armyHadDock = false;
+    syncPanelOpen();
+  };
+
+  /* ================================================================
+     Карточка здания
+     ================================================================ */
+  let sheetEl = null;
+  let sheetB = null;
+  let sheetOpts = {};
+  let sheetSig = '';
+  let sheetMode = 'building';
+  let sheetOb = null;
+
+  function pendingOf(b) {
+    if (!Sky.State || !Sky.State.pendingLoot) return 0;
+    try { return Sky.State.pendingLoot(b) || 0; } catch (e) { return 0; }
+  }
+
+  function sheetStatsHTML(b) {
+    const d = defOf(b.type) || {};
+    const ld = (Sky.State.levelDef && Sky.State.levelDef(b.type, b.level)) || {};
+    const next = byLvl(b.type, (b.level || 0) + 1);
+    const showNext = !!(next && (next.th || 1) <= thLevel());
+    const items = [];
+
+    function pair(cur, nxt) {
+      cur = cur == null ? 0 : cur;
+      if (showNext && nxt != null && nxt > cur) {
+        return fmt(cur) + ' <span class="up">→ ' + fmt(nxt) + '</span>';
+      }
+      return fmt(cur);
+    }
+
+    if (ld.hp) items.push(['Здоровье', pair(ld.hp, next && next.hp)]);
+    if (ld.dps) items.push([ld.splashRadius ? 'Урон по площади' : 'Урон', pair(ld.dps, next && next.dps)]);
+    if (ld.production) {
+      const mult = C.PRODUCTION_MULT || 1;
+      const perHour = Math.round(ld.production * mult);
+      const nextHour = next && next.production ? Math.round(next.production * mult) : null;
+      items.push(['Добыча/ч', '+' + pair(perHour, nextHour)]);
+    }
+    if (ld.capacity) {
+      items.push([d.category === 'army' ? 'Места' : 'Вместимость', pair(ld.capacity, next && next.capacity)]);
+    }
+    if (ld.healPerSec) items.push(['Лечение/с', pair(ld.healPerSec, next && next.healPerSec)]);
+
+    return '<div class="stat-row">' + items.slice(0, 3).map(function (it) {
+      return '<div class="stat">' + it[0] + '<b>' + it[1] + '</b></div>';
+    }).join('') + '</div>';
+  }
+
+  function sheetMainHTML(b, out) {
+    const d = defOf(b.type) || {};
+    const ld = (Sky.State.levelDef && Sky.State.levelDef(b.type, b.level)) || {};
+
+    if (out.upgrading) {
+      const gems = (Sky.State.amount && Sky.State.amount('gems')) || 0;
+      const boost = Math.max(1, Math.ceil(out.left / 60));
+      const canBoost = gems >= boost;
+      return [
+        '<button type="button" class="btn btn-primary sheet-timer" disabled>',
+        '  <span class="sheet-timer-row">' + icon('clock') +
+        '<span class="js-left">Готово через ' + timeStr(out.left) + '</span></span>',
+        '  <span class="bar sheet-bar js-bar"><i style="width:' + Math.round(out.progress * 100) + '%"></i></span>',
+        '</button>',
+        '<button type="button" class="btn btn-green sheet-boost' + (canBoost ? '' : ' poor') + '"' +
+        ' data-act="boost" data-poor="' + (canBoost ? '0' : '1') + '"' +
+        ' aria-label="Ускорить за ' + boost + ' кристаллов">' +
+        icon('gem') + '<span>Ускорить · <span data-js-boost>' + fmt(boost) + '</span></span></button>'
+      ].join('');
+    }
+
+    const parts = [];
+    const isCollector = !!(ld.production && ld.capacity);
+    const pending = pendingOf(b);
+    if (isCollector && pending > 0) {
+      const resCur = (Sky.State.resourceOf && Sky.State.resourceOf(b.type)) || ld.currency || d.currency || 'gold';
+      parts.push('<button type="button" class="btn btn-green" data-act="collect">' +
+        icon(curIcon(resCur)) +
+        '<span>Собрать +<span data-js-collect>' + fmt(pending) + '</span></span></button>');
+    }
+
+    const lvl = b.level || 0;
+    const maxLvl = maxLvlOf(b.type);
+    const next = byLvl(b.type, lvl + 1);
+
+    if (!next || lvl >= maxLvl) {
+      parts.push('<button type="button" class="btn" disabled>' + icon('up') + '<span>Максимум</span></button>');
+    } else if (b.type !== 'townhall' && (next.th || 1) > thLevel()) {
+      parts.push('<button type="button" class="btn" disabled>' + icon('lock') +
+        '<span>' + esc(thName()) + ' ' + (next.th || 1) + '</span></button>');
+    } else {
+      const cur = next.currency || 'gold';
+      const afford = !!(Sky.State.canAfford && Sky.State.canAfford(next.cost || 0, cur));
+      parts.push('<button type="button" class="btn btn-primary' + (afford ? '' : ' poor') + '" data-act="upgrade" data-poor="' +
+        (afford ? '0' : '1') + '">' + icon('up') + '<span>Улучшить</span>' +
+        '<span class="btn-cost">' + icon(curIcon(cur)) + '<span>' + fmt(next.cost || 0) + '</span></span></button>');
+    }
+
+    return parts.join('');
+  }
+
+  function sheetSigFor(b) {
+    const upgrading = !!(b.upEnd && b.upEnd > Date.now());
+    const pending = pendingOf(b) > 0 ? 1 : 0;
+    const ld = (Sky.State.levelDef && Sky.State.levelDef(b.type, b.level)) || {};
+    const next = byLvl(b.type, (b.level || 0) + 1);
+    const afford = next && Sky.State.canAfford
+      ? (Sky.State.canAfford(next.cost || 0, next.currency || 'gold') ? 1 : 0)
+      : 0;
+    return [b.uid, b.level, b.upTo || 0, upgrading ? 1 : 0, pending, afford, ld.production ? 1 : 0].join('|');
+  }
+
+  function renderSheet() {
+    if (!sheetEl || !sheetB) return;
+    const b = sheetB;
+    const d = defOf(b.type) || {};
+    const now = Date.now();
+    const left = b.upEnd ? Math.max(0, (b.upEnd - now) / 1000) : 0;
+    const getTotal = b.upTime || (left > 0 ? left * 1000 : 1);
+    const progress = b.upEnd ? Math.max(0, Math.min(1, 1 - (b.upEnd - now) / getTotal)) : 0;
+    const upgrading = !!(b.upEnd && b.upEnd > now);
+    const building = !b.level || b.level <= 0;
+    const out = { upgrading: upgrading, left: left, progress: progress };
+
+    const tools = [];
+    if (upgrading) {
+      tools.push('<button type="button" class="btn btn-icon btn-red sheet-cancel" data-act="cancel"' +
+        ' aria-label="Отменить" title="Отменить">' + icon('x') + '</button>');
+    }
+    if (typeof sheetOpts.onMove === 'function') {
+      tools.push('<button type="button" class="btn btn-icon" data-act="move" aria-label="Перенести" title="Перенести">' +
+        icon('move') + '</button>');
+    }
+    if (!upgrading && typeof sheetOpts.onSell === 'function' && b.type !== 'townhall') {
+      tools.push('<button type="button" class="btn btn-icon" data-act="sell" aria-label="Продать" title="Продать">' +
+        icon('trash') + '</button>');
+    }
+
+    sheetEl.innerHTML = [
+      '<div class="sheet-head">',
+      '  <div class="sheet-art"><canvas></canvas></div>',
+      '  <div class="sheet-title-wrap">',
+      '    <div class="sheet-title">' + esc(d.name || b.type) + (building ? ' · Строится' : '') + '</div>',
+      '    <div class="sheet-sub">' + (building ? 'Новое здание' : 'Уровень ' + b.level) + '</div>',
+      '  </div>',
+      '  <button type="button" class="sky-close" data-close aria-label="Закрыть">' + icon('x') + '</button>',
+      '</div>',
+      sheetStatsHTML(b),
+      '<div class="sheet-actions">' + tools.join('') + '<div class="sheet-main">' + sheetMainHTML(b, out) + '</div></div>'
+    ].join('');
+
+    drawBuilding(sheetEl.querySelector('canvas'), b.type, b.level || 1);
+
+    sheetEl.querySelector('[data-close]').addEventListener('click', function () {
+      UI.closeSheet();
+    });
+
+    sheetEl.querySelectorAll('[data-act]').forEach(function (actEl) {
+      actEl.addEventListener('click', function () {
+        const act = actEl.getAttribute('data-act');
+        if (act === 'cancel') {
+          const isNew = !b.level || b.level <= 0;
+          UI.confirm({
+            title: isNew ? 'Отменить стройку?' : 'Отменить улучшение?',
+            text: isNew ? 'Вернём всю цену' : 'Вернём половину цены',
+            icon: '#i-clock',
+            yesLabel: 'Отменить',
+            noLabel: 'Оставить',
+            kind: 'red',
+            onYes: function () {
+              const r = Sky.State.cancelUpgrade(b.uid);
+              if (!r || !r.ok) {
+                UI.toast('Не получилось отменить', 'bad', '#i-x');
+                return;
+              }
+              sfx('click');
+              UI.toast(isNew ? 'Стройка отменена' : 'Улучшение отменено', 'good', '#i-check');
+              if (UI.refresh) UI.refresh();
+              if (isNew) UI.closeSheet(true);
+            }
+          });
+          return;
+        }
+        if (act === 'move') {
+          if (typeof sheetOpts.onMove !== 'function') return;
+          const cb = sheetOpts.onMove;
+          UI.closeSheet(true);
+          try { cb(b); } catch (e) { console.error('[sheet] onMove', e); }
+          return;
+        }
+        if (act === 'sell') {
+          if (typeof sheetOpts.onSell !== 'function') return;
+          const cb = sheetOpts.onSell;
+          UI.confirm({
+            title: 'Продать?',
+            text: 'Вернём половину цены',
+            icon: '#i-trash',
+            yesLabel: 'Продать',
+            noLabel: 'Отмена',
+            kind: 'red',
+            onYes: function () {
+              UI.closeSheet(true);
+              try { cb(b); } catch (e) { console.error('[sheet] onSell', e); }
+            }
+          });
+          return;
+        }
+        if (act === 'collect') {
+          const got = Sky.State.collect(b.uid);
+          if (got > 0) {
+            const ld = Sky.State.levelDef(b.type, b.level) || {};
+            const cur = ld.currency || d.currency || 'gold';
+            UI.toast('+' + fmt(got), cur, curIcon(cur));
+            sfx('coin');
+          }
+          return;
+        }
+        if (act === 'boost') {
+          if (actEl.getAttribute('data-poor') === '1') {
+            UI.toast('Не хватает кристаллов', 'bad', '#i-gem');
+            return;
+          }
+          const r = Sky.State.finishNow(b.uid);
+          if (!r || !r.ok) {
+            // стройка могла закончиться сама в эту же секунду
+            if (!b.upEnd) { renderSheet(); return; }
+            UI.toast('Не хватает кристаллов', 'bad', '#i-gem');
+            return;
+          }
+          sfx('upgrade');
+          UI.toast('Готово!', 'good', '#i-check');
+          Sky.Bus.emit('fx:build', b);
+          if (UI.refresh) UI.refresh();
+          return;
+        }
+        if (act === 'upgrade') {
+          if (actEl.getAttribute('data-poor') === '1') {
+            const next = byLvl(b.type, (b.level || 0) + 1) || {};
+            UI.toast('Не хватает: ' + curName(next.currency || 'gold'), 'bad', curIcon(next.currency || 'gold'));
+            return;
+          }
+          const r = Sky.State.upgrade(b.uid);
+          if (!r || !r.ok) {
+            UI.toast((r && r.error) || 'Не получилось', 'bad', '#i-x');
+          } else {
+            sfx('build');
+            Sky.Bus.emit('fx:build', b);
+            if (UI.refresh) UI.refresh();
+          }
+        }
+      });
+    });
+
+    sheetSig = sheetSigFor(b);
+  }
+
+  function tickSheet() {
+    if (!sheetEl || sheetMode !== 'building' || !sheetB) return;
+    const b = sheetB;
+    const now = Date.now();
+    if (sheetSig !== sheetSigFor(b)) {
+      renderSheet();
+      return;
+    }
+    const col = sheetEl.querySelector('[data-js-collect]');
+    if (col) col.textContent = fmt(pendingOf(b));
+    if (!b.upEnd) return;
+    const left = Math.max(0, (b.upEnd - now) / 1000);
+    const total = b.upTime || 1;
+    const p = Math.max(0, Math.min(1, 1 - (b.upEnd - now) / total));
+    const bar = sheetEl.querySelector('.js-bar i');
+    const lbl = sheetEl.querySelector('.js-left');
+    if (bar) bar.style.width = Math.round(p * 100) + '%';
+    if (lbl) lbl.textContent = 'Готово через ' + timeStr(left);
+
+    // цена ускорения пересчитывается каждую секунду
+    const boost = Math.max(1, Math.ceil(left / 60));
+    const boostVal = sheetEl.querySelector('[data-js-boost]');
+    if (boostVal) boostVal.textContent = fmt(boost);
+    const boostBtn = sheetEl.querySelector('[data-act="boost"]');
+    if (boostBtn) {
+      const gems = (Sky.State.amount && Sky.State.amount('gems')) || 0;
+      const poor = gems < boost;
+      boostBtn.classList.toggle('poor', poor);
+      boostBtn.setAttribute('data-poor', poor ? '1' : '0');
+      boostBtn.setAttribute('aria-label', 'Ускорить за ' + boost + ' кристаллов');
+    }
+  }
+
+  function renderObstacleSheet() {
+    if (!sheetEl || !sheetOb) return;
+    const o = sheetOb;
+    const now = Date.now();
+    const secs = (Sky.State.obstacleSeconds && Sky.State.obstacleSeconds(o.kind)) || 6;
+    const free = (Sky.State.freeBuilders && Sky.State.freeBuilders()) || 0;
+    const removing = !!(o.end && o.end > now);
+    const name = OBSTACLE_NAMES[o.kind] || 'Препятствие';
+
+    let button;
+    if (removing) {
+      button = '<button type="button" class="btn" disabled>' + icon('clock') +
+        '<span>Убирается…</span></button>';
+    } else if (free <= 0) {
+      button = '<button type="button" class="btn btn-green poor" data-act="remove" data-poor="1">' +
+        icon('hammer') + '<span>Все строители заняты</span></button>';
+    } else {
+      button = '<button type="button" class="btn btn-green" data-act="remove">' +
+        icon('trash') + '<span>Убрать · ' + secs + 'с</span></button>';
+    }
+
+    sheetEl.innerHTML = [
+      '<div class="sheet-head">',
+      '  <div class="sheet-art"><canvas></canvas></div>',
+      '  <div class="sheet-title-wrap">',
+      '    <div class="sheet-title">' + esc(name) + '</div>',
+      '    <div class="sheet-sub">Препятствие</div>',
+      '  </div>',
+      '  <button type="button" class="sky-close" data-close aria-label="Закрыть">' + icon('x') + '</button>',
+      '</div>',
+      '<div class="stat-row">',
+      '  <div class="stat">Награда<b>+1 кристалл</b></div>',
+      '  <div class="stat">Время<b>' + secs + 'с</b></div>',
+      '</div>',
+      '<div class="sheet-actions"><div class="sheet-main">' + button + '</div></div>'
+    ].join('');
+
+    drawObstacle(sheetEl.querySelector('canvas'), o.kind);
+
+    sheetEl.querySelector('[data-close]').addEventListener('click', function () {
+      UI.closeSheet();
+    });
+
+    const btn = sheetEl.querySelector('[data-act="remove"]');
+    if (btn) {
+      btn.addEventListener('click', function () {
+        if (btn.getAttribute('data-poor') === '1') {
+          UI.toast('Все строители заняты', 'bad', '#i-hammer');
+          return;
+        }
+        const r = Sky.State.removeObstacle(o.uid);
+        if (!r || !r.ok) {
+          UI.toast((r && r.error) || 'Не получилось', 'bad', '#i-x');
+          return;
+        }
+        sfx('click');
+        UI.toast('Убираем…', 'good', '#i-clock');
+        UI.closeSheet(true);
+      });
+    }
+  }
+
+  UI.obstacleSheet = function (obstacle, opts) {
+    if (!obstacle) return;
+    if (shopEl) UI.closeShop();
+    if (armyEl) UI.closeArmy();
+    sheetMode = 'obstacle';
+    sheetOb = obstacle;
+    sheetB = null;
+    sheetOpts = opts || {};
+    if (!sheetEl) {
+      sheetEl = document.createElement('div');
+      sheetEl.className = 'sheet panel sky-sheet';
+      sceneUI().appendChild(sheetEl);
+    }
+    renderObstacleSheet();
+    syncPanelOpen();
+  };
+
+  UI.buildingSheet = function (b, opts) {
+    if (!b) return;
+    if (shopEl) UI.closeShop();
+    if (armyEl) UI.closeArmy();
+    sheetMode = 'building';
+    sheetOb = null;
+    sheetB = b;
+    sheetOpts = opts || {};
+    if (!sheetEl) {
+      sheetEl = document.createElement('div');
+      sheetEl.className = 'sheet panel sky-sheet';
+      sceneUI().appendChild(sheetEl);
+    }
+    renderSheet();
+    syncPanelOpen();
+  };
+
+  UI.closeSheet = function (silent) {
+    if (!sheetEl) return;
+    if (sheetEl.parentNode) sheetEl.parentNode.removeChild(sheetEl);
+    sheetEl = null;
+    sheetB = null;
+    sheetOb = null;
+    sheetMode = 'building';
+    sheetSig = '';
+    syncPanelOpen();
+    const cb = sheetOpts && sheetOpts.onClose;
+    sheetOpts = {};
+    if (!silent && typeof cb === 'function') {
+      try { cb(); } catch (e) { console.error('[sheet] onClose', e); }
+    }
+  };
+
+  /* ================================================================
+     Настройки
+     ================================================================ */
+  const PLATFORM_NAME = { yandex: 'Яндекс Игры', vk: 'ВКонтакте', local: 'Локально' };
+
+  function toggleRowHTML(key, label, ico) {
+    const g = (Sky.State && Sky.State.game) || {};
+    const on = !!(g.settings && g.settings[key]);
+    return [
+      '<div class="set-row">',
+      '  <div class="set-ico">' + icon(ico) + '</div>',
+      '  <div class="set-label">' + label + '</div>',
+      '  <button type="button" class="sky-toggle' + (on ? ' on' : '') + '" data-set="' + key + '">' +
+        icon(on ? 'check' : 'x') + '<span>' + (on ? 'Вкл' : 'Выкл') + '</span></button>',
+      '</div>'
+    ].join('');
+  }
+
+  function comingSoonHTML() {
+    const meta = (Sky.Data && Sky.Data.meta) || {};
+    const raw = meta.comingSoon;
+    if (!raw || !raw.length) return '';
+    const MAP = {
+      'TH11+': 'Цитадель 11+',
+      'Скаттершот': 'Каменная катапульта',
+      'Орёл-артиллерия': 'Небесная артиллерия',
+      'Мульти-башня лучников': 'Мульти-башня арбалетчиков',
+      'Мульти-гир-башня': 'Мульти-шестерённая башня',
+      'Рикошет-пушка': 'Рикошетная пушка',
+      'Супер-башня магов': 'Большая башня магов',
+      'Герои TH11+': 'Герои Цитадели 11+'
+    };
+    const names = [];
+    for (let i = 0; i < raw.length; i++) {
+      const it = raw[i];
+      let name = typeof it === 'string' ? it : (it && (it.name || it.title));
+      if (!name) continue;
+      name = String(name);
+      names.push(MAP[name] || name);
+    }
+    if (!names.length) return '';
+    const first = names.slice(0, 6);
+    return [
+      '<div class="set-section">' + icon('star') + '<span>Что дальше?</span></div>',
+      '<div class="soon-list">',
+      first.map(function (n) {
+        return '<div class="soon-item"><span class="dot"></span><span>' + esc(n) + '</span></div>';
+      }).join(''),
+      names.length > 6 ? '<div class="soon-more">и другое</div>' : '',
+      '</div>'
+    ].join('');
+  }
+
+  UI.openSettings = function () {
+    if (shopEl) UI.closeShop();
+    if (sheetEl) UI.closeSheet();
+    if (armyEl) UI.closeArmy();
+
+    const g = (Sky.State && Sky.State.game) || {};
+    const ver = (C.VERSION != null ? C.VERSION : 1);
+    const pid = (Sky.Platform && Sky.Platform.id) || 'local';
+    const pname = PLATFORM_NAME[pid] || pid;
+
+    const body = [
+      toggleRowHTML('sound', 'Звук', '#i-hammer'),
+      toggleRowHTML('music', 'Музыка', '#i-star'),
+      '<button type="button" class="btn btn-dark set-wide" data-act="how">' + icon('star') + '<span>Как играть</span></button>',
+      comingSoonHTML(),
+      '<div class="set-sep"></div>',
+      '<button type="button" class="btn btn-dark set-wide set-reset" data-act="reset">' + icon('trash') + '<span>Сбросить прогресс</span></button>',
+      '<div class="set-meta">Версия ' + ver + ' · ' + esc(pname) + '</div>'
+    ].join('');
+
+    const m = UI.modal({
+      title: 'Настройки',
+      icon: '#i-gear',
+      bodyHTML: body,
+      actions: [{ label: 'Готово', kind: 'primary', icon: '#i-check' }]
+    });
+
+    m.querySelectorAll('[data-set]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const key = btn.getAttribute('data-set');
+        const cur = !!(Sky.State.game.settings[key]);
+        const val = !cur;
+        Sky.State.setSetting(key, val);
+        btn.classList.toggle('on', val);
+        btn.innerHTML = icon(val ? 'check' : 'x') + '<span>' + (val ? 'Вкл' : 'Выкл') + '</span>';
+        sfx(val ? 'click' : 'click');
+        try {
+          if (Sky.Audio) {
+            if (key === 'sound' && Sky.Audio.setEnabled) Sky.Audio.setEnabled(val);
+            if (key === 'music' && Sky.Audio.setMusic) Sky.Audio.setMusic(val);
+          }
+        } catch (e) { /* ignore */ }
+      });
+    });
+
+    const how = m.querySelector('[data-act="how"]');
+    if (how) how.addEventListener('click', function () {
+      UI.modal({
+        title: 'Как играть',
+        icon: '#i-star',
+        bodyHTML: [
+          '<div class="how-list">',
+          '<div class="how-row">' + icon('gold') + '<span>Собери золото с шахты</span></div>',
+          '<div class="how-row">' + icon('hammer') + '<span>Построй и улучшай ' + esc(thName()) + '</span></div>',
+          '<div class="how-row">' + icon('shield') + '<span>Тренируй войска в казарме</span></div>',
+          '<div class="how-row">' + airshipIcon() + '<span>Строй дирижабли и защищай базу</span></div>',
+          '<div class="how-row">' + icon('swords') + '<span>Выбери бой: ПвП или ПвЕ</span></div>',
+          '<div class="how-row hero-how">' + icon('star') + '<span>Получай звёзды и кубки</span></div>',
+          '</div>'
+        ].join(''),
+        actions: [{ label: 'Понятно', kind: 'primary', icon: '#i-check' }]
+      });
+    });
+
+    const reset = m.querySelector('[data-act="reset"]');
+    if (reset) reset.addEventListener('click', function () {
+      UI.confirm({
+        title: 'Начать заново?',
+        text: 'Весь прогресс пропадёт. Это нельзя отменить.',
+        icon: '#i-trash',
+        yesLabel: 'Сбросить',
+        noLabel: 'Отмена',
+        kind: 'red',
+        onYes: function () {
+          Sky.State.reset();
+          UI.toast('Новая игра!', 'good', '#i-star');
+        }
+      });
+    });
+  };
+
+  /* ================================================================
+     Клавиатура, подписки
+     ================================================================ */
+  function closeTop() {
+    if (modalBG) { UI.closeModal(); return true; }
+    if (sheetEl) { UI.closeSheet(); return true; }
+    if (shopEl) { UI.closeShop(); return true; }
+    if (armyEl) { UI.closeArmy(); return true; }
+    return false;
+  }
+
+  let panelsInited = false;
+
+  UI._initPanels = function () {
+    if (panelsInited) return;
+    panelsInited = true;
+
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape' || ev.key === 'Esc') {
+        if (closeTop()) ev.preventDefault();
+      }
+    });
+
+    // клик по фону вокруг карточки здания не мешает канвасу — панель закрыта = её нет
+
+    if (!Sky.Bus) return;
+
+    Sky.Bus.on('scene:changed', function () {
+      // панель армии могла остаться detached после очистки #scene-ui
+      if (armyEl && !document.body.contains(armyEl)) {
+        clearInterval(armyTimer);
+        armyTimer = null;
+        armyEl = null;
+        armyHadDock = false;
+      }
+      syncPanelOpen();
+    });
+
+    Sky.Bus.on('game:changed', function () {
+      if (sheetEl) {
+        if (sheetMode === 'obstacle') renderObstacleSheet();
+        else renderSheet();
+      }
+      if (armyEl) renderArmy();
+    });
+
+    Sky.Bus.on('tick', function () {
+      if (sheetEl && sheetMode === 'building') tickSheet();
+      if (armyEl) { updateQueueTimers(); updateArmyCapacity(); }
+    });
+
+    Sky.Bus.on('obstacle:done', function (e) {
+      const n = (e && e.gems) || 1;
+      UI.toast('+' + n + ' кристалл' + (n === 1 ? '' : 'а'), 'gem', '#i-gem');
+    });
+
+    Sky.Bus.on('game:reset', function () {
+      UI.closeModal();
+      UI.closeSheet(true);
+      UI.closeShop();
+      UI.closeArmy();
+    });
+  };
+
+  UI._closeAll = function () {
+    UI.closeModal();
+    UI.closeSheet(true);
+    UI.closeShop();
+    UI.closeArmy();
+  };
+})();

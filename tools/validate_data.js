@@ -1,0 +1,528 @@
+#!/usr/bin/env node
+/*
+ * validate_data.js — проверка сгенерированных данных SkyNew (без зависимостей).
+ *
+ *   node tools/validate_data.js
+ *
+ * Загружает js/data/*.js в поддельный browser-подобный `window` (window === globalThis)
+ * и проверяет структуру, уровни, лимиты и балансные инварианты.
+ * Код выхода: 0 — ошибок нет, 1 — есть ошибки.
+ */
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const DATA_DIR = path.join(__dirname, '..', 'js', 'data');
+const FILES = ['buildings', 'units', 'townhall', 'spells', 'index'];
+const MAX_TH = 10;
+
+const BUILDING_IDS = [
+    'townhall', 'wall', 'cannon', 'archer_tower', 'mortar', 'air_defense',
+    'wizard_tower', 'air_sweeper', 'hidden_tesla', 'bomb_tower', 'xbow',
+    'inferno_tower', 'gold_mine', 'elixir_collector', 'dark_drill',
+    'gold_storage', 'elixir_storage', 'dark_storage', 'army_camp', 'barracks',
+    'dark_barracks', 'spell_factory', 'dark_spell_factory', 'laboratory',
+    'clan_castle', 'builder_hut', 'hero_altar',
+];
+const UNIT_IDS = [
+    'knight', 'archer', 'giant', 'goblin', 'wall_breaker', 'balloon', 'wizard',
+    'healer', 'dragon', 'lancer', 'baby_dragon', 'miner', 'minion', 'hog',
+    'valkyrie', 'golem', 'witch', 'lava_hound', 'bowler', 'ice_golem',
+];
+const HERO_IDS = ['king', 'queen'];
+const SPELL_IDS = ['lightning', 'heal', 'rage', 'jump', 'freeze', 'poison'];
+
+const SIZES = {
+    townhall: [4, 4], clan_castle: [4, 4], army_camp: [4, 4], hero_altar: [3, 3],
+    barracks: [3, 3], dark_barracks: [3, 3], spell_factory: [3, 3],
+    dark_spell_factory: [3, 3], laboratory: [3, 3], builder_hut: [2, 2],
+    hidden_tesla: [2, 2], inferno_tower: [2, 2], xbow: [3, 3],
+    cannon: [3, 3], archer_tower: [3, 3], mortar: [3, 3], air_defense: [3, 3],
+    wizard_tower: [3, 3], air_sweeper: [3, 3], bomb_tower: [3, 3],
+    gold_mine: [3, 3], elixir_collector: [3, 3], dark_drill: [3, 3],
+    gold_storage: [3, 3], elixir_storage: [3, 3], dark_storage: [3, 3],
+    wall: [1, 1],
+};
+
+const CATEGORIES = ['defense', 'resource', 'storage', 'army', 'wall', 'other'];
+const TARGETS = ['ground', 'air', 'both'];
+const DAMAGE_TYPES = ['single', 'splash', 'push', 'beam', 'none'];
+const CURRENCIES = ['gold', 'elixir', 'dark', 'gems'];
+
+const errors = [];
+const warnings = [];
+let checks = 0;
+
+function ok(condition, message) {
+    checks += 1;
+    if (!condition) errors.push(message);
+}
+
+function warn(condition, message) {
+    if (!condition) warnings.push(message);
+}
+
+const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const isInt = (v) => typeof v === 'number' && Number.isInteger(v);
+const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
+
+// --- загрузка ---------------------------------------------------------------
+
+const sandbox = {};
+sandbox.window = sandbox; // window === globalThis, как в браузере
+vm.createContext(sandbox);
+
+for (const name of FILES) {
+    const file = path.join(DATA_DIR, `${name}.js`);
+    ok(fs.existsSync(file), `нет файла js/data/${name}.js`);
+    if (!fs.existsSync(file)) continue;
+    try {
+        vm.runInContext(fs.readFileSync(file, 'utf8'), sandbox, { filename: file });
+    } catch (err) {
+        errors.push(`js/data/${name}.js не выполняется: ${err.message}`);
+    }
+}
+
+const Sky = sandbox.Sky;
+ok(isObj(Sky) && isObj(Sky.Data), 'window.Sky.Data не создан');
+const Data = (Sky && Sky.Data) || {};
+const buildings = Data.buildings || {};
+const units = Data.units || {};
+const spells = Data.spells || {};
+const townHall = Data.townHall || {};
+const meta = Data.meta || {};
+
+// --- meta -------------------------------------------------------------------
+
+ok(meta.maxTH === MAX_TH, `meta.maxTH должен быть ${MAX_TH}, получено ${meta.maxTH}`);
+ok(meta.version === 1, 'meta.version должен быть 1');
+ok(Array.isArray(meta.comingSoon) && meta.comingSoon.length > 0, 'meta.comingSoon пуст');
+ok(meta.comingSoon && meta.comingSoon.some((s) => /TH11/.test(String(s))), 'meta.comingSoon должен содержать TH11+');
+
+// --- здания -----------------------------------------------------------------
+
+const buildingIds = Object.keys(buildings);
+for (const id of BUILDING_IDS) {
+    ok(Object.prototype.hasOwnProperty.call(buildings, id), `здание "${id}" отсутствует`);
+}
+for (const id of buildingIds) {
+    ok(BUILDING_IDS.includes(id), `лишнее здание "${id}"`);
+}
+
+let buildingLevelCount = 0;
+
+for (const [key, b] of Object.entries(buildings)) {
+    const tag = `buildings.${key}`;
+    ok(isObj(b), `${tag}: не объект`);
+    if (!isObj(b)) continue;
+
+    ok(b.id === key, `${tag}: id "${b.id}" не совпадает с ключом`);
+    ok(typeof b.name === 'string' && b.name.length > 0, `${tag}: пустое имя`);
+    ok(CATEGORIES.includes(b.category), `${tag}: неверная category "${b.category}"`);
+    ok(Array.isArray(b.size) && b.size.length === 2 && b.size.every((n) => isInt(n) && n > 0),
+        `${tag}: size должен быть [x, y] из целых > 0`);
+    if (SIZES[key]) {
+        ok(Array.isArray(b.size) && b.size[0] === SIZES[key][0] && b.size[1] === SIZES[key][1],
+            `${tag}: size ${JSON.stringify(b.size)} != ожидаемого ${JSON.stringify(SIZES[key])}`);
+    }
+    ok(isInt(b.unlockTH) && b.unlockTH >= 1 && b.unlockTH <= MAX_TH,
+        `${tag}: unlockTH должен быть 1..${MAX_TH}, получено ${b.unlockTH}`);
+    ok(Array.isArray(b.levels) && b.levels.length > 0, `${tag}: нет levels`);
+    if (!Array.isArray(b.levels) || b.levels.length === 0) continue;
+
+    ok(b.maxLevel === b.levels.length,
+        `${tag}: maxLevel ${b.maxLevel} != количеству уровней ${b.levels.length}`);
+    ok(b.levels[0].th === b.unlockTH,
+        `${tag}: уровень 1 требует TH${b.levels[0].th}, а unlockTH=${b.unlockTH}`);
+
+    let prevTh = 0;
+    b.levels.forEach((lv, index) => {
+        const ltag = `${tag}.levels[${index}]`;
+        buildingLevelCount += 1;
+        ok(isObj(lv), `${ltag}: не объект`);
+        if (!isObj(lv)) return;
+        ok(lv.lvl === index + 1, `${ltag}: lvl ${lv.lvl} != ${index + 1} (уровни должны идти подряд с 1)`);
+        ok(isInt(lv.th) && lv.th >= 1 && lv.th <= MAX_TH, `${ltag}: th ${lv.th} вне 1..${MAX_TH}`);
+        ok(lv.th >= prevTh, `${ltag}: th ${lv.th} меньше предыдущего ${prevTh} (уровни должны расти)`);
+        prevTh = lv.th;
+        ok(isNum(lv.hp) && lv.hp > 0, `${ltag}: hp должно быть > 0`);
+        ok(isNum(lv.cost) && lv.cost >= 0, `${ltag}: cost должен быть >= 0`);
+        ok(CURRENCIES.includes(lv.currency), `${ltag}: неизвестная валюта "${lv.currency}"`);
+        ok(isNum(lv.time) && lv.time >= 0, `${ltag}: time должен быть >= 0`);
+        if (key !== 'wall' && key !== 'builder_hut') {
+            ok(lv.time <= 9 * 3600, `${ltag}: time ${lv.time}с больше 9 часов`);
+        }
+
+        if (b.category === 'defense') {
+            ok(isNum(lv.dps) && lv.dps >= 0, `${ltag}: dps должен быть числом >= 0`);
+            if (b.damageType !== 'push') {
+                ok(lv.dps > 0, `${ltag}: у обороны dps должен быть > 0`);
+            }
+        }
+        if (b.category === 'resource') {
+            ok(isNum(lv.production) && lv.production > 0, `${ltag}: production должна быть > 0`);
+            ok(isNum(lv.capacity) && lv.capacity > 0, `${ltag}: capacity должна быть > 0`);
+        }
+        if (b.category === 'storage') {
+            ok(isNum(lv.capacity) && lv.capacity > 0, `${ltag}: capacity должна быть > 0`);
+        }
+        if (b.category === 'army') {
+            ok((isNum(lv.capacity) && lv.capacity > 0) || (isNum(lv.trainTime) && lv.trainTime > 0),
+                `${ltag}: армейскому зданию нужна capacity или trainTime`);
+        }
+    });
+
+    if (b.category === 'defense') {
+        ok(TARGETS.includes(b.targets), `${tag}: targets "${b.targets}" не из ${TARGETS.join('/')}`);
+        ok(DAMAGE_TYPES.includes(b.damageType), `${tag}: damageType "${b.damageType}" неизвестен`);
+        ok(isNum(b.range) && b.range > 0, `${tag}: range должен быть > 0`);
+        ok(isNum(b.minRange) && b.minRange >= 0 && b.minRange < b.range,
+            `${tag}: minRange должен быть 0..range`);
+        ok(isNum(b.attackSpeed) && b.attackSpeed >= 0, `${tag}: attackSpeed должен быть >= 0`);
+        ok(isNum(b.splashRadius) && b.splashRadius >= 0, `${tag}: splashRadius должен быть >= 0`);
+        if (b.damageType === 'splash') {
+            ok(b.splashRadius > 0, `${tag}: для splash нужен splashRadius > 0`);
+        }
+        ok(typeof b.projectile === 'string' && b.projectile.length > 0, `${tag}: пустой projectile`);
+    }
+
+    ok(typeof b.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(b.color), `${tag}: color не hex`);
+    ok(typeof b.desc === 'string' && b.desc.trim().length >= 10, `${tag}: слишком короткий desc`);
+
+    if (key === 'wall') {
+        ok(b.category === 'wall', 'buildings.wall: category должна быть "wall"');
+        ok(b.size[0] === 1 && b.size[1] === 1, 'buildings.wall: size должен быть [1,1]');
+        ok(b.maxLevel === 10, `buildings.wall: maxLevel должен быть 10, получено ${b.maxLevel}`);
+        ok(b.levels.length === 10, `buildings.wall: ожидалось 10 уровней, получено ${b.levels.length}`);
+        b.levels.forEach((lv, i) => {
+            ok(lv.lvl === i + 1, `buildings.wall.levels[${i}]: lvl ${lv.lvl} != ${i + 1}`);
+            ok(lv.cost > 0, `buildings.wall.levels[${i}]: cost должен быть > 0`);
+            ok(lv.th >= 2 && lv.th <= MAX_TH, `buildings.wall.levels[${i}]: th ${lv.th} вне 2..${MAX_TH}`);
+            ok(lv.time === 0, `buildings.wall.levels[${i}]: стены должны строиться мгновенно (time 0)`);
+        });
+        ok(b.levels[0].hp === 200 && b.levels[0].cost === 1000,
+            'buildings.wall: 1 уровень должен быть 200 HP / 1000 (бывший 2 уровень)');
+        ok(b.levels[9].hp === 5000 && b.levels[9].cost === 500000,
+            'buildings.wall: 10 уровень должен быть 5000 HP / 500000');
+    }
+    if (key === 'townhall') {
+        ok(b.levels.length === MAX_TH, `buildings.townhall: ожидалось ${MAX_TH} уровней`);
+    }
+}
+
+// --- войска -----------------------------------------------------------------
+
+const unitIds = Object.keys(units);
+for (const id of [...UNIT_IDS, ...HERO_IDS]) {
+    ok(Object.prototype.hasOwnProperty.call(units, id), `юнит "${id}" отсутствует`);
+}
+for (const id of unitIds) {
+    ok(UNIT_IDS.includes(id) || HERO_IDS.includes(id), `лишний юнит "${id}"`);
+}
+
+let unitLevelCount = 0;
+
+for (const [key, u] of Object.entries(units)) {
+    const tag = `units.${key}`;
+    ok(isObj(u), `${tag}: не объект`);
+    if (!isObj(u)) continue;
+
+    ok(u.id === key, `${tag}: id "${u.id}" не совпадает с ключом`);
+    ok(u.kind === 'troop' || u.kind === 'hero', `${tag}: kind должен быть troop|hero`);
+    ok(typeof u.name === 'string' && u.name.length > 0, `${tag}: пустое имя`);
+    ok(TARGETS.includes(u.targets), `${tag}: targets "${u.targets}" неизвестен`);
+    ok(isNum(u.speed) && u.speed > 0, `${tag}: speed должен быть > 0`);
+    ok(isNum(u.range) && u.range >= 0, `${tag}: range должен быть >= 0`);
+    ok(isNum(u.attackSpeed) && u.attackSpeed > 0, `${tag}: attackSpeed должен быть > 0`);
+    ok(isInt(u.unlockTH) && u.unlockTH >= 1 && u.unlockTH <= MAX_TH,
+        `${tag}: unlockTH должен быть 1..${MAX_TH}`);
+    ok(typeof u.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(u.color), `${tag}: color не hex`);
+    ok(typeof u.desc === 'string' && u.desc.trim().length >= 10, `${tag}: слишком короткий desc`);
+    ok(Array.isArray(u.levels) && u.levels.length > 0, `${tag}: нет levels`);
+    if (!Array.isArray(u.levels) || u.levels.length === 0) continue;
+
+    if (u.kind === 'troop') {
+        ok(isInt(u.housing) && u.housing > 0, `${tag}: housing должен быть > 0`);
+        ok(isInt(u.unlockBarracks) && u.unlockBarracks >= 1, `${tag}: unlockBarracks должен быть >= 1`);
+    } else {
+        ok(u.housing === 0, `${tag}: у героя housing должен быть 0`);
+    }
+
+    ok(u.unlockTH === Math.min(...u.levels.map((l) => l.th)),
+        `${tag}: unlockTH ${u.unlockTH} != минимальному th уровней`);
+
+    let prevTh = 0;
+    u.levels.forEach((lv, index) => {
+        const ltag = `${tag}.levels[${index}]`;
+        unitLevelCount += 1;
+        ok(isObj(lv), `${ltag}: не объект`);
+        if (!isObj(lv)) return;
+        ok(lv.lvl === index + 1, `${ltag}: lvl ${lv.lvl} != ${index + 1}`);
+        ok(isInt(lv.th) && lv.th >= u.unlockTH && lv.th <= MAX_TH,
+            `${ltag}: th ${lv.th} вне ${u.unlockTH}..${MAX_TH}`);
+        ok(lv.th >= prevTh, `${ltag}: th ${lv.th} меньше предыдущего ${prevTh}`);
+        prevTh = lv.th;
+        ok(isNum(lv.hp) && lv.hp > 0, `${ltag}: hp должно быть > 0`);
+        ok(isNum(lv.cost) && lv.cost >= 0, `${ltag}: cost должен быть >= 0`);
+        ok(CURRENCIES.includes(lv.currency), `${ltag}: неизвестная валюта "${lv.currency}"`);
+        ok(isNum(lv.trainTime) && lv.trainTime >= 0, `${ltag}: trainTime должен быть >= 0`);
+        ok(isInt(lv.labLevel) && lv.labLevel >= 0, `${ltag}: labLevel должен быть >= 0`);
+
+        if (key === 'healer') {
+            ok(isNum(lv.healPerSec) && lv.healPerSec > 0, `${ltag}: healPerSec должен быть > 0`);
+        } else {
+            ok(isNum(lv.dps) && lv.dps > 0, `${ltag}: dps должен быть > 0`);
+        }
+        if (u.kind === 'troop') {
+            ok(lv.trainTime === 3 + u.housing * 2,
+                `${ltag}: trainTime ${lv.trainTime} != 3 + housing*2 = ${3 + u.housing * 2}`);
+        }
+        if (u.kind === 'hero') {
+            ok(lv.currency === 'dark', `${ltag}: герой должен качаться за тёмный эликсир (currency "dark")`);
+        }
+    });
+
+    if (u.kind === 'troop') {
+        const lv1 = u.levels[0];
+        ok(lv1.cost > 0, `${tag}: стоимость обучения 1 уровня должна быть > 0`);
+    }
+}
+
+// --- заклинания -------------------------------------------------------------
+
+const spellIds = Object.keys(spells);
+for (const id of SPELL_IDS) {
+    ok(Object.prototype.hasOwnProperty.call(spells, id), `заклинание "${id}" отсутствует`);
+}
+for (const id of spellIds) {
+    ok(SPELL_IDS.includes(id), `лишнее заклинание "${id}"`);
+}
+
+let spellLevelCount = 0;
+
+for (const [key, s] of Object.entries(spells)) {
+    const tag = `spells.${key}`;
+    ok(isObj(s), `${tag}: не объект`);
+    if (!isObj(s)) continue;
+    ok(s.id === key, `${tag}: id не совпадает с ключом`);
+    ok(typeof s.name === 'string' && s.name.length > 0, `${tag}: пустое имя`);
+    ok(isInt(s.unlockTH) && s.unlockTH >= 1 && s.unlockTH <= MAX_TH, `${tag}: unlockTH вне 1..${MAX_TH}`);
+    ok(s.housing === 1 || s.housing === 2, `${tag}: housing должен быть 1 или 2`);
+    ok(isNum(s.radius) && s.radius > 0, `${tag}: radius должен быть > 0`);
+    ok(Array.isArray(s.levels) && s.levels.length > 0, `${tag}: нет levels`);
+    if (!Array.isArray(s.levels)) continue;
+
+    s.levels.forEach((lv, index) => {
+        const ltag = `${tag}.levels[${index}]`;
+        spellLevelCount += 1;
+        ok(lv.lvl === index + 1, `${ltag}: lvl ${lv.lvl} != ${index + 1}`);
+        ok(isInt(lv.th) && lv.th >= s.unlockTH && lv.th <= MAX_TH, `${ltag}: th вне допустимого`);
+        ok(isNum(lv.cost) && lv.cost > 0, `${ltag}: cost должен быть > 0`);
+        ok(CURRENCIES.includes(lv.currency), `${ltag}: неизвестная валюта`);
+        ok(isNum(lv.time) && lv.time > 0, `${ltag}: time должен быть > 0`);
+        ok(isNum(lv.duration) && lv.duration >= 0, `${ltag}: duration должен быть >= 0`);
+        const hasEffect = isNum(lv.damage) || isNum(lv.heal) || isNum(lv.factor) ||
+            isNum(lv.dps) || lv.duration > 0;
+        ok(hasEffect, `${ltag}: нет эффекта (damage|heal|factor|dps|duration)`);
+    });
+}
+
+// --- ратуша -----------------------------------------------------------------
+
+ok(Array.isArray(townHall.levels), 'townHall.levels должен быть массивом');
+ok(townHall.maxTH === MAX_TH, `townHall.maxTH должен быть ${MAX_TH}`);
+
+if (Array.isArray(townHall.levels)) {
+    ok(townHall.levels.length === MAX_TH, `townHall.levels: ожидалось ${MAX_TH} записей`);
+
+    townHall.levels.forEach((th, index) => {
+        const tag = `townHall.levels[${index}]`;
+        const expectedLvl = index + 1;
+        ok(th.lvl === expectedLvl, `${tag}: lvl ${th.lvl} != ${expectedLvl}`);
+        ok(isNum(th.hp) && th.hp > 0, `${tag}: hp должно быть > 0`);
+        ok(isNum(th.cost) && th.cost >= 0, `${tag}: cost должен быть >= 0`);
+        ok(isNum(th.time) && th.time >= 0, `${tag}: time должен быть >= 0`);
+        if (expectedLvl > 1) {
+            ok(th.time > 0, `${tag}: время постройки должно быть > 0`);
+            ok(th.time <= 9 * 3600, `${tag}: время ${th.time}с больше 9 часов`);
+            ok(th.cost > 0, `${tag}: цена постройки должна быть > 0`);
+            ok(th.wallHp > 0, `${tag}: wallHp должен быть > 0`);
+            ok(th.wallCost > 0, `${tag}: wallCost должен быть > 0`);
+        }
+        ok(isInt(th.maxBuildings) && th.maxBuildings > 0, `${tag}: maxBuildings должен быть > 0`);
+        ok(isInt(th.maxTraps) && th.maxTraps >= 0, `${tag}: maxTraps должен быть >= 0`);
+        ok(isInt(th.maxWalls) && th.maxWalls >= 0, `${tag}: maxWalls должен быть >= 0`);
+        ok(isObj(th.storageCap), `${tag}: storageCap должен быть объектом`);
+        if (isObj(th.storageCap)) {
+            ok(isNum(th.storageCap.gold) && th.storageCap.gold > 0, `${tag}: storageCap.gold > 0`);
+            ok(isNum(th.storageCap.elixir) && th.storageCap.elixir > 0, `${tag}: storageCap.elixir > 0`);
+        }
+        ok(isInt(th.armyCap) && th.armyCap > 0, `${tag}: armyCap должен быть > 0`);
+        ok(isObj(th.limits), `${tag}: limits должен быть объектом`);
+
+        if (!isObj(th.limits)) return;
+
+        const limitKeys = Object.keys(th.limits);
+        for (const id of BUILDING_IDS) {
+            ok(limitKeys.includes(id), `${tag}: limits не покрывает здание "${id}"`);
+        }
+        ok(limitKeys.length === BUILDING_IDS.length,
+            `${tag}: в limits лишние ключи: ${limitKeys.filter((k) => !BUILDING_IDS.includes(k)).join(', ')}`);
+
+        let total = 0;
+        for (const [id, count] of Object.entries(th.limits)) {
+            ok(isInt(count) && count >= 0, `${tag}: limits.${id}=${count} должен быть целым >= 0`);
+            if (!isInt(count) || count < 0) continue;
+            if (id === 'wall') continue; // стены считаются отдельно (maxWalls)
+            total += count;
+            const b = buildings[id];
+            if (!b) continue;
+            if (count > 0) {
+                ok(b.unlockTH <= expectedLvl,
+                    `${tag}: limits.${id}>0, но здание открывается на TH${b.unlockTH}`);
+                const maxLvl = Math.max(0, ...b.levels.filter((l) => l.th <= expectedLvl).map((l) => l.lvl));
+                ok(maxLvl > 0, `${tag}: limits.${id}>0, но на TH${expectedLvl} нет доступных уровней`);
+            }
+        }
+        ok(total <= th.maxBuildings,
+            `${tag}: сумма лимитов ${total} больше maxBuildings ${th.maxBuildings}`);
+        ok(th.limits.wall === th.maxWalls,
+            `${tag}: limits.wall ${th.limits.wall} != maxWalls ${th.maxWalls}`);
+
+        // уровень лаборатории должен совпадать с доступным уровнем лаборатории
+        const lab = buildings.laboratory;
+        if (lab) {
+            const labMax = Math.max(0, ...lab.levels.filter((l) => l.th <= expectedLvl).map((l) => l.lvl));
+            ok(th.labLevel === labMax, `${tag}: labLevel ${th.labLevel} != доступному уровню лаборатории ${labMax}`);
+        }
+
+        // стены: HP/цена должны совпадать со стеной максимального доступного уровня
+        const wall = buildings.wall;
+        if (wall) {
+            const available = wall.levels.filter((l) => l.th <= expectedLvl);
+            if (available.length && expectedLvl > 1) {
+                const best = available[available.length - 1];
+                ok(th.wallHp === best.hp, `${tag}: wallHp ${th.wallHp} != HP стены ур.${best.lvl} (${best.hp})`);
+                ok(th.wallCost === best.cost, `${tag}: wallCost ${th.wallCost} != цене стены ур.${best.lvl} (${best.cost})`);
+            }
+        }
+
+        ok(Array.isArray(th.unlocks), `${tag}: unlocks должен быть массивом`);
+        if (Array.isArray(th.unlocks)) {
+            const seen = new Set();
+            for (const id of th.unlocks) {
+                ok(!seen.has(id), `${tag}: дубль в unlocks "${id}"`);
+                seen.add(id);
+                const item = buildings[id] || units[id] || spells[id];
+                ok(Boolean(item), `${tag}: unlocks ссылается на неизвестный id "${id}"`);
+                if (item) {
+                    ok(item.unlockTH === expectedLvl,
+                        `${tag}: "${id}" в unlocks, но открывается на TH${item.unlockTH}`);
+                }
+            }
+        }
+    });
+}
+
+// --- сводные проверки -------------------------------------------------------
+
+// Единый набор валют: только gold / elixir / dark / gems.
+const usedCurrencies = new Set();
+for (const b of Object.values(buildings)) {
+    if (b.resource) usedCurrencies.add(b.resource);
+    for (const lv of b.levels || []) if (lv.currency) usedCurrencies.add(lv.currency);
+}
+for (const u of Object.values(units)) {
+    for (const lv of u.levels || []) if (lv.currency) usedCurrencies.add(lv.currency);
+}
+for (const s of Object.values(spells)) {
+    for (const lv of s.levels || []) if (lv.currency) usedCurrencies.add(lv.currency);
+}
+for (const c of usedCurrencies) {
+    ok(CURRENCIES.includes(c), `неизвестная валюта/ресурс "${c}"; допустимы ${CURRENCIES.join(', ')}`);
+}
+
+// Алтарь героя открывается вместе с Королём.
+ok(buildings.hero_altar && buildings.hero_altar.unlockTH === 7,
+    `buildings.hero_altar: unlockTH должен быть 7, получено ${buildings.hero_altar && buildings.hero_altar.unlockTH}`);
+ok(buildings.hero_altar && buildings.hero_altar.levels[0].th === 7,
+    'buildings.hero_altar: первый уровень должен требовать TH7');
+
+// Герои: уровни подряд с 1 без пропусков, валюта dark.
+for (const id of HERO_IDS) {
+    const hero = units[id];
+    if (!hero) continue;
+    ok(hero.kind === 'hero', `units.${id}: kind должен быть "hero"`);
+    hero.levels.forEach((lv, i) => {
+        ok(lv.lvl === i + 1, `units.${id}.levels[${i}]: lvl ${lv.lvl} != ${i + 1}`);
+        ok(lv.currency === 'dark', `units.${id}.levels[${i}]: currency должна быть "dark"`);
+        ok(lv.th >= hero.unlockTH && lv.th <= MAX_TH, `units.${id}.levels[${i}]: th вне ${hero.unlockTH}..${MAX_TH}`);
+    });
+    ok(hero.levels[0].cost === 0, `units.${id}: 1 уровень должен открываться бесплатно (cost 0)`);
+}
+
+for (const id of ['cannon', 'archer_tower', 'mortar', 'air_defense', 'wizard_tower',
+    'hidden_tesla', 'bomb_tower', 'xbow', 'inferno_tower', 'air_sweeper']) {
+    ok(buildings[id] && buildings[id].category === 'defense', `buildings.${id}: ожидалась оборона`);
+}
+for (const id of ['gold_mine', 'elixir_collector', 'dark_drill']) {
+    ok(buildings[id] && buildings[id].category === 'resource', `buildings.${id}: ожидался добытчик`);
+}
+for (const id of ['gold_storage', 'elixir_storage', 'dark_storage']) {
+    ok(buildings[id] && buildings[id].category === 'storage', `buildings.${id}: ожидался склад`);
+}
+
+// «Рыцарь»: заказчик просил ровно 10 DPS на 1 ур. и 13 на 2 ур.
+const knight = units.knight;
+if (knight && Array.isArray(knight.levels)) {
+    ok(knight.levels[0].dps === 10, `knight: DPS 1 ур. должен быть 10, получено ${knight.levels[0].dps}`);
+    ok(knight.levels[1] && knight.levels[1].dps === 13,
+        `knight: DPS 2 ур. должен быть 13, получено ${knight.levels[1] && knight.levels[1].dps}`);
+}
+
+// TH10 должен качаться меньше 9 часов
+const th10 = townHall.levels && townHall.levels[9];
+if (th10) {
+    ok(th10.time < 9 * 3600, `TH10: время ${th10.time}с должно быть < 9 часов`);
+}
+
+// ничего из TH11+ не просочилось
+for (const [id, b] of Object.entries(buildings)) {
+    ok(b.unlockTH <= MAX_TH, `${id}: открывается на TH${b.unlockTH} > ${MAX_TH}`);
+}
+for (const [id, u] of Object.entries(units)) {
+    ok(u.unlockTH <= MAX_TH, `${id}: открывается на TH${u.unlockTH} > ${MAX_TH}`);
+    for (const lv of u.levels) {
+        ok(lv.th <= MAX_TH, `${id}: уровень ${lv.lvl} требует TH${lv.th}`);
+    }
+}
+
+// --- отчёт ------------------------------------------------------------------
+
+const unitCount = Object.keys(units).length;
+const spellCount = Object.keys(spells).length;
+const buildingCount = Object.keys(buildings).length;
+
+console.log('SkyNew data validation');
+console.log('  файлы: js/data/{' + FILES.join(',') + '}.js');
+console.log(`  зданий: ${buildingCount} (${buildingLevelCount} уровней)`);
+console.log(`  юнитов: ${unitCount} (${unitLevelCount} уровней, вкл. героев ${HERO_IDS.length})`);
+console.log(`  заклинаний: ${spellCount} (${spellLevelCount} уровней)`);
+console.log(`  TH: ${Array.isArray(townHall.levels) ? townHall.levels.length : 0}`);
+console.log(`  проверок: ${checks}`);
+
+if (warnings.length) {
+    console.log(`\nПРЕДУПРЕЖДЕНИЯ (${warnings.length}):`);
+    for (const w of warnings) console.log('  ~ ' + w);
+}
+
+if (errors.length) {
+    console.log(`\nОШИБКИ (${errors.length}):`);
+    for (const e of errors) console.log('  x ' + e);
+    console.log('\nРЕЗУЛЬТАТ: FAIL');
+    process.exit(1);
+} else {
+    console.log('\nРЕЗУЛЬТАТ: OK, 0 ошибок');
+}

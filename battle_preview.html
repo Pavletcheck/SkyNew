@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>SkyNew — бой (превью)</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/pve.css">
+<style>
+  #preview-bar {
+    position: fixed; left: 8px; bottom: 8px; z-index: 300;
+    display: flex; gap: 6px; align-items: center;
+    background: rgba(16, 24, 42, .86);
+    border: 2px solid rgba(0,0,0,.4);
+    border-radius: 14px; padding: 6px;
+    font: 700 13px/1 -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: #f3f6ff;
+  }
+  #preview-bar select, #preview-bar button {
+    font: inherit; min-height: 38px; border-radius: 10px;
+    border: 2px solid #0f1729; padding: 4px 10px;
+    background: #46588a; color: #fff; cursor: pointer;
+  }
+  #preview-bar button { background: linear-gradient(180deg,#ffe28a,#ffb01f); color: #3a2a00; }
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="cv"></canvas>
+  <div id="ui" class="ui hidden">
+    <header id="hud"></header>
+    <div id="scene-ui"></div>
+    <nav id="dock"></nav>
+  </div>
+  <div id="modal-root"></div>
+  <div id="toast-root" aria-live="polite"></div>
+  <div id="loader" class="loader">
+    <div class="loader-sky"></div>
+    <div class="loader-logo">Sky<span>New</span></div>
+    <div class="loader-bar"><i id="loader-fill"></i></div>
+    <div class="loader-status" id="loader-status">Загрузка…</div>
+    <button id="btn-play" class="btn btn-primary btn-xl hidden">Играть</button>
+  </div>
+</div>
+
+<div id="preview-bar">
+  <span>TH</span>
+  <select id="pv-th">
+    <option>1</option><option>2</option><option>3</option><option>4</option><option>5</option>
+    <option selected>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option>
+  </select>
+  <button id="pv-restart">Новый бой</button>
+</div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-gold" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#f6c945" stroke="#8a6512" stroke-width="2"/><circle cx="12" cy="12" r="5" fill="#ffdc72" stroke="#b98a1c" stroke-width="1.5"/></symbol>
+    <symbol id="i-elixir" viewBox="0 0 24 24"><path d="M12 2C8 8 5 11 5 15a7 7 0 0 0 14 0c0-4-3-7-7-13z" fill="#c96ff0" stroke="#6b2f8f" stroke-width="2"/><path d="M9 15a3 3 0 0 0 3 3" fill="none" stroke="#eab6ff" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-dark" viewBox="0 0 24 24"><path d="M12 2C8 8 5 11 5 15a7 7 0 0 0 14 0c0-4-3-7-7-13z" fill="#7a52c7" stroke="#2c1d52" stroke-width="2"/></symbol>
+    <symbol id="i-gem" viewBox="0 0 24 24"><path d="M7 3h10l4 6-9 12L3 9z" fill="#57d36b" stroke="#1f6b31" stroke-width="2"/><path d="M7 3l5 6 5-6M3 9h18M12 9v12" fill="none" stroke="#baf7c6" stroke-width="1.4"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.3.9-4.6 4.4 1.1 6.2L12 17.2 6.5 20.1l1.1-6.2L3 9.5l6.3-.9z" fill="#ffd257" stroke="#8a6512" stroke-width="1.6"/></symbol>
+    <symbol id="i-hammer" viewBox="0 0 24 24"><path d="M3 6l6-3 4 8-6 3z" fill="#c9d3e6" stroke="#2b3a5b" stroke-width="2"/><path d="M12 12l8 8" stroke="#8a5a2b" stroke-width="5" stroke-linecap="round"/><path d="M12 12l8 8" stroke="#b07a3c" stroke-width="3" stroke-linecap="round"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 2l8 3v7c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V5z" fill="#7fb7ff" stroke="#234b83" stroke-width="2"/><path d="M12 7v8" stroke="#dcecff" stroke-width="2"/></symbol>
+    <symbol id="i-swords" viewBox="0 0 24 24"><path d="M4 3l5 1 9 9-4 4-9-9z" fill="#dfe7f5" stroke="#2b3a5b" stroke-width="1.6"/><path d="M20 3l-5 1-9 9 4 4 9-9z" fill="#c6d3e8" stroke="#2b3a5b" stroke-width="1.6"/><path d="M6 18l-3 3M18 18l3 3" stroke="#8a5a2b" stroke-width="3" stroke-linecap="round"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><path d="M12 2l2 2.5 3-.6 1 3 2.8 1.4-1 2.9 1.6 2.7-2.4 2-.2 3-3 .3-1.9 2.4-2.7-1.4-2.8 1.2-1.7-2.5-3-.5.2-3L2 12.4l2.2-2.2-.4-3 2.9-.8L8.2 3.6l3 .5z" fill="#c9d3e6" stroke="#2b3a5b" stroke-width="1.6"/><circle cx="12" cy="12" r="4" fill="#2b3a5b"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8" fill="none" stroke="#2b3a5b" stroke-width="3" stroke-linecap="round"/><path d="M5 10v10h14V10" fill="#ffcf57" stroke="#2b3a5b" stroke-width="2"/><path d="M10 20v-6h4v6" fill="#8a5a2b"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#dfe7f5" stroke="#2b3a5b" stroke-width="2"/><path d="M12 7v5l4 2" fill="none" stroke="#2b3a5b" stroke-width="2.4" stroke-linecap="round"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16" stroke="#2b3a5b" stroke-width="4" stroke-linecap="round"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M4 12l5 5L20 6" fill="none" stroke="#2b3a5b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19" stroke="#2b3a5b" stroke-width="4" stroke-linecap="round"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 3l8 8h-5v10H9V11H4z" fill="#54c96b" stroke="#1d6b30" stroke-width="2"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="3" fill="#c9d3e6" stroke="#2b3a5b" stroke-width="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="#2b3a5b" stroke-width="2.4"/><circle cx="12" cy="15" r="2" fill="#2b3a5b"/></symbol>
+    <symbol id="i-people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5" fill="#ffd257" stroke="#2b3a5b" stroke-width="1.8"/><circle cx="17" cy="9" r="2.6" fill="#ffb0b0" stroke="#2b3a5b" stroke-width="1.8"/><path d="M2 21c0-4 3-6.5 7-6.5s7 2.5 7 6.5" fill="#7fb7ff" stroke="#2b3a5b" stroke-width="1.8"/></symbol>
+    <symbol id="i-move" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3" fill="none" stroke="#2b3a5b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3" fill="none" stroke="#2b3a5b" stroke-width="2"/><path d="M6 7l1 14h10l1-14" fill="#e5533d" stroke="#2b3a5b" stroke-width="2"/></symbol>
+  </defs>
+</svg>
+
+<script src="js/config.js"></script>
+<script src="js/core/bus.js"></script>
+<script src="js/core/scenes.js"></script>
+<script src="js/core/iso.js"></script>
+<script src="js/data/buildings.js"></script>
+<script src="js/data/units.js"></script>
+<script src="js/data/townhall.js"></script>
+<script src="js/data/spells.js"></script>
+<script src="js/data/index.js"></script>
+<script src="js/data/dev-fallback.js"></script>
+<script src="js/core/state.js"></script>
+<script src="js/platform/platform.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/art/buildings.js"></script>
+<script src="js/art/units.js"></script>
+<script src="js/art/fx.js"></script>
+<script src="js/ui/toast.js"></script>
+<script src="js/ui/hud.js"></script>
+<script src="js/ui/panels.js"></script>
+<script src="js/village/village.js"></script>
+<script src="js/pve/levels.js"></script>
+<script src="js/pve/layouts_data.js"></script>
+<script src="js/pve/layouts.js"></script>
+<script src="js/pve/campaign.js"></script>
+<script src="js/battle/enemybase.js"></script>
+<script src="js/battle/battle.js"></script>
+<script src="js/main.js"></script>
+<script>
+(function () {
+  const FAKE_ARMY = { knight: 20, archer: 10, giant: 3, wall_breaker: 4, goblin: 8 };
+  let started = false;
+
+  // Для превью: поднимаем деревню до выбранного TH, чтобы у войск были уровни
+  function preparePlayer(th) {
+    const g = Sky.State.game;
+    const thB = g.buildings.find(b => b.type === 'townhall');
+    if (thB) { thB.level = th; thB.upTo = null; thB.upEnd = null; }
+    let lab = g.buildings.find(b => b.type === 'laboratory');
+    if (!lab) {
+      lab = {
+        uid: g.nextUid++, type: 'laboratory', level: 8,
+        x: 38, y: 38, upTo: null, upEnd: null,
+        lastCollect: Date.now(), stored: 0
+      };
+      g.buildings.push(lab);
+    } else {
+      lab.level = 8;
+    }
+  }
+
+  function bootBattle() {
+    if (!window.Sky || !Sky.Scenes || !Sky.State || !Sky.State.game) return false;
+    const play = document.getElementById('btn-play');
+    if (!play || play.classList.contains('hidden')) return false;
+    if (!document.getElementById('loader').classList.contains('hidden')) play.click();
+    Sky.State.game.army = Object.assign({}, FAKE_ARMY);
+    if (Sky.State.game.stats) {
+      Sky.State.game.stats.attacks = Sky.State.game.stats.attacks || 0;
+    }
+    const th = parseInt(document.getElementById('pv-th').value, 10) || 5;
+    preparePlayer(th);
+    Sky.State.game.resources.gold = 0;
+    Sky.State.game.resources.elixir = 0;
+    Sky.Scenes.go('battle', { th: th, seed: (Math.random() * 1e9) | 0 });
+    started = true;
+    return true;
+  }
+
+  document.getElementById('pv-restart').addEventListener('click', function () {
+    if (!started) return;
+    const th = parseInt(document.getElementById('pv-th').value, 10) || 5;
+    Sky.State.game.army = Object.assign({}, FAKE_ARMY);
+    preparePlayer(th);
+    Sky.State.game.resources.gold = 0;
+    Sky.State.game.resources.elixir = 0;
+    Sky.Scenes.go('battle', { th: th, seed: (Math.random() * 1e9) | 0 });
+  });
+
+  // ждём загрузку main.js
+  const timer = setInterval(function () {
+    if (started) { clearInterval(timer); return; }
+    if (bootBattle()) clearInterval(timer);
+  }, 120);
+  setTimeout(function () { clearInterval(timer); }, 12000);
+})();
+</script>
+</body>
+</html>

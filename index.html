@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1e2942">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>SkyNew</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiByeD0iOCIgZmlsbD0iIzJiM2E1YiIvPjxjaXJjbGUgY3g9IjE2IiBjeT0iMTYiIHI9IjkiIGZpbGw9IiNmNmM5NDUiIHN0cm9rZT0iIzhhNjUxMiIgc3Ryb2tlLXdpZHRoPSIyIi8+PGNpcmNsZSBjeD0iMTYiIGN5PSIxNiIgcj0iNC41IiBmaWxsPSIjZmZkYzcyIi8+PC9zdmc+">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/pve.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="cv"></canvas>
+
+  <div id="ui" class="ui hidden">
+    <header id="hud"></header>
+    <div id="scene-ui"></div>
+    <nav id="dock"></nav>
+  </div>
+
+  <div id="modal-root"></div>
+  <div id="toast-root" aria-live="polite"></div>
+
+  <div id="loader" class="loader">
+    <div class="loader-sky">
+      <div class="loader-cloud c1"></div>
+      <div class="loader-cloud c2"></div>
+      <div class="loader-cloud c3"></div>
+    </div>
+    <div class="loader-logo">Sky<span>New</span></div>
+    <div class="loader-bar"><i id="loader-fill"></i></div>
+    <div class="loader-status" id="loader-status">Загрузка…</div>
+    <button id="btn-play" class="btn btn-primary btn-xl hidden">Играть</button>
+  </div>
+</div>
+
+<!-- иконки -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-gold" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#f6c945" stroke="#8a6512" stroke-width="2"/><circle cx="12" cy="12" r="5" fill="#ffdc72" stroke="#b98a1c" stroke-width="1.5"/></symbol>
+    <symbol id="i-elixir" viewBox="0 0 24 24"><path d="M12 2C8 8 5 11 5 15a7 7 0 0 0 14 0c0-4-3-7-7-13z" fill="#c96ff0" stroke="#6b2f8f" stroke-width="2"/><path d="M9 15a3 3 0 0 0 3 3" fill="none" stroke="#eab6ff" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-dark" viewBox="0 0 24 24"><path d="M12 2C8 8 5 11 5 15a7 7 0 0 0 14 0c0-4-3-7-7-13z" fill="#7a52c7" stroke="#2c1d52" stroke-width="2"/></symbol>
+    <symbol id="i-gem" viewBox="0 0 24 24"><path d="M7 3h10l4 6-9 12L3 9z" fill="#57d36b" stroke="#1f6b31" stroke-width="2"/><path d="M7 3l5 6 5-6M3 9h18M12 9v12" fill="none" stroke="#baf7c6" stroke-width="1.4"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.3.9-4.6 4.4 1.1 6.2L12 17.2 6.5 20.1l1.1-6.2L3 9.5l6.3-.9z" fill="#ffd257" stroke="#8a6512" stroke-width="1.6"/></symbol>
+    <symbol id="i-hammer" viewBox="0 0 24 24"><path d="M3 6l6-3 4 8-6 3z" fill="#c9d3e6" stroke="#2b3a5b" stroke-width="2"/><path d="M12 12l8 8" stroke="#8a5a2b" stroke-width="5" stroke-linecap="round"/><path d="M12 12l8 8" stroke="#b07a3c" stroke-width="3" stroke-linecap="round"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 2l8 3v7c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V5z" fill="#7fb7ff" stroke="#234b83" stroke-width="2"/><path d="M12 7v8" stroke="#dcecff" stroke-width="2"/></symbol>
+    <symbol id="i-swords" viewBox="0 0 24 24"><path d="M4 3l5 1 9 9-4 4-9-9z" fill="#dfe7f5" stroke="#2b3a5b" stroke-width="1.6"/><path d="M20 3l-5 1-9 9 4 4 9-9z" fill="#c6d3e8" stroke="#2b3a5b" stroke-width="1.6"/><path d="M6 18l-3 3M18 18l3 3" stroke="#8a5a2b" stroke-width="3" stroke-linecap="round"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><path d="M12 2l2 2.5 3-.6 1 3 2.8 1.4-1 2.9 1.6 2.7-2.4 2-.2 3-3 .3-1.9 2.4-2.7-1.4-2.8 1.2-1.7-2.5-3-.5.2-3L2 12.4l2.2-2.2-.4-3 2.9-.8L8.2 3.6l3 .5z" fill="#c9d3e6" stroke="#2b3a5b" stroke-width="1.6"/><circle cx="12" cy="12" r="4" fill="#2b3a5b"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8" fill="none" stroke="#2b3a5b" stroke-width="3" stroke-linecap="round"/><path d="M5 10v10h14V10" fill="#ffcf57" stroke="#2b3a5b" stroke-width="2"/><path d="M10 20v-6h4v6" fill="#8a5a2b"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#dfe7f5" stroke="#2b3a5b" stroke-width="2"/><path d="M12 7v5l4 2" fill="none" stroke="#2b3a5b" stroke-width="2.4" stroke-linecap="round"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16" stroke="#2b3a5b" stroke-width="4" stroke-linecap="round"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M4 12h16" stroke="#2b3a5b" stroke-width="4" stroke-linecap="round"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M4 12l5 5L20 6" fill="none" stroke="#2b3a5b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19" stroke="#2b3a5b" stroke-width="4" stroke-linecap="round"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 3l8 8h-5v10H9V11H4z" fill="#54c96b" stroke="#1d6b30" stroke-width="2"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="3" fill="#c9d3e6" stroke="#2b3a5b" stroke-width="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="#2b3a5b" stroke-width="2.4"/><circle cx="12" cy="15" r="2" fill="#2b3a5b"/></symbol>
+    <symbol id="i-people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5" fill="#ffd257" stroke="#2b3a5b" stroke-width="1.8"/><circle cx="17" cy="9" r="2.6" fill="#ffb0b0" stroke="#2b3a5b" stroke-width="1.8"/><path d="M2 21c0-4 3-6.5 7-6.5s7 2.5 7 6.5" fill="#7fb7ff" stroke="#2b3a5b" stroke-width="1.8"/></symbol>
+    <symbol id="i-move" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3" fill="none" stroke="#2b3a5b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3" fill="none" stroke="#2b3a5b" stroke-width="2"/><path d="M6 7l1 14h10l1-14" fill="#e5533d" stroke="#2b3a5b" stroke-width="2"/></symbol>
+  </defs>
+</svg>
+
+<script src="js/config.js"></script>
+<script src="js/core/bus.js"></script>
+<script src="js/core/scenes.js"></script>
+<script src="js/core/iso.js"></script>
+<script src="js/data/buildings.js"></script>
+<script src="js/data/units.js"></script>
+<script src="js/data/townhall.js"></script>
+<script src="js/data/spells.js"></script>
+<script src="js/data/index.js"></script>
+<script src="js/data/dev-fallback.js"></script>
+<script src="js/data/econ.js"></script>
+<script src="js/core/state.js"></script>
+<script src="js/platform/platform.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/art/buildings.js"></script>
+<script src="js/art/units.js"></script>
+<script src="js/art/fx.js"></script>
+<script src="js/ui/toast.js"></script>
+<script src="js/ui/hud.js"></script>
+<script src="js/ui/panels.js"></script>
+<script src="js/ui/gems.js"></script>
+<script src="js/ui/quests.js"></script>
+<script src="js/ui/attack.js"></script>
+<script src="js/village/village.js"></script>
+<script src="js/battle/enemybase.js"></script>
+<script src="js/battle/battle.js"></script>
+<script src="js/pve/levels.js"></script>
+<script src="js/pve/layouts_data.js"></script>
+<script src="js/pve/layouts.js"></script>
+<script src="js/pve/campaign.js"></script>
+<script src="js/main.js"></script>
+<script src="js/debug.js"></script>
+</body>
+</html>

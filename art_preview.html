@@ -1,0 +1,1151 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>SkyNew — арт-превью</title>
+<style>
+  :root {
+    --bg: #16203a;
+    --panel: #1e2942;
+    --panel2: #26334f;
+    --line: #0f1729;
+    --text: #f3f6ff;
+    --dim: #a9b6cf;
+    --gold: #ffcf57;
+    --gold2: #ffb01f;
+    --ok: #54c96b;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); }
+  body {
+    font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-weight: 700;
+    -webkit-font-smoothing: antialiased;
+    padding-bottom: 40px;
+  }
+  header {
+    position: sticky; top: 0; z-index: 10;
+    display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+    padding: 12px 20px;
+    background: linear-gradient(180deg, #2b3a5b, #1c2740);
+    border-bottom: 3px solid var(--line);
+    box-shadow: 0 8px 24px rgba(0,0,0,.35);
+  }
+  .logo { font-size: 26px; letter-spacing: -.5px; }
+  .logo span { color: var(--gold); }
+  .logo small { display: block; font-size: 12px; color: var(--dim); font-weight: 700; letter-spacing: .5px; }
+  .controls { margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .ctl-label { color: var(--dim); font-size: 13px; }
+  .lv { display: flex; gap: 4px; background: rgba(0,0,0,.25); padding: 4px; border-radius: 12px; }
+  .lv button, .tbtn {
+    appearance: none; cursor: pointer; font: inherit; font-size: 14px; color: var(--text);
+    border: 2px solid var(--line); border-radius: 9px; background: #35446a;
+    min-width: 38px; height: 34px; padding: 0 10px; box-shadow: 0 2px 0 rgba(0,0,0,.3);
+  }
+  .lv button.on, .tbtn.on {
+    background: linear-gradient(180deg, #ffe28a, var(--gold2)); color: #3a2a00;
+  }
+  .tbtn { height: 34px; padding: 0 14px; }
+  .tbtn:active { transform: translateY(2px); box-shadow: none; }
+  main { max-width: 1640px; margin: 0 auto; padding: 16px 20px 0; }
+  h2 {
+    display: flex; align-items: center; gap: 10px;
+    font-size: 19px; margin: 18px 0 10px;
+  }
+  h2::before {
+    content: ''; width: 6px; height: 22px; border-radius: 3px;
+    background: linear-gradient(180deg, var(--gold), var(--gold2));
+    box-shadow: 0 2px 0 rgba(0,0,0,.3);
+  }
+  h2 .sub { color: var(--dim); font-size: 13px; font-weight: 700; margin-left: 2px; }
+  #stage {
+    position: relative;
+    border-radius: 22px;
+    overflow: hidden;
+    border: 3px solid var(--line);
+    box-shadow: 0 12px 30px rgba(0,0,0,.35);
+    background: #eef3fb;
+  }
+  #board { display: block; width: 100%; height: auto; }
+  .thumbs {
+    display: flex; flex-wrap: wrap; gap: 10px;
+    padding: 12px;
+    background: linear-gradient(180deg, #26334f, #1e2942);
+    border: 3px solid var(--line); border-radius: 18px;
+  }
+  .thumb {
+    width: 104px; padding: 6px 6px 4px;
+    background: rgba(0,0,0,.18);
+    border: 2px solid rgba(255,255,255,.09);
+    border-radius: 14px;
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+  }
+  .thumb canvas { width: 88px; height: 88px; display: block; }
+  .thumb .nm { font-size: 11px; line-height: 1.05; text-align: center; color: var(--text); }
+  .thumb .id { font-size: 9px; color: var(--dim); }
+  .hint { color: var(--dim); font-size: 13px; line-height: 1.5; margin: 12px 2px 24px; font-weight: 600; }
+  .hint b { color: var(--text); }
+  .warn { color: #ffb3a8; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">Sky<span>New</span><small>АРТ-ПРЕВЬЮ · ЗДАНИЯ · ЮНИТЫ · ЭФФЕКТЫ</small></div>
+  <div class="controls">
+    <span class="ctl-label">Уровень:</span>
+    <div class="lv" id="levels"></div>
+    <button class="tbtn" id="btn-anim">▶ Анимация</button>
+    <button class="tbtn" id="btn-dmg">Повреждения</button>
+  </div>
+</header>
+
+<main>
+  <h2>Превью карточек <span class="sub">Sky.Art.buildingThumb / unitThumb</span></h2>
+  <div class="thumbs" id="thumbRow"></div>
+
+  <h2>Все здания и юниты <span class="sub">один canvas · уровень <b id="lvLbl">3</b></span></h2>
+  <div id="stage"><canvas id="board"></canvas></div>
+
+  <p class="hint">
+    <b>Проверка:</b> силуэты зданий, толстые обводки, тени, золото/эликсир/тьма, анимация флагов,
+    пропеллера, кристалла, котла, вагонетки. Ранг зданий: 2–3 — зелёный флажок, 4–5 — каменная
+    окантовка и синий, 6–7 — золото/фиолетовый, 8–10 — элитное свечение и вымпелы.
+    Последние 3 карточки — состояния <b>ghost</b>, <b>selected</b> и <b>damaged</b>. Внизу — все снаряды,
+    взрыв и всплывающий текст. Кнопка <b>«Анимация»</b> запускает всё в движении.
+  </p>
+</main>
+
+<script src="js/config.js"></script>
+<script src="js/core/iso.js"></script>
+<script src="js/data/buildings.js"></script>
+<script src="js/data/units.js"></script>
+<script src="js/data/townhall.js"></script>
+<script src="js/data/spells.js"></script>
+<script src="js/data/index.js"></script>
+<script src="js/data/econ.js"></script>
+<script src="js/data/dev-fallback.js"></script>
+<script src="js/art/buildings.js"></script>
+<script src="js/art/units.js"></script>
+<script src="js/art/fx.js"></script>
+<script>
+(function () {
+  'use strict';
+  const Art = window.Sky.Art;
+  const Data = window.Sky.Data || {};
+  const canvas = document.getElementById('board');
+  const ctx = canvas.getContext('2d');
+  const TW = (window.Sky && Sky.Iso && Sky.Iso.TW) || 64;
+  const TH = (window.Sky && Sky.Iso && Sky.Iso.TH) || 32;
+
+  const B_ORDER = [
+    'townhall', 'wall', 'cannon', 'archer_tower', 'mortar', 'air_defense',
+    'wizard_tower', 'air_sweeper', 'hidden_tesla', 'bomb_tower', 'xbow', 'inferno_tower',
+    'gold_mine', 'elixir_collector', 'dark_drill', 'gold_storage', 'elixir_storage', 'dark_storage',
+    'army_camp', 'barracks', 'dark_barracks', 'spell_factory', 'dark_spell_factory',
+    'laboratory', 'clan_castle', 'builder_hut', 'hero_altar'
+  ];
+  const U_ORDER = [
+    'knight', 'archer', 'giant', 'goblin', 'wall_breaker', 'balloon',
+    'wizard', 'healer', 'dragon', 'lancer', 'baby_dragon', 'miner',
+    'minion', 'hog', 'valkyrie', 'golem', 'witch', 'lava_hound',
+    'bowler', 'ice_golem', 'king', 'queen'
+  ];
+  const B_RU = {
+    townhall: 'Ратуша', wall: 'Стена', cannon: 'Пушка', archer_tower: 'Башня лучников',
+    mortar: 'Мортира', air_defense: 'ПВО', wizard_tower: 'Башня магов', air_sweeper: 'Воздуходув',
+    hidden_tesla: 'Тесла', bomb_tower: 'Бомбовая башня', xbow: 'Арбалет', inferno_tower: 'Башня огня',
+    gold_mine: 'Золотая шахта', elixir_collector: 'Коллектор', dark_drill: 'Бур т. эликсира',
+    gold_storage: 'Склад золота', elixir_storage: 'Склад эликсира', dark_storage: 'Тёмный склад',
+    army_camp: 'Лагерь', barracks: 'Казарма', dark_barracks: 'Тёмная казарма',
+    spell_factory: 'Фабрика заклинаний', dark_spell_factory: 'Тёмная фабрика',
+    laboratory: 'Лаборатория', clan_castle: 'Замок клана', builder_hut: 'Домик строителя',
+    hero_altar: 'Алтарь героев'
+  };
+  const U_RU = {
+    knight: 'Рыцарь', archer: 'Лучница', giant: 'Гигант', goblin: 'Гоблин',
+    wall_breaker: 'Стенобой', balloon: 'Шар', wizard: 'Маг', healer: 'Лекарь',
+    dragon: 'Дракон', lancer: 'Латник', baby_dragon: 'Дракончик', miner: 'Шахтёр',
+    minion: 'Бес', hog: 'Кабанщик', valkyrie: 'Валькирия', golem: 'Голем',
+    witch: 'Ведьма', lava_hound: 'Лавовый гончий', bowler: 'Камнемёт',
+    ice_golem: 'Ледяной голем', king: 'Король', queen: 'Королева'
+  };
+  const MAT_TIER = {
+    1: 'дерево · чугун', 2: 'дерево · сталь', 3: 'дерево · сталь', 4: 'сталь · обручи',
+    5: 'сталь · обручи', 6: 'золото · заклёпки', 7: 'золото · заклёпки',
+    8: 'элита · кристалл', 9: 'элита · кристалл', 10: 'элита · сияние'
+  };
+  const EST_H = {
+    townhall: 225, clan_castle: 240, archer_tower: 205, inferno_tower: 190,
+    wizard_tower: 190, dark_drill: 175, bomb_tower: 175, air_sweeper: 160,
+    hidden_tesla: 150, hero_altar: 165, xbow: 145, spell_factory: 165,
+    dark_spell_factory: 165, elixir_storage: 150, mortar: 120, air_defense: 130,
+    cannon: 110, elixir_collector: 135, gold_storage: 125, dark_storage: 140,
+    laboratory: 125, barracks: 135, dark_barracks: 135, army_camp: 120,
+    gold_mine: 115, builder_hut: 110, wall: 65, unknown: 130
+  };
+
+  const STATE_CARDS = [
+    { st: 'ghost', label: 'Призрак', sub: 'ghost · townhall' },
+    { st: 'selected', label: 'Выбрано', sub: 'selected · townhall' },
+    { st: 'damaged', label: 'Повреждена', sub: 'damaged · townhall' }
+  ];
+
+  const state = {
+    level: 3,
+    animate: false,
+    damage: false,
+    t: 1200,
+    last: 0,
+    fxClock: 0,
+    fxIdx: 0,
+    layout: null
+  };
+  const qLevel = parseInt(new URLSearchParams(location.search).get('level'), 10);
+  if (qLevel >= 1 && qLevel <= 10) state.level = qLevel;
+
+  function defB(type) { return (Data.buildings && Data.buildings[type]) || null; }
+  function defU(type) { return (Data.units && Data.units[type]) || null; }
+  function sizeOf(type) {
+    const d = defB(type);
+    return (d && d.size) || [3, 3];
+  }
+  function nameB(type) { const d = defB(type); return (d && d.name) || B_RU[type] || type; }
+  function nameU(type) { const d = defU(type); return (d && d.name) || U_RU[type] || type; }
+
+  function rr(c, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    c.beginPath();
+    c.moveTo(x + r, y);
+    c.lineTo(x + w - r, y);
+    c.quadraticCurveTo(x + w, y, x + w, y + r);
+    c.lineTo(x + w, y + h - r);
+    c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    c.lineTo(x + r, y + h);
+    c.quadraticCurveTo(x, y + h, x, y + h - r);
+    c.lineTo(x, y + r);
+    c.quadraticCurveTo(x, y, x + r, y);
+    c.closePath();
+  }
+
+  /* ------------------------------ layout ------------------------------ */
+  function computeLayout(W) {
+    const pad = 18;
+    const contentW = W - pad * 2;
+    // здания
+    let bCols = Math.floor(contentW / 178);
+    bCols = Math.max(4, Math.min(8, bCols));
+    const bCellW = contentW / bCols;
+    const bCellH = Math.max(198, Math.min(236, bCellW * 1.12));
+    const bRows = Math.ceil((B_ORDER.length + STATE_CARDS.length) / bCols);
+    const bTop = 66;
+    const bBottom = bTop + bRows * bCellH;
+
+    // витрина: уровни башни арбалетчиков, леса, арбалетчик
+    const sCols = contentW >= 900 ? 7 : 4;
+    const sCellW = contentW / sCols;
+    const sCellH = 198;
+    const sRows = Math.ceil(7 / sCols);
+    const sTop = bBottom + 54;
+    const sBottom = sTop + sRows * sCellH;
+
+    // стены: уровни и линия
+    const wCols = contentW >= 900 ? 6 : 3;
+    const wCellW = contentW / wCols;
+    const wCellH = 154;
+    const wRows = Math.ceil(6 / wCols);
+    const wTop = sBottom + 54;
+    const wBottom = wTop + wRows * wCellH;
+
+    // проверка 2×2
+    const xCols = contentW >= 900 ? 4 : 2;
+    const xCellW = contentW / xCols;
+    const xCellH = 200;
+    const xRows = 1;
+    const xTop = wBottom + 54;
+    const xBottom = xTop + xRows * xCellH;
+
+    // ступени материалов (пушка/шахта по уровням)
+    const mCols = 5;
+    const mCellW = contentW / mCols;
+    const mCellH = 186;
+    const mRows = 2;
+    const mTop = xBottom + 54;
+    const mBottom = mTop + mRows * mCellH;
+
+    // заполнение 0/25/50/75/100%
+    const fCols = 5;
+    const fCellW = contentW / fCols;
+    const fCellH = 188;
+    const fRows = 6;
+    const fTop = mBottom + 54;
+    const fBottom = fTop + fRows * fCellH;
+
+    // препятствия
+    const oCols = contentW >= 900 ? 5 : 3;
+    const oCellW = contentW / oCols;
+    const oCellH = 150;
+    const oRows = 1;
+    const oTop = fBottom + 54;
+    const oBottom = oTop + oRows * oCellH;
+
+    // лепрекон
+    const gCols = 3;
+    const gCellW = contentW / gCols;
+    const gCellH = 210;
+    const gTop = oBottom + 54;
+    const gBottom = gTop + gCellH;
+
+    // юниты
+    let uCols = Math.floor(contentW / 126);
+    uCols = Math.max(5, Math.min(13, uCols));
+    const uCellW = contentW / uCols;
+    const uCellH = 170;
+    const uRows = Math.ceil(U_ORDER.length / uCols);
+    const uTop = gBottom + 54;
+    const uBottom = uTop + uRows * uCellH;
+
+    // эффекты
+    const fxTop = uBottom + 56;
+    const fxH = 176;
+    const H = fxTop + fxH + 16;
+
+    return {
+      W, H, pad, contentW,
+      b: { cols: bCols, cellW: bCellW, cellH: bCellH, top: bTop, rows: bRows },
+      s: { cols: sCols, cellW: sCellW, cellH: sCellH, top: sTop, rows: sRows },
+      w: { cols: wCols, cellW: wCellW, cellH: wCellH, top: wTop, rows: wRows },
+      x: { cols: xCols, cellW: xCellW, cellH: xCellH, top: xTop, rows: xRows },
+      m: { cols: mCols, cellW: mCellW, cellH: mCellH, top: mTop, rows: mRows },
+      f: { cols: fCols, cellW: fCellW, cellH: fCellH, top: fTop, rows: fRows },
+      o: { cols: oCols, cellW: oCellW, cellH: oCellH, top: oTop, rows: oRows },
+      g: { cols: gCols, cellW: gCellW, cellH: gCellH, top: gTop, rows: 1 },
+      u: { cols: uCols, cellW: uCellW, cellH: uCellH, top: uTop, rows: uRows },
+      fx: { x: pad, y: fxTop, w: contentW, h: fxH }
+    };
+  }
+
+  function drawSection(c, title, sub, x, y) {
+    c.fillStyle = '#1f2d47';
+    c.beginPath();
+    rr(c, x, y - 15, 7, 20, 3.5);
+    c.fill();
+    c.fillStyle = '#1f2d47';
+    c.font = '800 20px "Segoe UI", Roboto, Arial';
+    c.textAlign = 'left';
+    c.textBaseline = 'alphabetic';
+    c.fillText(title, x + 14, y);
+    const tw = c.measureText(title).width;
+    c.fillStyle = '#7a8aa8';
+    c.font = '700 13px "Segoe UI", Roboto, Arial';
+    c.fillText(sub, x + 24 + tw, y);
+  }
+
+  /* ------------------------------ отрисовка ------------------------------ */
+  function draw() {
+    const L = state.layout;
+    if (!L) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const W = L.W, H = L.H;
+    if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+
+    // фон
+    const bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, '#f4f8ff');
+    bg.addColorStop(0.55, '#e8f0fa');
+    bg.addColorStop(1, '#dfe9f6');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+    // мягкие пятна
+    const g1 = ctx.createRadialGradient(W * 0.15, H * 0.15, 10, W * 0.15, H * 0.15, W * 0.5);
+    g1.addColorStop(0, 'rgba(255,255,255,0.9)');
+    g1.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g1;
+    ctx.fillRect(0, 0, W, H);
+    const g2 = ctx.createRadialGradient(W * 0.85, H * 0.6, 10, W * 0.85, H * 0.6, W * 0.5);
+    g2.addColorStop(0, 'rgba(190,225,255,0.35)');
+    g2.addColorStop(1, 'rgba(190,225,255,0)');
+    ctx.fillStyle = g2;
+    ctx.fillRect(0, 0, W, H);
+
+    // ---------------- здания ----------------
+    drawSection(ctx, 'Здания', '27 построек + состояния · Sky.Art.drawBuilding', L.pad, L.b.top - 22);
+    const bTotal = B_ORDER.length + STATE_CARDS.length;
+    for (let i = 0; i < bTotal; i++) {
+      const isState = i >= B_ORDER.length;
+      const stateDef = isState ? STATE_CARDS[i - B_ORDER.length] : null;
+      const type = isState ? 'townhall' : B_ORDER[i];
+      const sz = sizeOf(type);
+      const w = sz[0], h = sz[1];
+      const col = i % L.b.cols, row = Math.floor(i / L.b.cols);
+      const cx0 = L.pad + col * L.b.cellW;
+      const cy0 = L.b.top + row * L.b.cellH;
+      const cw = L.b.cellW - 10, ch = L.b.cellH - 8;
+
+      // карточка
+      ctx.fillStyle = isState ? 'rgba(255,250,230,0.72)' : 'rgba(255,255,255,0.66)';
+      ctx.strokeStyle = isState ? 'rgba(205,150,40,0.30)' : 'rgba(70,95,135,0.16)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      rr(ctx, cx0 + 5, cy0 + 4, cw, ch, 16);
+      ctx.fill();
+      ctx.stroke();
+
+      const est = (EST_H[type] || 150) + (w + h) * (TH - 32) / 4;
+      const scaleBase = (w + h) * TW / 2;
+      const s = Math.min(0.75,
+        (cw - 22) / scaleBase,
+        (ch - 58) / est);
+      const fp = (w + h) * TH / 4 * s;
+      const baseY = cy0 + ch - 36 - fp;
+      ctx.save();
+      ctx.translate(cx0 + 5 + cw / 2, baseY);
+      ctx.scale(s, s);
+      Art.drawBuilding(ctx, {
+        type, level: state.level, w, h,
+        time: state.t,
+        ghost: isState && stateDef.st === 'ghost',
+        selected: isState && stateDef.st === 'selected',
+        damaged: isState && stateDef.st === 'damaged' ? 0.8 : (state.damage ? 0.55 : 0)
+      });
+      ctx.restore();
+
+      // бейдж уровня
+      ctx.fillStyle = '#ffe08a';
+      ctx.strokeStyle = '#c48f1c';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      rr(ctx, cx0 + cw - 36, cy0 + 10, 30, 17, 8.5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#6b4b00';
+      ctx.font = '800 10px "Segoe UI", Roboto, Arial';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('ур.' + state.level, cx0 + cw - 21, cy0 + 19);
+
+      // подпись
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = isState ? '#8a5a10' : '#22304a';
+      ctx.font = '800 13px "Segoe UI", Roboto, Arial';
+      ctx.fillText(isState ? stateDef.label : nameB(type), cx0 + 5 + cw / 2, cy0 + ch - 16);
+      ctx.fillStyle = isState ? '#a8863c' : '#7a8aa8';
+      ctx.font = '700 9.5px "Segoe UI", Roboto, Arial';
+      ctx.fillText(isState ? stateDef.sub : type + ' · ' + w + '×' + h, cx0 + 5 + cw / 2, cy0 + ch - 4);
+    }
+
+    // ---------------- витрина: уровни и леса ----------------
+    drawSection(ctx, 'Башня арбалетчиков · уровни', '1 · 3 · 5 · 7 · 10, леса и арбалетчик', L.pad, L.s.top - 22);
+    const SHOW = [
+      { kind: 'b', type: 'archer_tower', level: 1, label: 'уровень 1', sub: 'одна пара дуг' },
+      { kind: 'b', type: 'archer_tower', level: 3, label: 'уровень 3', sub: 'флажок' },
+      { kind: 'b', type: 'archer_tower', level: 5, label: 'уровень 5', sub: 'усиленные дуги' },
+      { kind: 'b', type: 'archer_tower', level: 7, label: 'уровень 7', sub: 'двойные дуги · золото' },
+      { kind: 'b', type: 'archer_tower', level: 10, label: 'уровень 10', sub: 'элита · прицел' },
+      { kind: 'scaffold', type: 'archer_tower', level: 5, progress: 0.62, label: 'Леса · 62%', sub: 'стройка и апгрейд' },
+      { kind: 'unit', type: 'archer', anim: 'attack', label: 'Арбалетчик', sub: 'attack · болт' }
+    ];
+    for (let i = 0; i < SHOW.length; i++) {
+      const it = SHOW[i];
+      const col = i % L.s.cols, row = Math.floor(i / L.s.cols);
+      const x0 = L.pad + col * L.s.cellW;
+      const y0 = L.s.top + row * L.s.cellH;
+      const cw = L.s.cellW - 10, ch = L.s.cellH - 8;
+      ctx.fillStyle = 'rgba(255,255,255,0.67)';
+      ctx.strokeStyle = 'rgba(70,95,135,0.16)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      rr(ctx, x0 + 5, y0 + 4, cw, ch, 16);
+      ctx.fill();
+      ctx.stroke();
+
+      if (it.kind === 'unit') {
+        const baseY = y0 + ch - 33;
+        ctx.save();
+        const us = Math.min(1.18, (cw - 20) / 78);
+        ctx.translate(x0 + 5 + cw / 2 - 18 * us, baseY);
+        ctx.scale(us, us);
+        Art.drawUnit(ctx, { type: it.type, level: 1, time: state.t, team: 'attack', anim: it.anim, flip: false });
+        ctx.restore();
+      } else {
+        const sz = sizeOf(it.type);
+        const w = sz[0], h = sz[1];
+        const est = 210 + (w + h) * (TH - 32) / 4;
+        const scale = Math.min(0.78, (cw - 18) / ((w + h) * TW / 2), (ch - 52) / est);
+        const fp = (w + h) * TH / 4 * scale;
+        const baseY = y0 + ch - 32 - fp;
+        ctx.save();
+        ctx.translate(x0 + 5 + cw / 2, baseY);
+        ctx.scale(scale, scale);
+        Art.drawBuilding(ctx, { type: it.type, level: it.level, w, h, time: state.t });
+        if (it.kind === 'scaffold') {
+          Art.drawScaffold(ctx, { w, h, progress: it.progress, time: state.t });
+        }
+        ctx.restore();
+      }
+
+      // бейдж уровня
+      if (it.level) {
+        ctx.fillStyle = '#ffe08a';
+        ctx.strokeStyle = '#c48f1c';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        rr(ctx, x0 + cw - 34, y0 + 10, 28, 17, 8.5);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#6b4b00';
+        ctx.font = '800 9.5px "Segoe UI", Roboto, Arial';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('ур.' + it.level, x0 + cw - 20, y0 + 19);
+      }
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = '#22304a';
+      ctx.font = '800 13px "Segoe UI", Roboto, Arial';
+      ctx.fillText(it.label, x0 + 5 + cw / 2, y0 + ch - 16);
+      ctx.fillStyle = '#7a8aa8';
+      ctx.font = '700 9.5px "Segoe UI", Roboto, Arial';
+      ctx.fillText(it.sub, x0 + 5 + cw / 2, y0 + ch - 4);
+    }
+
+    // ---------------- стены: уровни и линия ----------------
+    drawSection(ctx, 'Стена · уровни', '1 · 5 · 6 · 8 · 10 + линия ×5 · всегда 1×1', L.pad, L.w.top - 22);
+    const WALLS = [
+      { kind: 'wall', level: 1, label: 'уровень 1', sub: 'камень' },
+      { kind: 'wall', level: 5, label: 'уровень 5', sub: 'каменный поясок' },
+      { kind: 'wall', level: 6, label: 'уровень 6', sub: 'золотая окантовка' },
+      { kind: 'wall', level: 8, label: 'уровень 8', sub: 'элитный камень' },
+      { kind: 'wall', level: 10, label: 'уровень 10', sub: 'золото + камень' },
+      { kind: 'line', level: 10, label: 'линия ×5 · ур.10', sub: 'стыкуется, 1×1' }
+    ];
+    for (let i = 0; i < WALLS.length; i++) {
+      const it = WALLS[i];
+      const col = i % L.w.cols, row = Math.floor(i / L.w.cols);
+      const x0 = L.pad + col * L.w.cellW;
+      const y0 = L.w.top + row * L.w.cellH;
+      const cw = L.w.cellW - 10, ch = L.w.cellH - 8;
+      ctx.fillStyle = 'rgba(255,255,255,0.67)';
+      ctx.strokeStyle = 'rgba(70,95,135,0.16)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      rr(ctx, x0 + 5, y0 + 4, cw, ch, 16);
+      ctx.fill();
+      ctx.stroke();
+
+      if (it.kind === 'wall') {
+        const s = Math.min(2.2, (cw - 34) / TW, (ch - 32) / 92);
+        const cx = x0 + 5 + cw / 2;
+        const baseY = y0 + ch - 28 - (TH / 2) * s;
+        // пунктирный след 1×1 — видно, что стена не вылезает
+        ctx.save();
+        ctx.translate(cx, baseY);
+        ctx.setLineDash([4, 4]);
+        ctx.lineWidth = 1.2;
+        ctx.strokeStyle = 'rgba(70,95,135,0.28)';
+        ctx.beginPath();
+        ctx.moveTo(0, -(TH / 2) * s);
+        ctx.lineTo((TW / 2) * s, 0);
+        ctx.lineTo(0, (TH / 2) * s);
+        ctx.lineTo(-(TW / 2) * s, 0);
+        ctx.closePath();
+        ctx.stroke();
+        ctx.restore();
+        ctx.save();
+        ctx.translate(cx, baseY);
+        ctx.scale(s, s);
+        Art.drawBuilding(ctx, { type: 'wall', level: it.level, w: 1, h: 1, time: state.t });
+        ctx.restore();
+      } else {
+        const s = Math.min(1.15, (cw - 26) / (3 * TW), (ch - 34) / (2 * TH + 70));
+        const ox = x0 + 5 + cw / 2 - TW * s;
+        const oy = y0 + ch - 28 - 2.5 * TH * s;
+        for (let k = 0; k < 5; k++) {
+          ctx.save();
+          ctx.translate(ox + k * (TW / 2) * s, oy + (k + 1) * (TH / 2) * s);
+          ctx.scale(s, s);
+          Art.drawBuilding(ctx, { type: 'wall', level: 10, w: 1, h: 1, time: state.t });
+          ctx.restore();
+        }
+      }
+
+      ctx.fillStyle = '#ffe08a';
+      ctx.strokeStyle = '#c48f1c';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      rr(ctx, x0 + cw - 36, y0 + 10, 30, 17, 8.5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#6b4b00';
+      ctx.font = '800 9.5px "Segoe UI", Roboto, Arial';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('ур.' + it.level, x0 + cw - 21, y0 + 19);
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = '#22304a';
+      ctx.font = '800 13px "Segoe UI", Roboto, Arial';
+      ctx.fillText(it.label, x0 + 5 + cw / 2, y0 + ch - 16);
+      ctx.fillStyle = '#7a8aa8';
+      ctx.font = '700 9.5px "Segoe UI", Roboto, Arial';
+      ctx.fillText(it.sub, x0 + 5 + cw / 2, y0 + ch - 4);
+    }
+
+    // ---------------- 2×2: проверка масштаба ----------------
+    drawSection(ctx, '2×2 · проверка', 'пушка · башня · шахта · склад', L.pad, L.x.top - 22);
+    const X22 = [
+      { type: 'cannon', label: 'Пушка', sub: '2×2' },
+      { type: 'archer_tower', label: 'Башня арбалетчиков', sub: '2×2' },
+      { type: 'gold_mine', label: 'Золотая шахта', sub: '2×2' },
+      { type: 'gold_storage', label: 'Золотой склад', sub: '2×2' }
+    ];
+    for (let i = 0; i < X22.length; i++) {
+      const it = X22[i];
+      const col = i % L.x.cols, row = Math.floor(i / L.x.cols);
+      const x0 = L.pad + col * L.x.cellW;
+      const y0 = L.x.top + row * L.x.cellH;
+      const cw = L.x.cellW - 10, ch = L.x.cellH - 8;
+      ctx.fillStyle = 'rgba(255,255,255,0.67)';
+      ctx.strokeStyle = 'rgba(70,95,135,0.16)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      rr(ctx, x0 + 5, y0 + 4, cw, ch, 16);
+      ctx.fill();
+      ctx.stroke();
+
+      const w = 2, h = 2;
+      const est = (EST_H[it.type] || 150) + (w + h) * (TH - 32) / 4;
+      const s = Math.min(1.0, (cw - 24) / ((w + h) * TW / 2), (ch - 58) / est);
+      const fp = (w + h) * TH / 4 * s;
+      const baseY = y0 + ch - 36 - fp;
+      const halfW = (w + h) * TW / 4;
+      const halfH = (w + h) * TH / 4;
+      // пунктирный след 2×2
+      ctx.save();
+      ctx.translate(x0 + 5 + cw / 2, baseY);
+      ctx.setLineDash([4, 4]);
+      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = 'rgba(70,95,135,0.25)';
+      ctx.beginPath();
+      ctx.moveTo(0, -halfH * s);
+      ctx.lineTo(halfW * s, 0);
+      ctx.lineTo(0, halfH * s);
+      ctx.lineTo(-halfW * s, 0);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.restore();
+      ctx.save();
+      ctx.translate(x0 + 5 + cw / 2, baseY);
+      ctx.scale(s, s);
+      Art.drawBuilding(ctx, { type: it.type, level: 5, w, h, time: state.t });
+      ctx.restore();
+      // контрольный след 2×2 поверх арта
+      ctx.save();
+      ctx.translate(x0 + 5 + cw / 2, baseY);
+      ctx.setLineDash([4, 4]);
+      ctx.lineWidth = 1.3;
+      ctx.strokeStyle = 'rgba(70,120,90,0.45)';
+      ctx.beginPath();
+      ctx.moveTo(0, -halfH * s);
+      ctx.lineTo(halfW * s, 0);
+      ctx.lineTo(0, halfH * s);
+      ctx.lineTo(-halfW * s, 0);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.fillStyle = '#e8eefb';
+      ctx.strokeStyle = '#8fa2c4';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      rr(ctx, x0 + cw - 42, y0 + 10, 36, 17, 8.5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#4a5b7a';
+      ctx.font = '800 9.5px "Segoe UI", Roboto, Arial';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('2×2', x0 + cw - 24, y0 + 19);
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = '#22304a';
+      ctx.font = '800 13px "Segoe UI", Roboto, Arial';
+      ctx.fillText(it.label, x0 + 5 + cw / 2, y0 + ch - 16);
+      ctx.fillStyle = '#7a8aa8';
+      ctx.font = '700 9.5px "Segoe UI", Roboto, Arial';
+      ctx.fillText(it.sub + ' · ' + it.type, x0 + 5 + cw / 2, y0 + ch - 4);
+    }
+
+    // ---------------- ступени материалов ----------------
+    drawSection(ctx, 'Ступени материалов', 'дерево → камень → сталь → золото → кристалл · силуэт не меняется', L.pad, L.m.top - 22);
+    const MAT = [
+      { type: 'cannon', label: 'Пушка' },
+      { type: 'gold_mine', label: 'Золотая шахта' }
+    ];
+    const MAT_LV = [1, 3, 5, 7, 9];
+    for (let row = 0; row < MAT.length; row++) {
+      const it = MAT[row];
+      for (let col = 0; col < MAT_LV.length; col++) {
+        const lv = MAT_LV[col];
+        const x0 = L.pad + col * L.m.cellW;
+        const y0 = L.m.top + row * L.m.cellH;
+        const cw = L.m.cellW - 10, ch = L.m.cellH - 8;
+        ctx.fillStyle = 'rgba(255,255,255,0.67)';
+        ctx.strokeStyle = 'rgba(70,95,135,0.16)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        rr(ctx, x0 + 5, y0 + 4, cw, ch, 16);
+        ctx.fill();
+        ctx.stroke();
+
+        const w = 2, h = 2;
+        const est = (EST_H[it.type] || 150) + (w + h) * (TH - 32) / 4;
+        const s = Math.min(0.92, (cw - 20) / ((w + h) * TW / 2), (ch - 52) / est);
+        const fp = (w + h) * TH / 4 * s;
+        const baseY = y0 + ch - 34 - fp;
+        ctx.save();
+        ctx.translate(x0 + 5 + cw / 2, baseY);
+        ctx.scale(s, s);
+        Art.drawBuilding(ctx, { type: it.type, level: lv, w, h, time: state.t, fill: 0.5 });
+        ctx.restore();
+
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#ffe08a';
+        ctx.strokeStyle = '#c48f1c';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        rr(ctx, x0 + cw - 38, y0 + 10, 32, 17, 8.5);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#6b4b00';
+        ctx.font = '800 9.5px "Segoe UI", Roboto, Arial';
+        ctx.fillText('ур.' + lv, x0 + cw - 22, y0 + 19);
+
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillStyle = '#22304a';
+        ctx.font = '800 12px "Segoe UI", Roboto, Arial';
+        ctx.fillText(it.label, x0 + 5 + cw / 2, y0 + ch - 15);
+        ctx.fillStyle = '#7a8aa8';
+        ctx.font = '700 8.5px "Segoe UI", Roboto, Arial';
+        ctx.fillText(MAT_TIER[lv] || '', x0 + 5 + cw / 2, y0 + ch - 5);
+      }
+    }
+
+    // ---------------- заполнение ----------------
+    drawSection(ctx, 'Заполнение', 'шахта · коллектор · бур · золото · эликсир · тёмный · 0 / 25 / 50 / 75 / 100%', L.pad, L.f.top - 22);
+    const FILL_TYPES = [
+      { type: 'gold_mine', label: 'Золотая шахта' },
+      { type: 'elixir_collector', label: 'Коллектор' },
+      { type: 'dark_drill', label: 'Бур т. эликсира' },
+      { type: 'gold_storage', label: 'Склад золота' },
+      { type: 'elixir_storage', label: 'Склад эликсира' },
+      { type: 'dark_storage', label: 'Тёмный склад' }
+    ];
+    const FILLS = [0, 0.25, 0.5, 0.75, 1];
+    for (let row = 0; row < FILL_TYPES.length; row++) {
+      const it = FILL_TYPES[row];
+      for (let col = 0; col < FILLS.length; col++) {
+        const fill = FILLS[col];
+        const x0 = L.pad + col * L.f.cellW;
+        const y0 = L.f.top + row * L.f.cellH;
+        const cw = L.f.cellW - 8, ch = L.f.cellH - 8;
+        ctx.fillStyle = 'rgba(255,255,255,0.67)';
+        ctx.strokeStyle = 'rgba(70,95,135,0.16)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        rr(ctx, x0 + 4, y0 + 4, cw, ch, 14);
+        ctx.fill();
+        ctx.stroke();
+
+        const szF = sizeOf(it.type);
+        const w = szF[0], h = szF[1];
+        const est = (EST_H[it.type] || 150) + (w + h) * (TH - 32) / 4;
+        const s = Math.min(0.9, (cw - 16) / ((w + h) * TW / 2), (ch - 44) / est);
+        const fp = (w + h) * TH / 4 * s;
+        const baseY = y0 + ch - 34 - fp;
+        ctx.save();
+        ctx.translate(x0 + 4 + cw / 2, baseY);
+        ctx.scale(s, s);
+        Art.drawBuilding(ctx, { type: it.type, level: state.level, w, h, time: state.t, fill: fill });
+        ctx.restore();
+
+        // 0/25/50/75/100
+        ctx.fillStyle = fill === 0 ? '#f0f2f7' : '#ffe08a';
+        ctx.strokeStyle = fill === 0 ? '#9aa6b8' : '#c48f1c';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        rr(ctx, x0 + cw - 36, y0 + 10, 30, 17, 8.5);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = fill === 0 ? '#59657a' : '#6b4b00';
+        ctx.font = '800 9.5px "Segoe UI", Roboto, Arial';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(Math.round(fill * 100) + '%', x0 + cw - 21, y0 + 19);
+
+        ctx.fillStyle = '#22304a';
+        ctx.font = '800 11.5px "Segoe UI", Roboto, Arial';
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(it.label, x0 + 4 + cw / 2, y0 + ch - 17);
+        ctx.fillStyle = '#7a8aa8';
+        ctx.font = '700 8.5px "Segoe UI", Roboto, Arial';
+        ctx.fillText(it.type + ' · ' + w + '×' + h, x0 + 4 + cw / 2, y0 + ch - 6);
+      }
+    }
+
+    // ---------------- препятствия ----------------
+    drawSection(ctx, 'Препятствия', 'bush · flower · mushroom · rock · stump · на траве', L.pad, L.o.top - 22);
+    const OB = [
+      { kind: 'bush', label: 'Куст', sub: 'bush' },
+      { kind: 'flower', label: 'Цветы', sub: 'flower' },
+      { kind: 'mushroom', label: 'Грибы', sub: 'mushroom' },
+      { kind: 'rock', label: 'Камень', sub: 'rock' },
+      { kind: 'stump', label: 'Пень', sub: 'stump' }
+    ];
+    for (let i = 0; i < OB.length; i++) {
+      const it = OB[i];
+      const col = i % L.o.cols, row = Math.floor(i / L.o.cols);
+      const x0 = L.pad + col * L.o.cellW;
+      const y0 = L.o.top + row * L.o.cellH;
+      const cw = L.o.cellW - 10, ch = L.o.cellH - 8;
+      ctx.fillStyle = 'rgba(255,255,255,0.67)';
+      ctx.strokeStyle = 'rgba(70,95,135,0.16)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      rr(ctx, x0 + 5, y0 + 4, cw, ch, 16);
+      ctx.fill();
+      ctx.stroke();
+
+      const cx = x0 + 5 + cw / 2;
+      const baseY = y0 + ch - 30;
+      const s = 1.35;
+      // травяная клетка
+      ctx.save();
+      ctx.translate(cx, baseY);
+      ctx.beginPath();
+      ctx.moveTo(0, -(TH / 2) * 1.08);
+      ctx.lineTo((TW / 2) * 1.08, 0);
+      ctx.lineTo(0, (TH / 2) * 1.08);
+      ctx.lineTo(-(TW / 2) * 1.08, 0);
+      ctx.closePath();
+      ctx.fillStyle = '#8fce6a';
+      ctx.fill();
+      ctx.strokeStyle = '#5b9a40';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(60,110,40,0.55)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(-18, 2); ctx.quadraticCurveTo(-20, -4, -23, -6);
+      ctx.moveTo(16, 3); ctx.quadraticCurveTo(18, -3, 21, -5);
+      ctx.stroke();
+      // препятствие
+      ctx.scale(s, s);
+      Art.drawObstacle(ctx, it.kind, state.t);
+      ctx.restore();
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = '#22304a';
+      ctx.font = '800 13px "Segoe UI", Roboto, Arial';
+      ctx.fillText(it.label, x0 + 5 + cw / 2, y0 + ch - 16);
+      ctx.fillStyle = '#7a8aa8';
+      ctx.font = '700 9.5px "Segoe UI", Roboto, Arial';
+      ctx.fillText(it.sub, x0 + 5 + cw / 2, y0 + ch - 4);
+    }
+
+    // ---------------- лепрекон ----------------
+    drawSection(ctx, 'Лепрекон · goblin', 'зелёный цилиндр с пряжкой · рыжая борода · загнутые башмаки · горшочек с золотом', L.pad, L.g.top - 22);
+    const LEP = [
+      { anim: 'idle', label: 'Стоит', sub: 'idle · горшочек в руке' },
+      { anim: 'walk', label: 'Идёт', sub: 'walk · за носом башмака' },
+      { anim: 'attack', label: 'Атакует', sub: 'attack · замахивается' }
+    ];
+    for (let i = 0; i < LEP.length; i++) {
+      const it = LEP[i];
+      const x0 = L.pad + i * L.g.cellW;
+      const y0 = L.g.top;
+      const cw = L.g.cellW - 10, ch = L.g.cellH - 8;
+      // травяная площадка
+      ctx.fillStyle = 'rgba(255,255,255,0.67)';
+      ctx.strokeStyle = 'rgba(70,95,135,0.16)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      rr(ctx, x0 + 5, y0 + 4, cw, ch, 16);
+      ctx.fill();
+      ctx.stroke();
+      const cx = x0 + 5 + cw / 2;
+      const baseY = y0 + ch - 34;
+      ctx.save();
+      ctx.translate(cx, baseY);
+      const us = Math.min(1.85, (cw - 40) / 90, (ch - 60) / 120);
+      ctx.scale(us, us);
+      Art.drawUnit(ctx, { type: 'goblin', level: 1, time: state.t, team: 'none', anim: it.anim });
+      ctx.restore();
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = '#22304a';
+      ctx.font = '800 13px "Segoe UI", Roboto, Arial';
+      ctx.fillText(it.label, cx, y0 + ch - 16);
+      ctx.fillStyle = '#7a8aa8';
+      ctx.font = '700 9.5px "Segoe UI", Roboto, Arial';
+      ctx.fillText(it.sub, cx, y0 + ch - 4);
+    }
+
+    // ---------------- юниты ----------------
+    drawSection(ctx, 'Юниты', '22 бойца · Sky.Art.drawUnit', L.pad, L.u.top - 22);
+    for (let i = 0; i < U_ORDER.length; i++) {
+      const type = U_ORDER[i];
+      const col = i % L.u.cols, row = Math.floor(i / L.u.cols);
+      const cx0 = L.pad + col * L.u.cellW;
+      const cy0 = L.u.top + row * L.u.cellH;
+      const cw = L.u.cellW - 8, ch = L.u.cellH - 8;
+
+      ctx.fillStyle = 'rgba(255,255,255,0.62)';
+      ctx.strokeStyle = 'rgba(70,95,135,0.15)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      rr(ctx, cx0 + 4, cy0 + 4, cw, ch, 14);
+      ctx.fill();
+      ctx.stroke();
+
+      const isFly = /balloon|dragon|minion|lava_hound|healer/.test(type);
+      // облачко для летающих
+      if (isFly) {
+        ctx.fillStyle = 'rgba(150,200,240,0.18)';
+        ctx.beginPath();
+        ctx.ellipse(cx0 + 4 + cw / 2, cy0 + ch - 58, cw * 0.3, 14, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      const baseY = cy0 + ch - 32;
+      ctx.save();
+      ctx.translate(cx0 + 4 + cw / 2, baseY);
+      const sc = Math.min(1, (ch - 46) / 112);
+      ctx.scale(sc, sc);
+      Art.drawUnit(ctx, {
+        type, level: state.level, time: state.t,
+        team: 'attack', anim: 'idle', flip: false, alpha: 1
+      });
+      ctx.restore();
+
+      ctx.fillStyle = 'rgba(31,45,71,0.06)';
+      ctx.beginPath();
+      rr(ctx, cx0 + 8, cy0 + ch - 28, cw - 8, 24, 8);
+      ctx.fill();
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#22304a';
+      ctx.font = '800 12px "Segoe UI", Roboto, Arial';
+      ctx.fillText(nameU(type), cx0 + 4 + cw / 2, cy0 + ch - 15);
+      ctx.fillStyle = '#7a8aa8';
+      ctx.font = '700 8.5px "Segoe UI", Roboto, Arial';
+      ctx.fillText(type, cx0 + 4 + cw / 2, cy0 + ch - 5);
+    }
+
+    // ---------------- эффекты ----------------
+    const fx = L.fx;
+    drawSection(ctx, 'Эффекты', 'снаряды · взрывы · всплывающий текст', L.pad, fx.y - 22);
+    ctx.fillStyle = 'rgba(255,255,255,0.55)';
+    ctx.strokeStyle = 'rgba(70,95,135,0.14)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    rr(ctx, fx.x, fx.y, fx.w, fx.h, 18);
+    ctx.fill();
+    ctx.stroke();
+
+    const labels = ['взрыв', 'ядро', 'стрела', 'ракета', 'файрбол', 'камень', 'лёд', 'молния', 'текст'];
+    const fy = fx.y + 86;
+    for (let i = 0; i < labels.length; i++) {
+      const px = fx.x + fx.w * (0.05 + i * 0.1125);
+      ctx.fillStyle = '#7a8aa8';
+      ctx.font = '700 11px "Segoe UI", Roboto, Arial';
+      ctx.textAlign = 'center';
+      ctx.fillText(labels[i], px, fx.y + fx.h - 14);
+    }
+
+    if (state.animate) {
+      Sky.Art.FX.draw(ctx);
+    } else {
+      buildStaticFx(fx);
+      Sky.Art.FX.draw(ctx);
+    }
+  }
+
+  function stationX(fx, i) { return fx.x + fx.w * (0.05 + i * 0.1125); }
+
+  function spawnFx(fx, i) {
+    const y = fx.y + fx.h * 0.5;
+    const x = stationX(fx, i);
+    if (i === 0) {
+      Sky.Art.FX.explosion(x, y + 8, 56, '#ff7a2a');
+    } else if (i === 1) {
+      Sky.Art.FX.projectile('cannonball', { x: x - 46, y: y + 26 }, { x: x + 46, y: y - 12 }, 420, { scale: 1.45 });
+    } else if (i === 2) {
+      Sky.Art.FX.projectile('arrow', { x: x - 50, y: y + 18 }, { x: x + 50, y: y - 16 }, 560, { scale: 1.45 });
+    } else if (i === 3) {
+      Sky.Art.FX.projectile('rocket', { x: x - 44, y: y + 18 }, { x: x + 42, y: y - 20 }, 380, { scale: 1.4 });
+    } else if (i === 4) {
+      Sky.Art.FX.projectile('fireball', { x: x - 40, y: y + 20 }, { x: x + 42, y: y - 14 }, 430, { scale: 1.45 });
+    } else if (i === 5) {
+      Sky.Art.FX.projectile('stone', { x: x - 44, y: y + 22 }, { x: x + 44, y: y - 10 }, 380, { arc: 26, scale: 1.4 });
+    } else if (i === 6) {
+      Sky.Art.FX.projectile('ice', { x: x - 46, y: y + 16 }, { x: x + 46, y: y - 16 }, 520, { scale: 1.45 });
+    } else if (i === 7) {
+      Sky.Art.FX.projectile('bolt', { x: x - 50, y: y + 22 }, { x: x + 44, y: y - 16 }, 300, { scale: 1.2 });
+    } else {
+      Sky.Art.FX.text(x, y + 14, '+500', '#ffe08a');
+      Sky.Art.FX.add('star', x - 26, y - 16, { color: '#ffd25a', size: 5, life: 0.7, speed: 10, rise: 10 });
+    }
+  }
+
+  function buildStaticFx(fx) {
+    Sky.Art.FX.clear();
+    for (let i = 0; i < 9; i++) spawnFx(fx, i);
+    // несколько искр
+    Sky.Art.FX.add('spark', stationX(fx, 0) + 10, fx.y + fx.h * 0.5, { color: '#fff3c4', size: 5, speed: 80, grav: 50, life: 0.5 });
+    Sky.Art.FX.add('puff', stationX(fx, 0) - 18, fx.y + fx.h * 0.5 + 10, { color: '#fff4d6', size: 9, life: 0.7, rise: 18 });
+    Sky.Art.FX.add('coin', stationX(fx, 8) - 10, fx.y + fx.h * 0.5 + 20, { color: '#f6c945', size: 5, life: 0.8, rise: 45, grav: 60 });
+    for (let i = 0; i < 2; i++) Sky.Art.FX.update(0.06);
+  }
+
+  /* ------------------------------ размеры ------------------------------ */
+  function resize() {
+    const stage = document.getElementById('stage');
+    const W = Math.max(760, stage.clientWidth || window.innerWidth - 40);
+    state.layout = computeLayout(W);
+    canvas.style.width = W + 'px';
+    canvas.style.height = state.layout.H + 'px';
+    draw();
+    drawThumbs();
+  }
+
+  /* ------------------------------ превью карточек ------------------------------ */
+  const thumbRow = document.getElementById('thumbRow');
+  function makeThumb(kind, type, label) {
+    const box = document.createElement('div');
+    box.className = 'thumb';
+    const cv = document.createElement('canvas');
+    cv.style.width = '88px';
+    cv.style.height = '88px';
+    box.appendChild(cv);
+    const nm = document.createElement('div');
+    nm.className = 'nm';
+    nm.textContent = label;
+    box.appendChild(nm);
+    const id = document.createElement('div');
+    id.className = 'id';
+    id.textContent = type;
+    box.appendChild(id);
+    thumbRow.appendChild(box);
+    return { canvas: cv, kind, type };
+  }
+
+  const thumbItems = [];
+  ['townhall', 'cannon', 'gold_mine', 'army_camp', 'wizard_tower', 'clan_castle'].forEach(function (t) {
+    thumbItems.push(makeThumb('b', t, nameB(t)));
+  });
+  ['knight', 'archer', 'giant', 'dragon', 'king', 'queen'].forEach(function (t) {
+    thumbItems.push(makeThumb('u', t, nameU(t)));
+  });
+
+  function drawThumbs() {
+    for (let i = 0; i < thumbItems.length; i++) {
+      const it = thumbItems[i];
+      try {
+        if (it.kind === 'b') Art.buildingThumb(it.canvas, it.type, state.level);
+        else Art.unitThumb(it.canvas, it.type, { anim: 'idle' });
+      } catch (e) {
+        console.error('thumb', it.type, e);
+      }
+    }
+  }
+
+  /* ------------------------------ управление ------------------------------ */
+  const levels = document.getElementById('levels');
+  [1, 3, 5, 7, 10].forEach(function (lv) {
+    const b = document.createElement('button');
+    b.textContent = lv;
+    b.className = lv === state.level ? 'on' : '';
+    b.addEventListener('click', function () {
+      state.level = lv;
+      Array.prototype.forEach.call(levels.children, function (x) { x.className = ''; });
+      b.className = 'on';
+      document.getElementById('lvLbl').textContent = lv;
+      draw();
+      drawThumbs();
+    });
+    levels.appendChild(b);
+  });
+
+  const btnAnim = document.getElementById('btn-anim');
+  btnAnim.addEventListener('click', function () {
+    state.animate = !state.animate;
+    btnAnim.classList.toggle('on', state.animate);
+    btnAnim.textContent = state.animate ? '■ Пауза' : '▶ Анимация';
+    Sky.Art.FX.clear();
+    state.fxClock = 0;
+    state.fxIdx = 0;
+    state.last = performance.now();
+    if (!state.animate) draw();
+  });
+
+  const btnDmg = document.getElementById('btn-dmg');
+  btnDmg.addEventListener('click', function () {
+    state.damage = !state.damage;
+    btnDmg.classList.toggle('on', state.damage);
+    draw();
+  });
+
+  window.addEventListener('resize', resize);
+  window.__preview = { state, draw, resize, spawnFx, Sky: window.Sky };
+  document.getElementById('lvLbl').textContent = state.level;
+
+  function tick(now) {
+    const dt = Math.min(0.05, (now - (state.last || now)) / 1000);
+    state.last = now;
+    if (state.animate) {
+      state.t += dt * 1000;
+      state.fxClock += dt;
+      if (state.fxClock > 0.3) {
+        state.fxClock = 0;
+        spawnFx(state.layout.fx, state.fxIdx % 9);
+        state.fxIdx++;
+        if (state.fxIdx % 3 === 0) {
+          const fx = state.layout.fx;
+          Sky.Art.FX.add('spark', stationX(fx, (state.fxIdx * 3) % 9) + 12, fx.y + fx.h * 0.5 - 8,
+            { color: '#ffe08a', size: 4, speed: 60, grav: 40, life: 0.5 });
+        }
+      }
+      Sky.Art.FX.update(dt);
+      draw();
+    }
+    requestAnimationFrame(tick);
+  }
+
+  resize();
+  requestAnimationFrame(tick);
+
+  // видимая диагностика ошибок приёмки
+  window.addEventListener('error', function (ev) {
+    const d = document.createElement('div');
+    d.style.cssText = 'position:fixed;right:12px;bottom:12px;max-width:60vw;z-index:99;background:#e5533d;color:#fff;padding:10px 14px;border-radius:12px;font:700 13px monospace;box-shadow:0 6px 20px rgba(0,0,0,.4)';
+    d.textContent = 'JS error: ' + (ev.message || ev.error);
+    document.body.appendChild(d);
+  });
+})();
+</script>
+</body>
+</html>

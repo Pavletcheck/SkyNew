@@ -1,0 +1,3274 @@
+/* SkyNew — сцена боя: высадка, ИИ атаки/защиты, звёзды, лут */
+(function () {
+  'use strict';
+  window.Sky = window.Sky || {};
+  const C = Sky.Config;
+  const Iso = Sky.Iso;
+  const N = C.GRID;
+  const MID = N / 2;
+  const TAU = Math.PI * 2;
+
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const lerp = (a, b, t) => a + (b - a) * t;
+
+  /* ================= состояние ================= */
+  const S = {
+    enemy: null,
+    root: null,
+    ui: null,
+    buildings: [],
+    walls: [],
+    defenses: [],
+    units: [],
+    projectiles: [],
+    effects: [],
+    total: 0,
+    destroyed: 0,
+    percent: 0,
+    stars: 0,
+    thDown: false,
+    timeLeft: C.BATTLE_TIME,
+    started: false,
+    over: false,
+    finished: false,
+    deployed: 0,
+    loot: null,
+    pve: null,
+    pveResult: null,
+    pveNextId: null,
+    pveNextOk: false,
+    selected: null,
+    selectedCard: null,
+    deploy: null,
+    deployPath: null,
+    hover: null,
+    invalid: null,
+    grid: null,
+    drawList: [],
+    cards: {},
+    order: [],
+    army: {},
+    heroSet: {},
+    heroUsed: {},
+    idle: 0,
+    winDelay: -1,
+    timerAcc: 0,
+    uid: 1,
+    timers: [],
+    ground: null,
+    active: false,
+    hud: null,
+    hudPrev: '',
+    starShown: 0
+  };
+
+  const spriteCache = new Map();
+  let GROUND = null;
+
+  /* ================= утилиты ================= */
+  function sfx(name) {
+    try { if (Sky.Audio && typeof Sky.Audio.play === 'function') Sky.Audio.play(name); } catch (e) { /* ignore */ }
+  }
+
+  function toast(text, kind, icon) {
+    try {
+      if (Sky.UI && typeof Sky.UI.toast === 'function') Sky.UI.toast(text, kind, icon);
+    } catch (e) { /* ignore */ }
+  }
+
+  function fxModule() {
+    return (Sky.Art && Sky.Art.FX) || null;
+  }
+
+  /* Взрыв в экранных координатах — через арт, если он готов */
+  function fxExplosion(x, y, radius, color) {
+    const f = fxModule();
+    if (!f || typeof f.explosion !== 'function' || !Sky.Iso) return false;
+    try {
+      const p = Sky.Iso.worldToScreen(x, y);
+      const z = Sky.Iso.cam.zoom || 1;
+      f.explosion(p.x, p.y - 8, Math.max(14, radius * z), color || '#ffb347');
+      return true;
+    } catch (e) { return false; }
+  }
+
+  function fxProjectile(kind, from, to) {
+    const f = fxModule();
+    if (!f || typeof f.projectile !== 'function' || !Sky.Iso) return false;
+    try {
+      const a = Sky.Iso.worldToScreen(from.x, from.y);
+      const b = Sky.Iso.worldToScreen(to.x, to.y);
+      const map = {
+        arrow: 'arrow', cannonball: 'cannonball', stone: 'stone', bomb: 'stone',
+        boulder: 'stone', fire: 'fireball', magic: 'fireball', dark_bolt: 'bolt',
+        bolt: 'bolt', rocket: 'rocket', ice: 'ice', heal: 'spark'
+      };
+      f.projectile(map[kind] || 'stone', { x: a.x, y: a.y - 16 }, { x: b.x, y: b.y - 12 }, 520, {});
+      return true;
+    } catch (e) { return false; }
+  }
+
+  function later(fn, ms) {
+    const id = setTimeout(() => {
+      if (!S.active) return;
+      try { fn(); } catch (e) { console.error('[battle]', e); }
+    }, ms);
+    S.timers.push(id);
+    return id;
+  }
+
+  function clearTimers() {
+    for (let i = 0; i < S.timers.length; i++) clearTimeout(S.timers[i]);
+    S.timers.length = 0;
+  }
+
+  function hideDock() {
+    try {
+      if (Sky.UI) {
+        if (Sky.UI.setDock) Sky.UI.setDock([]);
+        if (Sky.UI.setDockVisible) Sky.UI.setDockVisible(false);
+      }
+    } catch (e) { /* ignore */ }
+  }
+
+  function el(tag, cls, html) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (html != null) e.innerHTML = html;
+    return e;
+  }
+
+  function starSvg() {
+    return '<svg aria-hidden="true"><use href="#i-star"></use></svg>';
+  }
+
+  function iconSvg(id) {
+    return '<svg aria-hidden="true"><use href="#' + id + '"></use></svg>';
+  }
+
+  function fmtNum(n) {
+    try {
+      if (Sky.State && Sky.State.formatNumber) return Sky.State.formatNumber(n);
+    } catch (e) { /* ignore */ }
+    return String(Math.round(n || 0));
+  }
+
+  function fmtTime(sec) {
+    sec = Math.max(0, Math.ceil(sec));
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return m + ':' + (s < 10 ? '0' : '') + s;
+  }
+
+  function shade(hex, amt) {
+    if (typeof hex !== 'string' || hex.charAt(0) !== '#' || hex.length < 7) return hex || '#c9a06a';
+    const n = parseInt(hex.slice(1, 7), 16);
+    let r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+    r = clamp(Math.round(r + amt), 0, 255);
+    g = clamp(Math.round(g + amt), 0, 255);
+    b = clamp(Math.round(b + amt), 0, 255);
+    return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
+  }
+
+  /* Локальная изометрия: Iso.corners ошибается для квадратных зданий */
+  function isoCorners(w, h) {
+    const TW = Iso.TW, TH = Iso.TH;
+    return {
+      top: { x: (h - w) * TW / 4, y: -(w + h) * TH / 4 },
+      right: { x: (w + h) * TW / 4, y: (w - h) * TH / 4 },
+      bottom: { x: (w - h) * TW / 4, y: (w + h) * TH / 4 },
+      left: { x: -(w + h) * TW / 4, y: (h - w) * TH / 4 }
+    };
+  }
+
+  function isoFlat(ctx, w, h, elev, color) {
+    const c = isoCorners(w, h);
+    ctx.beginPath();
+    ctx.moveTo(c.top.x, c.top.y - elev);
+    ctx.lineTo(c.right.x, c.right.y - elev);
+    ctx.lineTo(c.bottom.x, c.bottom.y - elev);
+    ctx.lineTo(c.left.x, c.left.y - elev);
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
+
+  function isoShadow(ctx, w, h, alpha) {
+    const c = isoCorners(w, h);
+    ctx.save();
+    ctx.globalAlpha = alpha == null ? 0.22 : alpha;
+    ctx.fillStyle = '#000';
+    ctx.beginPath();
+    ctx.moveTo(c.top.x, c.top.y);
+    ctx.lineTo(c.right.x, c.right.y);
+    ctx.lineTo(c.bottom.x, c.bottom.y);
+    ctx.lineTo(c.left.x, c.left.y);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function isoBox(ctx, w, h, height, pal) {
+    const p = pal || {};
+    const c = isoCorners(w, h);
+    const hh = height;
+    const top = { x: c.top.x, y: c.top.y - hh };
+    const right = { x: c.right.x, y: c.right.y - hh };
+    const bottom = { x: c.bottom.x, y: c.bottom.y - hh };
+    const left = { x: c.left.x, y: c.left.y - hh };
+
+    ctx.beginPath();
+    ctx.moveTo(c.left.x, c.left.y);
+    ctx.lineTo(c.bottom.x, c.bottom.y);
+    ctx.lineTo(bottom.x, bottom.y);
+    ctx.lineTo(left.x, left.y);
+    ctx.closePath();
+    ctx.fillStyle = p.left || '#9a9a9a';
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(c.bottom.x, c.bottom.y);
+    ctx.lineTo(c.right.x, c.right.y);
+    ctx.lineTo(right.x, right.y);
+    ctx.lineTo(bottom.x, bottom.y);
+    ctx.closePath();
+    ctx.fillStyle = p.right || '#7d7d7d';
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(top.x, top.y);
+    ctx.lineTo(right.x, right.y);
+    ctx.lineTo(bottom.x, bottom.y);
+    ctx.lineTo(left.x, left.y);
+    ctx.closePath();
+    ctx.fillStyle = p.top || '#bcbcbc';
+    ctx.fill();
+    if (p.stroke) {
+      ctx.strokeStyle = p.stroke;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+  }
+
+  function rectDist(px, py, b) {
+    const dx = Math.max(b.x - px, 0, px - (b.x + b.w));
+    const dy = Math.max(b.y - py, 0, py - (b.y + b.h));
+    return Math.hypot(dx, dy);
+  }
+
+  function targetPoint(u, b) {
+    return {
+      x: clamp(u.x, b.x, b.x + b.w),
+      y: clamp(u.y, b.y, b.y + b.h)
+    };
+  }
+
+  function isFlying(id, def) {
+    if (def && (def.flying || def.isAir)) return true;
+    if (def && def.role === 'air') return true;
+    return /dragon|balloon|minion|lava|hound|healer|bat|edrag/.test(id);
+  }
+
+  function roleOf(id, def) {
+    const s = (id + ' ' + ((def && def.role) || '')).toLowerCase();
+    if (/wall_breaker|wallbreaker|bomber/.test(s)) return 'wallbreaker';
+    if (/healer|support/.test(s)) return 'healer';
+    if (/goblin/.test(s)) return 'goblin';
+    if ((def && def.role === 'tank') || /giant|golem|hog|balloon|dragon|lava|hound|lancer|pekka|titan|yeti/.test(s)) return 'defense';
+    return 'any';
+  }
+
+  /* ================= спрайты зданий ================= */
+  function spriteFor(b) {
+    const key = b.type + '|' + b.level + '|' + b.w + '|' + b.h;
+    if (spriteCache.has(key)) return spriteCache.get(key);
+
+    const W = Math.round((b.w + b.h) * Iso.TW / 2 + 96);
+    const H = Math.round((b.w + b.h) * Iso.TH / 2 + 176);
+    const cv = document.createElement('canvas');
+    cv.width = W;
+    cv.height = H;
+    const c = cv.getContext('2d');
+    const ax = W / 2;
+    const ay = H - 52;
+
+    let ok = false;
+    if (Sky.Art && typeof Sky.Art.drawBuilding === 'function') {
+      try {
+        c.save();
+        c.translate(ax, ay);
+        Sky.Art.drawBuilding(c, { type: b.type, level: b.level || 1, w: b.w, h: b.h, time: 0 });
+        c.restore();
+        ok = true;
+      } catch (e) {
+        try { c.restore(); } catch (e2) { /* ignore */ }
+        ok = false;
+      }
+    }
+    if (!ok) {
+      c.clearRect(0, 0, W, H);
+      c.save();
+      c.translate(ax, ay);
+      paintFallback(c, b);
+      c.restore();
+    }
+
+    const sp = { cv, W, H, ax, ay };
+    spriteCache.set(key, sp);
+    return sp;
+  }
+
+  function rubbleSprite(w, h) {
+    const key = 'rubble|' + w + '|' + h;
+    if (spriteCache.has(key)) return spriteCache.get(key);
+    const W = Math.round((w + h) * Iso.TW / 2 + 96);
+    const H = Math.round((w + h) * Iso.TH / 2 + 120);
+    const cv = document.createElement('canvas');
+    cv.width = W;
+    cv.height = H;
+    const c = cv.getContext('2d');
+    const ax = W / 2, ay = H - 42;
+    c.save();
+    c.translate(ax, ay);
+
+    const rx = (w + h) * 14 + 8;
+    const ry = (w + h) * 6.5 + 4;
+    c.save();
+    c.globalAlpha = 0.2;
+    c.fillStyle = '#000';
+    c.beginPath();
+    c.ellipse(0, -2, rx * 1.02, ry * 1.02, 0, 0, TAU);
+    c.fill();
+    c.restore();
+
+    if (w <= 1 && h <= 1) {
+      // обломки стены — маленькая кучка камней
+      for (let i = 0; i < 5; i++) {
+        const ang = i * 1.7 + 0.4;
+        const px = Math.cos(ang) * 11 * (0.4 + (i % 2) * 0.5);
+        const py = Math.sin(ang) * 6 - 4;
+        c.beginPath();
+        c.ellipse(px, py, 6 + (i % 3) * 2, 4 + (i % 2) * 1.5, ang, 0, TAU);
+        c.fillStyle = i % 2 ? '#9d9aa4' : '#7e7b86';
+        c.fill();
+        c.strokeStyle = 'rgba(40,40,50,.3)';
+        c.lineWidth = 1;
+        c.stroke();
+      }
+    } else {
+      c.beginPath();
+      c.ellipse(0, -6, rx, ry, 0, 0, TAU);
+      c.fillStyle = '#6e6252';
+      c.fill();
+      c.lineWidth = 2;
+      c.strokeStyle = 'rgba(40,40,50,.3)';
+      c.stroke();
+
+      c.beginPath();
+      c.ellipse(-rx * 0.1, -8, rx * 0.68, ry * 0.58, 0, 0, TAU);
+      c.fillStyle = '#857660';
+      c.fill();
+
+      const n = Math.max(4, w + h + 3);
+      for (let i = 0; i < n; i++) {
+        const ang = (i / n) * TAU + 0.5;
+        const r = 0.45 + (i % 3) * 0.22;
+        const px = Math.cos(ang) * rx * r;
+        const py = Math.sin(ang) * ry * r - 6;
+        c.beginPath();
+        c.ellipse(px, py, 6 + (i % 3) * 4, 4 + (i % 3) * 2.5, ang, 0, TAU);
+        c.fillStyle = i % 3 === 0 ? '#6f6c76' : i % 3 === 1 ? '#a7a4ad' : '#918e98';
+        c.fill();
+        c.strokeStyle = 'rgba(40,40,50,.28)';
+        c.lineWidth = 1;
+        c.stroke();
+      }
+      // трещинки / гарь
+      c.strokeStyle = 'rgba(40,36,30,.4)';
+      c.lineWidth = 1.6;
+      c.beginPath();
+      c.moveTo(-rx * 0.45, -5);
+      c.lineTo(-rx * 0.15, -12);
+      c.lineTo(rx * 0.08, -5);
+      c.stroke();
+    }
+    c.restore();
+
+    const sp = { cv, W, H, ax, ay };
+    spriteCache.set(key, sp);
+    return sp;
+  }
+
+  function paintFallback(c, b) {
+    const w = b.w, h = b.h;
+    const def = b.def || {};
+    const cat = def.category || 'other';
+    const base = def.color || '#c9a06a';
+    const big = cat === 'other' && b.type === 'townhall';
+    const height = big ? 30 : cat === 'defense' ? 22 : cat === 'storage' ? 19 : cat === 'army' ? 18 : 14;
+
+    isoShadow(c, w * 0.82, h * 0.82, 0.2);
+    const pal = {
+      top: shade(base, 18),
+      left: shade(base, -38),
+      right: shade(base, -18),
+      stroke: 'rgba(0,0,0,.28)'
+    };
+    const box = isoBox(c, w * 0.8, h * 0.8, height, pal);
+    isoFlat(c, w * 0.62, h * 0.62, height + 2, shade(base, 32));
+
+    if (cat === 'defense') {
+      // зубцы
+      c.fillStyle = shade(base, 6);
+      const cx = 0, cy = -height - 2;
+      for (let i = -2; i <= 2; i++) {
+        c.fillRect(cx + i * 9 - 3, cy - 6, 6, 7);
+      }
+      // ствол/дуло
+      c.strokeStyle = '#3a3f4c';
+      c.lineWidth = 5;
+      c.beginPath();
+      c.moveTo(0, -height - 12);
+      c.lineTo(14, -height - 20);
+      c.stroke();
+      c.strokeStyle = '#8b93a1';
+      c.lineWidth = 2.5;
+      c.stroke();
+    } else if (cat === 'storage' || cat === 'resource') {
+      const currency = b.type.indexOf('gold') === 0 ? 'gold'
+        : b.type.indexOf('dark') === 0 ? 'dark' : 'elixir';
+      const col = currency === 'gold' ? '#f6c945' : currency === 'dark' ? '#7a52c7' : '#c96ff0';
+      c.beginPath();
+      c.arc(0, -height - 12, 9, 0, TAU);
+      c.fillStyle = col;
+      c.fill();
+      c.strokeStyle = 'rgba(0,0,0,.35)';
+      c.lineWidth = 2;
+      c.stroke();
+      c.beginPath();
+      c.arc(-3, -height - 15, 2.5, 0, TAU);
+      c.fillStyle = 'rgba(255,255,255,.55)';
+      c.fill();
+    } else if (cat === 'army') {
+      c.beginPath();
+      c.moveTo(-13, -height - 2);
+      c.lineTo(0, -height - 26);
+      c.lineTo(13, -height - 2);
+      c.closePath();
+      c.fillStyle = '#e8d3a8';
+      c.fill();
+      c.strokeStyle = 'rgba(0,0,0,.35)';
+      c.lineWidth = 2;
+      c.stroke();
+      c.beginPath();
+      c.moveTo(0, -height - 26);
+      c.lineTo(0, -height - 2);
+      c.stroke();
+    } else {
+      // флажок / труба
+      c.strokeStyle = '#6b4a2a';
+      c.lineWidth = 3;
+      c.beginPath();
+      c.moveTo(0, -height - 4);
+      c.lineTo(0, -height - 22);
+      c.stroke();
+      c.fillStyle = big ? '#ffcf57' : '#7fb7ff';
+      c.beginPath();
+      c.moveTo(0, -height - 22);
+      c.lineTo(13, -height - 18);
+      c.lineTo(0, -height - 14);
+      c.closePath();
+      c.fill();
+    }
+
+    if (b.level > 1) {
+      c.fillStyle = 'rgba(24,32,50,.72)';
+      c.beginPath();
+      c.arc(w * 0.28, -height - 4, 7, 0, TAU);
+      c.fill();
+      c.fillStyle = '#ffe28a';
+      c.font = 'bold 9px sans-serif';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText(String(b.level), w * 0.28, -height - 4);
+    }
+  }
+
+  /* ================= сетка, поиск пути ================= */
+  const GSIZE = N * N;
+  const pfG = new Float32Array(GSIZE);
+  const pfCame = new Int32Array(GSIZE);
+  const pfStamp = new Int32Array(GSIZE);
+  const pfClosed = new Uint8Array(GSIZE);
+  let pfGen = 0;
+  const heapI = new Int32Array(GSIZE * 8);
+  const heapF = new Float32Array(GSIZE * 8);
+  let heapN = 0;
+
+  function heapPush(idx, f) {
+    let i = heapN++;
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (heapF[p] <= f) break;
+      heapI[i] = heapI[p];
+      heapF[i] = heapF[p];
+      i = p;
+    }
+    heapI[i] = idx;
+    heapF[i] = f;
+  }
+
+  function heapPop() {
+    const top = heapI[0];
+    const lastI = heapI[--heapN];
+    const lastF = heapF[heapN];
+    let i = 0;
+    while (true) {
+      let l = i * 2 + 1;
+      if (l >= heapN) break;
+      let r = l + 1;
+      let m = r < heapN && heapF[r] < heapF[l] ? r : l;
+      if (heapF[m] >= lastF) break;
+      heapI[i] = heapI[m];
+      heapF[i] = heapF[m];
+      i = m;
+    }
+    heapI[i] = lastI;
+    heapF[i] = lastF;
+    return top;
+  }
+
+  function blockedIdx(grid, i) { return grid.blocked[i] === 1; }
+
+  function findPath(sx, sy, gx, gy, grid) {
+    sx = clamp(sx | 0, 0, N - 1); sy = clamp(sy | 0, 0, N - 1);
+    gx = clamp(gx | 0, 0, N - 1); gy = clamp(gy | 0, 0, N - 1);
+    const start = sy * N + sx;
+    const goal = gy * N + gx;
+    if (blockedIdx(grid, goal)) return null;
+    if (start === goal) return [];
+
+    pfGen++;
+    pfClosed.fill(0);
+    heapN = 0;
+
+    pfStamp[start] = pfGen;
+    pfG[start] = 0;
+    pfCame[start] = -1;
+    heapPush(start, Math.max(Math.abs(gx - sx), Math.abs(gy - sy)));
+
+    while (heapN > 0) {
+      const cur = heapPop();
+      if (pfClosed[cur]) continue;
+      pfClosed[cur] = 1;
+      if (cur === goal) break;
+
+      const cx = cur % N;
+      const cy = (cur / N) | 0;
+
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          if (!dx && !dy) continue;
+          const nx = cx + dx;
+          const ny = cy + dy;
+          if (nx < 0 || ny < 0 || nx >= N || ny >= N) continue;
+          const ni = ny * N + nx;
+          if (blockedIdx(grid, ni) || pfClosed[ni]) continue;
+          if (dx && dy) {
+            if (blockedIdx(grid, cy * N + nx) || blockedIdx(grid, ny * N + cx)) continue;
+          }
+          let step = dx && dy ? 1.4142 : 1;
+          const wall = grid.wallRef[ni];
+          if (wall && !wall.destroyed) step += 30;
+          const ng = pfG[cur] + step;
+          if (pfStamp[ni] !== pfGen || ng < pfG[ni]) {
+            pfStamp[ni] = pfGen;
+            pfG[ni] = ng;
+            pfCame[ni] = cur;
+            const h = Math.max(Math.abs(gx - nx), Math.abs(gy - ny)) +
+              0.4142 * Math.min(Math.abs(gx - nx), Math.abs(gy - ny));
+            if (heapN < heapI.length) heapPush(ni, ng + h);
+          }
+        }
+      }
+    }
+
+    if (pfClosed[goal] !== 1) return null;
+    const out = [];
+    let cur = goal;
+    let guard = 0;
+    while (cur !== start && cur !== -1 && guard++ < GSIZE) {
+      out.push({ x: cur % N, y: (cur / N) | 0 });
+      cur = pfCame[cur];
+    }
+    out.reverse();
+    return out;
+  }
+
+  /* ================= создание боя ================= */
+  function resetCombat(enemy) {
+    S.enemy = enemy;
+    S.buildings = [];
+    S.walls = [];
+    S.defenses = [];
+    S.units = [];
+    S.projectiles = [];
+    S.effects = [];
+    S.total = 0;
+    S.destroyed = 0;
+    S.percent = 0;
+    S.stars = 0;
+    S.thDown = false;
+    S.timeLeft = C.BATTLE_TIME;
+    S.started = false;
+    S.over = false;
+    S.finished = false;
+    S.deployed = 0;
+    S.loot = null;
+    S.result = null;
+    S.pveResult = null;
+    S.pveNextId = null;
+    S.pveNextOk = false;
+    S.selected = null;
+    S.selectedCard = null;
+    S.invalid = null;
+    S.hover = null;
+    S.idle = 0;
+    S.winDelay = -1;
+    S.uid = 1;
+    S.starShown = 0;
+    S.drawList = [];
+    S.army = {};
+    S.heroSet = {};
+    S.heroUsed = {};
+    S.cards = {};
+    S.order = [];
+    spriteCache.clear();
+
+    const grid = {
+      blocked: new Uint8Array(GSIZE),
+      wallRef: new Array(GSIZE).fill(null)
+    };
+
+    const list = [];
+    const seen = new Set();
+    const addSrc = (src) => {
+      if (!src || seen.has(src)) return;
+      seen.add(src);
+      list.push(src);
+    };
+    const enemyBuildings = (enemy && enemy.buildings) || [];
+    for (let i = 0; i < enemyBuildings.length; i++) addSrc(enemyBuildings[i]);
+    // PvE-раскладки держат стены отдельным массивом.
+    const enemyWalls = (enemy && enemy.walls) || [];
+    for (let i = 0; i < enemyWalls.length; i++) addSrc(enemyWalls[i]);
+
+    const wallDef = (Sky.Data && Sky.Data.buildings && Sky.Data.buildings.wall) || null;
+    const thData = (Sky.Data && Sky.Data.townHall && Sky.Data.townHall.levels)
+      ? Sky.Data.townHall.levels[Math.max(0, Math.min(Sky.Data.townHall.levels.length - 1, (enemy.th | 0) - 1))]
+      : null;
+
+    for (let i = 0; i < list.length; i++) {
+      const src = list[i];
+      if (!src) continue;
+      const isWall = !!src.wall || src.type === 'wall' ||
+        (!src.type && !src.def && src.x != null && src.level != null);
+      let def = src.def || (Sky.Data && Sky.Data.buildings && Sky.Data.buildings[src.type]) || (isWall ? wallDef : null);
+      if (!def) continue;
+      const level = src.level || 1;
+      let ld = src.ld || null;
+      if (!ld && def.levels && def.levels.length) {
+        ld = def.levels[Math.max(0, Math.min(def.levels.length - 1, level - 1))] || {};
+      }
+      ld = ld || {};
+      let hp = src.maxHp || src.hp || ld.hp;
+      if (!hp && isWall && thData && thData.wallHp) hp = thData.wallHp;
+      if (!hp) hp = 200;
+      const b = {
+        uid: S.uid++,
+        type: isWall ? 'wall' : (src.type || def.id || 'building'),
+        level,
+        x: src.x,
+        y: src.y,
+        w: isWall ? 1 : (src.w || (def.size && def.size[0]) || 1),
+        h: isWall ? 1 : (src.h || (def.size && def.size[1]) || 1),
+        hp: Math.round(hp),
+        maxHp: Math.round(hp),
+        def,
+        ld,
+        wall: isWall,
+        destroyed: false,
+        hitT: 0,
+        smokeT: 0
+      };
+      if (b.x == null || b.y == null) continue;
+      b.cx = b.x + b.w / 2;
+      b.cy = b.y + b.h / 2;
+      if (b.wall) S.walls.push(b);
+      else {
+        S.buildings.push(b);
+        for (let yy = b.y; yy < b.y + b.h; yy++) {
+          for (let xx = b.x; xx < b.x + b.w; xx++) {
+            if (xx >= 0 && yy >= 0 && xx < N && yy < N) grid.blocked[yy * N + xx] = 1;
+          }
+        }
+      }
+    }
+
+    for (let i = 0; i < S.walls.length; i++) {
+      const w = S.walls[i];
+      if (w.x >= 0 && w.y >= 0 && w.x < N && w.y < N) grid.wallRef[w.y * N + w.x] = w;
+    }
+
+    S.grid = grid;
+    S.total = S.buildings.length;
+    S.percent = 0;
+
+    // оборона
+    for (let i = 0; i < S.buildings.length; i++) {
+      const b = S.buildings[i];
+      const def = b.def;
+      if (!def || def.category !== 'defense') continue;
+      const ld = b.ld || {};
+      const meta = {
+        dps: ld.dps || 0,
+        range: def.range != null ? def.range : 7,
+        attackSpeed: def.attackSpeed > 0 ? def.attackSpeed : 1,
+        minRange: def.minRange || 0,
+        splash: ld.splashRadius != null ? ld.splashRadius : (def.splashRadius || 0),
+        targets: /xbow|x_bow/.test(b.type) ? 'ground' : (def.targets || 'both'),
+        damageType: def.damageType || 'single',
+        projectile: def.projectile || 'cannonball'
+      };
+      b.meta = meta;
+      b.cd = 0.2 + Math.random() * 0.5;
+      b.retargetT = 0;
+      b.tgt = null;
+      b.flash = 0;
+      b.charge = 0;
+      b.beam = 0;
+      b.emerge = /tesla/.test(b.type) ? 0 : 1;
+      b.isTesla = /tesla/.test(b.type);
+      b.isSweeper = meta.damageType === 'push' || /sweeper/.test(b.type);
+      b.isInferno = meta.damageType === 'beam' || /inferno/.test(b.type);
+      b.aim = 0;
+      S.defenses.push(b);
+    }
+  }
+
+  let deployOverlay = null;
+
+  function buildDeployOverlay(dep, ringOut) {
+    if (typeof Path2D === 'undefined') { deployOverlay = null; return; }
+    const scale = 0.6;
+    const W = N * Iso.TW;
+    const H = N * Iso.TH;
+    const cv = document.createElement('canvas');
+    cv.width = Math.ceil(W * scale);
+    cv.height = Math.ceil(H * scale);
+    const c = cv.getContext('2d');
+    c.scale(scale, scale);
+    c.translate(W / 2, 0);
+
+    const at = (x, y) => x >= 0 && y >= 0 && x < N && y < N && dep[y * N + x] === 1;
+    const inside = (x, y) => ringOut > 0 &&
+      Math.max(Math.abs(x + 0.5 - MID), Math.abs(y + 0.5 - MID)) < ringOut - 0.01;
+    const p = (x, y) => Sky.Iso.project(x, y);
+    const all = new Path2D();
+    const gaps = new Path2D();
+
+    for (let y = 0; y < N; y++) {
+      for (let x = 0; x < N; x++) {
+        if (!at(x, y)) continue;
+        const a = p(x, y), b = p(x + 1, y), d = p(x + 1, y + 1), e = p(x, y + 1);
+        const path = inside(x, y) ? gaps : all;
+        path.moveTo(a.x, a.y);
+        path.lineTo(b.x, b.y);
+        path.lineTo(d.x, d.y);
+        path.lineTo(e.x, e.y);
+        path.closePath();
+      }
+    }
+
+    // Всё поле — очень лёгкая подсветка, а просветы внутри стен — заметнее.
+    c.fillStyle = 'rgba(175,255,170,.26)';
+    c.fill(all);
+    if (ringOut > 0) {
+      c.fillStyle = 'rgba(140,255,150,.55)';
+      c.fill(gaps);
+    }
+
+    deployOverlay = { cv, W, H };
+  }
+
+  function buildDeployGrid() {
+    const dep = new Uint8Array(GSIZE);
+    const all = S.buildings.concat(S.walls);
+    const solid = new Uint8Array(GSIZE);
+
+    for (let i = 0; i < all.length; i++) {
+      const b = all[i];
+      for (let yy = b.y; yy < b.y + b.h; yy++) {
+        for (let xx = b.x; xx < b.x + b.w; xx++) {
+          if (xx >= 0 && yy >= 0 && xx < N && yy < N) solid[yy * N + xx] = 1;
+        }
+      }
+    }
+
+    const solidAt = (x, y) => x >= 0 && y >= 0 && x < N && y < N && solid[y * N + x] === 1;
+
+    // Свободная клетка, не зажатая между двумя зданиями/стенами с противоположных
+    // сторон. Просвет шириной 2+ клетки — можно, щель в 1 клетку — нельзя.
+    for (let y = 0; y < N; y++) {
+      for (let x = 0; x < N; x++) {
+        if (solidAt(x, y)) continue;
+        const squeezed =
+          (solidAt(x - 1, y) && solidAt(x + 1, y)) ||
+          (solidAt(x, y - 1) && solidAt(x, y + 1));
+        if (squeezed) continue;
+        dep[y * N + x] = 1;
+      }
+    }
+
+    // Оставляем только клетки, откуда есть выход на край поля (здания непроходимы,
+    // стены — проходимы: их можно сломать). Так высадка в «карман» не запирает войска.
+    if (S.grid && S.grid.blocked) {
+      const blocked = S.grid.blocked;
+      const reach = new Uint8Array(GSIZE);
+      const queue = new Int32Array(GSIZE);
+      let head = 0, tail = 0;
+      const push = (i) => {
+        if (reach[i] || blocked[i]) return;
+        reach[i] = 1;
+        queue[tail++] = i;
+      };
+      for (let x = 0; x < N; x++) { push(x); push((N - 1) * N + x); }
+      for (let y = 1; y < N - 1; y++) { push(y * N); push(y * N + N - 1); }
+      while (head < tail) {
+        const cur = queue[head++];
+        const cx = cur % N, cy = (cur / N) | 0;
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            if (!dx && !dy) continue;
+            const nx = cx + dx, ny = cy + dy;
+            if (nx < 0 || ny < 0 || nx >= N || ny >= N) continue;
+            if (dx && dy && (blocked[cy * N + nx] || blocked[ny * N + cx])) continue;
+            push(ny * N + nx);
+          }
+        }
+      }
+      for (let i = 0; i < GSIZE; i++) if (!reach[i]) dep[i] = 0;
+    }
+
+    S.deploy = dep;
+    const rings = (S.enemy && S.enemy.rings) || [];
+    let ringOut = 0;
+    if (S.walls.length) {
+      for (let i = 0; i < rings.length; i++) ringOut = Math.max(ringOut, rings[i]);
+    }
+    buildDeployOverlay(dep, ringOut);
+  }
+
+  /* ================= юниты ================= */
+  function unitStats(id) {
+    let st = null;
+    try { if (Sky.State && Sky.State.unitStats) st = Sky.State.unitStats(id); } catch (e) { st = null; }
+    if (!st) {
+      const def = Sky.Data && Sky.Data.units && Sky.Data.units[id];
+      if (def) {
+        const ld = def.levels && def.levels[0] ? def.levels[0] : {};
+        st = Object.assign({}, def, ld, { lvl: 1 });
+      }
+    }
+    return st;
+  }
+
+  function unitLevelOf(id) {
+    const def = Sky.Data && Sky.Data.units && Sky.Data.units[id];
+    if (def && def.kind === 'hero') return heroLevelOf(id);
+    try {
+      if (Sky.State && typeof Sky.State.unitLevel === 'function') {
+        const l = Sky.State.unitLevel(id);
+        if (l > 0) return l;
+      }
+    } catch (e) { /* ignore */ }
+    return 1;
+  }
+
+  function heroLevelOf(id) {
+    try {
+      if (Sky.State && typeof Sky.State.heroLevel === 'function') {
+        const l = Sky.State.heroLevel(id) | 0;
+        if (l > 0) return l;
+      }
+    } catch (e) { /* ignore */ }
+    return 0;
+  }
+
+  function heroStats(id) {
+    const def = Sky.Data && Sky.Data.units && Sky.Data.units[id];
+    if (!def) return null;
+    let base = null;
+    try { if (Sky.State && Sky.State.unitStats) base = Sky.State.unitStats(id); } catch (e) { base = null; }
+    if (!base) base = Object.assign({}, def, (def.levels && def.levels[0]) || {});
+    const levels = def.levels || [];
+    const lvl = clamp(heroLevelOf(id) || 1, 1, Math.max(1, levels.length));
+    const ld = levels[lvl - 1] || {};
+    return Object.assign({}, base, ld, { lvl });
+  }
+
+  function spawnUnit(id, tx, ty) {
+    const def = Sky.Data && Sky.Data.units && Sky.Data.units[id];
+    if (!def) return null;
+    const isHero = def.kind === 'hero';
+    const st = isHero ? heroStats(id) : unitStats(id);
+    if (!st) return null;
+    const hp = Math.max(1, st.hp || 40);
+    const u = {
+      id,
+      def,
+      level: st.lvl || 1,
+      x: tx + 0.5 + (Math.random() - 0.5) * 0.5,
+      y: ty + 0.5 + (Math.random() - 0.5) * 0.5,
+      hp,
+      maxHp: hp,
+      dps: st.dps || 0,
+      heal: st.healPerSec || 0,
+      attackSpeed: st.attackSpeed > 0 ? st.attackSpeed : 1,
+      range: Math.max(0.8, st.range || 0.5),
+      speed: Math.max(0.35, (st.speed || 16) / 16),
+      flying: isFlying(id, def),
+      role: roleOf(id, def),
+      housing: isHero ? 0 : (def.housing || 1),
+      target: null,
+      path: null,
+      pathT: 0,
+      retargetT: 0,
+      atkCd: 0.25,
+      anim: 0,
+      hitT: 0,
+      bob: Math.random() * 6,
+      dead: false,
+      face: 1
+    };
+    S.units.push(u);
+    for (let i = 0; i < 3; i++) {
+      addEffect('puff', u.x + (Math.random() - 0.5) * 0.5, u.y + (Math.random() - 0.5) * 0.5, 0.5, 12);
+    }
+    return u;
+  }
+
+  function armyLeft() {
+    let n = 0;
+    for (const k in S.army) n += S.army[k] || 0;
+    return n;
+  }
+
+  function heroesLeft() {
+    let n = 0;
+    for (const id in S.heroSet) if (!S.heroUsed[id]) n++;
+    return n;
+  }
+
+  function availableLeft() {
+    return armyLeft() + heroesLeft();
+  }
+
+  function allUnitCount() {
+    let n = 0;
+    for (const k in S.army) n += S.army[k] || 0;
+    return n + S.units.length;
+  }
+
+  function pickTarget(u) {
+    let pools;
+    if (u.role === 'defense') {
+      pools = [S.defenses, S.buildings];
+    } else if (u.role === 'goblin') {
+      pools = [S.buildings.filter(b => b.def && (b.def.category === 'resource' || b.def.category === 'storage')), S.buildings];
+    } else {
+      pools = [S.buildings];
+    }
+    let best = null, bd = Infinity;
+    for (let p = 0; p < pools.length; p++) {
+      const arr = pools[p];
+      for (let i = 0; i < arr.length; i++) {
+        const b = arr[i];
+        if (b.destroyed || b.hidden) continue;
+        const d = rectDist(u.x, u.y, b);
+        if (d < bd) { bd = d; best = b; }
+      }
+      if (best) break;
+    }
+    if (!best) {
+      // стены — последняя цель, чтобы бой не застревал
+      let wd = Infinity;
+      for (let i = 0; i < S.walls.length; i++) {
+        const w = S.walls[i];
+        if (w.destroyed) continue;
+        const d = rectDist(u.x, u.y, w);
+        if (d < wd) { wd = d; best = w; }
+      }
+    }
+    u.target = best;
+    u.path = null;
+    return best;
+  }
+
+  function pickWallBreakerTarget(u) {
+    let best = null, bd = Infinity;
+    for (let i = 0; i < S.walls.length; i++) {
+      const w = S.walls[i];
+      if (w.destroyed) continue;
+      const d = rectDist(u.x, u.y, w);
+      if (d < bd) { bd = d; best = w; }
+    }
+    if (!best) {
+      for (let i = 0; i < S.buildings.length; i++) {
+        const b = S.buildings[i];
+        if (b.destroyed) continue;
+        const d = rectDist(u.x, u.y, b);
+        if (d < bd) { bd = d; best = b; }
+      }
+    }
+    u.target = best;
+    u.path = null;
+    return best;
+  }
+
+  function goalFor(u, t) {
+    let best = null, bd = Infinity;
+    const x0 = t.x - 1, x1 = t.x + t.w, y0 = t.y - 1, y1 = t.y + t.h;
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        if (x !== x0 && x !== x1 && y !== y0 && y !== y1) continue;
+        if (x < 0 || y < 0 || x >= N || y >= N) continue;
+        if (S.grid.blocked[y * N + x]) continue;
+        const d = Math.abs(x + 0.5 - u.x) + Math.abs(y + 0.5 - u.y);
+        if (d < bd) { bd = d; best = { x, y }; }
+      }
+    }
+    return best;
+  }
+
+  function ensurePath(u, t) {
+    const goal = goalFor(u, t);
+    if (!goal) { u.path = null; return false; }
+    const sx = clamp(Math.floor(u.x), 0, N - 1);
+    const sy = clamp(Math.floor(u.y), 0, N - 1);
+    u.path = findPath(sx, sy, goal.x, goal.y, S.grid);
+    u.pathT = 0.7;
+    return !!u.path;
+  }
+
+  function moveUnit(u, dt, t) {
+    const tp = targetPoint(u, t);
+    const dist = Math.hypot(u.x - tp.x, u.y - tp.y);
+    if (dist <= u.range + 0.15) return false;
+
+    if (u.flying) {
+      const dx = tp.x - u.x, dy = tp.y - u.y;
+      const d = Math.hypot(dx, dy) || 1;
+      const step = u.speed * dt;
+      u.x += dx / d * step;
+      u.y += dy / d * step;
+      u.face = dx >= 0 ? 1 : -1;
+      u.wasMoving = true;
+      return true;
+    }
+
+    u.pathT -= dt;
+    if (!u.path || u.pathT <= 0) ensurePath(u, t);
+    if (u.path && u.path.length) {
+      const wp = u.path[0];
+      const wall = S.grid.wallRef[wp.y * N + wp.x];
+      if (wall && !wall.destroyed) {
+        const wd = rectDist(u.x, u.y, wall);
+        if (wd <= u.range + 0.45) {
+          u.target = wall;
+          u.path = null;
+          return false;
+        }
+      }
+      const tx = wp.x + 0.5, ty = wp.y + 0.5;
+      const dx = tx - u.x, dy = ty - u.y;
+      const d = Math.hypot(dx, dy);
+      const step = u.speed * dt;
+      if (d <= step) {
+        u.x = tx; u.y = ty;
+        u.path.shift();
+        if (!u.path.length) u.path = null;
+      } else {
+        u.x += dx / d * step;
+        u.y += dy / d * step;
+        u.face = dx >= 0 ? 1 : -1;
+      }
+      u.wasMoving = true;
+      return true;
+    }
+
+    // путь не найден — идём напрямую, ломая ближайшую стену
+    let nw = null, nd = 2.5;
+    for (let i = 0; i < S.walls.length; i++) {
+      const w = S.walls[i];
+      if (w.destroyed) continue;
+      const d = rectDist(u.x, u.y, w);
+      if (d < nd) { nd = d; nw = w; }
+    }
+    if (nw) { u.target = nw; return false; }
+
+    const dx = tp.x - u.x, dy = tp.y - u.y;
+    const d = Math.hypot(dx, dy) || 1;
+    const step = u.speed * dt * 0.6;
+    u.x += dx / d * step;
+    u.y += dy / d * step;
+    return true;
+  }
+
+  function damageBuilding(b, dmg) {
+    if (!b || b.destroyed) return;
+    b.hp -= dmg;
+    b.hitT = Math.max(b.hitT, 0.14);
+    if (b.hp <= 0) destroyBuilding(b);
+  }
+
+  function destroyBuilding(b) {
+    if (b.destroyed) return;
+    b.destroyed = true;
+    b.hp = 0;
+    b.hidden = false;
+    if (S.grid && !b.wall) {
+      for (let yy = b.y; yy < b.y + b.h; yy++) {
+        for (let xx = b.x; xx < b.x + b.w; xx++) {
+          if (xx >= 0 && yy >= 0 && xx < N && yy < N) S.grid.blocked[yy * N + xx] = 0;
+        }
+      }
+    }
+    if (b.type === 'townhall') S.thDown = true;
+    if (!b.wall) S.destroyed++;
+    addEffect('explosion', b.cx, b.cy, 0.55, b.w >= 4 ? 46 : 30);
+    for (let i = 0; i < 4; i++) {
+      addEffect('puff', b.cx + (Math.random() - 0.5) * b.w, b.cy + (Math.random() - 0.5) * b.h, 0.9, 16 + Math.random() * 14);
+    }
+    sfx('boom');
+    if (b.def && b.def.category === 'defense' && b.type !== 'townhall') {
+      // небольшая «пушистая» волна от разрушенной обороны
+      addEffect('explosion', b.cx, b.cy, 0.75, 22);
+    }
+    updateScore();
+    if (S.percent >= 100) S.winDelay = 1.3;
+  }
+
+  function killUnit(u) {
+    if (u.dead) return;
+    u.dead = true;
+    for (let i = 0; i < 3; i++) {
+      addEffect('puff', u.x + (Math.random() - 0.5) * 0.5, u.y + (Math.random() - 0.5) * 0.5, 0.7, 10 + Math.random() * 8);
+    }
+  }
+
+  function damageUnit(u, dmg) {
+    if (!u || u.dead) return;
+    u.hp -= dmg;
+    u.hitT = Math.max(u.hitT, 0.12);
+    if (u.hp <= 0) killUnit(u);
+  }
+
+  function updateScore() {
+    const old = S.stars;
+    S.percent = S.total ? (S.destroyed >= S.total ? 100 : Math.floor(S.destroyed / S.total * 100)) : 0;
+    let st = 0;
+    if (S.percent >= 50) st++;
+    if (S.thDown) st++;
+    if (S.percent >= 100) st++;
+    S.stars = st;
+    if (st > old) {
+      sfx('star');
+      syncStars();
+    }
+    syncPercent();
+  }
+
+  /* ================= атака юнитов ================= */
+  function unitAttack(u, b) {
+    if (u.atkCd > 0 || !b || b.destroyed) return;
+    u.atkCd = u.attackSpeed;
+    u.anim = 0.2;
+    const dmg = Math.max(1, u.dps * u.attackSpeed);
+    const tp = targetPoint(u, b);
+    const dist = Math.hypot(u.x - tp.x, u.y - tp.y);
+    const ranged = u.range > 1.1 || (u.def && u.def.projectile && u.def.projectile !== 'none');
+    if (ranged) {
+      const kind = (u.def && u.def.projectile) || 'stone';
+      spawnProjectile(kind, { x: u.x, y: u.y }, tp, {
+        dmg,
+        target: b,
+        targetType: 'building',
+        splash: 0,
+        fromDefense: false
+      });
+    } else {
+      damageBuilding(b, dmg);
+      addEffect('slash', tp.x, tp.y, 0.16, 10);
+    }
+    if (u.role !== 'healer') {
+      if (Math.random() < 0.24) sfx('shoot');
+    }
+    if (dist < 0.2) {
+      u.x -= 0.06 * u.face;
+      u.y += 0.06;
+    }
+  }
+
+  function explodeWallBreaker(u) {
+    const x = u.x, y = u.y;
+    const level = u.level || 1;
+    const dmg = Math.max(160, (u.dps || 0) * 9 + level * 40);
+    const r = 2.4;
+    addEffect('explosion', x, y, 0.7, 48);
+    for (let i = 0; i < 5; i++) {
+      addEffect('puff', x + (Math.random() - 0.5) * 1.5, y + (Math.random() - 0.5) * 1.5, 0.9, 16);
+    }
+    sfx('boom');
+    for (let i = 0; i < S.buildings.length; i++) {
+      const b = S.buildings[i];
+      if (b.destroyed) continue;
+      if (rectDist(x, y, b) <= r) damageBuilding(b, dmg);
+    }
+    for (let i = 0; i < S.walls.length; i++) {
+      const w = S.walls[i];
+      if (w.destroyed) continue;
+      if (rectDist(x, y, w) <= r) damageBuilding(w, dmg * 2.2);
+    }
+    killUnit(u);
+  }
+
+  function updateHealer(u, dt) {
+    u.retargetT -= dt;
+    let friend = null, fd = Infinity;
+    for (let i = 0; i < S.units.length; i++) {
+      const a = S.units[i];
+      if (a === u || a.dead) continue;
+      if (a.hp >= a.maxHp * 0.92) continue;
+      const d = Math.hypot(a.x - u.x, a.y - u.y);
+      if (d < fd) { fd = d; friend = a; }
+    }
+    if (!friend) {
+      for (let i = 0; i < S.units.length; i++) {
+        const a = S.units[i];
+        if (a === u || a.dead) continue;
+        const d = Math.hypot(a.x - u.x, a.y - u.y);
+        if (d < fd) { fd = d; friend = a; }
+      }
+    }
+    if (friend && fd > 2.6) {
+      const dx = friend.x - u.x, dy = friend.y - u.y;
+      const d = Math.hypot(dx, dy) || 1;
+      const step = u.speed * dt;
+      u.x += dx / d * step;
+      u.y += dy / d * step;
+      u.face = dx >= 0 ? 1 : -1;
+      u.wasMoving = true;
+    }
+    if (u.atkCd <= 0) {
+      u.atkCd = 0.5;
+      const heal = (u.heal || 30) * 0.5;
+      let did = false;
+      for (let i = 0; i < S.units.length; i++) {
+        const a = S.units[i];
+        if (a.dead || a === u) continue;
+        if (Math.hypot(a.x - u.x, a.y - u.y) <= 3.2 && a.hp < a.maxHp) {
+          a.hp = Math.min(a.maxHp, a.hp + heal);
+          did = true;
+        }
+      }
+      if (did) addEffect('heal', u.x, u.y, 0.6, 26);
+    }
+  }
+
+  function updateUnits(dt) {
+    for (let i = S.units.length - 1; i >= 0; i--) {
+      const u = S.units[i];
+      if (u.dead) { S.units.splice(i, 1); continue; }
+      u.wasMoving = false;
+      u.hitT = Math.max(0, u.hitT - dt);
+      u.anim = Math.max(0, u.anim - dt);
+      u.atkCd -= dt;
+      u.retargetT -= dt;
+      if (u.x < 0) u.x = 0; else if (u.x > N) u.x = N;
+      if (u.y < 0) u.y = 0; else if (u.y > N) u.y = N;
+
+      if (u.role === 'healer') { updateHealer(u, dt); continue; }
+
+      if (!u.target || u.target.destroyed || u.target.hidden) {
+        if (u.role === 'wallbreaker') pickWallBreakerTarget(u);
+        else pickTarget(u);
+      }
+      if (u.retargetT <= 0) {
+        u.retargetT = 0.55;
+        if (!u.target || u.target.destroyed) {
+          if (u.role === 'wallbreaker') pickWallBreakerTarget(u);
+          else pickTarget(u);
+        }
+      }
+      const t = u.target;
+      if (!t) continue;
+      const tp = targetPoint(u, t);
+      const dist = Math.hypot(u.x - tp.x, u.y - tp.y);
+
+      if (u.role === 'wallbreaker' && dist <= 1.25) {
+        explodeWallBreaker(u);
+        continue;
+      }
+      if (dist <= u.range + 0.15) {
+        unitAttack(u, t);
+      } else {
+        moveUnit(u, dt, t);
+      }
+    }
+  }
+
+  /* ================= оборона ================= */
+  function canHit(d, u) {
+    const tr = d.meta.targets;
+    if (tr === 'ground' && u.flying) return false;
+    if (tr === 'air' && !u.flying) return false;
+    return true;
+  }
+
+  function defenseRange(d) { return d.meta.range; }
+
+  function pickDefenseTarget(d) {
+    const range = defenseRange(d);
+    const minR = d.meta.minRange;
+    let best = null, bd = Infinity;
+    for (let i = 0; i < S.units.length; i++) {
+      const u = S.units[i];
+      if (u.dead || !canHit(d, u)) continue;
+      const dist = Math.hypot(u.x - d.cx, u.y - d.cy);
+      if (dist > range || dist < minR) continue;
+      if (dist < bd) { bd = dist; best = u; }
+    }
+    return best;
+  }
+
+  function spawnProjectile(kind, from, to, opts) {
+    if (S.projectiles.length > 120) return;
+    const dx = to.x - from.x, dy = to.y - from.y;
+    const dist = Math.hypot(dx, dy);
+    let dur = clamp(dist / 12, 0.09, 0.5);
+    if (kind === 'bomb' || kind === 'boulder' || kind === 'mortar') dur = clamp(dist / 7, 0.35, 0.9);
+    const arc = dur > 0.35 ? Math.min(40, dist * 9) : 0;
+    S.projectiles.push({
+      kind,
+      x0: from.x, y0: from.y,
+      x1: to.x, y1: to.y,
+      t: 0,
+      dur,
+      arc,
+      fx: fxProjectile(kind, from, to),
+      dmg: opts.dmg || 0,
+      splash: opts.splash || 0,
+      target: opts.target || null,
+      targetType: opts.targetType || 'unit',
+      fromDefense: !!opts.fromDefense,
+      spin: Math.random() * TAU
+    });
+  }
+
+  function impactProjectile(p) {
+    const x = p.x1, y = p.y1;
+    if (p.targetType === 'unit') {
+      if (p.splash > 0) {
+        for (let i = 0; i < S.units.length; i++) {
+          const u = S.units[i];
+          if (u.dead) continue;
+          if (Math.hypot(u.x - x, u.y - y) <= p.splash + 0.35) damageUnit(u, p.dmg);
+        }
+        addEffect('explosion', x, y, 0.4, p.splash * 30);
+        sfx('boom');
+      } else {
+        if (p.target && !p.target.dead) damageUnit(p.target, p.dmg);
+        addEffect('spark', x, y, 0.18, 8);
+        if (Math.random() < 0.15) sfx('shoot');
+      }
+    } else {
+      if (p.target && !p.target.destroyed) damageBuilding(p.target, p.dmg);
+      addEffect('spark', x, y, 0.18, 8);
+    }
+  }
+
+  function updateProjectiles(dt) {
+    for (let i = S.projectiles.length - 1; i >= 0; i--) {
+      const p = S.projectiles[i];
+      p.t += dt;
+      if (p.t >= p.dur) {
+        impactProjectile(p);
+        S.projectiles.splice(i, 1);
+      }
+    }
+  }
+
+  function shootDefense(d) {
+    const t = d.tgt;
+    if (!t || t.dead) return;
+    const cd = d.meta.attackSpeed;
+    d.cd = cd;
+    d.flash = 0.14;
+    d.aim = Math.atan2(t.y - d.cy, t.x - d.cx);
+    const dmg = Math.max(1, d.meta.dps * cd);
+    const from = { x: d.cx, y: d.cy };
+    const to = { x: t.x, y: t.y };
+    spawnProjectile(d.meta.projectile, from, to, {
+      dmg,
+      target: t,
+      targetType: 'unit',
+      splash: d.meta.splash,
+      fromDefense: true
+    });
+    if (d.meta.splash > 0) sfx('boom');
+    else if (Math.random() < 0.3) sfx('shoot');
+  }
+
+  function updateDefenses(dt) {
+    for (let i = 0; i < S.defenses.length; i++) {
+      const d = S.defenses[i];
+      if (d.destroyed) continue;
+      d.hitT = Math.max(0, d.hitT - dt);
+      d.flash = Math.max(0, d.flash - dt);
+      d.beam = Math.max(0, d.beam - dt);
+      d.cd -= dt;
+      d.retargetT -= dt;
+
+      if (d.isTesla) {
+        if (d.emerge < 1) {
+          let near = false;
+          for (let k = 0; k < S.units.length; k++) {
+            const u = S.units[k];
+            if (u.dead) continue;
+            if (Math.hypot(u.x - d.cx, u.y - d.cy) < 3.6) { near = true; break; }
+          }
+          if (near) d.emerge = Math.min(1, d.emerge + dt / 0.8);
+          if (d.emerge < 0.45) { d.hidden = true; continue; }
+          d.hidden = false;
+        }
+      }
+
+      if (d.isSweeper) {
+        // воздуходув: отталкивает воздушных
+        const range = defenseRange(d);
+        let pushed = false;
+        for (let k = 0; k < S.units.length; k++) {
+          const u = S.units[k];
+          if (u.dead || !u.flying) continue;
+          const dx = u.x - d.cx, dy = u.y - d.cy;
+          const dist = Math.hypot(dx, dy);
+          if (dist > range || dist < 0.8) continue;
+          u.x += dx / dist * dt * 2.1;
+          u.y += dy / dist * dt * 2.1;
+          u.x = clamp(u.x, 0.3, N - 0.3);
+          u.y = clamp(u.y, 0.3, N - 0.3);
+          pushed = true;
+        }
+        if (pushed && Math.random() < dt * 6) addEffect('wind', d.cx, d.cy, 0.5, 40);
+        continue;
+      }
+
+      if (d.isInferno) {
+        if (!d.tgt || d.tgt.dead || Math.hypot(d.tgt.x - d.cx, d.tgt.y - d.cy) > defenseRange(d)) {
+          d.tgt = pickDefenseTarget(d);
+          d.charge = 0;
+        }
+        if (!d.tgt) continue;
+        const dist = Math.hypot(d.tgt.x - d.cx, d.tgt.y - d.cy);
+        if (dist > defenseRange(d) || dist < d.meta.minRange) { d.tgt = null; d.charge = 0; continue; }
+        d.charge = Math.min(1, d.charge + dt / 3);
+        const mult = 1 + 2 * d.charge;
+        damageUnit(d.tgt, Math.max(1, d.meta.dps) * mult * dt);
+        d.beam = 0.1;
+        d.aim = Math.atan2(d.tgt.y - d.cy, d.tgt.x - d.cx);
+        if (Math.random() < dt * 1.5) sfx('shoot');
+        continue;
+      }
+
+      if (d.retargetT <= 0 || !d.tgt || d.tgt.dead) {
+        d.retargetT = 0.4;
+        if (!d.tgt || d.tgt.dead) d.tgt = pickDefenseTarget(d);
+        else {
+          const dist = Math.hypot(d.tgt.x - d.cx, d.tgt.y - d.cy);
+          if (dist > defenseRange(d) || dist < d.meta.minRange) d.tgt = pickDefenseTarget(d);
+        }
+      }
+      if (d.tgt && d.cd <= 0) shootDefense(d);
+    }
+  }
+
+  /* ================= эффекты ================= */
+  function addEffect(kind, x, y, dur, size) {
+    if (kind === 'explosion' && fxExplosion(x, y, size || 30)) return;
+    if (S.effects.length > 90) return;
+    S.effects.push({
+      kind, x, y,
+      t: 0,
+      dur: dur || 0.5,
+      size: size || 16,
+      rot: Math.random() * TAU,
+      vx: kind === 'puff' ? (Math.random() - 0.5) * 0.4 : 0,
+      vy: kind === 'puff' ? -0.3 - Math.random() * 0.5 : 0
+    });
+  }
+
+  function updateEffects(dt) {
+    for (let i = S.effects.length - 1; i >= 0; i--) {
+      const e = S.effects[i];
+      e.t += dt;
+      if (e.kind === 'puff') { e.x += e.vx * dt; e.y += e.vy * dt; }
+      if (e.t >= e.dur) S.effects.splice(i, 1);
+    }
+    // дым разрушенных зданий
+    for (let i = 0; i < S.buildings.length; i++) {
+      const b = S.buildings[i];
+      if (!b.destroyed) continue;
+      b.smokeT -= dt;
+      if (b.smokeT <= 0 && S.effects.length < 70) {
+        b.smokeT = 1.1 + Math.random() * 1.2;
+        addEffect('puff', b.cx + (Math.random() - 0.5) * b.w * 0.6, b.cy, 1.2, 14 + Math.random() * 8);
+      }
+    }
+  }
+
+  /* ================= завершение ================= */
+  function armyTotal() {
+    let n = 0;
+    for (const k in S.army) n += S.army[k] || 0;
+    return n;
+  }
+
+  function finish(reason) {
+    if (S.over) return;
+    S.over = true;
+    S.winDelay = -1;
+    const stars = S.stars;
+    const percent = S.percent;
+    const isPve = !!S.pve;
+    const base = (S.enemy && S.enemy.loot) || { gold: 0, elixir: 0, dark: 0 };
+    const mult = Math.min(1, percent / 100 + stars * 0.05);
+    const res = {
+      stars,
+      percent,
+      trophies: isPve ? 0 : (stars >= 2 ? 25 : stars === 1 ? 12 : -8),
+      th: S.enemy ? S.enemy.th : 1,
+      loot: {
+        gold: Math.round((base.gold || 0) * mult),
+        elixir: Math.round((base.elixir || 0) * mult),
+        dark: Math.round((base.dark || 0) * mult)
+      }
+    };
+    try {
+      if (Sky.State && Sky.State.applyBattleResult) Sky.State.applyBattleResult(res);
+    } catch (e) { console.warn('[battle] результат', e); }
+    if (isPve && Sky.Pve && typeof Sky.Pve.onBattleResult === 'function') {
+      try {
+        S.pveResult = Sky.Pve.onBattleResult(S.pve.id, { stars, percent });
+      } catch (e) { console.warn('[battle] PvE-результат', e); }
+    }
+    hideDock();
+    S.result = res;
+    S.loot = res.loot;
+    S.finished = true;
+    sfx(stars > 0 ? 'win' : 'lose');
+    syncHud();
+    later(showResult, 750);
+    if (Sky.UI && Sky.UI.closeModal) { try { Sky.UI.closeModal(); } catch (e) { /* ignore */ } }
+    void reason;
+  }
+
+  function computeScoreNow() {
+    S.destroyed = 0;
+    for (let i = 0; i < S.buildings.length; i++) if (S.buildings[i].destroyed) S.destroyed++;
+    updateScore();
+  }
+
+  /* ================= DOM ================= */
+  function setupTrayFade(tray) {
+    if (!tray || !S.root) return null;
+    const fade = el('div', 'tray-fade');
+    fade.innerHTML = '<span>›</span>';
+    fade.style.position = 'absolute';
+    fade.style.width = '38px';
+    fade.style.zIndex = '31';
+    fade.style.display = 'none';
+    fade.style.alignItems = 'center';
+    fade.style.justifyContent = 'flex-end';
+    fade.style.paddingRight = '5px';
+    fade.style.boxSizing = 'border-box';
+    fade.style.pointerEvents = 'none';
+    fade.style.color = '#f3f6ff';
+    fade.style.fontSize = '24px';
+    fade.style.fontWeight = '800';
+    fade.style.textShadow = '0 2px 0 rgba(0,0,0,.45)';
+    fade.style.background = 'linear-gradient(90deg, rgba(30,41,66,0) 0%, rgba(30,41,66,.92) 55%)';
+    fade.style.borderRadius = '0 20px 20px 0';
+    S.root.appendChild(fade);
+
+    const update = () => {
+      if (!tray.isConnected) return;
+      const r = tray.getBoundingClientRect();
+      fade.style.left = Math.max(0, r.right - 38) + 'px';
+      fade.style.top = r.top + 'px';
+      fade.style.height = r.height + 'px';
+      if (S.result) { fade.style.display = 'none'; return; }
+      const scrollable = tray.scrollWidth > tray.clientWidth + 2;
+      const atEnd = tray.scrollLeft + tray.clientWidth >= tray.scrollWidth - 2;
+      fade.style.display = scrollable && !atEnd ? 'flex' : 'none';
+    };
+    tray.addEventListener('scroll', update);
+    window.addEventListener('resize', update);
+    S._trayCleanup = () => {
+      tray.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
+    };
+    update();
+    return fade;
+  }
+
+  function buildUI() {
+    const root = document.getElementById('scene-ui');
+    S.root = root;
+    if (!root) return;
+    root.innerHTML = '';
+
+    const army = (Sky.State && Sky.State.game && Sky.State.game.army) || {};
+    S.army = {};
+    for (const id in army) {
+      const n = army[id] | 0;
+      const def = Sky.Data && Sky.Data.units && Sky.Data.units[id];
+      if (n > 0 && !(def && def.kind === 'hero')) S.army[id] = n;
+    }
+    S.heroSet = {};
+    S.heroUsed = {};
+    S.order = [];
+    const HERO_ORDER = ['king', 'queen'];
+    for (let i = 0; i < HERO_ORDER.length; i++) {
+      const id = HERO_ORDER[i];
+      const def = Sky.Data && Sky.Data.units && Sky.Data.units[id];
+      if (!def) continue;
+      const lvl = heroLevelOf(id);
+      if (lvl <= 0) continue;
+      S.heroSet[id] = true;
+      S.heroUsed[id] = false;
+      S.order.push(id);
+    }
+    for (const id in S.army) S.order.push(id);
+
+    // верхняя панель
+    const top = el('div', 'battle-top');
+    top.style.top = 'calc(10px + var(--safe-t))';
+    top.innerHTML =
+      '<div class="stars-mini" id="b-stars">' + starSvg() + starSvg() + starSvg() + '</div>' +
+      '<span class="battle-pct" id="b-pct">0%</span>' +
+      '<span class="battle-timer" id="b-timer">' + fmtTime(S.timeLeft) + '</span>';
+    root.appendChild(top);
+
+    // сдаться
+    const sur = el('button', 'btn btn-sm btn-dark', 'Сдаться');
+    sur.style.position = 'absolute';
+    sur.style.right = '8px';
+    sur.style.top = 'calc(10px + var(--safe-t))';
+    sur.style.zIndex = '26';
+    sur.style.minHeight = '42px';
+    sur.addEventListener('click', confirmSurrender);
+    root.appendChild(sur);
+
+    // «Вся база» — быстрый fit на телефоне
+    const fitBtn = el('button', 'btn btn-sm btn-dark', 'Вся база');
+    fitBtn.style.position = 'absolute';
+    fitBtn.style.right = '8px';
+    fitBtn.style.top = 'calc(58px + var(--safe-t))';
+    fitBtn.style.zIndex = '26';
+    fitBtn.style.minHeight = '40px';
+    fitBtn.style.fontSize = '13px';
+    fitBtn.addEventListener('click', function () {
+      fitCamera(true);
+      sfx('click');
+    });
+    root.appendChild(fitBtn);
+
+    // подсказка
+    const hint = el('div', 'battle-hint', 'Выбери войско');
+    hint.id = 'b-hint';
+    hint.style.bottom = 'calc(124px + var(--safe-b))';
+    root.appendChild(hint);
+
+    // лента войск
+    let trayFade = null;
+    if (S.order.length) {
+      const tray = el('div', 'troop-tray panel');
+      tray.id = 'b-tray';
+      const compact = S.order.length > 4;
+      if (compact) {
+        tray.style.gap = '4px';
+        tray.style.padding = '6px';
+      }
+      for (let i = 0; i < S.order.length; i++) {
+        const id = S.order[i];
+        const def = Sky.Data && Sky.Data.units && Sky.Data.units[id];
+        if (!def) continue;
+        const isHero = def.kind === 'hero';
+        const card = el('div', 'troop-card' + (isHero ? ' hero-card' : ''));
+        card.setAttribute('data-id', id);
+        if (compact) {
+          card.style.width = '58px';
+          card.style.minWidth = '58px';
+          card.style.height = '78px';
+        }
+        if (isHero) {
+          card.style.borderColor = '#ffcf57';
+          card.style.boxShadow = '0 0 0 2px rgba(255,207,87,.25), 0 4px 0 rgba(0,0,0,.3)';
+        }
+        const cv = document.createElement('canvas');
+        cv.width = 132;
+        cv.height = 132;
+        cv.style.width = compact ? '56px' : '66px';
+        cv.style.height = compact ? '56px' : '66px';
+        card.appendChild(cv);
+        const nm = el('span', '', def.name || id);
+        nm.style.position = 'relative';
+        nm.style.fontSize = compact ? '9px' : '10px';
+        nm.style.maxWidth = compact ? '52px' : '64px';
+        nm.style.overflow = 'hidden';
+        nm.style.textOverflow = 'ellipsis';
+        nm.style.whiteSpace = 'nowrap';
+        nm.style.zIndex = '2';
+        card.appendChild(nm);
+        const cnt = el('span', 'cnt', isHero ? '♛' : String(S.army[id] || 0));
+        if (compact) cnt.style.fontSize = '12px';
+        card.appendChild(cnt);
+        const lvl = unitLevelOf(id);
+        const lv = el('span', '', 'Ур. ' + lvl);
+        lv.style.position = 'absolute';
+        lv.style.left = '3px';
+        lv.style.top = '3px';
+        lv.style.zIndex = '3';
+        lv.style.fontSize = compact ? '8px' : '9px';
+        lv.style.lineHeight = '1.3';
+        lv.style.padding = compact ? '0 3px' : '1px 5px';
+        lv.style.borderRadius = '999px';
+        lv.style.background = 'rgba(20,29,47,.78)';
+        lv.style.border = '1px solid rgba(255,255,255,.18)';
+        lv.style.color = '#ffe28a';
+        lv.style.pointerEvents = 'none';
+        card.appendChild(lv);
+        let heroLabel = null;
+        if (isHero) {
+          heroLabel = el('span', '', 'ГЕРОЙ');
+          heroLabel.style.position = 'absolute';
+          heroLabel.style.left = '50%';
+          heroLabel.style.bottom = compact ? '14px' : '17px';
+          heroLabel.style.transform = 'translateX(-50%)';
+          heroLabel.style.zIndex = '3';
+          heroLabel.style.fontSize = compact ? '6px' : '7px';
+          heroLabel.style.lineHeight = '1.4';
+          heroLabel.style.padding = compact ? '0 2px' : '0 4px';
+          heroLabel.style.borderRadius = '5px';
+          heroLabel.style.background = '#ffcf57';
+          heroLabel.style.color = '#3a2a00';
+          heroLabel.style.whiteSpace = 'nowrap';
+          heroLabel.style.pointerEvents = 'none';
+          card.appendChild(heroLabel);
+        }
+        card.addEventListener('click', () => selectUnit(id));
+        tray.appendChild(card);
+        S.cards[id] = {
+          card, cnt, name: def.name || id, level: lvl,
+          hero: isHero, heroLabel
+        };
+        drawThumb(cv, id);
+      }
+      root.appendChild(tray);
+      trayFade = setupTrayFade(tray);
+    }
+
+    // пустая армия
+    S.ui = {
+      top,
+      stars: top.querySelector('#b-stars'),
+      pct: top.querySelector('#b-pct'),
+      timer: top.querySelector('#b-timer'),
+      hint,
+      tray: root.querySelector('#b-tray'),
+      trayFade,
+      surrender: sur,
+      fit: fitBtn
+    };
+    if (!S.order.length) {
+      showEmptyArmy();
+    } else {
+      syncHud();
+      updateHint();
+    }
+  }
+
+  function drawThumb(canvas, id) {
+    if (Sky.Art && typeof Sky.Art.unitThumb === 'function') {
+      try {
+        Sky.Art.unitThumb(canvas, id);
+        return;
+      } catch (e) { /* fallback */ }
+    }
+    const ctx = canvas.getContext('2d');
+    const w = canvas.width, h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+    const def = (Sky.Data && Sky.Data.units && Sky.Data.units[id]) || {};
+    drawUnitFace(ctx, w / 2, h / 2 + 8, 30, def.color || '#e0b060', def);
+  }
+
+  function drawUnitFace(ctx, cx, cy, r, col, def) {
+    ctx.save();
+    // тело
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + r * 0.5, r * 0.78, r * 0.9, 0, 0, TAU);
+    ctx.fillStyle = col;
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#26324a';
+    ctx.stroke();
+    // голова
+    ctx.beginPath();
+    ctx.arc(cx, cy - r * 0.55, r * 0.66, 0, TAU);
+    ctx.fillStyle = '#ffd9a8';
+    ctx.fill();
+    ctx.stroke();
+    // шлем/волосы
+    ctx.beginPath();
+    ctx.arc(cx, cy - r * 0.62, r * 0.72, Math.PI * 1.05, Math.PI * 1.95);
+    ctx.closePath();
+    ctx.fillStyle = col;
+    ctx.fill();
+    ctx.stroke();
+    // глаза
+    ctx.fillStyle = '#26324a';
+    ctx.beginPath();
+    ctx.arc(cx - r * 0.24, cy - r * 0.45, r * 0.09, 0, TAU);
+    ctx.arc(cx + r * 0.24, cy - r * 0.45, r * 0.09, 0, TAU);
+    ctx.fill();
+    // улыбка
+    ctx.strokeStyle = '#26324a';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy - r * 0.24, r * 0.22, 0.2, Math.PI - 0.2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function selectUnit(id) {
+    const isHero = !!S.heroSet[id];
+    if (isHero) {
+      if (S.heroUsed[id]) {
+        flashHint('Герой уже высажен');
+        return;
+      }
+    } else if (!S.army[id] || S.army[id] <= 0) {
+      flashHint('Эти закончились');
+      return;
+    }
+    S.selected = id;
+    for (const k in S.cards) S.cards[k].card.classList.toggle('sel', k === id && !S.heroUsed[k]);
+    S.selectedCard = S.cards[id] ? S.cards[id].card : null;
+    updateHint();
+    sfx('click');
+  }
+
+  function selectNext() {
+    for (let i = 0; i < S.order.length; i++) {
+      const id = S.order[i];
+      if (S.heroSet[id] ? !S.heroUsed[id] : (S.army[id] || 0) > 0) {
+        selectUnit(id);
+        return true;
+      }
+    }
+    S.selected = null;
+    S.selectedCard = null;
+    for (const k in S.cards) S.cards[k].card.classList.remove('sel');
+    updateHint();
+    return false;
+  }
+
+  function updateTray() {
+    for (const id in S.cards) {
+      const c = S.cards[id];
+      const isHero = !!S.heroSet[id];
+      const used = isHero && !!S.heroUsed[id];
+      const n = isHero ? (used ? 0 : 1) : (S.army[id] || 0);
+      c.cnt.textContent = isHero ? (used ? '✓' : '♛') : String(n);
+      c.card.classList.toggle('empty', used || (!isHero && n <= 0));
+      c.card.classList.toggle('sel', S.selected === id && !used);
+      if (c.heroLabel) {
+        c.heroLabel.textContent = used ? 'ВЫСАЖЕН' : 'ГЕРОЙ';
+        c.heroLabel.style.background = used ? 'rgba(20,29,47,.85)' : '#ffcf57';
+        c.heroLabel.style.color = used ? '#a9b6cf' : '#3a2a00';
+      }
+    }
+    if (S.selected) {
+      const isHero = !!S.heroSet[S.selected];
+      const gone = isHero ? S.heroUsed[S.selected] : (S.army[S.selected] || 0) <= 0;
+      if (gone) selectNext();
+    }
+    updateHint();
+  }
+
+  function updateHint() {
+    if (!S.ui) return;
+    let txt;
+    if (S.finished || (S.over && !S.result)) txt = '';
+    else if (!S.started) txt = S.selected ? 'Тапни по зелёной зоне' : 'Выбери войско';
+    else txt = S.selected ? 'Тапни по зелёной зоне' : (availableLeft() > 0 ? 'Выбери войско' : 'Войска кончились');
+    if (!S.selected && S.started && availableLeft() === 0 && S.units.length === 0) txt = 'Бой окончен';
+    if (S.ui.hint.textContent !== txt) S.ui.hint.textContent = txt;
+    S.ui.hint.classList.toggle('hide', !txt || S.finished);
+  }
+
+  function flashHint(text) {
+    if (!S.ui) return;
+    S.ui.hint.textContent = text;
+    S.ui.hint.classList.remove('hide');
+    clearTimeout(S._hintT);
+    S._hintT = setTimeout(() => {
+      if (!S.active) return;
+      updateHint();
+      S._hintT = null;
+    }, 1100);
+  }
+
+  function syncStars() {
+    if (!S.ui || !S.ui.stars) return;
+    const list = S.ui.stars.querySelectorAll('svg');
+    for (let i = 0; i < list.length; i++) list[i].classList.toggle('on', i < S.stars);
+  }
+
+  function syncPercent() {
+    if (!S.ui || !S.ui.pct) return;
+    const t = S.percent + '%';
+    if (S.ui.pct.textContent !== t) S.ui.pct.textContent = t;
+  }
+
+  function syncHud() {
+    if (!S.ui) return;
+    syncStars();
+    syncPercent();
+    const sec = Math.ceil(S.timeLeft);
+    const t = fmtTime(sec);
+    if (S.ui.timer && S.ui.timer.textContent !== t) S.ui.timer.textContent = t;
+    if (S.ui.timer) S.ui.timer.classList.toggle('low', S.started && S.timeLeft <= 30);
+    updateHint();
+  }
+
+  function showEmptyArmy() {
+    if (!S.root) return;
+    const wrap = el('div', 'result-wrap');
+    const panel = el('div', 'result panel');
+    panel.innerHTML =
+      '<div class="modal-icon">' + iconSvg('i-shield') + '</div>' +
+      '<h2>Нужна армия</h2>' +
+      '<p class="dim" style="margin:6px 0 16px">Сначала обучи войска</p>';
+    const home = el('button', 'btn btn-primary btn-xl', 'Домой');
+    home.addEventListener('click', goHome);
+    panel.appendChild(home);
+    wrap.appendChild(panel);
+    S.root.appendChild(wrap);
+    if (S.ui && S.ui.hint) S.ui.hint.classList.add('hide');
+    if (S.ui && S.ui.tray) S.ui.tray.classList.add('hidden');
+    if (S.ui && S.ui.surrender) S.ui.surrender.classList.add('hidden');
+    S.over = true;
+  }
+
+  function showResult() {
+    if (!S.root || !S.result) return;
+    dismissPanHint();
+    const r = S.result;
+    const isPve = !!S.pve;
+    const wrap = el('div', 'result-wrap');
+    const panel = el('div', 'result panel');
+
+    const title = isPve
+      ? (r.stars >= 1 ? 'Уровень ' + S.pve.id + ' пройден!' : 'Попробуй ещё')
+      : (r.stars >= 2 ? 'Победа!' : r.stars === 1 ? 'Хороший бой!' : 'Попробуй ещё');
+    const starsHtml = '<div class="big-stars">' + starSvg() + starSvg() + starSvg() + '</div>';
+
+    let lootHtml = '';
+    const rows = [];
+    if (r.loot.gold > 0) rows.push(['i-gold', fmtNum(r.loot.gold), '#ffe9a8']);
+    if (r.loot.elixir > 0) rows.push(['i-elixir', fmtNum(r.loot.elixir), '#eec6ff']);
+    if (r.loot.dark > 0) rows.push(['i-dark', fmtNum(r.loot.dark), '#cbb6ff']);
+    if (rows.length) {
+      lootHtml = '<div class="loot">';
+      for (let i = 0; i < rows.length; i++) {
+        lootHtml += '<div style="color:' + rows[i][2] + '">' + iconSvg(rows[i][0]) + '<span>' + rows[i][1] + '</span></div>';
+      }
+      lootHtml += '</div>';
+    }
+
+    let sub = 'Разрушено ' + r.percent + '%';
+    if (isPve && S.pve.name) {
+      sub = (S.pve.regionName ? S.pve.regionName + ' · ' : '') + S.pve.name + ' · ' + r.percent + '%';
+    }
+    const trophyHtml = isPve ? '' :
+      '<div class="trophy">Кубки: <b style="color:' + (r.trophies >= 0 ? '#54c96b' : '#ff9a88') + '">' +
+      (r.trophies >= 0 ? '+' : '') + r.trophies + '</b></div>';
+
+    let rewardHtml = '';
+    if (isPve) {
+      const pr = S.pveResult;
+      if (pr && pr.first) {
+        const rw = pr.firstReward || pr.reward || {};
+        const pd = pr.pending || {};
+        const gems = rw.gems | 0;
+        const parts = [];
+        if ((rw.gold | 0) > 0) parts.push('+' + fmtNum(rw.gold) + ' золота');
+        if ((rw.elixir | 0) > 0) parts.push('+' + fmtNum(rw.elixir) + ' эликсира');
+        if (gems > 0) parts.push('+' + gems + ' ' + (gems === 1 ? 'кристалл' : gems < 5 ? 'кристалла' : 'кристаллов'));
+        if (parts.length) {
+          rewardHtml += '<div class="dim small" style="margin-top:8px;line-height:1.35">' +
+            'Награда за первое прохождение: ' + parts.join(', ') + '</div>';
+        }
+        if ((pd.gold | 0) > 0 || (pd.elixir | 0) > 0) {
+          rewardHtml += '<div class="dim small" style="margin-top:2px">Остальное ждёт на карте</div>';
+        }
+      }
+    }
+
+    panel.innerHTML =
+      starsHtml +
+      '<h2>' + title + '</h2>' +
+      '<div class="dim small">' + sub + '</div>' +
+      lootHtml +
+      rewardHtml +
+      trophyHtml;
+
+    // Кнопки: в ПвЕ — «Дальше»/«К карте» и «Домой» (на карту), в ПвП — «Домой» (в деревню).
+    let nextId = null;
+    let nextOk = false;
+    if (isPve && r.stars > 0 && Sky.Pve) {
+      try {
+        if (typeof Sky.Pve.nextStatus === 'function') {
+          const st = Sky.Pve.nextStatus();
+          if (st && !st.allDone && st.id != null && st.id !== S.pve.id) {
+            nextId = st.id;
+            nextOk = !!st.ok;
+          }
+        } else if (typeof Sky.Pve.nextLevel === 'function') {
+          nextId = Sky.Pve.nextLevel();
+          if (nextId === S.pve.id) nextId = null;
+          if (nextId != null) {
+            const can = typeof Sky.Pve.canPlay === 'function' ? Sky.Pve.canPlay(nextId) : null;
+            nextOk = !can || !!can.ok;
+          }
+        }
+        if (nextId != null && typeof Sky.Pve.canPlay === 'function') {
+          const can = Sky.Pve.canPlay(nextId);
+          nextOk = !!(can && can.ok);
+        }
+      } catch (e) { nextId = null; nextOk = false; }
+    }
+    S.pveNextId = nextId;
+    S.pveNextOk = nextOk;
+
+    const actionRow = el('div');
+    actionRow.style.display = 'flex';
+    actionRow.style.gap = '10px';
+    actionRow.style.justifyContent = 'center';
+    actionRow.style.flexWrap = 'wrap';
+    actionRow.style.marginTop = '8px';
+
+    if (nextId != null) {
+      const next = el('button', nextOk ? 'btn btn-green btn-xl' : 'btn btn-dark btn-xl',
+        nextOk ? 'Дальше' : 'К карте');
+      next.style.flex = '1 1 140px';
+      next.style.minWidth = '0';
+      next.style.padding = '12px 18px';
+      next.style.fontSize = '20px';
+      next.addEventListener('click', goNextLevel);
+      actionRow.appendChild(next);
+    }
+
+    const home = el('button',
+      isPve ? (nextId != null ? 'btn btn-dark btn-xl' : 'btn btn-primary btn-xl') : 'btn btn-primary btn-xl',
+      'Домой');
+    if (nextId != null) {
+      home.style.flex = '1 1 140px';
+      home.style.minWidth = '0';
+      home.style.padding = '12px 18px';
+      home.style.fontSize = '20px';
+    }
+    home.addEventListener('click', goHome);
+    actionRow.appendChild(home);
+    panel.appendChild(actionRow);
+    wrap.appendChild(panel);
+    S.root.appendChild(wrap);
+
+    const starEls = panel.querySelectorAll('.big-stars svg');
+    for (let i = 0; i < starEls.length; i++) {
+      if (i >= r.stars) continue;
+      later(() => {
+        starEls[i].classList.add('on');
+        sfx('star');
+      }, 260 + i * 380);
+    }
+    if (S.ui) {
+      if (S.ui.hint) S.ui.hint.classList.add('hide');
+      if (S.ui.tray) S.ui.tray.classList.add('hidden');
+      if (S.ui.trayFade) S.ui.trayFade.style.display = 'none';
+      if (S.ui.surrender) S.ui.surrender.classList.add('hidden');
+      if (S.ui.fit) S.ui.fit.classList.add('hidden');
+      if (S.ui.top) S.ui.top.classList.add('hidden');
+    }
+  }
+
+  function confirmSurrender() {
+    if (S.over) return;
+    const doIt = () => finish('surrender');
+    if (Sky.UI && typeof Sky.UI.confirm === 'function') {
+      try {
+        Sky.UI.confirm({
+          title: 'Сдаться?',
+          icon: 'i-x',
+          text: 'Бой закончится.',
+          yesLabel: 'Да',
+          noLabel: 'Нет',
+          kind: 'red',
+          onYes: doIt
+        });
+        return;
+      } catch (e) { /* fallback */ }
+    }
+    ownConfirm(doIt);
+  }
+
+  function ownConfirm(doIt) {
+    const root = document.getElementById('modal-root');
+    if (!root) { doIt(); return; }
+    const bg = el('div', 'modal-bg');
+    const panel = el('div', 'modal panel');
+    panel.innerHTML = '<div class="modal-title">Сдаться?</div><div class="modal-text">Бой закончится.</div>' +
+      '<div class="modal-actions"><button class="btn btn-dark" data-no>Нет</button><button class="btn btn-red" data-yes>Да</button></div>';
+    bg.appendChild(panel);
+    root.appendChild(bg);
+    const close = () => { if (bg.parentNode) bg.parentNode.removeChild(bg); };
+    panel.querySelector('[data-no]').addEventListener('click', close);
+    panel.querySelector('[data-yes]').addEventListener('click', () => { close(); doIt(); });
+    bg.addEventListener('click', e => { if (e.target === bg) close(); });
+  }
+
+  function goHome() {
+    if (S.pve && Sky.Pve && typeof Sky.Pve.returnToMap === 'function') {
+      try { Sky.Pve.returnToMap(); return; } catch (e) { console.warn('[battle] PvE map', e); }
+    }
+    if (Sky.Scenes) {
+      Sky.Scenes.go('village');
+    }
+  }
+
+  function goNextLevel() {
+    if (S.pve && S.pveNextId != null && S.pveNextOk && Sky.Pve && typeof Sky.Pve.start === 'function') {
+      try {
+        const r = Sky.Pve.start(S.pveNextId);
+        if (r && r.ok) return;
+      } catch (e) { console.warn('[battle] PvE next', e); }
+    }
+    if (Sky.Pve && typeof Sky.Pve.returnToMap === 'function') {
+      try { Sky.Pve.returnToMap(); return; } catch (e) { console.warn('[battle] PvE map', e); }
+    }
+    goHome();
+  }
+
+  /* ================= высадка ================= */
+  function deployAt(tx, ty) {
+    if (S.over || !S.selected) return;
+    if (tx < 0 || ty < 0 || tx >= N || ty >= N) return;
+    if (!S.deploy || !S.deploy[ty * N + tx]) {
+      S.invalid = { x: tx, y: ty, t: 0.55 };
+      flashHint('Здесь нельзя');
+      sfx('error');
+      return;
+    }
+    const id = S.selected;
+    const isHero = !!S.heroSet[id];
+    if (isHero) {
+      if (S.heroUsed[id]) { selectNext(); return; }
+    } else if (!S.army[id]) {
+      selectNext();
+      return;
+    }
+    const u = spawnUnit(id, tx, ty);
+    if (!u) return;
+    if (isHero) {
+      S.heroUsed[id] = true;
+    } else {
+      S.army[id]--;
+      try {
+        if (Sky.State && Sky.State.game) {
+          if (!Sky.State.game.army) Sky.State.game.army = {};
+          Sky.State.game.army[id] = S.army[id];
+          if (Sky.State.changed) Sky.State.changed();
+        }
+      } catch (e) { /* ignore */ }
+    }
+    S.deployed++;
+    hideDock();
+    if (!S.started) {
+      S.started = true;
+      S.timeLeft = C.BATTLE_TIME;
+      flashHint('Вперёд!');
+    } else {
+      flashHint('В бой!');
+    }
+    sfx('deploy');
+    updateTray();
+    S.invalid = null;
+  }
+
+  /* ================= отрисовка ================= */
+  function ensureGround() {
+    if (GROUND) return GROUND;
+    const scale = 0.7;
+    const W = N * Iso.TW;
+    const H = N * Iso.TH + 520;
+    const cv = document.createElement('canvas');
+    cv.width = Math.ceil(W * scale);
+    cv.height = Math.ceil(H * scale);
+    const c = cv.getContext('2d');
+    c.scale(scale, scale);
+    c.translate(W / 2, 0);
+
+    // скальное основание — база тоже парит в небе
+    const Lb = Sky.Iso.project(0, N);
+    const Bb = Sky.Iso.project(N, N);
+    const Rb = Sky.Iso.project(N, 0);
+    const tipY = Bb.y + 430;
+    c.beginPath();
+    c.moveTo(Lb.x, Lb.y);
+    c.lineTo(Bb.x, Bb.y);
+    c.lineTo(Rb.x, Rb.y);
+    c.quadraticCurveTo(Rb.x * 0.55, Rb.y + 265, 0, tipY);
+    c.quadraticCurveTo(Lb.x * 0.55, Lb.y + 265, Lb.x, Lb.y);
+    c.closePath();
+    const rockG = c.createLinearGradient(0, Bb.y - 40, 0, tipY);
+    rockG.addColorStop(0, '#8a6547');
+    rockG.addColorStop(0.35, '#6d4c35');
+    rockG.addColorStop(0.75, '#4b3223');
+    rockG.addColorStop(1, '#2f1f14');
+    c.fillStyle = rockG;
+    c.fill();
+    c.save();
+    c.clip();
+    let sd = 17;
+    const rr = () => (sd = (sd * 1664525 + 1013904223) >>> 0) / 4294967296;
+    for (let i = 0; i < 11; i++) {
+      const y = Bb.y + 6 + i * 30;
+      c.beginPath();
+      c.moveTo(Lb.x, y - 60);
+      c.quadraticCurveTo(0, y + 50, Rb.x, y - 60);
+      c.strokeStyle = i % 2 ? 'rgba(40,24,14,.3)' : 'rgba(255,226,180,.09)';
+      c.lineWidth = 8 + (i % 3) * 4;
+      c.stroke();
+    }
+    for (let i = 0; i < 14; i++) {
+      const x = (rr() - 0.5) * 2200;
+      const y = Bb.y + 40 + rr() * 330;
+      const r = 9 + rr() * 20;
+      c.beginPath();
+      c.ellipse(x, y, r, r * 0.6, rr() * 0.7, 0, Math.PI * 2);
+      c.fillStyle = rr() < 0.5 ? 'rgba(35,20,12,.24)' : 'rgba(210,180,140,.11)';
+      c.fill();
+    }
+    c.restore();
+
+    const pts = [
+      Sky.Iso.project(0, 0),
+      Sky.Iso.project(N, 0),
+      Sky.Iso.project(N, N),
+      Sky.Iso.project(0, N)
+    ];
+    c.beginPath();
+    c.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < 4; i++) c.lineTo(pts[i].x, pts[i].y);
+    c.closePath();
+    const grad = c.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, '#74b455');
+    grad.addColorStop(1, '#619e47');
+    c.fillStyle = grad;
+    c.fill();
+
+    // земляная кромка
+    const edgeH = Iso.TH / 2;
+    c.beginPath();
+    c.moveTo(pts[0].x, pts[0].y + edgeH);
+    c.lineTo(pts[1].x, pts[1].y + edgeH);
+    c.lineTo(pts[2].x, pts[2].y + edgeH);
+    c.lineTo(pts[3].x, pts[3].y + edgeH);
+    c.closePath();
+    c.fillStyle = '#6b4a2e';
+    c.fill();
+    c.beginPath();
+    c.moveTo(pts[0].x, pts[0].y);
+    c.lineTo(pts[1].x, pts[1].y);
+    c.lineTo(pts[2].x, pts[2].y);
+    c.lineTo(pts[3].x, pts[3].y);
+    c.closePath();
+    c.fillStyle = grad;
+    c.fill();
+
+    // лёгкая шахматка
+    for (let y = 0; y < N; y += 2) {
+      for (let x = 0; x < N; x += 2) {
+        if (((x + y) / 2) % 2) continue;
+        c.beginPath();
+        const a = Sky.Iso.project(x, y);
+        const b = Sky.Iso.project(x + 2, y);
+        const d = Sky.Iso.project(x + 2, y + 2);
+        const e = Sky.Iso.project(x, y + 2);
+        c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.lineTo(d.x, d.y); c.lineTo(e.x, e.y);
+        c.closePath();
+        c.fillStyle = 'rgba(255,255,255,.035)';
+        c.fill();
+      }
+    }
+
+    // сетка
+    c.strokeStyle = 'rgba(30,70,25,.20)';
+    c.lineWidth = 1;
+    for (let i = 1; i < N; i++) {
+      const a = Sky.Iso.project(i, 0);
+      const b = Sky.Iso.project(i, N);
+      c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke();
+      const a2 = Sky.Iso.project(0, i);
+      const b2 = Sky.Iso.project(N, i);
+      c.beginPath(); c.moveTo(a2.x, a2.y); c.lineTo(b2.x, b2.y); c.stroke();
+    }
+
+    // рамка
+    c.beginPath();
+    c.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < 4; i++) c.lineTo(pts[i].x, pts[i].y);
+    c.closePath();
+    c.strokeStyle = 'rgba(40,80,35,.55)';
+    c.lineWidth = 6;
+    c.stroke();
+
+    GROUND = { cv, W, H };
+    return GROUND;
+  }
+
+  function drawTerrain(ctx) {
+    const g = ensureGround();
+    ctx.drawImage(g.cv, -g.W / 2, 0, g.W, g.H);
+  }
+
+  function drawDeployZone(ctx, now) {
+    if (!S.selected || !deployOverlay || S.over) return;
+    const pulse = 0.5 + 0.5 * Math.sin(now * 0.004);
+    ctx.save();
+    ctx.globalAlpha = 0.9 + pulse * 0.1;
+    ctx.drawImage(deployOverlay.cv, -deployOverlay.W / 2, 0, deployOverlay.W, deployOverlay.H);
+    ctx.restore();
+  }
+
+  function drawHoverTile(ctx, now) {
+    if (!S.selected || S.over || !S.hover) return;
+    const x = S.hover.x, y = S.hover.y;
+    if (x < 0 || y < 0 || x >= N || y >= N) return;
+    const ok = !!(S.deploy && S.deploy[y * N + x]);
+    const a = Sky.Iso.project(x, y);
+    const b = Sky.Iso.project(x + 1, y);
+    const c = Sky.Iso.project(x + 1, y + 1);
+    const d = Sky.Iso.project(x, y + 1);
+    ctx.save();
+    const pulse = 0.5 + 0.5 * Math.sin(now * 0.006);
+    ctx.globalAlpha = 0.5 + pulse * 0.25;
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.lineTo(c.x, c.y);
+    ctx.lineTo(d.x, d.y);
+    ctx.closePath();
+    ctx.fillStyle = ok ? 'rgba(120,255,150,.38)' : 'rgba(229,83,61,.40)';
+    ctx.fill();
+    ctx.strokeStyle = ok ? 'rgba(235,255,235,.95)' : '#ffb3a8';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawItem(ctx, it, now) {
+    if (it.k === 1) {
+      const b = it.b;
+      const p = Sky.Iso.project(b.x + b.w / 2, b.y + b.h / 2);
+      if (b.destroyed) {
+        const sp = rubbleSprite(b.w, b.h);
+        ctx.drawImage(sp.cv, p.x - sp.ax, p.y - sp.ay, sp.W, sp.H);
+      } else {
+        if (b.isTesla && b.emerge < 0.45) {
+          // холмик
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          isoShadow(ctx, 1, 1, 0.18);
+          ctx.beginPath();
+          ctx.ellipse(0, -4, 17, 9, 0, 0, TAU);
+          ctx.fillStyle = '#9b7b4f';
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(0,0,0,.25)';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.restore();
+        } else {
+          const sp = spriteFor(b);
+          ctx.drawImage(sp.cv, p.x - sp.ax, p.y - sp.ay, sp.W, sp.H);
+        }
+      }
+      if (b.hitT > 0) {
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.globalAlpha = Math.min(0.6, b.hitT * 3);
+        ctx.fillStyle = '#fff';
+        const c = isoCorners(b.w * 0.72, b.h * 0.72);
+        ctx.beginPath();
+        ctx.moveTo(c.top.x, c.top.y);
+        ctx.lineTo(c.right.x, c.right.y);
+        ctx.lineTo(c.bottom.x, c.bottom.y);
+        ctx.lineTo(c.left.x, c.left.y);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+    } else {
+      drawUnit(ctx, it.u, now);
+    }
+  }
+
+  function drawUnit(ctx, u, now) {
+    const p = Sky.Iso.project(u.x, u.y);
+
+    if (Sky.Art && typeof Sky.Art.drawUnit === 'function') {
+      const anim = u.anim > 0 ? 'attack' : (u.wasMoving ? 'walk' : (u.hitT > 0 ? 'hurt' : 'idle'));
+      let ok = false;
+      try {
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        Sky.Art.drawUnit(ctx, {
+          type: u.id,
+          time: now,
+          anim,
+          flip: u.face < 0,
+          scale: 1,
+          team: 'none'
+        });
+        ctx.restore();
+        ok = true;
+      } catch (e) {
+        try { ctx.restore(); } catch (e2) { /* ignore */ }
+        ok = false;
+      }
+      if (ok) {
+        if (u.hitT > 0) {
+          ctx.save();
+          ctx.globalAlpha = Math.min(0.55, u.hitT * 3);
+          ctx.beginPath();
+          ctx.arc(p.x, p.y - 34, 18, 0, TAU);
+          ctx.fillStyle = '#fff';
+          ctx.fill();
+          ctx.restore();
+        }
+        if (u.role === 'healer' && u.atkCd > 0.35) {
+          ctx.save();
+          ctx.globalAlpha = 0.5;
+          ctx.strokeStyle = '#8ef0a4';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y - 8, 42, 0, TAU);
+          ctx.stroke();
+          ctx.restore();
+        }
+        return;
+      }
+    }
+
+    const big = u.housing >= 20 ? 1.7 : u.housing >= 10 ? 1.45 : u.housing >= 5 ? 1.22 : 1;
+    const r = 10 * big;
+    const bob = Math.sin(now * 0.006 + u.bob) * (u.role === 'healer' ? 2.5 : 1.2);
+    const lift = u.flying ? 24 : 0;
+    const y = p.y - r * 1.1 - lift + bob;
+
+    // тень
+    ctx.save();
+    ctx.globalAlpha = u.flying ? 0.14 : 0.22;
+    ctx.fillStyle = '#000';
+    ctx.beginPath();
+    ctx.ellipse(p.x, p.y, r * 0.85, r * 0.4, 0, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+
+    // вспышка урона
+    if (u.hitT > 0) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(0.6, u.hitT * 3);
+      ctx.beginPath();
+      ctx.arc(p.x, y, r * 1.15, 0, TAU);
+      ctx.fillStyle = '#fff';
+      ctx.fill();
+      ctx.restore();
+    }
+
+    const col = (u.def && u.def.color) || '#e0b060';
+    const lunge = u.anim > 0 ? 3 : 0;
+
+    if (u.flying) {
+      // крылышки
+      const wf = Math.sin(now * 0.02 + u.bob) * 0.5;
+      ctx.save();
+      ctx.translate(p.x, y);
+      ctx.fillStyle = 'rgba(255,255,255,.85)';
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.ellipse(side * r * 0.9, -r * 0.2, r * 0.55, r * 0.3, side * (0.5 + wf), 0, TAU);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(30,40,60,.35)';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // тело
+    ctx.save();
+    ctx.translate(p.x + u.face * lunge, y);
+    ctx.beginPath();
+    ctx.ellipse(0, r * 0.55, r * 0.75, r * 0.82, 0, 0, TAU);
+    ctx.fillStyle = col;
+    ctx.fill();
+    ctx.strokeStyle = '#26324a';
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+
+    // голова
+    ctx.beginPath();
+    ctx.arc(0, -r * 0.3, r * 0.66, 0, TAU);
+    ctx.fillStyle = '#ffd9a8';
+    ctx.fill();
+    ctx.stroke();
+
+    // шлем
+    ctx.beginPath();
+    ctx.arc(0, -r * 0.38, r * 0.72, Math.PI * 1.03, Math.PI * 1.97);
+    ctx.closePath();
+    ctx.fillStyle = u.role === 'healer' ? '#ffffff' : shade(col, -8);
+    ctx.fill();
+    ctx.stroke();
+
+    // глаза
+    ctx.fillStyle = '#26324a';
+    ctx.beginPath();
+    ctx.arc(-r * 0.22, -r * 0.2, r * 0.09, 0, TAU);
+    ctx.arc(r * 0.22, -r * 0.2, r * 0.09, 0, TAU);
+    ctx.fill();
+
+    // улыбка
+    ctx.strokeStyle = '#26324a';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(0, -r * 0.02, r * 0.2, 0.2, Math.PI - 0.2);
+    ctx.stroke();
+
+    // оружие / посох
+    if (u.role === 'healer') {
+      ctx.strokeStyle = '#f3f6ff';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(r * 0.85, -r * 1.2);
+      ctx.lineTo(r * 0.85, r * 0.5);
+      ctx.stroke();
+      ctx.strokeStyle = '#54c96b';
+      ctx.beginPath();
+      ctx.moveTo(r * 0.85 - 4, -r * 1.0);
+      ctx.lineTo(r * 0.85 + 4, -r * 1.0);
+      ctx.moveTo(r * 0.85, -r * 1.0 - 4);
+      ctx.lineTo(r * 0.85, -r * 1.0 + 4);
+      ctx.stroke();
+    } else if (u.role === 'wallbreaker') {
+      ctx.beginPath();
+      ctx.arc(r * 0.75, r * 0.15, r * 0.36, 0, TAU);
+      ctx.fillStyle = '#2b303b';
+      ctx.fill();
+      ctx.strokeStyle = '#26324a';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+      ctx.strokeStyle = '#8a6a3a';
+      ctx.beginPath();
+      ctx.moveTo(r * 0.9, -r * 0.22);
+      ctx.lineTo(r * 1.12, -r * 0.45);
+      ctx.stroke();
+    } else if (u.range > 1.5) {
+      ctx.strokeStyle = '#8a5a2b';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(r * 0.75, -r * 0.9);
+      ctx.lineTo(r * 0.75, r * 0.55);
+      ctx.stroke();
+      ctx.strokeStyle = '#e8e4d8';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(r * 0.75, -r * 0.15, r * 0.38, -1.2, 1.2);
+      ctx.stroke();
+    } else {
+      ctx.strokeStyle = '#dfe7f5';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(r * 0.7, -r * 0.7);
+      ctx.lineTo(r * 1.05, -r * 1.05);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // индикатор лечения
+    if (u.role === 'healer' && u.atkCd > 0.35) {
+      ctx.save();
+      ctx.globalAlpha = 0.55;
+      ctx.strokeStyle = '#8ef0a4';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(p.x, y, r * 2.4, 0, TAU);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function projectEffectPos(e) {
+    return Sky.Iso.project(e.x, e.y);
+  }
+
+  function drawEffects(ctx) {
+    for (let i = 0; i < S.effects.length; i++) {
+      const e = S.effects[i];
+      const p = projectEffectPos(e);
+      const k = e.t / e.dur;
+      ctx.save();
+      if (e.kind === 'explosion') {
+        const r = e.size * (0.4 + k * 0.9);
+        ctx.globalAlpha = (1 - k) * 0.75;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, r, 0, TAU);
+        ctx.fillStyle = 'rgba(255,200,90,.7)';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, r * 0.6, 0, TAU);
+        ctx.fillStyle = 'rgba(255,255,220,.75)';
+        ctx.fill();
+      } else if (e.kind === 'puff') {
+        ctx.globalAlpha = (1 - k) * 0.5;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, e.size * (0.4 + k * 0.6), 0, TAU);
+        ctx.fillStyle = '#f2f2f2';
+        ctx.fill();
+      } else if (e.kind === 'slash') {
+        ctx.globalAlpha = (1 - k) * 0.9;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y - 8, e.size * (0.6 + k * 0.6), -1.2, 1.2);
+        ctx.stroke();
+      } else if (e.kind === 'spark') {
+        ctx.globalAlpha = (1 - k) * 0.9;
+        ctx.fillStyle = '#ffe28a';
+        for (let a = 0; a < 4; a++) {
+          const ang = e.rot + a * TAU / 4;
+          ctx.beginPath();
+          ctx.arc(p.x + Math.cos(ang) * e.size * k, p.y - 6 + Math.sin(ang) * e.size * k * 0.5, 2.2, 0, TAU);
+          ctx.fill();
+        }
+      } else if (e.kind === 'heal') {
+        ctx.globalAlpha = (1 - k) * 0.65;
+        ctx.strokeStyle = '#8ef0a4';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y - 12, e.size * (0.4 + k * 0.8), 0, TAU);
+        ctx.stroke();
+      } else if (e.kind === 'wind') {
+        ctx.globalAlpha = (1 - k) * 0.45;
+        ctx.strokeStyle = '#dff2ff';
+        ctx.lineWidth = 2;
+        for (let a = 0; a < 2; a++) {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y - 10, e.size * (0.4 + k + a * 0.15), e.rot + a * 2, e.rot + a * 2 + 1.4);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+  }
+
+  function drawProjectiles(ctx) {
+    for (let i = 0; i < S.projectiles.length; i++) {
+      const p = S.projectiles[i];
+      if (p.fx) continue;
+      const k = clamp(p.t / p.dur, 0, 1);
+      const wx = lerp(p.x0, p.x1, k);
+      const wy = lerp(p.y0, p.y1, k);
+      const a = Sky.Iso.project(wx, wy);
+      const arc = Math.sin(k * Math.PI) * p.arc;
+      const x = a.x, y = a.y - 12 - arc;
+      ctx.save();
+      if (p.kind === 'arrow' || p.kind === 'dark_bolt' || p.kind === 'bolt') {
+        const b = Sky.Iso.project(lerp(p.x0, p.x1, Math.min(1, k + 0.04)), lerp(p.y0, p.y1, Math.min(1, k + 0.04)));
+        ctx.strokeStyle = p.kind === 'arrow' ? '#f3e2b8' : '#c69cff';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + (b.x - a.x) * 0.7, y + (b.y - a.y) * 0.7);
+        ctx.stroke();
+      } else if (p.kind === 'bomb' || p.kind === 'boulder') {
+        ctx.fillStyle = p.kind === 'bomb' ? '#2b303b' : '#8b8b8b';
+        ctx.beginPath();
+        ctx.arc(x, y, p.kind === 'bomb' ? 6 : 5, 0, TAU);
+        ctx.fill();
+        ctx.strokeStyle = '#111';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      } else if (p.kind === 'fire') {
+        ctx.fillStyle = '#ff9a3c';
+        ctx.beginPath();
+        ctx.arc(x, y, 5, 0, TAU);
+        ctx.fill();
+        ctx.fillStyle = '#ffd25a';
+        ctx.beginPath();
+        ctx.arc(x, y, 2.5, 0, TAU);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = '#3f4658';
+        ctx.beginPath();
+        ctx.arc(x, y, 4.5, 0, TAU);
+        ctx.fill();
+        ctx.strokeStyle = '#111';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  function drawBeams(ctx) {
+    for (let i = 0; i < S.defenses.length; i++) {
+      const d = S.defenses[i];
+      if (d.destroyed) continue;
+      if (d.flash > 0) {
+        const p = Sky.Iso.project(d.cx, d.cy);
+        ctx.save();
+        ctx.globalAlpha = d.flash * 4;
+        ctx.fillStyle = '#ffe28a';
+        ctx.beginPath();
+        ctx.arc(p.x, p.y - 18, 7, 0, TAU);
+        ctx.fill();
+        ctx.restore();
+      }
+      if (d.isInferno && d.beam > 0 && d.tgt && !d.tgt.dead) {
+        const a = Sky.Iso.project(d.cx, d.cy);
+        const b = Sky.Iso.project(d.tgt.x, d.tgt.y);
+        ctx.save();
+        ctx.globalAlpha = 0.8;
+        ctx.strokeStyle = '#ff8a3c';
+        ctx.lineWidth = 3 + d.charge * 3;
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y - 34);
+        ctx.lineTo(b.x, b.y - 14);
+        ctx.stroke();
+        ctx.strokeStyle = '#ffe28a';
+        ctx.lineWidth = 1.6 + d.charge * 1.5;
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y - 34);
+        ctx.lineTo(b.x, b.y - 14);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+  }
+
+  function drawBars(ctx) {
+    const artUnits = !!(Sky.Art && typeof Sky.Art.drawUnit === 'function');
+    for (let i = 0; i < S.units.length; i++) {
+      const u = S.units[i];
+      if (u.dead) continue;
+      const p = Sky.Iso.project(u.x, u.y);
+      const big = u.housing >= 10 ? 1.25 : u.housing >= 5 ? 1.1 : 1;
+      const lift = artUnits ? (u.flying ? 78 : 60) : (u.flying ? 52 : 31);
+      const y = p.y - lift * big + Math.sin(performance.now() * 0.006 + u.bob) * 1.2;
+      drawBar(ctx, p.x, y, 18 * big, 4, u.hp / u.maxHp);
+    }
+    for (let i = 0; i < S.buildings.length; i++) {
+      const b = S.buildings[i];
+      if (b.destroyed || b.hp >= b.maxHp) continue;
+      if (b.hidden) continue;
+      const p = Sky.Iso.project(b.cx, b.cy);
+      const w = Math.max(26, Math.min(58, (b.w + b.h) * 7));
+      const top = 42 + (b.w + b.h) * 9;
+      drawBar(ctx, p.x, p.y - top, w, 5, b.hp / b.maxHp);
+    }
+  }
+
+  function drawBar(ctx, cx, y, w, h, ratio) {
+    ratio = clamp(ratio, 0, 1);
+    const x = cx - w / 2;
+    ctx.save();
+    ctx.fillStyle = 'rgba(10,16,28,.72)';
+    ctx.beginPath();
+    ctx.roundRect ? ctx.roundRect(x - 1, y - 1, w + 2, h + 2, 3) : ctx.rect(x - 1, y - 1, w + 2, h + 2);
+    ctx.fill();
+    const col = ratio > 0.55 ? '#54c96b' : ratio > 0.25 ? '#ffcf57' : '#e5533d';
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.roundRect ? ctx.roundRect(x, y, Math.max(1, w * ratio), h, 2.5) : ctx.rect(x, y, Math.max(1, w * ratio), h);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawBuildingLevels(ctx) {
+    if (Sky.Iso && Sky.Iso.cam.zoom < 0.42) return;
+    for (let i = 0; i < S.buildings.length; i++) {
+      const b = S.buildings[i];
+      if (!b.level || b.destroyed) continue;
+      const scr = Sky.Iso.worldToScreen(b.x + b.w * 0.18, b.y + b.h * 0.88);
+      if (scr.x < -30 || scr.x > Sky.Iso.W + 30 || scr.y < -30 || scr.y > Sky.Iso.H + 30) continue;
+      drawLevelChip(ctx, scr.x, scr.y, b.level);
+    }
+  }
+
+  function drawLevelChip(ctx, x, y, lvl) {
+    // Уровни 1 и 2 в Iso.levelColor одного цвета — разводим их, чтобы
+    // башню 2-го уровня было видно сразу.
+    let col = '#9aa6bd';
+    if (lvl === 2) col = '#7fc9ff';
+    else if (lvl >= 3 && Sky.Iso && typeof Sky.Iso.levelColor === 'function') col = Sky.Iso.levelColor(lvl);
+    const r = 9;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = 'rgba(18,26,44,.92)';
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 11px -apple-system, Segoe UI, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(lvl), 0, 0.6);
+    ctx.restore();
+  }
+
+  function drawSky(ctx, now) {
+    const g = ctx.createLinearGradient(0, 0, 0, Sky.Iso.H);
+    g.addColorStop(0, '#3d86cd');
+    g.addColorStop(0.45, '#79bceb');
+    g.addColorStop(1, '#cfeaff');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, Sky.Iso.W, Sky.Iso.H);
+
+    const sunX = Sky.Iso.W * 0.82, sunY = Sky.Iso.H * 0.12;
+    const sun = ctx.createRadialGradient(sunX, sunY, 10, sunX, sunY, 190);
+    sun.addColorStop(0, 'rgba(255,248,198,.95)');
+    sun.addColorStop(0.25, 'rgba(255,240,170,.5)');
+    sun.addColorStop(1, 'rgba(255,240,170,0)');
+    ctx.fillStyle = sun;
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, 190, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (Sky.Village && Sky.Village.cloudSprite && Sky.Village.drawClouds) {
+      try { Sky.Village.drawClouds(ctx, now); } catch (e) { /* ignore */ }
+    }
+  }
+
+  function draw(ctx, nowMs) {
+    if (!S.active) return;
+    const now = nowMs || performance.now();
+    try {
+      drawSky(ctx, now);
+      Sky.Iso.begin(ctx);
+      drawTerrain(ctx);
+      drawDeployZone(ctx, now);
+
+      const list = S.drawList;
+      list.length = 0;
+      for (let i = 0; i < S.walls.length; i++) {
+        const b = S.walls[i];
+        list.push({ k: 1, b, d: b.x + b.y + 1 });
+      }
+      for (let i = 0; i < S.buildings.length; i++) {
+        const b = S.buildings[i];
+        list.push({ k: 1, b, d: b.cx + b.cy });
+      }
+      for (let i = 0; i < S.units.length; i++) {
+        const u = S.units[i];
+        if (!u.dead) list.push({ k: 2, u, d: u.x + u.y });
+      }
+      list.sort((a, b) => a.d - b.d);
+      for (let i = 0; i < list.length; i++) drawItem(ctx, list[i], now);
+
+      drawHoverTile(ctx, now);
+      drawProjectiles(ctx);
+      drawBeams(ctx);
+      drawEffects(ctx);
+      if (S.invalid) {
+        const p = Sky.Iso.project(S.invalid.x + 0.5, S.invalid.y + 0.5);
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, S.invalid.t * 2.5);
+        ctx.fillStyle = 'rgba(229,83,61,.55)';
+        ctx.beginPath();
+        ctx.ellipse(p.x, p.y, 28, 14, 0, 0, TAU);
+        ctx.fill();
+        ctx.restore();
+      }
+      drawBars(ctx);
+      Sky.Iso.end(ctx);
+      drawBuildingLevels(ctx);
+      const fx = fxModule();
+      if (fx && typeof fx.draw === 'function') {
+        try { fx.draw(ctx); } catch (e) { /* ignore */ }
+      }
+    } catch (e) {
+      console.error('[battle draw]', e);
+    }
+  }
+
+  /* ================= update ================= */
+  function update(dt) {
+    if (!S.active) return;
+    if (!S.over) {
+      if (S.started) {
+        S.timeLeft = Math.max(0, S.timeLeft - dt);
+        if (S.timeLeft <= 0) finish('time');
+      }
+      if (!S.over) {
+        updateUnits(dt);
+        updateDefenses(dt);
+        updateProjectiles(dt);
+
+        if (S.winDelay >= 0) {
+          S.winDelay -= dt;
+          if (S.winDelay < 0) finish('win');
+        }
+        if (!S.over && S.started && S.units.length === 0 && availableLeft() === 0) {
+          S.idle += dt;
+          if (S.idle > 2.4) finish('empty');
+        } else {
+          S.idle = 0;
+        }
+      }
+    }
+    updateEffects(dt);
+    if (S.invalid) {
+      S.invalid.t -= dt;
+      if (S.invalid.t <= 0) S.invalid = null;
+    }
+    const fx = fxModule();
+    if (fx && typeof fx.update === 'function') {
+      try { fx.update(dt); } catch (e) { /* ignore */ }
+    }
+    S.timerAcc += dt;
+    if (S.timerAcc > 0.1) {
+      S.timerAcc = 0;
+      syncHud();
+    }
+  }
+
+  /* ================= ввод ================= */
+  function onPointer(ev) {
+    if (!S.active) return;
+    if (ev.type === 'drag' || ev.type === 'dragstart' || ev.type === 'wheel') dismissPanHint();
+    if (ev.type === 'hover') {
+      if (ev.tile) S.hover = ev.tile;
+      return;
+    }
+    if (ev.type !== 'tap') return;
+    if (S.over) return;
+    const t = ev.tile;
+    if (!t) return;
+    S.hover = t;
+    if (!S.selected) {
+      flashHint('Выбери войско');
+      return;
+    }
+    deployAt(t.x, t.y);
+  }
+
+  function fitCamera(full) {
+    const iso = Sky.Iso;
+    if (!iso || !S.active) return;
+    const list = S.buildings.concat(S.walls);
+    if (!list.length) {
+      try { iso.centerOn(MID, MID, iso.W < 520 ? 0.62 : 0.8); } catch (e) { /* ignore */ }
+      return;
+    }
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    let th = null;
+    for (let i = 0; i < list.length; i++) {
+      const b = list[i];
+      if (b.x < minX) minX = b.x;
+      if (b.y < minY) minY = b.y;
+      if (b.x + b.w > maxX) maxX = b.x + b.w;
+      if (b.y + b.h > maxY) maxY = b.y + b.h;
+      if (b.type === 'townhall' && !th) th = b;
+    }
+    // Небольшой запас по краям базы.
+    minX -= 1; minY -= 1; maxX += 1; maxY += 1;
+
+    const TW = iso.TW, TH = iso.TH;
+    const spanX = maxX - minX, spanY = maxY - minY;
+    const projW = Math.max(1, (spanX + spanY) * TW / 2);
+    const projH = Math.max(1, (spanX + spanY) * TH / 2);
+    const padX = iso.W < 520 ? 40 : Math.min(60, Math.max(44, iso.W * 0.04));
+    const topPad = iso.W < 520 ? 74 : 84;
+    const botPad = Math.min(150, Math.max(96, iso.H * 0.21));
+    const availW = Math.max(120, iso.W - padX * 2);
+    const availH = Math.max(120, iso.H - topPad - botPad);
+    const maxZoom = iso.W < 520 ? 0.62 : 1.0;
+    const minZoom = iso.W < 520 ? 0.31 : 0.28;
+    let zFit = Math.min(availW / projW, availH / projH);
+    zFit = Math.min(maxZoom, Math.max(0.1, zFit));
+    // Обычный вход: на телефоне не мельче 0.31, на планшете/десктопе 0.28.
+    // Кнопка «Вся база» (full=true) показывает базу целиком.
+    const z = full ? zFit : Math.min(maxZoom, Math.max(minZoom, zFit));
+
+    let pxC, pyC;
+    if (!full && th) {
+      pxC = ((th.x + th.w / 2) - (th.y + th.h / 2)) * TW / 2;
+      pyC = ((th.x + th.w / 2) + (th.y + th.h / 2)) * TH / 2;
+    } else {
+      pxC = ((minX - maxY) + (maxX - minY)) * TW / 4;
+      pyC = ((minX + minY) + (maxX + maxY)) * TH / 4;
+    }
+    const desiredY = topPad + (iso.H - topPad - botPad) / 2;
+    const ox = pxC;
+    const oy = pyC + (iso.H / 2 - desiredY) / z;
+
+    iso.cam.zoom = z;
+    iso.cam.x = ox / TW + oy / TH;
+    iso.cam.y = -ox / TW + oy / TH;
+    iso.clamp();
+  }
+
+  let panHintMemory = false;
+  const PAN_HINT_KEY = 'skyname_battle_pan_hint';
+
+  function panHintSeen() {
+    if (panHintMemory) return true;
+    try { return localStorage.getItem(PAN_HINT_KEY) === '1'; } catch (e) { return false; }
+  }
+
+  function markPanHintSeen() {
+    panHintMemory = true;
+    try { localStorage.setItem(PAN_HINT_KEY, '1'); } catch (e) { /* ignore */ }
+  }
+
+  function dismissPanHint() {
+    if (S._panHintT) { clearTimeout(S._panHintT); S._panHintT = null; }
+    const h = S._panHintEl;
+    if (!h) return;
+    S._panHintEl = null;
+    h.style.opacity = '0';
+    setTimeout(() => { if (h.parentNode) h.parentNode.removeChild(h); }, 320);
+  }
+
+  function showPanHint() {
+    const iso = Sky.Iso;
+    if (!iso || iso.W >= 520) return;
+    if (S.order.length === 0) return;
+    if (S._panHintEl || panHintSeen()) return;
+    const root = document.getElementById('scene-ui');
+    if (!root) return;
+    markPanHintSeen();
+    const h = el('div', 'battle-pan-hint', 'Двигай карту двумя пальцами');
+    h.style.position = 'absolute';
+    h.style.left = '50%';
+    h.style.top = 'calc(116px + var(--safe-t))';
+    h.style.transform = 'translateX(-50%)';
+    h.style.zIndex = '27';
+    h.style.maxWidth = '90vw';
+    h.style.whiteSpace = 'nowrap';
+    h.style.padding = '8px 16px';
+    h.style.borderRadius = '999px';
+    h.style.background = 'rgba(20,29,47,.88)';
+    h.style.border = '2px solid rgba(0,0,0,.38)';
+    h.style.color = '#f3f6ff';
+    h.style.fontSize = '14px';
+    h.style.fontWeight = '700';
+    h.style.textAlign = 'center';
+    h.style.pointerEvents = 'none';
+    h.style.opacity = '0';
+    h.style.transition = 'opacity .25s';
+    h.style.boxShadow = '0 4px 14px rgba(0,0,0,.35)';
+    root.appendChild(h);
+    void h.offsetWidth;
+    h.style.opacity = '1';
+    S._panHintEl = h;
+    S._panHintT = setTimeout(dismissPanHint, 3600);
+  }
+
+  /* ================= сцена ================= */
+  const scene = {
+    blockPan: false,
+
+    fitCamera: fitCamera,
+
+    enter(params) {
+      params = params || {};
+      S.active = true;
+      clearTimers();
+      S.pve = params.pve || null;
+      S.pveResult = null;
+
+      let th = params.th || (S.pve && S.pve.th);
+      if (!th && Sky.State && Sky.State.thLevel) {
+        try { th = Sky.State.thLevel(); } catch (e) { th = 1; }
+      }
+      th = clamp(Math.round(th || 1), 1, C.MAX_TH || 10);
+
+      let enemy = null;
+      if (S.pve && Sky.Pve && typeof Sky.Pve.generate === 'function') {
+        try { enemy = Sky.Pve.generate(S.pve); } catch (e) { console.warn('[battle] PvE-база', e); }
+      }
+      if (!enemy) {
+        try {
+          if (Sky.EnemyBase && Sky.EnemyBase.generate) enemy = Sky.EnemyBase.generate(th, params.seed);
+        } catch (e) {
+          console.error('[battle] генерация базы', e);
+        }
+      }
+      if (!enemy) enemy = fallbackEnemy(th);
+      if (!enemy.th) enemy.th = th;
+      S.enemy = enemy;
+
+      // В бою разрешаем отдаляться до полного вида базы (кнопка/пинч), в деревне — как было.
+      if (S._savedMinZoom == null) S._savedMinZoom = C.MIN_ZOOM;
+      if (C.MIN_ZOOM > 0.1) C.MIN_ZOOM = 0.1;
+
+      resetCombat(enemy);
+      buildDeployGrid();
+      const fx = fxModule();
+      if (fx && typeof fx.clear === 'function') {
+        try { fx.clear(); } catch (e) { /* ignore */ }
+      }
+      try {
+        fitCamera();
+        // main.js на scene:changed может выставить свою камеру — возвращаем fit после него.
+        later(() => {
+          if (!S.active) return;
+          fitCamera();
+          if (typeof requestAnimationFrame === 'function') {
+            requestAnimationFrame(() => { if (S.active) fitCamera(); });
+          }
+        }, 60);
+        if (S._onResize) window.removeEventListener('resize', S._onResize);
+        S._onResize = () => { if (S.active) fitCamera(); };
+        window.addEventListener('resize', S._onResize);
+      } catch (e) { /* ignore */ }
+
+      // спрятать HUD и док деревни
+      S.hud = document.getElementById('hud');
+      if (S.hud) {
+        S.hudPrev = S.hud.style.display;
+        S.hud.style.display = 'none';
+      }
+      try {
+        if (Sky.UI && Sky.UI.closeModal) Sky.UI.closeModal();
+      } catch (e) { /* ignore */ }
+      hideDock();
+      if (Sky.Bus && Sky.Bus.on) {
+        if (S._offDock) S._offDock();
+        S._offDock = Sky.Bus.on('game:changed', hideDock);
+      }
+
+      computeScoreNow();
+      buildUI();
+      showPanHint();
+
+      Sky.Battle.state = S;
+      Sky.Battle.enemy = enemy;
+    },
+
+    exit() {
+      S.active = false;
+      clearTimers();
+      if (S._offDock) { try { S._offDock(); } catch (e) { /* ignore */ } S._offDock = null; }
+      if (S._trayCleanup) { try { S._trayCleanup(); } catch (e) { /* ignore */ } S._trayCleanup = null; }
+      if (S._onResize) { window.removeEventListener('resize', S._onResize); S._onResize = null; }
+      if (S._savedMinZoom != null) { C.MIN_ZOOM = S._savedMinZoom; S._savedMinZoom = null; }
+      if (S._hintT) { clearTimeout(S._hintT); S._hintT = null; }
+      if (S._panHintT) { clearTimeout(S._panHintT); S._panHintT = null; }
+      if (S._panHintEl && S._panHintEl.parentNode) S._panHintEl.parentNode.removeChild(S._panHintEl);
+      S._panHintEl = null;
+      if (S.hud) {
+        S.hud.style.display = S.hudPrev || '';
+        S.hud = null;
+      }
+      try {
+        if (Sky.UI && Sky.UI.setDockVisible) Sky.UI.setDockVisible(true);
+        if (Sky.UI && Sky.UI.closeModal) Sky.UI.closeModal();
+      } catch (e) { /* ignore */ }
+      S.units.length = 0;
+      S.projectiles.length = 0;
+      S.effects.length = 0;
+      const fx = fxModule();
+      if (fx && typeof fx.clear === 'function') {
+        try { fx.clear(); } catch (e) { /* ignore */ }
+      }
+      S.root = null;
+      S.ui = null;
+      S.enemy = null;
+      S.pve = null;
+      S.pveResult = null;
+    },
+
+    update(dt) { update(dt || 0.016); },
+    draw(ctx, now) { draw(ctx, now); },
+    onPointer(ev) { onPointer(ev); }
+  };
+
+  /* ================= запасная база ================= */
+  function fallbackEnemy(th) {
+    const buildings = [];
+    const def = (Sky.Data && Sky.Data.buildings && Sky.Data.buildings.townhall) || null;
+    const w = def && def.size ? def.size[0] : 4;
+    const h = def && def.size ? def.size[1] : 4;
+    buildings.push({
+      type: 'townhall', level: th, x: Math.floor((N - w) / 2), y: Math.floor((N - h) / 2),
+      w, h, hp: 1000, maxHp: 1000, def: def || { id: 'townhall', category: 'other', size: [4, 4], color: '#e8c06a' },
+      ld: {}
+    });
+    return {
+      th, seed: 0, size: N, buildings, walls: [],
+      loot: { gold: 500, elixir: 500, dark: 0 }, trophyOffer: 20
+    };
+  }
+
+  /* ================= экспорт ================= */
+  function register() {
+    if (!Sky.Scenes) return false;
+    try { Sky.Scenes.register('battle', scene); return true; } catch (e) { return false; }
+  }
+
+  Sky.Battle = Sky.Battle || {};
+  Sky.Battle.state = S;
+  Sky.Battle.scene = scene;
+  Sky.Battle.fitCamera = fitCamera;
+  Sky.Battle.start = function (params) {
+    register();
+    if (Sky.Scenes) Sky.Scenes.go('battle', params || {});
+  };
+
+  if (!register()) {
+    let tries = 0;
+    const t = setInterval(() => {
+      tries++;
+      if (register() || tries > 200) clearInterval(t);
+    }, 10);
+  }
+})();

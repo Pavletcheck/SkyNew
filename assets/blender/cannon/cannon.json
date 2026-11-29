@@ -1,0 +1,33 @@
+{
+ "cell": 512,
+ "sheet": "sheet.png",
+ "sheet_cells": 8,
+ "angles": [
+  0,
+  45,
+  90,
+  135,
+  180,
+  225,
+  270,
+  315
+ ],
+ "anchor": {
+  "x": 273.23,
+  "y": 325.12
+ },
+ "tile": {
+  "w": 64,
+  "h": 40
+ },
+ "footprint": [
+  3,
+  3
+ ],
+ "camera": {
+  "ortho": true,
+  "azimuth_deg": 45,
+  "elevation_deg": 38.659
+ },
+ "source": "assets/blender/cannon/build_cannon.py"
+}

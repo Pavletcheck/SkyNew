@@ -1,0 +1,1744 @@
+/* Сцена деревни: база, строительство, сбор ресурсов */
+(function () {
+  window.Sky = window.Sky || {};
+  const S = Sky.State;
+  const Iso = Sky.Iso;
+  const C = Sky.Config;
+
+  // Здания с полностью статичным артом (без b.t, без ранговых вымпелов)
+  // и только на 1 уровне: с 2 уровня арт рисует анимированный флаг ранга.
+  const STATIC_BUILDING_MAX_LV = { cannon: 1, mortar: 1, builder_hut: 1 };
+
+  // Мировой bbox спрайта стены относительно центра основания (1×1).
+  // Арт рисуется от центра и уходит вверх; запас покрывает тень, зубцы и флажок.
+  const WALL_SPRITE = { x: -48, y: -96, w: 96, h: 120 };
+
+  // Камера деревни: фитим базу, а не остров с конусом.
+  const MIN_VILLAGE_ZOOM = 0.45;   // ручной зум не мельче
+  const FIT_MAX_ZOOM = 0.8;        // «Вся база» не крупнее
+  const FIT_MIN_ZOOM = 0.18;       // для огромной базы на узком экране
+  const DESKTOP_SCENE_MAX = 960;   // макс. ширина базы на десктопе
+
+  const V = {
+    selected: null,
+    placing: null,        // {type, x, y, valid}
+    moving: null,         // {uid, x, y, valid}
+    pointerTile: { x: 22, y: 22 },
+    blockPan: false,
+    ground: null,
+    groundScale: 0.62,
+    decor: null,
+    bob: 0,
+    hint: null,
+    _t: 0,
+    _spriteKey: '',
+    _sprites: null,
+    minZoom: MIN_VILLAGE_ZOOM,
+    _fitZoom: FIT_MAX_ZOOM,
+    _obstacleWatch: null,
+
+    /* ================= вход ================= */
+    enter() {
+      this.selected = null;
+      this.placing = null;
+      this.moving = null;
+      this.buildDock();
+      this.ensureGround();
+      this.fitIsland();
+      this.ensureCollectButton();
+      const vb = document.getElementById('view-buttons');
+      if (vb) vb.classList.remove('hidden');
+      if (!this._subscribed) {
+        this._subscribed = true;
+        Sky.Bus.on('game:changed', () => this.buildDock());
+        Sky.Bus.on('game:reset', () => { this.closeAll(); this.buildDock(); this.fitIsland(); });
+      }
+      if (!this._obstacleSub) {
+        this._obstacleSub = true;
+        Sky.Bus.on('obstacle:done', (e) => this.onObstacleDone(e));
+      }
+      if (!S.game.tutorial || S.game.tutorial < 1) {
+        S.game.tutorial = 1;
+        S.changed();
+        setTimeout(() => toast('Нажми на шахту — собери золото!', 'gold', 'i-gold'), 700);
+      }
+      if ((S.game.tutorial || 0) >= 3 && S.armyUsed() > 0) {
+        this.advanceTutorial(4, 'Теперь можно в бой!', 'i-swords');
+      }
+    },
+
+    exit() {
+      this.closeAll();
+    },
+
+    closeAll() {
+      this.placing = null;
+      this.moving = null;
+      this.selected = null;
+      this.blockPan = false;
+      if (Sky.UI && Sky.UI.closeSheet) Sky.UI.closeSheet();
+      const bar = document.getElementById('place-bar');
+      if (bar) bar.remove();
+    },
+
+    /* ================= док ================= */
+    buildDock() {
+      if (Sky.Scenes && Sky.Scenes.currentName && Sky.Scenes.currentName !== 'village') return;
+      const items = [
+        { id: 'shop', label: 'Строить', icon: 'i-hammer', onClick: () => this.openShop() },
+        { id: 'army', label: 'Армия', icon: 'i-shield', badge: this.armyBadge(), onClick: () => this.openArmy() },
+        { id: 'attack', label: 'В бой', icon: 'i-swords', big: true, onClick: () => this.attack() },
+        { id: 'settings', label: 'Ещё', icon: 'i-gear', onClick: () => this.openSettings() }
+      ];
+      if (Sky.UI && Sky.UI.setDock) {
+        Sky.UI.setDock(items);
+        Sky.UI.setDockVisible(true);
+        if (Sky.UI.refresh) Sky.UI.refresh();
+      } else {
+        this.fallbackDock(items);
+        this.fallbackHud();
+      }
+    },
+
+    armyBadge() {
+      const n = S.armyUsed();
+      return n > 0 ? String(n) : '';
+    },
+
+    advanceTutorial(step, text, icon, kind) {
+      if ((S.game.tutorial || 0) >= step) return;
+      S.game.tutorial = step;
+      S.scheduleSave();
+      if (text) setTimeout(() => toast(text, kind || 'good', icon), 350);
+    },
+
+    openShop() {
+      if (this.placing) return;
+      this.selected = null;
+      if (Sky.UI && Sky.UI.closeSheet) Sky.UI.closeSheet();
+      Sky.Audio.play('open');
+      if (Sky.UI && Sky.UI.openShop) {
+        Sky.UI.openShop({
+          onPick: (type) => this.startPlacement(type),
+          onClose: () => {}
+        });
+      } else {
+        toast('Магазин загружается…', 'bad');
+      }
+    },
+
+    openArmy() {
+      this.selected = null;
+      if (Sky.UI && Sky.UI.closeSheet) Sky.UI.closeSheet();
+      Sky.Audio.play('open');
+      if (Sky.UI && Sky.UI.openArmy) Sky.UI.openArmy();
+      else toast('Армия загружается…', 'bad');
+    },
+
+    openSettings() {
+      this.selected = null;
+      if (Sky.UI && Sky.UI.closeSheet) Sky.UI.closeSheet();
+      Sky.Audio.play('open');
+      if (Sky.UI && Sky.UI.openSettings) Sky.UI.openSettings();
+      else toast('Настройки загружаются…', 'bad');
+    },
+
+    attack() {
+      if (S.armyUsed() <= 0) {
+        Sky.Audio.play('error');
+        if (Sky.UI && Sky.UI.confirm) {
+          Sky.UI.confirm({
+            title: 'Нет войск',
+            icon: 'i-shield',
+            text: 'Сначала обучи войска в казарме.',
+            yesLabel: 'В армию',
+            noLabel: 'Позже',
+            onYes: () => this.openArmy()
+          });
+        } else toast('Сначала обучи войска', 'bad');
+        return;
+      }
+      Sky.Audio.play('click');
+      // Выбор режима: ПвП (случайная база) или ПвЕ (карта кампании)
+      if (Sky.AttackUI && Sky.AttackUI.open) {
+        Sky.AttackUI.open();
+      } else {
+        Sky.Scenes.go('battle', { th: S.thLevel() });
+      }
+    },
+
+    /* ================= база-остров ================= */
+    ensureGround() {
+      if (this.ground) return;
+      const m = 3;                       // запас травы вокруг игрового поля
+      const size = C.GRID + m * 2;       // 50
+      const s = this.groundScale;
+      const W = size * Iso.TW;
+      const H = size * Iso.TH;
+      const top = -m * Iso.TH;
+      const coneH = 420;                 // «нос» острова
+      const cacheH = (H - top) + coneH;
+
+      const cv = document.createElement('canvas');
+      cv.width = Math.ceil(W * s);
+      cv.height = Math.ceil(cacheH * s);
+      const c = cv.getContext('2d');
+      c.scale(s, s);
+      c.translate(W / 2, -top);
+
+      const L = Iso.project(-m, C.GRID + m);
+      const B = Iso.project(C.GRID + m, C.GRID + m);
+      const R = Iso.project(C.GRID + m, -m);
+      const T = Iso.project(-m, -m);
+      const tipY = B.y + coneH;
+
+      /* ---- конус острова ---- */
+      c.beginPath();
+      c.moveTo(L.x, L.y);
+      c.lineTo(B.x, B.y);
+      c.lineTo(R.x, R.y);
+      c.quadraticCurveTo(R.x * 0.55, R.y + coneH * 0.62, 0, tipY);
+      c.quadraticCurveTo(L.x * 0.55, L.y + coneH * 0.62, L.x, L.y);
+      c.closePath();
+
+      const rock = c.createLinearGradient(0, B.y - 40, 0, tipY);
+      rock.addColorStop(0, '#8a6547');
+      rock.addColorStop(0.35, '#6d4c35');
+      rock.addColorStop(0.75, '#4b3223');
+      rock.addColorStop(1, '#2f1f14');
+      c.fillStyle = rock;
+      c.fill();
+
+      c.save();
+      c.clip();
+      let seed = 31;
+      const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+      for (let i = 0; i < 10; i++) {
+        const y = B.y + 6 + i * 26;
+        c.beginPath();
+        c.moveTo(L.x, y - 40);
+        c.quadraticCurveTo(0, y + 40, R.x, y - 40);
+        c.strokeStyle = i % 2 ? 'rgba(40,24,14,.32)' : 'rgba(255,226,180,.10)';
+        c.lineWidth = 7 + (i % 3) * 3;
+        c.stroke();
+      }
+      for (let i = 0; i < 12; i++) {
+        const x = (rnd() - 0.5) * 2400;
+        const y = B.y + 30 + rnd() * coneH * 0.8;
+        const r = 9 + rnd() * 22;
+        c.beginPath();
+        c.ellipse(x, y, r, r * 0.6, rnd() * 0.7, 0, Math.PI * 2);
+        c.fillStyle = rnd() < 0.5 ? 'rgba(35,20,12,.25)' : 'rgba(210,180,140,.12)';
+        c.fill();
+      }
+      c.restore();
+
+      /* ---- земляная кромка ---- */
+      c.beginPath();
+      c.moveTo(T.x, T.y + 16);
+      c.lineTo(R.x, R.y + 16);
+      c.lineTo(B.x, B.y + 16);
+      c.lineTo(L.x, L.y + 16);
+      c.closePath();
+      c.fillStyle = '#6b4a2e';
+      c.fill();
+
+      /* ---- трава ---- */
+      c.beginPath();
+      c.moveTo(T.x, T.y);
+      c.lineTo(R.x, R.y);
+      c.lineTo(B.x, B.y);
+      c.lineTo(L.x, L.y);
+      c.closePath();
+      c.fillStyle = '#5e9c43';
+      c.fill();
+
+      for (let y = -m; y < C.GRID + m; y++) {
+        for (let x = -m; x < C.GRID + m; x++) {
+          const even = (x + y) % 2 === 0;
+          c.fillStyle = even ? '#79b957' : '#72b050';
+          const p = [
+            Iso.project(x, y), Iso.project(x + 1, y),
+            Iso.project(x + 1, y + 1), Iso.project(x, y + 1)
+          ];
+          c.beginPath();
+          c.moveTo(p[0].x, p[0].y);
+          for (let i = 1; i < 4; i++) c.lineTo(p[i].x, p[i].y);
+          c.closePath();
+          c.fill();
+        }
+      }
+
+      // пятна травы
+      seed = 7;
+      for (let i = 0; i < 320; i++) {
+        const x = rnd() * size - m, y = rnd() * size - m;
+        const p = Iso.project(x, y);
+        c.fillStyle = i % 3 === 0 ? 'rgba(96,160,72,.5)' : 'rgba(56,116,44,.22)';
+        c.beginPath();
+        c.ellipse(p.x, p.y, 5 + rnd() * 9, 2 + rnd() * 4, 0, 0, Math.PI * 2);
+        c.fill();
+      }
+
+      // сетка
+      c.strokeStyle = 'rgba(28,66,24,0.13)';
+      c.lineWidth = 1.2;
+      for (let i = 0; i <= C.GRID; i += 2) {
+        const a = Iso.project(i, 0), b = Iso.project(i, C.GRID);
+        c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke();
+        const a2 = Iso.project(0, i), b2 = Iso.project(C.GRID, i);
+        c.beginPath(); c.moveTo(a2.x, a2.y); c.lineTo(b2.x, b2.y); c.stroke();
+      }
+
+      // граница игрового поля
+      c.beginPath();
+      c.moveTo(Iso.project(0, 0).x, Iso.project(0, 0).y);
+      c.lineTo(Iso.project(C.GRID, 0).x, Iso.project(C.GRID, 0).y);
+      c.lineTo(Iso.project(C.GRID, C.GRID).x, Iso.project(C.GRID, C.GRID).y);
+      c.lineTo(Iso.project(0, C.GRID).x, Iso.project(0, C.GRID).y);
+      c.closePath();
+      c.strokeStyle = 'rgba(30,70,25,0.26)';
+      c.lineWidth = 6;
+      c.stroke();
+
+      // свисающие лианы
+      for (let i = 0; i < 6; i++) {
+        const t = (i + 0.5) / 6;
+        let x, y;
+        if (t < 0.5) {
+          const k = t / 0.5;
+          x = R.x + (B.x - R.x) * k; y = R.y + (B.y - R.y) * k;
+        } else {
+          const k = (t - 0.5) / 0.5;
+          x = B.x + (L.x - B.x) * k; y = B.y + (L.y - B.y) * k;
+        }
+        const len = 22 + ((i * 31) % 30);
+        c.beginPath();
+        c.moveTo(x, y + 6);
+        c.quadraticCurveTo(x + 6, y + len * 0.6, x - 2, y + len);
+        c.strokeStyle = '#4f8f3c';
+        c.lineWidth = 4;
+        c.stroke();
+      }
+
+      this.groundRect = { x: -W / 2, y: top, w: W, h: cacheH };
+      this.ground = cv;
+      this.isleSize = size;
+      this.cliffDepth = coneH;
+      this.makeDecor();
+      this.cloudSprite = this.makeCloudSprite();
+      this.clouds = this.makeClouds();
+      this.islets = [];
+    },
+
+    fitIsland() {
+      const avail = this.viewInsets();
+      const sceneW = Iso.W >= 1000 ? Math.min(avail.w, DESKTOP_SCENE_MAX) : avail.w;
+      let b = this.screenBounds();
+      let z = this.zoomForBounds(b, avail, sceneW);
+
+      // Для маленькой базы не приближаемся сильнее, чем область 24×24
+      // вокруг Цитадели — но только если это не мешает комфортному зуму.
+      const c24 = this.citadelScreenBounds();
+      if (c24) {
+        const z24 = this.zoomForBounds(c24, avail, sceneW);
+        const span = (b.x1 - b.x0) + (b.y1 - b.y0);
+        const span24 = (c24.x1 - c24.x0) + (c24.y1 - c24.y0);
+        if (span < span24 && z24 >= 0.6) { b = c24; z = z24; }
+      }
+
+      z = Math.max(FIT_MIN_ZOOM, Math.min(FIT_MAX_ZOOM, z));
+      Iso.cam.zoom = z;
+      const px = (b.x0 + b.x1) / 2;
+      const py = ((b.cy0 != null ? b.cy0 : b.y0) + (b.cy1 != null ? b.cy1 : b.y1)) / 2;
+      // центр базы ставим в центр доступной области (между HUD, доком и кнопками)
+      const tx = avail.left + avail.w / 2;
+      const ty = avail.top + avail.h / 2;
+      const ox = px - (tx - Iso.W / 2) / z;
+      const oy = py - (ty - Iso.H / 2) / z;
+      Iso.cam.x = ox / Iso.TW + oy / Iso.TH;
+      Iso.cam.y = -ox / Iso.TW + oy / Iso.TH;
+      Iso.clamp();
+      this._fitZoom = z;
+      // ручной зум не мельче 0.45, но и не мельче уже показанной базы
+      this.minZoom = Math.min(MIN_VILLAGE_ZOOM, z);
+    },
+
+    // Сколько места реально доступно между HUD и доком.
+    viewInsets() {
+      const W = Iso.W, H = Iso.H;
+      let top = 96, bottom = 112;
+      const hud = document.getElementById('hud');
+      if (hud) {
+        const r = hud.getBoundingClientRect();
+        if (r.height > 20) top = Math.min(180, Math.max(64, r.bottom + 10));
+      }
+      const dock = document.getElementById('dock');
+      if (dock) {
+        const r = dock.getBoundingClientRect();
+        if (r.height > 20) bottom = Math.min(200, Math.max(88, H - r.top + 10));
+      }
+      const right = W >= 900 ? 28 : 76;
+      return {
+        left: 14, right, top, bottom,
+        w: Math.max(160, W - 14 - right),
+        h: Math.max(220, H - top - bottom)
+      };
+    },
+
+    // bbox построек в экранных (проекционных) координатах, без пустого ромба.
+    screenBounds() {
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (const b of (S.game && S.game.buildings) || []) {
+        const def = S.def(b.type);
+        if (!def || !def.size) continue;
+        const [w, h] = def.size;
+        const pts = [
+          Iso.project(b.x, b.y),
+          Iso.project(b.x + w, b.y),
+          Iso.project(b.x + w, b.y + h),
+          Iso.project(b.x, b.y + h)
+        ];
+        for (const p of pts) {
+          if (p.x < minX) minX = p.x;
+          if (p.x > maxX) maxX = p.x;
+          if (p.y < minY) minY = p.y;
+          if (p.y > maxY) maxY = p.y;
+        }
+      }
+      if (!isFinite(minX)) {
+        const th = S.th();
+        const td = S.def('townhall');
+        const cx = th ? th.x + (td ? td.size[0] / 2 : 2) : C.GRID / 2;
+        const cy = th ? th.y + (td ? td.size[1] / 2 : 2) : C.GRID / 2;
+        return this.boundsFromTiles(cx - 4, cy - 4, cx + 4, cy + 4);
+      }
+      // запас по бокам на флаги/выступы и сверху на высоту арта
+      return { x0: minX - 16, y0: minY - 220, x1: maxX + 16, y1: maxY + 16, cy0: minY, cy1: maxY };
+    },
+
+    citadelScreenBounds() {
+      const th = S.th();
+      const td = S.def('townhall');
+      if (!th || !td) return null;
+      const cx = th.x + td.size[0] / 2;
+      const cy = th.y + td.size[1] / 2;
+      return this.boundsFromTiles(cx - 12, cy - 12, cx + 12, cy + 12);
+    },
+
+    boundsFromTiles(x0, y0, x1, y1) {
+      const pts = [
+        Iso.project(x0, y0), Iso.project(x1, y0),
+        Iso.project(x1, y1), Iso.project(x0, y1)
+      ];
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (const p of pts) {
+        if (p.x < minX) minX = p.x;
+        if (p.x > maxX) maxX = p.x;
+        if (p.y < minY) minY = p.y;
+        if (p.y > maxY) maxY = p.y;
+      }
+      return { x0: minX - 16, y0: minY - 220, x1: maxX + 16, y1: maxY + 16, cy0: minY, cy1: maxY };
+    },
+
+    zoomForBounds(b, avail, sceneW) {
+      const pw = Math.max(1, b.x1 - b.x0);
+      const ph = Math.max(1, b.y1 - b.y0);
+      return Math.min(sceneW / pw, avail.h / ph);
+    },
+
+    /* ================= кэш спрайтов ================= */
+    spriteCacheKey() {
+      return (Iso.dpr || 1) + '|' + Iso.W + 'x' + Iso.H;
+    },
+
+    ensureSpriteCache() {
+      const key = this.spriteCacheKey();
+      if (this._sprites && this._spriteKey === key) return;
+      this._spriteKey = key;
+      this._sprites = { wall: Object.create(null), building: Object.create(null) };
+    },
+
+    // Разрешение спрайта под текущий зум: без даунскейла в 8 раз,
+    // из-за которого арт на общем плане превращался в «шум».
+    spriteScale() {
+      const need = Math.max(0.125, (Iso.cam.zoom || 1) * (Iso.dpr || 1));
+      const mips = [0.125, 0.25, 0.5, 1, 2, 4];
+      let best = mips[0], bestDist = Infinity;
+      for (let i = 0; i < mips.length; i++) {
+        const d = Math.abs(Math.log(mips[i] / need));
+        if (d < bestDist) { bestDist = d; best = mips[i]; }
+      }
+      return best;
+    },
+
+    // Спрайт стены по уровню: стена статична, арт рисуется один раз.
+    wallSprite(level) {
+      const lv = Math.max(1, Math.min(12, level || 1));
+      const ss = this.spriteScale();
+      const key = lv + '|' + ss;
+      const cache = this._sprites.wall;
+      if (cache[key]) return cache[key];
+      const spr = this.makeSprite(WALL_SPRITE, ss, (ctx) => {
+        if (Sky.Art && Sky.Art.drawBuilding) {
+          Sky.Art.drawBuilding(ctx, { type: 'wall', level: lv, w: 1, h: 1, time: 1200 });
+        }
+      });
+      cache[key] = spr;
+      return spr;
+    },
+
+    // Спрайт только для зданий, у которых нет анимации (см. STATIC_BUILDING_MAX_LV).
+    buildingSprite(type, level, def) {
+      const max = STATIC_BUILDING_MAX_LV[type];
+      const lv = Math.max(1, level || 1);
+      if (!max || lv > max || !def) return null;
+      const ss = this.spriteScale();
+      const key = type + '|' + lv + '|' + ss;
+      const cache = this._sprites.building;
+      if (cache[key]) return cache[key];
+      const [w, h] = def.size;
+      const bx = Math.ceil((w + h) * Iso.TW / 4) + 28;
+      const box = { x: -bx, y: -150, w: bx * 2, h: 150 + Math.ceil((w + h) * Iso.TH / 4) + 24 };
+      const spr = this.makeSprite(box, ss, (ctx) => {
+        if (Sky.Art && Sky.Art.drawBuilding) {
+          Sky.Art.drawBuilding(ctx, { type, level: lv, w, h, time: 1200 });
+        }
+      });
+      cache[key] = spr;
+      return spr;
+    },
+
+    makeSprite(box, ss, paint) {
+      ss = Math.min(4, Math.max(0.125, ss || 1));
+      const cv = document.createElement('canvas');
+      cv.width = Math.max(1, Math.round(box.w * ss));
+      cv.height = Math.max(1, Math.round(box.h * ss));
+      const c = cv.getContext('2d');
+      c.setTransform(ss, 0, 0, ss, 0, 0);
+      c.translate(-box.x, -box.y);
+      try { paint(c); } catch (e) { console.error('[sprite]', e); }
+      return { canvas: cv, x: box.x, y: box.y, w: box.w, h: box.h };
+    },
+
+    // Отсечение по экрану: арт уходит вверх, поэтому запас сверху больше.
+    onScreen(b, def) {
+      const [w, h] = def.size;
+      const a = Iso.worldToScreen(b.x, b.y);
+      const c = Iso.worldToScreen(b.x + w, b.y + h);
+      const d = Iso.worldToScreen(b.x + w, b.y);
+      const e = Iso.worldToScreen(b.x, b.y + h);
+      const minX = Math.min(a.x, c.x, d.x, e.x);
+      const maxX = Math.max(a.x, c.x, d.x, e.x);
+      const minY = Math.min(a.y, c.y, d.y, e.y);
+      const maxY = Math.max(a.y, c.y, d.y, e.y);
+      const z = Iso.cam.zoom;
+      const padX = 100 + 80 * z;
+      const padTop = 100 + 240 * z;
+      return !(maxX < -padX || minX > Iso.W + padX || maxY < -padTop || minY > Iso.H + 100);
+    },
+
+    makeCloudSprite() {
+      const cv = document.createElement('canvas');
+      cv.width = 256; cv.height = 140;
+      const c = cv.getContext('2d');
+      const puffs = [[70, 92, 44], [122, 74, 54], [178, 86, 40], [208, 100, 26], [46, 106, 26], [150, 112, 34]];
+      c.fillStyle = '#ffffff';
+      for (const [x, y, r] of puffs) {
+        c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
+      }
+      c.globalCompositeOperation = 'source-atop';
+      const g = c.createLinearGradient(0, 60, 0, 140);
+      g.addColorStop(0, 'rgba(255,255,255,0)');
+      g.addColorStop(1, 'rgba(176,214,244,0.6)');
+      c.fillStyle = g;
+      c.fillRect(0, 0, 256, 140);
+      return cv;
+    },
+
+    makeClouds() {
+      let seed = 99;
+      const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+      const list = [];
+      for (let i = 0; i < 8; i++) {
+        list.push({
+          x: rnd(),
+          y: 0.02 + rnd() * 0.85,
+          s: 0.5 + rnd() * 0.9,
+          a: 0.4 + rnd() * 0.4,
+          sp: 0.4 + rnd() * 1.2,
+          p: 0.35 + rnd() * 0.9
+        });
+      }
+      return list;
+    },
+
+    makeDecor() {
+      let seed = 1337;
+      const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+      const items = [];
+      const m = 3;
+      const put = (x, y) => items.push({
+        x: +x.toFixed(2), y: +y.toFixed(2),
+        kind: rnd() < 0.78 ? 'tree' : 'rock',
+        s: 0.66 + rnd() * 0.45
+      });
+      for (let i = 0; i < 8; i++) put(0 + rnd() * C.GRID, -m + 0.4 + rnd() * 1.4);
+      for (let i = 0; i < 8; i++) put(0 + rnd() * C.GRID, C.GRID + 1.2 + rnd() * 1.4);
+      for (let i = 0; i < 7; i++) put(-m + 0.4 + rnd() * 1.4, 0 + rnd() * C.GRID);
+      for (let i = 0; i < 7; i++) put(C.GRID + 1.2 + rnd() * 1.4, 0 + rnd() * C.GRID);
+      this.decor = items;
+    },
+
+    /* ================= цикл ================= */
+    update(dt, now) {
+      this._t += dt;
+      this.bob = Math.sin(this._t * 2.2);
+      if (Sky.Art && Sky.Art.FX) Sky.Art.FX.update(dt);
+      if (this.placing || this.moving) this.blockPan = true;
+      else this.blockPan = false;
+    },
+
+    drawClouds(ctx, now) {
+      if (!this.cloudSprite) return;
+      const t = now * 0.000009;
+      const span = Iso.W + 520;
+      const camDX = (Iso.cam.x - 22) * 12;
+      const camDY = (Iso.cam.y - 22) * 7;
+      for (const cl of this.clouds) {
+        let f = (cl.x + t * cl.sp) % 1;
+        if (f < 0) f += 1;
+        const x = f * span - 260 - camDX * cl.p;
+        const y = cl.y * Iso.H - camDY * cl.p;
+        const w = 256 * cl.s;
+        const h = 140 * cl.s;
+        ctx.globalAlpha = cl.a;
+        ctx.drawImage(this.cloudSprite, x, y, w, h);
+      }
+      ctx.globalAlpha = 1;
+    },
+
+    draw(ctx, now) {
+      // небо
+      const g = ctx.createLinearGradient(0, 0, 0, Iso.H);
+      g.addColorStop(0, '#3d86cd');
+      g.addColorStop(0.45, '#79bceb');
+      g.addColorStop(1, '#cfeaff');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, Iso.W, Iso.H);
+
+      // солнце
+      const sunX = Iso.W * 0.82, sunY = Iso.H * 0.12;
+      const sun = ctx.createRadialGradient(sunX, sunY, 10, sunX, sunY, 190);
+      sun.addColorStop(0, 'rgba(255,248,198,.95)');
+      sun.addColorStop(0.25, 'rgba(255,240,170,.55)');
+      sun.addColorStop(1, 'rgba(255,240,170,0)');
+      ctx.fillStyle = sun;
+      ctx.beginPath();
+      ctx.arc(sunX, sunY, 190, 0, Math.PI * 2);
+      ctx.fill();
+
+      this.drawClouds(ctx, now);
+
+      Iso.begin(ctx);
+
+      if (!this.ground) { Iso.end(ctx); return; }
+      const gr = this.groundRect;
+      ctx.drawImage(this.ground, gr.x, gr.y, gr.w, gr.h);
+
+      // декор
+      for (const d of this.decor || []) {
+        const p = Iso.project(d.x, d.y);
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        if (d.kind === 'tree') drawTree(ctx, d.s);
+        else drawRock(ctx, d.s);
+        ctx.restore();
+      }
+
+      // подсветка клеток при размещении
+      // (рисуется поверх зданий, чтобы её было видно)
+
+      // здания + препятствия + призрак, сортировка по глубине
+      this.ensureSpriteCache();
+      this._fillCache = null;
+      const list = [];
+      for (const b of S.game.buildings) {
+        const def = S.def(b.type);
+        if (!def) continue;
+        if (!this.onScreen(b, def)) continue;
+        list.push({ b, def, depth: b.x + def.size[0] / 2 + b.y + def.size[1] / 2 });
+      }
+      for (const o of S.game.obstacles || []) {
+        if (!this.obstacleOnScreen(o)) continue;
+        list.push({ o, depth: o.x + 0.5 + o.y + 0.5 });
+      }
+      let ghostItem = null;
+      if (this.placing) {
+        const def = S.def(this.placing.type);
+        ghostItem = { type: this.placing.type, level: 1, def, x: this.placing.x, y: this.placing.y };
+      }
+      if (this.moving) {
+        const b = S.byUid(this.moving.uid);
+        if (b) {
+          const def = S.def(b.type);
+          ghostItem = { type: b.type, level: b.level, def, x: this.moving.x, y: this.moving.y };
+        }
+      }
+      list.sort((a, z) => a.depth - z.depth);
+
+      for (const it of list) {
+        if (it.o) this.drawObstacle(ctx, it.o, now);
+        else this.drawBuilding(ctx, it.b, it.def);
+      }
+
+      if (ghostItem) {
+        if (this.placing || this.moving) this.drawPlacementOverlay(ctx);
+        const p = Iso.project(ghostItem.x + ghostItem.def.size[0] / 2, ghostItem.y + ghostItem.def.size[1] / 2);
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.globalAlpha = 0.75;
+        this.drawBuildingArt(ctx, ghostItem.type, ghostItem.level || 1, ghostItem.def);
+        ctx.restore();
+      }
+
+      if (Sky.Art && Sky.Art.FX) Sky.Art.FX.draw(ctx);
+
+      Iso.end(ctx);
+
+      // экранные бейджи и шкалы ресурсов
+      this.drawResourceBars(ctx);
+      this.drawBadges(ctx, now);
+      this.drawLevels(ctx);
+      this.drawObstacleTimers(ctx);
+      this.drawCollectAll(ctx);
+    },
+
+    drawBuildingArt(ctx, type, level, def, fill) {
+      if (Sky.Art && Sky.Art.drawBuilding) {
+        const o = {
+          type, level, w: def.size[0], h: def.size[1],
+          time: performance.now()
+        };
+        if (fill != null) o.fill = fill;
+        Sky.Art.drawBuilding(ctx, o);
+      } else {
+        // запасная отрисовка
+        const [w, h] = def.size;
+        Iso.groundShadow(ctx, w, h, 0.22);
+        const pal = {
+          top: def.color || '#c9a06a',
+          left: shade(def.color || '#c9a06a', -0.25),
+          right: shade(def.color || '#c9a06a', -0.45),
+          stroke: 'rgba(0,0,0,.35)'
+        };
+        Iso.box(ctx, w * 0.86, h * 0.86, 22 + Math.min(w, h) * 12, pal);
+      }
+    },
+
+    drawBuilding(ctx, b, def) {
+      const [w, h] = def.size;
+      const p = Iso.project(b.x + w / 2, b.y + h / 2);
+      ctx.save();
+      ctx.translate(p.x, p.y);
+
+      if (this.selected === b.uid) {
+        const pulse = 0.5 + 0.5 * Math.sin(this._t * 4);
+        ctx.save();
+        ctx.globalAlpha = 0.45 + 0.25 * pulse;
+        ctx.fillStyle = '#ffe28a';
+        Iso.diamond(ctx, w + 0.15, h + 0.15);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      const building = S.isUnderConstruction(b);
+      if (building) ctx.globalAlpha = 0.6;
+      const finfo = this.resourceFill(b);
+      const sprite = b.type === 'wall'
+        ? this.wallSprite(b.level || 1)
+        : this.buildingSprite(b.type, b.level || 1, def);
+      if (sprite) {
+        ctx.drawImage(sprite.canvas, sprite.x, sprite.y, sprite.w, sprite.h);
+      } else {
+        this.drawBuildingArt(ctx, b.type, b.level || 1, def, finfo ? finfo.fill : null);
+      }
+      ctx.globalAlpha = 1;
+
+      if (building || S.isUpgrading(b)) {
+        this.drawScaffold(ctx, b, def);
+      }
+
+      ctx.restore();
+    },
+
+    drawScaffold(ctx, b, def) {
+      if (!Sky.Art || typeof Sky.Art.drawScaffold !== 'function') return;
+      const progress = (b.upEnd && b.upTime) ? S.progress(b) : 0.5;
+      Sky.Art.drawScaffold(ctx, {
+        w: def.size[0],
+        h: def.size[1],
+        progress: progress,
+        time: performance.now()
+      });
+    },
+
+    obstacleOnScreen(o) {
+      const scr = Iso.worldToScreen(o.x + 0.5, o.y + 0.5);
+      return scr.x >= -80 && scr.x <= Iso.W + 80 && scr.y >= -80 && scr.y <= Iso.H + 80;
+    },
+
+    drawObstacle(ctx, o, now) {
+      const removing = !!(o.end && o.end > S.now());
+      const p = Iso.project(o.x + 0.5, o.y + 0.5);
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      if (removing) {
+        ctx.globalAlpha = 0.75;
+        ctx.rotate(Math.sin((now || 0) * 0.009 + (o.uid || 0)) * 0.02);
+        if (!this._obstacleWatch) this._obstacleWatch = Object.create(null);
+        this._obstacleWatch[o.uid] = { uid: o.uid, kind: o.kind, x: o.x, y: o.y, end: o.end };
+      }
+      if (Sky.Art && typeof Sky.Art.drawObstacle === 'function') {
+        Sky.Art.drawObstacle(ctx, o.kind, now);
+      } else {
+        this.drawFallbackObstacle(ctx, o.kind);
+      }
+      ctx.restore();
+    },
+
+    drawFallbackObstacle(ctx, kind) {
+      ctx.lineJoin = 'round';
+      ctx.fillStyle = 'rgba(25,40,22,0.2)';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 17, 6.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      if (kind === 'rock') {
+        ctx.fillStyle = '#9aa0a8';
+        ctx.strokeStyle = '#2b2338';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(-16, 0); ctx.lineTo(-13, -16); ctx.lineTo(2, -21);
+        ctx.lineTo(15, -10); ctx.lineTo(14, 1); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+      } else {
+        ctx.fillStyle = '#5fae4a';
+        ctx.strokeStyle = '#2b2338';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.arc(-7, -12, 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#7cc45c';
+        ctx.beginPath(); ctx.arc(5, -14, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, -20, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+    },
+
+    onObstacleDone(e) {
+      const w = this._obstacleWatch;
+      if (!w || !e) return;
+      let pick = null;
+      for (const uid in w) {
+        const it = w[uid];
+        if (it.kind !== e.kind) continue;
+        if (!pick || (it.end || 0) < (pick.end || 0)) pick = it;
+      }
+      const now = S.now();
+      if (!pick) {
+        for (const uid in w) if ((w[uid].end || 0) < now) delete w[uid];
+        return;
+      }
+      delete w[pick.uid];
+      if (Sky.Art && Sky.Art.FX) {
+        const p = Iso.project(pick.x + 0.5, pick.y + 0.5);
+        Sky.Art.FX.explosion(p.x, p.y - 6, 22, '#8dff9e');
+        Sky.Art.FX.text(p.x, p.y - 22, '+' + ((e && e.gems) || 1), '#57d36b');
+      }
+    },
+
+    drawObstacleTimers(ctx) {
+      const now = S.now();
+      for (const o of S.game.obstacles || []) {
+        if (!o.end || o.end <= now) continue;
+        const scr = Iso.worldToScreen(o.x + 0.5, o.y + 0.5);
+        if (scr.x < -60 || scr.x > Iso.W + 60 || scr.y < -60 || scr.y > Iso.H + 60) continue;
+        const total = Math.max(1, (S.obstacleSeconds(o.kind) || 6) * 1000);
+        const progress = Math.max(0, Math.min(1, 1 - (o.end - now) / total));
+        const lift = 20 + 26 * (Iso.cam.zoom || 1);
+        drawObstacleTimer(ctx, scr.x, scr.y - lift, S.formatTime((o.end - now) / 1000), progress);
+      }
+    },
+
+    resourceFill(b) {
+      if (!b) return null;
+      const collectors = { gold_mine: 'gold', elixir_collector: 'elixir', dark_drill: 'dark' };
+      const stores = { gold_storage: 'gold', elixir_storage: 'elixir', dark_storage: 'dark' };
+      const colRes = collectors[b.type];
+      if (colRes) {
+        const info = S.collectorInfo(b);
+        if (!info) return null;
+        const cap = info.cap || 0;
+        const fill = cap > 0 ? Math.min(1, Math.max(0, info.amount / cap)) : 0;
+        return { fill, resource: colRes, kind: 'collector' };
+      }
+      const storeRes = stores[b.type];
+      if (storeRes) {
+        let cache = this._fillCache;
+        if (!cache) cache = this._fillCache = Object.create(null);
+        let fill = cache[storeRes];
+        if (fill == null) {
+          const cap = S.capacity(storeRes);
+          fill = cap > 0 ? Math.min(1, Math.max(0, S.amount(storeRes) / cap)) : 0;
+          cache[storeRes] = fill;
+        }
+        return { fill, resource: storeRes, kind: 'storage' };
+      }
+      return null;
+    },
+
+    drawResourceBars(ctx) {
+      const zoom = Iso.cam.zoom || 1;
+      for (const b of S.game.buildings) {
+        const finfo = this.resourceFill(b);
+        if (!finfo) continue;
+        const def = S.def(b.type);
+        if (!def) continue;
+        const [w, h] = def.size;
+        // нижняя (передняя) вершина основания
+        const bottom = Iso.worldToScreen(b.x + w, b.y + h);
+        if (bottom.x < -60 || bottom.x > Iso.W + 60 || bottom.y < -40 || bottom.y > Iso.H + 70) continue;
+        drawResourceBar(ctx, bottom.x, bottom.y + 3, finfo.fill, finfo.resource, zoom);
+      }
+    },
+
+    drawLevels(ctx) {
+      for (const b of S.game.buildings) {
+        if (!b.level || b.type === 'wall') continue;
+        // у строящегося/улучшаемого уже есть молоток и таймер — не дублируем кружок
+        if (S.isUnderConstruction(b) || S.isUpgrading(b)) continue;
+        const def = S.def(b.type);
+        if (!def) continue;
+        const [w, h] = def.size;
+        const scr = Iso.worldToScreen(b.x + w * 0.12, b.y + h * 0.96);
+        if (scr.x < -40 || scr.x > Iso.W + 40 || scr.y < -40 || scr.y > Iso.H + 40) continue;
+        drawLevelChip(ctx, scr.x, scr.y, b.level);
+      }
+    },
+
+    drawBadges(ctx, now) {
+      // на общем плане не рисуем сбор/стрелки, но таймеры стройки оставляем
+      const far = (Iso.cam.zoom || 1) < 0.5;
+      const list = [];
+      for (const b of S.game.buildings) {
+        if (b.type === 'wall') continue;
+        const def = S.def(b.type);
+        if (!def) continue;
+        const busy = S.isUpgrading(b) || S.isUnderConstruction(b);
+        if (far && !busy) continue;
+        const collector = this.isCollectorType(b.type);
+        // у здания не может быть ни таймера, ни сбора, ни апгрейда — бейдж не нужен
+        if (!busy && !collector && b.level >= this.maxLevel(b.type)) continue;
+        const [w, h] = def.size;
+        const scr = Iso.worldToScreen(b.x + w / 2, b.y + h / 2);
+        if (scr.x < -80 || scr.x > Iso.W + 80 || scr.y < -100 || scr.y > Iso.H + 100) continue;
+        const top = scr.y - (26 + (w + h) * 7) * Math.min(1.2, Iso.cam.zoom + 0.25);
+        list.push({ b, def, x: scr.x, y: top, collector });
+      }
+      for (const it of list) {
+        const { b, def, x, y, collector } = it;
+        if (S.isUpgrading(b)) {
+          const t = (b.upEnd - S.now()) / 1000;
+          drawBadge(ctx, x, y - 16 * this.bob, 'i-hammer', '#ffcf57', true, 0.85);
+          drawTimer(ctx, x, y + 2, Sky.State.formatTime(t), 1 - S.progress(b));
+        } else if (S.isUnderConstruction(b)) {
+          drawBadge(ctx, x, y, 'i-hammer', '#ffcf57', true, 0.85);
+          if (b.upEnd) drawTimer(ctx, x, y + 2, Sky.State.formatTime((b.upEnd - S.now()) / 1000), S.progress(b));
+        } else {
+          const info = collector ? S.collectorInfo(b) : null;
+          if (info && info.amount > 0) {
+            drawBadge(ctx, x - (def.size[0] + def.size[1]) * 3, y - 4 * this.bob,
+              info.currency === 'gold' ? 'i-gold' : info.currency === 'dark' ? 'i-dark' : 'i-elixir',
+              '#fff', true, 0.82);
+          } else if (this.canUpgrade(b)) {
+            const [w, h] = def.size;
+            const br = Iso.worldToScreen(b.x + w * 0.98, b.y + h * 0.58);
+            drawBadge(ctx, br.x, br.y - 2 * this.bob, 'i-up', '#8dff9e', true, 0.62);
+          }
+        }
+      }
+    },
+
+    /* ================= сбор всего ================= */
+    ensureCollectButton() {
+      if (!document.getElementById('view-buttons')) {
+        const wrap = document.createElement('div');
+        wrap.id = 'view-buttons';
+        wrap.innerHTML = [
+          '<button type="button" class="btn btn-primary btn-icon" data-view="in" aria-label="Приблизить"><svg><use href="#i-plus"/></svg></button>',
+          '<button type="button" class="btn btn-primary btn-icon" data-view="out" aria-label="Отдалить"><svg><use href="#i-minus"/></svg></button>',
+          '<button type="button" class="btn btn-primary btn-icon" data-view="fit" aria-label="Вся база"><svg><use href="#i-home"/></svg></button>'
+        ].join('');
+        document.getElementById('scene-ui').appendChild(wrap);
+        wrap.addEventListener('click', (e) => {
+          const b = e.target.closest('[data-view]');
+          if (!b) return;
+          Sky.Audio.play('click');
+          const v = b.dataset.view;
+          if (v === 'fit') { this.fitIsland(); return; }
+          const factor = v === 'in' ? 1.3 : 1 / 1.3;
+          const z = Math.max(this.minZoom || MIN_VILLAGE_ZOOM, Iso.cam.zoom * factor);
+          Iso.setZoom(z, Iso.W / 2, Iso.H / 2);
+        });
+      }
+      if (document.getElementById('collect-all')) return;
+      const btn = document.createElement('button');
+      btn.id = 'collect-all';
+      btn.className = 'btn btn-green collect-all hidden';
+      btn.innerHTML = '<svg><use href="#i-gold"/></svg><span class="ca-num">+0</span>';
+      btn.onclick = () => {
+        const got = S.collectAll();
+        const total = (got.gold || 0) + (got.elixir || 0) + (got.dark || 0);
+        if (total > 0) {
+          Sky.Audio.play('coin');
+          if (Sky.Art && Sky.Art.FX) {
+            const p = Iso.project(22, 22);
+            Sky.Art.FX.text(p.x, p.y - 30, '+' + S.formatNumber(total), '#ffe28a');
+          }
+        }
+      };
+      document.getElementById('scene-ui').appendChild(btn);
+    },
+
+    uiBusy() {
+      return !!document.querySelector('.modal-bg, .shop, .sky-sheet, .sheet, .sky-army');
+    },
+
+    drawCollectAll(ctx) {
+      const busy = this.uiBusy();
+      const vb = document.getElementById('view-buttons');
+      if (vb) vb.classList.toggle('hidden', busy);
+
+      let total = 0;
+      for (const b of S.game.buildings) {
+        if (b.type === 'wall' || !this.isCollectorType(b.type)) continue;
+        const info = S.collectorInfo(b);
+        if (info) total += info.amount;
+      }
+      const el = document.getElementById('collect-all');
+      if (!el) return;
+      const show = total > 0 && !this.placing && !this.moving && !busy;
+      if (el._shown !== show) {
+        el._shown = show;
+        el.classList.toggle('hidden', !show);
+      }
+      if (total > 0 && el._total !== total) {
+        el._total = total;
+        const label = el.querySelector('.ca-num');
+        if (label) label.textContent = '+' + Sky.State.formatNumber(total);
+      }
+    },
+
+    maxLevel(type) {
+      const th = S.thLevel();
+      let c = this._maxLvCache;
+      if (!c || c.th !== th) {
+        c = this._maxLvCache = { th, map: Object.create(null) };
+      }
+      let v = c.map[type];
+      if (v == null) v = c.map[type] = S.maxLevelFor(type);
+      return v;
+    },
+
+    isCollectorType(type) {
+      let set = this._collectorTypes;
+      if (!set) {
+        set = this._collectorTypes = Object.create(null);
+        const all = (Sky.Data && Sky.Data.buildings) || {};
+        for (const k in all) {
+          const d = all[k];
+          if (d && d.levels && d.levels.some(l => l && l.production)) set[k] = 1;
+        }
+      }
+      return !!set[type];
+    },
+
+    canUpgrade(b) {
+      if (!b || b.level <= 0 || S.isUpgrading(b)) return false;
+      const next = b.level + 1;
+      if (next > this.maxLevel(b.type)) return false;
+      const ld = S.levelDef(b.type, next);
+      if (!ld) return false;
+      return S.canAfford(ld.cost || 0, ld.currency || 'gold') && (b.type === 'wall' || S.freeBuilders() > 0);
+    },
+
+    /* ================= подсветка размещения ================= */
+    drawPlacementOverlay(ctx) {
+      const st = this.placing || this.moving;
+      const type = this.placing ? this.placing.type : S.byUid(this.moving.uid).type;
+      const def = S.def(type);
+      if (!def) return;
+      const [w, h] = def.size;
+      const ok = st.valid;
+
+      for (let y = st.y; y < st.y + h; y++) {
+        for (let x = st.x; x < st.x + w; x++) {
+          if (x < 0 || y < 0 || x >= C.GRID || y >= C.GRID) continue;
+          Iso.tile(ctx, x, y, ok ? 'rgba(120,255,140,0.35)' : 'rgba(255,90,70,0.4)', 0.04);
+        }
+      }
+      const p = Iso.project(st.x + w / 2, st.y + h / 2);
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.strokeStyle = ok ? '#8dff9e' : '#ff7a66';
+      ctx.lineWidth = 3;
+      Iso.diamond(ctx, w, h);
+      ctx.stroke();
+      ctx.restore();
+    },
+
+    /* ================= ввод ================= */
+    onPointer(ev) {
+      if (ev.type === 'hover' || ev.type === 'drag' || ev.type === 'dragstart') {
+        if (this.placing || this.moving) {
+          this.updateGhost(ev);
+          if (ev.type === 'drag' && this.placing && this.placing.type === 'wall') this.dragWall(ev);
+        }
+        return;
+      }
+      if (ev.type === 'tap' || ev.type === 'up') {
+        if (ev.type === 'up' && ev.dragged) return;
+        if (this.placing) return this.tryPlace(ev);
+        if (this.moving) return this.tryMove(ev);
+        this.pickAt(ev.tile.x, ev.tile.y);
+      }
+    },
+
+    updateGhost(ev) {
+      const st = this.placing || this.moving;
+      if (!st) return;
+      const type = this.placing ? this.placing.type : S.byUid(this.moving.uid).type;
+      const def = S.def(type);
+      if (!def) return;
+      const [w, h] = def.size;
+      let x = ev.tile.x - Math.floor((w - 1) / 2);
+      let y = ev.tile.y - Math.floor((h - 1) / 2);
+      x = Math.max(0, Math.min(C.GRID - w, x));
+      y = Math.max(0, Math.min(C.GRID - h, y));
+      st.x = x; st.y = y;
+      st.valid = S.canPlace(type, x, y, this.moving ? this.moving.uid : null);
+      this.updatePlaceBar();
+    },
+
+    dragWall(ev) {
+      const tx = ev.tile.x, ty = ev.tile.y;
+      if (tx < 0 || ty < 0 || tx >= C.GRID || ty >= C.GRID) return;
+      const last = this._lastWall;
+      if (last && last.x === tx && last.y === ty) return;
+      this._lastWall = { x: tx, y: ty, at: S.now() };
+      const c = S.buildCost('wall');
+      if (S.countOf('wall') >= S.limitOf('wall')) return;
+      if (!S.canAfford(c.cost, c.currency)) return;
+      if (!S.canPlace('wall', tx, ty)) return;
+      const r = S.place('wall', tx, ty);
+      if (r.ok) {
+        Sky.Audio.play('build');
+        this.updatePlaceBar();
+      }
+    },
+
+    tryPlace(ev) {
+      const st = this.placing;
+      if (!st) return;
+      this.updateGhost(ev);
+      // тап по полю ставит здание; стены можно ставить подряд
+      this.placeCurrent(true);
+    },
+
+    // Подтверждение «Готово»: ставим призрак в текущей позиции.
+    // При ошибке режим не закрываем — игрок может поправить место.
+    confirmPlacement() {
+      if (!this.placing) return false;
+      return this.placeCurrent(false);
+    },
+
+    placeCurrent(keepWallSeries) {
+      const st = this.placing;
+      if (!st) return false;
+      const def = S.def(st.type);
+      if (!def) { this.endPlacement(); return false; }
+
+      if (!S.canPlace(st.type, st.x, st.y)) {
+        Sky.Audio.play('error');
+        toast('Здесь нельзя строить', 'bad');
+        return false;
+      }
+      const cost = S.buildCost(st.type);
+      if (cost && !S.canAfford(cost.cost, cost.currency)) {
+        Sky.Audio.play('error');
+        toast('Не хватает ' + S.currencyName(cost.currency || 'gold'), 'bad');
+        return false;
+      }
+      const res = S.place(st.type, st.x, st.y);
+      if (!res.ok) {
+        Sky.Audio.play('error');
+        toast(res.error || 'Не получилось', 'bad');
+        return false;
+      }
+
+      Sky.Audio.play('build');
+      const [w, h] = def.size;
+      if (Sky.Art && Sky.Art.FX) {
+        const p = Iso.project(st.x + w / 2, st.y + h / 2);
+        Sky.Art.FX.explosion(p.x, p.y - 10, 26, '#ffe6a0');
+      }
+      this.advanceTutorial(3, 'Обучи войска в казарме', 'i-shield');
+
+      // «Готово» завершает и серию стен; тап по полю продолжает её
+      if (st.type !== 'wall' || !keepWallSeries) {
+        this.endPlacement();
+      } else {
+        st.valid = S.canPlace(st.type, st.x, st.y);
+        this.updatePlaceBar();
+      }
+      return true;
+    },
+
+    // Первый свободный участок рядом с центром камеры, затем рядом с Цитаделью.
+    findFreeSpot(type) {
+      const def = S.def(type);
+      if (!def) return null;
+      const [w, h] = def.size;
+      const offX = Math.floor((w - 1) / 2);
+      const offY = Math.floor((h - 1) / 2);
+      const centers = [];
+      centers.push({ x: Math.round(Iso.cam.x || C.GRID / 2), y: Math.round(Iso.cam.y || C.GRID / 2) });
+      const th = S.th();
+      if (th) {
+        const td = S.def('townhall');
+        const ts = td ? td.size : [4, 4];
+        centers.push({ x: Math.round(th.x + ts[0] / 2), y: Math.round(th.y + ts[1] / 2) });
+      }
+
+      for (const c of centers) {
+        for (let r = 0; r <= C.GRID; r++) {
+          for (let dy = -r; dy <= r; dy++) {
+            for (let dx = -r; dx <= r; dx++) {
+              if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+              const x = c.x + dx - offX;
+              const y = c.y + dy - offY;
+              if (x < 0 || y < 0 || x + w > C.GRID || y + h > C.GRID) continue;
+              if (S.canPlace(type, x, y)) return { x, y };
+            }
+          }
+        }
+      }
+      return null;
+    },
+
+    tryMove(ev) {
+      const st = this.moving;
+      if (!st) return;
+      this.updateGhost(ev);
+      if (!st.valid) { Sky.Audio.play('error'); toast('Здесь нельзя ставить', 'bad'); return; }
+      const res = S.move(st.uid, st.x, st.y);
+      if (res.ok) {
+        Sky.Audio.play('build');
+        this.endMove();
+      } else {
+        Sky.Audio.play('error');
+        toast(res.error || 'Не получилось', 'bad');
+      }
+    },
+
+    pickAt(x, y) {
+      const o = S.obstacleAt ? S.obstacleAt(x, y) : null;
+      if (o) {
+        this.selected = null;
+        Sky.Audio.play('click');
+        this.openObstacle(o);
+        return;
+      }
+      const b = S.at(x, y);
+      if (!b) {
+        if (this.selected != null) {
+          this.selected = null;
+          if (Sky.UI && Sky.UI.closeSheet) Sky.UI.closeSheet();
+        }
+        return;
+      }
+
+      // тап по источнику с накопленным ресурсом — сразу собрать
+      const info = S.collectorInfo(b);
+      if (info && info.amount > 0) {
+        const added = S.collect(b.uid);
+        if (added > 0) {
+          Sky.Audio.play('coin');
+          const def = S.def(b.type);
+          const p = Iso.project(b.x + def.size[0] / 2, b.y + def.size[1] / 2);
+          if (Sky.Art && Sky.Art.FX) Sky.Art.FX.text(p.x, p.y - 20, '+' + Sky.State.formatNumber(added), info.currency === 'gold' ? '#ffe28a' : info.currency === 'dark' ? '#c6a8ff' : '#eec6ff');
+          this.advanceTutorial(2, 'Молодец! Построй новое здание', 'i-hammer');
+          return;
+        }
+      }
+
+      this.selected = b.uid;
+      Sky.Audio.play('click');
+      this.openBuilding(b);
+    },
+
+    openBuilding(b) {
+      if (Sky.UI && Sky.UI.buildingSheet) {
+        Sky.UI.buildingSheet(b, {
+          onClose: () => { this.selected = null; },
+          onMove: () => { Sky.UI.closeSheet(); this.startMove(b); },
+          onSell: () => {
+            Sky.UI.closeSheet();
+            const res = S.sell(b.uid);
+            if (res.ok) { Sky.Audio.play('coin'); this.selected = null; }
+            else toast(res.error || 'Нельзя продать', 'bad');
+          }
+        });
+      } else {
+        this.miniSheet(b);
+      }
+    },
+
+    openObstacle(o) {
+      if (!o) return;
+      if (Sky.UI && typeof Sky.UI.obstacleSheet === 'function') {
+        Sky.UI.obstacleSheet(o, { onClose: () => {} });
+      } else {
+        this.miniObstacleSheet(o);
+      }
+    },
+
+    miniObstacleSheet(o) {
+      const names = { bush: 'Куст', rock: 'Камень', stump: 'Пень', mushroom: 'Грибы', flower: 'Цветы' };
+      const secs = (S.obstacleSeconds && S.obstacleSeconds(o.kind)) || 6;
+      const free = S.freeBuilders ? S.freeBuilders() : 1;
+      const wrap = document.createElement('div');
+      wrap.className = 'panel sheet sky-sheet';
+      const can = free > 0 && !(o.end && o.end > S.now());
+      wrap.innerHTML = '<div class="sheet-head"><div class="sheet-title-wrap">' +
+        '<div class="sheet-title">' + (names[o.kind] || 'Препятствие') + '</div>' +
+        '<div class="sheet-sub">Награда: +1 кристалл</div></div>' +
+        '<button type="button" class="sky-close" data-close aria-label="Закрыть">✕</button></div>' +
+        '<div class="sheet-actions"><div class="sheet-main">' +
+        (can
+          ? '<button class="btn btn-green" data-remove>Убрать · ' + secs + 'с</button>'
+          : '<button class="btn" disabled>' + (free > 0 ? 'Убирается…' : 'Все строители заняты') + '</button>') +
+        '</div></div>';
+      document.getElementById('scene-ui').appendChild(wrap);
+      const close = () => wrap.remove();
+      wrap.querySelector('[data-close]').onclick = close;
+      const btn = wrap.querySelector('[data-remove]');
+      if (btn) {
+        btn.onclick = () => {
+          const r = S.removeObstacle(o.uid);
+          if (!r || !r.ok) { Sky.Audio.play('error'); toast((r && r.error) || 'Не получилось', 'bad'); return; }
+          Sky.Audio.play('click');
+          close();
+        };
+      }
+      wrap.addEventListener('pointerdown', e => e.stopPropagation());
+    },
+
+    /* ================= размещение ================= */
+    startPlacement(type) {
+      const def = S.def(type);
+      if (!def) return;
+      if (!S.unlocked(type)) { toast('Сначала улучши ратушу', 'bad'); return; }
+      if (S.countOf(type) >= S.limitOf(type)) { toast('Больше нельзя построить', 'bad'); return; }
+      if (S.freeBuilders() <= 0) { toast('Нет свободных строителей', 'bad'); return; }
+      const spot = this.findFreeSpot(type);
+      this.placing = { type, x: spot ? spot.x : 20, y: spot ? spot.y : 20, valid: false };
+      this.placing.valid = S.canPlace(type, this.placing.x, this.placing.y);
+      this.selected = null;
+      this.blockPan = true;
+      this.showPlaceBar();
+      toast(spot ? 'Выбери место для здания' : 'Нет свободного места — подвинь призрак', spot ? 'good' : 'bad', 'i-hammer');
+      this.updatePlaceBar();
+    },
+
+    endPlacement() {
+      this.placing = null;
+      this.blockPan = false;
+      const bar = document.getElementById('place-bar');
+      if (bar) bar.remove();
+    },
+
+    startMove(b) {
+      this.moving = { uid: b.uid, x: b.x, y: b.y, valid: true };
+      this.selected = b.uid;
+      this.blockPan = true;
+      this.showPlaceBar(true);
+      toast('Перенеси здание', 'good', 'i-move');
+    },
+
+    endMove() {
+      this.moving = null;
+      this.blockPan = false;
+      const bar = document.getElementById('place-bar');
+      if (bar) bar.remove();
+      this.selected = null;
+    },
+
+    showPlaceBar(isMove) {
+      let bar = document.getElementById('place-bar');
+      if (bar) bar.remove();
+      bar = document.createElement('div');
+      bar.id = 'place-bar';
+      bar.className = 'panel place-bar';
+      bar.innerHTML = isMove
+        ? '<button class="btn btn-sm" id="pb-cancel"><svg><use href="#i-x"/></svg>Отмена</button>'
+        : '<div class="cost" id="pb-cost"></div><button class="btn btn-sm btn-green" id="pb-ok"><svg><use href="#i-check"/></svg>Готово</button><button class="btn btn-sm btn-red" id="pb-cancel"><svg><use href="#i-x"/></svg></button>';
+      document.getElementById('scene-ui').appendChild(bar);
+      const cancel = bar.querySelector('#pb-cancel');
+      if (cancel) cancel.onclick = () => { Sky.Audio.play('click'); isMove ? this.endMove() : this.endPlacement(); };
+      const ok = bar.querySelector('#pb-ok');
+      if (ok) ok.onclick = () => this.confirmPlacement();
+      this.updatePlaceBar();
+    },
+
+    updatePlaceBar() {
+      const costEl = document.getElementById('pb-cost');
+      if (!costEl || !this.placing) return;
+      const c = S.buildCost(this.placing.type);
+      if (!c) return;
+      costEl.innerHTML = '<svg><use href="#' + (c.currency === 'gold' ? 'i-gold' : c.currency === 'elixir' ? 'i-elixir' : c.currency === 'dark' ? 'i-dark' : 'i-gem') + '"/></svg>' + Sky.State.formatNumber(c.cost);
+      costEl.style.color = S.canAfford(c.cost, c.currency) ? '#ffe9a8' : '#ff9a88';
+    },
+
+    /* ================= мини-UI на случай отсутствия модуля ================= */
+    fallbackHud() {
+      const hud = document.getElementById('hud');
+      if (!hud || hud.dataset.fb) return;
+      hud.dataset.fb = '1';
+      hud.innerHTML = '<div class="res-row">' +
+        ['gold', 'elixir', 'gem'].map(k => '<div class="pill ' + k + '"><svg><use href="#i-' + k + '"/></svg><span data-r="' + k + '">0</span></div>').join('') +
+        '</div>';
+      const upd = () => {
+        for (const k of ['gold', 'elixir', 'gem']) {
+          const el = hud.querySelector('[data-r="' + k + '"]');
+          if (el) el.textContent = Sky.State.formatNumber(S.amount(k === 'gem' ? 'gems' : k));
+        }
+      };
+      upd();
+      if (!this._fbHudSub) {
+        this._fbHudSub = true;
+        Sky.Bus.on('game:changed', upd);
+        Sky.Bus.on('tick', upd);
+      }
+    },
+
+    fallbackDock(items) {
+      const dock = document.getElementById('dock');
+      if (!dock) return;
+      dock.innerHTML = '';
+      for (const it of items) {
+        const btn = document.createElement('button');
+        btn.className = 'dock-btn' + (it.big ? ' big' : '');
+        btn.innerHTML = '<svg><use href="#' + it.icon + '"/></svg><span>' + it.label + '</span>';
+        btn.onclick = it.onClick;
+        dock.appendChild(btn);
+      }
+    },
+
+    miniSheet(b) {
+      const def = S.def(b.type);
+      const lvl = b.level || 0;
+      let actions = '';
+      const info = S.collectorInfo(b);
+      if (info && info.amount > 0) actions += '<button class="btn btn-green" data-act="collect">Собрать +' + Sky.State.formatNumber(info.amount) + '</button>';
+      if (lvl > 0 && lvl < S.maxLevelFor(b.type)) {
+        const next = S.levelDef(b.type, lvl + 1);
+        actions += '<button class="btn btn-primary" data-act="up">Улучшить · ' + Sky.State.formatNumber(next.cost) + '</button>';
+      }
+      const wrap = document.createElement('div');
+      wrap.className = 'panel sheet';
+      wrap.innerHTML = '<div class="sheet-head"><div class="sheet-art"><canvas width="136" height="136"></canvas></div>' +
+        '<div><div class="sheet-title">' + def.name + '</div><div class="sheet-sub">Уровень ' + (lvl || '—') + '</div></div></div>' +
+        '<div class="sheet-actions">' + actions + '</div>';
+      document.getElementById('scene-ui').appendChild(wrap);
+      const cv = wrap.querySelector('canvas');
+      if (Sky.Art && Sky.Art.buildingThumb) Sky.Art.buildingThumb(cv, b.type, lvl || 1);
+      wrap.addEventListener('click', (e) => {
+        const a = e.target.closest('[data-act]');
+        if (!a) return;
+        if (a.dataset.act === 'collect') { S.collect(b.uid); Sky.Audio.play('coin'); }
+        if (a.dataset.act === 'up') { const r = S.upgrade(b.uid); if (!r.ok) toast(r.error, 'bad'); }
+        wrap.remove();
+        this.selected = null;
+      });
+      wrap.addEventListener('pointerdown', e => e.stopPropagation());
+    }
+  };
+
+  /* ================= вспомогательная графика ================= */
+  function shade(hex, amt) {
+    const h = hex.replace('#', '');
+    const n = parseInt(h.length === 3 ? h.split('').map(c => c + c).join('') : h, 16);
+    let r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+    r = Math.max(0, Math.min(255, Math.round(r * (1 + amt))));
+    g = Math.max(0, Math.min(255, Math.round(g * (1 + amt))));
+    b = Math.max(0, Math.min(255, Math.round(b * (1 + amt))));
+    return 'rgb(' + r + ',' + g + ',' + b + ')';
+  }
+
+  function drawTree(ctx, s) {
+    ctx.save();
+    ctx.scale(s, s);
+    ctx.fillStyle = 'rgba(0,0,0,.18)';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 20, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#8a5a33';
+    ctx.strokeStyle = '#42280f';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-5, 0); ctx.lineTo(-4, -26); ctx.lineTo(4, -26); ctx.lineTo(5, 0);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#4f9a3c';
+    ctx.beginPath();
+    ctx.arc(0, -38, 20, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#5fb049';
+    ctx.beginPath();
+    ctx.arc(-6, -44, 14, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawRock(ctx, s) {
+    ctx.save();
+    ctx.scale(s, s);
+    ctx.fillStyle = 'rgba(0,0,0,.16)';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 18, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#a8a8a8';
+    ctx.strokeStyle = '#4a4a4a';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-14, 0); ctx.lineTo(-8, -16); ctx.lineTo(6, -19); ctx.lineTo(15, -4); ctx.lineTo(8, 0);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawBadge(ctx, x, y, icon, color, pulse, mul) {
+    const bs = Math.max(0.72, Math.min(1.0, Iso.cam.zoom + 0.2)) * (mul || 1);
+    const r = 12 * bs;
+    ctx.save();
+    ctx.translate(x, y);
+    if (pulse) {
+      const s = 1 + 0.06 * Math.sin(performance.now() / 220);
+      ctx.scale(s, s);
+    }
+    ctx.fillStyle = 'rgba(20,29,47,.92)';
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2.4 * bs;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+    // символ
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(bs, bs);
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = 2.4;
+    if (icon === 'i-hammer') {
+      ctx.rotate(-0.4);
+      ctx.fillRect(-6, -8, 12, 6);
+      ctx.fillRect(-2, -8, 4, 15);
+    } else if (icon === 'i-gold') {
+      ctx.beginPath(); ctx.arc(0, 0, 7, 0, Math.PI * 2); ctx.stroke();
+    } else if (icon === 'i-up') {
+      ctx.beginPath();
+      ctx.moveTo(0, -8); ctx.lineTo(7, 0); ctx.lineTo(3, 0);
+      ctx.lineTo(3, 8); ctx.lineTo(-3, 8); ctx.lineTo(-3, 0); ctx.lineTo(-7, 0);
+      ctx.closePath(); ctx.fill();
+    } else if (icon === 'i-elixir' || icon === 'i-dark') {
+      ctx.beginPath();
+      ctx.moveTo(0, -9);
+      ctx.bezierCurveTo(-6, -2, -7, 2, -6, 4);
+      ctx.arc(0, 4, 6, Math.PI, 0);
+      ctx.bezierCurveTo(7, 2, 6, -2, 0, -9);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // Шкала заполнения ресурсного здания: 5 сегментов (по 20%) или 5 точек на малом зуме.
+  function drawResourceBar(ctx, cx, y, fill, res, zoom) {
+    const palette = {
+      gold: { f: '#ffcf57', d: '#b57d12' },
+      elixir: { f: '#d98cff', d: '#7a3fa0' },
+      dark: { f: '#a98bff', d: '#4f3a8a' }
+    };
+    const col = palette[res] || palette.gold;
+    const n = Math.max(0, Math.min(5, Math.round((fill || 0) * 5)));
+    const small = (zoom || 1) < 0.5;
+
+    ctx.save();
+    if (small) {
+      // только 5 точек
+      const gap = 6, r = 2.4;
+      const sx = cx - (4 * gap) / 2;
+      for (let i = 0; i < 5; i++) {
+        ctx.beginPath();
+        ctx.arc(sx + i * gap, y, r, 0, Math.PI * 2);
+        ctx.fillStyle = i < n ? col.f : 'rgba(15,23,41,.7)';
+        ctx.fill();
+        ctx.strokeStyle = i < n ? col.d : 'rgba(255,255,255,.35)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+      ctx.restore();
+      return;
+    }
+
+    const barW = 40, barH = 8, segW = 7, gap = 1;
+    const sx = cx - barW / 2;
+    ctx.fillStyle = 'rgba(15,23,41,.82)';
+    roundRect(ctx, sx - 1, y - 1, barW + 2, barH + 2, 3);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,.45)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    const units = Math.max(0, Math.min(5, (fill || 0) * 5));
+    const full = Math.floor(units + 1e-6);
+    const rest = units - full;
+    for (let i = 0; i < 5; i++) {
+      const x = sx + i * (segW + gap);
+      ctx.fillStyle = 'rgba(255,255,255,.14)';
+      roundRect(ctx, x, y, segW, barH, 1.5);
+      ctx.fill();
+      if (i < full) {
+        ctx.fillStyle = col.f;
+        roundRect(ctx, x, y, segW, barH, 1.5);
+        ctx.fill();
+      } else if (i === full && rest > 0.02) {
+        ctx.fillStyle = col.f;
+        roundRect(ctx, x, y, Math.max(1, segW * rest), barH, 1.5);
+        ctx.fill();
+      }
+    }
+
+    // иконка ресурса слева, если помещается
+    if ((zoom || 1) >= 0.6) drawResourceIcon(ctx, sx - 9, y + barH / 2, res, col);
+    ctx.restore();
+  }
+
+  function drawResourceIcon(ctx, x, y, res, col) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = col.f;
+    ctx.strokeStyle = col.d;
+    ctx.lineWidth = 1.2;
+    if (res === 'gold') {
+      ctx.beginPath();
+      ctx.arc(0, 0, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,.55)';
+      ctx.beginPath();
+      ctx.arc(-1.2, -1.2, 1.2, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(0, -5);
+      ctx.bezierCurveTo(-4, -1, -4.5, 1.5, -3.5, 3);
+      ctx.arc(0, 3, 3.5, Math.PI, 0);
+      ctx.bezierCurveTo(4.5, 1.5, 4, -1, 0, -5);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Маленький кружок уровня у нижнего левого края основания.
+  function drawLevelChip(ctx, x, y, lvl) {
+    const s = Math.max(0.88, Math.min(1.12, (Iso.cam.zoom || 1) * 0.35 + 0.68));
+    const r = 8 * s;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = 'rgba(18,26,44,.92)';
+    ctx.strokeStyle = Iso.levelColor(lvl);
+    ctx.lineWidth = 2.2 * s;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold ' + Math.round(11 * s) + 'px -apple-system, Segoe UI, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(lvl), 0, 0.6 * s);
+    ctx.restore();
+  }
+
+  function drawTimer(ctx, x, y, text, progress) {
+    const bs = Math.max(0.78, Math.min(1.0, Iso.cam.zoom + 0.2));
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(bs, bs);
+    ctx.font = 'bold 12px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const w = ctx.measureText(text).width + 12;
+    ctx.fillStyle = 'rgba(20,29,47,.92)';
+    roundRect(ctx, -w / 2, 8, w, 18, 9);
+    ctx.fill();
+    ctx.fillStyle = '#ffe9a8';
+    ctx.fillText(text, 0, 17.5);
+    // прогресс
+    ctx.fillStyle = 'rgba(255,255,255,.15)';
+    roundRect(ctx, -w / 2 + 3, 22, w - 6, 4, 2);
+    ctx.fill();
+    ctx.fillStyle = '#54c96b';
+    roundRect(ctx, -w / 2 + 3, 22, (w - 6) * Math.max(0, Math.min(1, progress)), 4, 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Таймер+прогресс убираемого препятствия — компактно над ним.
+  function drawObstacleTimer(ctx, x, y, text, progress) {
+    const bs = Math.max(0.76, Math.min(1.0, Iso.cam.zoom + 0.2));
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(bs, bs);
+    ctx.font = 'bold 11px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const w = ctx.measureText(text).width + 12;
+    ctx.fillStyle = 'rgba(20,29,47,.92)';
+    roundRect(ctx, -w / 2, -18, w, 16, 8);
+    ctx.fill();
+    ctx.fillStyle = '#ffe9a8';
+    ctx.fillText(text, 0, -9.5);
+    ctx.fillStyle = 'rgba(255,255,255,.16)';
+    roundRect(ctx, -w / 2 + 3, -1, w - 6, 3, 1.5);
+    ctx.fill();
+    ctx.fillStyle = '#54c96b';
+    roundRect(ctx, -w / 2 + 3, -1, (w - 6) * Math.max(0, Math.min(1, progress)), 3, 1.5);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function roundRect(ctx, x, y, w, h, r) {    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function toast(text, kind, icon) {
+    if (Sky.UI && Sky.UI.toast) Sky.UI.toast(text, kind, icon);
+    else console.log('[toast]', text);
+  }
+
+  Sky.Village = V;
+  Sky.Scenes.register('village', V);
+})();

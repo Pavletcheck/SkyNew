@@ -1,0 +1,45 @@
+/* SkyNew — глобальная конфигурация */
+(function () {
+  window.Sky = window.Sky || {};
+
+  Sky.Config = {
+    VERSION: 1,
+    SAVE_KEY: 'skyname_save_v1',
+    GRID: 44,
+    MAX_TH: 10,
+
+    TILE_W: 64,
+    TILE_H: 40,
+
+    // Все таймеры сжаты: 1 день стройки ≈ 2.9 часа игры
+    TIME_SCALE: 0.12,
+    // Ресурсы добываются базовыми темпами (единицы в час)
+    PRODUCTION_MULT: 1,
+
+    MIN_ZOOM: 0.28,
+    MAX_ZOOM: 2.2,
+
+    BATTLE_TIME: 180,
+    LOOT_PERCENT: 0.2,
+
+    COLORS: {
+      grass1: '#6fae4f',
+      grass2: '#66a447',
+      grassDark: '#5b9440',
+      grid: 'rgba(30,70,25,0.16)',
+      water: '#3f7fbf',
+      gold: '#f6c945',
+      elixir: '#c96ff0',
+      dark: '#5b3f8f',
+      gems: '#57d36b',
+      ui: '#1b2333',
+      ui2: '#232e45',
+      ui3: '#2e3b57',
+      accent: '#ffcf57',
+      danger: '#e5533d',
+      ok: '#54c96b',
+      text: '#f3f6ff',
+      textDim: '#a9b6cf'
+    }
+  };
+})();

@@ -1,0 +1,1019 @@
+/* Состояние игры, экономика, сохранение */
+(function () {
+  window.Sky = window.Sky || {};
+  const C = Sky.Config;
+
+  // препятствия: время уборки и респавн
+  const OBSTACLE_SECONDS = { bush: 6, flower: 6, mushroom: 8, rock: 12, stump: 15 };
+  const OBSTACLE_KINDS = Object.keys(OBSTACLE_SECONDS);
+  const OBSTACLE_MAX = 30;
+  const OBSTACLE_PERIOD = 8 * 3600 * 1000;
+
+  const S = {
+    game: null,
+    _saveTimer: null,
+    _lastTick: 0,
+
+    /* ================= жизненный цикл ================= */
+    init() {
+      this.load();
+      setInterval(() => this.tick(), 1000);
+      setInterval(() => this.save(), 15000);
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) this.save();
+      });
+    },
+
+    newGame() {
+      const now = Date.now();
+      const g = {
+        v: C.VERSION,
+        name: 'Вождь',
+        createdAt: now,
+        lastSeen: now,
+        nextUid: 1,
+        resources: { gold: 1000, elixir: 1000, dark: 0, gems: 300 },
+        builders: 2,
+        lastDaily: 0,
+        lastAd: 0,
+        obstacles: [],
+        lastObstacle: now,
+        buildings: [],
+        army: {},
+        training: [],
+        heroes: { king: { level: 0 }, queen: { level: 0 } },
+        spells: {},
+        trophies: 0,
+        attackLog: [],
+        stats: { attacks: 0, wins: 0, stars: 0, lootGold: 0, lootElixir: 0 },
+        settings: { sound: true, music: true, quality: 'auto' },
+        tutorial: 0
+      };
+      this.game = g;
+
+      const start = [
+        ['townhall', 20, 20, 1],
+        ['cannon', 24, 21, 1],
+        ['gold_mine', 16, 24, 1],
+        ['elixir_collector', 24, 24, 1],
+        ['barracks', 17, 16, 1],
+        ['army_camp', 26, 16, 1],
+        ['builder_hut', 30, 20, 1],
+        ['builder_hut', 13, 20, 1]
+      ];
+      for (const [type, x, y, lvl] of start) {
+        if (!Sky.Data.buildings[type]) continue;
+        g.buildings.push({
+          uid: g.nextUid++,
+          type, x, y, level: lvl,
+          upTo: null, upEnd: null,
+          lastCollect: now, stored: 0
+        });
+      }
+      this.syncBuilders();
+      // стартовые заросли: 14–16 препятствий на свободных клетках
+      const nObs = 14 + Math.floor(Math.random() * 3);
+      for (let i = 0; i < nObs; i++) {
+        if (!this.spawnObstacle()) break;
+      }
+      this.changed();
+      return g;
+    },
+
+    // сейв считается валидным только целиком: без частичных загрузок
+    validateSave(g) {
+      if (!g || typeof g !== 'object') return false;
+      if (!Array.isArray(g.buildings) || g.buildings.length === 0) return false;
+      const r = g.resources;
+      if (!r || typeof r !== 'object') return false;
+      for (const k of ['gold', 'elixir', 'dark', 'gems']) {
+        if (typeof r[k] !== 'number' || !Number.isFinite(r[k])) return false;
+      }
+      if (typeof g.nextUid !== 'number' || !Number.isFinite(g.nextUid) || g.nextUid < 1) return false;
+      let maxUid = 0;
+      for (const b of g.buildings) {
+        if (!b || typeof b !== 'object' || typeof b.type !== 'string') return false;
+        if (typeof b.uid !== 'number' || !Number.isFinite(b.uid)) return false;
+        if (typeof b.level !== 'number' || !Number.isFinite(b.level)) return false;
+        if (typeof b.x !== 'number' || typeof b.y !== 'number') return false;
+        if (b.uid > maxUid) maxUid = b.uid;
+      }
+      if (g.nextUid <= maxUid) return false;
+      if (g.obstacles != null) {
+        if (!Array.isArray(g.obstacles)) return false;
+        for (const o of g.obstacles) {
+          if (!o || typeof o !== 'object') return false;
+          if (typeof o.uid !== 'number' || typeof o.kind !== 'string') return false;
+          if (typeof o.x !== 'number' || typeof o.y !== 'number') return false;
+        }
+      }
+      if (g.lastObstacle != null && typeof g.lastObstacle !== 'number') return false;
+      const th = g.buildings.find(b => b.type === 'townhall');
+      if (!th || !(th.level >= 1)) return false;
+      return true;
+    },
+
+    backupSave(raw) {
+      try {
+        const key = 'skyname_save_backup_' + Date.now();
+        localStorage.setItem(key, raw);
+        return key;
+      } catch (e) {
+        return null; // best-effort: приватный режим / переполнение
+      }
+    },
+
+    load() {
+      let raw = null;
+      try { raw = localStorage.getItem(C.SAVE_KEY); } catch (e) { /* приватный режим */ }
+      if (raw) {
+        let g = null;
+        try { g = JSON.parse(raw); } catch (e) { g = null; }
+        if (g && g.v === C.VERSION && this.validateSave(g)) {
+          this.game = g;
+          // дозаполнение полей после обновлений
+          g.army = g.army || {};
+          g.training = g.training || [];
+          g.spells = g.spells || {};
+          g.heroes = g.heroes || { king: { level: 0 }, queen: { level: 0 } };
+          g.stats = g.stats || { attacks: 0, wins: 0, stars: 0, lootGold: 0, lootElixir: 0 };
+          g.settings = Object.assign({ sound: true, music: true, quality: 'auto' }, g.settings || {});
+          g.attackLog = g.attackLog || [];
+          g.lastSeen = g.lastSeen || Date.now();
+          // миграция старых сейвов: заросли появились позже
+          if (!Array.isArray(g.obstacles) || g.obstacles.length === 0 || !g.lastObstacle) {
+            g.obstacles = Array.isArray(g.obstacles) ? g.obstacles : [];
+            g.lastObstacle = Date.now();
+            const nObs = 14 + Math.floor(Math.random() * 3);
+            for (let i = 0; i < nObs; i++) {
+              if (!this.spawnObstacle()) break;
+            }
+          } else {
+            g.lastObstacle = g.lastObstacle || Date.now();
+          }
+          g.lastDaily = g.lastDaily || 0;
+          g.lastAd = g.lastAd || 0;
+          this.tick(true);
+          this.syncBuilders();
+          return g;
+        }
+        // невалидный сейв: сохраняем копию и начинаем заново, без частичной загрузки
+        console.warn('[state] сохранение повреждено, создаём новое');
+        this.backupSave(raw);
+      }
+      return this.newGame();
+    },
+
+    save(force) {
+      if (!this.game) return;
+      this.game.lastSeen = Date.now();
+      const raw = JSON.stringify(this.game);
+      try { localStorage.setItem(C.SAVE_KEY, raw); } catch (e) { /* ignore */ }
+      if (Sky.Platform && Sky.Platform.save) Sky.Platform.save(raw);
+    },
+
+    scheduleSave() {
+      clearTimeout(this._saveTimer);
+      this._saveTimer = setTimeout(() => this.save(), 700);
+    },
+
+    changed() {
+      Sky.Bus.emit('game:changed');
+      this.scheduleSave();
+    },
+
+    reset() {
+      try { localStorage.removeItem(C.SAVE_KEY); } catch (e) { /* ignore */ }
+      this.newGame();
+      Sky.Bus.emit('game:reset');
+    },
+
+    /* ================= время ================= */
+    now() { return Date.now(); },
+
+    /* ================= утилиты ================= */
+    formatNumber(n) {
+      n = Math.floor(n || 0);
+      if (n < 10000) return String(n);
+      if (n < 1e6) return (n / 1000).toFixed(n < 1e5 ? 1 : 0).replace('.0', '') + 'К';
+      if (n < 1e9) return (n / 1e6).toFixed(n < 1e7 ? 2 : 1).replace(/\.?0+$/, '') + 'М';
+      return (n / 1e9).toFixed(2).replace(/\.?0+$/, '') + 'Б';
+    },
+
+    formatTime(sec) {
+      sec = Math.max(0, Math.ceil(sec));
+      const d = Math.floor(sec / 86400);
+      const h = Math.floor((sec % 86400) / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      const s = sec % 60;
+      if (d > 0) return d + 'д ' + h + 'ч';
+      if (h > 0) return h + 'ч ' + m + 'м';
+      if (m > 0) return m + 'м ' + s + 'с';
+      return s + 'с';
+    },
+
+    currencyName(cur) {
+      return { gold: 'золото', elixir: 'эликсир', dark: 'т. эликсир', gems: 'гемы' }[cur] || cur;
+    },
+
+    currencyColor(cur) {
+      return ({ gold: C.COLORS.gold, elixir: C.COLORS.elixir, dark: C.COLORS.dark, gems: C.COLORS.gems })[cur] || '#fff';
+    },
+
+    /* ================= ратуша ================= */
+    th() {
+      const b = this.game.buildings.find(b => b.type === 'townhall');
+      return b || null;
+    },
+
+    thLevel() {
+      const b = this.th();
+      if (!b) return 1;
+      return b.upTo ? Math.min(b.level || 1, b.upTo) : (b.level || 1);
+    },
+
+    townHallDef() {
+      const t = Sky.Data.townHall;
+      if (!t || !t.levels) return null;
+      return t.levels[Math.min(this.thLevel(), t.levels.length) - 1];
+    },
+
+    /* ================= данные зданий ================= */
+    def(type) { return Sky.Data.buildings[type]; },
+
+    levelDef(type, level) {
+      const d = this.def(type);
+      if (!d) return null;
+      return d.levels[Math.max(0, Math.min(d.levels.length - 1, level - 1))] || null;
+    },
+
+    maxLevelFor(type) {
+      const d = this.def(type);
+      if (!d) return 1;
+      const th = this.thLevel();
+      if (type === 'townhall') return Math.min(C.MAX_TH, d.levels.length);
+      let best = 1;
+      for (const l of d.levels) {
+        if ((l.th || 1) <= th) best = l.lvl;
+      }
+      return best;
+    },
+
+    countOf(type) {
+      return this.game.buildings.filter(b => b.type === type).length;
+    },
+
+    limitOf(type) {
+      const th = this.townHallDef();
+      if (!th) return 99;
+      if (type === 'wall') return th.maxWalls || 0;
+      const n = th.limits && th.limits[type];
+      return n == null ? 0 : n;
+    },
+
+    unlocked(type) {
+      const d = this.def(type);
+      if (!d) return false;
+      return (d.unlockTH || 1) <= this.thLevel();
+    },
+
+    byUid(uid) {
+      return this.game.buildings.find(b => b.uid === uid) || null;
+    },
+
+    at(x, y) {
+      for (const b of this.game.buildings) {
+        const d = this.def(b.type);
+        if (!d) continue;
+        const [w, h] = d.size;
+        if (x >= b.x && x < b.x + w && y >= b.y && y < b.y + h) return b;
+      }
+      return null;
+    },
+
+    /* ================= ресурсы ================= */
+    resourceOf(type) {
+      const d = this.def(type);
+      if (!d) return null;
+      if (d.resource) return d.resource;
+      if (type === 'gold_mine' || type === 'gold_storage') return 'gold';
+      if (type === 'elixir_collector' || type === 'elixir_storage') return 'elixir';
+      if (type === 'dark_drill' || type === 'dark_storage') return 'dark';
+      return null;
+    },
+
+    amount(cur) { return this.game.resources[cur] || 0; },
+
+    capacity(cur) {
+      let cap = 0;
+      const th = this.townHallDef();
+      if (th && th.storageCap) cap += th.storageCap[cur] || 0;
+      for (const b of this.game.buildings) {
+        const d = this.def(b.type);
+        if (!d || d.category !== 'storage') continue;
+        if (b.level <= 0) continue;
+        if (this.resourceOf(b.type) !== cur) continue;
+        const ld = this.levelDef(b.type, b.level);
+        if (ld && ld.capacity) cap += ld.capacity;
+      }
+      return cap;
+    },
+
+    canAfford(cost, cur) {
+      if (!cost) return true;
+      return this.amount(cur) >= cost;
+    },
+
+    spend(cost, cur) {
+      if (!this.canAfford(cost, cur)) return false;
+      this.game.resources[cur] = this.amount(cur) - cost;
+      this.changed();
+      return true;
+    },
+
+    gain(cur, amount) {
+      if (!amount) return 0;
+      const cap = this.capacity(cur);
+      const curAmt = this.amount(cur);
+      const room = Math.max(0, cap - curAmt);
+      const add = Math.min(room, amount);
+      this.game.resources[cur] = curAmt + add;
+      return add;
+    },
+
+    /* ================= постройки ================= */
+    activeJobs() {
+      const now = this.now();
+      return this.game.buildings.filter(b => b.upEnd && b.upEnd > now).length;
+    },
+
+    buildersForTH() {
+      // строителей дают только реально построенные домики мастера
+      let huts = 0;
+      for (const b of this.game.buildings) {
+        if (b.type === 'builder_hut' && b.level > 0) huts++;
+      }
+      return Math.max(1, Math.min(4, huts));
+    },
+
+    syncBuilders() {
+      const n = this.buildersForTH();
+      if (this.game.builders !== n) {
+        this.game.builders = n;
+        return true;
+      }
+      return false;
+    },
+
+    /* ================= кристаллы (гемы) ================= */
+    maxBuilders() { return 4; },
+
+    // 3-й строитель открывается на TH5, 4-й — на TH8
+    builderGateTH() {
+      return (this.game.builders || 0) >= 3 ? 8 : 5;
+    },
+
+    builderPrice() {
+      const total = this.game.builders || 0;
+      if (total >= this.maxBuilders()) return 0;
+      if (this.thLevel() < this.builderGateTH()) return 0;
+      return total <= 2 ? 250 : 500;
+    },
+
+    // свободное место под домик мастера: спираль от центра базы
+    findBuilderHutSpot() {
+      const def = this.def('builder_hut');
+      if (!def) return null;
+      const [w, h] = def.size;
+      const th = this.th();
+      const thDef = th ? this.def(th.type) : null;
+      const cx = th && thDef ? th.x + Math.floor(thDef.size[0] / 2) : Math.floor(C.GRID / 2);
+      const cy = th && thDef ? th.y + Math.floor(thDef.size[1] / 2) : Math.floor(C.GRID / 2);
+      for (let r = 0; r <= C.GRID; r++) {
+        for (let dx = -r; dx <= r; dx++) {
+          for (let dy = -r; dy <= r; dy++) {
+            if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+            const x = cx + dx - Math.floor(w / 2);
+            const y = cy + dy - Math.floor(h / 2);
+            if (this.canPlace('builder_hut', x, y)) return { x, y };
+          }
+        }
+      }
+      return null;
+    },
+
+    buyBuilder() {
+      const total = this.game.builders || 0;
+      if (total >= this.maxBuilders()) {
+        return { ok: false, error: 'Все строители уже наняты' };
+      }
+      const gate = this.builderGateTH();
+      if (this.thLevel() < gate) return { ok: false, error: 'Нужна Цитадель ' + gate };
+      const price = this.builderPrice();
+      if (!price) return { ok: false, error: 'Покупка недоступна' };
+      if (!this.canAfford(price, 'gems')) return { ok: false, error: 'Не хватает кристаллов' };
+      const spot = this.findBuilderHutSpot();
+      if (!spot) return { ok: false, error: 'Нет места для домика' };
+      this.spend(price, 'gems');
+      const now = this.now();
+      const hut = {
+        uid: this.game.nextUid++,
+        type: 'builder_hut', x: spot.x, y: spot.y,
+        level: 1, upTo: null, upEnd: null, upTime: 0,
+        lastCollect: now, stored: 0
+      };
+      this.game.buildings.push(hut);
+      this.syncBuilders();
+      this.changed();
+      return { ok: true, building: hut };
+    },
+
+    dailyAvailable() {
+      return Date.now() - (this.game.lastDaily || 0) >= 20 * 3600 * 1000;
+    },
+
+    dailyLeft() {
+      const left = 20 * 3600 * 1000 - (Date.now() - (this.game.lastDaily || 0));
+      return Math.max(0, left / 1000);
+    },
+
+    claimDaily() {
+      if (!this.dailyAvailable()) return { ok: false, error: 'Подарок уже получен' };
+      this.game.lastDaily = Date.now();
+      this.game.resources.gems = (this.game.resources.gems || 0) + 5;
+      this.changed();
+      return { ok: true, gems: 5 };
+    },
+
+    adAvailable() {
+      return Date.now() - (this.game.lastAd || 0) >= 3600 * 1000;
+    },
+
+    claimAd() {
+      if (!this.adAvailable()) return { ok: false, error: 'Приходи через час' };
+      this.game.lastAd = Date.now();
+      this.game.resources.gems = (this.game.resources.gems || 0) + 5;
+      this.changed();
+      return { ok: true, gems: 5 };
+    },
+
+    obstacleJobs() {
+      const now = this.now();
+      let n = 0;
+      for (const o of this.game.obstacles || []) {
+        if (o.end && o.end > now) n++;
+      }
+      return n;
+    },
+
+    freeBuilders() {
+      return Math.max(0, this.game.builders - this.activeJobs() - this.obstacleJobs());
+    },
+
+    isUnderConstruction(b) { return !b.level || b.level <= 0; },
+
+    isUpgrading(b) { return !!(b.upTo && b.upEnd && b.upEnd > this.now()); },
+
+    progress(b) {
+      if (!b.upEnd) return 1;
+      const total = b.upTime || 1;
+      return Math.max(0, Math.min(1, 1 - (b.upEnd - this.now()) / total));
+    },
+
+    canPlace(type, x, y, ignoreUid) {
+      const d = this.def(type);
+      if (!d) return false;
+      const [w, h] = d.size;
+      if (x < 0 || y < 0 || x + w > C.GRID || y + h > C.GRID) return false;
+      for (const b of this.game.buildings) {
+        if (ignoreUid != null && b.uid === ignoreUid) continue;
+        const bd = this.def(b.type);
+        if (!bd) continue;
+        const [bw, bh] = bd.size;
+        if (x < b.x + bw && x + w > b.x && y < b.y + bh && y + h > b.y) return false;
+      }
+      // препятствия занимают свою клетку
+      for (const o of this.game.obstacles || []) {
+        if (x < o.x + 1 && x + w > o.x && y < o.y + 1 && y + h > o.y) return false;
+      }
+      return true;
+    },
+
+    buildCost(type) {
+      const d = this.levelDef(type, 1);
+      return d ? { cost: d.cost || 0, currency: d.currency || 'gold', time: d.time || 0 } : null;
+    },
+
+    place(type, x, y, free) {
+      const d = this.def(type);
+      if (!d) return { ok: false, error: 'Неизвестное здание' };
+      // стены и домик мастера не занимают строителя и ставятся мгновенно
+      const instant = type === 'wall' || type === 'builder_hut';
+      if (!free) {
+        if (!this.unlocked(type)) return { ok: false, error: 'Ещё не открыто' };
+        if (this.countOf(type) >= this.limitOf(type)) return { ok: false, error: 'Достигнут лимит зданий' };
+        if (!instant && this.freeBuilders() <= 0) return { ok: false, error: 'Нет свободных строителей' };
+        if (!this.canPlace(type, x, y)) return { ok: false, error: 'Здесь нельзя строить' };
+        const c = this.buildCost(type);
+        if (c && !this.canAfford(c.cost, c.currency)) return { ok: false, error: 'Не хватает ресурсов' };
+        if (c) this.spend(c.cost, c.currency);
+      }
+      const b = {
+        uid: this.game.nextUid++,
+        type, x, y,
+        level: (free || instant) ? 1 : 0,
+        upTo: (free || instant) ? null : 1,
+        upEnd: (free || instant) ? null : this.now() + (this.buildCost(type).time || 5) * 1000,
+        upTime: (free || instant) ? 0 : (this.buildCost(type).time || 5) * 1000,
+        lastCollect: this.now(),
+        stored: 0
+      };
+      this.game.buildings.push(b);
+      this.syncBuilders();
+      this.changed();
+      return { ok: true, building: b };
+    },
+
+    upgrade(uid) {
+      const b = this.byUid(uid);
+      if (!b) return { ok: false, error: 'Здание не найдено' };
+      if (this.isUpgrading(b)) return { ok: false, error: 'Уже улучшается' };
+      if (this.isUnderConstruction(b)) return { ok: false, error: 'Сначала достройте' };
+      if (b.type === 'townhall') {
+        const next = this.levelDef('townhall', b.level + 1);
+        if (!next) return { ok: false, error: 'Скоро здесь будет TH11!' };
+      }
+      const nextLevel = b.level + 1;
+      const ld = this.levelDef(b.type, nextLevel);
+      if (!ld) return { ok: false, error: 'Максимальный уровень' };
+      const maxLvl = this.maxLevelFor(b.type);
+      if (nextLevel > maxLvl) return { ok: false, error: 'Нужна ратуша выше' };
+      const isWall = b.type === 'wall';
+      if (!isWall && this.freeBuilders() <= 0) return { ok: false, error: 'Нет свободных строителей' };
+      if (!this.canAfford(ld.cost || 0, ld.currency || 'gold')) return { ok: false, error: 'Не хватает ресурсов' };
+      this.spend(ld.cost || 0, ld.currency || 'gold');
+      if (isWall) {
+        b.level = nextLevel;
+        b.upTo = null;
+        b.upEnd = null;
+        b.upTime = 0;
+      } else {
+        b.upTo = nextLevel;
+        b.upTime = (ld.time || 5) * 1000;
+        b.upEnd = this.now() + b.upTime;
+      }
+      this.changed();
+      return { ok: true };
+    },
+
+    finishNow(uid) {
+      const b = this.byUid(uid);
+      if (!b || !b.upEnd) return { ok: false };
+      const left = Math.max(0, (b.upEnd - this.now()) / 1000);
+      const cost = Math.max(1, Math.ceil(left / 60)); // 1 гем за минуту
+      if (this.amount('gems') < cost) return { ok: false, error: 'Не хватает гемов' };
+      this.spend(cost, 'gems');
+      b.upEnd = this.now();
+      this.tick(true);
+      this.changed();
+      return { ok: true, cost };
+    },
+
+    cancelUpgrade(uid) {
+      const b = this.byUid(uid);
+      if (!b || !b.upEnd) return { ok: false };
+      if (this.isUnderConstruction(b)) {
+        this.game.buildings = this.game.buildings.filter(x => x.uid !== uid);
+        const c = this.buildCost(b.type);
+        if (c) { this.game.resources[c.currency] = this.amount(c.currency) + (c.cost || 0); }
+      } else {
+        const ld = this.levelDef(b.type, b.upTo);
+        if (ld) { this.game.resources[ld.currency || 'gold'] = this.amount(ld.currency || 'gold') + (ld.cost || 0) * 0.5; }
+        b.upTo = null; b.upEnd = null;
+      }
+      this.changed();
+      return { ok: true };
+    },
+
+    move(uid, x, y) {
+      const b = this.byUid(uid);
+      if (!b) return { ok: false };
+      if (!this.canPlace(b.type, x, y, uid)) return { ok: false, error: 'Здесь нельзя ставить' };
+      b.x = x; b.y = y;
+      this.changed();
+      return { ok: true };
+    },
+
+    sell(uid) {
+      const b = this.byUid(uid);
+      if (!b || b.type === 'townhall') return { ok: false, error: 'Ратушу продать нельзя' };
+      const ld = this.levelDef(b.type, b.level);
+      if (ld && ld.cost) {
+        this.game.resources[ld.currency || 'gold'] = this.amount(ld.currency || 'gold') + Math.floor(ld.cost * 0.5);
+      }
+      this.game.buildings = this.game.buildings.filter(x => x.uid !== uid);
+      this.syncBuilders();
+      this.changed();
+      return { ok: true };
+    },
+
+    /* ================= препятствия ================= */
+    obstacleSeconds(kind) {
+      return OBSTACLE_SECONDS[kind] || 6;
+    },
+
+    obstacleAt(x, y) {
+      for (const o of this.game.obstacles || []) {
+        if (o.x === x && o.y === y) return o;
+      }
+      return null;
+    },
+
+    randomObstacleCell() {
+      const G = C.GRID;
+      for (let tries = 0; tries < 300; tries++) {
+        const x = Math.floor(Math.random() * G);
+        const y = Math.floor(Math.random() * G);
+        if (!this.at(x, y) && !this.obstacleAt(x, y)) return { x, y };
+      }
+      for (let y = 0; y < G; y++) {
+        for (let x = 0; x < G; x++) {
+          if (!this.at(x, y) && !this.obstacleAt(x, y)) return { x, y };
+        }
+      }
+      return null;
+    },
+
+    spawnObstacle() {
+      const pos = this.randomObstacleCell();
+      if (!pos) return null;
+      const kind = OBSTACLE_KINDS[Math.floor(Math.random() * OBSTACLE_KINDS.length)];
+      const o = {
+        uid: this.game.nextUid++,
+        kind, x: pos.x, y: pos.y, end: null
+      };
+      this.game.obstacles.push(o);
+      return o;
+    },
+
+    // оффлайн-респавн: одно препятствие раз в 8 часов, максимум 30
+    respawnObstacles(now) {
+      const g = this.game;
+      if (!g.lastObstacle) { g.lastObstacle = now; return false; }
+      const n = Math.floor((now - g.lastObstacle) / OBSTACLE_PERIOD);
+      if (n <= 0) return false;
+      let spawned = 0;
+      for (let i = 0; i < n && g.obstacles.length < OBSTACLE_MAX; i++) {
+        if (this.spawnObstacle()) spawned++;
+      }
+      g.lastObstacle += n * OBSTACLE_PERIOD;
+      return spawned > 0;
+    },
+
+    removeObstacle(uid) {
+      const o = (this.game.obstacles || []).find(x => x.uid === uid);
+      if (!o) return { ok: false, error: 'Препятствие не найдено' };
+      if (o.end) return { ok: false, error: 'Уже убирается' };
+      if (this.freeBuilders() <= 0) return { ok: false, error: 'Нет свободных строителей' };
+      o.end = this.now() + this.obstacleSeconds(o.kind) * 1000;
+      this.changed();
+      return { ok: true, obstacle: o };
+    },
+
+    /* ================= добыча ================= */
+    collectorInfo(b) {
+      const d = this.def(b.type);
+      if (!d) return null;
+      const ld = this.levelDef(b.type, b.level);
+      if (!ld || !ld.production) return null;
+      const perHour = ld.production * C.PRODUCTION_MULT;
+      const cap = ld.capacity || 0;
+      const hours = Math.max(0, (this.now() - (b.lastCollect || this.now())) / 3600000);
+      const amount = Math.min(cap, Math.floor(perHour * hours) + (b.stored || 0));
+      return { amount, cap, perHour, currency: this.resourceOf(b.type) || 'gold' };
+    },
+
+    pendingLoot(b) {
+      const info = this.collectorInfo(b);
+      return info ? info.amount : 0;
+    },
+
+    collect(uid) {
+      const b = this.byUid(uid);
+      if (!b) return 0;
+      const info = this.collectorInfo(b);
+      if (!info) return 0;
+      const added = this.gain(info.currency, info.amount);
+      const leftover = info.amount - added;
+      b.stored = 0;
+      if (leftover > 0) {
+        // сохраняем остаток, «сдвигая» время назад
+        const hoursBack = info.perHour > 0 ? leftover / info.perHour : 0;
+        b.lastCollect = this.now() - hoursBack * 3600000;
+        b.stored = 0;
+      } else {
+        b.lastCollect = this.now();
+      }
+      this.changed();
+      return added;
+    },
+
+    collectAll() {
+      const now = this.now();
+      let total = 0;
+      let overflow = false;
+      const byCur = { gold: 0, elixir: 0, dark: 0 };
+      for (const b of this.game.buildings) {
+        const info = this.collectorInfo(b);
+        if (!info || info.amount <= 0) continue;
+        const added = this.gain(info.currency, info.amount);
+        const leftover = info.amount - added;
+        byCur[info.currency] = (byCur[info.currency] || 0) + added;
+        total += added;
+        b.stored = 0;
+        if (leftover > 0) {
+          // как в collect(): не влезло — возвращаем остаток, сдвигая время назад
+          overflow = true;
+          if (info.perHour > 0) {
+            b.lastCollect = now - (leftover / info.perHour) * 3600000;
+          } else {
+            b.stored = leftover; // нет выработки — храним остаток как есть
+          }
+        } else {
+          b.lastCollect = now;
+        }
+      }
+      if (total > 0 || overflow) this.changed();
+      if (overflow) Sky.Bus.emit('loot:full');
+      if (total > 0) Sky.Bus.emit('loot:collect', byCur);
+      return byCur;
+    },
+
+    boost(uid) { return this.finishNow(uid); },
+
+    /* ================= армия ================= */
+    armyCap() {
+      let cap = 0;
+      for (const b of this.game.buildings) {
+        if (b.type !== 'army_camp' || b.level <= 0) continue;
+        const ld = this.levelDef(b.type, b.level);
+        if (ld && ld.capacity) cap += ld.capacity;
+      }
+      return cap;
+    },
+
+    armyUsed() {
+      let used = 0;
+      for (const id in this.game.army) {
+        const n = this.game.army[id] || 0;
+        if (!n) continue;
+        const u = Sky.Data.units[id];
+        used += n * ((u && u.housing) || 1);
+      }
+      return used;
+    },
+
+    trainingUsed() {
+      let used = 0;
+      for (const t of this.game.training || []) {
+        const u = Sky.Data.units[t.unitId];
+        used += (t.count || 0) * ((u && u.housing) || 1);
+      }
+      return used;
+    },
+
+    unitLevel(id) {
+      const u = Sky.Data.units[id];
+      if (!u) return 1;
+      const lab = this.labLevel();
+      let best = 1;
+      for (const l of u.levels) if ((l.labLevel || 0) <= lab && (l.th || 1) <= this.thLevel()) best = l.lvl;
+      return best;
+    },
+
+    labLevel() {
+      const b = this.game.buildings.find(b => b.type === 'laboratory' && b.level > 0);
+      return b ? b.level : 0;
+    },
+
+    unitStats(id) {
+      const u = Sky.Data.units[id];
+      if (!u) return null;
+      const lvl = this.unitLevel(id);
+      const ld = u.levels[Math.min(u.levels.length - 1, lvl - 1)];
+      return Object.assign({}, u, ld, { lvl });
+    },
+
+    trainTimeLeft() {
+      const t = this.game.training[this.game.training.length - 1];
+      if (!t) return 0;
+      return Math.max(0, (t.endAt - this.now()) / 1000);
+    },
+
+    barracksLevel() {
+      let lvl = 0;
+      for (const b of this.game.buildings) {
+        if (b.type === 'barracks' && b.level > lvl) lvl = b.level;
+      }
+      return lvl;
+    },
+
+    canTrain(id, n) {
+      n = n || 1;
+      const u = Sky.Data.units[id];
+      if (!u || u.kind === 'hero') return false;
+      const needBarracks = Math.max(1, u.unlockBarracks || 1);
+      if (this.barracksLevel() < needBarracks) return false;
+      if ((u.unlockTH || 1) > this.thLevel()) return false;
+      const ld = u.levels[Math.min(this.unitLevel(id), u.levels.length) - 1];
+      if (!ld) return false;
+      if (this.armyUsed() + this.trainingUsed() + n * u.housing > this.armyCap()) return false;
+      if (this.amount(ld.currency || 'elixir') < (ld.cost || 0) * n) return false;
+      return true;
+    },
+
+    train(id, n) {
+      n = n || 1;
+      const unit = Sky.Data.units[id];
+      if (unit && unit.kind !== 'hero') {
+        const need = Math.max(1, unit.unlockBarracks || 1);
+        if (this.barracksLevel() < need) return { ok: false, error: 'Нужна казарма ' + need };
+      }
+      if (!this.canTrain(id, n)) return { ok: false, error: 'Недостаточно места или ресурсов' };
+      const u = Sky.Data.units[id];
+      const ld = u.levels[Math.min(this.unitLevel(id), u.levels.length) - 1];
+      const totalCost = (ld.cost || 0) * n;
+      const cur = ld.currency || 'elixir';
+      if (!this.spend(totalCost, cur)) return { ok: false, error: 'Не хватает ресурсов' };
+      const lastEnd = this.game.training.length
+        ? this.game.training[this.game.training.length - 1].endAt
+        : this.now();
+      const dur = Math.max(1, (ld.trainTime || 5) * n) * 1000;
+      this.game.training.push({
+        unitId: id, count: n,
+        startAt: Math.max(this.now(), lastEnd),
+        endAt: Math.max(this.now(), lastEnd) + dur
+      });
+      this.changed();
+      return { ok: true };
+    },
+
+    cancelTrain(idx) {
+      const t = this.game.training[idx];
+      if (!t) return { ok: false };
+      const u = Sky.Data.units[t.unitId];
+      const ld = u.levels[Math.min(this.unitLevel(t.unitId), u.levels.length) - 1];
+      this.game.resources[ld.currency || 'elixir'] = this.amount(ld.currency || 'elixir') + (ld.cost || 0) * t.count;
+      this.game.training.splice(idx, 1);
+      // пересобираем расписание: следующая партия стартует сразу (или после предыдущей)
+      const now = this.now();
+      let cursor = now;
+      if (idx > 0) {
+        const prev = this.game.training[idx - 1];
+        cursor = Math.max(now, prev ? prev.endAt : now);
+      }
+      for (let i = idx; i < this.game.training.length; i++) {
+        const q = this.game.training[i];
+        const dur = Math.max(0, (q.endAt || 0) - (q.startAt || 0));
+        q.startAt = cursor;
+        q.endAt = cursor + dur;
+        cursor = q.endAt;
+      }
+      this.changed();
+      return { ok: true };
+    },
+
+    /* ================= герои ================= */
+    heroAltarLevel() {
+      const b = this.game.buildings.find(b => b.type === 'hero_altar' && b.level > 0);
+      return b ? b.level : 0;
+    },
+
+    heroLevel(id) {
+      return (this.game.heroes[id] && this.game.heroes[id].level) || 0;
+    },
+
+    upgradeHero(id) {
+      const u = Sky.Data.units[id];
+      if (!u || u.kind !== 'hero') return { ok: false, error: 'Нет героя' };
+      if (!this.heroAltarLevel()) return { ok: false, error: 'Нужен алтарь героев' };
+      const lvl = this.heroLevel(id);
+      const next = lvl + 1;
+      const ld = u.levels[next - 1];
+      if (!ld) return { ok: false, error: 'Максимальный уровень' };
+      if ((ld.th || 1) > this.thLevel()) return { ok: false, error: 'Нужна ратуша выше' };
+      // герой улучшается мгновенно: строитель не требуется и не занимается
+      if (!this.canAfford(ld.cost || 0, ld.currency || 'dark')) return { ok: false, error: 'Не хватает ресурсов' };
+      this.spend(ld.cost || 0, ld.currency || 'dark');
+      this.game.heroes[id] = { level: next, upgrading: false };
+      this.changed();
+      return { ok: true };
+    },
+
+    /* ================= заклинания ================= */
+    spellFactoryLevel() {
+      let l = 0;
+      for (const b of this.game.buildings) {
+        if ((b.type === 'spell_factory' || b.type === 'dark_spell_factory') && b.level > l) l = b.level;
+      }
+      return l;
+    },
+
+    /* ================= настройки ================= */
+    setSetting(k, v) {
+      this.game.settings[k] = v;
+      this.changed();
+    },
+
+    /* ================= бой ================= */
+    applyBattleResult(res) {
+      const g = this.game;
+      g.stats.attacks += 1;
+      if (res.stars > 0) g.stats.wins += 1;
+      g.stats.stars += res.stars;
+      if (res.loot) {
+        const gAdd = this.gain('gold', res.loot.gold || 0);
+        const eAdd = this.gain('elixir', res.loot.elixir || 0);
+        const dAdd = this.gain('dark', res.loot.dark || 0);
+        g.stats.lootGold += gAdd;
+        g.stats.lootElixir += eAdd;
+        res.loot = { gold: gAdd, elixir: eAdd, dark: dAdd };
+      }
+      g.trophies = Math.max(0, g.trophies + (res.trophies || 0));
+      res.gems = (res.stars || 0) * 2;
+      if (res.gems) g.resources.gems = (g.resources.gems || 0) + res.gems;
+      g.attackLog.unshift({
+        at: this.now(),
+        stars: res.stars,
+        percent: res.percent,
+        trophies: res.trophies,
+        th: res.th
+      });
+      g.attackLog = g.attackLog.slice(0, 30);
+      this.changed();
+    },
+
+    /* ================= тик ================= */
+    tick(silent) {
+      const g = this.game;
+      if (!g) return;
+      const now = this.now();
+      let dirty = false;
+
+      for (const b of g.buildings) {
+        if (b.upEnd && b.upEnd <= now) {
+          if (b.upTo != null) {
+            b.level = b.upTo;
+            if (b.type === 'townhall') this.syncBuilders();
+          }
+          b.upTo = null;
+          b.upEnd = null;
+          b.upTime = 0;
+          dirty = true;
+        }
+      }
+
+      // домики мастера могли достроиться/исчезнуть — пересчитываем строителей
+      if (this.syncBuilders()) dirty = true;
+
+      // завершение уборки препятствий: +1 гем
+      g.obstacles = g.obstacles || [];
+      if (g.obstacles.length) {
+        const done = [];
+        g.obstacles = g.obstacles.filter(o => {
+          if (o.end && o.end <= now) { done.push(o); return false; }
+          return true;
+        });
+        for (const o of done) {
+          g.resources.gems = (g.resources.gems || 0) + 1;
+          dirty = true;
+          Sky.Bus.emit('obstacle:done', { kind: o.kind, gems: 1 });
+        }
+      }
+
+      // респавн: одно препятствие раз в 8 часов (с учётом оффлайна)
+      if (this.respawnObstacles(now)) dirty = true;
+
+      // очередь тренировки
+      if (g.training && g.training.length) {
+        const first = g.training[0];
+        if (first.endAt <= now) {
+          const id = first.unitId;
+          g.army[id] = (g.army[id] || 0) + first.count;
+          g.training.shift();
+          dirty = true;
+        }
+      }
+
+      this._lastTick = now;
+      if (dirty) {
+        this.changed();
+        Sky.Bus.emit('build:complete');
+      } else if (!silent) {
+        Sky.Bus.emit('tick', now);
+      }
+    }
+  };
+
+  Sky.State = S;
+})();

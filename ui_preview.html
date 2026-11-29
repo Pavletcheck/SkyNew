@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>SkyNew — стенд UI</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="css/style.css">
+<style>
+  /* панель стенда */
+  #testbar {
+    position: fixed;
+    top: calc(6px + env(safe-area-inset-top, 0px));
+    left: 6px; right: 6px;
+    height: 52px;
+    z-index: 55;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    padding: 0 2px;
+    scrollbar-width: none;
+  }
+  #testbar::-webkit-scrollbar { display: none; }
+  #testbar .tb-logo {
+    flex: none;
+    font-size: 15px;
+    color: #3a2a00;
+    background: linear-gradient(180deg, #ffe28a, #ffb01f);
+    border: 2px solid #0f1729;
+    border-radius: 12px;
+    height: 48px;
+    padding: 0 12px;
+    display: flex;
+    align-items: center;
+    box-shadow: 0 3px 0 rgba(0,0,0,.3);
+  }
+  #testbar button {
+    flex: none;
+    min-height: 48px;
+    padding: 0 14px;
+    border-radius: 12px;
+    border: 2px solid #0f1729;
+    background: linear-gradient(180deg, #46588a, #2b3a5b);
+    color: #eef3ff;
+    font: inherit;
+    font-size: 14px;
+    cursor: pointer;
+    box-shadow: 0 3px 0 rgba(0,0,0,.3);
+    white-space: nowrap;
+  }
+  #testbar button:active { transform: translateY(3px); box-shadow: none; }
+  #testbar button.accent { background: linear-gradient(180deg, #ffb3a1, #d8442f); color: #fff; }
+
+  /* сдвигаем HUD и панели вниз под стенд */
+  #hud { top: calc(64px + env(safe-area-inset-top, 0px)) !important; }
+  #toast-root { top: calc(166px + env(safe-area-inset-top, 0px)) !important; }
+  .shop { top: calc(158px + env(safe-area-inset-top, 0px)) !important; }
+  .sky-army { top: calc(156px + env(safe-area-inset-top, 0px)) !important; }
+  @media (min-width: 560px) {
+    #hud { top: calc(62px + env(safe-area-inset-top, 0px)) !important; }
+    #toast-root { top: calc(126px + env(safe-area-inset-top, 0px)) !important; }
+    .shop { top: calc(124px + env(safe-area-inset-top, 0px)) !important; }
+    .sky-army { top: calc(122px + env(safe-area-inset-top, 0px)) !important; }
+  }
+  #testbar .tb-spacer { flex: none; width: 4px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="cv"></canvas>
+
+  <div id="ui" class="ui">
+    <header id="hud"></header>
+    <div id="scene-ui"></div>
+    <nav id="dock"></nav>
+  </div>
+
+  <div id="modal-root"></div>
+  <div id="toast-root" aria-live="polite"></div>
+</div>
+
+<div id="testbar">
+  <span class="tb-logo">UI-стенд</span>
+  <button data-t="shop">Магазин</button>
+  <button data-t="army">Армия</button>
+  <button data-t="sheet">Карточка</button>
+  <button data-t="mine">Шахта</button>
+  <button data-t="modal">Модалка</button>
+  <button data-t="toast">Тосты</button>
+  <button data-t="settings">Настройки</button>
+  <button data-t="close" class="accent">Закрыть</button>
+</div>
+
+<!-- иконки (копия из index.html) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-gold" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#f6c945" stroke="#8a6512" stroke-width="2"/><circle cx="12" cy="12" r="5" fill="#ffdc72" stroke="#b98a1c" stroke-width="1.5"/></symbol>
+    <symbol id="i-elixir" viewBox="0 0 24 24"><path d="M12 2C8 8 5 11 5 15a7 7 0 0 0 14 0c0-4-3-7-7-13z" fill="#c96ff0" stroke="#6b2f8f" stroke-width="2"/><path d="M9 15a3 3 0 0 0 3 3" fill="none" stroke="#eab6ff" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-dark" viewBox="0 0 24 24"><path d="M12 2C8 8 5 11 5 15a7 7 0 0 0 14 0c0-4-3-7-7-13z" fill="#7a52c7" stroke="#2c1d52" stroke-width="2"/></symbol>
+    <symbol id="i-gem" viewBox="0 0 24 24"><path d="M7 3h10l4 6-9 12L3 9z" fill="#57d36b" stroke="#1f6b31" stroke-width="2"/><path d="M7 3l5 6 5-6M3 9h18M12 9v12" fill="none" stroke="#baf7c6" stroke-width="1.4"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.3.9-4.6 4.4 1.1 6.2L12 17.2 6.5 20.1l1.1-6.2L3 9.5l6.3-.9z" fill="#ffd257" stroke="#8a6512" stroke-width="1.6"/></symbol>
+    <symbol id="i-hammer" viewBox="0 0 24 24"><path d="M3 6l6-3 4 8-6 3z" fill="#c9d3e6" stroke="#2b3a5b" stroke-width="2"/><path d="M12 12l8 8" stroke="#8a5a2b" stroke-width="5" stroke-linecap="round"/><path d="M12 12l8 8" stroke="#b07a3c" stroke-width="3" stroke-linecap="round"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 2l8 3v7c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V5z" fill="#7fb7ff" stroke="#234b83" stroke-width="2"/><path d="M12 7v8" stroke="#dcecff" stroke-width="2"/></symbol>
+    <symbol id="i-swords" viewBox="0 0 24 24"><path d="M4 3l5 1 9 9-4 4-9-9z" fill="#dfe7f5" stroke="#2b3a5b" stroke-width="1.6"/><path d="M20 3l-5 1-9 9 4 4 9-9z" fill="#c6d3e8" stroke="#2b3a5b" stroke-width="1.6"/><path d="M6 18l-3 3M18 18l3 3" stroke="#8a5a2b" stroke-width="3" stroke-linecap="round"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><path d="M12 2l2 2.5 3-.6 1 3 2.8 1.4-1 2.9 1.6 2.7-2.4 2-.2 3-3 .3-1.9 2.4-2.7-1.4-2.8 1.2-1.7-2.5-3-.5.2-3L2 12.4l2.2-2.2-.4-3 2.9-.8L8.2 3.6l3 .5z" fill="#c9d3e6" stroke="#2b3a5b" stroke-width="1.6"/><circle cx="12" cy="12" r="4" fill="#2b3a5b"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8" fill="none" stroke="#2b3a5b" stroke-width="3" stroke-linecap="round"/><path d="M5 10v10h14V10" fill="#ffcf57" stroke="#2b3a5b" stroke-width="2"/><path d="M10 20v-6h4v6" fill="#8a5a2b"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#dfe7f5" stroke="#2b3a5b" stroke-width="2"/><path d="M12 7v5l4 2" fill="none" stroke="#2b3a5b" stroke-width="2.4" stroke-linecap="round"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16" stroke="#2b3a5b" stroke-width="4" stroke-linecap="round"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M4 12l5 5L20 6" fill="none" stroke="#2b3a5b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19" stroke="#2b3a5b" stroke-width="4" stroke-linecap="round"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 3l8 8h-5v10H9V11H4z" fill="#54c96b" stroke="#1d6b30" stroke-width="2"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="3" fill="#c9d3e6" stroke="#2b3a5b" stroke-width="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="#2b3a5b" stroke-width="2.4"/><circle cx="12" cy="15" r="2" fill="#2b3a5b"/></symbol>
+    <symbol id="i-people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5" fill="#ffd257" stroke="#2b3a5b" stroke-width="1.8"/><circle cx="17" cy="9" r="2.6" fill="#ffb0b0" stroke="#2b3a5b" stroke-width="1.8"/><path d="M2 21c0-4 3-6.5 7-6.5s7 2.5 7 6.5" fill="#7fb7ff" stroke="#2b3a5b" stroke-width="1.8"/></symbol>
+    <symbol id="i-move" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3" fill="none" stroke="#2b3a5b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3" fill="none" stroke="#2b3a5b" stroke-width="2"/><path d="M6 7l1 14h10l1-14" fill="#e5533d" stroke="#2b3a5b" stroke-width="2"/></symbol>
+  </defs>
+</svg>
+
+<script src="js/config.js"></script>
+<script src="js/core/bus.js"></script>
+
+<!-- ================= тестовые данные (заглушки вместо js/data/*) ================= -->
+<script>
+(function () {
+  window.Sky = window.Sky || {};
+  Sky.Config.SAVE_KEY = 'skyname_preview_v1';
+
+  function mkLevels(n, unlockTH, baseCost, baseHp, extra) {
+    extra = extra || {};
+    const out = [];
+    for (let l = 1; l <= n; l++) {
+      const lv = {
+        lvl: l,
+        th: Math.max(1, Math.min(10, unlockTH + Math.floor((l - 1) / 3))),
+        hp: Math.round(baseHp * Math.pow(1.25, l - 1)),
+        cost: Math.round(baseCost * Math.pow(1.9, l - 1) / 10) * 10,
+        currency: extra.currency || 'gold',
+        time: Math.round(8 * Math.pow(1.9, l - 1))
+      };
+      if (extra.dps) lv.dps = Math.round(extra.dps * Math.pow(1.22, l - 1));
+      if (extra.production) lv.production = Math.round(extra.production * Math.pow(1.16, l - 1));
+      if (extra.capacity) lv.capacity = Math.round(extra.capacity * Math.pow(1.2, l - 1));
+      if (extra.splashRadius) lv.splashRadius = extra.splashRadius;
+      if (extra.healPerSec) lv.healPerSec = Math.round(extra.healPerSec * Math.pow(1.2, l - 1));
+      out.push(lv);
+    }
+    return out;
+  }
+
+  function B(id, name, cat, size, unlockTH, color, n, cost, hp, extra) {
+    return {
+      id: id, name: name, category: cat, size: size, unlockTH: unlockTH,
+      color: color, maxLevel: n, desc: '',
+      levels: mkLevels(n, unlockTH, cost, hp, extra)
+    };
+  }
+
+  const buildings = {
+    townhall: {
+      id: 'townhall', name: 'Цитадель', category: 'other', size: [4, 4], unlockTH: 1,
+      color: '#d9b46a', maxLevel: 10, desc: '',
+      levels: (function () {
+        const lv = [];
+        for (let l = 1; l <= 10; l++) {
+          lv.push({
+            lvl: l, th: l, hp: 1400 + l * 420, cost: l === 1 ? 0 : Math.round(1200 * Math.pow(2, l - 2)),
+            currency: 'gold', time: 0
+          });
+        }
+        return lv;
+      })()
+    },
+    cannon: B('cannon', 'Пушка', 'defense', [2, 2], 1, '#8e99ad', 6, 300, 420, { dps: 42 }),
+    archer_tower: B('archer_tower', 'Башня арбалетчиков', 'defense', [2, 2], 2, '#b98a5a', 5, 1000, 380, { dps: 38 }),
+    mortar: B('mortar', 'Мортира', 'defense', [3, 3], 3, '#7d879b', 5, 1600, 450, { dps: 36, splashRadius: 1.5 }),
+    air_defense: B('air_defense', 'Противовоздушка', 'defense', [2, 2], 4, '#7fa88e', 5, 2500, 500, { dps: 60 }),
+    wizard_tower: B('wizard_tower', 'Башня магов', 'defense', [2, 2], 5, '#9b7bc4', 4, 4000, 620, { dps: 70, splashRadius: 1 }),
+    hidden_tesla: B('hidden_tesla', 'Тесла', 'defense', [2, 2], 7, '#8f7fd0', 4, 6000, 600, { dps: 80 }),
+    x_bow: B('x_bow', 'Арбалет', 'defense', [3, 3], 9, '#a5704f', 3, 12000, 900, { dps: 100 }),
+    wall: B('wall', 'Стена', 'wall', [1, 1], 1, '#b9b3a3', 8, 50, 500),
+
+    gold_mine: B('gold_mine', 'Золотая шахта', 'resource', [3, 3], 1, '#d8b04a', 7, 300, 400, { production: 400, capacity: 1000 }),
+    elixir_collector: B('elixir_collector', 'Сборщик эликсира', 'resource', [3, 3], 1, '#b56fce', 7, 300, 400, { production: 400, capacity: 1000 }),
+    dark_elixir_drill: B('dark_elixir_drill', 'Бур тёмного', 'resource', [3, 3], 7, '#6f50a8', 5, 5000, 600, { production: 120, capacity: 400, currency: 'dark' }),
+
+    gold_storage: B('gold_storage', 'Хранилище золота', 'storage', [3, 3], 1, '#caa23e', 6, 600, 700, { capacity: 4000 }),
+    elixir_storage: B('elixir_storage', 'Хранилище эликсира', 'storage', [3, 3], 1, '#a25fc2', 6, 600, 700, { capacity: 4000 }),
+    dark_elixir_storage: B('dark_elixir_storage', 'Тёмное хранилище', 'storage', [3, 3], 7, '#5b3f8f', 4, 4000, 800, { capacity: 1000, currency: 'dark' }),
+
+    barracks: B('barracks', 'Казарма', 'army', [3, 3], 1, '#b06a4a', 6, 400, 450),
+    army_camp: B('army_camp', 'Дирижабль', 'army', [3, 3], 1, '#7e9c4a', 6, 500, 350, { capacity: 20 }),
+    laboratory: B('laboratory', 'Лаборатория', 'army', [3, 3], 3, '#5e8fb0', 5, 2000, 500),
+    spell_factory: B('spell_factory', 'Фабрика заклинаний', 'army', [3, 3], 5, '#7a52c7', 4, 3000, 500),
+
+    builder_hut: B('builder_hut', 'Домик строителя', 'other', [2, 2], 1, '#b98a5a', 1, 0, 300),
+    hero_altar: B('hero_altar', 'Алтарь героев', 'other', [3, 3], 7, '#8a6fd0', 1, 0, 500)
+  };
+
+  function U(id, name, kind, housing, unlockTH, color, base) {
+    const lv = [];
+    for (let l = 1; l <= 5; l++) {
+      lv.push({
+        lvl: l,
+        th: Math.max(1, Math.min(10, unlockTH + Math.floor((l - 1) / 2))),
+        labLevel: 0,
+        dps: Math.round((base.dps || 0) * Math.pow(1.18, l - 1)),
+        hp: Math.round((base.hp || 100) * Math.pow(1.2, l - 1)),
+        cost: Math.round((base.cost || 100) * Math.pow(1.35, l - 1) / 5) * 5,
+        currency: base.currency || 'elixir',
+        trainTime: base.trainTime || (3 + housing * 2),
+        healPerSec: base.healPerSec || 0
+      });
+    }
+    return {
+      id: id, name: name, kind: kind, role: base.role || '', housing: housing,
+      unlockTH: unlockTH, color: color, levels: lv, desc: ''
+    };
+  }
+
+  const units = {
+    knight: U('knight', 'Рыцарь', 'troop', 1, 1, '#e0b25c', { dps: 22, hp: 130, cost: 25, role: 'melee' }),
+    archer: U('archer', 'Арбалетчик', 'troop', 1, 1, '#e08a8a', { dps: 20, hp: 90, cost: 50, role: 'ranged' }),
+    giant: U('giant', 'Великан', 'troop', 5, 2, '#d09a5a', { dps: 30, hp: 620, cost: 250, role: 'tank' }),
+    goblin: U('goblin', 'Гоблин', 'troop', 1, 2, '#7fb36a', { dps: 26, hp: 100, cost: 40, role: 'loot' }),
+    wall_breaker: U('wall_breaker', 'Громобой', 'troop', 2, 3, '#c7c2b2', { dps: 18, hp: 80, cost: 120, role: 'wall' }),
+    balloon: U('balloon', 'Аэростат', 'troop', 5, 4, '#d07850', { dps: 48, hp: 300, cost: 500, role: 'air' }),
+    wizard: U('wizard', 'Волшебник', 'troop', 4, 5, '#9b7bc4', { dps: 60, hp: 180, cost: 600, role: 'ranged' }),
+    healer: U('healer', 'Целитель', 'troop', 4, 5, '#e8e2f2', { dps: 0, hp: 220, cost: 800, healPerSec: 40, role: 'heal' }),
+    dragon: U('dragon', 'Дракон', 'troop', 20, 7, '#c05a5a', { dps: 110, hp: 1200, cost: 3000, role: 'air' }),
+
+    king: {
+      id: 'king', name: 'Король', kind: 'hero', role: 'tank', housing: 0, unlockTH: 7, color: '#e0a83c',
+      levels: (function () {
+        const lv = [];
+        for (let l = 1; l <= 5; l++) {
+          lv.push({ lvl: l, th: 7 + Math.floor((l - 1) / 2), dps: 130 + l * 15, hp: 1600 + l * 180, cost: 5000 + l * 2500, currency: 'dark', trainTime: 0 });
+        }
+        return lv;
+      })()
+    },
+    queen: {
+      id: 'queen', name: 'Королева', kind: 'hero', role: 'ranged', housing: 0, unlockTH: 9, color: '#c96fa8',
+      levels: (function () {
+        const lv = [];
+        for (let l = 1; l <= 5; l++) {
+          lv.push({ lvl: l, th: 9 + Math.floor((l - 1) / 2), dps: 140 + l * 16, hp: 1300 + l * 160, cost: 6000 + l * 3000, currency: 'dark', trainTime: 0 });
+        }
+        return lv;
+      })()
+    }
+  };
+
+  // ратуша: лимиты и вместимость
+  const townHall = { levels: [] };
+  for (let l = 1; l <= 10; l++) {
+    townHall.levels.push({
+      lvl: l, th: l, hp: 1400 + l * 420, cost: 0, time: 0,
+      maxBuildings: 20 + l * 4,
+      maxTraps: 2 + l,
+      maxWalls: 50 + l * 25,
+      wallHp: 300 + l * 100,
+      wallCost: 50 + l * 20,
+      storageCap: { gold: 5000 + l * 3500, elixir: 5000 + l * 3500 },
+      armyCap: 20 + l * 5,
+      labLevel: Math.max(0, l - 2),
+      limits: {
+        cannon: 3 + Math.floor(l / 2),
+        archer_tower: 2 + Math.floor(l / 3),
+        mortar: 1 + Math.floor(l / 2),
+        air_defense: l >= 3 ? 1 + Math.floor(l / 4) : 0,
+        wizard_tower: l >= 5 ? 1 + Math.floor(l / 5) : 0,
+        hidden_tesla: l >= 7 ? 1 : 0,
+        x_bow: l >= 9 ? 1 : 0,
+        gold_mine: 2 + Math.floor(l / 2),
+        elixir_collector: 2 + Math.floor(l / 2),
+        dark_elixir_drill: l >= 7 ? 1 : 0,
+        gold_storage: l >= 2 ? 1 + Math.floor(l / 5) : 0,
+        elixir_storage: l >= 2 ? 1 + Math.floor(l / 5) : 0,
+        dark_elixir_storage: l >= 7 ? 1 : 0,
+        barracks: 2,
+        army_camp: 2 + Math.floor(l / 6),
+        laboratory: l >= 3 ? 1 : 0,
+        spell_factory: l >= 5 ? 1 : 0,
+        builder_hut: Math.min(3, 1 + Math.floor(l / 3)),
+        hero_altar: l >= 7 ? 1 : 0
+      }
+    });
+  }
+
+  Sky.Data = {
+    buildings: buildings,
+    units: units,
+    townHall: townHall,
+    meta: {
+      comingSoon: ['Кланы', 'Война кланов', 'Питомцы', 'Осады', 'Мастерская', 'Арена', 'Достижения']
+    }
+  };
+})();
+</script>
+
+<script src="js/core/state.js"></script>
+<script src="js/ui/toast.js"></script>
+<script src="js/ui/hud.js"></script>
+<script src="js/ui/panels.js"></script>
+
+<!-- ================= заглушки платформы и арта + запуск стенда ================= -->
+<script>
+(function () {
+  window.Sky = window.Sky || {};
+
+  Sky.Platform = { id: 'local', save: function () {}, load: function () { return null; } };
+  Sky.Audio = { play: function () {}, setEnabled: function () {}, setMusic: function () {} };
+
+  /* ---------- простой арт для превью ---------- */
+  function shade(hex, amt) {
+    if (typeof hex !== 'string' || hex.charAt(0) !== '#') return hex || '#9db4d6';
+    const n = parseInt(hex.slice(1), 16);
+    let r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+    r = Math.max(0, Math.min(255, r + amt));
+    g = Math.max(0, Math.min(255, g + amt));
+    b = Math.max(0, Math.min(255, b + amt));
+    return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
+  }
+  function poly(ctx, pts, fill, stroke) {
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+    ctx.closePath();
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = Math.max(1.5, ctx.canvas.width / 90); ctx.stroke(); }
+  }
+
+  Sky.Art = {
+    buildingThumb: function (canvas, type, level) {
+      const d = (Sky.Data.buildings[type]) || {};
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width, H = canvas.height;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+      if (H < 10) return;
+
+      const col = d.color || '#9db4d6';
+      const cx = W * 0.5;
+      const cy = H * 0.74;
+      const bw = W * 0.62;
+      const bh = H * 0.26;
+      const ht = H * 0.30;
+      const lw = Math.max(1.5, W / 80);
+
+      // тень
+      ctx.fillStyle = 'rgba(0,0,0,.22)';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + bh * 0.34, bw * 0.55, bh * 0.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      const L = [cx - bw / 2, cy - ht];
+      const R = [cx + bw / 2, cy - ht];
+      const B = [cx, cy + bh / 2 - ht];
+      const T = [cx, cy - bh / 2 - ht];
+      const LB = [cx - bw / 2, cy];
+      const RB = [cx + bw / 2, cy];
+      const BB = [cx, cy + bh / 2];
+
+      // стены
+      poly(ctx, [LB, BB, B, L], shade(col, -46), 'rgba(0,0,0,.45)');
+      poly(ctx, [BB, RB, R, B], shade(col, -20), 'rgba(0,0,0,.45)');
+
+      // крыша-шатёр
+      const apex = [cx, T[1] - ht * 0.85];
+      poly(ctx, [L, T, apex], shade(col, 42), 'rgba(0,0,0,.4)');
+      poly(ctx, [T, R, apex], shade(col, 24), 'rgba(0,0,0,.4)');
+      poly(ctx, [R, B, apex], shade(col, -6), 'rgba(0,0,0,.4)');
+      poly(ctx, [B, L, apex], shade(col, -26), 'rgba(0,0,0,.4)');
+
+      // дверь
+      ctx.fillStyle = 'rgba(36,24,12,.6)';
+      ctx.beginPath();
+      ctx.ellipse(cx - bw * 0.12, cy + bh * 0.02, bw * 0.075, bh * 0.24, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // флажок / ресурс
+      if (type === 'townhall') {
+        ctx.strokeStyle = '#6b4a1e';
+        ctx.lineWidth = lw;
+        ctx.beginPath();
+        ctx.moveTo(apex[0], apex[1]);
+        ctx.lineTo(apex[0], apex[1] - H * 0.13);
+        ctx.stroke();
+        poly(ctx, [[apex[0], apex[1] - H * 0.13], [apex[0] + W * 0.11, apex[1] - H * 0.1], [apex[0], apex[1] - H * 0.07]], '#e5533d');
+      } else if (d.category === 'resource' || d.category === 'storage') {
+        const cur = (d.levels && d.levels[0] && d.levels[0].currency) || 'gold';
+        const cc = cur === 'dark' ? '#a888e0' : cur === 'elixir' ? '#d79bf5' : '#ffdc72';
+        ctx.beginPath();
+        ctx.ellipse(cx, apex[1] - H * 0.08, W * 0.055, W * 0.055, 0, 0, Math.PI * 2);
+        ctx.fillStyle = cc;
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(0,0,0,.4)';
+        ctx.lineWidth = lw;
+        ctx.stroke();
+      } else if (d.category === 'defense') {
+        // ствол
+        ctx.fillStyle = '#3c465c';
+        ctx.beginPath();
+        ctx.roundRect ? ctx.roundRect(cx - W * 0.03, apex[1] - H * 0.12, W * 0.16, H * 0.055, 6) : ctx.rect(cx - W * 0.03, apex[1] - H * 0.12, W * 0.16, H * 0.055);
+        ctx.fill();
+      }
+    },
+
+    unitThumb: function (canvas, id) {
+      const u = (Sky.Data.units[id]) || {};
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width, H = canvas.height;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+      if (H < 10) return;
+
+      const col = u.color || '#ffcf57';
+      const cx = W * 0.5;
+      const cy = H * 0.60;
+      const r = Math.min(W, H) * 0.24;
+      const lw = Math.max(1.5, W / 70);
+
+      // тень
+      ctx.fillStyle = 'rgba(0,0,0,.22)';
+      ctx.beginPath();
+      ctx.ellipse(cx, H * 0.9, r * 1.05, r * 0.32, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // крылья дракона
+      if (id === 'dragon') {
+        ctx.fillStyle = shade(col, -30);
+        ctx.beginPath();
+        ctx.moveTo(cx - r * 0.4, cy - r * 0.2);
+        ctx.lineTo(cx - r * 1.7, cy - r * 0.9);
+        ctx.lineTo(cx - r * 1.2, cy + r * 0.4);
+        ctx.closePath(); ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(cx + r * 0.4, cy - r * 0.2);
+        ctx.lineTo(cx + r * 1.7, cy - r * 0.9);
+        ctx.lineTo(cx + r * 1.2, cy + r * 0.4);
+        ctx.closePath(); ctx.fill();
+      }
+
+      // тело
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + r * 0.5, r * 0.82, r * 1.08, 0, 0, Math.PI * 2);
+      ctx.fillStyle = shade(col, -16);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,.45)';
+      ctx.lineWidth = lw;
+      ctx.stroke();
+
+      // голова
+      ctx.beginPath();
+      ctx.arc(cx, cy - r * 0.62, r * 0.7, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffd9a8';
+      ctx.fill();
+      ctx.stroke();
+
+      // шлем/шляпа
+      if (id === 'wizard') {
+        poly(ctx, [[cx - r * 0.8, cy - r * 0.75], [cx, cy - r * 1.95], [cx + r * 0.8, cy - r * 0.75]], col, 'rgba(0,0,0,.45)');
+      } else if (u.kind === 'hero') {
+        ctx.fillStyle = '#ffd257';
+        ctx.beginPath();
+        ctx.moveTo(cx - r * 0.7, cy - r * 0.98);
+        ctx.lineTo(cx - r * 0.45, cy - r * 1.5);
+        ctx.lineTo(cx - r * 0.15, cy - r * 1.05);
+        ctx.lineTo(cx + r * 0.15, cy - r * 1.55);
+        ctx.lineTo(cx + r * 0.45, cy - r * 1.05);
+        ctx.lineTo(cx + r * 0.7, cy - r * 1.5);
+        ctx.lineTo(cx + r * 0.85, cy - r * 0.9);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        ctx.beginPath();
+        ctx.arc(cx, cy - r * 0.68, r * 0.76, Math.PI * 1.02, Math.PI * 1.98);
+        ctx.closePath();
+        ctx.fillStyle = col;
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // глаза
+      ctx.fillStyle = '#26324a';
+      ctx.beginPath();
+      ctx.arc(cx - r * 0.25, cy - r * 0.5, r * 0.09, 0, Math.PI * 2);
+      ctx.arc(cx + r * 0.25, cy - r * 0.5, r * 0.09, 0, Math.PI * 2);
+      ctx.fill();
+
+      // оружие
+      if (id === 'knight' || id === 'king') {
+        ctx.strokeStyle = '#dfe7f5';
+        ctx.lineWidth = lw * 2;
+        ctx.beginPath();
+        ctx.moveTo(cx + r * 0.9, cy - r * 0.1);
+        ctx.lineTo(cx + r * 1.4, cy - r * 1.2);
+        ctx.stroke();
+      } else if (id === 'archer' || id === 'queen') {
+        ctx.strokeStyle = '#8a5a2b';
+        ctx.lineWidth = lw * 1.6;
+        ctx.beginPath();
+        ctx.arc(cx + r * 1.0, cy, r * 0.8, -Math.PI * 0.6, Math.PI * 0.6);
+        ctx.stroke();
+      }
+    }
+  };
+
+  /* ---------- состояние деревни ---------- */
+  Sky.State.newGame();
+  const g = Sky.State.game;
+  const now = Date.now();
+
+  g.resources = { gold: 8200, elixir: 6400, dark: 15000, gems: 350 };
+  g.trophies = 420;
+  g.stats = { attacks: 14, wins: 9, stars: 27, lootGold: 18400, lootElixir: 12200 };
+  g.builders = 2;
+  g.heroes = { king: { level: 1 }, queen: { level: 0 } };
+  g.army = { knight: 3, archer: 2 };
+  g.training = [
+    { unitId: 'knight', count: 2, startAt: now - 4000, endAt: now + 16000 },
+    { unitId: 'archer', count: 3, startAt: now + 16000, endAt: now + 46000 }
+  ];
+
+  const used = {};
+  g.buildings.forEach(function (b) {
+    used[b.type] = (used[b.type] || 0) + 1;
+    if (b.type === 'townhall') b.level = 7;
+    if (b.type === 'cannon') b.level = 4;
+    if (b.type === 'gold_mine') { b.level = 5; b.lastCollect = now - 2.5 * 3600 * 1000; }
+    if (b.type === 'elixir_collector') { b.level = 5; b.lastCollect = now - 1.2 * 3600 * 1000; }
+    if (b.type === 'barracks') b.level = 4;
+    if (b.type === 'army_camp') b.level = 3;
+  });
+
+  function add(type, x, y, level, extra) {
+    const b = Object.assign({
+      uid: g.nextUid++, type: type, x: x, y: y, level: level,
+      upTo: null, upEnd: null, lastCollect: now, stored: 0
+    }, extra || {});
+    g.buildings.push(b);
+    return b;
+  }
+
+  add('archer_tower', 27, 20, 3);
+  add('mortar', 17, 26, 2);
+  add('gold_storage', 15, 19, 4);
+  add('elixir_storage', 27, 26, 4);
+  add('hero_altar', 22, 27, 1);
+  add('wall', 19, 17, 3);
+  add('wall', 20, 17, 3);
+  add('wall', 21, 17, 3);
+  // стройка «в процессе»
+  add('cannon', 30, 23, 2, { upTo: 3, upEnd: now + 125000, upTime: 180000 });
+
+  Sky.UI.init();
+
+  Sky.UI.setDock([
+    { id: 'shop', label: 'Магазин', icon: '#i-gold', onClick: openShop },
+    { id: 'army', label: 'Армия', icon: '#i-shield', badge: 2, onClick: function () { Sky.UI.openArmy(); } },
+    { id: 'attack', label: 'Атака', icon: '#i-swords', big: true, onClick: function () { Sky.UI.toast('Тут будет бой', 'good', '#i-swords'); } },
+    { id: 'more', label: 'Ещё', icon: '#i-gear', onClick: function () { Sky.UI.openSettings(); } }
+  ]);
+
+  Sky.Bus.emit('game:changed');
+
+  /* ---------- демо-действия ---------- */
+  function openShop() {
+    Sky.UI.openShop({
+      onPick: function (type) {
+        const d = Sky.Data.buildings[type] || {};
+        Sky.UI.toast('Выбрано: ' + (d.name || type), 'good', '#i-check');
+      },
+      onClose: function () {}
+    });
+  }
+
+  function openSheetFor(type) {
+    const b = g.buildings.filter(function (x) { return x.type === type; })[0];
+    if (!b) return;
+    Sky.UI.buildingSheet(b, {
+      onClose: function () {},
+      onMove: function (bb) {
+        Sky.UI.toast('Двигаем: ' + (Sky.Data.buildings[bb.type].name || bb.type), 'good', '#i-move');
+      },
+      onSell: function (bb) {
+        Sky.UI.toast('Продан: ' + (Sky.Data.buildings[bb.type].name || bb.type), 'gold', '#i-gold');
+      }
+    });
+  }
+
+  const testbar = document.getElementById('testbar');
+  testbar.addEventListener('click', function (ev) {
+    const btn = ev.target.closest('button');
+    if (!btn) return;
+    const t = btn.getAttribute('data-t');
+    if (t === 'shop') openShop();
+    else if (t === 'army') Sky.UI.openArmy();
+    else if (t === 'sheet') openSheetFor('cannon');
+    else if (t === 'mine') openSheetFor('gold_mine');
+    else if (t === 'modal') {
+      Sky.UI.modal({
+        title: 'Награда!',
+        icon: '#i-star',
+        text: 'Ты получил 500 золота',
+        bodyHTML: '<div class="sky-trophy-big">' + Sky.UI._icon('gold') + '<b>+500</b></div>',
+        actions: [
+          { label: 'Забрать', kind: 'primary', icon: '#i-check', onClick: function () { Sky.UI.toast('+500 золота', 'gold', '#i-gold'); } },
+          { label: 'Позже', kind: 'dark' }
+        ],
+        dismissible: true
+      });
+    } else if (t === 'toast') {
+      const demo = [
+        ['+1 000 золота', 'gold', '#i-gold'],
+        ['Мало места!', 'bad', '#i-x'],
+        ['Готово!', 'good', '#i-check'],
+        ['+500 эликсира', 'elixir', '#i-elixir']
+      ];
+      demo.forEach(function (d, i) {
+        setTimeout(function () { Sky.UI.toast(d[0], d[1], d[2]); }, i * 220);
+      });
+    } else if (t === 'settings') Sky.UI.openSettings();
+    else if (t === 'close') Sky.UI._closeAll();
+  });
+
+  /* ---------- тик: таймеры и очередь ---------- */
+  setInterval(function () { Sky.State.tick(); }, 1000);
+
+  /* ---------- фон деревни ---------- */
+  function drawVillageBg() {
+    const cv = document.getElementById('cv');
+    if (!cv) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+    cv.width = Math.round(W * dpr);
+    cv.height = Math.round(H * dpr);
+    cv.style.width = W + 'px';
+    cv.style.height = H + 'px';
+    const ctx = cv.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const grd = ctx.createLinearGradient(0, 0, 0, H);
+    grd.addColorStop(0, '#8cc964');
+    grd.addColorStop(1, '#4f8a3b');
+    ctx.fillStyle = grd;
+    ctx.fillRect(0, 0, W, H);
+
+    // изометрическая сетка
+    ctx.strokeStyle = 'rgba(30,70,25,.10)';
+    ctx.lineWidth = 1;
+    for (let y = -W / 2; y < H + W / 2; y += 32) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(W, y + W / 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(W, y - W / 2);
+      ctx.stroke();
+    }
+
+    // деревья
+    let seed = 1337;
+    function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
+    for (let i = 0; i < 22; i++) {
+      const x = rnd() * W;
+      const y = rnd() * H;
+      if (x > W * 0.1 && x < W * 0.9 && y > H * 0.25 && y < H * 0.85 && rnd() < 0.72) continue;
+      const r = 7 + rnd() * 7;
+      ctx.fillStyle = 'rgba(0,0,0,.14)';
+      ctx.beginPath(); ctx.ellipse(x, y + r * 0.9, r, r * 0.35, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#4b7a33';
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#5f9440';
+      ctx.beginPath(); ctx.arc(x - r * 0.25, y - r * 0.25, r * 0.7, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // домики
+    const small = W < 520;
+    const layout = [
+      ['townhall', 0.50, 0.44, small ? 170 : 240, small ? 130 : 176],
+      ['gold_mine', 0.19, 0.58, small ? 110 : 160, small ? 92 : 132],
+      ['elixir_collector', 0.80, 0.58, small ? 110 : 160, small ? 92 : 132],
+      ['barracks', 0.70, 0.30, small ? 92 : 132, small ? 78 : 110],
+      ['archer_tower', 0.31, 0.30, small ? 92 : 132, small ? 78 : 110]
+    ];
+    layout.forEach(function (it) {
+      const off = document.createElement('canvas');
+      off.width = Math.round(it[3] * 2);
+      off.height = Math.round(it[4] * 2);
+      try { Sky.Art.buildingThumb(off, it[0], 4); } catch (e) { /* ignore */ }
+      ctx.drawImage(off, W * it[1] - it[3] / 2, H * it[2] - it[4] / 2, it[3], it[4]);
+    });
+
+    // мягкая виньетка
+    const vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.max(W, H) * 0.75);
+    vg.addColorStop(0, 'rgba(0,0,0,0)');
+    vg.addColorStop(1, 'rgba(10,25,10,.20)');
+    ctx.fillStyle = vg;
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  drawVillageBg();
+  window.addEventListener('resize', function () { setTimeout(drawVillageBg, 60); });
+
+  // ?panel=shop|army|sheet|mine|settings|modal|toasts — для быстрых скриншотов
+  try {
+    const panel = new URLSearchParams(location.search).get('panel');
+    if (panel) setTimeout(function () {
+      if (panel === 'shop') openShop();
+      else if (panel === 'army') Sky.UI.openArmy();
+      else if (panel === 'heroes') {
+        Sky.UI.openArmy();
+        const t = document.querySelector('.atab[data-tab="heroes"]');
+        if (t) t.click();
+      }
+      else if (panel === 'sheet') openSheetFor('cannon');
+      else if (panel === 'mine') openSheetFor('gold_mine');
+      else if (panel === 'boost') {
+        const b = Sky.State.game.buildings.filter(function (x) {
+          return x.upEnd && x.upEnd > Date.now();
+        })[0];
+        if (b) Sky.UI.buildingSheet(b, { onClose: function () {}, onMove: function () {}, onSell: function () {} });
+      }
+      else if (panel === 'settings') Sky.UI.openSettings();
+      else if (panel === 'modal') testbar.querySelector('[data-t="modal"]').click();
+      else if (panel === 'toasts') testbar.querySelector('[data-t="toast"]').click();
+    }, 150);
+  } catch (e) { /* ignore */ }
+})();
+</script>
+</body>
+</html>

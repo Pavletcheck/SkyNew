@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+coc-th-tables/_raw/
+coc-th-tables/
+Clash_of_Clans_TH1-19.*
+PVE_RESEARCH.md
+BALANCE.md
+BUG_AUDIT.md
+VISUAL_AUDIT.md
+reference/
+*.jfif
+.DS_Store
+Thumbs.db
+*.log
