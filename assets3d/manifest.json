@@ -9621,6 +9621,462 @@
    }
   }
  },
+ "hidden_tesla": {
+  "footprint": [
+   2,
+   2
+  ],
+  "levels": {
+   "1": {
+    "cell": 512,
+    "px_per_tile": 164.56,
+    "anchor": [
+     256.0,
+     342.29
+    ],
+    "content_bbox": [
+     155,
+     116,
+     357,
+     406
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/hidden_tesla/lvl01/main.webp",
+      "angle": 0
+     },
+     "hidden": {
+      "path": "assets3d/hidden_tesla/lvl01/hidden.webp",
+      "angle": 0
+     }
+    }
+   },
+   "2": {
+    "cell": 512,
+    "px_per_tile": 164.56,
+    "anchor": [
+     256.0,
+     342.29
+    ],
+    "content_bbox": [
+     151,
+     107,
+     361,
+     409
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/hidden_tesla/lvl02/main.webp",
+      "angle": 0
+     },
+     "hidden": {
+      "path": "assets3d/hidden_tesla/lvl02/hidden.webp",
+      "angle": 0
+     }
+    }
+   },
+   "3": {
+    "cell": 512,
+    "px_per_tile": 164.56,
+    "anchor": [
+     256.0,
+     342.29
+    ],
+    "content_bbox": [
+     147,
+     98,
+     365,
+     411
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/hidden_tesla/lvl03/main.webp",
+      "angle": 0
+     },
+     "hidden": {
+      "path": "assets3d/hidden_tesla/lvl03/hidden.webp",
+      "angle": 0
+     }
+    }
+   },
+   "4": {
+    "cell": 512,
+    "px_per_tile": 164.56,
+    "anchor": [
+     256.0,
+     342.29
+    ],
+    "content_bbox": [
+     144,
+     90,
+     368,
+     413
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/hidden_tesla/lvl04/main.webp",
+      "angle": 0
+     },
+     "hidden": {
+      "path": "assets3d/hidden_tesla/lvl04/hidden.webp",
+      "angle": 0
+     }
+    }
+   },
+   "5": {
+    "cell": 512,
+    "px_per_tile": 164.56,
+    "anchor": [
+     256.0,
+     342.29
+    ],
+    "content_bbox": [
+     140,
+     81,
+     372,
+     416
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/hidden_tesla/lvl05/main.webp",
+      "angle": 0
+     },
+     "hidden": {
+      "path": "assets3d/hidden_tesla/lvl05/hidden.webp",
+      "angle": 0
+     }
+    }
+   },
+   "6": {
+    "cell": 512,
+    "px_per_tile": 164.56,
+    "anchor": [
+     256.0,
+     342.29
+    ],
+    "content_bbox": [
+     136,
+     72,
+     376,
+     418
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/hidden_tesla/lvl06/main.webp",
+      "angle": 0
+     },
+     "hidden": {
+      "path": "assets3d/hidden_tesla/lvl06/hidden.webp",
+      "angle": 0
+     }
+    }
+   },
+   "7": {
+    "cell": 512,
+    "px_per_tile": 164.56,
+    "anchor": [
+     256.0,
+     342.29
+    ],
+    "content_bbox": [
+     132,
+     63,
+     380,
+     421
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/hidden_tesla/lvl07/main.webp",
+      "angle": 0
+     },
+     "hidden": {
+      "path": "assets3d/hidden_tesla/lvl07/hidden.webp",
+      "angle": 0
+     }
+    }
+   },
+   "8": {
+    "cell": 512,
+    "px_per_tile": 164.56,
+    "anchor": [
+     256.0,
+     342.29
+    ],
+    "content_bbox": [
+     128,
+     54,
+     384,
+     423
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/hidden_tesla/lvl08/main.webp",
+      "angle": 0
+     },
+     "hidden": {
+      "path": "assets3d/hidden_tesla/lvl08/hidden.webp",
+      "angle": 0
+     }
+    }
+   },
+   "9": {
+    "cell": 512,
+    "px_per_tile": 164.56,
+    "anchor": [
+     256.0,
+     342.29
+    ],
+    "content_bbox": [
+     124,
+     45,
+     388,
+     426
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/hidden_tesla/lvl09/main.webp",
+      "angle": 0
+     },
+     "hidden": {
+      "path": "assets3d/hidden_tesla/lvl09/hidden.webp",
+      "angle": 0
+     }
+    }
+   },
+   "10": {
+    "cell": 512,
+    "px_per_tile": 164.56,
+    "anchor": [
+     256.0,
+     342.29
+    ],
+    "content_bbox": [
+     120,
+     37,
+     392,
+     428
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/hidden_tesla/lvl10/main.webp",
+      "angle": 0
+     },
+     "hidden": {
+      "path": "assets3d/hidden_tesla/lvl10/hidden.webp",
+      "angle": 0
+     }
+    }
+   }
+  }
+ },
+ "bomb_tower": {
+  "footprint": [
+   3,
+   3
+  ],
+  "levels": {
+   "1": {
+    "cell": 512,
+    "px_per_tile": 164.56,
+    "anchor": [
+     256.0,
+     312.32
+    ],
+    "content_bbox": [
+     124,
+     129,
+     389,
+     396
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/bomb_tower/lvl01/main.webp",
+      "angle": 0
+     }
+    }
+   },
+   "2": {
+    "cell": 512,
+    "px_per_tile": 164.56,
+    "anchor": [
+     256.0,
+     312.32
+    ],
+    "content_bbox": [
+     118,
+     121,
+     394,
+     399
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/bomb_tower/lvl02/main.webp",
+      "angle": 0
+     }
+    }
+   },
+   "3": {
+    "cell": 512,
+    "px_per_tile": 164.56,
+    "anchor": [
+     256.0,
+     312.32
+    ],
+    "content_bbox": [
+     112,
+     113,
+     400,
+     403
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/bomb_tower/lvl03/main.webp",
+      "angle": 0
+     }
+    }
+   },
+   "4": {
+    "cell": 512,
+    "px_per_tile": 164.56,
+    "anchor": [
+     256.0,
+     312.32
+    ],
+    "content_bbox": [
+     107,
+     105,
+     405,
+     406
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/bomb_tower/lvl04/main.webp",
+      "angle": 0
+     }
+    }
+   },
+   "5": {
+    "cell": 512,
+    "px_per_tile": 164.56,
+    "anchor": [
+     256.0,
+     312.32
+    ],
+    "content_bbox": [
+     101,
+     97,
+     411,
+     410
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/bomb_tower/lvl05/main.webp",
+      "angle": 0
+     }
+    }
+   },
+   "6": {
+    "cell": 512,
+    "px_per_tile": 164.56,
+    "anchor": [
+     256.0,
+     312.32
+    ],
+    "content_bbox": [
+     95,
+     90,
+     417,
+     414
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/bomb_tower/lvl06/main.webp",
+      "angle": 0
+     }
+    }
+   },
+   "7": {
+    "cell": 512,
+    "px_per_tile": 164.56,
+    "anchor": [
+     256.0,
+     312.32
+    ],
+    "content_bbox": [
+     90,
+     82,
+     422,
+     417
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/bomb_tower/lvl07/main.webp",
+      "angle": 0
+     }
+    }
+   },
+   "8": {
+    "cell": 512,
+    "px_per_tile": 164.56,
+    "anchor": [
+     256.0,
+     312.32
+    ],
+    "content_bbox": [
+     84,
+     74,
+     428,
+     421
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/bomb_tower/lvl08/main.webp",
+      "angle": 0
+     }
+    }
+   },
+   "9": {
+    "cell": 512,
+    "px_per_tile": 164.56,
+    "anchor": [
+     256.0,
+     312.32
+    ],
+    "content_bbox": [
+     79,
+     65,
+     433,
+     424
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/bomb_tower/lvl09/main.webp",
+      "angle": 0
+     }
+    }
+   },
+   "10": {
+    "cell": 512,
+    "px_per_tile": 164.56,
+    "anchor": [
+     256.0,
+     312.32
+    ],
+    "content_bbox": [
+     73,
+     57,
+     439,
+     428
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/bomb_tower/lvl10/main.webp",
+      "angle": 0
+     }
+    }
+   }
+  }
+ },
  "clan_castle": {
   "footprint": [
    4,

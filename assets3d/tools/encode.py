@@ -128,6 +128,8 @@ def main():
         "air_defense": {"footprint": [3, 3], "angles": [i * 45.0 for i in range(8)],
                         "levels": {}},
         "air_sweeper": {"footprint": [3, 3], "levels": {}},
+        "hidden_tesla": {"footprint": [2, 2], "levels": {}},
+        "bomb_tower": {"footprint": [3, 3], "levels": {}},
         "clan_castle": {"footprint": [4, 4], "levels": {}},
         "wizard_tower": {"footprint": [3, 3], "levels": {}},
         "army_camp": {"footprint": [4, 4], "levels": {}},
@@ -398,6 +400,29 @@ def main():
         }
         contact_sheet([os.path.join(ROOT, files[k]["path"]) for k in sorted(files)],
                       160, 1, os.path.join(ASSETS, "atlas", "air_sweeper_%s.webp" % key))
+
+    # ---------------- hidden tesla (deployed + hidden) and bomb tower
+    for kind, folder in (("hidden_tesla", "hidden_tesla"), ("bomb_tower", "bomb_tower")):
+        for meta in load_metas(kind):
+            lvl = meta["level"]
+            key = "lvl%02d" % lvl
+            outdir = os.path.join(ASSETS, folder, key)
+            files = {}
+            imgs = []
+            for name, fr in meta["frames"].items():
+                im = Image.open(os.path.join(ROOT, fr["file"])).convert("RGBA").transpose(FLIP)
+                out = save_webp(im, os.path.join(outdir, name + ".webp"))
+                imgs.append(im)
+                files[name] = {"path": rel(out), "angle": 0}
+            manifest[kind]["levels"][str(lvl)] = {
+                "cell": meta["cell"],
+                "px_per_tile": meta["px_per_tile"],
+                "anchor": [round(meta["cell"] - meta["anchor"][0], 2), meta["anchor"][1]],
+                "content_bbox": bbox_union(imgs),
+                "files": files,
+            }
+            contact_sheet([os.path.join(ROOT, files[k]["path"]) for k in sorted(files)],
+                          160, 2, os.path.join(ASSETS, "atlas", "%s_%s.webp" % (folder, key)))
 
     # ---------------- clan castle + wizard tower (one view per level)
     for kind, folder in (("clan_castle", "clan_castle"), ("wizard_tower", "wizard_tower")):

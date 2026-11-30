@@ -480,6 +480,7 @@
               angle: ((angle % 360) + 360) % 360,
               muzzle,
               smoke,
+              state: f.state || (/hidden/i.test(fk) ? 'hidden' : 'main'),
               spin: Array.isArray(f.spin) && f.spin.length ? f.spin.slice() : null
             });
           }
@@ -588,7 +589,7 @@
      * mask  — биты соседей стены: 1=N(-y), 2=E(+x), 4=S(+y), 8=W(-x)
      * -> { img, ax, ay, w, h, scale, angle, shape, mask, joins, muzzle } | null
      */
-    get(type, level, angle, shape, mask, fill) {
+    get(type, level, angle, shape, mask, fill, state) {
       const t = this._types[type];
       if (!t) return null;
       const L = this._pickLevel(t.levels, level);
@@ -596,14 +597,18 @@
 
       const m = mask == null ? null : (mask & 15);
       const f = fill == null ? null : clamp01(num(fill, 0));
+      const st = state || 'main';
       const aKey = angle == null ? '' : Math.round(((num(angle, 0) % 360) + 360) % 360);
       const fKey = f == null ? '' : Math.round(f * 100);
-      const key = type + '|' + L.level + '|' + aKey + '|' + (m != null ? m : (shape || '')) + '|' + fKey;
+      const key = type + '|' + L.level + '|' + aKey + '|' + (m != null ? m : (shape || '')) + '|' + fKey + '|' + st;
       if (this._cache.has(key)) return this._cache.get(key);
 
       let rec = null;
       if (L.mode === 'angle') {
-        const e = nearestAngle(L.entries, angle);
+        let entries = L.entries;
+        const byState = entries.filter((e) => (e.state || 'main') === st);
+        if (byState.length) entries = byState;
+        const e = nearestAngle(entries, angle);
         if (!e) return null;
         const img = this._images[e.path];
         if (!img) { this._enqueue(e.path); return null; }
@@ -620,7 +625,8 @@
           px_per_tile: L.px_per_tile,
           angle: e.angle,
           muzzle: e.muzzle || null,
-          smoke: e.smoke || null
+          smoke: e.smoke || null,
+          state: e.state || 'main'
         };
       } else if (L.mode === 'wall') {
         const e = pickWallEntry(L.entries, m, shape);

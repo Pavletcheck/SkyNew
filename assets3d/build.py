@@ -41,6 +41,8 @@ import castle_model as CA
 import wizard_model as WZ
 import airdef_model as AD
 import sweeper_model as SW
+import tesla_model as TS
+import bombtower_model as BT
 
 RAW = os.path.join(ASSETS, "_raw")
 CANVAS = 512
@@ -329,6 +331,58 @@ def job_citadel(levels):
         print("CITADEL lvl%02d in %.1fs" % (level, time.time() - t0))
 
 
+def job_tesla(levels):
+    """Hidden tesla: deployed + hidden frame per level (2x2)."""
+    for level in levels:
+        t0 = time.time()
+        entry = {
+            "kind": "hidden_tesla", "level": level, "cell": CANVAS,
+            "px_per_tile": round(CANVAS / ORTHO * math.sqrt(2.0), 2),
+            "footprint": [2, 2], "frames": {},
+        }
+        outdir = os.path.join(RAW, "hidden_tesla", "lvl%02d" % level)
+        os.makedirs(outdir, exist_ok=True)
+        for name, hidden in (("main", False), ("hidden", True)):
+            coll = T.new_collection("SkyNew_Tesla")
+            TS.build(level, coll, hidden=hidden)
+            cam = T.setup_rig(coll, ortho_scale=ORTHO, target=(0, 0, 0.95),
+                              resolution=CANVAS, samples=24)
+            if "anchor" not in entry:
+                entry["anchor"] = list(T.anchor_px(cam, (0, 0, 0)))
+            T.hide_all_except("SkyNew_Tesla")
+            path = os.path.join(outdir, name + ".png")
+            T.render_still(path)
+            entry["frames"][name] = {
+                "file": os.path.relpath(path, ROOT).replace("\\", "/"), "angle": 0}
+        save_meta("hidden_tesla", "l%02d" % level, entry)
+        print("TESLA lvl%02d 2 frames in %.1fs" % (level, time.time() - t0))
+
+
+def job_bombtower(levels):
+    """Bomb tower: one view per level."""
+    for level in levels:
+        t0 = time.time()
+        coll = T.new_collection("SkyNew_BombTower")
+        BT.build(level, coll)
+        cam = T.setup_rig(coll, ortho_scale=ORTHO, target=CANNON_TARGET,
+                          resolution=CANVAS, samples=24)
+        T.hide_all_except("SkyNew_BombTower")
+        outdir = os.path.join(RAW, "bomb_tower", "lvl%02d" % level)
+        os.makedirs(outdir, exist_ok=True)
+        path = os.path.join(outdir, "main.png")
+        T.render_still(path)
+        entry = {
+            "kind": "bomb_tower", "level": level, "cell": CANVAS,
+            "px_per_tile": round(CANVAS / ORTHO * math.sqrt(2.0), 2),
+            "anchor": list(T.anchor_px(cam, (0, 0, 0))),
+            "footprint": [3, 3], "frames": {},
+        }
+        entry["frames"]["main"] = {
+            "file": os.path.relpath(path, ROOT).replace("\\", "/"), "angle": 0}
+        save_meta("bomb_tower", "l%02d" % level, entry)
+        print("BOMB_TOWER lvl%02d in %.1fs" % (level, time.time() - t0))
+
+
 def job_airdef(levels):
     """Air defense: 8 crystal angles per level, beam point."""
     for level in levels:
@@ -571,6 +625,10 @@ def run(job, levels, forms=None):
     elif job == "collector":
         job_fillable("elixir_collector", CL, levels, "SkyNew_Collector",
                   (0, 0, 1.585), spins=[0.0, 22.5, 45.0, 67.5])
+    elif job == "tesla":
+        job_tesla(levels)
+    elif job == "bombtower":
+        job_bombtower(levels)
     elif job == "airdef":
         job_airdef(levels)
     elif job == "sweeper":

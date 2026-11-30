@@ -325,7 +325,7 @@
     return (a + 360) % 360;
   }
 
-  function spriteFor(b, angle, spinFrame) {
+  function spriteFor(b, angle, spinFrame, state) {
     const mask = b.wall ? wallMask(b) : null;
     const shape = mask != null ? wallShapeFromMask(mask) : null;
     const hasSprites = !!(Sky.Assets && Sky.Assets.has && Sky.Assets.has(b.type));
@@ -333,7 +333,7 @@
       ? Math.round((((angle % 360) + 360) % 360) / 22.5) % 16
       : 0;
     const key = b.type + '|' + b.level + '|' + b.w + '|' + b.h + '|' + angleBucket + '|' +
-      (mask != null ? mask : '') + '|' + (spinFrame == null ? '' : spinFrame);
+      (mask != null ? mask : '') + '|' + (spinFrame == null ? '' : spinFrame) + '|' + (state || 'main');
     if (spriteCache.has(key)) return spriteCache.get(key);
 
     const W = Math.round((b.w + b.h) * Iso.TW / 2 + 128);
@@ -352,7 +352,7 @@
         c.translate(ax, ay);
         Sky.Art.drawBuilding(c, {
           type: b.type, level: b.level || 1, w: b.w, h: b.h, time: 0,
-          angle: angle || 0, shape, mask, spinFrame
+          angle: angle || 0, shape, mask, spinFrame, state
         });
         c.restore();
         ok = true;
@@ -2470,23 +2470,24 @@
         const sp = rubbleSprite(b.w, b.h);
         ctx.drawImage(sp.cv, p.x - sp.ax, p.y - sp.ay, sp.W, sp.H);
       } else {
-        if (b.isTesla && b.emerge < 0.45) {
-          // холмик
+        const teslaHidden = !!(b.isTesla && b.emerge < 0.45);
+        const state = teslaHidden ? 'hidden' : 'main';
+        const spin = !!(Sky.Assets && Sky.Assets.hasSpin && Sky.Assets.hasSpin(b.type));
+        const spinFrame = spin ? Math.floor(now / 1000 * 2) : null;
+        const sp = spriteFor(b, defenseAngle(b), spinFrame, state);
+        let sc = 1, dy = 0;
+        if (b.isTesla && !teslaHidden && b.emerge < 1) {
+          const k = Math.max(0, Math.min(1, (b.emerge - 0.45) / 0.55));
+          sc = 0.82 + 0.18 * k;
+          dy = (1 - k) * 8;
+        }
+        if (sc !== 1 || dy !== 0) {
           ctx.save();
-          ctx.translate(p.x, p.y);
-          isoShadow(ctx, 1, 1, 0.18);
-          ctx.beginPath();
-          ctx.ellipse(0, -4, 17, 9, 0, 0, TAU);
-          ctx.fillStyle = '#9b7b4f';
-          ctx.fill();
-          ctx.strokeStyle = 'rgba(0,0,0,.25)';
-          ctx.lineWidth = 2;
-          ctx.stroke();
+          ctx.translate(p.x, p.y + dy);
+          ctx.scale(sc, sc);
+          ctx.drawImage(sp.cv, -sp.ax, -sp.ay, sp.W, sp.H);
           ctx.restore();
         } else {
-          const spin = !!(Sky.Assets && Sky.Assets.hasSpin && Sky.Assets.hasSpin(b.type));
-          const spinFrame = spin ? Math.floor(now / 1000 * 2) : null;
-          const sp = spriteFor(b, defenseAngle(b), spinFrame);
           ctx.drawImage(sp.cv, p.x - sp.ax, p.y - sp.ay, sp.W, sp.H);
         }
       }

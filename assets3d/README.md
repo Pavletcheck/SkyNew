@@ -20,6 +20,8 @@ assets3d/
   barracks/lvlNN/main.webp           10  (10 уровней, один вид, 512×512)
   air_defense/lvlNN/angNNN.webp      80  (10 уровней × 8 углов, eam)
   air_sweeper/lvlNN/main[_s1..3].webp 40 (10 уровней × 4 кадра пропеллера)
+  hidden_tesla/lvlNN/main.webp + hidden.webp 20 (10 уровней × 2 состояния)
+  bomb_tower/lvlNN/main.webp         10  (10 уровней, один вид)
   clan_castle/lvlNN/main.webp        10  (10 уровней, 768×768, 4×4)
   wizard_tower/lvlNN/main.webp       10  (10 уровней, 640×640, 3×3)
   army_camp/lvlNN/main[_s1..3].webp   40  (10 уровней × 4 кадра пропеллера, 768×768)

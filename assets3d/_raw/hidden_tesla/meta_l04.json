@@ -1,0 +1,24 @@
+{
+ "kind": "hidden_tesla",
+ "level": 4,
+ "cell": 512,
+ "px_per_tile": 164.56,
+ "footprint": [
+  2,
+  2
+ ],
+ "frames": {
+  "main": {
+   "file": "assets3d/_raw/hidden_tesla/lvl04/main.png",
+   "angle": 0
+  },
+  "hidden": {
+   "file": "assets3d/_raw/hidden_tesla/lvl04/hidden.png",
+   "angle": 0
+  }
+ },
+ "anchor": [
+  256.0,
+  342.29
+ ]
+}

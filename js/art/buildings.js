@@ -2989,7 +2989,7 @@
     if (o.spinFrame != null && typeof A.getSpin === 'function') {
       rec = A.getSpin(type, level, o.fill, o.spinFrame, o.angle);
     }
-    if (!rec) rec = A.get(type, level, o.angle, o.shape, o.mask, o.fill);
+    if (!rec) rec = A.get(type, level, o.angle, o.shape, o.mask, o.fill, o.state);
     if (!rec || !rec.img) return null;
     const w = rec.w || rec.img.naturalWidth || rec.img.width;
     const h = rec.h || rec.img.naturalHeight || rec.img.height;
