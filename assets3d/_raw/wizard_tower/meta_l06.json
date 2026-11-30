@@ -1,0 +1,20 @@
+{
+ "kind": "wizard_tower",
+ "level": 6,
+ "cell": 640,
+ "px_per_tile": 164.56,
+ "anchor": [
+  320.0,
+  497.13
+ ],
+ "footprint": [
+  3,
+  3
+ ],
+ "frames": {
+  "main": {
+   "file": "assets3d/_raw/wizard_tower/lvl06/main.png",
+   "angle": 0
+  }
+ }
+}

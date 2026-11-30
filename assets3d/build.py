@@ -37,6 +37,8 @@ import hut_model as H
 import mortar_model as MO
 import barracks_model as BK
 import armycamp_model as AC
+import castle_model as CA
+import wizard_model as WZ
 
 RAW = os.path.join(ASSETS, "_raw")
 CANVAS = 512
@@ -325,6 +327,56 @@ def job_citadel(levels):
         print("CITADEL lvl%02d in %.1fs" % (level, time.time() - t0))
 
 
+def job_castle(levels):
+    """Clan castle: 4x4, one view per level, 768 canvas."""
+    for level in levels:
+        t0 = time.time()
+        coll = T.new_collection("SkyNew_Castle")
+        CA.build(level, coll)
+        cam = T.setup_rig(coll, ortho_scale=CITADEL_ORTHO, target=(0, 0, 1.10),
+                          resolution=CITADEL_CANVAS, samples=24)
+        T.hide_all_except("SkyNew_Castle")
+        outdir = os.path.join(RAW, "clan_castle", "lvl%02d" % level)
+        os.makedirs(outdir, exist_ok=True)
+        path = os.path.join(outdir, "main.png")
+        T.render_still(path)
+        entry = {
+            "kind": "clan_castle", "level": level, "cell": CITADEL_CANVAS,
+            "px_per_tile": round(CITADEL_CANVAS / CITADEL_ORTHO * math.sqrt(2.0), 2),
+            "anchor": list(T.anchor_px(cam, (0, 0, 0))),
+            "footprint": [4, 4], "frames": {},
+        }
+        entry["frames"]["main"] = {
+            "file": os.path.relpath(path, ROOT).replace("\\", "/"), "angle": 0}
+        save_meta("clan_castle", "l%02d" % level, entry)
+        print("CLAN_CASTLE lvl%02d in %.1fs" % (level, time.time() - t0))
+
+
+def job_wizard(levels):
+    """Wizard tower: 3x3, one view per level, 640 canvas (tall)."""
+    for level in levels:
+        t0 = time.time()
+        coll = T.new_collection("SkyNew_Wizard")
+        WZ.build(level, coll)
+        cam = T.setup_rig(coll, ortho_scale=ARCHER_ORTHO, target=(0, 0, 1.95),
+                          resolution=ARCHER_CANVAS, samples=24)
+        T.hide_all_except("SkyNew_Wizard")
+        outdir = os.path.join(RAW, "wizard_tower", "lvl%02d" % level)
+        os.makedirs(outdir, exist_ok=True)
+        path = os.path.join(outdir, "main.png")
+        T.render_still(path)
+        entry = {
+            "kind": "wizard_tower", "level": level, "cell": ARCHER_CANVAS,
+            "px_per_tile": round(ARCHER_CANVAS / ARCHER_ORTHO * math.sqrt(2.0), 2),
+            "anchor": list(T.anchor_px(cam, (0, 0, 0))),
+            "footprint": [3, 3], "frames": {},
+        }
+        entry["frames"]["main"] = {
+            "file": os.path.relpath(path, ROOT).replace("\\", "/"), "angle": 0}
+        save_meta("wizard_tower", "l%02d" % level, entry)
+        print("WIZARD lvl%02d in %.1fs" % (level, time.time() - t0))
+
+
 def job_barracks(levels):
     """Barracks: one view per level."""
     for level in levels:
@@ -457,6 +509,10 @@ def run(job, levels, forms=None):
     elif job == "collector":
         job_fillable("elixir_collector", CL, levels, "SkyNew_Collector",
                   (0, 0, 1.585), spins=[0.0, 22.5, 45.0, 67.5])
+    elif job == "castle":
+        job_castle(levels)
+    elif job == "wizard":
+        job_wizard(levels)
     elif job == "barracks":
         job_barracks(levels)
     elif job == "armycamp":

@@ -8515,6 +8515,422 @@
    }
   }
  },
+ "clan_castle": {
+  "footprint": [
+   4,
+   4
+  ],
+  "levels": {
+   "1": {
+    "cell": 768,
+    "px_per_tile": 164.56,
+    "anchor": [
+     384.0,
+     483.92
+    ],
+    "content_bbox": [
+     143,
+     127,
+     623,
+     628
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/clan_castle/lvl01/main.webp",
+      "angle": 0
+     }
+    }
+   },
+   "2": {
+    "cell": 768,
+    "px_per_tile": 164.56,
+    "anchor": [
+     384.0,
+     483.92
+    ],
+    "content_bbox": [
+     139,
+     121,
+     627,
+     631
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/clan_castle/lvl02/main.webp",
+      "angle": 0
+     }
+    }
+   },
+   "3": {
+    "cell": 768,
+    "px_per_tile": 164.56,
+    "anchor": [
+     384.0,
+     483.92
+    ],
+    "content_bbox": [
+     135,
+     104,
+     631,
+     633
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/clan_castle/lvl03/main.webp",
+      "angle": 0
+     }
+    }
+   },
+   "4": {
+    "cell": 768,
+    "px_per_tile": 164.56,
+    "anchor": [
+     384.0,
+     483.92
+    ],
+    "content_bbox": [
+     131,
+     98,
+     635,
+     636
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/clan_castle/lvl04/main.webp",
+      "angle": 0
+     }
+    }
+   },
+   "5": {
+    "cell": 768,
+    "px_per_tile": 164.56,
+    "anchor": [
+     384.0,
+     483.92
+    ],
+    "content_bbox": [
+     126,
+     91,
+     639,
+     638
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/clan_castle/lvl05/main.webp",
+      "angle": 0
+     }
+    }
+   },
+   "6": {
+    "cell": 768,
+    "px_per_tile": 164.56,
+    "anchor": [
+     384.0,
+     483.92
+    ],
+    "content_bbox": [
+     122,
+     85,
+     643,
+     641
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/clan_castle/lvl06/main.webp",
+      "angle": 0
+     }
+    }
+   },
+   "7": {
+    "cell": 768,
+    "px_per_tile": 164.56,
+    "anchor": [
+     384.0,
+     483.92
+    ],
+    "content_bbox": [
+     118,
+     78,
+     648,
+     643
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/clan_castle/lvl07/main.webp",
+      "angle": 0
+     }
+    }
+   },
+   "8": {
+    "cell": 768,
+    "px_per_tile": 164.56,
+    "anchor": [
+     384.0,
+     483.92
+    ],
+    "content_bbox": [
+     114,
+     72,
+     652,
+     646
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/clan_castle/lvl08/main.webp",
+      "angle": 0
+     }
+    }
+   },
+   "9": {
+    "cell": 768,
+    "px_per_tile": 164.56,
+    "anchor": [
+     384.0,
+     483.92
+    ],
+    "content_bbox": [
+     110,
+     65,
+     656,
+     648
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/clan_castle/lvl09/main.webp",
+      "angle": 0
+     }
+    }
+   },
+   "10": {
+    "cell": 768,
+    "px_per_tile": 164.56,
+    "anchor": [
+     384.0,
+     483.92
+    ],
+    "content_bbox": [
+     105,
+     59,
+     660,
+     651
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/clan_castle/lvl10/main.webp",
+      "angle": 0
+     }
+    }
+   }
+  }
+ },
+ "wizard_tower": {
+  "footprint": [
+   3,
+   3
+  ],
+  "levels": {
+   "1": {
+    "cell": 640,
+    "px_per_tile": 164.56,
+    "anchor": [
+     320.0,
+     497.13
+    ],
+    "content_bbox": [
+     208,
+     152,
+     432,
+     567
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/wizard_tower/lvl01/main.webp",
+      "angle": 0
+     }
+    }
+   },
+   "2": {
+    "cell": 640,
+    "px_per_tile": 164.56,
+    "anchor": [
+     320.0,
+     497.13
+    ],
+    "content_bbox": [
+     204,
+     139,
+     436,
+     570
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/wizard_tower/lvl02/main.webp",
+      "angle": 0
+     }
+    }
+   },
+   "3": {
+    "cell": 640,
+    "px_per_tile": 164.56,
+    "anchor": [
+     320.0,
+     497.13
+    ],
+    "content_bbox": [
+     200,
+     127,
+     440,
+     572
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/wizard_tower/lvl03/main.webp",
+      "angle": 0
+     }
+    }
+   },
+   "4": {
+    "cell": 640,
+    "px_per_tile": 164.56,
+    "anchor": [
+     320.0,
+     497.13
+    ],
+    "content_bbox": [
+     196,
+     114,
+     444,
+     575
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/wizard_tower/lvl04/main.webp",
+      "angle": 0
+     }
+    }
+   },
+   "5": {
+    "cell": 640,
+    "px_per_tile": 164.56,
+    "anchor": [
+     320.0,
+     497.13
+    ],
+    "content_bbox": [
+     192,
+     94,
+     448,
+     577
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/wizard_tower/lvl05/main.webp",
+      "angle": 0
+     }
+    }
+   },
+   "6": {
+    "cell": 640,
+    "px_per_tile": 164.56,
+    "anchor": [
+     320.0,
+     497.13
+    ],
+    "content_bbox": [
+     188,
+     81,
+     452,
+     580
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/wizard_tower/lvl06/main.webp",
+      "angle": 0
+     }
+    }
+   },
+   "7": {
+    "cell": 640,
+    "px_per_tile": 164.56,
+    "anchor": [
+     320.0,
+     497.13
+    ],
+    "content_bbox": [
+     184,
+     68,
+     456,
+     582
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/wizard_tower/lvl07/main.webp",
+      "angle": 0
+     }
+    }
+   },
+   "8": {
+    "cell": 640,
+    "px_per_tile": 164.56,
+    "anchor": [
+     320.0,
+     497.13
+    ],
+    "content_bbox": [
+     180,
+     42,
+     460,
+     585
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/wizard_tower/lvl08/main.webp",
+      "angle": 0
+     }
+    }
+   },
+   "9": {
+    "cell": 640,
+    "px_per_tile": 164.56,
+    "anchor": [
+     320.0,
+     497.13
+    ],
+    "content_bbox": [
+     176,
+     29,
+     464,
+     587
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/wizard_tower/lvl09/main.webp",
+      "angle": 0
+     }
+    }
+   },
+   "10": {
+    "cell": 640,
+    "px_per_tile": 164.56,
+    "anchor": [
+     320.0,
+     497.13
+    ],
+    "content_bbox": [
+     172,
+     16,
+     468,
+     590
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/wizard_tower/lvl10/main.webp",
+      "angle": 0
+     }
+    }
+   }
+  }
+ },
  "army_camp": {
   "footprint": [
    4,
