@@ -315,6 +315,7 @@ def build(level, coll):
         ob.parent = root
         T.outline_of(coll, ob, 0.032).parent = root
     root.scale = (cfg["K"], cfg["K"], cfg["K"])
+    root.rotation_euler = (0, 0, math.radians(-90))
 
     smoke = Vector((0.72, -0.42, BASE_H + cfg["hall_h"] + cfg["roof_h"] * 0.55 + 0.60))
     flag = Vector((0.0, -0.28, cfg["keep_top"] + 0.95))

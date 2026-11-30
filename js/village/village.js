@@ -56,7 +56,7 @@
     pointerTile: { x: 22, y: 22 },
     blockPan: false,
     ground: null,
-    groundScale: 0.62,
+    groundScale: 0.8,
     decor: null,
     bob: 0,
     hint: null,
@@ -287,56 +287,182 @@
       c.lineTo(B.x, B.y);
       c.lineTo(L.x, L.y);
       c.closePath();
-      c.fillStyle = '#5e9c43';
+      const grassGrad = c.createLinearGradient(T.x, T.y, B.x, B.y);
+      grassGrad.addColorStop(0, '#79b957');
+      grassGrad.addColorStop(0.45, '#70ae4e');
+      grassGrad.addColorStop(1, '#65a246');
+      c.fillStyle = grassGrad;
       c.fill();
 
-      for (let y = -m; y < C.GRID + m; y++) {
-        for (let x = -m; x < C.GRID + m; x++) {
-          const even = (x + y) % 2 === 0;
-          c.fillStyle = even ? '#79b957' : '#72b050';
-          const p = [
-            Iso.project(x, y), Iso.project(x + 1, y),
-            Iso.project(x + 1, y + 1), Iso.project(x, y + 1)
-          ];
-          c.beginPath();
-          c.moveTo(p[0].x, p[0].y);
-          for (let i = 1; i < 4; i++) c.lineTo(p[i].x, p[i].y);
-          c.closePath();
-          c.fill();
-        }
+      c.save();
+      c.beginPath();
+      c.moveTo(T.x, T.y);
+      c.lineTo(R.x, R.y);
+      c.lineTo(B.x, B.y);
+      c.lineTo(L.x, L.y);
+      c.closePath();
+      c.clip();
+
+      seed = 777;
+      const TAU = Math.PI * 2;
+      const cx = 0;
+      const cy = (T.y + B.y) / 2;
+
+      // Крупные мягкие пятна света/тени — газон не плоский.
+      const spots = [];
+      for (let i = 0; i < 18; i++) {
+        const x = -m + rnd() * size;
+        const y = -m + rnd() * size;
+        const r = 70 + rnd() * 190;
+        spots.push({ x, y, r });
+        const p = Iso.project(x, y);
+        const light = i % 3 !== 0;
+        const g = c.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
+        g.addColorStop(0, light ? 'rgba(170,216,126,0.060)' : 'rgba(42,92,32,0.065)');
+        g.addColorStop(0.55, light ? 'rgba(170,216,126,0.030)' : 'rgba(42,92,32,0.035)');
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        c.fillStyle = g;
+        c.fillRect(p.x - r, p.y - r, r * 2, r * 2);
       }
 
-      // пятна травы
-      seed = 7;
-      for (let i = 0; i < 320; i++) {
-        const x = rnd() * size - m, y = rnd() * size - m;
+      // Мелкие кочки/кустики для неровности тона.
+      for (let i = 0; i < 180; i++) {
+        const x = -m + rnd() * size;
+        const y = -m + rnd() * size;
         const p = Iso.project(x, y);
-        c.fillStyle = i % 3 === 0 ? 'rgba(96,160,72,.5)' : 'rgba(56,116,44,.22)';
+        c.fillStyle = i % 2 === 0 ? 'rgba(150,198,106,0.055)' : 'rgba(48,100,36,0.055)';
         c.beginPath();
-        c.ellipse(p.x, p.y, 5 + rnd() * 9, 2 + rnd() * 4, 0, 0, Math.PI * 2);
+        c.ellipse(p.x, p.y, 4 + rnd() * 9, 1.5 + rnd() * 3.5, 0, 0, TAU);
         c.fill();
       }
 
-      // сетка
-      c.strokeStyle = 'rgba(28,66,24,0.13)';
-      c.lineWidth = 1.2;
-      for (let i = 0; i <= C.GRID; i += 2) {
+      // Мелкая трава: плотный повторяемый тайл + дополнительные травинки
+      // у краёв и вокруг пятен, чтобы не было видно повторений.
+      const shades = ['#4c8634', '#58963b', '#67a846', '#7ab954'];
+      const tile = document.createElement('canvas');
+      tile.width = 256;
+      tile.height = 256;
+      const tc = tile.getContext('2d');
+      for (let i = 0; i < 1300; i++) {
+        const x = rnd() * 256;
+        const y = rnd() * 256;
+        const len = 1.4 + rnd() * 2.4;
+        const lean = (rnd() - 0.5) * 1.8;
+        tc.strokeStyle = shades[(rnd() * shades.length) | 0];
+        tc.globalAlpha = 0.20 + rnd() * 0.16;
+        tc.lineWidth = 1.2 + rnd() * 0.6;
+        for (let dx = -256; dx <= 256; dx += 256) {
+          for (let dy = -256; dy <= 256; dy += 256) {
+            tc.beginPath();
+            tc.moveTo(x + dx, y + dy);
+            tc.lineTo(x + dx + lean, y + dy - len);
+            tc.stroke();
+          }
+        }
+      }
+      for (let i = 0; i < 260; i++) {
+        const x = rnd() * 256;
+        const y = rnd() * 256;
+        const r = 0.8 + rnd() * 1.1;
+        tc.fillStyle = i % 2 ? '#8cc35f' : '#3f7a2e';
+        tc.globalAlpha = 0.22 + rnd() * 0.16;
+        for (let dx = -256; dx <= 256; dx += 256) {
+          for (let dy = -256; dy <= 256; dy += 256) {
+            tc.beginPath();
+            tc.arc(x + dx, y + dy, r, 0, TAU);
+            tc.fill();
+          }
+        }
+      }
+      const grassPattern = c.createPattern(tile, 'repeat');
+      if (grassPattern) {
+        c.fillStyle = grassPattern;
+        c.fillRect(-W / 2, T.y, W, B.y - T.y);
+      }
+
+      // Дополнительная плотность у краёв и пятен.
+      for (let i = 0; i < 3200; i++) {
+        let x, y;
+        const mode = i % 10;
+        if (mode < 3 && spots.length) {
+          const sp = spots[(i / 10 | 0) % spots.length];
+          const ang = rnd() * TAU;
+          const rr = Math.sqrt(rnd()) * sp.r * 0.8;
+          x = sp.x + Math.cos(ang) * rr / Iso.TW;
+          y = sp.y + Math.sin(ang) * rr / Iso.TH;
+        } else if (mode < 6) {
+          const side = (rnd() * 4) | 0;
+          const t = rnd() * size;
+          const d = 1 + rnd() * 4.5;
+          if (side === 0) { x = -m + t; y = -m + d; }
+          else if (side === 1) { x = -m + t; y = C.GRID + m - d; }
+          else if (side === 2) { x = -m + d; y = -m + t; }
+          else { x = C.GRID + m - d; y = -m + t; }
+        } else {
+          x = -m + rnd() * size;
+          y = -m + rnd() * size;
+        }
+        x = Math.max(-m + 0.05, Math.min(C.GRID + m - 0.05, x));
+        y = Math.max(-m + 0.05, Math.min(C.GRID + m - 0.05, y));
+        const p = Iso.project(x, y);
+        const len = 1.5 + rnd() * 2.5;
+        const lean = (rnd() - 0.5) * 1.8;
+        c.strokeStyle = shades[(rnd() * shades.length) | 0];
+        c.globalAlpha = 0.20 + rnd() * 0.16;
+        c.lineWidth = 1.2 + rnd() * 0.6;
+        c.beginPath();
+        c.moveTo(p.x, p.y);
+        c.lineTo(p.x + lean, p.y - len);
+        c.stroke();
+      }
+      c.globalAlpha = 1;
+
+      // Сетка клеток — тоньше и прозрачнее.
+      c.strokeStyle = 'rgba(26,62,22,0.055)';
+      c.lineWidth = 0.55;
+      for (let i = 0; i <= C.GRID; i++) {
         const a = Iso.project(i, 0), b = Iso.project(i, C.GRID);
         c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke();
         const a2 = Iso.project(0, i), b2 = Iso.project(C.GRID, i);
         c.beginPath(); c.moveTo(a2.x, a2.y); c.lineTo(b2.x, b2.y); c.stroke();
       }
 
-      // граница игрового поля
+      // Граница игрового поля.
       c.beginPath();
       c.moveTo(Iso.project(0, 0).x, Iso.project(0, 0).y);
       c.lineTo(Iso.project(C.GRID, 0).x, Iso.project(C.GRID, 0).y);
       c.lineTo(Iso.project(C.GRID, C.GRID).x, Iso.project(C.GRID, C.GRID).y);
       c.lineTo(Iso.project(0, C.GRID).x, Iso.project(0, C.GRID).y);
       c.closePath();
-      c.strokeStyle = 'rgba(30,70,25,0.26)';
-      c.lineWidth = 6;
+      c.strokeStyle = 'rgba(30,70,25,0.18)';
+      c.lineWidth = 3;
       c.stroke();
+
+      // Виньетка у края острова — лёгкий объём.
+      const vg = c.createRadialGradient(cx, cy, Math.min(W, H) * 0.18, cx, cy, Math.max(W, H) * 0.56);
+      vg.addColorStop(0, 'rgba(20,48,16,0)');
+      vg.addColorStop(0.7, 'rgba(20,48,16,0)');
+      vg.addColorStop(1, 'rgba(20,48,16,0.16)');
+      c.fillStyle = vg;
+      c.fillRect(-W / 2, T.y, W, B.y - T.y);
+
+      c.lineJoin = 'round';
+      c.lineCap = 'round';
+      for (let i = 0; i < 3; i++) {
+        const inset = 16 + i * 26;
+        const k = 1 - inset / (W / 2);
+        c.beginPath();
+        c.moveTo(cx + (T.x - cx) * k, cy + (T.y - cy) * k);
+        c.lineTo(cx + (R.x - cx) * k, cy + (R.y - cy) * k);
+        c.lineTo(cx + (B.x - cx) * k, cy + (B.y - cy) * k);
+        c.lineTo(cx + (L.x - cx) * k, cy + (L.y - cy) * k);
+        c.closePath();
+        c.strokeStyle = 'rgba(24,56,18,' + (0.035 + i * 0.012).toFixed(3) + ')';
+        c.lineWidth = 90 - i * 20;
+        c.stroke();
+      }
+
+      c.restore();
 
       // свисающие лианы
       for (let i = 0; i < 6; i++) {
@@ -761,7 +887,7 @@
         ctx.translate(p.x, p.y);
         ctx.globalAlpha = 0.75;
         this.drawBuildingArt(ctx, ghostItem.type, ghostItem.level || 1, ghostItem.def, null,
-          ghostItem.type === 'cannon' ? 135 : 0,
+          ghostItem.type === 'cannon' || ghostItem.type === 'mortar' ? 135 : 0,
           ghostItem.type === 'wall' ? 'single' : null,
           ghostItem.type === 'wall' ? 0 : null);
         ctx.restore();
@@ -779,7 +905,7 @@
       this.drawCollectAll(ctx);
     },
 
-    drawBuildingArt(ctx, type, level, def, fill, angle, shape, mask) {
+    drawBuildingArt(ctx, type, level, def, fill, angle, shape, mask, spinFrame) {
       if (Sky.Art && Sky.Art.drawBuilding) {
         const o = {
           type, level, w: def.size[0], h: def.size[1],
@@ -789,6 +915,7 @@
         if (angle != null) o.angle = angle;
         if (shape != null) o.shape = shape;
         if (mask != null) o.mask = mask;
+        if (spinFrame != null) o.spinFrame = spinFrame;
         Sky.Art.drawBuilding(ctx, o);
       } else {
         // запасная отрисовка
@@ -825,14 +952,16 @@
       const finfo = this.resourceFill(b);
       const mask = b.type === 'wall' ? wallMaskAt(b.x, b.y) : null;
       const shape = mask != null ? wallShapeFromMask(mask) : null;
-      const angle = b.type === 'cannon' ? 135 : 0;
-      const sprite = b.type === 'wall'
+      const angle = (b.type === 'cannon' || b.type === 'mortar') ? 135 : 0;
+      const spin = !!(Sky.Assets && Sky.Assets.hasSpin && Sky.Assets.hasSpin(b.type));
+      const spinFrame = spin ? Math.floor(performance.now() / 1000 * 7) : null;
+      const sprite = spin ? null : (b.type === 'wall'
         ? this.wallSprite(b.level || 1, shape, mask)
-        : this.buildingSprite(b.type, b.level || 1, def, angle);
+        : this.buildingSprite(b.type, b.level || 1, def, angle));
       if (sprite) {
         ctx.drawImage(sprite.canvas, sprite.x, sprite.y, sprite.w, sprite.h);
       } else {
-        this.drawBuildingArt(ctx, b.type, b.level || 1, def, finfo ? finfo.fill : null, angle, shape, mask);
+        this.drawBuildingArt(ctx, b.type, b.level || 1, def, finfo ? finfo.fill : null, angle, shape, mask, spinFrame);
       }
       ctx.globalAlpha = 1;
 

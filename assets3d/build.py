@@ -51,7 +51,7 @@ ARCHER_TARGET = (0, 0, 1.35)
 STORAGE_TARGET = (0, 0, 0.62)
 CITADEL_CANVAS = 768
 CITADEL_ORTHO = CITADEL_CANVAS / 164.56 * math.sqrt(2.0)
-CITADEL_TARGET = (0, 0, 1.15)
+CITADEL_TARGET = (0, 0, 1.50)
 ANGLES = [i * 22.5 for i in range(16)]
 FORMS = ["single",
          "end_px", "end_nx", "end_py", "end_ny",
@@ -255,8 +255,8 @@ def job_storage(levels):
         print("STORAGE lvl%02d %d fills in %.1fs" % (level, len(fills), time.time() - t0))
 
 
-def job_fillable(kind, module, levels, coll_name, target=None):
-    """5 fill states per level for fill-driven buildings (mine, collector)."""
+def job_fillable(kind, module, levels, coll_name, target=None, spins=None):
+    """5 fill states per level; `spins` adds rotor frames (degrees)."""
     fills = [0.0, 0.25, 0.5, 0.75, 1.0]
     for level in levels:
         t0 = time.time()
@@ -268,21 +268,28 @@ def job_fillable(kind, module, levels, coll_name, target=None):
         outdir = os.path.join(RAW, kind, "lvl%02d" % level)
         os.makedirs(outdir, exist_ok=True)
         for fill in fills:
-            coll = T.new_collection(coll_name)
-            module.build(level, fill, coll)
-            cam = T.setup_rig(coll, ortho_scale=ORTHO,
-                              target=target or CANNON_TARGET,
-                              resolution=CANVAS, samples=24)
-            if "anchor" not in entry:
-                entry["anchor"] = list(T.anchor_px(cam, (0, 0, 0)))
-            T.hide_all_except(coll_name)
+            spin_list = spins or [None]
             key = "fill%03d" % int(round(fill * 100))
-            path = os.path.join(outdir, key + ".png")
-            T.render_still(path)
-            entry["frames"][key] = {
-                "file": os.path.relpath(path, ROOT).replace("\\", "/"),
-                "fill": fill,
-            }
+            frame_entry = {"fill": fill, "files": []}
+            for si, spin in enumerate(spin_list):
+                coll = T.new_collection(coll_name)
+                if spin is None:
+                    module.build(level, fill, coll)
+                else:
+                    module.build(level, fill, coll, spin_deg=spin)
+                cam = T.setup_rig(coll, ortho_scale=ORTHO,
+                                  target=target or CANNON_TARGET,
+                                  resolution=CANVAS, samples=24)
+                if "anchor" not in entry:
+                    entry["anchor"] = list(T.anchor_px(cam, (0, 0, 0)))
+                T.hide_all_except(coll_name)
+                suffix = "" if spin is None else "_s%d" % si
+                path = os.path.join(outdir, key + suffix + ".png")
+                T.render_still(path)
+                frame_entry["files"].append(
+                    os.path.relpath(path, ROOT).replace("\\", "/"))
+            frame_entry["file"] = frame_entry["files"][0]
+            entry["frames"][key] = frame_entry
         save_meta(kind, "l%02d" % level, entry)
         print("%s lvl%02d %d fills in %.1fs" % (kind.upper(), level, len(fills), time.time() - t0))
 
@@ -343,30 +350,34 @@ def job_hut():
 
 
 def job_mortar(levels):
-    """Mortar: 10 levels, one static frame each."""
+    """Mortar: 16 turret angles per level, muzzle per frame."""
     for level in levels:
         t0 = time.time()
         coll = T.new_collection("SkyNew_Mortar")
-        MO.build(level, coll)
+        info = MO.build(level, coll)
         cam = T.setup_rig(coll, ortho_scale=ORTHO, target=CANNON_TARGET,
                           resolution=CANVAS, samples=24)
         T.hide_all_except("SkyNew_Mortar")
-        outdir = os.path.join(RAW, "mortar", "lvl%02d" % level)
-        os.makedirs(outdir, exist_ok=True)
-        path = os.path.join(outdir, "main.png")
-        T.render_still(path)
         entry = {
             "kind": "mortar", "level": level, "cell": CANVAS,
             "px_per_tile": round(CANVAS / ORTHO * math.sqrt(2.0), 2),
             "anchor": list(T.anchor_px(cam, (0, 0, 0))),
             "footprint": [3, 3], "frames": {},
         }
-        entry["frames"]["main"] = {
-            "file": os.path.relpath(path, ROOT).replace("\\", "/"),
-            "angle": 0,
-        }
+        outdir = os.path.join(RAW, "mortar", "lvl%02d" % level)
+        os.makedirs(outdir, exist_ok=True)
+        for a in ANGLES:
+            MO.set_angle(info["rig"], a)
+            name = fmt_angle(a)
+            path = os.path.join(outdir, name + ".png")
+            T.render_still(path)
+            muzzle = T.anchor_px(cam, MO.muzzle_world(info["rig"], info["muzzle_local"]))
+            entry["frames"][name] = {
+                "file": os.path.relpath(path, ROOT).replace("\\", "/"),
+                "angle": a, "muzzle": list(muzzle),
+            }
         save_meta("mortar", "l%02d" % level, entry)
-        print("MORTAR lvl%02d in %.1fs" % (level, time.time() - t0))
+        print("MORTAR lvl%02d %d frames in %.1fs" % (level, len(ANGLES), time.time() - t0))
 
 
 def run(job, levels, forms=None):
@@ -386,7 +397,8 @@ def run(job, levels, forms=None):
     elif job == "mine":
         job_fillable("gold_mine", M, levels, "SkyNew_Mine")
     elif job == "collector":
-        job_fillable("elixir_collector", CL, levels, "SkyNew_Collector", (0, 0, 0.88))
+        job_fillable("elixir_collector", CL, levels, "SkyNew_Collector",
+                  (0, 0, 1.585), spins=[0.0, 22.5, 45.0, 67.5])
     elif job == "hut":
         job_hut()
     elif job == "mortar":
@@ -399,7 +411,8 @@ def run(job, levels, forms=None):
         job_storage(levels)
         job_citadel(levels)
         job_fillable("gold_mine", M, levels, "SkyNew_Mine")
-        job_fillable("elixir_collector", CL, levels, "SkyNew_Collector", (0, 0, 0.88))
+        job_fillable("elixir_collector", CL, levels, "SkyNew_Collector",
+                  (0, 0, 1.585), spins=[0.0, 22.5, 45.0, 67.5])
     print("DONE", job)
 
 

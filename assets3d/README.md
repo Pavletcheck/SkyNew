@@ -13,6 +13,10 @@ assets3d/
   archer_tower/lvlNN/angNNN.webp    160  (10 уровней × 16 углов, 512×512, без плиты)
   gold_storage/lvlNN/fillNNN.webp    50  (10 уровней × 5 заполнений, 512×512, без крышки)
   townhall/lvlNN/main.webp           10  (10 уровней, один вид, 768×768, 4×4)
+  gold_mine/lvlNN/fillNNN.webp       50  (10 уровней × 5 заполнений, 512×512)
+  elixir_collector/lvlNN/fillNNN.webp 200 (10 уровней × 5 заполнений × 4 кадра ротора)
+  mortar/lvlNN/angNNN.webp          160  (10 уровней × 16 углов, дуло в `muzzle`)
+  builder_hut/lvl01/main.webp         1  (один уровень, 2×2, 512×512)
   check/wall_joins_1x.png, 2x.png    проверка стыков стены в масштабе 1:1
   atlas/*.webp                       контактные листы
   _template/template_scene.py        камера, свет, toon-материалы, обводка
@@ -47,6 +51,17 @@ assets3d/
   `tee_xpy|xny|ypx|ynx`, `cross`. Концы рельсов доходят до середины ребра тайла с
   нахлёстом ~1 px игры, столбы на ребро не ставятся → стыки без швов в любых сочетаниях.
   Старые ключи (`end`, `straight`, `corner`, `tee`, `end_y`) оставлены алиасами на те же файлы.
+* **Жила/коллектор**: `gold_mine` и `elixir_collector` — 3×3, без плит, 5 заполнений
+  (`fill000…100`, поле `fill` 0…1). Эфир: тело `#3FB8FF` → `#2A8FE0` у дна, мениск
+  `#9FE6FF`, пузыри `#DFF7FF`, свечение стекла `#6BD8FF` (add 18 %), стекло `#BFE9FF`.
+  Тёмный эфир (`#8c3fc0`) в этой паре не используется.
+* **Камнеброс**: `mortar` — 3×3, 10 уровней × 16 углов (вертлюг, основание неподвижно),
+  у каждого кадра `muzzle` — как у пушки.
+* **Ротор ловца**: у каждого `fillNNN` есть `spin` (4 пути, шаг `spin_step_deg = 22.5°`),
+  `path` = первый кадр; анимация — перебор массива `spin`.
+* **Разворот**: у `gold_mine` и `townhall` корень повёрнут на −90° по Z, поэтому вход/фасад
+  смотрят вправо-вниз, как у пушки/башни/склада.
+* **Хижина мастера**: `builder_hut` — 2×2, один уровень, один кадр.
 * **Склад**: `gold_storage` — открытый сундук без крышки и без плиты, 5 состояний
   (`fill000/025/050/075/100`), в записи `fill` (0…1). 1 ур. уже крупный (K 0.91), к 10 ур. 3×3.
 * **Башня**: `archer_tower` — без отдельной плиты (основание — каменная кладка башни),
@@ -65,6 +80,10 @@ $bl = "C:\Program Files (x86)\Steam\steamapps\common\Blender\blender.exe"
 & $bl -b --factory-startup --python assets3d\build.py -- --job archer  --levels 1-10
 & $bl -b --factory-startup --python assets3d\build.py -- --job storage --levels 1-10
 & $bl -b --factory-startup --python assets3d\build.py -- --job citadel --levels 1-10
+& $bl -b --factory-startup --python assets3d\build.py -- --job mine     --levels 1-10
+& $bl -b --factory-startup --python assets3d\build.py -- --job collector --levels 1-10
+& $bl -b --factory-startup --python assets3d\build.py -- --job mortar   --levels 1-10
+& $bl -b --factory-startup --python assets3d\build.py -- --job hut
 
 python assets3d\tools\encode.py        # flip + WebP + manifest + атласы
 python assets3d\tools\join_check.py    # проверка стыков стены 1×/2×

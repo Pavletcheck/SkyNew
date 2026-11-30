@@ -12,9 +12,133 @@
   3
  ],
  "frames": {
-  "main": {
-   "file": "assets3d/_raw/mortar/lvl01/main.png",
-   "angle": 0
+  "ang000": {
+   "file": "assets3d/_raw/mortar/lvl01/ang000.png",
+   "angle": 0.0,
+   "muzzle": [
+    203.43,
+    222.53
+   ]
+  },
+  "ang022.5": {
+   "file": "assets3d/_raw/mortar/lvl01/ang022.5.png",
+   "angle": 22.5,
+   "muzzle": [
+    227.55,
+    232.6
+   ]
+  },
+  "ang045": {
+   "file": "assets3d/_raw/mortar/lvl01/ang045.png",
+   "angle": 45.0,
+   "muzzle": [
+    256.0,
+    236.14
+   ]
+  },
+  "ang067.5": {
+   "file": "assets3d/_raw/mortar/lvl01/ang067.5.png",
+   "angle": 67.5,
+   "muzzle": [
+    284.45,
+    232.6
+   ]
+  },
+  "ang090": {
+   "file": "assets3d/_raw/mortar/lvl01/ang090.png",
+   "angle": 90.0,
+   "muzzle": [
+    308.57,
+    222.53
+   ]
+  },
+  "ang112.5": {
+   "file": "assets3d/_raw/mortar/lvl01/ang112.5.png",
+   "angle": 112.5,
+   "muzzle": [
+    324.68,
+    207.46
+   ]
+  },
+  "ang135": {
+   "file": "assets3d/_raw/mortar/lvl01/ang135.png",
+   "angle": 135.0,
+   "muzzle": [
+    330.34,
+    189.68
+   ]
+  },
+  "ang157.5": {
+   "file": "assets3d/_raw/mortar/lvl01/ang157.5.png",
+   "angle": 157.5,
+   "muzzle": [
+    324.68,
+    171.9
+   ]
+  },
+  "ang180": {
+   "file": "assets3d/_raw/mortar/lvl01/ang180.png",
+   "angle": 180.0,
+   "muzzle": [
+    308.57,
+    156.82
+   ]
+  },
+  "ang202.5": {
+   "file": "assets3d/_raw/mortar/lvl01/ang202.5.png",
+   "angle": 202.5,
+   "muzzle": [
+    284.45,
+    146.75
+   ]
+  },
+  "ang225": {
+   "file": "assets3d/_raw/mortar/lvl01/ang225.png",
+   "angle": 225.0,
+   "muzzle": [
+    256.0,
+    143.21
+   ]
+  },
+  "ang247.5": {
+   "file": "assets3d/_raw/mortar/lvl01/ang247.5.png",
+   "angle": 247.5,
+   "muzzle": [
+    227.55,
+    146.75
+   ]
+  },
+  "ang270": {
+   "file": "assets3d/_raw/mortar/lvl01/ang270.png",
+   "angle": 270.0,
+   "muzzle": [
+    203.43,
+    156.82
+   ]
+  },
+  "ang292.5": {
+   "file": "assets3d/_raw/mortar/lvl01/ang292.5.png",
+   "angle": 292.5,
+   "muzzle": [
+    187.32,
+    171.9
+   ]
+  },
+  "ang315": {
+   "file": "assets3d/_raw/mortar/lvl01/ang315.png",
+   "angle": 315.0,
+   "muzzle": [
+    181.66,
+    189.68
+   ]
+  },
+  "ang337.5": {
+   "file": "assets3d/_raw/mortar/lvl01/ang337.5.png",
+   "angle": 337.5,
+   "muzzle": [
+    187.32,
+    207.46
+   ]
   }
  }
 }

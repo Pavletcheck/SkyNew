@@ -154,52 +154,90 @@
     return p;
   }
 
-  /* Мягкий травяной след под 3D-зданием: ровно footprint, без обводки. */
+  /* Мягкий травяной след под 3D-зданием: ровный ромб по footprint,
+     край слегка дрожит (±3.5%), центр заметнее края. */
+  const GRASS_TRAIL_DARK = '62,107,44';    // #3E6B2C
+  const GRASS_TRAIL_LIGHT = '143,191,99';  // #8FBF63
+
+  function wobblyDiamond(ctx, fw, fh, seed, amp) {
+    const p = isoPts(fw, fh, 0, 0, 0);
+    const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+    const pts = [p.T, mid(p.T, p.R), p.R, mid(p.R, p.B), p.B, mid(p.B, p.L), p.L, mid(p.L, p.T)];
+    ctx.beginPath();
+    for (let i = 0; i < pts.length; i++) {
+      const j = 1 + (rnd(seed + i * 13.7) - 0.5) * 2 * amp;
+      const x = pts[i].x * j;
+      const y = pts[i].y * j;
+      if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+    }
+    ctx.closePath();
+  }
+
   function grassTrail(ctx, w, h, opts) {
     opts = opts || {};
     const wall = !!opts.wall;
-    const a = (opts.alpha == null ? 1 : opts.alpha) * (wall ? 0.32 : 1);
+    const a = (opts.alpha == null ? 1 : opts.alpha) * (wall ? 0.35 : 1);
     if (a <= 0) return;
+    const seed = opts.seed == null ? 1 : opts.seed;
 
-    // Несколько вложенных ромбов с низкой альфой — край растворяется.
-    const layers = [[1, 0.032], [0.82, 0.042], [0.62, 0.052], [0.4, 0.058]];
-    for (let i = 0; i < layers.length; i++) {
-      const k = layers[i][0];
-      const al = layers[i][1] * a;
-      diamond(ctx, w * k, h * k, 0, 0, 0, 'rgba(54,101,39,' + al.toFixed(3) + ')', false);
-    }
+    // Ровно footprint: без случайного сдвига центра и без запаса.
+    // Дрожит только край, в пределах ±3.5%.
+    wobblyDiamond(ctx, w, h, seed, 0.035);
+    ctx.fillStyle = 'rgba(' + GRASS_TRAIL_DARK + ',' + (0.16 * a).toFixed(3) + ')';
+    ctx.fill();
+
+    diamond(ctx, w * 0.78, h * 0.78, 0, 0, 0,
+      'rgba(' + GRASS_TRAIL_DARK + ',' + (0.09 * a).toFixed(3) + ')', false);
+    diamond(ctx, w * 0.52, h * 0.52, 0, 0, 0,
+      'rgba(' + GRASS_TRAIL_LIGHT + ',' + (0.07 * a).toFixed(3) + ')', false);
+
     if (wall) return;
 
-    const seed = opts.seed == null ? 1 : opts.seed;
-    // Лёгкая неоднородность травы.
-    for (let i = 0; i < 3; i++) {
-      const ang = rnd(seed + i * 7.3) * Math.PI * 2;
-      const rr = 0.22 + rnd(seed + i * 13.7) * 0.42;
-      const px = Math.cos(ang) * (w + h) * TW / 8 * 0.55 * rr;
-      const py = Math.sin(ang) * (w + h) * TH / 8 * 0.55 * rr;
-      ell(ctx, px, py, 3 + rnd(seed + i * 3.1) * 4, 1.4 + rnd(seed + i * 5.3) * 1.8,
-        'rgba(142,186,96,' + (0.055 * a).toFixed(3) + ')', false);
+    // «Стриженая» текстура: 3 пятна и 2 травинки, локальная альфа ~0.35.
+    const hw = (w + h) * TW / 4;
+    const hh = (w + h) * TH / 4;
+    const marks = [
+      [-0.52, 0.30, 0.36, GRASS_TRAIL_LIGHT, 5.6, 2.4],
+      [0.40, -0.36, 0.34, GRASS_TRAIL_DARK, 6.4, 2.6],
+      [0.18, 0.50, 0.33, GRASS_TRAIL_LIGHT, 4.8, 2.0]
+    ];
+    for (let i = 0; i < marks.length; i++) {
+      const m = marks[i];
+      const rot = (rnd(seed + i * 13.3) - 0.5) * 0.7;
+      ell(ctx, hw * m[0], hh * m[1], m[4], m[5],
+        'rgba(' + m[3] + ',' + (m[2] * a).toFixed(3) + ')', false, 0, rot);
     }
-
-    // 4 травинки и камешек по краю следа.
-    const bx = (w + h) * TW / 8;
-    const by = (w + h) * TH / 8;
-    const spots = [[-0.62, 0.38], [-0.35, 0.65], [0.55, 0.45], [0.78, 0.2], [-0.15, -0.85]];
-    for (let i = 0; i < spots.length; i++) {
-      const px = bx * spots[i][0];
-      const py = by * spots[i][1];
-      if (i === 4) {
-        ell(ctx, px, py, 2.1, 1.3,
-          'rgba(112,112,105,' + (0.24 * a).toFixed(3) + ')',
-          'rgba(72,72,66,' + (0.18 * a).toFixed(3) + ')', 0.8);
-        continue;
-      }
-      const lean = (rnd(seed + i * 11.1) - 0.5) * 3;
-      const hgt = 4 + rnd(seed + i * 17.3) * 3;
+    // Пара травинок у переднего края.
+    for (let i = 0; i < 2; i++) {
+      const px = hw * (i ? 0.44 : -0.30);
+      const py = hh * (i ? 0.36 : 0.44);
+      const lean = (rnd(seed + i * 17.9) - 0.5) * 3;
+      const hgt = 4 + rnd(seed + i * 21.1) * 3;
       line(ctx, px, py, px + lean, py - hgt,
-        'rgba(50,96,36,' + (0.38 * a).toFixed(3) + ')', 1.1);
-      line(ctx, px + 2, py, px + 2 + lean * 0.6, py - hgt * 0.7,
-        'rgba(72,124,50,' + (0.32 * a).toFixed(3) + ')', 1);
+        'rgba(' + GRASS_TRAIL_DARK + ',' + (0.35 * a).toFixed(3) + ')', 1.1);
+    }
+  }
+
+  /* Единая мягкая тень под зданием: слоями, со сдвигом вниз-вправо. */
+  function buildingShadow(ctx, w, h, opts) {
+    opts = opts || {};
+    const wall = !!opts.wall;
+    const threeD = !!opts.threeD;
+    const ox = wall ? 3 : 5;
+    const oy = wall ? 3 : 6;
+    const mul = wall ? 0.50 : (threeD ? 0.65 : 1);
+    const layers = [
+      [1.10, 0.030],
+      [1.00, 0.060],
+      [0.90, 0.050],
+      [0.76, 0.045],
+      [0.58, 0.035]
+    ];
+    for (let i = 0; i < layers.length; i++) {
+      const k = layers[i][0];
+      const al = layers[i][1] * mul;
+      diamond(ctx, w * k, h * k, ox, oy, 0,
+        'rgba(20,32,18,' + al.toFixed(3) + ')', false);
     }
   }
 
@@ -2947,7 +2985,11 @@
   function tryDrawSprite(ctx, type, level, o) {
     const A = window.Sky && Sky.Assets;
     if (!A || typeof A.get !== 'function') return null;
-    const rec = A.get(type, level, o.angle, o.shape, o.mask, o.fill);
+    let rec = null;
+    if (o.spinFrame != null && typeof A.getSpin === 'function') {
+      rec = A.getSpin(type, level, o.fill, o.spinFrame);
+    }
+    if (!rec) rec = A.get(type, level, o.angle, o.shape, o.mask, o.fill);
     if (!rec || !rec.img) return null;
     const w = rec.w || rec.img.naturalWidth || rec.img.width;
     const h = rec.h || rec.img.naturalHeight || rec.img.height;
@@ -3018,6 +3060,10 @@
       }
     }
 
+    // Единая мягкая тень под любым зданием, поверх травяного следа.
+    const has3D = !!(window.Sky && Sky.Assets && Sky.Assets.has && Sky.Assets.has(type));
+    buildingShadow(ctx, w, h, { wall: type === 'wall', threeD: has3D });
+
     // Спрайт Blender: рисуем сразу и выходим, если кадр найден.
     const sprite = tryDrawSprite(ctx, type, lv, { angle: o.angle, shape: o.shape, mask: o.mask });
     if (sprite) {
@@ -3037,7 +3083,6 @@
       return true;
     }
 
-    groundShadow(ctx, w, h, ghost ? 0.1 : 0.22);
     const b = {
       ctx, type, w, h, lv, t, damaged: dmg, ghost, selected: !!o.selected,
       tier, fill, fillStep, fillLevel: fillStep / 4,

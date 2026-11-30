@@ -128,6 +128,9 @@ def build_shots(cfg):
     return T.join(p, "SNB_shots")
 
 
+MUZZLE_LOCAL = None
+
+
 def build(level, coll):
     cfg = level_config(level)
     T.build_materials([
@@ -150,8 +153,27 @@ def build(level, coll):
 
     root = bpy.data.objects.new("SNB_root", None)
     coll.objects.link(root)
-    for ob in (base, tube, shots):
+    rig = bpy.data.objects.new("SNB_rig", None)
+    coll.objects.link(rig)
+    rig.parent = root
+    for ob in (base, shots):
         ob.parent = root
         T.outline_of(coll, ob, 0.030).parent = root
+    tube.parent = rig
+    T.outline_of(coll, tube, 0.030).parent = rig
     root.scale = (cfg["K"], cfg["K"], cfg["K"])
-    return {"root": root, "K": cfg["K"], "cfg": cfg}
+
+    piv = Vector((0, 0, BASE_H + 0.34))
+    M = (Matrix.Translation(piv) @ Matrix.Rotation(math.radians(TILT), 4, "Y")
+         @ Matrix.Translation(-piv))
+    muzzle = (M @ Vector((0.705, 0, BASE_H + 0.34)).to_4d()).to_3d()
+    return {"root": root, "rig": rig, "K": cfg["K"], "cfg": cfg, "muzzle_local": muzzle}
+
+
+def set_angle(rig, angle_deg):
+    rig.rotation_euler = (0, 0, math.radians(angle_deg))
+
+
+def muzzle_world(rig, local):
+    bpy.context.view_layer.update()
+    return rig.matrix_world @ local

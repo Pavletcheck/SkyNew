@@ -9,24 +9,39 @@
  ],
  "frames": {
   "fill000": {
-   "file": "assets3d/_raw/gold_mine/lvl06/fill000.png",
-   "fill": 0.0
+   "fill": 0.0,
+   "files": [
+    "assets3d/_raw/gold_mine/lvl06/fill000.png"
+   ],
+   "file": "assets3d/_raw/gold_mine/lvl06/fill000.png"
   },
   "fill025": {
-   "file": "assets3d/_raw/gold_mine/lvl06/fill025.png",
-   "fill": 0.25
+   "fill": 0.25,
+   "files": [
+    "assets3d/_raw/gold_mine/lvl06/fill025.png"
+   ],
+   "file": "assets3d/_raw/gold_mine/lvl06/fill025.png"
   },
   "fill050": {
-   "file": "assets3d/_raw/gold_mine/lvl06/fill050.png",
-   "fill": 0.5
+   "fill": 0.5,
+   "files": [
+    "assets3d/_raw/gold_mine/lvl06/fill050.png"
+   ],
+   "file": "assets3d/_raw/gold_mine/lvl06/fill050.png"
   },
   "fill075": {
-   "file": "assets3d/_raw/gold_mine/lvl06/fill075.png",
-   "fill": 0.75
+   "fill": 0.75,
+   "files": [
+    "assets3d/_raw/gold_mine/lvl06/fill075.png"
+   ],
+   "file": "assets3d/_raw/gold_mine/lvl06/fill075.png"
   },
   "fill100": {
-   "file": "assets3d/_raw/gold_mine/lvl06/fill100.png",
-   "fill": 1.0
+   "fill": 1.0,
+   "files": [
+    "assets3d/_raw/gold_mine/lvl06/fill100.png"
+   ],
+   "file": "assets3d/_raw/gold_mine/lvl06/fill100.png"
   }
  },
  "anchor": [

@@ -5386,25 +5386,25 @@
     "px_per_tile": 164.56,
     "anchor": [
      384.0,
-     488.46
+     520.25
     ],
     "content_bbox": [
      101,
-     170,
+     201,
      667,
-     666
+     698
     ],
     "files": {
      "main": {
       "path": "assets3d/townhall/lvl01/main.webp",
       "angle": 0,
       "smoke": [
-       505.94,
-       248.67
+       416.09,
+       184.19
       ],
       "flag": [
-       413.95,
-       357.56
+       354.05,
+       389.35
       ]
      }
     }
@@ -5414,25 +5414,25 @@
     "px_per_tile": 164.56,
     "anchor": [
      384.0,
-     488.46
+     520.25
     ],
     "content_bbox": [
      97,
-     164,
+     192,
      671,
-     669
+     700
     ],
     "files": {
      "main": {
       "path": "assets3d/townhall/lvl02/main.webp",
       "angle": 0,
       "smoke": [
-       508.0,
-       243.95
+       416.63,
+       177.85
       ],
       "flag": [
-       414.46,
-       146.4
+       353.54,
+       178.19
       ]
      }
     }
@@ -5442,25 +5442,25 @@
     "px_per_tile": 164.56,
     "anchor": [
      384.0,
-     488.46
+     520.25
     ],
     "content_bbox": [
      92,
-     152,
+     180,
      676,
-     672
+     703
     ],
     "files": {
      "main": {
       "path": "assets3d/townhall/lvl03/main.webp",
       "angle": 0,
       "smoke": [
-       510.07,
-       231.89
+       417.18,
+       164.15
       ],
       "flag": [
-       414.96,
-       133.38
+       353.04,
+       165.18
       ]
      }
     }
@@ -5470,25 +5470,25 @@
     "px_per_tile": 164.56,
     "anchor": [
      384.0,
-     488.46
+     520.25
     ],
     "content_bbox": [
      87,
-     146,
+     174,
      681,
-     675
+     706
     ],
     "files": {
      "main": {
       "path": "assets3d/townhall/lvl04/main.webp",
       "angle": 0,
       "smoke": [
-       512.13,
-       227.0
+       417.72,
+       157.64
       ],
       "flag": [
-       415.47,
-       117.64
+       352.53,
+       149.44
       ]
      }
     }
@@ -5498,25 +5498,25 @@
     "px_per_tile": 164.56,
     "anchor": [
      384.0,
-     488.46
+     520.25
     ],
     "content_bbox": [
      82,
-     98,
+     116,
      686,
-     678
+     709
     ],
     "files": {
      "main": {
       "path": "assets3d/townhall/lvl05/main.webp",
       "angle": 0,
       "smoke": [
-       514.19,
-       217.06
+       418.26,
+       146.06
       ],
       "flag": [
-       415.98,
-       104.11
+       352.02,
+       135.9
       ]
      }
     }
@@ -5526,25 +5526,25 @@
     "px_per_tile": 164.56,
     "anchor": [
      384.0,
-     488.46
+     520.25
     ],
     "content_bbox": [
      77,
-     84,
+     102,
      691,
-     681
+     712
     ],
     "files": {
      "main": {
       "path": "assets3d/townhall/lvl06/main.webp",
       "angle": 0,
       "smoke": [
-       516.26,
-       212.05
+       418.8,
+       139.43
       ],
       "flag": [
-       416.48,
-       90.33
+       351.52,
+       122.12
       ]
      }
     }
@@ -5554,25 +5554,25 @@
     "px_per_tile": 164.56,
     "anchor": [
      384.0,
-     488.46
+     520.25
     ],
     "content_bbox": [
      73,
-     70,
+     88,
      695,
-     684
+     715
     ],
     "files": {
      "main": {
       "path": "assets3d/townhall/lvl07/main.webp",
       "angle": 0,
       "smoke": [
-       518.32,
-       201.82
+       419.35,
+       127.57
       ],
       "flag": [
-       416.99,
-       76.31
+       351.01,
+       108.11
       ]
      }
     }
@@ -5582,25 +5582,25 @@
     "px_per_tile": 164.56,
     "anchor": [
      384.0,
-     488.46
+     520.25
     ],
     "content_bbox": [
      68,
-     58,
+     76,
      700,
-     687
+     718
     ],
     "files": {
      "main": {
       "path": "assets3d/townhall/lvl08/main.webp",
       "angle": 0,
       "smoke": [
-       520.38,
-       196.69
+       419.89,
+       120.81
       ],
       "flag": [
-       417.5,
-       64.7
+       350.5,
+       96.49
       ]
      }
     }
@@ -5610,25 +5610,25 @@
     "px_per_tile": 164.56,
     "anchor": [
      384.0,
-     488.46
+     520.25
     ],
     "content_bbox": [
      63,
-     48,
+     65,
      705,
-     690
+     721
     ],
     "files": {
      "main": {
       "path": "assets3d/townhall/lvl09/main.webp",
       "angle": 0,
       "smoke": [
-       522.45,
-       186.17
+       420.43,
+       108.67
       ],
       "flag": [
-       418.0,
-       54.27
+       350.0,
+       86.06
       ]
      }
     }
@@ -5638,25 +5638,25 @@
     "px_per_tile": 164.56,
     "anchor": [
      384.0,
-     488.46
+     520.25
     ],
     "content_bbox": [
      58,
-     37,
+     54,
      710,
-     693
+     724
     ],
     "files": {
      "main": {
       "path": "assets3d/townhall/lvl10/main.webp",
       "angle": 0,
       "smoke": [
-       524.51,
-       178.2
+       420.98,
+       99.06
       ],
       "flag": [
-       418.51,
-       43.71
+       349.49,
+       75.5
       ]
      }
     }
@@ -5684,10 +5684,10 @@
      312.32
     ],
     "content_bbox": [
-     132,
-     149,
-     388,
-     374
+     40,
+     84,
+     417,
+     440
     ],
     "files": {
      "fill000": {
@@ -5720,10 +5720,10 @@
      312.32
     ],
     "content_bbox": [
-     122,
-     135,
-     399,
-     379
+     38,
+     81,
+     418,
+     441
     ],
     "files": {
      "fill000": {
@@ -5756,10 +5756,10 @@
      312.32
     ],
     "content_bbox": [
-     112,
-     122,
-     409,
-     384
+     36,
+     79,
+     420,
+     443
     ],
     "files": {
      "fill000": {
@@ -5792,10 +5792,10 @@
      312.32
     ],
     "content_bbox": [
-     102,
-     108,
-     420,
-     389
+     33,
+     76,
+     422,
+     444
     ],
     "files": {
      "fill000": {
@@ -5828,10 +5828,10 @@
      312.32
     ],
     "content_bbox": [
-     92,
-     95,
-     431,
-     394
+     31,
+     74,
+     423,
+     445
     ],
     "files": {
      "fill000": {
@@ -5864,10 +5864,10 @@
      312.32
     ],
     "content_bbox": [
-     82,
-     82,
-     442,
-     399
+     29,
+     72,
+     425,
+     447
     ],
     "files": {
      "fill000": {
@@ -5900,10 +5900,10 @@
      312.32
     ],
     "content_bbox": [
-     72,
-     68,
-     452,
-     404
+     27,
+     69,
+     427,
+     448
     ],
     "files": {
      "fill000": {
@@ -5936,10 +5936,10 @@
      312.32
     ],
     "content_bbox": [
-     61,
-     55,
-     463,
-     409
+     24,
+     67,
+     428,
+     449
     ],
     "files": {
      "fill000": {
@@ -5972,10 +5972,10 @@
      312.32
     ],
     "content_bbox": [
-     51,
-     41,
-     474,
-     414
+     22,
+     54,
+     430,
+     451
     ],
     "files": {
      "fill000": {
@@ -6008,10 +6008,10 @@
      312.32
     ],
     "content_bbox": [
-     41,
-     28,
-     485,
-     419
+     20,
+     51,
+     432,
+     452
     ],
     "files": {
      "fill000": {
@@ -6056,34 +6056,74 @@
     "px_per_tile": 164.56,
     "anchor": [
      256.0,
-     335.94
+     399.98
     ],
     "content_bbox": [
-     120,
-     66,
-     391,
-     426
+     154,
+     107,
+     358,
+     465
     ],
     "files": {
      "fill000": {
       "path": "assets3d/elixir_collector/lvl01/fill000.webp",
-      "fill": 0.0
+      "fill": 0.0,
+      "spin": [
+       "assets3d/elixir_collector/lvl01/fill000.webp",
+       "assets3d/elixir_collector/lvl01/fill000_s1.webp",
+       "assets3d/elixir_collector/lvl01/fill000_s2.webp",
+       "assets3d/elixir_collector/lvl01/fill000_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
      },
      "fill025": {
       "path": "assets3d/elixir_collector/lvl01/fill025.webp",
-      "fill": 0.25
+      "fill": 0.25,
+      "spin": [
+       "assets3d/elixir_collector/lvl01/fill025.webp",
+       "assets3d/elixir_collector/lvl01/fill025_s1.webp",
+       "assets3d/elixir_collector/lvl01/fill025_s2.webp",
+       "assets3d/elixir_collector/lvl01/fill025_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
      },
      "fill050": {
       "path": "assets3d/elixir_collector/lvl01/fill050.webp",
-      "fill": 0.5
+      "fill": 0.5,
+      "spin": [
+       "assets3d/elixir_collector/lvl01/fill050.webp",
+       "assets3d/elixir_collector/lvl01/fill050_s1.webp",
+       "assets3d/elixir_collector/lvl01/fill050_s2.webp",
+       "assets3d/elixir_collector/lvl01/fill050_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
      },
      "fill075": {
       "path": "assets3d/elixir_collector/lvl01/fill075.webp",
-      "fill": 0.75
+      "fill": 0.75,
+      "spin": [
+       "assets3d/elixir_collector/lvl01/fill075.webp",
+       "assets3d/elixir_collector/lvl01/fill075_s1.webp",
+       "assets3d/elixir_collector/lvl01/fill075_s2.webp",
+       "assets3d/elixir_collector/lvl01/fill075_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
      },
      "fill100": {
       "path": "assets3d/elixir_collector/lvl01/fill100.webp",
-      "fill": 1.0
+      "fill": 1.0,
+      "spin": [
+       "assets3d/elixir_collector/lvl01/fill100.webp",
+       "assets3d/elixir_collector/lvl01/fill100_s1.webp",
+       "assets3d/elixir_collector/lvl01/fill100_s2.webp",
+       "assets3d/elixir_collector/lvl01/fill100_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
      }
     }
    },
@@ -6092,34 +6132,74 @@
     "px_per_tile": 164.56,
     "anchor": [
      256.0,
-     335.94
+     399.98
     ],
     "content_bbox": [
-     115,
-     56,
-     396,
-     429
+     152,
+     101,
+     360,
+     466
     ],
     "files": {
      "fill000": {
       "path": "assets3d/elixir_collector/lvl02/fill000.webp",
-      "fill": 0.0
+      "fill": 0.0,
+      "spin": [
+       "assets3d/elixir_collector/lvl02/fill000.webp",
+       "assets3d/elixir_collector/lvl02/fill000_s1.webp",
+       "assets3d/elixir_collector/lvl02/fill000_s2.webp",
+       "assets3d/elixir_collector/lvl02/fill000_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
      },
      "fill025": {
       "path": "assets3d/elixir_collector/lvl02/fill025.webp",
-      "fill": 0.25
+      "fill": 0.25,
+      "spin": [
+       "assets3d/elixir_collector/lvl02/fill025.webp",
+       "assets3d/elixir_collector/lvl02/fill025_s1.webp",
+       "assets3d/elixir_collector/lvl02/fill025_s2.webp",
+       "assets3d/elixir_collector/lvl02/fill025_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
      },
      "fill050": {
       "path": "assets3d/elixir_collector/lvl02/fill050.webp",
-      "fill": 0.5
+      "fill": 0.5,
+      "spin": [
+       "assets3d/elixir_collector/lvl02/fill050.webp",
+       "assets3d/elixir_collector/lvl02/fill050_s1.webp",
+       "assets3d/elixir_collector/lvl02/fill050_s2.webp",
+       "assets3d/elixir_collector/lvl02/fill050_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
      },
      "fill075": {
       "path": "assets3d/elixir_collector/lvl02/fill075.webp",
-      "fill": 0.75
+      "fill": 0.75,
+      "spin": [
+       "assets3d/elixir_collector/lvl02/fill075.webp",
+       "assets3d/elixir_collector/lvl02/fill075_s1.webp",
+       "assets3d/elixir_collector/lvl02/fill075_s2.webp",
+       "assets3d/elixir_collector/lvl02/fill075_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
      },
      "fill100": {
       "path": "assets3d/elixir_collector/lvl02/fill100.webp",
-      "fill": 1.0
+      "fill": 1.0,
+      "spin": [
+       "assets3d/elixir_collector/lvl02/fill100.webp",
+       "assets3d/elixir_collector/lvl02/fill100_s1.webp",
+       "assets3d/elixir_collector/lvl02/fill100_s2.webp",
+       "assets3d/elixir_collector/lvl02/fill100_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
      }
     }
    },
@@ -6128,34 +6208,74 @@
     "px_per_tile": 164.56,
     "anchor": [
      256.0,
-     335.94
+     399.98
     ],
     "content_bbox": [
-     110,
-     47,
-     400,
-     432
+     150,
+     95,
+     362,
+     467
     ],
     "files": {
      "fill000": {
       "path": "assets3d/elixir_collector/lvl03/fill000.webp",
-      "fill": 0.0
+      "fill": 0.0,
+      "spin": [
+       "assets3d/elixir_collector/lvl03/fill000.webp",
+       "assets3d/elixir_collector/lvl03/fill000_s1.webp",
+       "assets3d/elixir_collector/lvl03/fill000_s2.webp",
+       "assets3d/elixir_collector/lvl03/fill000_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
      },
      "fill025": {
       "path": "assets3d/elixir_collector/lvl03/fill025.webp",
-      "fill": 0.25
+      "fill": 0.25,
+      "spin": [
+       "assets3d/elixir_collector/lvl03/fill025.webp",
+       "assets3d/elixir_collector/lvl03/fill025_s1.webp",
+       "assets3d/elixir_collector/lvl03/fill025_s2.webp",
+       "assets3d/elixir_collector/lvl03/fill025_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
      },
      "fill050": {
       "path": "assets3d/elixir_collector/lvl03/fill050.webp",
-      "fill": 0.5
+      "fill": 0.5,
+      "spin": [
+       "assets3d/elixir_collector/lvl03/fill050.webp",
+       "assets3d/elixir_collector/lvl03/fill050_s1.webp",
+       "assets3d/elixir_collector/lvl03/fill050_s2.webp",
+       "assets3d/elixir_collector/lvl03/fill050_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
      },
      "fill075": {
       "path": "assets3d/elixir_collector/lvl03/fill075.webp",
-      "fill": 0.75
+      "fill": 0.75,
+      "spin": [
+       "assets3d/elixir_collector/lvl03/fill075.webp",
+       "assets3d/elixir_collector/lvl03/fill075_s1.webp",
+       "assets3d/elixir_collector/lvl03/fill075_s2.webp",
+       "assets3d/elixir_collector/lvl03/fill075_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
      },
      "fill100": {
       "path": "assets3d/elixir_collector/lvl03/fill100.webp",
-      "fill": 1.0
+      "fill": 1.0,
+      "spin": [
+       "assets3d/elixir_collector/lvl03/fill100.webp",
+       "assets3d/elixir_collector/lvl03/fill100_s1.webp",
+       "assets3d/elixir_collector/lvl03/fill100_s2.webp",
+       "assets3d/elixir_collector/lvl03/fill100_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
      }
     }
    },
@@ -6164,34 +6284,74 @@
     "px_per_tile": 164.56,
     "anchor": [
      256.0,
-     335.94
+     399.98
     ],
     "content_bbox": [
-     105,
-     37,
-     405,
-     435
+     148,
+     89,
+     364,
+     469
     ],
     "files": {
      "fill000": {
       "path": "assets3d/elixir_collector/lvl04/fill000.webp",
-      "fill": 0.0
+      "fill": 0.0,
+      "spin": [
+       "assets3d/elixir_collector/lvl04/fill000.webp",
+       "assets3d/elixir_collector/lvl04/fill000_s1.webp",
+       "assets3d/elixir_collector/lvl04/fill000_s2.webp",
+       "assets3d/elixir_collector/lvl04/fill000_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
      },
      "fill025": {
       "path": "assets3d/elixir_collector/lvl04/fill025.webp",
-      "fill": 0.25
+      "fill": 0.25,
+      "spin": [
+       "assets3d/elixir_collector/lvl04/fill025.webp",
+       "assets3d/elixir_collector/lvl04/fill025_s1.webp",
+       "assets3d/elixir_collector/lvl04/fill025_s2.webp",
+       "assets3d/elixir_collector/lvl04/fill025_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
      },
      "fill050": {
       "path": "assets3d/elixir_collector/lvl04/fill050.webp",
-      "fill": 0.5
+      "fill": 0.5,
+      "spin": [
+       "assets3d/elixir_collector/lvl04/fill050.webp",
+       "assets3d/elixir_collector/lvl04/fill050_s1.webp",
+       "assets3d/elixir_collector/lvl04/fill050_s2.webp",
+       "assets3d/elixir_collector/lvl04/fill050_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
      },
      "fill075": {
       "path": "assets3d/elixir_collector/lvl04/fill075.webp",
-      "fill": 0.75
+      "fill": 0.75,
+      "spin": [
+       "assets3d/elixir_collector/lvl04/fill075.webp",
+       "assets3d/elixir_collector/lvl04/fill075_s1.webp",
+       "assets3d/elixir_collector/lvl04/fill075_s2.webp",
+       "assets3d/elixir_collector/lvl04/fill075_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
      },
      "fill100": {
       "path": "assets3d/elixir_collector/lvl04/fill100.webp",
-      "fill": 1.0
+      "fill": 1.0,
+      "spin": [
+       "assets3d/elixir_collector/lvl04/fill100.webp",
+       "assets3d/elixir_collector/lvl04/fill100_s1.webp",
+       "assets3d/elixir_collector/lvl04/fill100_s2.webp",
+       "assets3d/elixir_collector/lvl04/fill100_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
      }
     }
    },
@@ -6200,34 +6360,74 @@
     "px_per_tile": 164.56,
     "anchor": [
      256.0,
-     335.94
+     399.98
     ],
     "content_bbox": [
-     101,
-     22,
-     410,
-     438
+     146,
+     84,
+     367,
+     470
     ],
     "files": {
      "fill000": {
       "path": "assets3d/elixir_collector/lvl05/fill000.webp",
-      "fill": 0.0
+      "fill": 0.0,
+      "spin": [
+       "assets3d/elixir_collector/lvl05/fill000.webp",
+       "assets3d/elixir_collector/lvl05/fill000_s1.webp",
+       "assets3d/elixir_collector/lvl05/fill000_s2.webp",
+       "assets3d/elixir_collector/lvl05/fill000_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
      },
      "fill025": {
       "path": "assets3d/elixir_collector/lvl05/fill025.webp",
-      "fill": 0.25
+      "fill": 0.25,
+      "spin": [
+       "assets3d/elixir_collector/lvl05/fill025.webp",
+       "assets3d/elixir_collector/lvl05/fill025_s1.webp",
+       "assets3d/elixir_collector/lvl05/fill025_s2.webp",
+       "assets3d/elixir_collector/lvl05/fill025_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
      },
      "fill050": {
       "path": "assets3d/elixir_collector/lvl05/fill050.webp",
-      "fill": 0.5
+      "fill": 0.5,
+      "spin": [
+       "assets3d/elixir_collector/lvl05/fill050.webp",
+       "assets3d/elixir_collector/lvl05/fill050_s1.webp",
+       "assets3d/elixir_collector/lvl05/fill050_s2.webp",
+       "assets3d/elixir_collector/lvl05/fill050_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
      },
      "fill075": {
       "path": "assets3d/elixir_collector/lvl05/fill075.webp",
-      "fill": 0.75
+      "fill": 0.75,
+      "spin": [
+       "assets3d/elixir_collector/lvl05/fill075.webp",
+       "assets3d/elixir_collector/lvl05/fill075_s1.webp",
+       "assets3d/elixir_collector/lvl05/fill075_s2.webp",
+       "assets3d/elixir_collector/lvl05/fill075_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
      },
      "fill100": {
       "path": "assets3d/elixir_collector/lvl05/fill100.webp",
-      "fill": 1.0
+      "fill": 1.0,
+      "spin": [
+       "assets3d/elixir_collector/lvl05/fill100.webp",
+       "assets3d/elixir_collector/lvl05/fill100_s1.webp",
+       "assets3d/elixir_collector/lvl05/fill100_s2.webp",
+       "assets3d/elixir_collector/lvl05/fill100_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
      }
     }
    },
@@ -6236,34 +6436,74 @@
     "px_per_tile": 164.56,
     "anchor": [
      256.0,
-     335.94
+     399.98
     ],
     "content_bbox": [
-     96,
-     13,
-     415,
-     441
+     143,
+     78,
+     369,
+     471
     ],
     "files": {
      "fill000": {
       "path": "assets3d/elixir_collector/lvl06/fill000.webp",
-      "fill": 0.0
+      "fill": 0.0,
+      "spin": [
+       "assets3d/elixir_collector/lvl06/fill000.webp",
+       "assets3d/elixir_collector/lvl06/fill000_s1.webp",
+       "assets3d/elixir_collector/lvl06/fill000_s2.webp",
+       "assets3d/elixir_collector/lvl06/fill000_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
      },
      "fill025": {
       "path": "assets3d/elixir_collector/lvl06/fill025.webp",
-      "fill": 0.25
+      "fill": 0.25,
+      "spin": [
+       "assets3d/elixir_collector/lvl06/fill025.webp",
+       "assets3d/elixir_collector/lvl06/fill025_s1.webp",
+       "assets3d/elixir_collector/lvl06/fill025_s2.webp",
+       "assets3d/elixir_collector/lvl06/fill025_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
      },
      "fill050": {
       "path": "assets3d/elixir_collector/lvl06/fill050.webp",
-      "fill": 0.5
+      "fill": 0.5,
+      "spin": [
+       "assets3d/elixir_collector/lvl06/fill050.webp",
+       "assets3d/elixir_collector/lvl06/fill050_s1.webp",
+       "assets3d/elixir_collector/lvl06/fill050_s2.webp",
+       "assets3d/elixir_collector/lvl06/fill050_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
      },
      "fill075": {
       "path": "assets3d/elixir_collector/lvl06/fill075.webp",
-      "fill": 0.75
+      "fill": 0.75,
+      "spin": [
+       "assets3d/elixir_collector/lvl06/fill075.webp",
+       "assets3d/elixir_collector/lvl06/fill075_s1.webp",
+       "assets3d/elixir_collector/lvl06/fill075_s2.webp",
+       "assets3d/elixir_collector/lvl06/fill075_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
      },
      "fill100": {
       "path": "assets3d/elixir_collector/lvl06/fill100.webp",
-      "fill": 1.0
+      "fill": 1.0,
+      "spin": [
+       "assets3d/elixir_collector/lvl06/fill100.webp",
+       "assets3d/elixir_collector/lvl06/fill100_s1.webp",
+       "assets3d/elixir_collector/lvl06/fill100_s2.webp",
+       "assets3d/elixir_collector/lvl06/fill100_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
      }
     }
    },
@@ -6272,34 +6512,74 @@
     "px_per_tile": 164.56,
     "anchor": [
      256.0,
-     335.94
+     399.98
     ],
     "content_bbox": [
-     91,
-     0,
-     419,
-     444
+     141,
+     72,
+     371,
+     472
     ],
     "files": {
      "fill000": {
       "path": "assets3d/elixir_collector/lvl07/fill000.webp",
-      "fill": 0.0
+      "fill": 0.0,
+      "spin": [
+       "assets3d/elixir_collector/lvl07/fill000.webp",
+       "assets3d/elixir_collector/lvl07/fill000_s1.webp",
+       "assets3d/elixir_collector/lvl07/fill000_s2.webp",
+       "assets3d/elixir_collector/lvl07/fill000_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
      },
      "fill025": {
       "path": "assets3d/elixir_collector/lvl07/fill025.webp",
-      "fill": 0.25
+      "fill": 0.25,
+      "spin": [
+       "assets3d/elixir_collector/lvl07/fill025.webp",
+       "assets3d/elixir_collector/lvl07/fill025_s1.webp",
+       "assets3d/elixir_collector/lvl07/fill025_s2.webp",
+       "assets3d/elixir_collector/lvl07/fill025_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
      },
      "fill050": {
       "path": "assets3d/elixir_collector/lvl07/fill050.webp",
-      "fill": 0.5
+      "fill": 0.5,
+      "spin": [
+       "assets3d/elixir_collector/lvl07/fill050.webp",
+       "assets3d/elixir_collector/lvl07/fill050_s1.webp",
+       "assets3d/elixir_collector/lvl07/fill050_s2.webp",
+       "assets3d/elixir_collector/lvl07/fill050_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
      },
      "fill075": {
       "path": "assets3d/elixir_collector/lvl07/fill075.webp",
-      "fill": 0.75
+      "fill": 0.75,
+      "spin": [
+       "assets3d/elixir_collector/lvl07/fill075.webp",
+       "assets3d/elixir_collector/lvl07/fill075_s1.webp",
+       "assets3d/elixir_collector/lvl07/fill075_s2.webp",
+       "assets3d/elixir_collector/lvl07/fill075_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
      },
      "fill100": {
       "path": "assets3d/elixir_collector/lvl07/fill100.webp",
-      "fill": 1.0
+      "fill": 1.0,
+      "spin": [
+       "assets3d/elixir_collector/lvl07/fill100.webp",
+       "assets3d/elixir_collector/lvl07/fill100_s1.webp",
+       "assets3d/elixir_collector/lvl07/fill100_s2.webp",
+       "assets3d/elixir_collector/lvl07/fill100_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
      }
     }
    },
@@ -6308,34 +6588,74 @@
     "px_per_tile": 164.56,
     "anchor": [
      256.0,
-     335.94
+     399.98
     ],
     "content_bbox": [
-     86,
-     0,
-     424,
-     447
+     139,
+     66,
+     373,
+     474
     ],
     "files": {
      "fill000": {
       "path": "assets3d/elixir_collector/lvl08/fill000.webp",
-      "fill": 0.0
+      "fill": 0.0,
+      "spin": [
+       "assets3d/elixir_collector/lvl08/fill000.webp",
+       "assets3d/elixir_collector/lvl08/fill000_s1.webp",
+       "assets3d/elixir_collector/lvl08/fill000_s2.webp",
+       "assets3d/elixir_collector/lvl08/fill000_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
      },
      "fill025": {
       "path": "assets3d/elixir_collector/lvl08/fill025.webp",
-      "fill": 0.25
+      "fill": 0.25,
+      "spin": [
+       "assets3d/elixir_collector/lvl08/fill025.webp",
+       "assets3d/elixir_collector/lvl08/fill025_s1.webp",
+       "assets3d/elixir_collector/lvl08/fill025_s2.webp",
+       "assets3d/elixir_collector/lvl08/fill025_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
      },
      "fill050": {
       "path": "assets3d/elixir_collector/lvl08/fill050.webp",
-      "fill": 0.5
+      "fill": 0.5,
+      "spin": [
+       "assets3d/elixir_collector/lvl08/fill050.webp",
+       "assets3d/elixir_collector/lvl08/fill050_s1.webp",
+       "assets3d/elixir_collector/lvl08/fill050_s2.webp",
+       "assets3d/elixir_collector/lvl08/fill050_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
      },
      "fill075": {
       "path": "assets3d/elixir_collector/lvl08/fill075.webp",
-      "fill": 0.75
+      "fill": 0.75,
+      "spin": [
+       "assets3d/elixir_collector/lvl08/fill075.webp",
+       "assets3d/elixir_collector/lvl08/fill075_s1.webp",
+       "assets3d/elixir_collector/lvl08/fill075_s2.webp",
+       "assets3d/elixir_collector/lvl08/fill075_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
      },
      "fill100": {
       "path": "assets3d/elixir_collector/lvl08/fill100.webp",
-      "fill": 1.0
+      "fill": 1.0,
+      "spin": [
+       "assets3d/elixir_collector/lvl08/fill100.webp",
+       "assets3d/elixir_collector/lvl08/fill100_s1.webp",
+       "assets3d/elixir_collector/lvl08/fill100_s2.webp",
+       "assets3d/elixir_collector/lvl08/fill100_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
      }
     }
    },
@@ -6344,34 +6664,74 @@
     "px_per_tile": 164.56,
     "anchor": [
      256.0,
-     335.94
+     399.98
     ],
     "content_bbox": [
-     82,
-     0,
-     429,
-     451
+     137,
+     60,
+     375,
+     475
     ],
     "files": {
      "fill000": {
       "path": "assets3d/elixir_collector/lvl09/fill000.webp",
-      "fill": 0.0
+      "fill": 0.0,
+      "spin": [
+       "assets3d/elixir_collector/lvl09/fill000.webp",
+       "assets3d/elixir_collector/lvl09/fill000_s1.webp",
+       "assets3d/elixir_collector/lvl09/fill000_s2.webp",
+       "assets3d/elixir_collector/lvl09/fill000_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
      },
      "fill025": {
       "path": "assets3d/elixir_collector/lvl09/fill025.webp",
-      "fill": 0.25
+      "fill": 0.25,
+      "spin": [
+       "assets3d/elixir_collector/lvl09/fill025.webp",
+       "assets3d/elixir_collector/lvl09/fill025_s1.webp",
+       "assets3d/elixir_collector/lvl09/fill025_s2.webp",
+       "assets3d/elixir_collector/lvl09/fill025_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
      },
      "fill050": {
       "path": "assets3d/elixir_collector/lvl09/fill050.webp",
-      "fill": 0.5
+      "fill": 0.5,
+      "spin": [
+       "assets3d/elixir_collector/lvl09/fill050.webp",
+       "assets3d/elixir_collector/lvl09/fill050_s1.webp",
+       "assets3d/elixir_collector/lvl09/fill050_s2.webp",
+       "assets3d/elixir_collector/lvl09/fill050_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
      },
      "fill075": {
       "path": "assets3d/elixir_collector/lvl09/fill075.webp",
-      "fill": 0.75
+      "fill": 0.75,
+      "spin": [
+       "assets3d/elixir_collector/lvl09/fill075.webp",
+       "assets3d/elixir_collector/lvl09/fill075_s1.webp",
+       "assets3d/elixir_collector/lvl09/fill075_s2.webp",
+       "assets3d/elixir_collector/lvl09/fill075_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
      },
      "fill100": {
       "path": "assets3d/elixir_collector/lvl09/fill100.webp",
-      "fill": 1.0
+      "fill": 1.0,
+      "spin": [
+       "assets3d/elixir_collector/lvl09/fill100.webp",
+       "assets3d/elixir_collector/lvl09/fill100_s1.webp",
+       "assets3d/elixir_collector/lvl09/fill100_s2.webp",
+       "assets3d/elixir_collector/lvl09/fill100_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
      }
     }
    },
@@ -6380,34 +6740,74 @@
     "px_per_tile": 164.56,
     "anchor": [
      256.0,
-     335.94
+     399.98
     ],
     "content_bbox": [
-     77,
-     0,
-     434,
-     454
+     135,
+     54,
+     377,
+     476
     ],
     "files": {
      "fill000": {
       "path": "assets3d/elixir_collector/lvl10/fill000.webp",
-      "fill": 0.0
+      "fill": 0.0,
+      "spin": [
+       "assets3d/elixir_collector/lvl10/fill000.webp",
+       "assets3d/elixir_collector/lvl10/fill000_s1.webp",
+       "assets3d/elixir_collector/lvl10/fill000_s2.webp",
+       "assets3d/elixir_collector/lvl10/fill000_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
      },
      "fill025": {
       "path": "assets3d/elixir_collector/lvl10/fill025.webp",
-      "fill": 0.25
+      "fill": 0.25,
+      "spin": [
+       "assets3d/elixir_collector/lvl10/fill025.webp",
+       "assets3d/elixir_collector/lvl10/fill025_s1.webp",
+       "assets3d/elixir_collector/lvl10/fill025_s2.webp",
+       "assets3d/elixir_collector/lvl10/fill025_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
      },
      "fill050": {
       "path": "assets3d/elixir_collector/lvl10/fill050.webp",
-      "fill": 0.5
+      "fill": 0.5,
+      "spin": [
+       "assets3d/elixir_collector/lvl10/fill050.webp",
+       "assets3d/elixir_collector/lvl10/fill050_s1.webp",
+       "assets3d/elixir_collector/lvl10/fill050_s2.webp",
+       "assets3d/elixir_collector/lvl10/fill050_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
      },
      "fill075": {
       "path": "assets3d/elixir_collector/lvl10/fill075.webp",
-      "fill": 0.75
+      "fill": 0.75,
+      "spin": [
+       "assets3d/elixir_collector/lvl10/fill075.webp",
+       "assets3d/elixir_collector/lvl10/fill075_s1.webp",
+       "assets3d/elixir_collector/lvl10/fill075_s2.webp",
+       "assets3d/elixir_collector/lvl10/fill075_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
      },
      "fill100": {
       "path": "assets3d/elixir_collector/lvl10/fill100.webp",
-      "fill": 1.0
+      "fill": 1.0,
+      "spin": [
+       "assets3d/elixir_collector/lvl10/fill100.webp",
+       "assets3d/elixir_collector/lvl10/fill100_s1.webp",
+       "assets3d/elixir_collector/lvl10/fill100_s2.webp",
+       "assets3d/elixir_collector/lvl10/fill100_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
      }
     }
    }
@@ -6446,6 +6846,24 @@
    3,
    3
   ],
+  "angles": [
+   0.0,
+   22.5,
+   45.0,
+   67.5,
+   90.0,
+   112.5,
+   135.0,
+   157.5,
+   180.0,
+   202.5,
+   225.0,
+   247.5,
+   270.0,
+   292.5,
+   315.0,
+   337.5
+  ],
   "levels": {
    "1": {
     "cell": 512,
@@ -6455,15 +6873,139 @@
      312.32
     ],
     "content_bbox": [
-     115,
-     184,
-     397,
+     98,
+     157,
+     414,
      401
     ],
     "files": {
-     "main": {
-      "path": "assets3d/mortar/lvl01/main.webp",
-      "angle": 0
+     "ang000": {
+      "path": "assets3d/mortar/lvl01/ang000.webp",
+      "angle": 0.0,
+      "muzzle": [
+       308.57,
+       222.53
+      ]
+     },
+     "ang022": {
+      "path": "assets3d/mortar/lvl01/ang022.webp",
+      "angle": 22.5,
+      "muzzle": [
+       284.45,
+       232.6
+      ]
+     },
+     "ang045": {
+      "path": "assets3d/mortar/lvl01/ang045.webp",
+      "angle": 45.0,
+      "muzzle": [
+       256.0,
+       236.14
+      ]
+     },
+     "ang067": {
+      "path": "assets3d/mortar/lvl01/ang067.webp",
+      "angle": 67.5,
+      "muzzle": [
+       227.55,
+       232.6
+      ]
+     },
+     "ang090": {
+      "path": "assets3d/mortar/lvl01/ang090.webp",
+      "angle": 90.0,
+      "muzzle": [
+       203.43,
+       222.53
+      ]
+     },
+     "ang112": {
+      "path": "assets3d/mortar/lvl01/ang112.webp",
+      "angle": 112.5,
+      "muzzle": [
+       187.32,
+       207.46
+      ]
+     },
+     "ang135": {
+      "path": "assets3d/mortar/lvl01/ang135.webp",
+      "angle": 135.0,
+      "muzzle": [
+       181.66,
+       189.68
+      ]
+     },
+     "ang157": {
+      "path": "assets3d/mortar/lvl01/ang157.webp",
+      "angle": 157.5,
+      "muzzle": [
+       187.32,
+       171.9
+      ]
+     },
+     "ang180": {
+      "path": "assets3d/mortar/lvl01/ang180.webp",
+      "angle": 180.0,
+      "muzzle": [
+       203.43,
+       156.82
+      ]
+     },
+     "ang202": {
+      "path": "assets3d/mortar/lvl01/ang202.webp",
+      "angle": 202.5,
+      "muzzle": [
+       227.55,
+       146.75
+      ]
+     },
+     "ang225": {
+      "path": "assets3d/mortar/lvl01/ang225.webp",
+      "angle": 225.0,
+      "muzzle": [
+       256.0,
+       143.21
+      ]
+     },
+     "ang247": {
+      "path": "assets3d/mortar/lvl01/ang247.webp",
+      "angle": 247.5,
+      "muzzle": [
+       284.45,
+       146.75
+      ]
+     },
+     "ang270": {
+      "path": "assets3d/mortar/lvl01/ang270.webp",
+      "angle": 270.0,
+      "muzzle": [
+       308.57,
+       156.82
+      ]
+     },
+     "ang292": {
+      "path": "assets3d/mortar/lvl01/ang292.webp",
+      "angle": 292.5,
+      "muzzle": [
+       324.68,
+       171.9
+      ]
+     },
+     "ang315": {
+      "path": "assets3d/mortar/lvl01/ang315.webp",
+      "angle": 315.0,
+      "muzzle": [
+       330.34,
+       189.68
+      ]
+     },
+     "ang337": {
+      "path": "assets3d/mortar/lvl01/ang337.webp",
+      "angle": 337.5,
+      "muzzle": [
+       324.68,
+       207.46
+      ]
      }
     }
    },
@@ -6475,15 +7017,139 @@
      312.32
     ],
     "content_bbox": [
-     109,
-     180,
-     403,
+     92,
+     151,
+     420,
      405
     ],
     "files": {
-     "main": {
-      "path": "assets3d/mortar/lvl02/main.webp",
-      "angle": 0
+     "ang000": {
+      "path": "assets3d/mortar/lvl02/ang000.webp",
+      "angle": 0.0,
+      "muzzle": [
+       310.63,
+       219.02
+      ]
+     },
+     "ang022": {
+      "path": "assets3d/mortar/lvl02/ang022.webp",
+      "angle": 22.5,
+      "muzzle": [
+       285.56,
+       229.48
+      ]
+     },
+     "ang045": {
+      "path": "assets3d/mortar/lvl02/ang045.webp",
+      "angle": 45.0,
+      "muzzle": [
+       256.0,
+       233.16
+      ]
+     },
+     "ang067": {
+      "path": "assets3d/mortar/lvl02/ang067.webp",
+      "angle": 67.5,
+      "muzzle": [
+       226.44,
+       229.48
+      ]
+     },
+     "ang090": {
+      "path": "assets3d/mortar/lvl02/ang090.webp",
+      "angle": 90.0,
+      "muzzle": [
+       201.38,
+       219.02
+      ]
+     },
+     "ang112": {
+      "path": "assets3d/mortar/lvl02/ang112.webp",
+      "angle": 112.5,
+      "muzzle": [
+       184.63,
+       203.35
+      ]
+     },
+     "ang135": {
+      "path": "assets3d/mortar/lvl02/ang135.webp",
+      "angle": 135.0,
+      "muzzle": [
+       178.75,
+       184.88
+      ]
+     },
+     "ang157": {
+      "path": "assets3d/mortar/lvl02/ang157.webp",
+      "angle": 157.5,
+      "muzzle": [
+       184.63,
+       166.4
+      ]
+     },
+     "ang180": {
+      "path": "assets3d/mortar/lvl02/ang180.webp",
+      "angle": 180.0,
+      "muzzle": [
+       201.38,
+       150.74
+      ]
+     },
+     "ang202": {
+      "path": "assets3d/mortar/lvl02/ang202.webp",
+      "angle": 202.5,
+      "muzzle": [
+       226.44,
+       140.27
+      ]
+     },
+     "ang225": {
+      "path": "assets3d/mortar/lvl02/ang225.webp",
+      "angle": 225.0,
+      "muzzle": [
+       256.0,
+       136.6
+      ]
+     },
+     "ang247": {
+      "path": "assets3d/mortar/lvl02/ang247.webp",
+      "angle": 247.5,
+      "muzzle": [
+       285.56,
+       140.27
+      ]
+     },
+     "ang270": {
+      "path": "assets3d/mortar/lvl02/ang270.webp",
+      "angle": 270.0,
+      "muzzle": [
+       310.63,
+       150.74
+      ]
+     },
+     "ang292": {
+      "path": "assets3d/mortar/lvl02/ang292.webp",
+      "angle": 292.5,
+      "muzzle": [
+       327.37,
+       166.4
+      ]
+     },
+     "ang315": {
+      "path": "assets3d/mortar/lvl02/ang315.webp",
+      "angle": 315.0,
+      "muzzle": [
+       333.25,
+       184.88
+      ]
+     },
+     "ang337": {
+      "path": "assets3d/mortar/lvl02/ang337.webp",
+      "angle": 337.5,
+      "muzzle": [
+       327.37,
+       203.35
+      ]
      }
     }
    },
@@ -6495,15 +7161,139 @@
      312.32
     ],
     "content_bbox": [
-     104,
-     175,
-     408,
+     85,
+     145,
+     427,
      408
     ],
     "files": {
-     "main": {
-      "path": "assets3d/mortar/lvl03/main.webp",
-      "angle": 0
+     "ang000": {
+      "path": "assets3d/mortar/lvl03/ang000.webp",
+      "angle": 0.0,
+      "muzzle": [
+       312.68,
+       215.5
+      ]
+     },
+     "ang022": {
+      "path": "assets3d/mortar/lvl03/ang022.webp",
+      "angle": 22.5,
+      "muzzle": [
+       286.68,
+       226.36
+      ]
+     },
+     "ang045": {
+      "path": "assets3d/mortar/lvl03/ang045.webp",
+      "angle": 45.0,
+      "muzzle": [
+       256.0,
+       230.18
+      ]
+     },
+     "ang067": {
+      "path": "assets3d/mortar/lvl03/ang067.webp",
+      "angle": 67.5,
+      "muzzle": [
+       225.32,
+       226.36
+      ]
+     },
+     "ang090": {
+      "path": "assets3d/mortar/lvl03/ang090.webp",
+      "angle": 90.0,
+      "muzzle": [
+       199.32,
+       215.5
+      ]
+     },
+     "ang112": {
+      "path": "assets3d/mortar/lvl03/ang112.webp",
+      "angle": 112.5,
+      "muzzle": [
+       181.94,
+       199.25
+      ]
+     },
+     "ang135": {
+      "path": "assets3d/mortar/lvl03/ang135.webp",
+      "angle": 135.0,
+      "muzzle": [
+       175.84,
+       180.08
+      ]
+     },
+     "ang157": {
+      "path": "assets3d/mortar/lvl03/ang157.webp",
+      "angle": 157.5,
+      "muzzle": [
+       181.94,
+       160.91
+      ]
+     },
+     "ang180": {
+      "path": "assets3d/mortar/lvl03/ang180.webp",
+      "angle": 180.0,
+      "muzzle": [
+       199.32,
+       144.65
+      ]
+     },
+     "ang202": {
+      "path": "assets3d/mortar/lvl03/ang202.webp",
+      "angle": 202.5,
+      "muzzle": [
+       225.32,
+       133.79
+      ]
+     },
+     "ang225": {
+      "path": "assets3d/mortar/lvl03/ang225.webp",
+      "angle": 225.0,
+      "muzzle": [
+       256.0,
+       129.98
+      ]
+     },
+     "ang247": {
+      "path": "assets3d/mortar/lvl03/ang247.webp",
+      "angle": 247.5,
+      "muzzle": [
+       286.68,
+       133.79
+      ]
+     },
+     "ang270": {
+      "path": "assets3d/mortar/lvl03/ang270.webp",
+      "angle": 270.0,
+      "muzzle": [
+       312.68,
+       144.65
+      ]
+     },
+     "ang292": {
+      "path": "assets3d/mortar/lvl03/ang292.webp",
+      "angle": 292.5,
+      "muzzle": [
+       330.06,
+       160.91
+      ]
+     },
+     "ang315": {
+      "path": "assets3d/mortar/lvl03/ang315.webp",
+      "angle": 315.0,
+      "muzzle": [
+       336.16,
+       180.08
+      ]
+     },
+     "ang337": {
+      "path": "assets3d/mortar/lvl03/ang337.webp",
+      "angle": 337.5,
+      "muzzle": [
+       330.06,
+       199.25
+      ]
      }
     }
    },
@@ -6515,15 +7305,139 @@
      312.32
     ],
     "content_bbox": [
-     99,
-     170,
-     414,
+     79,
+     139,
+     433,
      411
     ],
     "files": {
-     "main": {
-      "path": "assets3d/mortar/lvl04/main.webp",
-      "angle": 0
+     "ang000": {
+      "path": "assets3d/mortar/lvl04/ang000.webp",
+      "angle": 0.0,
+      "muzzle": [
+       314.74,
+       211.99
+      ]
+     },
+     "ang022": {
+      "path": "assets3d/mortar/lvl04/ang022.webp",
+      "angle": 22.5,
+      "muzzle": [
+       287.79,
+       223.25
+      ]
+     },
+     "ang045": {
+      "path": "assets3d/mortar/lvl04/ang045.webp",
+      "angle": 45.0,
+      "muzzle": [
+       256.0,
+       227.2
+      ]
+     },
+     "ang067": {
+      "path": "assets3d/mortar/lvl04/ang067.webp",
+      "angle": 67.5,
+      "muzzle": [
+       224.21,
+       223.25
+      ]
+     },
+     "ang090": {
+      "path": "assets3d/mortar/lvl04/ang090.webp",
+      "angle": 90.0,
+      "muzzle": [
+       197.26,
+       211.99
+      ]
+     },
+     "ang112": {
+      "path": "assets3d/mortar/lvl04/ang112.webp",
+      "angle": 112.5,
+      "muzzle": [
+       179.25,
+       195.15
+      ]
+     },
+     "ang135": {
+      "path": "assets3d/mortar/lvl04/ang135.webp",
+      "angle": 135.0,
+      "muzzle": [
+       172.93,
+       175.28
+      ]
+     },
+     "ang157": {
+      "path": "assets3d/mortar/lvl04/ang157.webp",
+      "angle": 157.5,
+      "muzzle": [
+       179.25,
+       155.41
+      ]
+     },
+     "ang180": {
+      "path": "assets3d/mortar/lvl04/ang180.webp",
+      "angle": 180.0,
+      "muzzle": [
+       197.26,
+       138.57
+      ]
+     },
+     "ang202": {
+      "path": "assets3d/mortar/lvl04/ang202.webp",
+      "angle": 202.5,
+      "muzzle": [
+       224.21,
+       127.31
+      ]
+     },
+     "ang225": {
+      "path": "assets3d/mortar/lvl04/ang225.webp",
+      "angle": 225.0,
+      "muzzle": [
+       256.0,
+       123.36
+      ]
+     },
+     "ang247": {
+      "path": "assets3d/mortar/lvl04/ang247.webp",
+      "angle": 247.5,
+      "muzzle": [
+       287.79,
+       127.31
+      ]
+     },
+     "ang270": {
+      "path": "assets3d/mortar/lvl04/ang270.webp",
+      "angle": 270.0,
+      "muzzle": [
+       314.74,
+       138.57
+      ]
+     },
+     "ang292": {
+      "path": "assets3d/mortar/lvl04/ang292.webp",
+      "angle": 292.5,
+      "muzzle": [
+       332.75,
+       155.41
+      ]
+     },
+     "ang315": {
+      "path": "assets3d/mortar/lvl04/ang315.webp",
+      "angle": 315.0,
+      "muzzle": [
+       339.07,
+       175.28
+      ]
+     },
+     "ang337": {
+      "path": "assets3d/mortar/lvl04/ang337.webp",
+      "angle": 337.5,
+      "muzzle": [
+       332.75,
+       195.15
+      ]
      }
     }
    },
@@ -6535,15 +7449,139 @@
      312.32
     ],
     "content_bbox": [
-     93,
-     165,
-     419,
+     73,
+     133,
+     439,
      415
     ],
     "files": {
-     "main": {
-      "path": "assets3d/mortar/lvl05/main.webp",
-      "angle": 0
+     "ang000": {
+      "path": "assets3d/mortar/lvl05/ang000.webp",
+      "angle": 0.0,
+      "muzzle": [
+       316.8,
+       208.48
+      ]
+     },
+     "ang022": {
+      "path": "assets3d/mortar/lvl05/ang022.webp",
+      "angle": 22.5,
+      "muzzle": [
+       288.9,
+       220.13
+      ]
+     },
+     "ang045": {
+      "path": "assets3d/mortar/lvl05/ang045.webp",
+      "angle": 45.0,
+      "muzzle": [
+       256.0,
+       224.22
+      ]
+     },
+     "ang067": {
+      "path": "assets3d/mortar/lvl05/ang067.webp",
+      "angle": 67.5,
+      "muzzle": [
+       223.1,
+       220.13
+      ]
+     },
+     "ang090": {
+      "path": "assets3d/mortar/lvl05/ang090.webp",
+      "angle": 90.0,
+      "muzzle": [
+       195.2,
+       208.48
+      ]
+     },
+     "ang112": {
+      "path": "assets3d/mortar/lvl05/ang112.webp",
+      "angle": 112.5,
+      "muzzle": [
+       176.57,
+       191.04
+      ]
+     },
+     "ang135": {
+      "path": "assets3d/mortar/lvl05/ang135.webp",
+      "angle": 135.0,
+      "muzzle": [
+       170.02,
+       170.48
+      ]
+     },
+     "ang157": {
+      "path": "assets3d/mortar/lvl05/ang157.webp",
+      "angle": 157.5,
+      "muzzle": [
+       176.57,
+       149.92
+      ]
+     },
+     "ang180": {
+      "path": "assets3d/mortar/lvl05/ang180.webp",
+      "angle": 180.0,
+      "muzzle": [
+       195.2,
+       132.48
+      ]
+     },
+     "ang202": {
+      "path": "assets3d/mortar/lvl05/ang202.webp",
+      "angle": 202.5,
+      "muzzle": [
+       223.1,
+       120.83
+      ]
+     },
+     "ang225": {
+      "path": "assets3d/mortar/lvl05/ang225.webp",
+      "angle": 225.0,
+      "muzzle": [
+       256.0,
+       116.74
+      ]
+     },
+     "ang247": {
+      "path": "assets3d/mortar/lvl05/ang247.webp",
+      "angle": 247.5,
+      "muzzle": [
+       288.9,
+       120.83
+      ]
+     },
+     "ang270": {
+      "path": "assets3d/mortar/lvl05/ang270.webp",
+      "angle": 270.0,
+      "muzzle": [
+       316.8,
+       132.48
+      ]
+     },
+     "ang292": {
+      "path": "assets3d/mortar/lvl05/ang292.webp",
+      "angle": 292.5,
+      "muzzle": [
+       335.43,
+       149.92
+      ]
+     },
+     "ang315": {
+      "path": "assets3d/mortar/lvl05/ang315.webp",
+      "angle": 315.0,
+      "muzzle": [
+       341.98,
+       170.48
+      ]
+     },
+     "ang337": {
+      "path": "assets3d/mortar/lvl05/ang337.webp",
+      "angle": 337.5,
+      "muzzle": [
+       335.43,
+       191.04
+      ]
      }
     }
    },
@@ -6555,15 +7593,139 @@
      312.32
     ],
     "content_bbox": [
-     88,
-     160,
-     424,
+     67,
+     127,
+     445,
      418
     ],
     "files": {
-     "main": {
-      "path": "assets3d/mortar/lvl06/main.webp",
-      "angle": 0
+     "ang000": {
+      "path": "assets3d/mortar/lvl06/ang000.webp",
+      "angle": 0.0,
+      "muzzle": [
+       318.85,
+       204.96
+      ]
+     },
+     "ang022": {
+      "path": "assets3d/mortar/lvl06/ang022.webp",
+      "angle": 22.5,
+      "muzzle": [
+       290.02,
+       217.01
+      ]
+     },
+     "ang045": {
+      "path": "assets3d/mortar/lvl06/ang045.webp",
+      "angle": 45.0,
+      "muzzle": [
+       256.0,
+       221.24
+      ]
+     },
+     "ang067": {
+      "path": "assets3d/mortar/lvl06/ang067.webp",
+      "angle": 67.5,
+      "muzzle": [
+       221.98,
+       217.01
+      ]
+     },
+     "ang090": {
+      "path": "assets3d/mortar/lvl06/ang090.webp",
+      "angle": 90.0,
+      "muzzle": [
+       193.15,
+       204.96
+      ]
+     },
+     "ang112": {
+      "path": "assets3d/mortar/lvl06/ang112.webp",
+      "angle": 112.5,
+      "muzzle": [
+       173.88,
+       186.94
+      ]
+     },
+     "ang135": {
+      "path": "assets3d/mortar/lvl06/ang135.webp",
+      "angle": 135.0,
+      "muzzle": [
+       167.11,
+       165.68
+      ]
+     },
+     "ang157": {
+      "path": "assets3d/mortar/lvl06/ang157.webp",
+      "angle": 157.5,
+      "muzzle": [
+       173.88,
+       144.42
+      ]
+     },
+     "ang180": {
+      "path": "assets3d/mortar/lvl06/ang180.webp",
+      "angle": 180.0,
+      "muzzle": [
+       193.15,
+       126.4
+      ]
+     },
+     "ang202": {
+      "path": "assets3d/mortar/lvl06/ang202.webp",
+      "angle": 202.5,
+      "muzzle": [
+       221.98,
+       114.36
+      ]
+     },
+     "ang225": {
+      "path": "assets3d/mortar/lvl06/ang225.webp",
+      "angle": 225.0,
+      "muzzle": [
+       256.0,
+       110.13
+      ]
+     },
+     "ang247": {
+      "path": "assets3d/mortar/lvl06/ang247.webp",
+      "angle": 247.5,
+      "muzzle": [
+       290.02,
+       114.36
+      ]
+     },
+     "ang270": {
+      "path": "assets3d/mortar/lvl06/ang270.webp",
+      "angle": 270.0,
+      "muzzle": [
+       318.85,
+       126.4
+      ]
+     },
+     "ang292": {
+      "path": "assets3d/mortar/lvl06/ang292.webp",
+      "angle": 292.5,
+      "muzzle": [
+       338.12,
+       144.42
+      ]
+     },
+     "ang315": {
+      "path": "assets3d/mortar/lvl06/ang315.webp",
+      "angle": 315.0,
+      "muzzle": [
+       344.89,
+       165.68
+      ]
+     },
+     "ang337": {
+      "path": "assets3d/mortar/lvl06/ang337.webp",
+      "angle": 337.5,
+      "muzzle": [
+       338.12,
+       186.94
+      ]
      }
     }
    },
@@ -6575,15 +7737,139 @@
      312.32
     ],
     "content_bbox": [
-     82,
-     155,
-     430,
+     61,
+     120,
+     451,
      422
     ],
     "files": {
-     "main": {
-      "path": "assets3d/mortar/lvl07/main.webp",
-      "angle": 0
+     "ang000": {
+      "path": "assets3d/mortar/lvl07/ang000.webp",
+      "angle": 0.0,
+      "muzzle": [
+       320.91,
+       201.45
+      ]
+     },
+     "ang022": {
+      "path": "assets3d/mortar/lvl07/ang022.webp",
+      "angle": 22.5,
+      "muzzle": [
+       291.13,
+       213.89
+      ]
+     },
+     "ang045": {
+      "path": "assets3d/mortar/lvl07/ang045.webp",
+      "angle": 45.0,
+      "muzzle": [
+       256.0,
+       218.25
+      ]
+     },
+     "ang067": {
+      "path": "assets3d/mortar/lvl07/ang067.webp",
+      "angle": 67.5,
+      "muzzle": [
+       220.87,
+       213.89
+      ]
+     },
+     "ang090": {
+      "path": "assets3d/mortar/lvl07/ang090.webp",
+      "angle": 90.0,
+      "muzzle": [
+       191.09,
+       201.45
+      ]
+     },
+     "ang112": {
+      "path": "assets3d/mortar/lvl07/ang112.webp",
+      "angle": 112.5,
+      "muzzle": [
+       171.19,
+       182.84
+      ]
+     },
+     "ang135": {
+      "path": "assets3d/mortar/lvl07/ang135.webp",
+      "angle": 135.0,
+      "muzzle": [
+       164.2,
+       160.88
+      ]
+     },
+     "ang157": {
+      "path": "assets3d/mortar/lvl07/ang157.webp",
+      "angle": 157.5,
+      "muzzle": [
+       171.19,
+       138.93
+      ]
+     },
+     "ang180": {
+      "path": "assets3d/mortar/lvl07/ang180.webp",
+      "angle": 180.0,
+      "muzzle": [
+       191.09,
+       120.31
+      ]
+     },
+     "ang202": {
+      "path": "assets3d/mortar/lvl07/ang202.webp",
+      "angle": 202.5,
+      "muzzle": [
+       220.87,
+       107.88
+      ]
+     },
+     "ang225": {
+      "path": "assets3d/mortar/lvl07/ang225.webp",
+      "angle": 225.0,
+      "muzzle": [
+       256.0,
+       103.51
+      ]
+     },
+     "ang247": {
+      "path": "assets3d/mortar/lvl07/ang247.webp",
+      "angle": 247.5,
+      "muzzle": [
+       291.13,
+       107.88
+      ]
+     },
+     "ang270": {
+      "path": "assets3d/mortar/lvl07/ang270.webp",
+      "angle": 270.0,
+      "muzzle": [
+       320.91,
+       120.31
+      ]
+     },
+     "ang292": {
+      "path": "assets3d/mortar/lvl07/ang292.webp",
+      "angle": 292.5,
+      "muzzle": [
+       340.81,
+       138.93
+      ]
+     },
+     "ang315": {
+      "path": "assets3d/mortar/lvl07/ang315.webp",
+      "angle": 315.0,
+      "muzzle": [
+       347.8,
+       160.88
+      ]
+     },
+     "ang337": {
+      "path": "assets3d/mortar/lvl07/ang337.webp",
+      "angle": 337.5,
+      "muzzle": [
+       340.81,
+       182.84
+      ]
      }
     }
    },
@@ -6595,15 +7881,139 @@
      312.32
     ],
     "content_bbox": [
-     77,
-     150,
-     435,
+     55,
+     114,
+     457,
      425
     ],
     "files": {
-     "main": {
-      "path": "assets3d/mortar/lvl08/main.webp",
-      "angle": 0
+     "ang000": {
+      "path": "assets3d/mortar/lvl08/ang000.webp",
+      "angle": 0.0,
+      "muzzle": [
+       322.97,
+       197.94
+      ]
+     },
+     "ang022": {
+      "path": "assets3d/mortar/lvl08/ang022.webp",
+      "angle": 22.5,
+      "muzzle": [
+       292.24,
+       210.77
+      ]
+     },
+     "ang045": {
+      "path": "assets3d/mortar/lvl08/ang045.webp",
+      "angle": 45.0,
+      "muzzle": [
+       256.0,
+       215.27
+      ]
+     },
+     "ang067": {
+      "path": "assets3d/mortar/lvl08/ang067.webp",
+      "angle": 67.5,
+      "muzzle": [
+       219.76,
+       210.77
+      ]
+     },
+     "ang090": {
+      "path": "assets3d/mortar/lvl08/ang090.webp",
+      "angle": 90.0,
+      "muzzle": [
+       189.03,
+       197.94
+      ]
+     },
+     "ang112": {
+      "path": "assets3d/mortar/lvl08/ang112.webp",
+      "angle": 112.5,
+      "muzzle": [
+       168.5,
+       178.73
+      ]
+     },
+     "ang135": {
+      "path": "assets3d/mortar/lvl08/ang135.webp",
+      "angle": 135.0,
+      "muzzle": [
+       161.29,
+       156.08
+      ]
+     },
+     "ang157": {
+      "path": "assets3d/mortar/lvl08/ang157.webp",
+      "angle": 157.5,
+      "muzzle": [
+       168.5,
+       133.43
+      ]
+     },
+     "ang180": {
+      "path": "assets3d/mortar/lvl08/ang180.webp",
+      "angle": 180.0,
+      "muzzle": [
+       189.03,
+       114.23
+      ]
+     },
+     "ang202": {
+      "path": "assets3d/mortar/lvl08/ang202.webp",
+      "angle": 202.5,
+      "muzzle": [
+       219.76,
+       101.4
+      ]
+     },
+     "ang225": {
+      "path": "assets3d/mortar/lvl08/ang225.webp",
+      "angle": 225.0,
+      "muzzle": [
+       256.0,
+       96.89
+      ]
+     },
+     "ang247": {
+      "path": "assets3d/mortar/lvl08/ang247.webp",
+      "angle": 247.5,
+      "muzzle": [
+       292.24,
+       101.4
+      ]
+     },
+     "ang270": {
+      "path": "assets3d/mortar/lvl08/ang270.webp",
+      "angle": 270.0,
+      "muzzle": [
+       322.97,
+       114.23
+      ]
+     },
+     "ang292": {
+      "path": "assets3d/mortar/lvl08/ang292.webp",
+      "angle": 292.5,
+      "muzzle": [
+       343.5,
+       133.43
+      ]
+     },
+     "ang315": {
+      "path": "assets3d/mortar/lvl08/ang315.webp",
+      "angle": 315.0,
+      "muzzle": [
+       350.71,
+       156.08
+      ]
+     },
+     "ang337": {
+      "path": "assets3d/mortar/lvl08/ang337.webp",
+      "angle": 337.5,
+      "muzzle": [
+       343.5,
+       178.73
+      ]
      }
     }
    },
@@ -6615,15 +8025,139 @@
      312.32
     ],
     "content_bbox": [
-     71,
-     145,
-     441,
+     49,
+     108,
+     463,
      429
     ],
     "files": {
-     "main": {
-      "path": "assets3d/mortar/lvl09/main.webp",
-      "angle": 0
+     "ang000": {
+      "path": "assets3d/mortar/lvl09/ang000.webp",
+      "angle": 0.0,
+      "muzzle": [
+       325.02,
+       194.42
+      ]
+     },
+     "ang022": {
+      "path": "assets3d/mortar/lvl09/ang022.webp",
+      "angle": 22.5,
+      "muzzle": [
+       293.36,
+       207.65
+      ]
+     },
+     "ang045": {
+      "path": "assets3d/mortar/lvl09/ang045.webp",
+      "angle": 45.0,
+      "muzzle": [
+       256.0,
+       212.29
+      ]
+     },
+     "ang067": {
+      "path": "assets3d/mortar/lvl09/ang067.webp",
+      "angle": 67.5,
+      "muzzle": [
+       218.64,
+       207.65
+      ]
+     },
+     "ang090": {
+      "path": "assets3d/mortar/lvl09/ang090.webp",
+      "angle": 90.0,
+      "muzzle": [
+       186.98,
+       194.42
+      ]
+     },
+     "ang112": {
+      "path": "assets3d/mortar/lvl09/ang112.webp",
+      "angle": 112.5,
+      "muzzle": [
+       165.82,
+       174.63
+      ]
+     },
+     "ang135": {
+      "path": "assets3d/mortar/lvl09/ang135.webp",
+      "angle": 135.0,
+      "muzzle": [
+       158.39,
+       151.28
+      ]
+     },
+     "ang157": {
+      "path": "assets3d/mortar/lvl09/ang157.webp",
+      "angle": 157.5,
+      "muzzle": [
+       165.82,
+       127.94
+      ]
+     },
+     "ang180": {
+      "path": "assets3d/mortar/lvl09/ang180.webp",
+      "angle": 180.0,
+      "muzzle": [
+       186.98,
+       108.14
+      ]
+     },
+     "ang202": {
+      "path": "assets3d/mortar/lvl09/ang202.webp",
+      "angle": 202.5,
+      "muzzle": [
+       218.64,
+       94.92
+      ]
+     },
+     "ang225": {
+      "path": "assets3d/mortar/lvl09/ang225.webp",
+      "angle": 225.0,
+      "muzzle": [
+       256.0,
+       90.27
+      ]
+     },
+     "ang247": {
+      "path": "assets3d/mortar/lvl09/ang247.webp",
+      "angle": 247.5,
+      "muzzle": [
+       293.36,
+       94.92
+      ]
+     },
+     "ang270": {
+      "path": "assets3d/mortar/lvl09/ang270.webp",
+      "angle": 270.0,
+      "muzzle": [
+       325.02,
+       108.14
+      ]
+     },
+     "ang292": {
+      "path": "assets3d/mortar/lvl09/ang292.webp",
+      "angle": 292.5,
+      "muzzle": [
+       346.18,
+       127.94
+      ]
+     },
+     "ang315": {
+      "path": "assets3d/mortar/lvl09/ang315.webp",
+      "angle": 315.0,
+      "muzzle": [
+       353.61,
+       151.28
+      ]
+     },
+     "ang337": {
+      "path": "assets3d/mortar/lvl09/ang337.webp",
+      "angle": 337.5,
+      "muzzle": [
+       346.18,
+       174.63
+      ]
      }
     }
    },
@@ -6635,15 +8169,139 @@
      312.32
     ],
     "content_bbox": [
-     66,
-     140,
-     446,
+     42,
+     102,
+     470,
      432
     ],
     "files": {
-     "main": {
-      "path": "assets3d/mortar/lvl10/main.webp",
-      "angle": 0
+     "ang000": {
+      "path": "assets3d/mortar/lvl10/ang000.webp",
+      "angle": 0.0,
+      "muzzle": [
+       327.08,
+       190.91
+      ]
+     },
+     "ang022": {
+      "path": "assets3d/mortar/lvl10/ang022.webp",
+      "angle": 22.5,
+      "muzzle": [
+       294.47,
+       204.53
+      ]
+     },
+     "ang045": {
+      "path": "assets3d/mortar/lvl10/ang045.webp",
+      "angle": 45.0,
+      "muzzle": [
+       256.0,
+       209.31
+      ]
+     },
+     "ang067": {
+      "path": "assets3d/mortar/lvl10/ang067.webp",
+      "angle": 67.5,
+      "muzzle": [
+       217.53,
+       204.53
+      ]
+     },
+     "ang090": {
+      "path": "assets3d/mortar/lvl10/ang090.webp",
+      "angle": 90.0,
+      "muzzle": [
+       184.92,
+       190.91
+      ]
+     },
+     "ang112": {
+      "path": "assets3d/mortar/lvl10/ang112.webp",
+      "angle": 112.5,
+      "muzzle": [
+       163.13,
+       170.53
+      ]
+     },
+     "ang135": {
+      "path": "assets3d/mortar/lvl10/ang135.webp",
+      "angle": 135.0,
+      "muzzle": [
+       155.48,
+       146.48
+      ]
+     },
+     "ang157": {
+      "path": "assets3d/mortar/lvl10/ang157.webp",
+      "angle": 157.5,
+      "muzzle": [
+       163.13,
+       122.44
+      ]
+     },
+     "ang180": {
+      "path": "assets3d/mortar/lvl10/ang180.webp",
+      "angle": 180.0,
+      "muzzle": [
+       184.92,
+       102.06
+      ]
+     },
+     "ang202": {
+      "path": "assets3d/mortar/lvl10/ang202.webp",
+      "angle": 202.5,
+      "muzzle": [
+       217.53,
+       88.44
+      ]
+     },
+     "ang225": {
+      "path": "assets3d/mortar/lvl10/ang225.webp",
+      "angle": 225.0,
+      "muzzle": [
+       256.0,
+       83.66
+      ]
+     },
+     "ang247": {
+      "path": "assets3d/mortar/lvl10/ang247.webp",
+      "angle": 247.5,
+      "muzzle": [
+       294.47,
+       88.44
+      ]
+     },
+     "ang270": {
+      "path": "assets3d/mortar/lvl10/ang270.webp",
+      "angle": 270.0,
+      "muzzle": [
+       327.08,
+       102.06
+      ]
+     },
+     "ang292": {
+      "path": "assets3d/mortar/lvl10/ang292.webp",
+      "angle": 292.5,
+      "muzzle": [
+       348.87,
+       122.44
+      ]
+     },
+     "ang315": {
+      "path": "assets3d/mortar/lvl10/ang315.webp",
+      "angle": 315.0,
+      "muzzle": [
+       356.52,
+       146.48
+      ]
+     },
+     "ang337": {
+      "path": "assets3d/mortar/lvl10/ang337.webp",
+      "angle": 337.5,
+      "muzzle": [
+       348.87,
+       170.53
+      ]
      }
     }
    }

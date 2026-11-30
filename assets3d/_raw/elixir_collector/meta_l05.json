@@ -9,28 +9,58 @@
  ],
  "frames": {
   "fill000": {
-   "file": "assets3d/_raw/elixir_collector/lvl05/fill000.png",
-   "fill": 0.0
+   "fill": 0.0,
+   "files": [
+    "assets3d/_raw/elixir_collector/lvl05/fill000_s0.png",
+    "assets3d/_raw/elixir_collector/lvl05/fill000_s1.png",
+    "assets3d/_raw/elixir_collector/lvl05/fill000_s2.png",
+    "assets3d/_raw/elixir_collector/lvl05/fill000_s3.png"
+   ],
+   "file": "assets3d/_raw/elixir_collector/lvl05/fill000_s0.png"
   },
   "fill025": {
-   "file": "assets3d/_raw/elixir_collector/lvl05/fill025.png",
-   "fill": 0.25
+   "fill": 0.25,
+   "files": [
+    "assets3d/_raw/elixir_collector/lvl05/fill025_s0.png",
+    "assets3d/_raw/elixir_collector/lvl05/fill025_s1.png",
+    "assets3d/_raw/elixir_collector/lvl05/fill025_s2.png",
+    "assets3d/_raw/elixir_collector/lvl05/fill025_s3.png"
+   ],
+   "file": "assets3d/_raw/elixir_collector/lvl05/fill025_s0.png"
   },
   "fill050": {
-   "file": "assets3d/_raw/elixir_collector/lvl05/fill050.png",
-   "fill": 0.5
+   "fill": 0.5,
+   "files": [
+    "assets3d/_raw/elixir_collector/lvl05/fill050_s0.png",
+    "assets3d/_raw/elixir_collector/lvl05/fill050_s1.png",
+    "assets3d/_raw/elixir_collector/lvl05/fill050_s2.png",
+    "assets3d/_raw/elixir_collector/lvl05/fill050_s3.png"
+   ],
+   "file": "assets3d/_raw/elixir_collector/lvl05/fill050_s0.png"
   },
   "fill075": {
-   "file": "assets3d/_raw/elixir_collector/lvl05/fill075.png",
-   "fill": 0.75
+   "fill": 0.75,
+   "files": [
+    "assets3d/_raw/elixir_collector/lvl05/fill075_s0.png",
+    "assets3d/_raw/elixir_collector/lvl05/fill075_s1.png",
+    "assets3d/_raw/elixir_collector/lvl05/fill075_s2.png",
+    "assets3d/_raw/elixir_collector/lvl05/fill075_s3.png"
+   ],
+   "file": "assets3d/_raw/elixir_collector/lvl05/fill075_s0.png"
   },
   "fill100": {
-   "file": "assets3d/_raw/elixir_collector/lvl05/fill100.png",
-   "fill": 1.0
+   "fill": 1.0,
+   "files": [
+    "assets3d/_raw/elixir_collector/lvl05/fill100_s0.png",
+    "assets3d/_raw/elixir_collector/lvl05/fill100_s1.png",
+    "assets3d/_raw/elixir_collector/lvl05/fill100_s2.png",
+    "assets3d/_raw/elixir_collector/lvl05/fill100_s3.png"
+   ],
+   "file": "assets3d/_raw/elixir_collector/lvl05/fill100_s0.png"
   }
  },
  "anchor": [
   256.0,
-  335.94
+  399.98
  ]
 }

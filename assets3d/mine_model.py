@@ -10,7 +10,7 @@ ADIT_Y = 0.16
 
 
 def level_scale(level):
-    return 0.800 + 0.066 * (level - 1)     # 0.80 .. 1.394
+    return 1.330 + 0.014 * (level - 1)     # 1.33 .. 1.456
 
 
 def level_config(level):
@@ -51,21 +51,21 @@ def _rock(parts, cfg, loc, size, rot=0.0, mat=None):
 def build_rock(cfg):
     p = []
     # massif: back half only, front stays free for the rails and the cart
-    _rock(p, cfg, (0, -0.46, 0.52), (1.74, 1.20, 1.06), 0.08)
-    _rock(p, cfg, (-0.12, -0.40, 1.10), (1.22, 0.92, 0.54), -0.14)
+    _rock(p, cfg, (0, -0.46, 0.46), (1.74, 1.20, 0.90), 0.08)
+    _rock(p, cfg, (-0.12, -0.40, 0.94), (1.22, 0.92, 0.46), -0.14)
     _rock(p, cfg, (-0.76, -0.18, 0.34), (0.48, 0.64, 0.68), -0.22)
     _rock(p, cfg, (0.74, -0.28, 0.30), (0.50, 0.58, 0.60), 0.26)
-    _rock(p, cfg, (0.16, -0.34, 1.16), (0.52, 0.54, 0.30), 0.34, mat=cfg["rock_l"])
+    _rock(p, cfg, (0.16, -0.34, 1.02), (0.52, 0.54, 0.26), 0.34, mat=cfg["rock_l"])
     # adit: dark recess + stone arch
     T.cube(p, (0.84, 0.58, 0.84), (0, 0.10, 0.42), bevel=0.020, mat="hole")
     T.cyl(p, 0.42, 0.60, (0, 0.10, 0.84), rot=(math.pi / 2, 0, 0), verts=14, mat="hole")
-    T.cube(p, (1.14, 0.18, 0.16), (0, 0.34, 1.06), bevel=0.020, mat=cfg["rock_l"])
-    T.cube(p, (1.30, 0.34, 0.30), (0, 0.16, 1.22), rot=(math.radians(-18), 0, 0),
+    T.cube(p, (1.14, 0.18, 0.16), (0, 0.34, 0.96), bevel=0.020, mat=cfg["rock_l"])
+    T.cube(p, (1.30, 0.34, 0.26), (0, 0.16, 1.06), rot=(math.radians(-18), 0, 0),
            bevel=0.050, mat=cfg["rock"])
     T.ico(p, 0.26, (-0.58, 0.02, 0.30), sub=1, mat=cfg["rock_l"],
           scale=(1.0, 1.2, 0.8))
     for sx in (-1, 1):
-        T.cube(p, (0.18, 0.18, 0.94), (sx * 0.52, 0.34, 0.47), bevel=0.016,
+        T.cube(p, (0.18, 0.18, 0.88), (sx * 0.52, 0.34, 0.44), bevel=0.016,
                mat=cfg["rock_l"])
     if cfg["crystal"]:
         for i, (cx, cy, cz, h) in enumerate(((-0.52, -0.42, 1.32, 0.30),
@@ -81,14 +81,14 @@ def build_frame(cfg):
     p = []
     # timber portal in front of the adit
     for sx in (-1, 1):
-        T.cube(p, (0.15, 0.15, 1.10), (sx * 0.48, 0.40, 0.55), bevel=0.014,
+        T.cube(p, (0.15, 0.15, 1.02), (sx * 0.48, 0.40, 0.51), bevel=0.014,
                mat=cfg["frame"])
-        T.cube(p, (0.19, 0.19, 0.10), (sx * 0.48, 0.40, 1.10), bevel=0.010,
+        T.cube(p, (0.19, 0.19, 0.10), (sx * 0.48, 0.40, 1.02), bevel=0.010,
                mat=cfg["frame_d"])
         T.cube(p, (0.46, 0.07, 0.07), (sx * 0.25, 0.42, 0.94), rot=(0, sx * 0.62, 0),
                bevel=0.006, mat=cfg["frame_d"])
-    T.cube(p, (1.22, 0.18, 0.16), (0, 0.40, 1.20), bevel=0.016, mat=cfg["frame"])
-    T.cube(p, (1.10, 0.12, 0.06), (0, 0.42, 1.30), bevel=0.006, mat=cfg["frame_d"])
+    T.cube(p, (1.22, 0.18, 0.16), (0, 0.40, 1.12), bevel=0.016, mat=cfg["frame"])
+    T.cube(p, (1.10, 0.12, 0.06), (0, 0.42, 1.22), bevel=0.006, mat=cfg["frame_d"])
     # lantern on the left post
     T.cube(p, (0.10, 0.10, 0.08), (-0.62, 0.44, 1.14), bevel=0.006, mat=cfg["metal_d"])
     T.cube(p, (0.16, 0.16, 0.22), (-0.62, 0.48, 1.00), bevel=0.012, mat=cfg["metal"])
@@ -138,7 +138,7 @@ def build_ore(cfg, fill):
         # stockpile on the ground, left of the tracks
         pile = 0.12 + 0.34 * fill
         T.ico(p, 1.0, (-0.72, 0.56, pile * 0.26), sub=2,
-              scale=(0.26 + 0.18 * fill, 0.22 + 0.13 * fill, pile * 0.55), mat=cfg["ore_d"])
+              scale=(0.30 + 0.20 * fill, 0.24 + 0.14 * fill, pile * 0.42), mat=cfg["ore_d"])
         n2 = int(3 + 10 * fill)
         for i in range(n2):
             a = i * 2.1
@@ -195,4 +195,5 @@ def build(level, fill, coll):
         ob.parent = root
         T.outline_of(coll, ob, 0.030).parent = root
     root.scale = (cfg["K"], cfg["K"], cfg["K"])
+    root.rotation_euler = (0, 0, math.radians(-90))
     return {"root": root, "K": cfg["K"], "cfg": cfg, "has_ore": bool(ore)}

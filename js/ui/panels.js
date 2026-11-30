@@ -335,7 +335,7 @@
     '  .dock-btn.big{width:96px;}',
     '  .dock-btn .lbl{font-size:14px;letter-spacing:-.5px;}',
     '}',
-    '@media (max-width:370px){.dock-btn{width:76px;}}',
+    '@media (max-width:370px){.dock-btn{width:78px;}.dock-btn.big{width:92px;}}',
     '@media (min-width:521px) and (max-width:899px){',
     '  #dock{gap:8px;}',
     '  .dock-btn{width:82px;height:82px;}',

@@ -285,7 +285,7 @@
   }
 
   /* ================= спрайты зданий ================= */
-  const ROTATING_DEFENSE = /^(cannon|archer_tower|xbow|inferno)/;
+  const ROTATING_DEFENSE = /^(cannon|mortar|archer_tower|xbow|inferno)/;
 
   function wallShapeFromMask(mask) {
     const n = (mask & 1) ? 1 : 0;
@@ -325,14 +325,15 @@
     return (a + 360) % 360;
   }
 
-  function spriteFor(b, angle) {
+  function spriteFor(b, angle, spinFrame) {
     const mask = b.wall ? wallMask(b) : null;
     const shape = mask != null ? wallShapeFromMask(mask) : null;
     const hasSprites = !!(Sky.Assets && Sky.Assets.has && Sky.Assets.has(b.type));
     const angleBucket = hasSprites && angle != null
       ? Math.round((((angle % 360) + 360) % 360) / 22.5) % 16
       : 0;
-    const key = b.type + '|' + b.level + '|' + b.w + '|' + b.h + '|' + angleBucket + '|' + (mask != null ? mask : '');
+    const key = b.type + '|' + b.level + '|' + b.w + '|' + b.h + '|' + angleBucket + '|' +
+      (mask != null ? mask : '') + '|' + (spinFrame == null ? '' : spinFrame);
     if (spriteCache.has(key)) return spriteCache.get(key);
 
     const W = Math.round((b.w + b.h) * Iso.TW / 2 + 128);
@@ -351,7 +352,7 @@
         c.translate(ax, ay);
         Sky.Art.drawBuilding(c, {
           type: b.type, level: b.level || 1, w: b.w, h: b.h, time: 0,
-          angle: angle || 0, shape, mask
+          angle: angle || 0, shape, mask, spinFrame
         });
         c.restore();
         ok = true;
@@ -492,7 +493,7 @@
     } else if (cat === 'storage' || cat === 'resource') {
       const currency = b.type.indexOf('gold') === 0 ? 'gold'
         : b.type.indexOf('dark') === 0 ? 'dark' : 'elixir';
-      const col = currency === 'gold' ? '#f6c945' : currency === 'dark' ? '#7a52c7' : '#c96ff0';
+      const col = currency === 'gold' ? '#f6c945' : currency === 'dark' ? '#7a52c7' : C.COLORS.elixir;
       c.beginPath();
       c.arc(0, -height - 12, 9, 0, TAU);
       c.fillStyle = col;
@@ -2060,7 +2061,7 @@
     let lootHtml = '';
     const rows = [];
     if (r.loot.gold > 0) rows.push(['i-gold', fmtNum(r.loot.gold), '#ffe9a8']);
-    if (r.loot.elixir > 0) rows.push(['i-elixir', fmtNum(r.loot.elixir), '#eec6ff']);
+    if (r.loot.elixir > 0) rows.push(['i-elixir', fmtNum(r.loot.elixir), '#9FE6FF']);
     if (r.loot.dark > 0) rows.push(['i-dark', fmtNum(r.loot.dark), '#cbb6ff']);
     if (rows.length) {
       lootHtml = '<div class="loot">';
@@ -2483,7 +2484,9 @@
           ctx.stroke();
           ctx.restore();
         } else {
-          const sp = spriteFor(b, defenseAngle(b));
+          const spin = !!(Sky.Assets && Sky.Assets.hasSpin && Sky.Assets.hasSpin(b.type));
+          const spinFrame = spin ? Math.floor(now / 1000 * 2) : null;
+          const sp = spriteFor(b, defenseAngle(b), spinFrame);
           ctx.drawImage(sp.cv, p.x - sp.ax, p.y - sp.ay, sp.W, sp.H);
         }
       }

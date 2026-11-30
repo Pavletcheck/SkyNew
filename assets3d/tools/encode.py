@@ -31,7 +31,15 @@ def load_metas(kind):
 
 def save_webp(img, path):
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    img.save(path, "WEBP", lossless=True, quality=100, method=4, exact=True)
+    import time as _t
+    for attempt in range(5):
+        try:
+            img.save(path, "WEBP", lossless=True, quality=100, method=4, exact=True)
+            return path
+        except OSError:
+            if attempt == 4:
+                raise
+            _t.sleep(0.15)
     return path
 
 
@@ -114,7 +122,8 @@ def main():
         "elixir_collector": {"footprint": [3, 3], "fills": [0, 0.25, 0.5, 0.75, 1.0],
                              "levels": {}},
         "builder_hut": {"footprint": [2, 2], "levels": {}},
-        "mortar": {"footprint": [3, 3], "levels": {}},
+        "mortar": {"footprint": [3, 3], "angles": [i * 22.5 for i in range(16)],
+                       "levels": {}},
     }
     WALL_ORDER = list(manifest["wall"]["forms"])
 
@@ -273,7 +282,33 @@ def main():
         contact_sheet([os.path.join(ROOT, files[k]["path"]) for k in sorted(files)],
                       160, 1, os.path.join(ASSETS, "atlas", "townhall_%s.webp" % key))
 
+    # ---------------- mortar (16 turret angles)
+    for meta in load_metas("mortar"):
+        lvl = meta["level"]
+        key = "lvl%02d" % lvl
+        outdir = os.path.join(ASSETS, "mortar", key)
+        files = {}
+        imgs = []
+        for name, fr in meta["frames"].items():
+            im = Image.open(os.path.join(ROOT, fr["file"])).convert("RGBA").transpose(FLIP)
+            out = save_webp(im, os.path.join(outdir, canon_name(fr["angle"]) + ".webp"))
+            imgs.append(im)
+            files[canon_name(fr["angle"])] = {
+                "path": rel(out), "angle": fr["angle"],
+                "muzzle": [round(meta["cell"] - fr["muzzle"][0], 2), fr["muzzle"][1]],
+            }
+        manifest["mortar"]["levels"][str(lvl)] = {
+            "cell": meta["cell"],
+            "px_per_tile": meta["px_per_tile"],
+            "anchor": [round(meta["cell"] - meta["anchor"][0], 2), meta["anchor"][1]],
+            "content_bbox": bbox_union(imgs),
+            "files": files,
+        }
+        contact_sheet([os.path.join(ROOT, files[k]["path"]) for k in sorted(files)],
+                      128, 4, os.path.join(ASSETS, "atlas", "mortar_%s.webp" % key))
+
     # ---------------- gold mine / elixir collector (fill-driven)
+
     for kind, folder in (("gold_mine", "gold_mine"), ("elixir_collector", "elixir_collector")):
         for meta in load_metas(kind):
             lvl = meta["level"]
@@ -282,10 +317,18 @@ def main():
             files = {}
             imgs = []
             for fname, fr in meta["frames"].items():
-                im = Image.open(os.path.join(ROOT, fr["file"])).convert("RGBA").transpose(FLIP)
-                out = save_webp(im, os.path.join(outdir, fname + ".webp"))
-                imgs.append(im)
-                files[fname] = {"path": rel(out), "fill": fr["fill"]}
+                paths = []
+                for raw in fr.get("files", [fr["file"]]):
+                    im = Image.open(os.path.join(ROOT, raw)).convert("RGBA").transpose(FLIP)
+                    suffix = "_s%d" % len(paths) if len(paths) else ""
+                    out = save_webp(im, os.path.join(outdir, fname + suffix + ".webp"))
+                    imgs.append(im)
+                    paths.append(rel(out))
+                files[fname] = {"path": paths[0], "fill": fr["fill"]}
+                if len(paths) > 1:
+                    files[fname]["spin"] = paths
+                    files[fname]["spin_step_deg"] = 22.5
+                    files[fname]["spin_count"] = len(paths)
             manifest[kind]["levels"][str(lvl)] = {
                 "cell": meta["cell"],
                 "px_per_tile": meta["px_per_tile"],
@@ -297,7 +340,7 @@ def main():
                           160, 5, os.path.join(ASSETS, "atlas", "%s_%s.webp" % (folder, key)))
 
     # ---------------- single-frame buildings (hut, mortar)
-    for kind, folder in (("builder_hut", "builder_hut"), ("mortar", "mortar")):
+    for kind, folder in (("builder_hut", "builder_hut"),):
         for meta in load_metas(kind):
             lvl = meta["level"]
             key = "lvl%02d" % lvl
