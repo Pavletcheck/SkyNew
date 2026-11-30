@@ -31,6 +31,10 @@ import fire_model as F
 import archer_model as A
 import storage_model as S
 import citadel_model as CT
+import mine_model as M
+import collector_model as CL
+import hut_model as H
+import mortar_model as MO
 
 RAW = os.path.join(ASSETS, "_raw")
 CANVAS = 512
@@ -251,6 +255,38 @@ def job_storage(levels):
         print("STORAGE lvl%02d %d fills in %.1fs" % (level, len(fills), time.time() - t0))
 
 
+def job_fillable(kind, module, levels, coll_name, target=None):
+    """5 fill states per level for fill-driven buildings (mine, collector)."""
+    fills = [0.0, 0.25, 0.5, 0.75, 1.0]
+    for level in levels:
+        t0 = time.time()
+        entry = {
+            "kind": kind, "level": level, "cell": CANVAS,
+            "px_per_tile": round(CANVAS / ORTHO * math.sqrt(2.0), 2),
+            "footprint": [3, 3], "frames": {},
+        }
+        outdir = os.path.join(RAW, kind, "lvl%02d" % level)
+        os.makedirs(outdir, exist_ok=True)
+        for fill in fills:
+            coll = T.new_collection(coll_name)
+            module.build(level, fill, coll)
+            cam = T.setup_rig(coll, ortho_scale=ORTHO,
+                              target=target or CANNON_TARGET,
+                              resolution=CANVAS, samples=24)
+            if "anchor" not in entry:
+                entry["anchor"] = list(T.anchor_px(cam, (0, 0, 0)))
+            T.hide_all_except(coll_name)
+            key = "fill%03d" % int(round(fill * 100))
+            path = os.path.join(outdir, key + ".png")
+            T.render_still(path)
+            entry["frames"][key] = {
+                "file": os.path.relpath(path, ROOT).replace("\\", "/"),
+                "fill": fill,
+            }
+        save_meta(kind, "l%02d" % level, entry)
+        print("%s lvl%02d %d fills in %.1fs" % (kind.upper(), level, len(fills), time.time() - t0))
+
+
 def job_citadel(levels):
     """Town hall: one view per level, 768px canvas, smoke/flag anchors."""
     for level in levels:
@@ -280,6 +316,59 @@ def job_citadel(levels):
         print("CITADEL lvl%02d in %.1fs" % (level, time.time() - t0))
 
 
+def job_hut():
+    """Builder hut: single level, single frame."""
+    t0 = time.time()
+    coll = T.new_collection("SkyNew_Hut")
+    H.build(coll)
+    cam = T.setup_rig(coll, ortho_scale=ORTHO, target=CANNON_TARGET,
+                      resolution=CANVAS, samples=24)
+    T.hide_all_except("SkyNew_Hut")
+    outdir = os.path.join(RAW, "builder_hut", "lvl01")
+    os.makedirs(outdir, exist_ok=True)
+    path = os.path.join(outdir, "main.png")
+    T.render_still(path)
+    entry = {
+        "kind": "builder_hut", "level": 1, "cell": CANVAS,
+        "px_per_tile": round(CANVAS / ORTHO * math.sqrt(2.0), 2),
+        "anchor": list(T.anchor_px(cam, (0, 0, 0))),
+        "footprint": [2, 2], "frames": {},
+    }
+    entry["frames"]["main"] = {
+        "file": os.path.relpath(path, ROOT).replace("\\", "/"),
+        "angle": 0,
+    }
+    save_meta("builder_hut", "l01", entry)
+    print("BUILDER_HUT 1 frame in %.1fs" % (time.time() - t0))
+
+
+def job_mortar(levels):
+    """Mortar: 10 levels, one static frame each."""
+    for level in levels:
+        t0 = time.time()
+        coll = T.new_collection("SkyNew_Mortar")
+        MO.build(level, coll)
+        cam = T.setup_rig(coll, ortho_scale=ORTHO, target=CANNON_TARGET,
+                          resolution=CANVAS, samples=24)
+        T.hide_all_except("SkyNew_Mortar")
+        outdir = os.path.join(RAW, "mortar", "lvl%02d" % level)
+        os.makedirs(outdir, exist_ok=True)
+        path = os.path.join(outdir, "main.png")
+        T.render_still(path)
+        entry = {
+            "kind": "mortar", "level": level, "cell": CANVAS,
+            "px_per_tile": round(CANVAS / ORTHO * math.sqrt(2.0), 2),
+            "anchor": list(T.anchor_px(cam, (0, 0, 0))),
+            "footprint": [3, 3], "frames": {},
+        }
+        entry["frames"]["main"] = {
+            "file": os.path.relpath(path, ROOT).replace("\\", "/"),
+            "angle": 0,
+        }
+        save_meta("mortar", "l%02d" % level, entry)
+        print("MORTAR lvl%02d in %.1fs" % (level, time.time() - t0))
+
+
 def run(job, levels, forms=None):
     print("JOB", job, levels, forms)
     if job == "cannon":
@@ -294,6 +383,14 @@ def run(job, levels, forms=None):
         job_storage(levels)
     elif job == "citadel":
         job_citadel(levels)
+    elif job == "mine":
+        job_fillable("gold_mine", M, levels, "SkyNew_Mine")
+    elif job == "collector":
+        job_fillable("elixir_collector", CL, levels, "SkyNew_Collector", (0, 0, 0.88))
+    elif job == "hut":
+        job_hut()
+    elif job == "mortar":
+        job_mortar(levels)
     elif job == "all":
         job_cannon(levels)
         job_wall(levels)
@@ -301,6 +398,8 @@ def run(job, levels, forms=None):
         job_archer(levels)
         job_storage(levels)
         job_citadel(levels)
+        job_fillable("gold_mine", M, levels, "SkyNew_Mine")
+        job_fillable("elixir_collector", CL, levels, "SkyNew_Collector", (0, 0, 0.88))
     print("DONE", job)
 
 

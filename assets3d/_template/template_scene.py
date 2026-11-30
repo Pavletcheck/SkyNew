@@ -36,6 +36,11 @@ HEX = {
     "stone": "#c9cedb", "stoneL": "#e4e7f0", "stoneM": "#adb4c6", "stoneD": "#868ea4",
     "obsidian": "#4a3f63", "obsidianL": "#6c5c8c", "obsidianD": "#2e2740",
     "crystal": "#79e8ff", "crystalD": "#2aa8d8", "crystalL": "#dffbff",
+    "elixir": "#3FB8FF", "elixirL": "#9FE6FF", "elixirD": "#2A8FE0",
+    "glass": "#BFE9FF", "bubble": "#DFF7FF", "glow": "#6BD8FF",
+    "dark_elixir": "#8c3fc0", "dark_elixirL": "#eab8ff", "dark_elixirD": "#3a2566",
+    "blue": "#5b8fe8", "blueL": "#9dc0ff", "blueD": "#3a64b4",
+    "red": "#e4674e", "redD": "#b54836",
     "hole": "#1c1826", "ol": "#2b2338",
     "smoke": "#cfd6e4", "smokeL": "#eef2f8", "smokeD": "#8b93a8",
     "fire": "#ff8a2b", "fireL": "#ffd25a", "fireW": "#fff6d8",
@@ -172,7 +177,7 @@ def toon(key, bands=(0.44, 0.70, 1.0), stops=(0.30, 0.62), name=None):
     """Flat 3-band toon material. bands = brightness of shadow/mid/lit, stops = ramp breakpoints."""
     mname = MAT_PREFIX + (name or key)
     m = bpy.data.materials.get(mname)
-    if m:
+    if m and m.use_nodes and any(n.type == "SHADERTORGB" for n in m.node_tree.nodes):
         return m
     m = bpy.data.materials.new(mname)
     m.use_nodes = True
@@ -220,6 +225,55 @@ def flat(key, name=None):
     em = nt.nodes.new("ShaderNodeEmission"); em.location = (100, 0)
     em.inputs["Color"].default_value = rgba(key)
     nt.links.new(em.outputs[0], out.inputs["Surface"])
+    return m
+
+
+def toon_glow(key, glow_key, amount=0.2, name=None):
+    """Toon material plus a soft additive glow (emission share `amount`)."""
+    mname = MAT_PREFIX + (name or ("glow_" + key))
+    m = bpy.data.materials.get(mname)
+    if m and m.use_nodes and any(n.type == "MIX_RGB" for n in m.node_tree.nodes):
+        return m
+    m = toon(key, name=name or ("glow_base_" + key))
+    m = m.copy()
+    m.name = mname
+    m.diffuse_color = rgba(key)
+    nt = m.node_tree
+    em = next(n for n in nt.nodes if n.type == "EMISSION")
+    mix = nt.nodes.new("ShaderNodeMixRGB")
+    mix.blend_type = "ADD"
+    mix.inputs[0].default_value = amount
+    mix.inputs[2].default_value = rgba(glow_key)
+    link = em.inputs["Color"].links[0]
+    prev = link.from_socket
+    nt.links.remove(link)
+    nt.links.new(prev, mix.inputs[1])
+    nt.links.new(mix.outputs[0], em.inputs["Color"])
+    return m
+
+
+def flat_alpha(key, alpha=0.7, name=None):
+    """Unlit colour with alpha, for glass and bubbles (EEVEE dithered)."""
+    mname = MAT_PREFIX + (name or ("alpha_" + key))
+    m = bpy.data.materials.get(mname)
+    if m:
+        return m
+    m = bpy.data.materials.new(mname)
+    m.use_nodes = True
+    m.diffuse_color = rgba(key, alpha)
+    nt = m.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial"); out.location = (320, 0)
+    em = nt.nodes.new("ShaderNodeEmission"); em.location = (120, 0)
+    em.inputs["Color"].default_value = rgba(key)
+    tr = nt.nodes.new("ShaderNodeBsdfTransparent"); tr.location = (-80, -100)
+    mix = nt.nodes.new("ShaderNodeMixShader"); mix.location = (120, 60)
+    mix.inputs[0].default_value = alpha
+    nt.links.new(tr.outputs[0], mix.inputs[1])
+    nt.links.new(em.outputs[0], mix.inputs[2])
+    nt.links.new(mix.outputs[0], out.inputs["Surface"])
+    m.surface_render_method = "DITHERED"
+    m.use_transparent_shadow = False
     return m
 
 

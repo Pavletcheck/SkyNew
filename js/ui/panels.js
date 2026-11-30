@@ -172,7 +172,7 @@
     '.card .status-badge svg{width:14px;height:14px;filter:brightness(1.5);flex:none;}',
     '.card .status-badge.maxed{background:rgba(84,201,107,.92);color:#0d3a18;}',
     '.card .card-cost{font-size:16px;}',
-    '.card-cost.elixir{color:#eec6ff;}',
+    '.card-cost.elixir{color:var(--elixir-light,#9FE6FF);}',
     '.card-cost.dark{color:#cbb6ff;}',
     '.card-cost.gems{color:#b8f7c4;}',
     '.card.locked{filter:none;}',
@@ -239,7 +239,7 @@
     '  font-size:12px;padding:1px 8px;color:#b8f7c4;}',
     '.uc-name{font-size:15px;line-height:1.1;text-align:center;}',
     '.uc-lvl{font-size:14px;color:#c3cee4;}',
-    '.uc-cost{display:flex;align-items:center;gap:3px;font-size:14px;color:#eec6ff;line-height:1;}',
+    '.uc-cost{display:flex;align-items:center;gap:3px;font-size:14px;color:var(--elixir-light,#9FE6FF);line-height:1;}',
     '.uc-cost.gold{color:#ffe9a8;} .uc-cost.dark{color:#cbb6ff;} .uc-cost.gems{color:#b8f7c4;}',
     '.uc-cost svg{width:18px;height:18px;}',
     '.uc-btns{display:flex;gap:5px;width:100%;margin-top:2px;}',
@@ -289,6 +289,9 @@
     '.sheet-timer .sheet-bar{display:block;height:8px;margin-top:1px;}',
     '.sheet-bar{height:12px;flex:none;}',
     '.btn-cost{display:inline-flex;align-items:center;gap:3px;margin-left:4px;font-size:17px;}',
+    '.btn-cost.elixir{color:var(--elixir-light,#9FE6FF);}',
+    '.btn-cost.dark{color:#cbb6ff;}',
+    '.btn-cost.gems{color:#b8f7c4;}',
     '.btn-cost svg{width:20px;height:20px;}',
     '.sky-sheet .sheet-actions{margin-top:10px;align-items:flex-start;}',
     '.sky-sheet .sheet-actions .btn-icon{height:56px;min-height:56px;align-self:flex-start;}',
@@ -1478,7 +1481,7 @@
       const afford = !!(Sky.State.canAfford && Sky.State.canAfford(next.cost || 0, cur));
       parts.push('<button type="button" class="btn btn-primary' + (afford ? '' : ' poor') + '" data-act="upgrade" data-poor="' +
         (afford ? '0' : '1') + '">' + icon('up') + '<span>Улучшить</span>' +
-        '<span class="btn-cost">' + icon(curIcon(cur)) + '<span>' + fmt(next.cost || 0) + '</span></span></button>');
+        '<span class="btn-cost ' + curClass(cur) + '">' + icon(curIcon(cur)) + '<span>' + fmt(next.cost || 0) + '</span></span></button>');
     }
 
     return parts.join('');

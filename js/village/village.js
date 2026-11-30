@@ -1344,7 +1344,7 @@
           Sky.Audio.play('coin');
           const def = S.def(b.type);
           const p = Iso.project(b.x + def.size[0] / 2, b.y + def.size[1] / 2);
-          if (Sky.Art && Sky.Art.FX) Sky.Art.FX.text(p.x, p.y - 20, '+' + Sky.State.formatNumber(added), info.currency === 'gold' ? '#ffe28a' : info.currency === 'dark' ? '#c6a8ff' : '#eec6ff');
+          if (Sky.Art && Sky.Art.FX) Sky.Art.FX.text(p.x, p.y - 20, '+' + Sky.State.formatNumber(added), info.currency === 'gold' ? '#ffe28a' : info.currency === 'dark' ? '#c6a8ff' : '#9FE6FF');
           this.advanceTutorial(2, 'Молодец! Построй новое здание', 'i-hammer');
           return;
         }
@@ -1642,7 +1642,7 @@
   function drawResourceBar(ctx, cx, y, fill, res, zoom) {
     const palette = {
       gold: { f: '#ffcf57', d: '#b57d12' },
-      elixir: { f: '#d98cff', d: '#7a3fa0' },
+      elixir: { f: C.COLORS.elixir, d: shade(C.COLORS.elixir, -0.45) },
       dark: { f: '#a98bff', d: '#4f3a8a' }
     };
     const col = palette[res] || palette.gold;

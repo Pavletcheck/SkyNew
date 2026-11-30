@@ -109,6 +109,12 @@ def main():
         "gold_storage": {"footprint": [3, 3], "fills": [0, 0.25, 0.5, 0.75, 1.0],
                          "levels": {}},
         "townhall": {"footprint": [4, 4], "levels": {}},
+        "gold_mine": {"footprint": [3, 3], "fills": [0, 0.25, 0.5, 0.75, 1.0],
+                      "levels": {}},
+        "elixir_collector": {"footprint": [3, 3], "fills": [0, 0.25, 0.5, 0.75, 1.0],
+                             "levels": {}},
+        "builder_hut": {"footprint": [2, 2], "levels": {}},
+        "mortar": {"footprint": [3, 3], "levels": {}},
     }
     WALL_ORDER = list(manifest["wall"]["forms"])
 
@@ -266,6 +272,52 @@ def main():
         }
         contact_sheet([os.path.join(ROOT, files[k]["path"]) for k in sorted(files)],
                       160, 1, os.path.join(ASSETS, "atlas", "townhall_%s.webp" % key))
+
+    # ---------------- gold mine / elixir collector (fill-driven)
+    for kind, folder in (("gold_mine", "gold_mine"), ("elixir_collector", "elixir_collector")):
+        for meta in load_metas(kind):
+            lvl = meta["level"]
+            key = "lvl%02d" % lvl
+            outdir = os.path.join(ASSETS, folder, key)
+            files = {}
+            imgs = []
+            for fname, fr in meta["frames"].items():
+                im = Image.open(os.path.join(ROOT, fr["file"])).convert("RGBA").transpose(FLIP)
+                out = save_webp(im, os.path.join(outdir, fname + ".webp"))
+                imgs.append(im)
+                files[fname] = {"path": rel(out), "fill": fr["fill"]}
+            manifest[kind]["levels"][str(lvl)] = {
+                "cell": meta["cell"],
+                "px_per_tile": meta["px_per_tile"],
+                "anchor": [round(meta["cell"] - meta["anchor"][0], 2), meta["anchor"][1]],
+                "content_bbox": bbox_union(imgs),
+                "files": files,
+            }
+            contact_sheet([os.path.join(ROOT, files[k]["path"]) for k in sorted(files)],
+                          160, 5, os.path.join(ASSETS, "atlas", "%s_%s.webp" % (folder, key)))
+
+    # ---------------- single-frame buildings (hut, mortar)
+    for kind, folder in (("builder_hut", "builder_hut"), ("mortar", "mortar")):
+        for meta in load_metas(kind):
+            lvl = meta["level"]
+            key = "lvl%02d" % lvl
+            outdir = os.path.join(ASSETS, folder, key)
+            files = {}
+            imgs = []
+            for name, fr in meta["frames"].items():
+                im = Image.open(os.path.join(ROOT, fr["file"])).convert("RGBA").transpose(FLIP)
+                out = save_webp(im, os.path.join(outdir, "main.webp"))
+                imgs.append(im)
+                files[name] = {"path": rel(out), "angle": 0}
+            manifest[kind]["levels"][str(lvl)] = {
+                "cell": meta["cell"],
+                "px_per_tile": meta["px_per_tile"],
+                "anchor": [round(meta["cell"] - meta["anchor"][0], 2), meta["anchor"][1]],
+                "content_bbox": bbox_union(imgs),
+                "files": files,
+            }
+            contact_sheet([os.path.join(ROOT, files[k]["path"]) for k in sorted(files)],
+                          160, 1, os.path.join(ASSETS, "atlas", "%s_%s.webp" % (folder, key)))
 
     out_manifest = os.path.join(ASSETS, "manifest.json")
     with open(out_manifest, "w") as f:
