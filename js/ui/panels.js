@@ -48,7 +48,13 @@
     return 'gold';
   }
   function curName(cur) {
+    const map = { gold: 'золото', elixir: 'эфир', dark: 'мрак', gems: 'кристаллы' };
+    if (map[cur]) return map[cur];
     return (Sky.State && Sky.State.currencyName) ? Sky.State.currencyName(cur) : 'ресурсы';
+  }
+  function curNameGen(cur) {
+    const map = { gold: 'золота', elixir: 'эфира', dark: 'мрака', gems: 'кристаллов' };
+    return map[cur] || 'ресурсов';
   }
   function defOf(type) {
     return (Sky.Data && Sky.Data.buildings && Sky.Data.buildings[type]) || null;
@@ -1615,7 +1621,7 @@
         if (act === 'upgrade') {
           if (actEl.getAttribute('data-poor') === '1') {
             const next = byLvl(b.type, (b.level || 0) + 1) || {};
-            UI.toast('Не хватает: ' + curName(next.currency || 'gold'), 'bad', curIcon(next.currency || 'gold'));
+            UI.toast('Не хватает ' + curNameGen(next.currency || 'gold'), 'bad', curIcon(next.currency || 'gold'));
             return;
           }
           const r = Sky.State.upgrade(b.uid);

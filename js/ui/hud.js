@@ -54,11 +54,11 @@
     if (!root) return;
     root.innerHTML = [
       '<div class="res-row sky-res">',
-      '  <div class="pill gold" data-pill="gold">' + ICON('gold') + '<span class="val" data-val="gold">0</span></div>',
-      '  <div class="pill elixir" data-pill="elixir">' + ICON('elixir') + '<span class="val" data-val="elixir">0</span></div>',
-      '  <div class="pill dark" data-pill="dark">' + ICON('dark') + '<span class="val" data-val="dark">0</span></div>',
+      '  <div class="pill gold" data-pill="gold" title="Золото" aria-label="Золото">' + ICON('gold') + '<span class="val" data-val="gold">0</span></div>',
+      '  <div class="pill elixir" data-pill="elixir" title="Эфир" aria-label="Эфир">' + ICON('elixir') + '<span class="val" data-val="elixir">0</span></div>',
+      '  <div class="pill dark" data-pill="dark" title="Мрак" aria-label="Мрак">' + ICON('dark') + '<span class="val" data-val="dark">0</span></div>',
       '  <span class="hud-break" data-break="dark"></span>',
-      '  <button type="button" class="pill gem sky-pill-btn" data-pill="gems" aria-label="Гемы">' +
+      '  <button type="button" class="pill gem sky-pill-btn" data-pill="gems" title="Кристаллы" aria-label="Кристаллы">' +
         ICON('gem') + '<span class="val" data-val="gems">0</span><span class="sky-plus">+</span></button>',
       '  <span class="hud-break" data-break="gems"></span>',
       '  <button type="button" class="pill trophy sky-pill-btn" data-pill="trophies" aria-label="Кубки">' +
@@ -155,7 +155,7 @@
       '</div>',
       '<div class="stat-row">',
       '  <div class="stat">Лут золота<b>' + fmt(st.lootGold || 0) + '</b></div>',
-      '  <div class="stat">Лут эликсира<b>' + fmt(st.lootElixir || 0) + '</b></div>',
+      '  <div class="stat">Лут эфира<b>' + fmt(st.lootElixir || 0) + '</b></div>',
       '</div>'
     ].join('');
     UI.modal({

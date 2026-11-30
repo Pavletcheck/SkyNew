@@ -1,0 +1,144 @@
+{
+ "kind": "cannon",
+ "level": 10,
+ "cell": 512,
+ "px_per_tile": 164.56,
+ "anchor": [
+  256.0,
+  312.32
+ ],
+ "footprint": [
+  3,
+  3
+ ],
+ "frames": {
+  "ang000": {
+   "file": "assets3d/_raw/cannon/lvl10/ang000.png",
+   "angle": 0.0,
+   "muzzle": [
+    159.4,
+    239.9
+   ]
+  },
+  "ang022.5": {
+   "file": "assets3d/_raw/cannon/lvl10/ang022.5.png",
+   "angle": 22.5,
+   "muzzle": [
+    203.72,
+    258.41
+   ]
+  },
+  "ang045": {
+   "file": "assets3d/_raw/cannon/lvl10/ang045.png",
+   "angle": 45.0,
+   "muzzle": [
+    256.0,
+    264.91
+   ]
+  },
+  "ang067.5": {
+   "file": "assets3d/_raw/cannon/lvl10/ang067.5.png",
+   "angle": 67.5,
+   "muzzle": [
+    308.28,
+    258.41
+   ]
+  },
+  "ang090": {
+   "file": "assets3d/_raw/cannon/lvl10/ang090.png",
+   "angle": 90.0,
+   "muzzle": [
+    352.6,
+    239.9
+   ]
+  },
+  "ang112.5": {
+   "file": "assets3d/_raw/cannon/lvl10/ang112.5.png",
+   "angle": 112.5,
+   "muzzle": [
+    382.21,
+    212.2
+   ]
+  },
+  "ang135": {
+   "file": "assets3d/_raw/cannon/lvl10/ang135.png",
+   "angle": 135.0,
+   "muzzle": [
+    392.61,
+    179.53
+   ]
+  },
+  "ang157.5": {
+   "file": "assets3d/_raw/cannon/lvl10/ang157.5.png",
+   "angle": 157.5,
+   "muzzle": [
+    382.21,
+    146.85
+   ]
+  },
+  "ang180": {
+   "file": "assets3d/_raw/cannon/lvl10/ang180.png",
+   "angle": 180.0,
+   "muzzle": [
+    352.6,
+    119.15
+   ]
+  },
+  "ang202.5": {
+   "file": "assets3d/_raw/cannon/lvl10/ang202.5.png",
+   "angle": 202.5,
+   "muzzle": [
+    308.28,
+    100.64
+   ]
+  },
+  "ang225": {
+   "file": "assets3d/_raw/cannon/lvl10/ang225.png",
+   "angle": 225.0,
+   "muzzle": [
+    256.0,
+    94.14
+   ]
+  },
+  "ang247.5": {
+   "file": "assets3d/_raw/cannon/lvl10/ang247.5.png",
+   "angle": 247.5,
+   "muzzle": [
+    203.72,
+    100.64
+   ]
+  },
+  "ang270": {
+   "file": "assets3d/_raw/cannon/lvl10/ang270.png",
+   "angle": 270.0,
+   "muzzle": [
+    159.4,
+    119.15
+   ]
+  },
+  "ang292.5": {
+   "file": "assets3d/_raw/cannon/lvl10/ang292.5.png",
+   "angle": 292.5,
+   "muzzle": [
+    129.79,
+    146.85
+   ]
+  },
+  "ang315": {
+   "file": "assets3d/_raw/cannon/lvl10/ang315.png",
+   "angle": 315.0,
+   "muzzle": [
+    119.39,
+    179.53
+   ]
+  },
+  "ang337.5": {
+   "file": "assets3d/_raw/cannon/lvl10/ang337.5.png",
+   "angle": 337.5,
+   "muzzle": [
+    129.79,
+    212.2
+   ]
+  }
+ }
+}

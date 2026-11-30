@@ -137,6 +137,9 @@ ok('сохранение записано', !!raw && JSON.parse(raw).buildings.l
 const count = g.buildings.length;
 S.game = null;
 S.load();
+// пустой obstacles в сейве миграция заполняет зарослями — убираем их для фиксированных точек
+S.game.obstacles = [];
+S.game.lastObstacle = Date.now();
 ok('загрузка восстановила базу', S.game.buildings.length === count, S.game.buildings.length);
 ok('TH после загрузки 10', S.thLevel() === 10, S.thLevel());
 
@@ -282,29 +285,58 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
 
 /* ================= размеры, строители, препятствия, казарма ================= */
 
-// компактные размеры обороны и добычи
+// утверждённые размеры: 3×3, кроме особых зданий
 {
   S.newGame();
   S.game.obstacles = [];
   S.game.lastObstacle = Date.now();
-  const compact = [
+  const normal = [
     'cannon', 'archer_tower', 'mortar', 'air_defense', 'wizard_tower', 'air_sweeper',
-    'bomb_tower', 'xbow', 'inferno_tower', 'hidden_tesla',
-    'gold_mine', 'elixir_collector', 'dark_drill'
+    'bomb_tower', 'xbow', 'gold_mine', 'elixir_collector', 'dark_drill',
+    'gold_storage', 'elixir_storage', 'dark_storage', 'barracks', 'laboratory', 'hero_altar'
   ];
-  for (const id of compact) {
+  for (const id of normal) {
+    const size = Sky.Data.buildings[id].size;
+    ok('размер ' + id + ' 3×3', size[0] === 3 && size[1] === 3, size);
+  }
+  for (const id of ['hidden_tesla', 'inferno_tower', 'builder_hut']) {
     const size = Sky.Data.buildings[id].size;
     ok('размер ' + id + ' 2×2', size[0] === 2 && size[1] === 2, size);
   }
-  ok('склад не уменьшен', Sky.Data.buildings.gold_storage.size[0] === 3, Sky.Data.buildings.gold_storage.size);
-  ok('казарма не уменьшена', Sky.Data.buildings.barracks.size[0] === 3, Sky.Data.buildings.barracks.size);
-  ok('алтарь не уменьшен', Sky.Data.buildings.hero_altar.size[0] === 3, Sky.Data.buildings.hero_altar.size);
+  for (const id of ['townhall', 'army_camp', 'clan_castle']) {
+    const size = Sky.Data.buildings[id].size;
+    ok('размер ' + id + ' 4×4', size[0] === 4 && size[1] === 4, size);
+  }
+  ok('размер wall 1×1', Sky.Data.buildings.wall.size[0] === 1 && Sky.Data.buildings.wall.size[1] === 1, Sky.Data.buildings.wall.size);
+  ok('пушка 3×3', Sky.Data.buildings.cannon.size[0] === 3, Sky.Data.buildings.cannon.size);
+  ok('домик мастера 2×2', Sky.Data.buildings.builder_hut.size[0] === 2, Sky.Data.buildings.builder_hut.size);
+  ok('Цитадель 4×4', Sky.Data.buildings.townhall.size[0] === 4, Sky.Data.buildings.townhall.size);
 
   const cannon = S.place('cannon', 0, 0, true);
-  ok('пушка 2×2 ставится', cannon.ok, cannon);
-  ok('перекрытие 2×2 запрещено', S.canPlace('cannon', 1, 0) === false);
-  ok('вплотную 2×2 разрешено', S.canPlace('cannon', 2, 0) === true);
+  ok('пушка 3×3 ставится', cannon.ok, cannon);
+  ok('перекрытие 3×3 запрещено', S.canPlace('cannon', 1, 0) === false);
+  ok('вплотную 3×3 разрешено', S.canPlace('cannon', 3, 0) === true);
   ok('лимит пушек на TH1 не сломан', S.limitOf('cannon') === 1, S.limitOf('cannon'));
+}
+
+// миграция сейва: старые позиции с шагом 2 после роста зданий до 3×3
+{
+  S.newGame();
+  S.game.obstacles = [];
+  S.game.lastObstacle = Date.now();
+  const a = S.place('cannon', 0, 0, true);
+  const b = S.place('cannon', 2, 0, true);
+  ok('старый сейв: пушки стоят вплотную', a.ok && b.ok, { a, b });
+  ok('до миграции пересечение есть', S.buildingOverlaps(b.building) === true);
+  S.game.obstacles.push({ uid: S.game.nextUid++, kind: 'bush', x: 2, y: 0, end: null });
+  store[Sky.Config.SAVE_KEY] = JSON.stringify(S.game);
+
+  S.game = null;
+  S.load();
+  const cannons = S.game.buildings.filter(x => x.type === 'cannon');
+  ok('после миграции обе пушки на месте', cannons.length >= 2, cannons.length);
+  ok('после миграции нет пересечений зданий', S.game.buildings.every(x => !S.buildingOverlaps(x)), true);
+  ok('препятствия не под зданиями', S.game.obstacles.every(o => !S.at(o.x, o.y)), true);
 }
 
 // строители: 3-й с TH5, 4-й с TH8, домик ставится автоматически

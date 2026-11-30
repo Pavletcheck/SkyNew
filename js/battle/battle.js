@@ -65,6 +65,11 @@
   const spriteCache = new Map();
   let GROUND = null;
 
+  // Спрайты догрузились после старта боя — пересоберём закэшированный арт.
+  if (Sky.Bus && typeof Sky.Bus.on === 'function') {
+    Sky.Bus.on('assets:ready', () => { spriteCache.clear(); });
+  }
+
   /* ================= утилиты ================= */
   function sfx(name) {
     try { if (Sky.Audio && typeof Sky.Audio.play === 'function') Sky.Audio.play(name); } catch (e) { /* ignore */ }
@@ -279,25 +284,74 @@
   }
 
   /* ================= спрайты зданий ================= */
-  function spriteFor(b) {
-    const key = b.type + '|' + b.level + '|' + b.w + '|' + b.h;
+  const ROTATING_DEFENSE = /^(cannon|archer_tower|xbow|inferno)/;
+
+  function wallShapeFromMask(mask) {
+    const n = (mask & 1) ? 1 : 0;
+    const e = (mask & 2) ? 1 : 0;
+    const s = (mask & 4) ? 1 : 0;
+    const w = (mask & 8) ? 1 : 0;
+    const c = n + e + s + w;
+    if (c === 0) return 'single';
+    if (c === 1) return 'end';
+    if (c === 2) return (n && s) || (e && w) ? 'straight' : 'corner';
+    if (c === 3) return 'tee';
+    return 'cross';
+  }
+
+  function wallMask(b) {
+    const grid = S.grid;
+    if (!grid || !grid.wallRef) return 0;
+    const has = (x, y) => x >= 0 && y >= 0 && x < N && y < N && !!grid.wallRef[y * N + x];
+    return (
+      (has(b.x, b.y - 1) ? 1 : 0) |
+      (has(b.x + 1, b.y) ? 2 : 0) |
+      (has(b.x, b.y + 1) ? 4 : 0) |
+      (has(b.x - 1, b.y) ? 8 : 0)
+    );
+  }
+
+  function wallShape(b) {
+    return wallShapeFromMask(wallMask(b));
+  }
+
+  // Угол вращающейся обороны к текущей цели (0, если цели нет).
+  function defenseAngle(b) {
+    if (!ROTATING_DEFENSE.test(b.type)) return 0;
+    const t = b.tgt;
+    if (!t || t.dead || t.destroyed) return 0;
+    const a = Math.atan2(t.y - b.cy, t.x - b.cx) * 180 / Math.PI;
+    return (a + 360) % 360;
+  }
+
+  function spriteFor(b, angle) {
+    const mask = b.wall ? wallMask(b) : null;
+    const shape = mask != null ? wallShapeFromMask(mask) : null;
+    const hasSprites = !!(Sky.Assets && Sky.Assets.has && Sky.Assets.has(b.type));
+    const angleBucket = hasSprites && angle != null
+      ? Math.round((((angle % 360) + 360) % 360) / 22.5) % 16
+      : 0;
+    const key = b.type + '|' + b.level + '|' + b.w + '|' + b.h + '|' + angleBucket + '|' + (mask != null ? mask : '');
     if (spriteCache.has(key)) return spriteCache.get(key);
 
-    const W = Math.round((b.w + b.h) * Iso.TW / 2 + 96);
-    const H = Math.round((b.w + b.h) * Iso.TH / 2 + 176);
+    const W = Math.round((b.w + b.h) * Iso.TW / 2 + 128);
+    const H = Math.round((b.w + b.h) * Iso.TH / 2 + 220);
     const cv = document.createElement('canvas');
     cv.width = W;
     cv.height = H;
     const c = cv.getContext('2d');
     const ax = W / 2;
-    const ay = H - 52;
+    const ay = H - 64;
 
     let ok = false;
     if (Sky.Art && typeof Sky.Art.drawBuilding === 'function') {
       try {
         c.save();
         c.translate(ax, ay);
-        Sky.Art.drawBuilding(c, { type: b.type, level: b.level || 1, w: b.w, h: b.h, time: 0 });
+        Sky.Art.drawBuilding(c, {
+          type: b.type, level: b.level || 1, w: b.w, h: b.h, time: 0,
+          angle: angle || 0, shape, mask
+        });
         c.restore();
         ok = true;
       } catch (e) {
@@ -752,6 +806,9 @@
       b.isSweeper = meta.damageType === 'push' || /sweeper/.test(b.type);
       b.isInferno = meta.damageType === 'beam' || /inferno/.test(b.type);
       b.aim = 0;
+      b.fireT = 0;
+      b.fireLife = 0.16;
+      b.fireAngle = 0;
       S.defenses.push(b);
     }
   }
@@ -1416,6 +1473,9 @@
     d.cd = cd;
     d.flash = 0.14;
     d.aim = Math.atan2(t.y - d.cy, t.x - d.cx);
+    d.fireAngle = (d.aim * 180 / Math.PI + 360) % 360;
+    d.fireLife = 0.16;
+    d.fireT = d.fireLife;
     const dmg = Math.max(1, d.meta.dps * cd);
     const from = { x: d.cx, y: d.cy };
     const to = { x: t.x, y: t.y };
@@ -1437,6 +1497,7 @@
       d.hitT = Math.max(0, d.hitT - dt);
       d.flash = Math.max(0, d.flash - dt);
       d.beam = Math.max(0, d.beam - dt);
+      if (d.fireT > 0) d.fireT = Math.max(0, d.fireT - dt);
       d.cd -= dt;
       d.retargetT -= dt;
 
@@ -2421,7 +2482,7 @@
           ctx.stroke();
           ctx.restore();
         } else {
-          const sp = spriteFor(b);
+          const sp = spriteFor(b, defenseAngle(b));
           ctx.drawImage(sp.cv, p.x - sp.ax, p.y - sp.ay, sp.W, sp.H);
         }
       }
@@ -2754,6 +2815,33 @@
     }
   }
 
+  function drawFireFx(ctx) {
+    const A = Sky.Assets;
+    if (!A || typeof A.getFire !== 'function') return;
+    for (let i = 0; i < S.defenses.length; i++) {
+      const d = S.defenses[i];
+      if (d.destroyed || !(d.fireT > 0)) continue;
+      const life = d.fireLife || 0.16;
+      const t = 1 - Math.max(0, Math.min(1, d.fireT / life));
+      const angle = d.fireAngle || 0;
+      const rec = typeof A.get === 'function' ? A.get(d.type, d.level || 1, angle) : null;
+      const mx = rec && rec.muzzle ? rec.muzzle.x : 0;
+      const my = rec && rec.muzzle ? rec.muzzle.y : -30;
+      const f0 = A.getFire(rec ? rec.level : (d.level || 1), rec ? rec.angle : angle, 0);
+      if (!f0) continue;
+      const count = f0.count || 3;
+      let idx = Math.floor(t * count);
+      if (idx < 0) idx = 0;
+      if (idx >= count) idx = count - 1;
+      const fire = A.getFire(f0.level, f0.angle, idx) || f0;
+      const p = Sky.Iso.project(d.cx, d.cy);
+      ctx.save();
+      ctx.globalAlpha = 0.95;
+      ctx.drawImage(fire.img, p.x + mx - fire.ax, p.y + my - fire.ay, fire.w, fire.h);
+      ctx.restore();
+    }
+  }
+
   function drawBeams(ctx) {
     for (let i = 0; i < S.defenses.length; i++) {
       const d = S.defenses[i];
@@ -2914,6 +3002,7 @@
 
       drawHoverTile(ctx, now);
       drawProjectiles(ctx);
+      drawFireFx(ctx);
       drawBeams(ctx);
       drawEffects(ctx);
       if (S.invalid) {

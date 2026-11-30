@@ -2892,6 +2892,60 @@
   }
 
   /* ============================ API ============================ */
+  /* 3D-спрайт из assets3d, если для этого типа/уровня есть кадр.
+     Возвращает запись кадра или null (тогда нужен процедурный арт). */
+  function tryDrawSprite(ctx, type, level, o) {
+    const A = window.Sky && Sky.Assets;
+    if (!A || typeof A.get !== 'function') return null;
+    const rec = A.get(type, level, o.angle, o.shape, o.mask, o.fill);
+    if (!rec || !rec.img) return null;
+    const w = rec.w || rec.img.naturalWidth || rec.img.width;
+    const h = rec.h || rec.img.naturalHeight || rec.img.height;
+    if (!w || !h) return null;
+    try {
+      ctx.drawImage(rec.img, -rec.ax, -rec.ay, w, h);
+      return rec;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /* Заглушка, если 3D-спрайта для пушки/стены ещё нет: простой серый изобокс. */
+  function drawMissingSpriteBox(ctx, type, w, h, ghost) {
+    groundShadow(ctx, w, h, ghost ? 0.1 : 0.2);
+    const fw = Math.min(w * 0.7, 2.2);
+    const fh = Math.min(h * 0.7, 2.2);
+    const hgt = type === 'wall' ? 18 : 26;
+    prism(ctx, 0, 0, fw, fh, hgt, {
+      top: '#c9cedb', left: '#8d94a5', right: '#adb4c6', stroke: OL, lw: 2
+    }, 1);
+    line(ctx, -fw * 10, -hgt * 0.55, fw * 10, -hgt * 0.55, 'rgba(60,70,90,0.45)', 2);
+    line(ctx, -fw * 7, -hgt * 0.25, fw * 7, -hgt * 0.25, 'rgba(60,70,90,0.35)', 1.6);
+  }
+
+  /* Заполнение складов, когда в спрайтах нет кадров с fill: небольшой
+     процедурный индикатор у переднего края основания. */
+  const STORAGE_FILL_COLOR = {
+    gold_storage: '#f6c945',
+    elixir_storage: '#c96ff0',
+    dark_storage: '#7a52c7'
+  };
+
+  function drawStorageFill(ctx, type, w, h, fill) {
+    const color = STORAGE_FILL_COLOR[type];
+    if (!color) return;
+    const bw = Math.max(30, (w + h) * 9);
+    const bh = 5;
+    const x = -bw / 2;
+    const y = (w + h) * TH / 4 - 6;
+    const f = Math.max(0.04, Math.min(1, fill));
+    ctx.save();
+    ctx.globalAlpha *= 0.92;
+    rrect(ctx, x, y, bw, bh, 2.5, 'rgba(20,16,28,.68)', 'rgba(0,0,0,.4)', 1);
+    rrect(ctx, x + 1, y + 1, (bw - 2) * f, bh - 2, 1.6, color, false);
+    ctx.restore();
+  }
+
   function drawBuilding(ctx, o) {
     o = o || {};
     const type = o.type || 'unknown';
@@ -2912,7 +2966,6 @@
     ctx.globalAlpha *= alpha * (ghost ? 0.45 : 1);
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
-    groundShadow(ctx, w, h, ghost ? 0.1 : 0.22);
 
     if (o.selected) {
       const pulse = 0.6 + Math.sin(t * 0.005) * 0.2;
@@ -2926,6 +2979,39 @@
       }
     }
 
+    // Спрайт Blender: рисуем сразу и выходим, если кадр найден.
+    const sprite = tryDrawSprite(ctx, type, lv, { angle: o.angle, shape: o.shape, mask: o.mask });
+    if (sprite) {
+      if (o.fill != null && sprite.fill == null) drawStorageFill(ctx, type, w, h, o.fill);
+      if (dmg > 0.14) {
+        let spriteSeed = 0;
+        for (let i = 0; i < type.length; i++) spriteSeed += type.charCodeAt(i) * (i + 3);
+        drawDamage({ ctx, damaged: dmg, t, seed: spriteSeed });
+      }
+      if (ghost) {
+        ctx.save();
+        ctx.globalAlpha *= 0.35;
+        diamond(ctx, w, h, 0, 0, 0.2, false, '#9fd8ff', 3);
+        ctx.restore();
+      }
+      ctx.restore();
+      return true;
+    }
+
+    // Пушка и стена больше не рисуются процедурно: только серая заглушка.
+    if (type === 'cannon' || type === 'wall') {
+      drawMissingSpriteBox(ctx, type, w, h, ghost);
+      if (ghost) {
+        ctx.save();
+        ctx.globalAlpha *= 0.35;
+        diamond(ctx, w, h, 0, 0, 0.2, false, '#9fd8ff', 3);
+        ctx.restore();
+      }
+      ctx.restore();
+      return false;
+    }
+
+    groundShadow(ctx, w, h, ghost ? 0.1 : 0.22);
     const b = {
       ctx, type, w, h, lv, t, damaged: dmg, ghost, selected: !!o.selected,
       tier, fill, fillStep, fillLevel: fillStep / 4,
@@ -2946,6 +3032,7 @@
       ctx.restore();
     }
     ctx.restore();
+    return false;
   }
 
   /* ======================== превью для магазина ======================== */

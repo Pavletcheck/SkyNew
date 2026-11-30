@@ -1,0 +1,140 @@
+{
+ "kind": "fire",
+ "level": 1,
+ "cell": 192,
+ "px_per_tile": 164.56,
+ "anchor": [
+  96.0,
+  96.0
+ ],
+ "frames": {
+  "ang000": {
+   "angle": 0.0,
+   "frames": [
+    "assets3d/_raw/fire/lvl01/ang000_0.png",
+    "assets3d/_raw/fire/lvl01/ang000_1.png",
+    "assets3d/_raw/fire/lvl01/ang000_2.png"
+   ]
+  },
+  "ang022.5": {
+   "angle": 22.5,
+   "frames": [
+    "assets3d/_raw/fire/lvl01/ang022.5_0.png",
+    "assets3d/_raw/fire/lvl01/ang022.5_1.png",
+    "assets3d/_raw/fire/lvl01/ang022.5_2.png"
+   ]
+  },
+  "ang045": {
+   "angle": 45.0,
+   "frames": [
+    "assets3d/_raw/fire/lvl01/ang045_0.png",
+    "assets3d/_raw/fire/lvl01/ang045_1.png",
+    "assets3d/_raw/fire/lvl01/ang045_2.png"
+   ]
+  },
+  "ang067.5": {
+   "angle": 67.5,
+   "frames": [
+    "assets3d/_raw/fire/lvl01/ang067.5_0.png",
+    "assets3d/_raw/fire/lvl01/ang067.5_1.png",
+    "assets3d/_raw/fire/lvl01/ang067.5_2.png"
+   ]
+  },
+  "ang090": {
+   "angle": 90.0,
+   "frames": [
+    "assets3d/_raw/fire/lvl01/ang090_0.png",
+    "assets3d/_raw/fire/lvl01/ang090_1.png",
+    "assets3d/_raw/fire/lvl01/ang090_2.png"
+   ]
+  },
+  "ang112.5": {
+   "angle": 112.5,
+   "frames": [
+    "assets3d/_raw/fire/lvl01/ang112.5_0.png",
+    "assets3d/_raw/fire/lvl01/ang112.5_1.png",
+    "assets3d/_raw/fire/lvl01/ang112.5_2.png"
+   ]
+  },
+  "ang135": {
+   "angle": 135.0,
+   "frames": [
+    "assets3d/_raw/fire/lvl01/ang135_0.png",
+    "assets3d/_raw/fire/lvl01/ang135_1.png",
+    "assets3d/_raw/fire/lvl01/ang135_2.png"
+   ]
+  },
+  "ang157.5": {
+   "angle": 157.5,
+   "frames": [
+    "assets3d/_raw/fire/lvl01/ang157.5_0.png",
+    "assets3d/_raw/fire/lvl01/ang157.5_1.png",
+    "assets3d/_raw/fire/lvl01/ang157.5_2.png"
+   ]
+  },
+  "ang180": {
+   "angle": 180.0,
+   "frames": [
+    "assets3d/_raw/fire/lvl01/ang180_0.png",
+    "assets3d/_raw/fire/lvl01/ang180_1.png",
+    "assets3d/_raw/fire/lvl01/ang180_2.png"
+   ]
+  },
+  "ang202.5": {
+   "angle": 202.5,
+   "frames": [
+    "assets3d/_raw/fire/lvl01/ang202.5_0.png",
+    "assets3d/_raw/fire/lvl01/ang202.5_1.png",
+    "assets3d/_raw/fire/lvl01/ang202.5_2.png"
+   ]
+  },
+  "ang225": {
+   "angle": 225.0,
+   "frames": [
+    "assets3d/_raw/fire/lvl01/ang225_0.png",
+    "assets3d/_raw/fire/lvl01/ang225_1.png",
+    "assets3d/_raw/fire/lvl01/ang225_2.png"
+   ]
+  },
+  "ang247.5": {
+   "angle": 247.5,
+   "frames": [
+    "assets3d/_raw/fire/lvl01/ang247.5_0.png",
+    "assets3d/_raw/fire/lvl01/ang247.5_1.png",
+    "assets3d/_raw/fire/lvl01/ang247.5_2.png"
+   ]
+  },
+  "ang270": {
+   "angle": 270.0,
+   "frames": [
+    "assets3d/_raw/fire/lvl01/ang270_0.png",
+    "assets3d/_raw/fire/lvl01/ang270_1.png",
+    "assets3d/_raw/fire/lvl01/ang270_2.png"
+   ]
+  },
+  "ang292.5": {
+   "angle": 292.5,
+   "frames": [
+    "assets3d/_raw/fire/lvl01/ang292.5_0.png",
+    "assets3d/_raw/fire/lvl01/ang292.5_1.png",
+    "assets3d/_raw/fire/lvl01/ang292.5_2.png"
+   ]
+  },
+  "ang315": {
+   "angle": 315.0,
+   "frames": [
+    "assets3d/_raw/fire/lvl01/ang315_0.png",
+    "assets3d/_raw/fire/lvl01/ang315_1.png",
+    "assets3d/_raw/fire/lvl01/ang315_2.png"
+   ]
+  },
+  "ang337.5": {
+   "angle": 337.5,
+   "frames": [
+    "assets3d/_raw/fire/lvl01/ang337.5_0.png",
+    "assets3d/_raw/fire/lvl01/ang337.5_1.png",
+    "assets3d/_raw/fire/lvl01/ang337.5_2.png"
+   ]
+  }
+ }
+}

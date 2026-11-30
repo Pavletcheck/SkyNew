@@ -1,0 +1,143 @@
+{
+ "kind": "wall",
+ "level": 4,
+ "cell": 256,
+ "px_per_tile": 164.56,
+ "footprint": [
+  1,
+  1
+ ],
+ "frames": {
+  "single": {
+   "file": "assets3d/_raw/wall/lvl04/single.png",
+   "joins": [],
+   "height_px": 50.9
+  },
+  "end_px": {
+   "file": "assets3d/_raw/wall/lvl04/end_px.png",
+   "joins": [
+    "+x"
+   ],
+   "height_px": 50.9
+  },
+  "end_nx": {
+   "file": "assets3d/_raw/wall/lvl04/end_nx.png",
+   "joins": [
+    "-x"
+   ],
+   "height_px": 50.9
+  },
+  "end_py": {
+   "file": "assets3d/_raw/wall/lvl04/end_py.png",
+   "joins": [
+    "+y"
+   ],
+   "height_px": 50.9
+  },
+  "end_ny": {
+   "file": "assets3d/_raw/wall/lvl04/end_ny.png",
+   "joins": [
+    "-y"
+   ],
+   "height_px": 50.9
+  },
+  "straight_x": {
+   "file": "assets3d/_raw/wall/lvl04/straight_x.png",
+   "joins": [
+    "-x",
+    "+x"
+   ],
+   "height_px": 50.9
+  },
+  "straight_y": {
+   "file": "assets3d/_raw/wall/lvl04/straight_y.png",
+   "joins": [
+    "-y",
+    "+y"
+   ],
+   "height_px": 50.9
+  },
+  "corner_pp": {
+   "file": "assets3d/_raw/wall/lvl04/corner_pp.png",
+   "joins": [
+    "+x",
+    "+y"
+   ],
+   "height_px": 50.9
+  },
+  "corner_pn": {
+   "file": "assets3d/_raw/wall/lvl04/corner_pn.png",
+   "joins": [
+    "+x",
+    "-y"
+   ],
+   "height_px": 50.9
+  },
+  "corner_np": {
+   "file": "assets3d/_raw/wall/lvl04/corner_np.png",
+   "joins": [
+    "-x",
+    "+y"
+   ],
+   "height_px": 50.9
+  },
+  "corner_nn": {
+   "file": "assets3d/_raw/wall/lvl04/corner_nn.png",
+   "joins": [
+    "-x",
+    "-y"
+   ],
+   "height_px": 50.9
+  },
+  "tee_xpy": {
+   "file": "assets3d/_raw/wall/lvl04/tee_xpy.png",
+   "joins": [
+    "-x",
+    "+x",
+    "+y"
+   ],
+   "height_px": 50.9
+  },
+  "tee_xny": {
+   "file": "assets3d/_raw/wall/lvl04/tee_xny.png",
+   "joins": [
+    "-x",
+    "+x",
+    "-y"
+   ],
+   "height_px": 50.9
+  },
+  "tee_ypx": {
+   "file": "assets3d/_raw/wall/lvl04/tee_ypx.png",
+   "joins": [
+    "-y",
+    "+y",
+    "+x"
+   ],
+   "height_px": 50.9
+  },
+  "tee_ynx": {
+   "file": "assets3d/_raw/wall/lvl04/tee_ynx.png",
+   "joins": [
+    "-y",
+    "+y",
+    "-x"
+   ],
+   "height_px": 50.9
+  },
+  "cross": {
+   "file": "assets3d/_raw/wall/lvl04/cross.png",
+   "joins": [
+    "-x",
+    "+x",
+    "-y",
+    "+y"
+   ],
+   "height_px": 50.9
+  }
+ },
+ "anchor": [
+  128.0,
+  184.32
+ ]
+}

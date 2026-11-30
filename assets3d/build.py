@@ -1,0 +1,303 @@
+"""
+SkyNew 3D sprite builder (runs inside Blender).
+
+    blender -b --factory-startup --python assets3d/build.py -- --job cannon --levels 1-5
+    blender -b --factory-startup --python assets3d/build.py -- --job wall  --levels 1-5
+    blender -b --factory-startup --python assets3d/build.py -- --job fire
+
+Raw PNGs + per-job meta JSON land in assets3d/_raw/. assets3d/tools/encode.py
+then flips them horizontally, writes the WebP sprites and the manifest.
+
+Jobs are safe to run in parallel (separate Blender processes), and never touch
+anything outside their own SkyNew_Cannon / SkyNew_Wall collection.
+"""
+
+import bpy
+import sys
+import os
+import json
+import math
+import time
+
+ROOT = os.environ.get("SKYNEW_ROOT", r"C:\Users\pasha\Desktop\SkyNew")
+ASSETS = os.path.join(ROOT, "assets3d")
+sys.path.insert(0, os.path.join(ASSETS, "_template"))
+sys.path.insert(0, ASSETS)
+
+import template_scene as T
+import cannon_model as C
+import wall_model as W
+import fire_model as F
+import archer_model as A
+import storage_model as S
+
+RAW = os.path.join(ASSETS, "_raw")
+CANVAS = 512
+WALL_CANVAS = 256
+FIRE_CANVAS = 192
+ORTHO = 4.4
+WALL_ORTHO = 2.2
+FIRE_ORTHO = FIRE_CANVAS / (CANVAS / ORTHO)
+CANNON_TARGET = (0, 0, 0.62)
+WALL_TARGET = (0, 0, 0.62)
+ARCHER_TARGET = (0, 0, 1.62)
+STORAGE_TARGET = (0, 0, 1.08)
+ANGLES = [i * 22.5 for i in range(16)]
+FORMS = ["single",
+         "end_px", "end_nx", "end_py", "end_ny",
+         "straight_x", "straight_y",
+         "corner_pp", "corner_pn", "corner_np", "corner_nn",
+         "tee_xpy", "tee_xny", "tee_ypx", "tee_ynx",
+         "cross"]
+
+
+def meta_path(job, key):
+    d = os.path.join(RAW, job)
+    os.makedirs(d, exist_ok=True)
+    return os.path.join(d, "meta_%s.json" % key)
+
+
+def save_meta(job, key, data):
+    with open(meta_path(job, key), "w") as f:
+        json.dump(data, f, indent=1)
+
+
+def clean_scene():
+    """Only used by throw-away headless processes."""
+    for ob in list(bpy.data.objects):
+        bpy.data.objects.remove(ob, do_unlink=True)
+    for c in list(bpy.data.collections):
+        bpy.data.collections.remove(c)
+
+
+def fmt_angle(a):
+    return "ang%03d" % int(round(a)) if a % 1 == 0 else "ang%05.1f" % a
+
+
+def job_cannon(levels, angles=None):
+    angles = angles or ANGLES
+    for level in levels:
+        t0 = time.time()
+        coll = T.new_collection("SkyNew_Cannon")
+        info = C.build(level, coll)
+        cam = T.setup_rig(coll, ortho_scale=ORTHO, target=CANNON_TARGET,
+                          resolution=CANVAS, samples=24)
+        T.hide_all_except("SkyNew_Cannon")
+        px_tile = round(CANVAS / ORTHO * math.sqrt(2.0), 2)
+        anchor = T.anchor_px(cam, (0, 0, 0))
+        entry = {
+            "kind": "cannon", "level": level, "cell": CANVAS,
+            "px_per_tile": px_tile, "anchor": list(anchor),
+            "footprint": [3, 3], "frames": {},
+        }
+        outdir = os.path.join(RAW, "cannon", "lvl%02d" % level)
+        os.makedirs(outdir, exist_ok=True)
+        for a in angles:
+            C.set_angle(info["rig"], a)
+            name = fmt_angle(a)
+            path = os.path.join(outdir, name + ".png")
+            T.render_still(path)
+            muzzle = T.anchor_px(cam, C.muzzle_world(info["rig"], info["muzzle_local"]))
+            entry["frames"][name] = {
+                "file": os.path.relpath(path, ROOT).replace("\\", "/"),
+                "angle": a, "muzzle": list(muzzle),
+            }
+        save_meta("cannon", "l%02d" % level, entry)
+        print("CANNON lvl%02d %d frames in %.1fs" % (level, len(angles), time.time() - t0))
+
+
+def job_wall(levels, forms=None):
+    forms = forms or FORMS
+    for level in levels:
+        t0 = time.time()
+        coll = T.new_collection("SkyNew_Wall")
+        cam = None
+        entry = {
+            "kind": "wall", "level": level, "cell": WALL_CANVAS,
+            "px_per_tile": round(WALL_CANVAS / WALL_ORTHO * math.sqrt(2.0), 2),
+            "footprint": [1, 1], "frames": {},
+        }
+        outdir = os.path.join(RAW, "wall", "lvl%02d" % level)
+        os.makedirs(outdir, exist_ok=True)
+        for form in forms:
+            objs = [o for o in coll.objects]
+            for o in objs:
+                if o.type == "MESH":
+                    bpy.data.objects.remove(o, do_unlink=True)
+            info = W.build(level, form, coll)
+            if cam is None:
+                cam = T.setup_rig(coll, ortho_scale=WALL_ORTHO, target=WALL_TARGET,
+                                  resolution=WALL_CANVAS, samples=24)
+                entry["anchor"] = list(T.anchor_px(cam, (0, 0, 0)))
+            T.hide_all_except("SkyNew_Wall")
+            path = os.path.join(outdir, form + ".png")
+            T.render_still(path)
+            entry["frames"][form] = {
+                "file": os.path.relpath(path, ROOT).replace("\\", "/"),
+                "joins": W.FORM_DIRS[form],
+                "height_px": info["height_px"],
+            }
+        save_meta("wall", "l%02d" % level, entry)
+        print("WALL lvl%02d %d forms in %.1fs" % (level, len(forms), time.time() - t0))
+
+
+def job_fire(levels=(1,)):
+    """3-frame flash overlay, 16 angles, camera centred on the muzzle."""
+    level = levels[0]
+    t0 = time.time()
+    coll = T.new_collection("SkyNew_Cannon")
+    info = C.build(level, coll)
+    cam = T.setup_rig(coll, ortho_scale=FIRE_ORTHO, target=CANNON_TARGET,
+                      resolution=FIRE_CANVAS, samples=16)
+    flash = F.build(coll, bpy.data.objects["SNC_barrel"], info["muzzle_local"],
+                    C.BARREL_TILT)
+    cannon_meshes = [o for o in coll.objects if o.type == "MESH" and not o.name.startswith("SNF_")]
+    entry = {
+        "kind": "fire", "level": level, "cell": FIRE_CANVAS,
+        "px_per_tile": round(FIRE_CANVAS / FIRE_ORTHO * math.sqrt(2.0), 2),
+        "anchor": [FIRE_CANVAS / 2, FIRE_CANVAS / 2], "frames": {},
+    }
+    outdir = os.path.join(RAW, "fire", "lvl%02d" % level)
+    os.makedirs(outdir, exist_ok=True)
+    entry["frames"] = {}
+    for a in ANGLES:
+        C.set_angle(info["rig"], a)
+        bpy.context.view_layer.update()
+        mw = C.muzzle_world(info["rig"], info["muzzle_local"])
+        for m in cannon_meshes:
+            m.hide_render = True
+        for f in flash:
+            f.hide_render = True
+        T.aim_camera(cam, mw)
+        name = fmt_angle(a)
+        entry["frames"][name] = {"angle": a, "frames": []}
+        for i, f in enumerate(flash):
+            f.hide_render = False
+            path = os.path.join(outdir, "%s_%d.png" % (name, i))
+            T.render_still(path)
+            f.hide_render = True
+            entry["frames"][name]["frames"].append(
+                os.path.relpath(path, ROOT).replace("\\", "/"))
+    save_meta("fire", "l%02d" % level, entry)
+    print("FIRE lvl%02d 48 frames in %.1fs" % (level, time.time() - t0))
+
+
+def job_archer(levels, angles=None):
+    """Archer tower: 16 ballista angles per level."""
+    angles = angles or ANGLES
+    for level in levels:
+        t0 = time.time()
+        coll = T.new_collection("SkyNew_Archer")
+        info = A.build(level, coll)
+        cam = T.setup_rig(coll, ortho_scale=ORTHO, target=ARCHER_TARGET,
+                          resolution=CANVAS, samples=24)
+        T.hide_all_except("SkyNew_Archer")
+        entry = {
+            "kind": "archer_tower", "level": level, "cell": CANVAS,
+            "px_per_tile": round(CANVAS / ORTHO * math.sqrt(2.0), 2),
+            "anchor": list(T.anchor_px(cam, (0, 0, 0))),
+            "footprint": [3, 3], "frames": {},
+        }
+        outdir = os.path.join(RAW, "archer", "lvl%02d" % level)
+        os.makedirs(outdir, exist_ok=True)
+        for a in angles:
+            A.set_angle(info["rig"], a)
+            name = fmt_angle(a)
+            path = os.path.join(outdir, name + ".png")
+            T.render_still(path)
+            muzzle = T.anchor_px(cam, A.muzzle_world(info["rig"], info["muzzle_local"]))
+            entry["frames"][name] = {
+                "file": os.path.relpath(path, ROOT).replace("\\", "/"),
+                "angle": a, "muzzle": list(muzzle),
+            }
+        save_meta("archer", "l%02d" % level, entry)
+        print("ARCHER lvl%02d %d frames in %.1fs" % (level, len(angles), time.time() - t0))
+
+
+def job_storage(levels):
+    """Gold storage: 5 fill states per level."""
+    fills = [0.0, 0.25, 0.5, 0.75, 1.0]
+    for level in levels:
+        t0 = time.time()
+        entry = {
+            "kind": "gold_storage", "level": level, "cell": CANVAS,
+            "px_per_tile": round(CANVAS / ORTHO * math.sqrt(2.0), 2),
+            "footprint": [3, 3], "frames": {},
+        }
+        outdir = os.path.join(RAW, "storage", "lvl%02d" % level)
+        os.makedirs(outdir, exist_ok=True)
+        for fill in fills:
+            coll = T.new_collection("SkyNew_Storage")
+            S.build(level, fill, coll)
+            cam = T.setup_rig(coll, ortho_scale=ORTHO, target=STORAGE_TARGET,
+                              resolution=CANVAS, samples=24)
+            if "anchor" not in entry:
+                entry["anchor"] = list(T.anchor_px(cam, (0, 0, 0)))
+            T.hide_all_except("SkyNew_Storage")
+            key = "fill%03d" % int(round(fill * 100))
+            path = os.path.join(outdir, key + ".png")
+            T.render_still(path)
+            entry["frames"][key] = {
+                "file": os.path.relpath(path, ROOT).replace("\\", "/"),
+                "fill": fill,
+            }
+        save_meta("storage", "l%02d" % level, entry)
+        print("STORAGE lvl%02d %d fills in %.1fs" % (level, len(fills), time.time() - t0))
+
+
+def run(job, levels, forms=None):
+    print("JOB", job, levels, forms)
+    if job == "cannon":
+        job_cannon(levels)
+    elif job == "wall":
+        job_wall(levels, forms)
+    elif job == "fire":
+        job_fire(levels)
+    elif job == "archer":
+        job_archer(levels)
+    elif job == "storage":
+        job_storage(levels)
+    elif job == "all":
+        job_cannon(levels)
+        job_wall(levels)
+        job_fire([1])
+        job_archer(levels)
+        job_storage(levels)
+    print("DONE", job)
+
+
+def parse_levels(txt):
+    out = []
+    for part in str(txt).split(","):
+        if not part.strip():
+            continue
+        if "-" in part:
+            a, b = part.split("-")
+            out.extend(range(int(a), int(b) + 1))
+        else:
+            out.append(int(part))
+    return out
+
+
+def main():
+    args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    opts = {}
+    i = 0
+    while i < len(args):
+        if args[i].startswith("--"):
+            key = args[i][2:]
+            val = args[i + 1] if i + 1 < len(args) and not args[i + 1].startswith("--") else "1"
+            opts[key] = val
+            i += 2
+        else:
+            i += 1
+    job = opts.get("job", "all")
+    levels = parse_levels(opts.get("levels", "1-10"))
+    forms = opts.get("forms").split(",") if opts.get("forms") else None
+    if bpy.app.background:
+        clean_scene()
+    run(job, levels, forms)
+
+
+if __name__ == "__main__":
+    main()

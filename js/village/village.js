@@ -11,7 +11,37 @@
 
   // Мировой bbox спрайта стены относительно центра основания (1×1).
   // Арт рисуется от центра и уходит вверх; запас покрывает тень, зубцы и флажок.
-  const WALL_SPRITE = { x: -48, y: -96, w: 96, h: 120 };
+  const WALL_SPRITE = { x: -64, y: -112, w: 128, h: 144 };
+
+  function wallShapeFromMask(mask) {
+    const n = (mask & 1) ? 1 : 0;
+    const e = (mask & 2) ? 1 : 0;
+    const s = (mask & 4) ? 1 : 0;
+    const w = (mask & 8) ? 1 : 0;
+    const c = n + e + s + w;
+    if (c === 0) return 'single';
+    if (c === 1) return 'end';
+    if (c === 2) return (n && s) || (e && w) ? 'straight' : 'corner';
+    if (c === 3) return 'tee';
+    return 'cross';
+  }
+
+  function wallMaskAt(x, y) {
+    const walls = (xx, yy) => {
+      const b = S && S.at ? S.at(xx, yy) : null;
+      return !!(b && b.type === 'wall');
+    };
+    return (
+      (walls(x, y - 1) ? 1 : 0) |
+      (walls(x + 1, y) ? 2 : 0) |
+      (walls(x, y + 1) ? 4 : 0) |
+      (walls(x - 1, y) ? 8 : 0)
+    );
+  }
+
+  function wallShapeAt(x, y) {
+    return wallShapeFromMask(wallMaskAt(x, y));
+  }
 
   // Камера деревни: фитим базу, а не остров с конусом.
   const MIN_VILLAGE_ZOOM = 0.45;   // ручной зум не мельче
@@ -56,6 +86,11 @@
       if (!this._obstacleSub) {
         this._obstacleSub = true;
         Sky.Bus.on('obstacle:done', (e) => this.onObstacleDone(e));
+      }
+      if (!this._spriteSub) {
+        this._spriteSub = true;
+        // Спрайты догрузились после старта — сбрасываем закэшированный арт.
+        Sky.Bus.on('assets:ready', () => { this._spriteKey = ''; });
       }
       if (!S.game.tutorial || S.game.tutorial < 1) {
         S.game.tutorial = 1;
@@ -472,16 +507,18 @@
       return best;
     },
 
-    // Спрайт стены по уровню: стена статична, арт рисуется один раз.
-    wallSprite(level) {
+    // Спрайт стены по уровню и форме стыка (кэшируется на маску).
+    wallSprite(level, shape, mask) {
       const lv = Math.max(1, Math.min(12, level || 1));
+      const sh = shape || (mask != null ? wallShapeFromMask(mask) : 'single');
+      const m = mask == null ? 0 : (mask & 15);
       const ss = this.spriteScale();
-      const key = lv + '|' + ss;
+      const key = lv + '|' + m + '|' + ss;
       const cache = this._sprites.wall;
       if (cache[key]) return cache[key];
       const spr = this.makeSprite(WALL_SPRITE, ss, (ctx) => {
         if (Sky.Art && Sky.Art.drawBuilding) {
-          Sky.Art.drawBuilding(ctx, { type: 'wall', level: lv, w: 1, h: 1, time: 1200 });
+          Sky.Art.drawBuilding(ctx, { type: 'wall', level: lv, w: 1, h: 1, time: 1200, shape: sh, mask: m });
         }
       });
       cache[key] = spr;
@@ -489,20 +526,24 @@
     },
 
     // Спрайт только для зданий, у которых нет анимации (см. STATIC_BUILDING_MAX_LV).
-    buildingSprite(type, level, def) {
+    buildingSprite(type, level, def, angle) {
       const max = STATIC_BUILDING_MAX_LV[type];
       const lv = Math.max(1, level || 1);
       if (!max || lv > max || !def) return null;
+      const ang = angle || 0;
       const ss = this.spriteScale();
-      const key = type + '|' + lv + '|' + ss;
+      const key = type + '|' + lv + '|' + ang + '|' + ss;
       const cache = this._sprites.building;
       if (cache[key]) return cache[key];
       const [w, h] = def.size;
-      const bx = Math.ceil((w + h) * Iso.TW / 4) + 28;
-      const box = { x: -bx, y: -150, w: bx * 2, h: 150 + Math.ceil((w + h) * Iso.TH / 4) + 24 };
+      const big = !!(Sky.Assets && Sky.Assets.has && Sky.Assets.has(type));
+      const bx = Math.ceil((w + h) * Iso.TW / 4) + (big ? 64 : 28);
+      const box = big
+        ? { x: -bx, y: -260, w: bx * 2, h: 260 + Math.ceil((w + h) * Iso.TH / 4) + 60 }
+        : { x: -bx, y: -150, w: bx * 2, h: 150 + Math.ceil((w + h) * Iso.TH / 4) + 24 };
       const spr = this.makeSprite(box, ss, (ctx) => {
         if (Sky.Art && Sky.Art.drawBuilding) {
-          Sky.Art.drawBuilding(ctx, { type, level: lv, w, h, time: 1200 });
+          Sky.Art.drawBuilding(ctx, { type, level: lv, w, h, time: 1200, angle: ang });
         }
       });
       cache[key] = spr;
@@ -698,7 +739,10 @@
         ctx.save();
         ctx.translate(p.x, p.y);
         ctx.globalAlpha = 0.75;
-        this.drawBuildingArt(ctx, ghostItem.type, ghostItem.level || 1, ghostItem.def);
+        this.drawBuildingArt(ctx, ghostItem.type, ghostItem.level || 1, ghostItem.def, null,
+          ghostItem.type === 'cannon' ? 135 : 0,
+          ghostItem.type === 'wall' ? 'single' : null,
+          ghostItem.type === 'wall' ? 0 : null);
         ctx.restore();
       }
 
@@ -714,13 +758,16 @@
       this.drawCollectAll(ctx);
     },
 
-    drawBuildingArt(ctx, type, level, def, fill) {
+    drawBuildingArt(ctx, type, level, def, fill, angle, shape, mask) {
       if (Sky.Art && Sky.Art.drawBuilding) {
         const o = {
           type, level, w: def.size[0], h: def.size[1],
           time: performance.now()
         };
         if (fill != null) o.fill = fill;
+        if (angle != null) o.angle = angle;
+        if (shape != null) o.shape = shape;
+        if (mask != null) o.mask = mask;
         Sky.Art.drawBuilding(ctx, o);
       } else {
         // запасная отрисовка
@@ -755,13 +802,16 @@
       const building = S.isUnderConstruction(b);
       if (building) ctx.globalAlpha = 0.6;
       const finfo = this.resourceFill(b);
+      const mask = b.type === 'wall' ? wallMaskAt(b.x, b.y) : null;
+      const shape = mask != null ? wallShapeFromMask(mask) : null;
+      const angle = b.type === 'cannon' ? 135 : 0;
       const sprite = b.type === 'wall'
-        ? this.wallSprite(b.level || 1)
-        : this.buildingSprite(b.type, b.level || 1, def);
+        ? this.wallSprite(b.level || 1, shape, mask)
+        : this.buildingSprite(b.type, b.level || 1, def, angle);
       if (sprite) {
         ctx.drawImage(sprite.canvas, sprite.x, sprite.y, sprite.w, sprite.h);
       } else {
-        this.drawBuildingArt(ctx, b.type, b.level || 1, def, finfo ? finfo.fill : null);
+        this.drawBuildingArt(ctx, b.type, b.level || 1, def, finfo ? finfo.fill : null, angle, shape, mask);
       }
       ctx.globalAlpha = 1;
 

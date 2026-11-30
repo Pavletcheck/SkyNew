@@ -1,0 +1,253 @@
+"""
+SkyNew sprite encoder: raw PNG -> flipped WebP + manifest + contact sheets.
+
+    python assets3d/tools/encode.py
+
+Reads assets3d/_raw/**/meta_*.json (written by build.py), mirrors each frame
+horizontally (the game's iso projection is the mirror of the camera view),
+writes lossless WebP sprites to the paths the game expects and regenerates
+assets3d/manifest.json.
+"""
+
+import json
+import os
+import glob
+from PIL import Image
+
+ROOT = r"C:\Users\pasha\Desktop\SkyNew"
+ASSETS = os.path.join(ROOT, "assets3d")
+RAW = os.path.join(ASSETS, "_raw")
+TILE = {"w": 64, "h": 40}
+FLIP = Image.Transpose.FLIP_LEFT_RIGHT
+
+
+def load_metas(kind):
+    out = []
+    for p in sorted(glob.glob(os.path.join(RAW, kind, "meta_*.json"))):
+        with open(p) as f:
+            out.append(json.load(f))
+    return out
+
+
+def save_webp(img, path):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    img.save(path, "WEBP", lossless=True, quality=100, method=4, exact=True)
+    return path
+
+
+def rel(path):
+    return os.path.relpath(path, ROOT).replace("\\", "/")
+
+
+def bbox_union(imgs):
+    x0 = y0 = 10 ** 6
+    x1 = y1 = -1
+    for im in imgs:
+        b = im.getchannel("A").getbbox()
+        if not b:
+            continue
+        x0, y0 = min(x0, b[0]), min(y0, b[1])
+        x1, y1 = max(x1, b[2]), max(y1, b[3])
+    if x1 < 0:
+        return None
+    return [x0, y0, x1, y1]
+
+
+def contact_sheet(paths, cell, cols, out_path):
+    rows = (len(paths) + cols - 1) // cols
+    sheet = Image.new("RGBA", (cell * cols, cell * rows), (0, 0, 0, 0))
+    for i, p in enumerate(paths):
+        im = Image.open(p).convert("RGBA").resize((cell, cell), Image.LANCZOS)
+        sheet.alpha_composite(im, ((i % cols) * cell, (i // cols) * cell))
+    save_webp(sheet, out_path)
+    return out_path
+
+
+def canon_name(angle):
+    return "ang%03d" % int(angle)
+
+
+def main():
+    manifest = {
+        "project": "SkyNew",
+        "generated_by": "assets3d/build.py + assets3d/tools/encode.py",
+        "tile": TILE,
+        "camera": {
+            "type": "orthographic",
+            "azimuth_deg": 45.0,
+            "elevation_deg": 38.6822,
+            "flip_x_on_export": True,
+            "engine": "EEVEE",
+            "view_transform": "Standard",
+            "film_transparent": True,
+            "notes": "sprites are mirrored on export so +X reads right-down and +Y left-down, "
+                     "matching Sky.Iso; angle is world CCW from +X, 16 steps of 22.5 deg",
+        },
+        "style": {
+            "outline": "#2b2338",
+            "outline_px_at_native": 3,
+            "palette": "js/art/buildings.js",
+        },
+        "cannon": {"footprint": [3, 3], "angles": [i * 22.5 for i in range(16)],
+                   "levels": {}},
+        "fire": {"note": "muzzle-centred overlay, draw centred on the cannon's muzzle px",
+                 "frames_per_angle": 3, "levels": {}},
+        "wall": {"footprint": [1, 1],
+                 "forms": ["single",
+                           "end_px", "end_nx", "end_py", "end_ny",
+                           "straight_x", "straight_y",
+                           "corner_pp", "corner_pn", "corner_np", "corner_nn",
+                           "tee_xpy", "tee_xny", "tee_ypx", "tee_ynx",
+                           "cross"],
+                 "aliases": {"end": "end_px", "straight": "straight_x",
+                             "corner": "corner_pp", "tee": "tee_xpy",
+                             "end_y": "end_py"},
+                 "joins_note": "+x = east (screen right-down), +y = south (screen left-down)",
+                 "levels": {}},
+        "archer_tower": {"footprint": [3, 3], "angles": [i * 22.5 for i in range(16)],
+                         "levels": {}},
+        "gold_storage": {"footprint": [3, 3], "fills": [0, 0.25, 0.5, 0.75, 1.0],
+                         "levels": {}},
+    }
+    WALL_ORDER = list(manifest["wall"]["forms"])
+
+    # ---------------- cannon
+    sheets = {}
+    for meta in load_metas("cannon"):
+        lvl = meta["level"]
+        key = "lvl%02d" % lvl
+        outdir = os.path.join(ASSETS, "cannon", key)
+        files = {}
+        imgs = []
+        for name, fr in meta["frames"].items():
+            im = Image.open(os.path.join(ROOT, fr["file"])).convert("RGBA").transpose(FLIP)
+            out = save_webp(im, os.path.join(outdir, canon_name(fr["angle"]) + ".webp"))
+            imgs.append(im)
+            files[canon_name(fr["angle"])] = {
+                "path": rel(out),
+                "angle": fr["angle"],
+                "muzzle": [round(meta["cell"] - fr["muzzle"][0], 2), fr["muzzle"][1]],
+            }
+        bbox = bbox_union(imgs)
+        manifest["cannon"]["levels"][str(lvl)] = {
+            "cell": meta["cell"],
+            "px_per_tile": meta["px_per_tile"],
+            "anchor": [round(meta["cell"] - meta["anchor"][0], 2), meta["anchor"][1]],
+            "content_bbox": bbox,
+            "files": files,
+        }
+        sheets[lvl] = contact_sheet(
+            [os.path.join(ROOT, files[k]["path"]) for k in sorted(files)],
+            128, 4, os.path.join(ASSETS, "atlas", "cannon_%s.webp" % key))
+
+    # ---------------- fire
+    for meta in load_metas("fire"):
+        lvl = meta["level"]
+        key = "lvl%02d" % lvl
+        outdir = os.path.join(ASSETS, "fire_%s" % key)
+        frames = {}
+        for name, fr in meta["frames"].items():
+            frames[canon_name(fr["angle"])] = {"angle": fr["angle"], "frames": []}
+            for i, raw in enumerate(fr["frames"]):
+                im = Image.open(os.path.join(ROOT, raw)).convert("RGBA").transpose(FLIP)
+                out = save_webp(im, os.path.join(outdir, "%s_%d.webp" % (canon_name(fr["angle"]), i)))
+                frames[canon_name(fr["angle"])]["frames"].append(rel(out))
+        manifest["fire"]["levels"][str(lvl)] = {
+            "cell": meta["cell"],
+            "px_per_tile": meta["px_per_tile"],
+            "anchor": meta["anchor"],
+            "frames": frames,
+        }
+
+    # ---------------- wall
+    for meta in load_metas("wall"):
+        lvl = meta["level"]
+        key = "lvl%02d" % lvl
+        outdir = os.path.join(ASSETS, "wall", key)
+        files = {}
+        imgs = []
+        for form, fr in meta["frames"].items():
+            im = Image.open(os.path.join(ROOT, fr["file"])).convert("RGBA").transpose(FLIP)
+            out = save_webp(im, os.path.join(outdir, form + ".webp"))
+            imgs.append(im)
+            files[form] = {
+                "path": rel(out),
+                "joins": fr["joins"],
+                "height_px": fr["height_px"],
+            }
+        # legacy names stay readable: same path, marked alias_of
+        for alias, target in manifest["wall"]["aliases"].items():
+            if target in files:
+                files[alias] = {"path": files[target]["path"], "joins": files[target]["joins"],
+                                "height_px": files[target]["height_px"], "alias_of": target}
+        if imgs:
+            manifest["wall"]["levels"][str(lvl)] = {
+                "cell": meta["cell"],
+                "px_per_tile": meta["px_per_tile"],
+                "anchor": [round(meta["cell"] - meta["anchor"][0], 2), meta["anchor"][1]],
+                "content_bbox": bbox_union(imgs),
+                "files": files,
+            }
+        paths = [os.path.join(ROOT, files[f]["path"]) for f in WALL_ORDER if f in files]
+        contact_sheet(paths, 128, 4, os.path.join(ASSETS, "atlas", "wall_%s.webp" % key))
+
+    # ---------------- archer tower
+    for meta in load_metas("archer"):
+        lvl = meta["level"]
+        key = "lvl%02d" % lvl
+        outdir = os.path.join(ASSETS, "archer_tower", key)
+        files = {}
+        imgs = []
+        for name, fr in meta["frames"].items():
+            im = Image.open(os.path.join(ROOT, fr["file"])).convert("RGBA").transpose(FLIP)
+            out = save_webp(im, os.path.join(outdir, canon_name(fr["angle"]) + ".webp"))
+            imgs.append(im)
+            files[canon_name(fr["angle"])] = {
+                "path": rel(out),
+                "angle": fr["angle"],
+                "muzzle": [round(meta["cell"] - fr["muzzle"][0], 2), fr["muzzle"][1]],
+            }
+        manifest["archer_tower"]["levels"][str(lvl)] = {
+            "cell": meta["cell"],
+            "px_per_tile": meta["px_per_tile"],
+            "anchor": [round(meta["cell"] - meta["anchor"][0], 2), meta["anchor"][1]],
+            "content_bbox": bbox_union(imgs),
+            "files": files,
+        }
+        contact_sheet([os.path.join(ROOT, files[k]["path"]) for k in sorted(files)],
+                      128, 4, os.path.join(ASSETS, "atlas", "archer_%s.webp" % key))
+
+    # ---------------- gold storage
+    for meta in load_metas("storage"):
+        lvl = meta["level"]
+        key = "lvl%02d" % lvl
+        outdir = os.path.join(ASSETS, "gold_storage", key)
+        files = {}
+        imgs = []
+        for fname, fr in meta["frames"].items():
+            im = Image.open(os.path.join(ROOT, fr["file"])).convert("RGBA").transpose(FLIP)
+            out = save_webp(im, os.path.join(outdir, fname + ".webp"))
+            imgs.append(im)
+            files[fname] = {"path": rel(out), "fill": fr["fill"]}
+        manifest["gold_storage"]["levels"][str(lvl)] = {
+            "cell": meta["cell"],
+            "px_per_tile": meta["px_per_tile"],
+            "anchor": [round(meta["cell"] - meta["anchor"][0], 2), meta["anchor"][1]],
+            "content_bbox": bbox_union(imgs),
+            "files": files,
+        }
+        contact_sheet([os.path.join(ROOT, files[k]["path"]) for k in sorted(files)],
+                      160, 5, os.path.join(ASSETS, "atlas", "storage_%s.webp" % key))
+
+    out_manifest = os.path.join(ASSETS, "manifest.json")
+    with open(out_manifest, "w") as f:
+        json.dump(manifest, f, indent=1)
+    nc = sum(len(l["files"]) for l in manifest["cannon"]["levels"].values())
+    nf = sum(len(l["frames"]) * 3 for l in manifest["fire"]["levels"].values())
+    nw = sum(len(l["files"]) for l in manifest["wall"]["levels"].values())
+    print("manifest:", rel(out_manifest))
+    print("cannon frames:", nc, "fire frames:", nf, "wall frames:", nw)
+
+
+if __name__ == "__main__":
+    main()

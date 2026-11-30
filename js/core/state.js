@@ -153,6 +153,8 @@
           }
           g.lastDaily = g.lastDaily || 0;
           g.lastAd = g.lastAd || 0;
+          // размеры зданий могли вырасти — разводим наложения
+          this.migrateLayout();
           this.tick(true);
           this.syncBuilders();
           return g;
@@ -213,7 +215,7 @@
     },
 
     currencyName(cur) {
-      return { gold: 'золото', elixir: 'эликсир', dark: 'т. эликсир', gems: 'гемы' }[cur] || cur;
+      return { gold: 'золото', elixir: 'эфир', dark: 'мрак', gems: 'кристаллы' }[cur] || cur;
     },
 
     currencyColor(cur) {
@@ -497,6 +499,77 @@
         if (x < o.x + 1 && x + w > o.x && y < o.y + 1 && y + h > o.y) return false;
       }
       return true;
+    },
+
+    // пересечение здания с другими зданиями по актуальным размерам
+    buildingOverlaps(b) {
+      const d = this.def(b.type);
+      if (!d) return false;
+      const [w, h] = d.size;
+      for (const o of this.game.buildings) {
+        if (o.uid === b.uid) continue;
+        const od = this.def(o.type);
+        if (!od) continue;
+        const [ow, oh] = od.size;
+        if (b.x < o.x + ow && b.x + w > o.x && b.y < o.y + oh && b.y + h > o.y) return true;
+      }
+      return false;
+    },
+
+    // ближайшее свободное место по спирали от текущей позиции (x,y — левый верхний угол)
+    nearestFreeSpot(type, x, y, ignoreUid) {
+      if (this.canPlace(type, x, y, ignoreUid)) return { x, y };
+      for (let r = 1; r <= C.GRID; r++) {
+        for (let dx = -r; dx <= r; dx++) {
+          for (let dy = -r; dy <= r; dy++) {
+            if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+            const nx = x + dx, ny = y + dy;
+            if (this.canPlace(type, nx, ny, ignoreUid)) return { x: nx, y: ny };
+          }
+        }
+      }
+      return null;
+    },
+
+    freeObstacleCell(x, y, ignoreUid) {
+      if (x < 0 || y < 0 || x >= C.GRID || y >= C.GRID) return false;
+      if (this.at(x, y)) return false;
+      for (const o of this.game.obstacles || []) {
+        if (o.uid === ignoreUid) continue;
+        if (o.x === x && o.y === y) return false;
+      }
+      return true;
+    },
+
+    nearestFreeObstacleSpot(x, y, ignoreUid) {
+      if (this.freeObstacleCell(x, y, ignoreUid)) return { x, y };
+      for (let r = 1; r <= C.GRID; r++) {
+        for (let dx = -r; dx <= r; dx++) {
+          for (let dy = -r; dy <= r; dy++) {
+            if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+            const nx = x + dx, ny = y + dy;
+            if (this.freeObstacleCell(nx, ny, ignoreUid)) return { x: nx, y: ny };
+          }
+        }
+      }
+      return null;
+    },
+
+    // миграция старых сейвов после изменения размеров зданий
+    migrateLayout() {
+      const g = this.game;
+      if (!g || !Array.isArray(g.buildings)) return;
+      for (const b of g.buildings) {
+        if (!this.buildingOverlaps(b)) continue;
+        const spot = this.nearestFreeSpot(b.type, b.x, b.y, b.uid);
+        if (spot) { b.x = spot.x; b.y = spot.y; }
+      }
+      g.obstacles = Array.isArray(g.obstacles) ? g.obstacles : [];
+      for (const o of g.obstacles) {
+        if (!this.at(o.x, o.y)) continue;
+        const spot = this.nearestFreeObstacleSpot(o.x, o.y, o.uid);
+        if (spot) { o.x = spot.x; o.y = spot.y; }
+      }
     },
 
     buildCost(type) {
