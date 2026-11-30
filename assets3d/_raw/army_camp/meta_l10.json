@@ -1,0 +1,27 @@
+{
+ "kind": "army_camp",
+ "level": 10,
+ "cell": 768,
+ "px_per_tile": 164.56,
+ "footprint": [
+  4,
+  4
+ ],
+ "frames": {
+  "main": {
+   "file": "assets3d/_raw/army_camp/lvl10/main_s0.png",
+   "files": [
+    "assets3d/_raw/army_camp/lvl10/main_s0.png",
+    "assets3d/_raw/army_camp/lvl10/main_s1.png",
+    "assets3d/_raw/army_camp/lvl10/main_s2.png",
+    "assets3d/_raw/army_camp/lvl10/main_s3.png"
+   ],
+   "angle": 0,
+   "spin_step_deg": 22.5
+  }
+ },
+ "anchor": [
+  384.0,
+  542.96
+ ]
+}

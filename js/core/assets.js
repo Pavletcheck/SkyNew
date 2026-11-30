@@ -471,7 +471,8 @@
             entries.push({
               path: f.path,
               angle: ((angle % 360) + 360) % 360,
-              muzzle
+              muzzle,
+              spin: Array.isArray(f.spin) && f.spin.length ? f.spin.slice() : null
             });
           }
           if (entries.length) {
@@ -484,7 +485,7 @@
           let spin = false;
           for (const lv in outLevels) {
             const L = outLevels[lv];
-            if (L.mode !== 'fill') continue;
+            if (L.mode !== 'fill' && L.mode !== 'angle') continue;
             for (let i = 0; i < L.entries.length; i++) {
               if (L.entries[i].spin && L.entries[i].spin.length > 1) { spin = true; break; }
             }
@@ -659,31 +660,44 @@
       return rec;
     },
 
-    /* Вращающийся кадр (например, ротор эликсирного сборщика).
-       fill — заполнение 0..1, frameIndex — номер кадра spin. */
-    getSpin(type, level, fill, frameIndex) {
+    /* Вращающийся кадр (ротор/пропеллер).
+       fill — заполнение 0..1, frameIndex — номер кадра spin,
+       angle — угол для вращающихся зданий (если есть). */
+    getSpin(type, level, fill, frameIndex, angle) {
       const t = this._types[type];
       if (!t) return null;
       const L = this._pickLevel(t.levels, level);
-      if (!L || L.mode !== 'fill') return null;
-      const e = this._pickFillEntry(L, fill);
+      if (!L) return null;
+
+      let e = null;
+      let extra = null;
+      if (L.mode === 'fill') {
+        e = this._pickFillEntry(L, fill);
+        if (e) extra = { fill: e.fill, shape: 'fill' };
+      } else if (L.mode === 'angle') {
+        e = nearestAngle(L.entries, angle);
+        if (e) extra = { angle: e.angle, muzzle: e.muzzle || null };
+      }
       if (!e) return null;
+
       const frames = e.spin && e.spin.length ? e.spin : [e.path];
       const count = frames.length;
       let idx = Math.round(num(frameIndex, 0));
       idx = ((idx % count) + count) % count;
       const path = frames[idx];
-      const fKey = Math.round(clamp01(num(e.fill, 0)) * 100);
-      const key = type + '|' + L.level + '|spin|' + fKey + '|' + idx;
+      const sel = L.mode === 'fill'
+        ? 'f' + Math.round(clamp01(num(e.fill, 0)) * 100)
+        : 'a' + Math.round(e.angle || 0);
+      const key = type + '|' + L.level + '|spin|' + sel + '|' + idx;
       if (this._cache.has(key)) return this._cache.get(key);
 
       const img = this._images[path];
       if (!img) {
-        // Кадров мало — подтягиваем весь набор для этого заполнения.
+        // Кадров мало — подтягиваем весь набор для этого состояния.
         for (let i = 0; i < frames.length; i++) this._enqueue(frames[i]);
         return null;
       }
-      const rec = {
+      const rec = Object.assign({
         img,
         path,
         ax: L.anchor.x,
@@ -694,11 +708,9 @@
         level: L.level,
         cell: L.cell,
         px_per_tile: L.px_per_tile,
-        fill: e.fill,
         spinFrame: idx,
-        spinCount: count,
-        shape: 'fill'
-      };
+        spinCount: count
+      }, extra);
       this._cache.set(key, rec);
       return rec;
     },

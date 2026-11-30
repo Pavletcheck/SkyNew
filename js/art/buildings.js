@@ -2987,7 +2987,7 @@
     if (!A || typeof A.get !== 'function') return null;
     let rec = null;
     if (o.spinFrame != null && typeof A.getSpin === 'function') {
-      rec = A.getSpin(type, level, o.fill, o.spinFrame);
+      rec = A.getSpin(type, level, o.fill, o.spinFrame, o.angle);
     }
     if (!rec) rec = A.get(type, level, o.angle, o.shape, o.mask, o.fill);
     if (!rec || !rec.img) return null;

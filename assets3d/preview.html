@@ -174,6 +174,32 @@
     </div>
 
     <div class="card" style="margin-bottom:16px">
+      <h2>Тренировочный двор (3×3, 10 уровней)</h2>
+      <canvas id="cvBarr" width="1100" height="520"></canvas>
+      <div class="row">
+        <label>Уровень</label>
+        <input id="krlv" type="range" min="1" max="10" step="1" value="1">
+        <span class="val" id="krlvVal">1</span>
+      </div>
+      <div class="cap" id="krcap"></div>
+    </div>
+
+    <div class="card" style="margin-bottom:16px">
+      <h2>Дирижабль (4×4, 10 уровней × 4 кадра пропеллера)</h2>
+      <canvas id="cvAir" width="1100" height="620"></canvas>
+      <div class="row">
+        <label>Уровень</label>
+        <input id="arlv" type="range" min="1" max="10" step="1" value="1">
+        <span class="val" id="arlvVal">1</span>
+      </div>
+      <div class="row">
+        <button id="airSpin" class="on">↻ пропеллер</button>
+        <span class="val" id="airSpinVal">0°</span>
+      </div>
+      <div class="cap" id="arcap"></div>
+    </div>
+
+    <div class="card" style="margin-bottom:16px">
       <h2>Хижина мастера (2×2, 1 уровень)</h2>
       <canvas id="cvHut" width="900" height="420"></canvas>
     </div>
@@ -249,7 +275,8 @@ let state = { lv: 1, ang: 0, zoom: 3, grid: true, playing: false, fireT: -1,
               wlv: 1, wzoom: 3, layout: "line", form: "straight_x",
               tlv: 1, tang: 0, slv: 1, sfill: 2,
               mlv: 1, mfill: 2, clv: 1, cfill: 2, bolv: 1, boang: 0,
-              spinOn: true, spinPhase: 0 };
+              spinOn: true, spinPhase: 0,
+              krlv: 1, arlv: 1, airOn: true, airPhase: 0 };
 
 function img(src){
   if (imgs[src]) return imgs[src];
@@ -304,7 +331,7 @@ function preload(){
     if (s) for (const k in s.files) img("../" + s.files[k].path);
     const th = M.townhall && M.townhall.levels[lvlKey(l)];
     if (th) for (const k in th.files) img("../" + th.files[k].path);
-    for (const kind of ["gold_mine", "elixir_collector", "mortar", "builder_hut"]) {
+    for (const kind of ["gold_mine", "elixir_collector", "mortar", "builder_hut", "barracks", "army_camp"]) {
       const b = M[kind] && M[kind].levels[lvlKey(l)];
       if (b) for (const k in b.files) {
         const f = b.files[k];
@@ -553,6 +580,27 @@ function drawCollector(){
     `мениск <b style="color:#9FE6FF">#9FE6FF</b> · ротор: <b>${spinList.length}</b> кадра × ${fr.spin_step_deg || 0}°`;
 }
 
+/* ---------- barracks & airship ---------- */
+function drawBarracks(){
+  const r = drawUnit("#cvBarr", "barracks", state.krlv, "main", 2);
+  if (!r) return;
+  $("#krlvVal").textContent = state.krlv;
+  $("#krcap").innerHTML = `<code>${r.f.path}</code> · 1 угол`;
+}
+
+function drawAir(){
+  const L = M.army_camp && M.army_camp.levels[lvlKey(state.arlv)];
+  if (!L) return;
+  const fr = L.files.main;
+  const spin = fr.spin || [fr.path];
+  const idx = state.airOn ? (state.airPhase % spin.length) : 0;
+  const r = drawUnit("#cvAir", "army_camp", state.arlv, "main", 2, spin[idx]);
+  if (!r) return;
+  $("#arlvVal").textContent = state.arlv;
+  $("#airSpinVal").textContent = (idx * (fr.spin_step_deg || 0)) + "°";
+  $("#arcap").innerHTML = `<code>${spin[idx]}</code> · пропеллер: <b>${spin.length}</b> кадра × ${fr.spin_step_deg || 0}°`;
+}
+
 /* ---------- hut & mortar ---------- */
 function drawHut(){
   const L = M.builder_hut && M.builder_hut.levels["1"];
@@ -642,7 +690,7 @@ function drawStrip(){
 }
 
 /* ---------- interaction ---------- */
-function drawAll(){ drawCannon(); drawWall(); drawTower(); drawStore(); drawMine(); drawCollector(); drawHut(); drawMortar(); drawTown(); drawStrip(); }
+function drawAll(){ drawCannon(); drawWall(); drawTower(); drawStore(); drawMine(); drawCollector(); drawBarracks(); drawAir(); drawHut(); drawMortar(); drawTown(); drawStrip(); }
 
 $("#lv").oninput = e => { state.lv = +e.target.value; $("#lvVal").textContent = state.lv; preload(); drawCannon(); };
 $("#ang").oninput = e => { state.ang = +e.target.value; $("#angVal").textContent = (state.ang*22.5)+"°"; drawCannon(); };
@@ -656,6 +704,9 @@ $("#clv").oninput = e => { state.clv = +e.target.value; drawCollector(); };
 $("#cfill").oninput = e => { state.cfill = +e.target.value; drawCollector(); };
 $("#bolv").oninput = e => { state.bolv = +e.target.value; drawMortar(); };
 $("#boang").oninput = e => { state.boang = +e.target.value; drawMortar(); };
+$("#krlv").oninput = e => { state.krlv = +e.target.value; drawBarracks(); };
+$("#arlv").oninput = e => { state.arlv = +e.target.value; drawAir(); };
+$("#airSpin").onclick = e => { state.airOn = !state.airOn; e.target.classList.toggle("on", state.airOn); drawAir(); };
 $("#spinBtn").onclick = e => { state.spinOn = !state.spinOn; e.target.classList.toggle("on", state.spinOn); drawCollector(); };
 $("#sfill").oninput = e => { state.sfill = +e.target.value; drawStore(); };$("#gridBtn").onclick = e => { state.grid = !state.grid; e.target.classList.toggle("on", state.grid); drawCannon(); };
 $("#zoomBtn").onclick = e => { state.zoom = state.zoom === 3 ? 2 : 3; e.target.textContent = "масштаб " + state.zoom + "×"; drawCannon(); };
@@ -723,6 +774,7 @@ addEventListener("keydown", e => {
 let last = 0, lastSpin = 0;
 function loop(t){
   if (state.spinOn && t - lastSpin > 160){ lastSpin = t; state.spinPhase++; drawCollector(); }
+  if (state.airOn && t - lastSpin > 160){ state.airPhase++; drawAir(); }
   if (state.playing && t - last > 110){
     last = t;
     state.ang = (state.ang+1)%16;

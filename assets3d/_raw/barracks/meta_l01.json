@@ -1,0 +1,20 @@
+{
+ "kind": "barracks",
+ "level": 1,
+ "cell": 512,
+ "px_per_tile": 164.56,
+ "anchor": [
+  256.0,
+  312.32
+ ],
+ "footprint": [
+  3,
+  3
+ ],
+ "frames": {
+  "main": {
+   "file": "assets3d/_raw/barracks/lvl01/main.png",
+   "angle": 0
+  }
+ }
+}

@@ -35,6 +35,8 @@ import mine_model as M
 import collector_model as CL
 import hut_model as H
 import mortar_model as MO
+import barracks_model as BK
+import armycamp_model as AC
 
 RAW = os.path.join(ASSETS, "_raw")
 CANVAS = 512
@@ -323,6 +325,62 @@ def job_citadel(levels):
         print("CITADEL lvl%02d in %.1fs" % (level, time.time() - t0))
 
 
+def job_barracks(levels):
+    """Barracks: one view per level."""
+    for level in levels:
+        t0 = time.time()
+        coll = T.new_collection("SkyNew_Barracks")
+        BK.build(level, coll)
+        cam = T.setup_rig(coll, ortho_scale=ORTHO, target=CANNON_TARGET,
+                          resolution=CANVAS, samples=24)
+        T.hide_all_except("SkyNew_Barracks")
+        outdir = os.path.join(RAW, "barracks", "lvl%02d" % level)
+        os.makedirs(outdir, exist_ok=True)
+        path = os.path.join(outdir, "main.png")
+        T.render_still(path)
+        entry = {
+            "kind": "barracks", "level": level, "cell": CANVAS,
+            "px_per_tile": round(CANVAS / ORTHO * math.sqrt(2.0), 2),
+            "anchor": list(T.anchor_px(cam, (0, 0, 0))),
+            "footprint": [3, 3], "frames": {},
+        }
+        entry["frames"]["main"] = {
+            "file": os.path.relpath(path, ROOT).replace("\\", "/"), "angle": 0}
+        save_meta("barracks", "l%02d" % level, entry)
+        print("BARRACKS lvl%02d in %.1fs" % (level, time.time() - t0))
+
+
+def job_armycamp(levels, spins=(0.0, 22.5, 45.0, 67.5)):
+    """Airship: 4 propeller frames per level, 768 canvas (4x4)."""
+    for level in levels:
+        t0 = time.time()
+        entry = {
+            "kind": "army_camp", "level": level, "cell": CITADEL_CANVAS,
+            "px_per_tile": round(CITADEL_CANVAS / CITADEL_ORTHO * math.sqrt(2.0), 2),
+            "footprint": [4, 4], "frames": {},
+        }
+        outdir = os.path.join(RAW, "army_camp", "lvl%02d" % level)
+        os.makedirs(outdir, exist_ok=True)
+        paths = []
+        for i, spin in enumerate(spins):
+            coll = T.new_collection("SkyNew_Airship")
+            AC.build(level, coll, spin_deg=spin)
+            cam = T.setup_rig(coll, ortho_scale=CITADEL_ORTHO, target=(0, 0, 1.75),
+                              resolution=CITADEL_CANVAS, samples=24)
+            if "anchor" not in entry:
+                entry["anchor"] = list(T.anchor_px(cam, (0, 0, 0)))
+            T.hide_all_except("SkyNew_Airship")
+            path = os.path.join(outdir, "main_s%d.png" % i)
+            T.render_still(path)
+            paths.append(os.path.relpath(path, ROOT).replace("\\", "/"))
+        entry["frames"]["main"] = {
+            "file": paths[0], "files": paths, "angle": 0,
+            "spin_step_deg": 22.5,
+        }
+        save_meta("army_camp", "l%02d" % level, entry)
+        print("ARMY_CAMP lvl%02d %d spins in %.1fs" % (level, len(spins), time.time() - t0))
+
+
 def job_hut():
     """Builder hut: single level, single frame."""
     t0 = time.time()
@@ -399,6 +457,10 @@ def run(job, levels, forms=None):
     elif job == "collector":
         job_fillable("elixir_collector", CL, levels, "SkyNew_Collector",
                   (0, 0, 1.585), spins=[0.0, 22.5, 45.0, 67.5])
+    elif job == "barracks":
+        job_barracks(levels)
+    elif job == "armycamp":
+        job_armycamp(levels)
     elif job == "hut":
         job_hut()
     elif job == "mortar":
@@ -413,6 +475,8 @@ def run(job, levels, forms=None):
         job_fillable("gold_mine", M, levels, "SkyNew_Mine")
         job_fillable("elixir_collector", CL, levels, "SkyNew_Collector",
                   (0, 0, 1.585), spins=[0.0, 22.5, 45.0, 67.5])
+        job_barracks(levels)
+        job_armycamp(levels)
     print("DONE", job)
 
 

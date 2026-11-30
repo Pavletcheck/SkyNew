@@ -10,7 +10,7 @@ ADIT_Y = 0.16
 
 
 def level_scale(level):
-    return 1.330 + 0.014 * (level - 1)     # 1.33 .. 1.456
+    return 0.755 + 0.038 * (level - 1)     # 0.755 .. 1.10
 
 
 def level_config(level):

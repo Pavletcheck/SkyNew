@@ -5684,10 +5684,10 @@
      312.32
     ],
     "content_bbox": [
-     40,
-     84,
-     417,
-     440
+     133,
+     182,
+     348,
+     385
     ],
     "files": {
      "fill000": {
@@ -5720,10 +5720,10 @@
      312.32
     ],
     "content_bbox": [
-     38,
-     81,
-     418,
-     441
+     127,
+     175,
+     352,
+     389
     ],
     "files": {
      "fill000": {
@@ -5756,10 +5756,10 @@
      312.32
     ],
     "content_bbox": [
-     36,
-     79,
-     420,
-     443
+     121,
+     169,
+     357,
+     392
     ],
     "files": {
      "fill000": {
@@ -5792,10 +5792,10 @@
      312.32
     ],
     "content_bbox": [
-     33,
-     76,
-     422,
-     444
+     115,
+     162,
+     361,
+     396
     ],
     "files": {
      "fill000": {
@@ -5828,10 +5828,10 @@
      312.32
     ],
     "content_bbox": [
-     31,
-     74,
-     423,
-     445
+     108,
+     156,
+     366,
+     400
     ],
     "files": {
      "fill000": {
@@ -5864,10 +5864,10 @@
      312.32
     ],
     "content_bbox": [
-     29,
-     72,
-     425,
-     447
+     102,
+     149,
+     370,
+     403
     ],
     "files": {
      "fill000": {
@@ -5900,10 +5900,10 @@
      312.32
     ],
     "content_bbox": [
-     27,
-     69,
-     427,
-     448
+     96,
+     143,
+     375,
+     407
     ],
     "files": {
      "fill000": {
@@ -5936,10 +5936,10 @@
      312.32
     ],
     "content_bbox": [
-     24,
-     67,
-     428,
-     449
+     90,
+     136,
+     380,
+     411
     ],
     "files": {
      "fill000": {
@@ -5972,10 +5972,10 @@
      312.32
     ],
     "content_bbox": [
-     22,
-     54,
-     430,
-     451
+     84,
+     122,
+     384,
+     414
     ],
     "files": {
      "fill000": {
@@ -6008,10 +6008,10 @@
      312.32
     ],
     "content_bbox": [
-     20,
-     51,
-     432,
-     452
+     78,
+     115,
+     389,
+     418
     ],
     "files": {
      "fill000": {
@@ -8302,6 +8302,502 @@
        348.87,
        170.53
       ]
+     }
+    }
+   }
+  }
+ },
+ "barracks": {
+  "footprint": [
+   3,
+   3
+  ],
+  "levels": {
+   "1": {
+    "cell": 512,
+    "px_per_tile": 164.56,
+    "anchor": [
+     256.0,
+     312.32
+    ],
+    "content_bbox": [
+     93,
+     159,
+     407,
+     410
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/barracks/lvl01/main.webp",
+      "angle": 0
+     }
+    }
+   },
+   "2": {
+    "cell": 512,
+    "px_per_tile": 164.56,
+    "anchor": [
+     256.0,
+     312.32
+    ],
+    "content_bbox": [
+     88,
+     155,
+     411,
+     412
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/barracks/lvl02/main.webp",
+      "angle": 0
+     }
+    }
+   },
+   "3": {
+    "cell": 512,
+    "px_per_tile": 164.56,
+    "anchor": [
+     256.0,
+     312.32
+    ],
+    "content_bbox": [
+     84,
+     152,
+     415,
+     415
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/barracks/lvl03/main.webp",
+      "angle": 0
+     }
+    }
+   },
+   "4": {
+    "cell": 512,
+    "px_per_tile": 164.56,
+    "anchor": [
+     256.0,
+     312.32
+    ],
+    "content_bbox": [
+     80,
+     148,
+     419,
+     417
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/barracks/lvl04/main.webp",
+      "angle": 0
+     }
+    }
+   },
+   "5": {
+    "cell": 512,
+    "px_per_tile": 164.56,
+    "anchor": [
+     256.0,
+     312.32
+    ],
+    "content_bbox": [
+     76,
+     144,
+     422,
+     420
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/barracks/lvl05/main.webp",
+      "angle": 0
+     }
+    }
+   },
+   "6": {
+    "cell": 512,
+    "px_per_tile": 164.56,
+    "anchor": [
+     256.0,
+     312.32
+    ],
+    "content_bbox": [
+     72,
+     140,
+     426,
+     422
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/barracks/lvl06/main.webp",
+      "angle": 0
+     }
+    }
+   },
+   "7": {
+    "cell": 512,
+    "px_per_tile": 164.56,
+    "anchor": [
+     256.0,
+     312.32
+    ],
+    "content_bbox": [
+     67,
+     136,
+     430,
+     425
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/barracks/lvl07/main.webp",
+      "angle": 0
+     }
+    }
+   },
+   "8": {
+    "cell": 512,
+    "px_per_tile": 164.56,
+    "anchor": [
+     256.0,
+     312.32
+    ],
+    "content_bbox": [
+     63,
+     132,
+     434,
+     427
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/barracks/lvl08/main.webp",
+      "angle": 0
+     }
+    }
+   },
+   "9": {
+    "cell": 512,
+    "px_per_tile": 164.56,
+    "anchor": [
+     256.0,
+     312.32
+    ],
+    "content_bbox": [
+     59,
+     128,
+     438,
+     430
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/barracks/lvl09/main.webp",
+      "angle": 0
+     }
+    }
+   },
+   "10": {
+    "cell": 512,
+    "px_per_tile": 164.56,
+    "anchor": [
+     256.0,
+     312.32
+    ],
+    "content_bbox": [
+     55,
+     124,
+     442,
+     432
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/barracks/lvl10/main.webp",
+      "angle": 0
+     }
+    }
+   }
+  }
+ },
+ "army_camp": {
+  "footprint": [
+   4,
+   4
+  ],
+  "levels": {
+   "1": {
+    "cell": 768,
+    "px_per_tile": 164.56,
+    "anchor": [
+     384.0,
+     542.96
+    ],
+    "content_bbox": [
+     206,
+     171,
+     533,
+     637
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/army_camp/lvl01/main.webp",
+      "angle": 0,
+      "spin": [
+       "assets3d/army_camp/lvl01/main.webp",
+       "assets3d/army_camp/lvl01/main_s1.webp",
+       "assets3d/army_camp/lvl01/main_s2.webp",
+       "assets3d/army_camp/lvl01/main_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
+     }
+    }
+   },
+   "2": {
+    "cell": 768,
+    "px_per_tile": 164.56,
+    "anchor": [
+     384.0,
+     542.96
+    ],
+    "content_bbox": [
+     201,
+     162,
+     536,
+     639
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/army_camp/lvl02/main.webp",
+      "angle": 0,
+      "spin": [
+       "assets3d/army_camp/lvl02/main.webp",
+       "assets3d/army_camp/lvl02/main_s1.webp",
+       "assets3d/army_camp/lvl02/main_s2.webp",
+       "assets3d/army_camp/lvl02/main_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
+     }
+    }
+   },
+   "3": {
+    "cell": 768,
+    "px_per_tile": 164.56,
+    "anchor": [
+     384.0,
+     542.96
+    ],
+    "content_bbox": [
+     197,
+     153,
+     540,
+     641
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/army_camp/lvl03/main.webp",
+      "angle": 0,
+      "spin": [
+       "assets3d/army_camp/lvl03/main.webp",
+       "assets3d/army_camp/lvl03/main_s1.webp",
+       "assets3d/army_camp/lvl03/main_s2.webp",
+       "assets3d/army_camp/lvl03/main_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
+     }
+    }
+   },
+   "4": {
+    "cell": 768,
+    "px_per_tile": 164.56,
+    "anchor": [
+     384.0,
+     542.96
+    ],
+    "content_bbox": [
+     193,
+     143,
+     544,
+     644
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/army_camp/lvl04/main.webp",
+      "angle": 0,
+      "spin": [
+       "assets3d/army_camp/lvl04/main.webp",
+       "assets3d/army_camp/lvl04/main_s1.webp",
+       "assets3d/army_camp/lvl04/main_s2.webp",
+       "assets3d/army_camp/lvl04/main_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
+     }
+    }
+   },
+   "5": {
+    "cell": 768,
+    "px_per_tile": 164.56,
+    "anchor": [
+     384.0,
+     542.96
+    ],
+    "content_bbox": [
+     188,
+     134,
+     547,
+     646
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/army_camp/lvl05/main.webp",
+      "angle": 0,
+      "spin": [
+       "assets3d/army_camp/lvl05/main.webp",
+       "assets3d/army_camp/lvl05/main_s1.webp",
+       "assets3d/army_camp/lvl05/main_s2.webp",
+       "assets3d/army_camp/lvl05/main_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
+     }
+    }
+   },
+   "6": {
+    "cell": 768,
+    "px_per_tile": 164.56,
+    "anchor": [
+     384.0,
+     542.96
+    ],
+    "content_bbox": [
+     184,
+     125,
+     551,
+     648
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/army_camp/lvl06/main.webp",
+      "angle": 0,
+      "spin": [
+       "assets3d/army_camp/lvl06/main.webp",
+       "assets3d/army_camp/lvl06/main_s1.webp",
+       "assets3d/army_camp/lvl06/main_s2.webp",
+       "assets3d/army_camp/lvl06/main_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
+     }
+    }
+   },
+   "7": {
+    "cell": 768,
+    "px_per_tile": 164.56,
+    "anchor": [
+     384.0,
+     542.96
+    ],
+    "content_bbox": [
+     180,
+     116,
+     555,
+     651
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/army_camp/lvl07/main.webp",
+      "angle": 0,
+      "spin": [
+       "assets3d/army_camp/lvl07/main.webp",
+       "assets3d/army_camp/lvl07/main_s1.webp",
+       "assets3d/army_camp/lvl07/main_s2.webp",
+       "assets3d/army_camp/lvl07/main_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
+     }
+    }
+   },
+   "8": {
+    "cell": 768,
+    "px_per_tile": 164.56,
+    "anchor": [
+     384.0,
+     542.96
+    ],
+    "content_bbox": [
+     175,
+     107,
+     558,
+     653
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/army_camp/lvl08/main.webp",
+      "angle": 0,
+      "spin": [
+       "assets3d/army_camp/lvl08/main.webp",
+       "assets3d/army_camp/lvl08/main_s1.webp",
+       "assets3d/army_camp/lvl08/main_s2.webp",
+       "assets3d/army_camp/lvl08/main_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
+     }
+    }
+   },
+   "9": {
+    "cell": 768,
+    "px_per_tile": 164.56,
+    "anchor": [
+     384.0,
+     542.96
+    ],
+    "content_bbox": [
+     171,
+     97,
+     562,
+     655
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/army_camp/lvl09/main.webp",
+      "angle": 0,
+      "spin": [
+       "assets3d/army_camp/lvl09/main.webp",
+       "assets3d/army_camp/lvl09/main_s1.webp",
+       "assets3d/army_camp/lvl09/main_s2.webp",
+       "assets3d/army_camp/lvl09/main_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
+     }
+    }
+   },
+   "10": {
+    "cell": 768,
+    "px_per_tile": 164.56,
+    "anchor": [
+     384.0,
+     542.96
+    ],
+    "content_bbox": [
+     166,
+     88,
+     565,
+     657
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/army_camp/lvl10/main.webp",
+      "angle": 0,
+      "spin": [
+       "assets3d/army_camp/lvl10/main.webp",
+       "assets3d/army_camp/lvl10/main_s1.webp",
+       "assets3d/army_camp/lvl10/main_s2.webp",
+       "assets3d/army_camp/lvl10/main_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
      }
     }
    }

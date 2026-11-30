@@ -124,6 +124,8 @@ def main():
         "builder_hut": {"footprint": [2, 2], "levels": {}},
         "mortar": {"footprint": [3, 3], "angles": [i * 22.5 for i in range(16)],
                        "levels": {}},
+        "barracks": {"footprint": [3, 3], "levels": {}},
+        "army_camp": {"footprint": [4, 4], "levels": {}},
     }
     WALL_ORDER = list(manifest["wall"]["forms"])
 
@@ -338,6 +340,57 @@ def main():
             }
             contact_sheet([os.path.join(ROOT, files[k]["path"]) for k in sorted(files)],
                           160, 5, os.path.join(ASSETS, "atlas", "%s_%s.webp" % (folder, key)))
+
+    # ---------------- barracks (one view per level)
+    for meta in load_metas("barracks"):
+        lvl = meta["level"]
+        key = "lvl%02d" % lvl
+        outdir = os.path.join(ASSETS, "barracks", key)
+        files = {}
+        imgs = []
+        for name, fr in meta["frames"].items():
+            im = Image.open(os.path.join(ROOT, fr["file"])).convert("RGBA").transpose(FLIP)
+            out = save_webp(im, os.path.join(outdir, "main.webp"))
+            imgs.append(im)
+            files[name] = {"path": rel(out), "angle": 0}
+        manifest["barracks"]["levels"][str(lvl)] = {
+            "cell": meta["cell"],
+            "px_per_tile": meta["px_per_tile"],
+            "anchor": [round(meta["cell"] - meta["anchor"][0], 2), meta["anchor"][1]],
+            "content_bbox": bbox_union(imgs),
+            "files": files,
+        }
+        contact_sheet([os.path.join(ROOT, files[k]["path"]) for k in sorted(files)],
+                      160, 1, os.path.join(ASSETS, "atlas", "barracks_%s.webp" % key))
+
+    # ---------------- army camp / airship (4 propeller frames per level)
+    for meta in load_metas("army_camp"):
+        lvl = meta["level"]
+        key = "lvl%02d" % lvl
+        outdir = os.path.join(ASSETS, "army_camp", key)
+        files = {}
+        imgs = []
+        for name, fr in meta["frames"].items():
+            paths = []
+            for raw in fr.get("files", [fr["file"]]):
+                im = Image.open(os.path.join(ROOT, raw)).convert("RGBA").transpose(FLIP)
+                suffix = "_s%d" % len(paths) if len(paths) else ""
+                out = save_webp(im, os.path.join(outdir, "main" + suffix + ".webp"))
+                imgs.append(im)
+                paths.append(rel(out))
+            files[name] = {"path": paths[0], "angle": 0,
+                           "spin": paths,
+                           "spin_step_deg": fr.get("spin_step_deg", 22.5),
+                           "spin_count": len(paths)}
+        manifest["army_camp"]["levels"][str(lvl)] = {
+            "cell": meta["cell"],
+            "px_per_tile": meta["px_per_tile"],
+            "anchor": [round(meta["cell"] - meta["anchor"][0], 2), meta["anchor"][1]],
+            "content_bbox": bbox_union(imgs),
+            "files": files,
+        }
+        contact_sheet([os.path.join(ROOT, files[k]["path"]) for k in sorted(files)],
+                      160, 1, os.path.join(ASSETS, "atlas", "army_camp_%s.webp" % key))
 
     # ---------------- single-frame buildings (hut, mortar)
     for kind, folder in (("builder_hut", "builder_hut"),):

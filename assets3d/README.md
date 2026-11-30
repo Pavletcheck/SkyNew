@@ -17,6 +17,8 @@ assets3d/
   elixir_collector/lvlNN/fillNNN.webp 200 (10 уровней × 5 заполнений × 4 кадра ротора)
   mortar/lvlNN/angNNN.webp          160  (10 уровней × 16 углов, дуло в `muzzle`)
   builder_hut/lvl01/main.webp         1  (один уровень, 2×2, 512×512)
+  barracks/lvlNN/main.webp           10  (10 уровней, один вид, 512×512)
+  army_camp/lvlNN/main[_s1..3].webp   40  (10 уровней × 4 кадра пропеллера, 768×768)
   check/wall_joins_1x.png, 2x.png    проверка стыков стены в масштабе 1:1
   atlas/*.webp                       контактные листы
   _template/template_scene.py        камера, свет, toon-материалы, обводка
@@ -55,6 +57,11 @@ assets3d/
   (`fill000…100`, поле `fill` 0…1). Эфир: тело `#3FB8FF` → `#2A8FE0` у дна, мениск
   `#9FE6FF`, пузыри `#DFF7FF`, свечение стекла `#6BD8FF` (add 18 %), стекло `#BFE9FF`.
   Тёмный эфир (`#8c3fc0`) в этой паре не используется.
+* **Тренировочный двор**: `barracks` — 3×3, 10 уровней, один вид (двор, навес, манекены,
+  стойка с оружием, флаг); рост 1.9 → 2.35 тайла.
+* **Дирижабль**: `army_camp` — 4×4, 10 уровней × 4 кадра пропеллера (`spin`, шаг 22.5°);
+  баллон с полосами, гондола, причальная площадка; рост 2.0 → 2.4 тайла.
+* **Золотая жила** уменьшена: 1.3 → 1.9 тайла шириной, скала 0.8 → 1.2 тайла высотой.
 * **Камнеброс**: `mortar` — 3×3, 10 уровней × 16 углов (вертлюг, основание неподвижно),
   у каждого кадра `muzzle` — как у пушки.
 * **Ротор ловца**: у каждого `fillNNN` есть `spin` (4 пути, шаг `spin_step_deg = 22.5°`),
@@ -84,6 +91,8 @@ $bl = "C:\Program Files (x86)\Steam\steamapps\common\Blender\blender.exe"
 & $bl -b --factory-startup --python assets3d\build.py -- --job collector --levels 1-10
 & $bl -b --factory-startup --python assets3d\build.py -- --job mortar   --levels 1-10
 & $bl -b --factory-startup --python assets3d\build.py -- --job hut
+& $bl -b --factory-startup --python assets3d\build.py -- --job barracks --levels 1-10
+& $bl -b --factory-startup --python assets3d\build.py -- --job armycamp --levels 1-10
 
 python assets3d\tools\encode.py        # flip + WebP + manifest + атласы
 python assets3d\tools\join_check.py    # проверка стыков стены 1×/2×
