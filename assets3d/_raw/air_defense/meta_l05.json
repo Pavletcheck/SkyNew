@@ -1,0 +1,80 @@
+{
+ "kind": "air_defense",
+ "level": 5,
+ "cell": 512,
+ "px_per_tile": 164.56,
+ "anchor": [
+  256.0,
+  342.29
+ ],
+ "footprint": [
+  3,
+  3
+ ],
+ "frames": {
+  "ang000": {
+   "file": "assets3d/_raw/air_defense/lvl05/ang000.png",
+   "angle": 0.0,
+   "beam": [
+    256.0,
+    169.45
+   ]
+  },
+  "ang045": {
+   "file": "assets3d/_raw/air_defense/lvl05/ang045.png",
+   "angle": 45.0,
+   "beam": [
+    256.0,
+    169.45
+   ]
+  },
+  "ang090": {
+   "file": "assets3d/_raw/air_defense/lvl05/ang090.png",
+   "angle": 90.0,
+   "beam": [
+    256.0,
+    169.45
+   ]
+  },
+  "ang135": {
+   "file": "assets3d/_raw/air_defense/lvl05/ang135.png",
+   "angle": 135.0,
+   "beam": [
+    256.0,
+    169.45
+   ]
+  },
+  "ang180": {
+   "file": "assets3d/_raw/air_defense/lvl05/ang180.png",
+   "angle": 180.0,
+   "beam": [
+    256.0,
+    169.45
+   ]
+  },
+  "ang225": {
+   "file": "assets3d/_raw/air_defense/lvl05/ang225.png",
+   "angle": 225.0,
+   "beam": [
+    256.0,
+    169.45
+   ]
+  },
+  "ang270": {
+   "file": "assets3d/_raw/air_defense/lvl05/ang270.png",
+   "angle": 270.0,
+   "beam": [
+    256.0,
+    169.45
+   ]
+  },
+  "ang315": {
+   "file": "assets3d/_raw/air_defense/lvl05/ang315.png",
+   "angle": 315.0,
+   "beam": [
+    256.0,
+    169.45
+   ]
+  }
+ }
+}

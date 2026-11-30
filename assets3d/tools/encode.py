@@ -125,6 +125,9 @@ def main():
         "mortar": {"footprint": [3, 3], "angles": [i * 22.5 for i in range(16)],
                        "levels": {}},
         "barracks": {"footprint": [3, 3], "levels": {}},
+        "air_defense": {"footprint": [3, 3], "angles": [i * 45.0 for i in range(8)],
+                        "levels": {}},
+        "air_sweeper": {"footprint": [3, 3], "levels": {}},
         "clan_castle": {"footprint": [4, 4], "levels": {}},
         "wizard_tower": {"footprint": [3, 3], "levels": {}},
         "army_camp": {"footprint": [4, 4], "levels": {}},
@@ -342,6 +345,59 @@ def main():
             }
             contact_sheet([os.path.join(ROOT, files[k]["path"]) for k in sorted(files)],
                           160, 5, os.path.join(ASSETS, "atlas", "%s_%s.webp" % (folder, key)))
+
+    # ---------------- air defense (8 crystal angles)
+    for meta in load_metas("air_defense"):
+        lvl = meta["level"]
+        key = "lvl%02d" % lvl
+        outdir = os.path.join(ASSETS, "air_defense", key)
+        files = {}
+        imgs = []
+        for name, fr in meta["frames"].items():
+            im = Image.open(os.path.join(ROOT, fr["file"])).convert("RGBA").transpose(FLIP)
+            out = save_webp(im, os.path.join(outdir, canon_name(fr["angle"]) + ".webp"))
+            imgs.append(im)
+            files[canon_name(fr["angle"])] = {
+                "path": rel(out), "angle": fr["angle"],
+                "beam": [round(meta["cell"] - fr["beam"][0], 2), fr["beam"][1]],
+            }
+        manifest["air_defense"]["levels"][str(lvl)] = {
+            "cell": meta["cell"],
+            "px_per_tile": meta["px_per_tile"],
+            "anchor": [round(meta["cell"] - meta["anchor"][0], 2), meta["anchor"][1]],
+            "content_bbox": bbox_union(imgs),
+            "files": files,
+        }
+        contact_sheet([os.path.join(ROOT, files[k]["path"]) for k in sorted(files)],
+                      128, 4, os.path.join(ASSETS, "atlas", "air_defense_%s.webp" % key))
+
+    # ---------------- air sweeper (4 propeller frames)
+    for meta in load_metas("air_sweeper"):
+        lvl = meta["level"]
+        key = "lvl%02d" % lvl
+        outdir = os.path.join(ASSETS, "air_sweeper", key)
+        files = {}
+        imgs = []
+        for name, fr in meta["frames"].items():
+            paths = []
+            for raw in fr.get("files", [fr["file"]]):
+                im = Image.open(os.path.join(ROOT, raw)).convert("RGBA").transpose(FLIP)
+                suffix = "_s%d" % len(paths) if len(paths) else ""
+                out = save_webp(im, os.path.join(outdir, "main" + suffix + ".webp"))
+                imgs.append(im)
+                paths.append(rel(out))
+            files[name] = {"path": paths[0], "angle": 0, "spin": paths,
+                           "spin_step_deg": fr.get("spin_step_deg", 22.5),
+                           "spin_count": len(paths)}
+        manifest["air_sweeper"]["levels"][str(lvl)] = {
+            "cell": meta["cell"],
+            "px_per_tile": meta["px_per_tile"],
+            "anchor": [round(meta["cell"] - meta["anchor"][0], 2), meta["anchor"][1]],
+            "content_bbox": bbox_union(imgs),
+            "files": files,
+        }
+        contact_sheet([os.path.join(ROOT, files[k]["path"]) for k in sorted(files)],
+                      160, 1, os.path.join(ASSETS, "atlas", "air_sweeper_%s.webp" % key))
 
     # ---------------- clan castle + wizard tower (one view per level)
     for kind, folder in (("clan_castle", "clan_castle"), ("wizard_tower", "wizard_tower")):

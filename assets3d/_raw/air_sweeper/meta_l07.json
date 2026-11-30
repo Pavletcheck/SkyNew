@@ -1,0 +1,27 @@
+{
+ "kind": "air_sweeper",
+ "level": 7,
+ "cell": 768,
+ "px_per_tile": 164.56,
+ "footprint": [
+  3,
+  3
+ ],
+ "frames": {
+  "main": {
+   "file": "assets3d/_raw/air_sweeper/lvl07/main_s0.png",
+   "files": [
+    "assets3d/_raw/air_sweeper/lvl07/main_s0.png",
+    "assets3d/_raw/air_sweeper/lvl07/main_s1.png",
+    "assets3d/_raw/air_sweeper/lvl07/main_s2.png",
+    "assets3d/_raw/air_sweeper/lvl07/main_s3.png"
+   ],
+   "angle": 0,
+   "spin_step_deg": 22.5
+  }
+ },
+ "anchor": [
+  384.0,
+  556.59
+ ]
+}

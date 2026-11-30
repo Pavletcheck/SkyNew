@@ -18,6 +18,8 @@ assets3d/
   mortar/lvlNN/angNNN.webp          160  (10 уровней × 16 углов, дуло в `muzzle`)
   builder_hut/lvl01/main.webp         1  (один уровень, 2×2, 512×512)
   barracks/lvlNN/main.webp           10  (10 уровней, один вид, 512×512)
+  air_defense/lvlNN/angNNN.webp      80  (10 уровней × 8 углов, eam)
+  air_sweeper/lvlNN/main[_s1..3].webp 40 (10 уровней × 4 кадра пропеллера)
   clan_castle/lvlNN/main.webp        10  (10 уровней, 768×768, 4×4)
   wizard_tower/lvlNN/main.webp       10  (10 уровней, 640×640, 3×3)
   army_camp/lvlNN/main[_s1..3].webp   40  (10 уровней × 4 кадра пропеллера, 768×768)

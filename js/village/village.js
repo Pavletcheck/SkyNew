@@ -9,6 +9,12 @@
   // и только на 1 уровне: с 2 уровня арт рисует анимированный флаг ранга.
   const STATIC_BUILDING_MAX_LV = { cannon: 1, mortar: 1, builder_hut: 1 };
 
+  // Типы, у которых в манифесте может быть точка smoke (труба/фабрика).
+  const SMOKE_TYPES = {
+    townhall: 1, laboratory: 1, spell_factory: 1,
+    dark_spell_factory: 1, dark_barracks: 1
+  };
+
   // Мировой bbox спрайта стены относительно центра основания (1×1).
   // Арт рисуется от центра и уходит вверх; запас покрывает тень, зубцы и флажок.
   const WALL_SPRITE = { x: -64, y: -112, w: 128, h: 144 };
@@ -66,6 +72,8 @@
     minZoom: MIN_VILLAGE_ZOOM,
     _fitZoom: FIT_MAX_ZOOM,
     _obstacleWatch: null,
+    _smoke: [],
+    _smokeT: 0,
 
     /* ================= вход ================= */
     enter() {
@@ -764,6 +772,7 @@
       this._t += dt;
       this.bob = Math.sin(this._t * 2.2);
       if (Sky.Art && Sky.Art.FX) Sky.Art.FX.update(dt);
+      this.updateSmoke(dt);
       if (this.placing || this.moving) this.blockPan = true;
       else this.blockPan = false;
     },
@@ -785,6 +794,73 @@
         ctx.drawImage(this.cloudSprite, x, y, w, h);
       }
       ctx.globalAlpha = 1;
+    },
+
+    updateSmoke(dt) {
+      if (!this._smoke) this._smoke = [];
+      for (let i = this._smoke.length - 1; i >= 0; i--) {
+        const p = this._smoke[i];
+        p.life += dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        if (p.life >= p.max) this._smoke.splice(i, 1);
+      }
+      this._smokeT -= dt;
+      if (this._smokeT > 0) return;
+      this._smokeT = 0.26 + Math.random() * 0.2;
+      if (this._smoke.length >= 15) return;
+      for (const b of S.game.buildings) {
+        if (!SMOKE_TYPES[b.type]) continue;
+        const def = S.def(b.type);
+        if (!def || !this.onScreen(b, def)) continue;
+        const pt = this.smokePoint(b, def);
+        if (pt) this.spawnSmoke(pt);
+      }
+    },
+
+    smokePoint(b, def) {
+      const A = Sky.Assets;
+      if (!A || typeof A.get !== 'function') return null;
+      const rec = A.get(b.type, b.level || 1, 0);
+      if (!rec || !rec.smoke) return null;
+      const p = Iso.project(b.x + def.size[0] / 2, b.y + def.size[1] / 2);
+      return { x: p.x + rec.smoke.x, y: p.y + rec.smoke.y };
+    },
+
+    spawnSmoke(pt) {
+      if (this._smoke.length >= 15) return;
+      this._smoke.push({
+        x: pt.x + (Math.random() - 0.5) * 8,
+        y: pt.y + (Math.random() - 0.5) * 3,
+        vx: 2 + Math.random() * 5,
+        vy: -8 - Math.random() * 5,
+        r: 5 + Math.random() * 4,
+        grow: 4 + Math.random() * 3,
+        life: 0,
+        max: 2.1 + Math.random() * 0.9
+      });
+    },
+
+    drawSmoke(ctx) {
+      const list = this._smoke;
+      if (!list || !list.length) return;
+      ctx.save();
+      for (let i = 0; i < list.length; i++) {
+        const p = list[i];
+        const t = Math.min(1, p.life / p.max);
+        const a = Math.sin(Math.PI * t) * 0.34;
+        if (a <= 0.004) continue;
+        const r = p.r + p.grow * p.life;
+        const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
+        g.addColorStop(0, 'rgba(246,249,251,' + Math.min(0.50, a * 1.6).toFixed(3) + ')');
+        g.addColorStop(0.55, 'rgba(220,226,232,' + a.toFixed(3) + ')');
+        g.addColorStop(1, 'rgba(210,218,226,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
     },
 
     draw(ctx, now) {
@@ -887,11 +963,13 @@
         ctx.translate(p.x, p.y);
         ctx.globalAlpha = 0.75;
         this.drawBuildingArt(ctx, ghostItem.type, ghostItem.level || 1, ghostItem.def, null,
-          ghostItem.type === 'cannon' || ghostItem.type === 'mortar' ? 135 : 0,
+          ghostItem.type === 'cannon' || ghostItem.type === 'mortar' || ghostItem.type === 'air_defense' ? 135 : 0,
           ghostItem.type === 'wall' ? 'single' : null,
           ghostItem.type === 'wall' ? 0 : null);
         ctx.restore();
       }
+
+      this.drawSmoke(ctx);
 
       if (Sky.Art && Sky.Art.FX) Sky.Art.FX.draw(ctx);
 
@@ -952,7 +1030,7 @@
       const finfo = this.resourceFill(b);
       const mask = b.type === 'wall' ? wallMaskAt(b.x, b.y) : null;
       const shape = mask != null ? wallShapeFromMask(mask) : null;
-      const angle = (b.type === 'cannon' || b.type === 'mortar') ? 135 : 0;
+      const angle = (b.type === 'cannon' || b.type === 'mortar' || b.type === 'air_defense') ? 135 : 0;
       const spin = !!(Sky.Assets && Sky.Assets.hasSpin && Sky.Assets.hasSpin(b.type));
       const spinFrame = spin ? Math.floor(performance.now() / 1000 * 7) : null;
       const sprite = spin ? null : (b.type === 'wall'

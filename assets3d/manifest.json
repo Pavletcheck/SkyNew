@@ -8515,6 +8515,1112 @@
    }
   }
  },
+ "air_defense": {
+  "footprint": [
+   3,
+   3
+  ],
+  "angles": [
+   0.0,
+   45.0,
+   90.0,
+   135.0,
+   180.0,
+   225.0,
+   270.0,
+   315.0
+  ],
+  "levels": {
+   "1": {
+    "cell": 512,
+    "px_per_tile": 164.56,
+    "anchor": [
+     256.0,
+     342.29
+    ],
+    "content_bbox": [
+     125,
+     126,
+     387,
+     425
+    ],
+    "files": {
+     "ang000": {
+      "path": "assets3d/air_defense/lvl01/ang000.webp",
+      "angle": 0.0,
+      "beam": [
+       256.0,
+       198.66
+      ]
+     },
+     "ang045": {
+      "path": "assets3d/air_defense/lvl01/ang045.webp",
+      "angle": 45.0,
+      "beam": [
+       256.0,
+       198.66
+      ]
+     },
+     "ang090": {
+      "path": "assets3d/air_defense/lvl01/ang090.webp",
+      "angle": 90.0,
+      "beam": [
+       256.0,
+       198.66
+      ]
+     },
+     "ang135": {
+      "path": "assets3d/air_defense/lvl01/ang135.webp",
+      "angle": 135.0,
+      "beam": [
+       256.0,
+       198.66
+      ]
+     },
+     "ang180": {
+      "path": "assets3d/air_defense/lvl01/ang180.webp",
+      "angle": 180.0,
+      "beam": [
+       256.0,
+       198.66
+      ]
+     },
+     "ang225": {
+      "path": "assets3d/air_defense/lvl01/ang225.webp",
+      "angle": 225.0,
+      "beam": [
+       256.0,
+       198.66
+      ]
+     },
+     "ang270": {
+      "path": "assets3d/air_defense/lvl01/ang270.webp",
+      "angle": 270.0,
+      "beam": [
+       256.0,
+       198.66
+      ]
+     },
+     "ang315": {
+      "path": "assets3d/air_defense/lvl01/ang315.webp",
+      "angle": 315.0,
+      "beam": [
+       256.0,
+       198.66
+      ]
+     }
+    }
+   },
+   "2": {
+    "cell": 512,
+    "px_per_tile": 164.56,
+    "anchor": [
+     256.0,
+     342.29
+    ],
+    "content_bbox": [
+     118,
+     115,
+     394,
+     429
+    ],
+    "files": {
+     "ang000": {
+      "path": "assets3d/air_defense/lvl02/ang000.webp",
+      "angle": 0.0,
+      "beam": [
+       256.0,
+       191.36
+      ]
+     },
+     "ang045": {
+      "path": "assets3d/air_defense/lvl02/ang045.webp",
+      "angle": 45.0,
+      "beam": [
+       256.0,
+       191.36
+      ]
+     },
+     "ang090": {
+      "path": "assets3d/air_defense/lvl02/ang090.webp",
+      "angle": 90.0,
+      "beam": [
+       256.0,
+       191.36
+      ]
+     },
+     "ang135": {
+      "path": "assets3d/air_defense/lvl02/ang135.webp",
+      "angle": 135.0,
+      "beam": [
+       256.0,
+       191.36
+      ]
+     },
+     "ang180": {
+      "path": "assets3d/air_defense/lvl02/ang180.webp",
+      "angle": 180.0,
+      "beam": [
+       256.0,
+       191.36
+      ]
+     },
+     "ang225": {
+      "path": "assets3d/air_defense/lvl02/ang225.webp",
+      "angle": 225.0,
+      "beam": [
+       256.0,
+       191.36
+      ]
+     },
+     "ang270": {
+      "path": "assets3d/air_defense/lvl02/ang270.webp",
+      "angle": 270.0,
+      "beam": [
+       256.0,
+       191.36
+      ]
+     },
+     "ang315": {
+      "path": "assets3d/air_defense/lvl02/ang315.webp",
+      "angle": 315.0,
+      "beam": [
+       256.0,
+       191.36
+      ]
+     }
+    }
+   },
+   "3": {
+    "cell": 512,
+    "px_per_tile": 164.56,
+    "anchor": [
+     256.0,
+     342.29
+    ],
+    "content_bbox": [
+     112,
+     104,
+     400,
+     433
+    ],
+    "files": {
+     "ang000": {
+      "path": "assets3d/air_defense/lvl03/ang000.webp",
+      "angle": 0.0,
+      "beam": [
+       256.0,
+       184.06
+      ]
+     },
+     "ang045": {
+      "path": "assets3d/air_defense/lvl03/ang045.webp",
+      "angle": 45.0,
+      "beam": [
+       256.0,
+       184.06
+      ]
+     },
+     "ang090": {
+      "path": "assets3d/air_defense/lvl03/ang090.webp",
+      "angle": 90.0,
+      "beam": [
+       256.0,
+       184.06
+      ]
+     },
+     "ang135": {
+      "path": "assets3d/air_defense/lvl03/ang135.webp",
+      "angle": 135.0,
+      "beam": [
+       256.0,
+       184.06
+      ]
+     },
+     "ang180": {
+      "path": "assets3d/air_defense/lvl03/ang180.webp",
+      "angle": 180.0,
+      "beam": [
+       256.0,
+       184.06
+      ]
+     },
+     "ang225": {
+      "path": "assets3d/air_defense/lvl03/ang225.webp",
+      "angle": 225.0,
+      "beam": [
+       256.0,
+       184.06
+      ]
+     },
+     "ang270": {
+      "path": "assets3d/air_defense/lvl03/ang270.webp",
+      "angle": 270.0,
+      "beam": [
+       256.0,
+       184.06
+      ]
+     },
+     "ang315": {
+      "path": "assets3d/air_defense/lvl03/ang315.webp",
+      "angle": 315.0,
+      "beam": [
+       256.0,
+       184.06
+      ]
+     }
+    }
+   },
+   "4": {
+    "cell": 512,
+    "px_per_tile": 164.56,
+    "anchor": [
+     256.0,
+     342.29
+    ],
+    "content_bbox": [
+     105,
+     93,
+     407,
+     438
+    ],
+    "files": {
+     "ang000": {
+      "path": "assets3d/air_defense/lvl04/ang000.webp",
+      "angle": 0.0,
+      "beam": [
+       256.0,
+       176.75
+      ]
+     },
+     "ang045": {
+      "path": "assets3d/air_defense/lvl04/ang045.webp",
+      "angle": 45.0,
+      "beam": [
+       256.0,
+       176.75
+      ]
+     },
+     "ang090": {
+      "path": "assets3d/air_defense/lvl04/ang090.webp",
+      "angle": 90.0,
+      "beam": [
+       256.0,
+       176.75
+      ]
+     },
+     "ang135": {
+      "path": "assets3d/air_defense/lvl04/ang135.webp",
+      "angle": 135.0,
+      "beam": [
+       256.0,
+       176.75
+      ]
+     },
+     "ang180": {
+      "path": "assets3d/air_defense/lvl04/ang180.webp",
+      "angle": 180.0,
+      "beam": [
+       256.0,
+       176.75
+      ]
+     },
+     "ang225": {
+      "path": "assets3d/air_defense/lvl04/ang225.webp",
+      "angle": 225.0,
+      "beam": [
+       256.0,
+       176.75
+      ]
+     },
+     "ang270": {
+      "path": "assets3d/air_defense/lvl04/ang270.webp",
+      "angle": 270.0,
+      "beam": [
+       256.0,
+       176.75
+      ]
+     },
+     "ang315": {
+      "path": "assets3d/air_defense/lvl04/ang315.webp",
+      "angle": 315.0,
+      "beam": [
+       256.0,
+       176.75
+      ]
+     }
+    }
+   },
+   "5": {
+    "cell": 512,
+    "px_per_tile": 164.56,
+    "anchor": [
+     256.0,
+     342.29
+    ],
+    "content_bbox": [
+     98,
+     82,
+     414,
+     442
+    ],
+    "files": {
+     "ang000": {
+      "path": "assets3d/air_defense/lvl05/ang000.webp",
+      "angle": 0.0,
+      "beam": [
+       256.0,
+       169.45
+      ]
+     },
+     "ang045": {
+      "path": "assets3d/air_defense/lvl05/ang045.webp",
+      "angle": 45.0,
+      "beam": [
+       256.0,
+       169.45
+      ]
+     },
+     "ang090": {
+      "path": "assets3d/air_defense/lvl05/ang090.webp",
+      "angle": 90.0,
+      "beam": [
+       256.0,
+       169.45
+      ]
+     },
+     "ang135": {
+      "path": "assets3d/air_defense/lvl05/ang135.webp",
+      "angle": 135.0,
+      "beam": [
+       256.0,
+       169.45
+      ]
+     },
+     "ang180": {
+      "path": "assets3d/air_defense/lvl05/ang180.webp",
+      "angle": 180.0,
+      "beam": [
+       256.0,
+       169.45
+      ]
+     },
+     "ang225": {
+      "path": "assets3d/air_defense/lvl05/ang225.webp",
+      "angle": 225.0,
+      "beam": [
+       256.0,
+       169.45
+      ]
+     },
+     "ang270": {
+      "path": "assets3d/air_defense/lvl05/ang270.webp",
+      "angle": 270.0,
+      "beam": [
+       256.0,
+       169.45
+      ]
+     },
+     "ang315": {
+      "path": "assets3d/air_defense/lvl05/ang315.webp",
+      "angle": 315.0,
+      "beam": [
+       256.0,
+       169.45
+      ]
+     }
+    }
+   },
+   "6": {
+    "cell": 512,
+    "px_per_tile": 164.56,
+    "anchor": [
+     256.0,
+     342.29
+    ],
+    "content_bbox": [
+     92,
+     71,
+     420,
+     446
+    ],
+    "files": {
+     "ang000": {
+      "path": "assets3d/air_defense/lvl06/ang000.webp",
+      "angle": 0.0,
+      "beam": [
+       256.0,
+       162.15
+      ]
+     },
+     "ang045": {
+      "path": "assets3d/air_defense/lvl06/ang045.webp",
+      "angle": 45.0,
+      "beam": [
+       256.0,
+       162.15
+      ]
+     },
+     "ang090": {
+      "path": "assets3d/air_defense/lvl06/ang090.webp",
+      "angle": 90.0,
+      "beam": [
+       256.0,
+       162.15
+      ]
+     },
+     "ang135": {
+      "path": "assets3d/air_defense/lvl06/ang135.webp",
+      "angle": 135.0,
+      "beam": [
+       256.0,
+       162.15
+      ]
+     },
+     "ang180": {
+      "path": "assets3d/air_defense/lvl06/ang180.webp",
+      "angle": 180.0,
+      "beam": [
+       256.0,
+       162.15
+      ]
+     },
+     "ang225": {
+      "path": "assets3d/air_defense/lvl06/ang225.webp",
+      "angle": 225.0,
+      "beam": [
+       256.0,
+       162.15
+      ]
+     },
+     "ang270": {
+      "path": "assets3d/air_defense/lvl06/ang270.webp",
+      "angle": 270.0,
+      "beam": [
+       256.0,
+       162.15
+      ]
+     },
+     "ang315": {
+      "path": "assets3d/air_defense/lvl06/ang315.webp",
+      "angle": 315.0,
+      "beam": [
+       256.0,
+       162.15
+      ]
+     }
+    }
+   },
+   "7": {
+    "cell": 512,
+    "px_per_tile": 164.56,
+    "anchor": [
+     256.0,
+     342.29
+    ],
+    "content_bbox": [
+     85,
+     60,
+     427,
+     450
+    ],
+    "files": {
+     "ang000": {
+      "path": "assets3d/air_defense/lvl07/ang000.webp",
+      "angle": 0.0,
+      "beam": [
+       256.0,
+       154.84
+      ]
+     },
+     "ang045": {
+      "path": "assets3d/air_defense/lvl07/ang045.webp",
+      "angle": 45.0,
+      "beam": [
+       256.0,
+       154.84
+      ]
+     },
+     "ang090": {
+      "path": "assets3d/air_defense/lvl07/ang090.webp",
+      "angle": 90.0,
+      "beam": [
+       256.0,
+       154.84
+      ]
+     },
+     "ang135": {
+      "path": "assets3d/air_defense/lvl07/ang135.webp",
+      "angle": 135.0,
+      "beam": [
+       256.0,
+       154.84
+      ]
+     },
+     "ang180": {
+      "path": "assets3d/air_defense/lvl07/ang180.webp",
+      "angle": 180.0,
+      "beam": [
+       256.0,
+       154.84
+      ]
+     },
+     "ang225": {
+      "path": "assets3d/air_defense/lvl07/ang225.webp",
+      "angle": 225.0,
+      "beam": [
+       256.0,
+       154.84
+      ]
+     },
+     "ang270": {
+      "path": "assets3d/air_defense/lvl07/ang270.webp",
+      "angle": 270.0,
+      "beam": [
+       256.0,
+       154.84
+      ]
+     },
+     "ang315": {
+      "path": "assets3d/air_defense/lvl07/ang315.webp",
+      "angle": 315.0,
+      "beam": [
+       256.0,
+       154.84
+      ]
+     }
+    }
+   },
+   "8": {
+    "cell": 512,
+    "px_per_tile": 164.56,
+    "anchor": [
+     256.0,
+     342.29
+    ],
+    "content_bbox": [
+     79,
+     49,
+     433,
+     454
+    ],
+    "files": {
+     "ang000": {
+      "path": "assets3d/air_defense/lvl08/ang000.webp",
+      "angle": 0.0,
+      "beam": [
+       256.0,
+       147.54
+      ]
+     },
+     "ang045": {
+      "path": "assets3d/air_defense/lvl08/ang045.webp",
+      "angle": 45.0,
+      "beam": [
+       256.0,
+       147.54
+      ]
+     },
+     "ang090": {
+      "path": "assets3d/air_defense/lvl08/ang090.webp",
+      "angle": 90.0,
+      "beam": [
+       256.0,
+       147.54
+      ]
+     },
+     "ang135": {
+      "path": "assets3d/air_defense/lvl08/ang135.webp",
+      "angle": 135.0,
+      "beam": [
+       256.0,
+       147.54
+      ]
+     },
+     "ang180": {
+      "path": "assets3d/air_defense/lvl08/ang180.webp",
+      "angle": 180.0,
+      "beam": [
+       256.0,
+       147.54
+      ]
+     },
+     "ang225": {
+      "path": "assets3d/air_defense/lvl08/ang225.webp",
+      "angle": 225.0,
+      "beam": [
+       256.0,
+       147.54
+      ]
+     },
+     "ang270": {
+      "path": "assets3d/air_defense/lvl08/ang270.webp",
+      "angle": 270.0,
+      "beam": [
+       256.0,
+       147.54
+      ]
+     },
+     "ang315": {
+      "path": "assets3d/air_defense/lvl08/ang315.webp",
+      "angle": 315.0,
+      "beam": [
+       256.0,
+       147.54
+      ]
+     }
+    }
+   },
+   "9": {
+    "cell": 512,
+    "px_per_tile": 164.56,
+    "anchor": [
+     256.0,
+     342.29
+    ],
+    "content_bbox": [
+     72,
+     38,
+     440,
+     458
+    ],
+    "files": {
+     "ang000": {
+      "path": "assets3d/air_defense/lvl09/ang000.webp",
+      "angle": 0.0,
+      "beam": [
+       256.0,
+       140.24
+      ]
+     },
+     "ang045": {
+      "path": "assets3d/air_defense/lvl09/ang045.webp",
+      "angle": 45.0,
+      "beam": [
+       256.0,
+       140.24
+      ]
+     },
+     "ang090": {
+      "path": "assets3d/air_defense/lvl09/ang090.webp",
+      "angle": 90.0,
+      "beam": [
+       256.0,
+       140.24
+      ]
+     },
+     "ang135": {
+      "path": "assets3d/air_defense/lvl09/ang135.webp",
+      "angle": 135.0,
+      "beam": [
+       256.0,
+       140.24
+      ]
+     },
+     "ang180": {
+      "path": "assets3d/air_defense/lvl09/ang180.webp",
+      "angle": 180.0,
+      "beam": [
+       256.0,
+       140.24
+      ]
+     },
+     "ang225": {
+      "path": "assets3d/air_defense/lvl09/ang225.webp",
+      "angle": 225.0,
+      "beam": [
+       256.0,
+       140.24
+      ]
+     },
+     "ang270": {
+      "path": "assets3d/air_defense/lvl09/ang270.webp",
+      "angle": 270.0,
+      "beam": [
+       256.0,
+       140.24
+      ]
+     },
+     "ang315": {
+      "path": "assets3d/air_defense/lvl09/ang315.webp",
+      "angle": 315.0,
+      "beam": [
+       256.0,
+       140.24
+      ]
+     }
+    }
+   },
+   "10": {
+    "cell": 512,
+    "px_per_tile": 164.56,
+    "anchor": [
+     256.0,
+     342.29
+    ],
+    "content_bbox": [
+     65,
+     27,
+     447,
+     463
+    ],
+    "files": {
+     "ang000": {
+      "path": "assets3d/air_defense/lvl10/ang000.webp",
+      "angle": 0.0,
+      "beam": [
+       256.0,
+       132.94
+      ]
+     },
+     "ang045": {
+      "path": "assets3d/air_defense/lvl10/ang045.webp",
+      "angle": 45.0,
+      "beam": [
+       256.0,
+       132.94
+      ]
+     },
+     "ang090": {
+      "path": "assets3d/air_defense/lvl10/ang090.webp",
+      "angle": 90.0,
+      "beam": [
+       256.0,
+       132.94
+      ]
+     },
+     "ang135": {
+      "path": "assets3d/air_defense/lvl10/ang135.webp",
+      "angle": 135.0,
+      "beam": [
+       256.0,
+       132.94
+      ]
+     },
+     "ang180": {
+      "path": "assets3d/air_defense/lvl10/ang180.webp",
+      "angle": 180.0,
+      "beam": [
+       256.0,
+       132.94
+      ]
+     },
+     "ang225": {
+      "path": "assets3d/air_defense/lvl10/ang225.webp",
+      "angle": 225.0,
+      "beam": [
+       256.0,
+       132.94
+      ]
+     },
+     "ang270": {
+      "path": "assets3d/air_defense/lvl10/ang270.webp",
+      "angle": 270.0,
+      "beam": [
+       256.0,
+       132.94
+      ]
+     },
+     "ang315": {
+      "path": "assets3d/air_defense/lvl10/ang315.webp",
+      "angle": 315.0,
+      "beam": [
+       256.0,
+       132.94
+      ]
+     }
+    }
+   }
+  }
+ },
+ "air_sweeper": {
+  "footprint": [
+   3,
+   3
+  ],
+  "levels": {
+   "1": {
+    "cell": 768,
+    "px_per_tile": 164.56,
+    "anchor": [
+     384.0,
+     556.59
+    ],
+    "content_bbox": [
+     234,
+     182,
+     534,
+     651
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/air_sweeper/lvl01/main.webp",
+      "angle": 0,
+      "spin": [
+       "assets3d/air_sweeper/lvl01/main.webp",
+       "assets3d/air_sweeper/lvl01/main_s1.webp",
+       "assets3d/air_sweeper/lvl01/main_s2.webp",
+       "assets3d/air_sweeper/lvl01/main_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
+     }
+    }
+   },
+   "2": {
+    "cell": 768,
+    "px_per_tile": 164.56,
+    "anchor": [
+     384.0,
+     556.59
+    ],
+    "content_bbox": [
+     230,
+     171,
+     538,
+     654
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/air_sweeper/lvl02/main.webp",
+      "angle": 0,
+      "spin": [
+       "assets3d/air_sweeper/lvl02/main.webp",
+       "assets3d/air_sweeper/lvl02/main_s1.webp",
+       "assets3d/air_sweeper/lvl02/main_s2.webp",
+       "assets3d/air_sweeper/lvl02/main_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
+     }
+    }
+   },
+   "3": {
+    "cell": 768,
+    "px_per_tile": 164.56,
+    "anchor": [
+     384.0,
+     556.59
+    ],
+    "content_bbox": [
+     225,
+     159,
+     543,
+     657
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/air_sweeper/lvl03/main.webp",
+      "angle": 0,
+      "spin": [
+       "assets3d/air_sweeper/lvl03/main.webp",
+       "assets3d/air_sweeper/lvl03/main_s1.webp",
+       "assets3d/air_sweeper/lvl03/main_s2.webp",
+       "assets3d/air_sweeper/lvl03/main_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
+     }
+    }
+   },
+   "4": {
+    "cell": 768,
+    "px_per_tile": 164.56,
+    "anchor": [
+     384.0,
+     556.59
+    ],
+    "content_bbox": [
+     220,
+     148,
+     548,
+     659
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/air_sweeper/lvl04/main.webp",
+      "angle": 0,
+      "spin": [
+       "assets3d/air_sweeper/lvl04/main.webp",
+       "assets3d/air_sweeper/lvl04/main_s1.webp",
+       "assets3d/air_sweeper/lvl04/main_s2.webp",
+       "assets3d/air_sweeper/lvl04/main_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
+     }
+    }
+   },
+   "5": {
+    "cell": 768,
+    "px_per_tile": 164.56,
+    "anchor": [
+     384.0,
+     556.59
+    ],
+    "content_bbox": [
+     216,
+     137,
+     552,
+     662
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/air_sweeper/lvl05/main.webp",
+      "angle": 0,
+      "spin": [
+       "assets3d/air_sweeper/lvl05/main.webp",
+       "assets3d/air_sweeper/lvl05/main_s1.webp",
+       "assets3d/air_sweeper/lvl05/main_s2.webp",
+       "assets3d/air_sweeper/lvl05/main_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
+     }
+    }
+   },
+   "6": {
+    "cell": 768,
+    "px_per_tile": 164.56,
+    "anchor": [
+     384.0,
+     556.59
+    ],
+    "content_bbox": [
+     211,
+     125,
+     557,
+     665
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/air_sweeper/lvl06/main.webp",
+      "angle": 0,
+      "spin": [
+       "assets3d/air_sweeper/lvl06/main.webp",
+       "assets3d/air_sweeper/lvl06/main_s1.webp",
+       "assets3d/air_sweeper/lvl06/main_s2.webp",
+       "assets3d/air_sweeper/lvl06/main_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
+     }
+    }
+   },
+   "7": {
+    "cell": 768,
+    "px_per_tile": 164.56,
+    "anchor": [
+     384.0,
+     556.59
+    ],
+    "content_bbox": [
+     207,
+     114,
+     561,
+     668
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/air_sweeper/lvl07/main.webp",
+      "angle": 0,
+      "spin": [
+       "assets3d/air_sweeper/lvl07/main.webp",
+       "assets3d/air_sweeper/lvl07/main_s1.webp",
+       "assets3d/air_sweeper/lvl07/main_s2.webp",
+       "assets3d/air_sweeper/lvl07/main_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
+     }
+    }
+   },
+   "8": {
+    "cell": 768,
+    "px_per_tile": 164.56,
+    "anchor": [
+     384.0,
+     556.59
+    ],
+    "content_bbox": [
+     202,
+     102,
+     566,
+     671
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/air_sweeper/lvl08/main.webp",
+      "angle": 0,
+      "spin": [
+       "assets3d/air_sweeper/lvl08/main.webp",
+       "assets3d/air_sweeper/lvl08/main_s1.webp",
+       "assets3d/air_sweeper/lvl08/main_s2.webp",
+       "assets3d/air_sweeper/lvl08/main_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
+     }
+    }
+   },
+   "9": {
+    "cell": 768,
+    "px_per_tile": 164.56,
+    "anchor": [
+     384.0,
+     556.59
+    ],
+    "content_bbox": [
+     198,
+     91,
+     570,
+     674
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/air_sweeper/lvl09/main.webp",
+      "angle": 0,
+      "spin": [
+       "assets3d/air_sweeper/lvl09/main.webp",
+       "assets3d/air_sweeper/lvl09/main_s1.webp",
+       "assets3d/air_sweeper/lvl09/main_s2.webp",
+       "assets3d/air_sweeper/lvl09/main_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
+     }
+    }
+   },
+   "10": {
+    "cell": 768,
+    "px_per_tile": 164.56,
+    "anchor": [
+     384.0,
+     556.59
+    ],
+    "content_bbox": [
+     193,
+     79,
+     575,
+     677
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/air_sweeper/lvl10/main.webp",
+      "angle": 0,
+      "spin": [
+       "assets3d/air_sweeper/lvl10/main.webp",
+       "assets3d/air_sweeper/lvl10/main_s1.webp",
+       "assets3d/air_sweeper/lvl10/main_s2.webp",
+       "assets3d/air_sweeper/lvl10/main_s3.webp"
+      ],
+      "spin_step_deg": 22.5,
+      "spin_count": 4
+     }
+    }
+   }
+  }
+ },
  "clan_castle": {
   "footprint": [
    4,

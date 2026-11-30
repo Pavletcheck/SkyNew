@@ -468,10 +468,18 @@
                 y: (num(f.muzzle[1], ay) - ay) * scale
               };
             }
+            let smoke = null;
+            if (Array.isArray(f.smoke) && f.smoke.length >= 2) {
+              smoke = {
+                x: (num(f.smoke[0], ax) - ax) * scale,
+                y: (num(f.smoke[1], ay) - ay) * scale
+              };
+            }
             entries.push({
               path: f.path,
               angle: ((angle % 360) + 360) % 360,
               muzzle,
+              smoke,
               spin: Array.isArray(f.spin) && f.spin.length ? f.spin.slice() : null
             });
           }
@@ -611,7 +619,8 @@
           cell: L.cell,
           px_per_tile: L.px_per_tile,
           angle: e.angle,
-          muzzle: e.muzzle || null
+          muzzle: e.muzzle || null,
+          smoke: e.smoke || null
         };
       } else if (L.mode === 'wall') {
         const e = pickWallEntry(L.entries, m, shape);
@@ -676,7 +685,7 @@
         if (e) extra = { fill: e.fill, shape: 'fill' };
       } else if (L.mode === 'angle') {
         e = nearestAngle(L.entries, angle);
-        if (e) extra = { angle: e.angle, muzzle: e.muzzle || null };
+        if (e) extra = { angle: e.angle, muzzle: e.muzzle || null, smoke: e.smoke || null };
       }
       if (!e) return null;
 

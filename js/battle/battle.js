@@ -285,7 +285,7 @@
   }
 
   /* ================= спрайты зданий ================= */
-  const ROTATING_DEFENSE = /^(cannon|mortar|archer_tower|xbow|inferno)/;
+  const ROTATING_DEFENSE = /^(cannon|mortar|archer_tower|xbow|inferno|air_defense)/;
 
   function wallShapeFromMask(mask) {
     const n = (mask & 1) ? 1 : 0;
