@@ -1,0 +1,28 @@
+{
+ "kind": "townhall",
+ "level": 3,
+ "cell": 768,
+ "px_per_tile": 164.56,
+ "anchor": [
+  384.0,
+  488.46
+ ],
+ "footprint": [
+  4,
+  4
+ ],
+ "frames": {
+  "main": {
+   "file": "assets3d/_raw/citadel/lvl03/main.png",
+   "angle": 0,
+   "smoke": [
+    347.27,
+    352.57
+   ],
+   "flag": [
+    382.47,
+    207.04
+   ]
+  }
+ }
+}

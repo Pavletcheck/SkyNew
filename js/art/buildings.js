@@ -154,6 +154,55 @@
     return p;
   }
 
+  /* Мягкий травяной след под 3D-зданием: ровно footprint, без обводки. */
+  function grassTrail(ctx, w, h, opts) {
+    opts = opts || {};
+    const wall = !!opts.wall;
+    const a = (opts.alpha == null ? 1 : opts.alpha) * (wall ? 0.32 : 1);
+    if (a <= 0) return;
+
+    // Несколько вложенных ромбов с низкой альфой — край растворяется.
+    const layers = [[1, 0.032], [0.82, 0.042], [0.62, 0.052], [0.4, 0.058]];
+    for (let i = 0; i < layers.length; i++) {
+      const k = layers[i][0];
+      const al = layers[i][1] * a;
+      diamond(ctx, w * k, h * k, 0, 0, 0, 'rgba(54,101,39,' + al.toFixed(3) + ')', false);
+    }
+    if (wall) return;
+
+    const seed = opts.seed == null ? 1 : opts.seed;
+    // Лёгкая неоднородность травы.
+    for (let i = 0; i < 3; i++) {
+      const ang = rnd(seed + i * 7.3) * Math.PI * 2;
+      const rr = 0.22 + rnd(seed + i * 13.7) * 0.42;
+      const px = Math.cos(ang) * (w + h) * TW / 8 * 0.55 * rr;
+      const py = Math.sin(ang) * (w + h) * TH / 8 * 0.55 * rr;
+      ell(ctx, px, py, 3 + rnd(seed + i * 3.1) * 4, 1.4 + rnd(seed + i * 5.3) * 1.8,
+        'rgba(142,186,96,' + (0.055 * a).toFixed(3) + ')', false);
+    }
+
+    // 4 травинки и камешек по краю следа.
+    const bx = (w + h) * TW / 8;
+    const by = (w + h) * TH / 8;
+    const spots = [[-0.62, 0.38], [-0.35, 0.65], [0.55, 0.45], [0.78, 0.2], [-0.15, -0.85]];
+    for (let i = 0; i < spots.length; i++) {
+      const px = bx * spots[i][0];
+      const py = by * spots[i][1];
+      if (i === 4) {
+        ell(ctx, px, py, 2.1, 1.3,
+          'rgba(112,112,105,' + (0.24 * a).toFixed(3) + ')',
+          'rgba(72,72,66,' + (0.18 * a).toFixed(3) + ')', 0.8);
+        continue;
+      }
+      const lean = (rnd(seed + i * 11.1) - 0.5) * 3;
+      const hgt = 4 + rnd(seed + i * 17.3) * 3;
+      line(ctx, px, py, px + lean, py - hgt,
+        'rgba(50,96,36,' + (0.38 * a).toFixed(3) + ')', 1.1);
+      line(ctx, px + 2, py, px + 2 + lean * 0.6, py - hgt * 0.7,
+        'rgba(72,124,50,' + (0.32 * a).toFixed(3) + ')', 1);
+    }
+  }
+
   function groundShadow(ctx, w, h, alpha) {
     const a = alpha == null ? 0.2 : alpha;
     diamond(ctx, w * 1.04, h * 1.04, 0, 0, 0, 'rgba(20,30,20,0.07)', false);
@@ -442,6 +491,7 @@
   }
 
   function groundPad(b, kind, inset) {
+    if (b.noPad) return;
     const ctx = b.ctx;
     const w = b.w, h = b.h;
     const cols = kind === 'dirt' ? P.dirt : kind === 'wood' ? P.woodPad : kind === 'dark' ? P.darkPad : P.stonePad;
@@ -2992,7 +3042,9 @@
       ctx, type, w, h, lv, t, damaged: dmg, ghost, selected: !!o.selected,
       tier, fill, fillStep, fillLevel: fillStep / 4,
       hm: [1, 1.06, 1.13, 1.2, 1.28][tier],
-      seed: 0
+      seed: 0,
+      // У типов с 3D-спрайтами бежевая подложка не нужна даже в фолбэке.
+      noPad: !!(window.Sky && Sky.Assets && Sky.Assets.has && Sky.Assets.has(type))
     };
     for (let i = 0; i < type.length; i++) b.seed += type.charCodeAt(i) * (i + 3);
     drawLevelRing(b);
@@ -3099,6 +3151,7 @@
   };
 
   Art._drawBuilding = drawBuilding;
+  Art.drawGrassTrail = grassTrail;
   Art.drawScaffold = drawScaffold;
   Art.drawObstacle = drawObstacle;
   Art.util = {

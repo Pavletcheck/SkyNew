@@ -108,6 +108,7 @@ def main():
                          "levels": {}},
         "gold_storage": {"footprint": [3, 3], "fills": [0, 0.25, 0.5, 0.75, 1.0],
                          "levels": {}},
+        "townhall": {"footprint": [4, 4], "levels": {}},
     }
     WALL_ORDER = list(manifest["wall"]["forms"])
 
@@ -238,6 +239,33 @@ def main():
         }
         contact_sheet([os.path.join(ROOT, files[k]["path"]) for k in sorted(files)],
                       160, 5, os.path.join(ASSETS, "atlas", "storage_%s.webp" % key))
+
+    # ---------------- citadel (townhall)
+    for meta in load_metas("citadel"):
+        lvl = meta["level"]
+        key = "lvl%02d" % lvl
+        outdir = os.path.join(ASSETS, "townhall", key)
+        files = {}
+        imgs = []
+        for name, fr in meta["frames"].items():
+            im = Image.open(os.path.join(ROOT, fr["file"])).convert("RGBA").transpose(FLIP)
+            out = save_webp(im, os.path.join(outdir, "main.webp"))
+            imgs.append(im)
+            files[name] = {
+                "path": rel(out),
+                "angle": 0,
+                "smoke": [round(meta["cell"] - fr["smoke"][0], 2), fr["smoke"][1]],
+                "flag": [round(meta["cell"] - fr["flag"][0], 2), fr["flag"][1]],
+            }
+        manifest["townhall"]["levels"][str(lvl)] = {
+            "cell": meta["cell"],
+            "px_per_tile": meta["px_per_tile"],
+            "anchor": [round(meta["cell"] - meta["anchor"][0], 2), meta["anchor"][1]],
+            "content_bbox": bbox_union(imgs),
+            "files": files,
+        }
+        contact_sheet([os.path.join(ROOT, files[k]["path"]) for k in sorted(files)],
+                      160, 1, os.path.join(ASSETS, "atlas", "townhall_%s.webp" % key))
 
     out_manifest = os.path.join(ASSETS, "manifest.json")
     with open(out_manifest, "w") as f:

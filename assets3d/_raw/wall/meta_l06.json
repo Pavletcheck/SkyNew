@@ -11,35 +11,35 @@
   "single": {
    "file": "assets3d/_raw/wall/lvl06/single.png",
    "joins": [],
-   "height_px": 51.8
+   "height_px": 26.2
   },
   "end_px": {
    "file": "assets3d/_raw/wall/lvl06/end_px.png",
    "joins": [
     "+x"
    ],
-   "height_px": 51.8
+   "height_px": 26.2
   },
   "end_nx": {
    "file": "assets3d/_raw/wall/lvl06/end_nx.png",
    "joins": [
     "-x"
    ],
-   "height_px": 51.8
+   "height_px": 26.2
   },
   "end_py": {
    "file": "assets3d/_raw/wall/lvl06/end_py.png",
    "joins": [
     "+y"
    ],
-   "height_px": 51.8
+   "height_px": 26.2
   },
   "end_ny": {
    "file": "assets3d/_raw/wall/lvl06/end_ny.png",
    "joins": [
     "-y"
    ],
-   "height_px": 51.8
+   "height_px": 26.2
   },
   "straight_x": {
    "file": "assets3d/_raw/wall/lvl06/straight_x.png",
@@ -47,7 +47,7 @@
     "-x",
     "+x"
    ],
-   "height_px": 51.8
+   "height_px": 26.2
   },
   "straight_y": {
    "file": "assets3d/_raw/wall/lvl06/straight_y.png",
@@ -55,7 +55,7 @@
     "-y",
     "+y"
    ],
-   "height_px": 51.8
+   "height_px": 26.2
   },
   "corner_pp": {
    "file": "assets3d/_raw/wall/lvl06/corner_pp.png",
@@ -63,7 +63,7 @@
     "+x",
     "+y"
    ],
-   "height_px": 51.8
+   "height_px": 26.2
   },
   "corner_pn": {
    "file": "assets3d/_raw/wall/lvl06/corner_pn.png",
@@ -71,7 +71,7 @@
     "+x",
     "-y"
    ],
-   "height_px": 51.8
+   "height_px": 26.2
   },
   "corner_np": {
    "file": "assets3d/_raw/wall/lvl06/corner_np.png",
@@ -79,7 +79,7 @@
     "-x",
     "+y"
    ],
-   "height_px": 51.8
+   "height_px": 26.2
   },
   "corner_nn": {
    "file": "assets3d/_raw/wall/lvl06/corner_nn.png",
@@ -87,7 +87,7 @@
     "-x",
     "-y"
    ],
-   "height_px": 51.8
+   "height_px": 26.2
   },
   "tee_xpy": {
    "file": "assets3d/_raw/wall/lvl06/tee_xpy.png",
@@ -96,7 +96,7 @@
     "+x",
     "+y"
    ],
-   "height_px": 51.8
+   "height_px": 26.2
   },
   "tee_xny": {
    "file": "assets3d/_raw/wall/lvl06/tee_xny.png",
@@ -105,7 +105,7 @@
     "+x",
     "-y"
    ],
-   "height_px": 51.8
+   "height_px": 26.2
   },
   "tee_ypx": {
    "file": "assets3d/_raw/wall/lvl06/tee_ypx.png",
@@ -114,7 +114,7 @@
     "+y",
     "+x"
    ],
-   "height_px": 51.8
+   "height_px": 26.2
   },
   "tee_ynx": {
    "file": "assets3d/_raw/wall/lvl06/tee_ynx.png",
@@ -123,7 +123,7 @@
     "+y",
     "-x"
    ],
-   "height_px": 51.8
+   "height_px": 26.2
   },
   "cross": {
    "file": "assets3d/_raw/wall/lvl06/cross.png",
@@ -133,7 +133,7 @@
     "-y",
     "+y"
    ],
-   "height_px": 51.8
+   "height_px": 26.2
   }
  },
  "anchor": [

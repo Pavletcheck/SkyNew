@@ -1670,44 +1670,44 @@
      184.32
     ],
     "content_bbox": [
-     71,
-     30,
-     185,
-     214
+     68,
+     94,
+     188,
+     222
     ],
     "files": {
      "single": {
       "path": "assets3d/wall/lvl01/single.webp",
       "joins": [],
-      "height_px": 49.5
+      "height_px": 24.8
      },
      "end_px": {
       "path": "assets3d/wall/lvl01/end_px.webp",
       "joins": [
        "+x"
       ],
-      "height_px": 49.5
+      "height_px": 24.8
      },
      "end_nx": {
       "path": "assets3d/wall/lvl01/end_nx.webp",
       "joins": [
        "-x"
       ],
-      "height_px": 49.5
+      "height_px": 24.8
      },
      "end_py": {
       "path": "assets3d/wall/lvl01/end_py.webp",
       "joins": [
        "+y"
       ],
-      "height_px": 49.5
+      "height_px": 24.8
      },
      "end_ny": {
       "path": "assets3d/wall/lvl01/end_ny.webp",
       "joins": [
        "-y"
       ],
-      "height_px": 49.5
+      "height_px": 24.8
      },
      "straight_x": {
       "path": "assets3d/wall/lvl01/straight_x.webp",
@@ -1715,7 +1715,7 @@
        "-x",
        "+x"
       ],
-      "height_px": 49.5
+      "height_px": 24.8
      },
      "straight_y": {
       "path": "assets3d/wall/lvl01/straight_y.webp",
@@ -1723,7 +1723,7 @@
        "-y",
        "+y"
       ],
-      "height_px": 49.5
+      "height_px": 24.8
      },
      "corner_pp": {
       "path": "assets3d/wall/lvl01/corner_pp.webp",
@@ -1731,7 +1731,7 @@
        "+x",
        "+y"
       ],
-      "height_px": 49.5
+      "height_px": 24.8
      },
      "corner_pn": {
       "path": "assets3d/wall/lvl01/corner_pn.webp",
@@ -1739,7 +1739,7 @@
        "+x",
        "-y"
       ],
-      "height_px": 49.5
+      "height_px": 24.8
      },
      "corner_np": {
       "path": "assets3d/wall/lvl01/corner_np.webp",
@@ -1747,7 +1747,7 @@
        "-x",
        "+y"
       ],
-      "height_px": 49.5
+      "height_px": 24.8
      },
      "corner_nn": {
       "path": "assets3d/wall/lvl01/corner_nn.webp",
@@ -1755,7 +1755,7 @@
        "-x",
        "-y"
       ],
-      "height_px": 49.5
+      "height_px": 24.8
      },
      "tee_xpy": {
       "path": "assets3d/wall/lvl01/tee_xpy.webp",
@@ -1764,7 +1764,7 @@
        "+x",
        "+y"
       ],
-      "height_px": 49.5
+      "height_px": 24.8
      },
      "tee_xny": {
       "path": "assets3d/wall/lvl01/tee_xny.webp",
@@ -1773,7 +1773,7 @@
        "+x",
        "-y"
       ],
-      "height_px": 49.5
+      "height_px": 24.8
      },
      "tee_ypx": {
       "path": "assets3d/wall/lvl01/tee_ypx.webp",
@@ -1782,7 +1782,7 @@
        "+y",
        "+x"
       ],
-      "height_px": 49.5
+      "height_px": 24.8
      },
      "tee_ynx": {
       "path": "assets3d/wall/lvl01/tee_ynx.webp",
@@ -1791,7 +1791,7 @@
        "+y",
        "-x"
       ],
-      "height_px": 49.5
+      "height_px": 24.8
      },
      "cross": {
       "path": "assets3d/wall/lvl01/cross.webp",
@@ -1801,14 +1801,14 @@
        "-y",
        "+y"
       ],
-      "height_px": 49.5
+      "height_px": 24.8
      },
      "end": {
       "path": "assets3d/wall/lvl01/end_px.webp",
       "joins": [
        "+x"
       ],
-      "height_px": 49.5,
+      "height_px": 24.8,
       "alias_of": "end_px"
      },
      "straight": {
@@ -1817,7 +1817,7 @@
        "-x",
        "+x"
       ],
-      "height_px": 49.5,
+      "height_px": 24.8,
       "alias_of": "straight_x"
      },
      "corner": {
@@ -1826,7 +1826,7 @@
        "+x",
        "+y"
       ],
-      "height_px": 49.5,
+      "height_px": 24.8,
       "alias_of": "corner_pp"
      },
      "tee": {
@@ -1836,7 +1836,7 @@
        "+x",
        "+y"
       ],
-      "height_px": 49.5,
+      "height_px": 24.8,
       "alias_of": "tee_xpy"
      },
      "end_y": {
@@ -1844,7 +1844,7 @@
       "joins": [
        "+y"
       ],
-      "height_px": 49.5,
+      "height_px": 24.8,
       "alias_of": "end_py"
      }
     }
@@ -1857,44 +1857,44 @@
      184.32
     ],
     "content_bbox": [
-     71,
-     29,
-     185,
-     214
+     68,
+     93,
+     188,
+     222
     ],
     "files": {
      "single": {
       "path": "assets3d/wall/lvl02/single.webp",
       "joins": [],
-      "height_px": 50.0
+      "height_px": 25.1
      },
      "end_px": {
       "path": "assets3d/wall/lvl02/end_px.webp",
       "joins": [
        "+x"
       ],
-      "height_px": 50.0
+      "height_px": 25.1
      },
      "end_nx": {
       "path": "assets3d/wall/lvl02/end_nx.webp",
       "joins": [
        "-x"
       ],
-      "height_px": 50.0
+      "height_px": 25.1
      },
      "end_py": {
       "path": "assets3d/wall/lvl02/end_py.webp",
       "joins": [
        "+y"
       ],
-      "height_px": 50.0
+      "height_px": 25.1
      },
      "end_ny": {
       "path": "assets3d/wall/lvl02/end_ny.webp",
       "joins": [
        "-y"
       ],
-      "height_px": 50.0
+      "height_px": 25.1
      },
      "straight_x": {
       "path": "assets3d/wall/lvl02/straight_x.webp",
@@ -1902,7 +1902,7 @@
        "-x",
        "+x"
       ],
-      "height_px": 50.0
+      "height_px": 25.1
      },
      "straight_y": {
       "path": "assets3d/wall/lvl02/straight_y.webp",
@@ -1910,7 +1910,7 @@
        "-y",
        "+y"
       ],
-      "height_px": 50.0
+      "height_px": 25.1
      },
      "corner_pp": {
       "path": "assets3d/wall/lvl02/corner_pp.webp",
@@ -1918,7 +1918,7 @@
        "+x",
        "+y"
       ],
-      "height_px": 50.0
+      "height_px": 25.1
      },
      "corner_pn": {
       "path": "assets3d/wall/lvl02/corner_pn.webp",
@@ -1926,7 +1926,7 @@
        "+x",
        "-y"
       ],
-      "height_px": 50.0
+      "height_px": 25.1
      },
      "corner_np": {
       "path": "assets3d/wall/lvl02/corner_np.webp",
@@ -1934,7 +1934,7 @@
        "-x",
        "+y"
       ],
-      "height_px": 50.0
+      "height_px": 25.1
      },
      "corner_nn": {
       "path": "assets3d/wall/lvl02/corner_nn.webp",
@@ -1942,7 +1942,7 @@
        "-x",
        "-y"
       ],
-      "height_px": 50.0
+      "height_px": 25.1
      },
      "tee_xpy": {
       "path": "assets3d/wall/lvl02/tee_xpy.webp",
@@ -1951,7 +1951,7 @@
        "+x",
        "+y"
       ],
-      "height_px": 50.0
+      "height_px": 25.1
      },
      "tee_xny": {
       "path": "assets3d/wall/lvl02/tee_xny.webp",
@@ -1960,7 +1960,7 @@
        "+x",
        "-y"
       ],
-      "height_px": 50.0
+      "height_px": 25.1
      },
      "tee_ypx": {
       "path": "assets3d/wall/lvl02/tee_ypx.webp",
@@ -1969,7 +1969,7 @@
        "+y",
        "+x"
       ],
-      "height_px": 50.0
+      "height_px": 25.1
      },
      "tee_ynx": {
       "path": "assets3d/wall/lvl02/tee_ynx.webp",
@@ -1978,7 +1978,7 @@
        "+y",
        "-x"
       ],
-      "height_px": 50.0
+      "height_px": 25.1
      },
      "cross": {
       "path": "assets3d/wall/lvl02/cross.webp",
@@ -1988,14 +1988,14 @@
        "-y",
        "+y"
       ],
-      "height_px": 50.0
+      "height_px": 25.1
      },
      "end": {
       "path": "assets3d/wall/lvl02/end_px.webp",
       "joins": [
        "+x"
       ],
-      "height_px": 50.0,
+      "height_px": 25.1,
       "alias_of": "end_px"
      },
      "straight": {
@@ -2004,7 +2004,7 @@
        "-x",
        "+x"
       ],
-      "height_px": 50.0,
+      "height_px": 25.1,
       "alias_of": "straight_x"
      },
      "corner": {
@@ -2013,7 +2013,7 @@
        "+x",
        "+y"
       ],
-      "height_px": 50.0,
+      "height_px": 25.1,
       "alias_of": "corner_pp"
      },
      "tee": {
@@ -2023,7 +2023,7 @@
        "+x",
        "+y"
       ],
-      "height_px": 50.0,
+      "height_px": 25.1,
       "alias_of": "tee_xpy"
      },
      "end_y": {
@@ -2031,7 +2031,7 @@
       "joins": [
        "+y"
       ],
-      "height_px": 50.0,
+      "height_px": 25.1,
       "alias_of": "end_py"
      }
     }
@@ -2044,44 +2044,44 @@
      184.32
     ],
     "content_bbox": [
-     71,
-     28,
-     185,
-     214
+     68,
+     92,
+     188,
+     222
     ],
     "files": {
      "single": {
       "path": "assets3d/wall/lvl03/single.webp",
       "joins": [],
-      "height_px": 50.5
+      "height_px": 25.4
      },
      "end_px": {
       "path": "assets3d/wall/lvl03/end_px.webp",
       "joins": [
        "+x"
       ],
-      "height_px": 50.5
+      "height_px": 25.4
      },
      "end_nx": {
       "path": "assets3d/wall/lvl03/end_nx.webp",
       "joins": [
        "-x"
       ],
-      "height_px": 50.5
+      "height_px": 25.4
      },
      "end_py": {
       "path": "assets3d/wall/lvl03/end_py.webp",
       "joins": [
        "+y"
       ],
-      "height_px": 50.5
+      "height_px": 25.4
      },
      "end_ny": {
       "path": "assets3d/wall/lvl03/end_ny.webp",
       "joins": [
        "-y"
       ],
-      "height_px": 50.5
+      "height_px": 25.4
      },
      "straight_x": {
       "path": "assets3d/wall/lvl03/straight_x.webp",
@@ -2089,7 +2089,7 @@
        "-x",
        "+x"
       ],
-      "height_px": 50.5
+      "height_px": 25.4
      },
      "straight_y": {
       "path": "assets3d/wall/lvl03/straight_y.webp",
@@ -2097,7 +2097,7 @@
        "-y",
        "+y"
       ],
-      "height_px": 50.5
+      "height_px": 25.4
      },
      "corner_pp": {
       "path": "assets3d/wall/lvl03/corner_pp.webp",
@@ -2105,7 +2105,7 @@
        "+x",
        "+y"
       ],
-      "height_px": 50.5
+      "height_px": 25.4
      },
      "corner_pn": {
       "path": "assets3d/wall/lvl03/corner_pn.webp",
@@ -2113,7 +2113,7 @@
        "+x",
        "-y"
       ],
-      "height_px": 50.5
+      "height_px": 25.4
      },
      "corner_np": {
       "path": "assets3d/wall/lvl03/corner_np.webp",
@@ -2121,7 +2121,7 @@
        "-x",
        "+y"
       ],
-      "height_px": 50.5
+      "height_px": 25.4
      },
      "corner_nn": {
       "path": "assets3d/wall/lvl03/corner_nn.webp",
@@ -2129,7 +2129,7 @@
        "-x",
        "-y"
       ],
-      "height_px": 50.5
+      "height_px": 25.4
      },
      "tee_xpy": {
       "path": "assets3d/wall/lvl03/tee_xpy.webp",
@@ -2138,7 +2138,7 @@
        "+x",
        "+y"
       ],
-      "height_px": 50.5
+      "height_px": 25.4
      },
      "tee_xny": {
       "path": "assets3d/wall/lvl03/tee_xny.webp",
@@ -2147,7 +2147,7 @@
        "+x",
        "-y"
       ],
-      "height_px": 50.5
+      "height_px": 25.4
      },
      "tee_ypx": {
       "path": "assets3d/wall/lvl03/tee_ypx.webp",
@@ -2156,7 +2156,7 @@
        "+y",
        "+x"
       ],
-      "height_px": 50.5
+      "height_px": 25.4
      },
      "tee_ynx": {
       "path": "assets3d/wall/lvl03/tee_ynx.webp",
@@ -2165,7 +2165,7 @@
        "+y",
        "-x"
       ],
-      "height_px": 50.5
+      "height_px": 25.4
      },
      "cross": {
       "path": "assets3d/wall/lvl03/cross.webp",
@@ -2175,14 +2175,14 @@
        "-y",
        "+y"
       ],
-      "height_px": 50.5
+      "height_px": 25.4
      },
      "end": {
       "path": "assets3d/wall/lvl03/end_px.webp",
       "joins": [
        "+x"
       ],
-      "height_px": 50.5,
+      "height_px": 25.4,
       "alias_of": "end_px"
      },
      "straight": {
@@ -2191,7 +2191,7 @@
        "-x",
        "+x"
       ],
-      "height_px": 50.5,
+      "height_px": 25.4,
       "alias_of": "straight_x"
      },
      "corner": {
@@ -2200,7 +2200,7 @@
        "+x",
        "+y"
       ],
-      "height_px": 50.5,
+      "height_px": 25.4,
       "alias_of": "corner_pp"
      },
      "tee": {
@@ -2210,7 +2210,7 @@
        "+x",
        "+y"
       ],
-      "height_px": 50.5,
+      "height_px": 25.4,
       "alias_of": "tee_xpy"
      },
      "end_y": {
@@ -2218,7 +2218,7 @@
       "joins": [
        "+y"
       ],
-      "height_px": 50.5,
+      "height_px": 25.4,
       "alias_of": "end_py"
      }
     }
@@ -2231,44 +2231,44 @@
      184.32
     ],
     "content_bbox": [
-     71,
-     27,
-     185,
-     220
+     68,
+     92,
+     188,
+     222
     ],
     "files": {
      "single": {
       "path": "assets3d/wall/lvl04/single.webp",
       "joins": [],
-      "height_px": 50.9
+      "height_px": 25.7
      },
      "end_px": {
       "path": "assets3d/wall/lvl04/end_px.webp",
       "joins": [
        "+x"
       ],
-      "height_px": 50.9
+      "height_px": 25.7
      },
      "end_nx": {
       "path": "assets3d/wall/lvl04/end_nx.webp",
       "joins": [
        "-x"
       ],
-      "height_px": 50.9
+      "height_px": 25.7
      },
      "end_py": {
       "path": "assets3d/wall/lvl04/end_py.webp",
       "joins": [
        "+y"
       ],
-      "height_px": 50.9
+      "height_px": 25.7
      },
      "end_ny": {
       "path": "assets3d/wall/lvl04/end_ny.webp",
       "joins": [
        "-y"
       ],
-      "height_px": 50.9
+      "height_px": 25.7
      },
      "straight_x": {
       "path": "assets3d/wall/lvl04/straight_x.webp",
@@ -2276,7 +2276,7 @@
        "-x",
        "+x"
       ],
-      "height_px": 50.9
+      "height_px": 25.7
      },
      "straight_y": {
       "path": "assets3d/wall/lvl04/straight_y.webp",
@@ -2284,7 +2284,7 @@
        "-y",
        "+y"
       ],
-      "height_px": 50.9
+      "height_px": 25.7
      },
      "corner_pp": {
       "path": "assets3d/wall/lvl04/corner_pp.webp",
@@ -2292,7 +2292,7 @@
        "+x",
        "+y"
       ],
-      "height_px": 50.9
+      "height_px": 25.7
      },
      "corner_pn": {
       "path": "assets3d/wall/lvl04/corner_pn.webp",
@@ -2300,7 +2300,7 @@
        "+x",
        "-y"
       ],
-      "height_px": 50.9
+      "height_px": 25.7
      },
      "corner_np": {
       "path": "assets3d/wall/lvl04/corner_np.webp",
@@ -2308,7 +2308,7 @@
        "-x",
        "+y"
       ],
-      "height_px": 50.9
+      "height_px": 25.7
      },
      "corner_nn": {
       "path": "assets3d/wall/lvl04/corner_nn.webp",
@@ -2316,7 +2316,7 @@
        "-x",
        "-y"
       ],
-      "height_px": 50.9
+      "height_px": 25.7
      },
      "tee_xpy": {
       "path": "assets3d/wall/lvl04/tee_xpy.webp",
@@ -2325,7 +2325,7 @@
        "+x",
        "+y"
       ],
-      "height_px": 50.9
+      "height_px": 25.7
      },
      "tee_xny": {
       "path": "assets3d/wall/lvl04/tee_xny.webp",
@@ -2334,7 +2334,7 @@
        "+x",
        "-y"
       ],
-      "height_px": 50.9
+      "height_px": 25.7
      },
      "tee_ypx": {
       "path": "assets3d/wall/lvl04/tee_ypx.webp",
@@ -2343,7 +2343,7 @@
        "+y",
        "+x"
       ],
-      "height_px": 50.9
+      "height_px": 25.7
      },
      "tee_ynx": {
       "path": "assets3d/wall/lvl04/tee_ynx.webp",
@@ -2352,7 +2352,7 @@
        "+y",
        "-x"
       ],
-      "height_px": 50.9
+      "height_px": 25.7
      },
      "cross": {
       "path": "assets3d/wall/lvl04/cross.webp",
@@ -2362,14 +2362,14 @@
        "-y",
        "+y"
       ],
-      "height_px": 50.9
+      "height_px": 25.7
      },
      "end": {
       "path": "assets3d/wall/lvl04/end_px.webp",
       "joins": [
        "+x"
       ],
-      "height_px": 50.9,
+      "height_px": 25.7,
       "alias_of": "end_px"
      },
      "straight": {
@@ -2378,7 +2378,7 @@
        "-x",
        "+x"
       ],
-      "height_px": 50.9,
+      "height_px": 25.7,
       "alias_of": "straight_x"
      },
      "corner": {
@@ -2387,7 +2387,7 @@
        "+x",
        "+y"
       ],
-      "height_px": 50.9,
+      "height_px": 25.7,
       "alias_of": "corner_pp"
      },
      "tee": {
@@ -2397,7 +2397,7 @@
        "+x",
        "+y"
       ],
-      "height_px": 50.9,
+      "height_px": 25.7,
       "alias_of": "tee_xpy"
      },
      "end_y": {
@@ -2405,7 +2405,7 @@
       "joins": [
        "+y"
       ],
-      "height_px": 50.9,
+      "height_px": 25.7,
       "alias_of": "end_py"
      }
     }
@@ -2418,44 +2418,44 @@
      184.32
     ],
     "content_bbox": [
-     71,
-     26,
-     185,
-     220
+     68,
+     91,
+     188,
+     222
     ],
     "files": {
      "single": {
       "path": "assets3d/wall/lvl05/single.webp",
       "joins": [],
-      "height_px": 51.4
+      "height_px": 26.0
      },
      "end_px": {
       "path": "assets3d/wall/lvl05/end_px.webp",
       "joins": [
        "+x"
       ],
-      "height_px": 51.4
+      "height_px": 26.0
      },
      "end_nx": {
       "path": "assets3d/wall/lvl05/end_nx.webp",
       "joins": [
        "-x"
       ],
-      "height_px": 51.4
+      "height_px": 26.0
      },
      "end_py": {
       "path": "assets3d/wall/lvl05/end_py.webp",
       "joins": [
        "+y"
       ],
-      "height_px": 51.4
+      "height_px": 26.0
      },
      "end_ny": {
       "path": "assets3d/wall/lvl05/end_ny.webp",
       "joins": [
        "-y"
       ],
-      "height_px": 51.4
+      "height_px": 26.0
      },
      "straight_x": {
       "path": "assets3d/wall/lvl05/straight_x.webp",
@@ -2463,7 +2463,7 @@
        "-x",
        "+x"
       ],
-      "height_px": 51.4
+      "height_px": 26.0
      },
      "straight_y": {
       "path": "assets3d/wall/lvl05/straight_y.webp",
@@ -2471,7 +2471,7 @@
        "-y",
        "+y"
       ],
-      "height_px": 51.4
+      "height_px": 26.0
      },
      "corner_pp": {
       "path": "assets3d/wall/lvl05/corner_pp.webp",
@@ -2479,7 +2479,7 @@
        "+x",
        "+y"
       ],
-      "height_px": 51.4
+      "height_px": 26.0
      },
      "corner_pn": {
       "path": "assets3d/wall/lvl05/corner_pn.webp",
@@ -2487,7 +2487,7 @@
        "+x",
        "-y"
       ],
-      "height_px": 51.4
+      "height_px": 26.0
      },
      "corner_np": {
       "path": "assets3d/wall/lvl05/corner_np.webp",
@@ -2495,7 +2495,7 @@
        "-x",
        "+y"
       ],
-      "height_px": 51.4
+      "height_px": 26.0
      },
      "corner_nn": {
       "path": "assets3d/wall/lvl05/corner_nn.webp",
@@ -2503,7 +2503,7 @@
        "-x",
        "-y"
       ],
-      "height_px": 51.4
+      "height_px": 26.0
      },
      "tee_xpy": {
       "path": "assets3d/wall/lvl05/tee_xpy.webp",
@@ -2512,7 +2512,7 @@
        "+x",
        "+y"
       ],
-      "height_px": 51.4
+      "height_px": 26.0
      },
      "tee_xny": {
       "path": "assets3d/wall/lvl05/tee_xny.webp",
@@ -2521,7 +2521,7 @@
        "+x",
        "-y"
       ],
-      "height_px": 51.4
+      "height_px": 26.0
      },
      "tee_ypx": {
       "path": "assets3d/wall/lvl05/tee_ypx.webp",
@@ -2530,7 +2530,7 @@
        "+y",
        "+x"
       ],
-      "height_px": 51.4
+      "height_px": 26.0
      },
      "tee_ynx": {
       "path": "assets3d/wall/lvl05/tee_ynx.webp",
@@ -2539,7 +2539,7 @@
        "+y",
        "-x"
       ],
-      "height_px": 51.4
+      "height_px": 26.0
      },
      "cross": {
       "path": "assets3d/wall/lvl05/cross.webp",
@@ -2549,14 +2549,14 @@
        "-y",
        "+y"
       ],
-      "height_px": 51.4
+      "height_px": 26.0
      },
      "end": {
       "path": "assets3d/wall/lvl05/end_px.webp",
       "joins": [
        "+x"
       ],
-      "height_px": 51.4,
+      "height_px": 26.0,
       "alias_of": "end_px"
      },
      "straight": {
@@ -2565,7 +2565,7 @@
        "-x",
        "+x"
       ],
-      "height_px": 51.4,
+      "height_px": 26.0,
       "alias_of": "straight_x"
      },
      "corner": {
@@ -2574,7 +2574,7 @@
        "+x",
        "+y"
       ],
-      "height_px": 51.4,
+      "height_px": 26.0,
       "alias_of": "corner_pp"
      },
      "tee": {
@@ -2584,7 +2584,7 @@
        "+x",
        "+y"
       ],
-      "height_px": 51.4,
+      "height_px": 26.0,
       "alias_of": "tee_xpy"
      },
      "end_y": {
@@ -2592,7 +2592,7 @@
       "joins": [
        "+y"
       ],
-      "height_px": 51.4,
+      "height_px": 26.0,
       "alias_of": "end_py"
      }
     }
@@ -2605,44 +2605,44 @@
      184.32
     ],
     "content_bbox": [
-     71,
-     25,
-     185,
-     220
+     67,
+     88,
+     189,
+     222
     ],
     "files": {
      "single": {
       "path": "assets3d/wall/lvl06/single.webp",
       "joins": [],
-      "height_px": 51.8
+      "height_px": 26.2
      },
      "end_px": {
       "path": "assets3d/wall/lvl06/end_px.webp",
       "joins": [
        "+x"
       ],
-      "height_px": 51.8
+      "height_px": 26.2
      },
      "end_nx": {
       "path": "assets3d/wall/lvl06/end_nx.webp",
       "joins": [
        "-x"
       ],
-      "height_px": 51.8
+      "height_px": 26.2
      },
      "end_py": {
       "path": "assets3d/wall/lvl06/end_py.webp",
       "joins": [
        "+y"
       ],
-      "height_px": 51.8
+      "height_px": 26.2
      },
      "end_ny": {
       "path": "assets3d/wall/lvl06/end_ny.webp",
       "joins": [
        "-y"
       ],
-      "height_px": 51.8
+      "height_px": 26.2
      },
      "straight_x": {
       "path": "assets3d/wall/lvl06/straight_x.webp",
@@ -2650,7 +2650,7 @@
        "-x",
        "+x"
       ],
-      "height_px": 51.8
+      "height_px": 26.2
      },
      "straight_y": {
       "path": "assets3d/wall/lvl06/straight_y.webp",
@@ -2658,7 +2658,7 @@
        "-y",
        "+y"
       ],
-      "height_px": 51.8
+      "height_px": 26.2
      },
      "corner_pp": {
       "path": "assets3d/wall/lvl06/corner_pp.webp",
@@ -2666,7 +2666,7 @@
        "+x",
        "+y"
       ],
-      "height_px": 51.8
+      "height_px": 26.2
      },
      "corner_pn": {
       "path": "assets3d/wall/lvl06/corner_pn.webp",
@@ -2674,7 +2674,7 @@
        "+x",
        "-y"
       ],
-      "height_px": 51.8
+      "height_px": 26.2
      },
      "corner_np": {
       "path": "assets3d/wall/lvl06/corner_np.webp",
@@ -2682,7 +2682,7 @@
        "-x",
        "+y"
       ],
-      "height_px": 51.8
+      "height_px": 26.2
      },
      "corner_nn": {
       "path": "assets3d/wall/lvl06/corner_nn.webp",
@@ -2690,7 +2690,7 @@
        "-x",
        "-y"
       ],
-      "height_px": 51.8
+      "height_px": 26.2
      },
      "tee_xpy": {
       "path": "assets3d/wall/lvl06/tee_xpy.webp",
@@ -2699,7 +2699,7 @@
        "+x",
        "+y"
       ],
-      "height_px": 51.8
+      "height_px": 26.2
      },
      "tee_xny": {
       "path": "assets3d/wall/lvl06/tee_xny.webp",
@@ -2708,7 +2708,7 @@
        "+x",
        "-y"
       ],
-      "height_px": 51.8
+      "height_px": 26.2
      },
      "tee_ypx": {
       "path": "assets3d/wall/lvl06/tee_ypx.webp",
@@ -2717,7 +2717,7 @@
        "+y",
        "+x"
       ],
-      "height_px": 51.8
+      "height_px": 26.2
      },
      "tee_ynx": {
       "path": "assets3d/wall/lvl06/tee_ynx.webp",
@@ -2726,7 +2726,7 @@
        "+y",
        "-x"
       ],
-      "height_px": 51.8
+      "height_px": 26.2
      },
      "cross": {
       "path": "assets3d/wall/lvl06/cross.webp",
@@ -2736,14 +2736,14 @@
        "-y",
        "+y"
       ],
-      "height_px": 51.8
+      "height_px": 26.2
      },
      "end": {
       "path": "assets3d/wall/lvl06/end_px.webp",
       "joins": [
        "+x"
       ],
-      "height_px": 51.8,
+      "height_px": 26.2,
       "alias_of": "end_px"
      },
      "straight": {
@@ -2752,7 +2752,7 @@
        "-x",
        "+x"
       ],
-      "height_px": 51.8,
+      "height_px": 26.2,
       "alias_of": "straight_x"
      },
      "corner": {
@@ -2761,7 +2761,7 @@
        "+x",
        "+y"
       ],
-      "height_px": 51.8,
+      "height_px": 26.2,
       "alias_of": "corner_pp"
      },
      "tee": {
@@ -2771,7 +2771,7 @@
        "+x",
        "+y"
       ],
-      "height_px": 51.8,
+      "height_px": 26.2,
       "alias_of": "tee_xpy"
      },
      "end_y": {
@@ -2779,7 +2779,7 @@
       "joins": [
        "+y"
       ],
-      "height_px": 51.8,
+      "height_px": 26.2,
       "alias_of": "end_py"
      }
     }
@@ -2792,44 +2792,44 @@
      184.32
     ],
     "content_bbox": [
-     71,
-     23,
-     185,
-     220
+     67,
+     87,
+     189,
+     222
     ],
     "files": {
      "single": {
       "path": "assets3d/wall/lvl07/single.webp",
       "joins": [],
-      "height_px": 52.3
+      "height_px": 26.5
      },
      "end_px": {
       "path": "assets3d/wall/lvl07/end_px.webp",
       "joins": [
        "+x"
       ],
-      "height_px": 52.3
+      "height_px": 26.5
      },
      "end_nx": {
       "path": "assets3d/wall/lvl07/end_nx.webp",
       "joins": [
        "-x"
       ],
-      "height_px": 52.3
+      "height_px": 26.5
      },
      "end_py": {
       "path": "assets3d/wall/lvl07/end_py.webp",
       "joins": [
        "+y"
       ],
-      "height_px": 52.3
+      "height_px": 26.5
      },
      "end_ny": {
       "path": "assets3d/wall/lvl07/end_ny.webp",
       "joins": [
        "-y"
       ],
-      "height_px": 52.3
+      "height_px": 26.5
      },
      "straight_x": {
       "path": "assets3d/wall/lvl07/straight_x.webp",
@@ -2837,7 +2837,7 @@
        "-x",
        "+x"
       ],
-      "height_px": 52.3
+      "height_px": 26.5
      },
      "straight_y": {
       "path": "assets3d/wall/lvl07/straight_y.webp",
@@ -2845,7 +2845,7 @@
        "-y",
        "+y"
       ],
-      "height_px": 52.3
+      "height_px": 26.5
      },
      "corner_pp": {
       "path": "assets3d/wall/lvl07/corner_pp.webp",
@@ -2853,7 +2853,7 @@
        "+x",
        "+y"
       ],
-      "height_px": 52.3
+      "height_px": 26.5
      },
      "corner_pn": {
       "path": "assets3d/wall/lvl07/corner_pn.webp",
@@ -2861,7 +2861,7 @@
        "+x",
        "-y"
       ],
-      "height_px": 52.3
+      "height_px": 26.5
      },
      "corner_np": {
       "path": "assets3d/wall/lvl07/corner_np.webp",
@@ -2869,7 +2869,7 @@
        "-x",
        "+y"
       ],
-      "height_px": 52.3
+      "height_px": 26.5
      },
      "corner_nn": {
       "path": "assets3d/wall/lvl07/corner_nn.webp",
@@ -2877,7 +2877,7 @@
        "-x",
        "-y"
       ],
-      "height_px": 52.3
+      "height_px": 26.5
      },
      "tee_xpy": {
       "path": "assets3d/wall/lvl07/tee_xpy.webp",
@@ -2886,7 +2886,7 @@
        "+x",
        "+y"
       ],
-      "height_px": 52.3
+      "height_px": 26.5
      },
      "tee_xny": {
       "path": "assets3d/wall/lvl07/tee_xny.webp",
@@ -2895,7 +2895,7 @@
        "+x",
        "-y"
       ],
-      "height_px": 52.3
+      "height_px": 26.5
      },
      "tee_ypx": {
       "path": "assets3d/wall/lvl07/tee_ypx.webp",
@@ -2904,7 +2904,7 @@
        "+y",
        "+x"
       ],
-      "height_px": 52.3
+      "height_px": 26.5
      },
      "tee_ynx": {
       "path": "assets3d/wall/lvl07/tee_ynx.webp",
@@ -2913,7 +2913,7 @@
        "+y",
        "-x"
       ],
-      "height_px": 52.3
+      "height_px": 26.5
      },
      "cross": {
       "path": "assets3d/wall/lvl07/cross.webp",
@@ -2923,14 +2923,14 @@
        "-y",
        "+y"
       ],
-      "height_px": 52.3
+      "height_px": 26.5
      },
      "end": {
       "path": "assets3d/wall/lvl07/end_px.webp",
       "joins": [
        "+x"
       ],
-      "height_px": 52.3,
+      "height_px": 26.5,
       "alias_of": "end_px"
      },
      "straight": {
@@ -2939,7 +2939,7 @@
        "-x",
        "+x"
       ],
-      "height_px": 52.3,
+      "height_px": 26.5,
       "alias_of": "straight_x"
      },
      "corner": {
@@ -2948,7 +2948,7 @@
        "+x",
        "+y"
       ],
-      "height_px": 52.3,
+      "height_px": 26.5,
       "alias_of": "corner_pp"
      },
      "tee": {
@@ -2958,7 +2958,7 @@
        "+x",
        "+y"
       ],
-      "height_px": 52.3,
+      "height_px": 26.5,
       "alias_of": "tee_xpy"
      },
      "end_y": {
@@ -2966,7 +2966,7 @@
       "joins": [
        "+y"
       ],
-      "height_px": 52.3,
+      "height_px": 26.5,
       "alias_of": "end_py"
      }
     }
@@ -2979,44 +2979,44 @@
      184.32
     ],
     "content_bbox": [
-     71,
-     18,
-     185,
-     220
+     67,
+     87,
+     189,
+     222
     ],
     "files": {
      "single": {
       "path": "assets3d/wall/lvl08/single.webp",
       "joins": [],
-      "height_px": 52.8
+      "height_px": 26.8
      },
      "end_px": {
       "path": "assets3d/wall/lvl08/end_px.webp",
       "joins": [
        "+x"
       ],
-      "height_px": 52.8
+      "height_px": 26.8
      },
      "end_nx": {
       "path": "assets3d/wall/lvl08/end_nx.webp",
       "joins": [
        "-x"
       ],
-      "height_px": 52.8
+      "height_px": 26.8
      },
      "end_py": {
       "path": "assets3d/wall/lvl08/end_py.webp",
       "joins": [
        "+y"
       ],
-      "height_px": 52.8
+      "height_px": 26.8
      },
      "end_ny": {
       "path": "assets3d/wall/lvl08/end_ny.webp",
       "joins": [
        "-y"
       ],
-      "height_px": 52.8
+      "height_px": 26.8
      },
      "straight_x": {
       "path": "assets3d/wall/lvl08/straight_x.webp",
@@ -3024,7 +3024,7 @@
        "-x",
        "+x"
       ],
-      "height_px": 52.8
+      "height_px": 26.8
      },
      "straight_y": {
       "path": "assets3d/wall/lvl08/straight_y.webp",
@@ -3032,7 +3032,7 @@
        "-y",
        "+y"
       ],
-      "height_px": 52.8
+      "height_px": 26.8
      },
      "corner_pp": {
       "path": "assets3d/wall/lvl08/corner_pp.webp",
@@ -3040,7 +3040,7 @@
        "+x",
        "+y"
       ],
-      "height_px": 52.8
+      "height_px": 26.8
      },
      "corner_pn": {
       "path": "assets3d/wall/lvl08/corner_pn.webp",
@@ -3048,7 +3048,7 @@
        "+x",
        "-y"
       ],
-      "height_px": 52.8
+      "height_px": 26.8
      },
      "corner_np": {
       "path": "assets3d/wall/lvl08/corner_np.webp",
@@ -3056,7 +3056,7 @@
        "-x",
        "+y"
       ],
-      "height_px": 52.8
+      "height_px": 26.8
      },
      "corner_nn": {
       "path": "assets3d/wall/lvl08/corner_nn.webp",
@@ -3064,7 +3064,7 @@
        "-x",
        "-y"
       ],
-      "height_px": 52.8
+      "height_px": 26.8
      },
      "tee_xpy": {
       "path": "assets3d/wall/lvl08/tee_xpy.webp",
@@ -3073,7 +3073,7 @@
        "+x",
        "+y"
       ],
-      "height_px": 52.8
+      "height_px": 26.8
      },
      "tee_xny": {
       "path": "assets3d/wall/lvl08/tee_xny.webp",
@@ -3082,7 +3082,7 @@
        "+x",
        "-y"
       ],
-      "height_px": 52.8
+      "height_px": 26.8
      },
      "tee_ypx": {
       "path": "assets3d/wall/lvl08/tee_ypx.webp",
@@ -3091,7 +3091,7 @@
        "+y",
        "+x"
       ],
-      "height_px": 52.8
+      "height_px": 26.8
      },
      "tee_ynx": {
       "path": "assets3d/wall/lvl08/tee_ynx.webp",
@@ -3100,7 +3100,7 @@
        "+y",
        "-x"
       ],
-      "height_px": 52.8
+      "height_px": 26.8
      },
      "cross": {
       "path": "assets3d/wall/lvl08/cross.webp",
@@ -3110,14 +3110,14 @@
        "-y",
        "+y"
       ],
-      "height_px": 52.8
+      "height_px": 26.8
      },
      "end": {
       "path": "assets3d/wall/lvl08/end_px.webp",
       "joins": [
        "+x"
       ],
-      "height_px": 52.8,
+      "height_px": 26.8,
       "alias_of": "end_px"
      },
      "straight": {
@@ -3126,7 +3126,7 @@
        "-x",
        "+x"
       ],
-      "height_px": 52.8,
+      "height_px": 26.8,
       "alias_of": "straight_x"
      },
      "corner": {
@@ -3135,7 +3135,7 @@
        "+x",
        "+y"
       ],
-      "height_px": 52.8,
+      "height_px": 26.8,
       "alias_of": "corner_pp"
      },
      "tee": {
@@ -3145,7 +3145,7 @@
        "+x",
        "+y"
       ],
-      "height_px": 52.8,
+      "height_px": 26.8,
       "alias_of": "tee_xpy"
      },
      "end_y": {
@@ -3153,7 +3153,7 @@
       "joins": [
        "+y"
       ],
-      "height_px": 52.8,
+      "height_px": 26.8,
       "alias_of": "end_py"
      }
     }
@@ -3166,44 +3166,44 @@
      184.32
     ],
     "content_bbox": [
-     71,
-     16,
-     185,
-     220
+     67,
+     82,
+     189,
+     222
     ],
     "files": {
      "single": {
       "path": "assets3d/wall/lvl09/single.webp",
       "joins": [],
-      "height_px": 53.2
+      "height_px": 27.1
      },
      "end_px": {
       "path": "assets3d/wall/lvl09/end_px.webp",
       "joins": [
        "+x"
       ],
-      "height_px": 53.2
+      "height_px": 27.1
      },
      "end_nx": {
       "path": "assets3d/wall/lvl09/end_nx.webp",
       "joins": [
        "-x"
       ],
-      "height_px": 53.2
+      "height_px": 27.1
      },
      "end_py": {
       "path": "assets3d/wall/lvl09/end_py.webp",
       "joins": [
        "+y"
       ],
-      "height_px": 53.2
+      "height_px": 27.1
      },
      "end_ny": {
       "path": "assets3d/wall/lvl09/end_ny.webp",
       "joins": [
        "-y"
       ],
-      "height_px": 53.2
+      "height_px": 27.1
      },
      "straight_x": {
       "path": "assets3d/wall/lvl09/straight_x.webp",
@@ -3211,7 +3211,7 @@
        "-x",
        "+x"
       ],
-      "height_px": 53.2
+      "height_px": 27.1
      },
      "straight_y": {
       "path": "assets3d/wall/lvl09/straight_y.webp",
@@ -3219,7 +3219,7 @@
        "-y",
        "+y"
       ],
-      "height_px": 53.2
+      "height_px": 27.1
      },
      "corner_pp": {
       "path": "assets3d/wall/lvl09/corner_pp.webp",
@@ -3227,7 +3227,7 @@
        "+x",
        "+y"
       ],
-      "height_px": 53.2
+      "height_px": 27.1
      },
      "corner_pn": {
       "path": "assets3d/wall/lvl09/corner_pn.webp",
@@ -3235,7 +3235,7 @@
        "+x",
        "-y"
       ],
-      "height_px": 53.2
+      "height_px": 27.1
      },
      "corner_np": {
       "path": "assets3d/wall/lvl09/corner_np.webp",
@@ -3243,7 +3243,7 @@
        "-x",
        "+y"
       ],
-      "height_px": 53.2
+      "height_px": 27.1
      },
      "corner_nn": {
       "path": "assets3d/wall/lvl09/corner_nn.webp",
@@ -3251,7 +3251,7 @@
        "-x",
        "-y"
       ],
-      "height_px": 53.2
+      "height_px": 27.1
      },
      "tee_xpy": {
       "path": "assets3d/wall/lvl09/tee_xpy.webp",
@@ -3260,7 +3260,7 @@
        "+x",
        "+y"
       ],
-      "height_px": 53.2
+      "height_px": 27.1
      },
      "tee_xny": {
       "path": "assets3d/wall/lvl09/tee_xny.webp",
@@ -3269,7 +3269,7 @@
        "+x",
        "-y"
       ],
-      "height_px": 53.2
+      "height_px": 27.1
      },
      "tee_ypx": {
       "path": "assets3d/wall/lvl09/tee_ypx.webp",
@@ -3278,7 +3278,7 @@
        "+y",
        "+x"
       ],
-      "height_px": 53.2
+      "height_px": 27.1
      },
      "tee_ynx": {
       "path": "assets3d/wall/lvl09/tee_ynx.webp",
@@ -3287,7 +3287,7 @@
        "+y",
        "-x"
       ],
-      "height_px": 53.2
+      "height_px": 27.1
      },
      "cross": {
       "path": "assets3d/wall/lvl09/cross.webp",
@@ -3297,14 +3297,14 @@
        "-y",
        "+y"
       ],
-      "height_px": 53.2
+      "height_px": 27.1
      },
      "end": {
       "path": "assets3d/wall/lvl09/end_px.webp",
       "joins": [
        "+x"
       ],
-      "height_px": 53.2,
+      "height_px": 27.1,
       "alias_of": "end_px"
      },
      "straight": {
@@ -3313,7 +3313,7 @@
        "-x",
        "+x"
       ],
-      "height_px": 53.2,
+      "height_px": 27.1,
       "alias_of": "straight_x"
      },
      "corner": {
@@ -3322,7 +3322,7 @@
        "+x",
        "+y"
       ],
-      "height_px": 53.2,
+      "height_px": 27.1,
       "alias_of": "corner_pp"
      },
      "tee": {
@@ -3332,7 +3332,7 @@
        "+x",
        "+y"
       ],
-      "height_px": 53.2,
+      "height_px": 27.1,
       "alias_of": "tee_xpy"
      },
      "end_y": {
@@ -3340,7 +3340,7 @@
       "joins": [
        "+y"
       ],
-      "height_px": 53.2,
+      "height_px": 27.1,
       "alias_of": "end_py"
      }
     }
@@ -3353,44 +3353,44 @@
      184.32
     ],
     "content_bbox": [
-     71,
-     15,
-     185,
-     220
+     67,
+     81,
+     189,
+     222
     ],
     "files": {
      "single": {
       "path": "assets3d/wall/lvl10/single.webp",
       "joins": [],
-      "height_px": 53.7
+      "height_px": 27.4
      },
      "end_px": {
       "path": "assets3d/wall/lvl10/end_px.webp",
       "joins": [
        "+x"
       ],
-      "height_px": 53.7
+      "height_px": 27.4
      },
      "end_nx": {
       "path": "assets3d/wall/lvl10/end_nx.webp",
       "joins": [
        "-x"
       ],
-      "height_px": 53.7
+      "height_px": 27.4
      },
      "end_py": {
       "path": "assets3d/wall/lvl10/end_py.webp",
       "joins": [
        "+y"
       ],
-      "height_px": 53.7
+      "height_px": 27.4
      },
      "end_ny": {
       "path": "assets3d/wall/lvl10/end_ny.webp",
       "joins": [
        "-y"
       ],
-      "height_px": 53.7
+      "height_px": 27.4
      },
      "straight_x": {
       "path": "assets3d/wall/lvl10/straight_x.webp",
@@ -3398,7 +3398,7 @@
        "-x",
        "+x"
       ],
-      "height_px": 53.7
+      "height_px": 27.4
      },
      "straight_y": {
       "path": "assets3d/wall/lvl10/straight_y.webp",
@@ -3406,7 +3406,7 @@
        "-y",
        "+y"
       ],
-      "height_px": 53.7
+      "height_px": 27.4
      },
      "corner_pp": {
       "path": "assets3d/wall/lvl10/corner_pp.webp",
@@ -3414,7 +3414,7 @@
        "+x",
        "+y"
       ],
-      "height_px": 53.7
+      "height_px": 27.4
      },
      "corner_pn": {
       "path": "assets3d/wall/lvl10/corner_pn.webp",
@@ -3422,7 +3422,7 @@
        "+x",
        "-y"
       ],
-      "height_px": 53.7
+      "height_px": 27.4
      },
      "corner_np": {
       "path": "assets3d/wall/lvl10/corner_np.webp",
@@ -3430,7 +3430,7 @@
        "-x",
        "+y"
       ],
-      "height_px": 53.7
+      "height_px": 27.4
      },
      "corner_nn": {
       "path": "assets3d/wall/lvl10/corner_nn.webp",
@@ -3438,7 +3438,7 @@
        "-x",
        "-y"
       ],
-      "height_px": 53.7
+      "height_px": 27.4
      },
      "tee_xpy": {
       "path": "assets3d/wall/lvl10/tee_xpy.webp",
@@ -3447,7 +3447,7 @@
        "+x",
        "+y"
       ],
-      "height_px": 53.7
+      "height_px": 27.4
      },
      "tee_xny": {
       "path": "assets3d/wall/lvl10/tee_xny.webp",
@@ -3456,7 +3456,7 @@
        "+x",
        "-y"
       ],
-      "height_px": 53.7
+      "height_px": 27.4
      },
      "tee_ypx": {
       "path": "assets3d/wall/lvl10/tee_ypx.webp",
@@ -3465,7 +3465,7 @@
        "+y",
        "+x"
       ],
-      "height_px": 53.7
+      "height_px": 27.4
      },
      "tee_ynx": {
       "path": "assets3d/wall/lvl10/tee_ynx.webp",
@@ -3474,7 +3474,7 @@
        "+y",
        "-x"
       ],
-      "height_px": 53.7
+      "height_px": 27.4
      },
      "cross": {
       "path": "assets3d/wall/lvl10/cross.webp",
@@ -3484,14 +3484,14 @@
        "-y",
        "+y"
       ],
-      "height_px": 53.7
+      "height_px": 27.4
      },
      "end": {
       "path": "assets3d/wall/lvl10/end_px.webp",
       "joins": [
        "+x"
       ],
-      "height_px": 53.7,
+      "height_px": 27.4,
       "alias_of": "end_px"
      },
      "straight": {
@@ -3500,7 +3500,7 @@
        "-x",
        "+x"
       ],
-      "height_px": 53.7,
+      "height_px": 27.4,
       "alias_of": "straight_x"
      },
      "corner": {
@@ -3509,7 +3509,7 @@
        "+x",
        "+y"
       ],
-      "height_px": 53.7,
+      "height_px": 27.4,
       "alias_of": "corner_pp"
      },
      "tee": {
@@ -3519,7 +3519,7 @@
        "+x",
        "+y"
       ],
-      "height_px": 53.7,
+      "height_px": 27.4,
       "alias_of": "tee_xpy"
      },
      "end_y": {
@@ -3527,7 +3527,7 @@
       "joins": [
        "+y"
       ],
-      "height_px": 53.7,
+      "height_px": 27.4,
       "alias_of": "end_py"
      }
     }
@@ -3559,1441 +3559,1441 @@
   ],
   "levels": {
    "1": {
-    "cell": 512,
+    "cell": 640,
     "px_per_tile": 164.56,
     "anchor": [
-     256.0,
-     403.16
+     320.0,
+     442.63
     ],
     "content_bbox": [
-     169,
-     191,
-     343,
-     457
+     224,
+     230,
+     416,
+     504
     ],
     "files": {
      "ang000": {
       "path": "assets3d/archer_tower/lvl01/ang000.webp",
       "angle": 0.0,
       "muzzle": [
-       317.05,
-       283.62
+       381.05,
+       323.1
       ]
      },
      "ang022": {
       "path": "assets3d/archer_tower/lvl01/ang022.webp",
       "angle": 22.5,
       "muzzle": [
-       289.04,
-       295.32
+       353.04,
+       334.79
       ]
      },
      "ang045": {
       "path": "assets3d/archer_tower/lvl01/ang045.webp",
       "angle": 45.0,
       "muzzle": [
-       256.0,
-       299.43
+       320.0,
+       338.9
       ]
      },
      "ang067": {
       "path": "assets3d/archer_tower/lvl01/ang067.webp",
       "angle": 67.5,
       "muzzle": [
-       222.96,
-       295.32
+       286.96,
+       334.79
       ]
      },
      "ang090": {
       "path": "assets3d/archer_tower/lvl01/ang090.webp",
       "angle": 90.0,
       "muzzle": [
-       194.95,
-       283.62
+       258.95,
+       323.1
       ]
      },
      "ang112": {
       "path": "assets3d/archer_tower/lvl01/ang112.webp",
       "angle": 112.5,
       "muzzle": [
-       176.23,
-       266.11
+       240.23,
+       305.59
       ]
      },
      "ang135": {
       "path": "assets3d/archer_tower/lvl01/ang135.webp",
       "angle": 135.0,
       "muzzle": [
-       169.66,
-       245.46
+       233.66,
+       284.94
       ]
      },
      "ang157": {
       "path": "assets3d/archer_tower/lvl01/ang157.webp",
       "angle": 157.5,
       "muzzle": [
-       176.23,
-       224.81
+       240.23,
+       264.29
       ]
      },
      "ang180": {
       "path": "assets3d/archer_tower/lvl01/ang180.webp",
       "angle": 180.0,
       "muzzle": [
-       194.95,
-       207.31
+       258.95,
+       246.78
       ]
      },
      "ang202": {
       "path": "assets3d/archer_tower/lvl01/ang202.webp",
       "angle": 202.5,
       "muzzle": [
-       222.96,
-       195.61
+       286.96,
+       235.08
       ]
      },
      "ang225": {
       "path": "assets3d/archer_tower/lvl01/ang225.webp",
       "angle": 225.0,
       "muzzle": [
-       256.0,
-       191.5
+       320.0,
+       230.98
       ]
      },
      "ang247": {
       "path": "assets3d/archer_tower/lvl01/ang247.webp",
       "angle": 247.5,
       "muzzle": [
-       289.04,
-       195.61
+       353.04,
+       235.08
       ]
      },
      "ang270": {
       "path": "assets3d/archer_tower/lvl01/ang270.webp",
       "angle": 270.0,
       "muzzle": [
-       317.05,
-       207.31
+       381.05,
+       246.78
       ]
      },
      "ang292": {
       "path": "assets3d/archer_tower/lvl01/ang292.webp",
       "angle": 292.5,
       "muzzle": [
-       335.77,
-       224.81
+       399.77,
+       264.29
       ]
      },
      "ang315": {
       "path": "assets3d/archer_tower/lvl01/ang315.webp",
       "angle": 315.0,
       "muzzle": [
-       342.34,
-       245.46
+       406.34,
+       284.94
       ]
      },
      "ang337": {
       "path": "assets3d/archer_tower/lvl01/ang337.webp",
       "angle": 337.5,
       "muzzle": [
-       335.77,
-       266.11
+       399.77,
+       305.59
       ]
      }
     }
    },
    "2": {
-    "cell": 512,
+    "cell": 640,
     "px_per_tile": 164.56,
     "anchor": [
-     256.0,
-     403.16
+     320.0,
+     442.63
     ],
     "content_bbox": [
-     162,
-     174,
-     350,
-     461
+     214,
+     209,
+     426,
+     510
     ],
     "files": {
      "ang000": {
       "path": "assets3d/archer_tower/lvl02/ang000.webp",
       "angle": 0.0,
       "muzzle": [
-       321.94,
-       274.06
+       387.07,
+       311.31
       ]
      },
      "ang022": {
       "path": "assets3d/archer_tower/lvl02/ang022.webp",
       "angle": 22.5,
       "muzzle": [
-       291.68,
-       286.69
+       356.3,
+       324.16
       ]
      },
      "ang045": {
       "path": "assets3d/archer_tower/lvl02/ang045.webp",
       "angle": 45.0,
       "muzzle": [
-       256.0,
-       291.13
+       320.0,
+       328.68
       ]
      },
      "ang067": {
       "path": "assets3d/archer_tower/lvl02/ang067.webp",
       "angle": 67.5,
       "muzzle": [
-       220.32,
-       286.69
+       283.7,
+       324.16
       ]
      },
      "ang090": {
       "path": "assets3d/archer_tower/lvl02/ang090.webp",
       "angle": 90.0,
       "muzzle": [
-       190.06,
-       274.06
+       252.93,
+       311.31
       ]
      },
      "ang112": {
       "path": "assets3d/archer_tower/lvl02/ang112.webp",
       "angle": 112.5,
       "muzzle": [
-       169.85,
-       255.15
+       232.37,
+       292.08
       ]
      },
      "ang135": {
       "path": "assets3d/archer_tower/lvl02/ang135.webp",
       "angle": 135.0,
       "muzzle": [
-       162.75,
-       232.85
+       225.15,
+       269.39
       ]
      },
      "ang157": {
       "path": "assets3d/archer_tower/lvl02/ang157.webp",
       "angle": 157.5,
       "muzzle": [
-       169.85,
-       210.54
+       232.37,
+       246.71
       ]
      },
      "ang180": {
       "path": "assets3d/archer_tower/lvl02/ang180.webp",
       "angle": 180.0,
       "muzzle": [
-       190.06,
-       191.64
+       252.93,
+       227.48
       ]
      },
      "ang202": {
       "path": "assets3d/archer_tower/lvl02/ang202.webp",
       "angle": 202.5,
       "muzzle": [
-       220.32,
-       179.0
+       283.7,
+       214.63
       ]
      },
      "ang225": {
       "path": "assets3d/archer_tower/lvl02/ang225.webp",
       "angle": 225.0,
       "muzzle": [
-       256.0,
-       174.57
+       320.0,
+       210.11
       ]
      },
      "ang247": {
       "path": "assets3d/archer_tower/lvl02/ang247.webp",
       "angle": 247.5,
       "muzzle": [
-       291.68,
-       179.0
+       356.3,
+       214.63
       ]
      },
      "ang270": {
       "path": "assets3d/archer_tower/lvl02/ang270.webp",
       "angle": 270.0,
       "muzzle": [
-       321.94,
-       191.64
+       387.07,
+       227.48
       ]
      },
      "ang292": {
       "path": "assets3d/archer_tower/lvl02/ang292.webp",
       "angle": 292.5,
       "muzzle": [
-       342.15,
-       210.54
+       407.63,
+       246.71
       ]
      },
      "ang315": {
       "path": "assets3d/archer_tower/lvl02/ang315.webp",
       "angle": 315.0,
       "muzzle": [
-       349.25,
-       232.85
+       414.85,
+       269.39
       ]
      },
      "ang337": {
       "path": "assets3d/archer_tower/lvl02/ang337.webp",
       "angle": 337.5,
       "muzzle": [
-       342.15,
-       255.15
+       407.63,
+       292.08
       ]
      }
     }
    },
    "3": {
-    "cell": 512,
+    "cell": 640,
     "px_per_tile": 164.56,
     "anchor": [
-     256.0,
-     403.16
+     320.0,
+     442.63
     ],
     "content_bbox": [
-     155,
-     157,
-     357,
-     466
+     205,
+     189,
+     435,
+     515
     ],
     "files": {
      "ang000": {
       "path": "assets3d/archer_tower/lvl03/ang000.webp",
       "angle": 0.0,
       "muzzle": [
-       326.82,
-       264.5
+       393.09,
+       299.53
       ]
      },
      "ang022": {
       "path": "assets3d/archer_tower/lvl03/ang022.webp",
       "angle": 22.5,
       "muzzle": [
-       294.33,
-       278.07
+       359.55,
+       313.53
       ]
      },
      "ang045": {
       "path": "assets3d/archer_tower/lvl03/ang045.webp",
       "angle": 45.0,
       "muzzle": [
-       256.0,
-       282.83
+       320.0,
+       318.45
       ]
      },
      "ang067": {
       "path": "assets3d/archer_tower/lvl03/ang067.webp",
       "angle": 67.5,
       "muzzle": [
-       217.67,
-       278.07
+       280.45,
+       313.53
       ]
      },
      "ang090": {
       "path": "assets3d/archer_tower/lvl03/ang090.webp",
       "angle": 90.0,
       "muzzle": [
-       185.18,
-       264.5
+       246.91,
+       299.53
       ]
      },
      "ang112": {
       "path": "assets3d/archer_tower/lvl03/ang112.webp",
       "angle": 112.5,
       "muzzle": [
-       163.47,
-       244.19
+       224.51,
+       278.57
       ]
      },
      "ang135": {
       "path": "assets3d/archer_tower/lvl03/ang135.webp",
       "angle": 135.0,
       "muzzle": [
-       155.84,
-       220.23
+       216.64,
+       253.85
       ]
      },
      "ang157": {
       "path": "assets3d/archer_tower/lvl03/ang157.webp",
       "angle": 157.5,
       "muzzle": [
-       163.47,
-       196.28
+       224.51,
+       229.13
       ]
      },
      "ang180": {
       "path": "assets3d/archer_tower/lvl03/ang180.webp",
       "angle": 180.0,
       "muzzle": [
-       185.18,
-       175.97
+       246.91,
+       208.17
       ]
      },
      "ang202": {
       "path": "assets3d/archer_tower/lvl03/ang202.webp",
       "angle": 202.5,
       "muzzle": [
-       217.67,
-       162.4
+       280.45,
+       194.17
       ]
      },
      "ang225": {
       "path": "assets3d/archer_tower/lvl03/ang225.webp",
       "angle": 225.0,
       "muzzle": [
-       256.0,
-       157.63
+       320.0,
+       189.25
       ]
      },
      "ang247": {
       "path": "assets3d/archer_tower/lvl03/ang247.webp",
       "angle": 247.5,
       "muzzle": [
-       294.33,
-       162.4
+       359.55,
+       194.17
       ]
      },
      "ang270": {
       "path": "assets3d/archer_tower/lvl03/ang270.webp",
       "angle": 270.0,
       "muzzle": [
-       326.82,
-       175.97
+       393.09,
+       208.17
       ]
      },
      "ang292": {
       "path": "assets3d/archer_tower/lvl03/ang292.webp",
       "angle": 292.5,
       "muzzle": [
-       348.53,
-       196.28
+       415.49,
+       229.13
       ]
      },
      "ang315": {
       "path": "assets3d/archer_tower/lvl03/ang315.webp",
       "angle": 315.0,
       "muzzle": [
-       356.16,
-       220.23
+       423.36,
+       253.85
       ]
      },
      "ang337": {
       "path": "assets3d/archer_tower/lvl03/ang337.webp",
       "angle": 337.5,
       "muzzle": [
-       348.53,
-       244.19
+       415.49,
+       278.57
       ]
      }
     }
    },
    "4": {
-    "cell": 512,
+    "cell": 640,
     "px_per_tile": 164.56,
     "anchor": [
-     256.0,
-     403.16
+     320.0,
+     442.63
     ],
     "content_bbox": [
-     148,
-     140,
-     364,
-     470
+     195,
+     168,
+     445,
+     521
     ],
     "files": {
      "ang000": {
       "path": "assets3d/archer_tower/lvl04/ang000.webp",
       "angle": 0.0,
       "muzzle": [
-       331.71,
-       254.93
+       399.11,
+       287.75
       ]
      },
      "ang022": {
       "path": "assets3d/archer_tower/lvl04/ang022.webp",
       "angle": 22.5,
       "muzzle": [
-       296.97,
-       269.44
+       362.81,
+       302.91
       ]
      },
      "ang045": {
       "path": "assets3d/archer_tower/lvl04/ang045.webp",
       "angle": 45.0,
       "muzzle": [
-       256.0,
-       274.53
+       320.0,
+       308.23
       ]
      },
      "ang067": {
       "path": "assets3d/archer_tower/lvl04/ang067.webp",
       "angle": 67.5,
       "muzzle": [
-       215.03,
-       269.44
+       277.19,
+       302.91
       ]
      },
      "ang090": {
       "path": "assets3d/archer_tower/lvl04/ang090.webp",
       "angle": 90.0,
       "muzzle": [
-       180.29,
-       254.93
+       240.89,
+       287.75
       ]
      },
      "ang112": {
       "path": "assets3d/archer_tower/lvl04/ang112.webp",
       "angle": 112.5,
       "muzzle": [
-       157.09,
-       233.22
+       216.64,
+       265.06
       ]
      },
      "ang135": {
       "path": "assets3d/archer_tower/lvl04/ang135.webp",
       "angle": 135.0,
       "muzzle": [
-       148.94,
-       207.62
+       208.13,
+       238.31
       ]
      },
      "ang157": {
       "path": "assets3d/archer_tower/lvl04/ang157.webp",
       "angle": 157.5,
       "muzzle": [
-       157.09,
-       182.01
+       216.64,
+       211.55
       ]
      },
      "ang180": {
       "path": "assets3d/archer_tower/lvl04/ang180.webp",
       "angle": 180.0,
       "muzzle": [
-       180.29,
-       160.3
+       240.89,
+       188.87
       ]
      },
      "ang202": {
       "path": "assets3d/archer_tower/lvl04/ang202.webp",
       "angle": 202.5,
       "muzzle": [
-       215.03,
-       145.8
+       277.19,
+       173.71
       ]
      },
      "ang225": {
       "path": "assets3d/archer_tower/lvl04/ang225.webp",
       "angle": 225.0,
       "muzzle": [
-       256.0,
-       140.7
+       320.0,
+       168.39
       ]
      },
      "ang247": {
       "path": "assets3d/archer_tower/lvl04/ang247.webp",
       "angle": 247.5,
       "muzzle": [
-       296.97,
-       145.8
+       362.81,
+       173.71
       ]
      },
      "ang270": {
       "path": "assets3d/archer_tower/lvl04/ang270.webp",
       "angle": 270.0,
       "muzzle": [
-       331.71,
-       160.3
+       399.11,
+       188.87
       ]
      },
      "ang292": {
       "path": "assets3d/archer_tower/lvl04/ang292.webp",
       "angle": 292.5,
       "muzzle": [
-       354.91,
-       182.01
+       423.36,
+       211.55
       ]
      },
      "ang315": {
       "path": "assets3d/archer_tower/lvl04/ang315.webp",
       "angle": 315.0,
       "muzzle": [
-       363.06,
-       207.62
+       431.87,
+       238.31
       ]
      },
      "ang337": {
       "path": "assets3d/archer_tower/lvl04/ang337.webp",
       "angle": 337.5,
       "muzzle": [
-       354.91,
-       233.22
+       423.36,
+       265.06
       ]
      }
     }
    },
    "5": {
-    "cell": 512,
+    "cell": 640,
     "px_per_tile": 164.56,
     "anchor": [
-     256.0,
-     403.16
+     320.0,
+     442.63
     ],
     "content_bbox": [
-     142,
-     117,
-     370,
-     474
+     186,
+     141,
+     454,
+     527
     ],
     "files": {
      "ang000": {
       "path": "assets3d/archer_tower/lvl05/ang000.webp",
       "angle": 0.0,
       "muzzle": [
-       336.59,
-       239.5
+       405.12,
+       269.76
       ]
      },
      "ang022": {
       "path": "assets3d/archer_tower/lvl05/ang022.webp",
       "angle": 22.5,
       "muzzle": [
-       299.61,
-       254.94
+       366.07,
+       286.07
       ]
      },
      "ang045": {
       "path": "assets3d/archer_tower/lvl05/ang045.webp",
       "angle": 45.0,
       "muzzle": [
-       256.0,
-       260.36
+       320.0,
+       291.8
       ]
      },
      "ang067": {
       "path": "assets3d/archer_tower/lvl05/ang067.webp",
       "angle": 67.5,
       "muzzle": [
-       212.39,
-       254.94
+       273.93,
+       286.07
       ]
      },
      "ang090": {
       "path": "assets3d/archer_tower/lvl05/ang090.webp",
       "angle": 90.0,
       "muzzle": [
-       175.41,
-       239.5
+       234.88,
+       269.76
       ]
      },
      "ang112": {
       "path": "assets3d/archer_tower/lvl05/ang112.webp",
       "angle": 112.5,
       "muzzle": [
-       150.7,
-       216.39
+       208.78,
+       245.35
       ]
      },
      "ang135": {
       "path": "assets3d/archer_tower/lvl05/ang135.webp",
       "angle": 135.0,
       "muzzle": [
-       142.03,
-       189.13
+       199.62,
+       216.56
       ]
      },
      "ang157": {
       "path": "assets3d/archer_tower/lvl05/ang157.webp",
       "angle": 157.5,
       "muzzle": [
-       150.7,
-       161.87
+       208.78,
+       187.77
       ]
      },
      "ang180": {
       "path": "assets3d/archer_tower/lvl05/ang180.webp",
       "angle": 180.0,
       "muzzle": [
-       175.41,
-       138.76
+       234.88,
+       163.36
       ]
      },
      "ang202": {
       "path": "assets3d/archer_tower/lvl05/ang202.webp",
       "angle": 202.5,
       "muzzle": [
-       212.39,
-       123.32
+       273.93,
+       147.05
       ]
      },
      "ang225": {
       "path": "assets3d/archer_tower/lvl05/ang225.webp",
       "angle": 225.0,
       "muzzle": [
-       256.0,
-       117.89
+       320.0,
+       141.32
       ]
      },
      "ang247": {
       "path": "assets3d/archer_tower/lvl05/ang247.webp",
       "angle": 247.5,
       "muzzle": [
-       299.61,
-       123.32
+       366.07,
+       147.05
       ]
      },
      "ang270": {
       "path": "assets3d/archer_tower/lvl05/ang270.webp",
       "angle": 270.0,
       "muzzle": [
-       336.59,
-       138.76
+       405.12,
+       163.36
       ]
      },
      "ang292": {
       "path": "assets3d/archer_tower/lvl05/ang292.webp",
       "angle": 292.5,
       "muzzle": [
-       361.3,
-       161.87
+       431.22,
+       187.77
       ]
      },
      "ang315": {
       "path": "assets3d/archer_tower/lvl05/ang315.webp",
       "angle": 315.0,
       "muzzle": [
-       369.97,
-       189.13
+       440.38,
+       216.56
       ]
      },
      "ang337": {
       "path": "assets3d/archer_tower/lvl05/ang337.webp",
       "angle": 337.5,
       "muzzle": [
-       361.3,
-       216.39
+       431.22,
+       245.35
       ]
      }
     }
    },
    "6": {
-    "cell": 512,
+    "cell": 640,
     "px_per_tile": 164.56,
     "anchor": [
-     256.0,
-     403.16
+     320.0,
+     442.63
     ],
     "content_bbox": [
-     135,
-     100,
-     377,
-     478
+     177,
+     119,
+     463,
+     533
     ],
     "files": {
      "ang000": {
       "path": "assets3d/archer_tower/lvl06/ang000.webp",
       "angle": 0.0,
       "muzzle": [
-       341.47,
-       229.58
+       411.14,
+       257.54
       ]
      },
      "ang022": {
       "path": "assets3d/archer_tower/lvl06/ang022.webp",
       "angle": 22.5,
       "muzzle": [
-       302.26,
-       245.95
+       369.33,
+       275.0
       ]
      },
      "ang045": {
       "path": "assets3d/archer_tower/lvl06/ang045.webp",
       "angle": 45.0,
       "muzzle": [
-       256.0,
-       251.7
+       320.0,
+       281.13
       ]
      },
      "ang067": {
       "path": "assets3d/archer_tower/lvl06/ang067.webp",
       "angle": 67.5,
       "muzzle": [
-       209.74,
-       245.95
+       270.67,
+       275.0
       ]
      },
      "ang090": {
       "path": "assets3d/archer_tower/lvl06/ang090.webp",
       "angle": 90.0,
       "muzzle": [
-       170.53,
-       229.58
+       228.86,
+       257.54
       ]
      },
      "ang112": {
       "path": "assets3d/archer_tower/lvl06/ang112.webp",
       "angle": 112.5,
       "muzzle": [
-       144.32,
-       205.07
+       200.92,
+       231.4
       ]
      },
      "ang135": {
       "path": "assets3d/archer_tower/lvl06/ang135.webp",
       "angle": 135.0,
       "muzzle": [
-       135.12,
-       176.16
+       191.11,
+       200.58
       ]
      },
      "ang157": {
       "path": "assets3d/archer_tower/lvl06/ang157.webp",
       "angle": 157.5,
       "muzzle": [
-       144.32,
-       147.24
+       200.92,
+       169.75
       ]
      },
      "ang180": {
       "path": "assets3d/archer_tower/lvl06/ang180.webp",
       "angle": 180.0,
       "muzzle": [
-       170.53,
-       122.73
+       228.86,
+       143.61
       ]
      },
      "ang202": {
       "path": "assets3d/archer_tower/lvl06/ang202.webp",
       "angle": 202.5,
       "muzzle": [
-       209.74,
-       106.36
+       270.67,
+       126.15
       ]
      },
      "ang225": {
       "path": "assets3d/archer_tower/lvl06/ang225.webp",
       "angle": 225.0,
       "muzzle": [
-       256.0,
-       100.61
+       320.0,
+       120.02
       ]
      },
      "ang247": {
       "path": "assets3d/archer_tower/lvl06/ang247.webp",
       "angle": 247.5,
       "muzzle": [
-       302.26,
-       106.36
+       369.33,
+       126.15
       ]
      },
      "ang270": {
       "path": "assets3d/archer_tower/lvl06/ang270.webp",
       "angle": 270.0,
       "muzzle": [
-       341.47,
-       122.73
+       411.14,
+       143.61
       ]
      },
      "ang292": {
       "path": "assets3d/archer_tower/lvl06/ang292.webp",
       "angle": 292.5,
       "muzzle": [
-       367.68,
-       147.24
+       439.08,
+       169.75
       ]
      },
      "ang315": {
       "path": "assets3d/archer_tower/lvl06/ang315.webp",
       "angle": 315.0,
       "muzzle": [
-       376.88,
-       176.16
+       448.89,
+       200.58
       ]
      },
      "ang337": {
       "path": "assets3d/archer_tower/lvl06/ang337.webp",
       "angle": 337.5,
       "muzzle": [
-       367.68,
-       205.07
+       439.08,
+       231.4
       ]
      }
     }
    },
    "7": {
-    "cell": 512,
+    "cell": 640,
     "px_per_tile": 164.56,
     "anchor": [
-     256.0,
-     403.16
+     320.0,
+     442.63
     ],
     "content_bbox": [
-     117,
-     80,
-     395,
-     482
+     167,
+     95,
+     473,
+     539
     ],
     "files": {
      "ang000": {
       "path": "assets3d/archer_tower/lvl07/ang000.webp",
       "angle": 0.0,
       "muzzle": [
-       346.36,
-       216.83
+       417.16,
+       242.28
       ]
      },
      "ang022": {
       "path": "assets3d/archer_tower/lvl07/ang022.webp",
       "angle": 22.5,
       "muzzle": [
-       304.9,
-       234.15
+       372.58,
+       260.9
       ]
      },
      "ang045": {
       "path": "assets3d/archer_tower/lvl07/ang045.webp",
       "angle": 45.0,
       "muzzle": [
-       256.0,
-       240.23
+       320.0,
+       267.44
       ]
      },
      "ang067": {
       "path": "assets3d/archer_tower/lvl07/ang067.webp",
       "angle": 67.5,
       "muzzle": [
-       207.1,
-       234.15
+       267.42,
+       260.9
       ]
      },
      "ang090": {
       "path": "assets3d/archer_tower/lvl07/ang090.webp",
       "angle": 90.0,
       "muzzle": [
-       165.64,
-       216.83
+       222.84,
+       242.28
       ]
      },
      "ang112": {
       "path": "assets3d/archer_tower/lvl07/ang112.webp",
       "angle": 112.5,
       "muzzle": [
-       137.94,
-       190.92
+       193.06,
+       214.42
       ]
      },
      "ang135": {
       "path": "assets3d/archer_tower/lvl07/ang135.webp",
       "angle": 135.0,
       "muzzle": [
-       128.21,
-       160.36
+       182.6,
+       181.56
       ]
      },
      "ang157": {
       "path": "assets3d/archer_tower/lvl07/ang157.webp",
       "angle": 157.5,
       "muzzle": [
-       137.94,
-       129.8
+       193.06,
+       148.69
       ]
      },
      "ang180": {
       "path": "assets3d/archer_tower/lvl07/ang180.webp",
       "angle": 180.0,
       "muzzle": [
-       165.64,
-       103.89
+       222.84,
+       120.83
       ]
      },
      "ang202": {
       "path": "assets3d/archer_tower/lvl07/ang202.webp",
       "angle": 202.5,
       "muzzle": [
-       207.1,
-       86.57
+       267.42,
+       102.22
       ]
      },
      "ang225": {
       "path": "assets3d/archer_tower/lvl07/ang225.webp",
       "angle": 225.0,
       "muzzle": [
-       256.0,
-       80.49
+       320.0,
+       95.68
       ]
      },
      "ang247": {
       "path": "assets3d/archer_tower/lvl07/ang247.webp",
       "angle": 247.5,
       "muzzle": [
-       304.9,
-       86.57
+       372.58,
+       102.22
       ]
      },
      "ang270": {
       "path": "assets3d/archer_tower/lvl07/ang270.webp",
       "angle": 270.0,
       "muzzle": [
-       346.36,
-       103.89
+       417.16,
+       120.83
       ]
      },
      "ang292": {
       "path": "assets3d/archer_tower/lvl07/ang292.webp",
       "angle": 292.5,
       "muzzle": [
-       374.06,
-       129.8
+       446.95,
+       148.69
       ]
      },
      "ang315": {
       "path": "assets3d/archer_tower/lvl07/ang315.webp",
       "angle": 315.0,
       "muzzle": [
-       383.79,
-       160.36
+       457.4,
+       181.56
       ]
      },
      "ang337": {
       "path": "assets3d/archer_tower/lvl07/ang337.webp",
       "angle": 337.5,
       "muzzle": [
-       374.06,
-       190.92
+       446.95,
+       214.42
       ]
      }
     }
    },
    "8": {
-    "cell": 512,
+    "cell": 640,
     "px_per_tile": 164.56,
     "anchor": [
-     256.0,
-     403.16
+     320.0,
+     442.63
     ],
     "content_bbox": [
-     110,
-     62,
-     403,
-     487
+     158,
+     74,
+     482,
+     545
     ],
     "files": {
      "ang000": {
       "path": "assets3d/archer_tower/lvl08/ang000.webp",
       "angle": 0.0,
       "muzzle": [
-       351.24,
-       206.76
+       423.18,
+       229.87
       ]
      },
      "ang022": {
       "path": "assets3d/archer_tower/lvl08/ang022.webp",
       "angle": 22.5,
       "muzzle": [
-       307.54,
-       225.01
+       375.84,
+       249.64
       ]
      },
      "ang045": {
       "path": "assets3d/archer_tower/lvl08/ang045.webp",
       "angle": 45.0,
       "muzzle": [
-       256.0,
-       231.42
+       320.0,
+       256.58
       ]
      },
      "ang067": {
       "path": "assets3d/archer_tower/lvl08/ang067.webp",
       "angle": 67.5,
       "muzzle": [
-       204.46,
-       225.01
+       264.16,
+       249.64
       ]
      },
      "ang090": {
       "path": "assets3d/archer_tower/lvl08/ang090.webp",
       "angle": 90.0,
       "muzzle": [
-       160.76,
-       206.76
+       216.82,
+       229.87
       ]
      },
      "ang112": {
       "path": "assets3d/archer_tower/lvl08/ang112.webp",
       "angle": 112.5,
       "muzzle": [
-       131.56,
-       179.45
+       185.19,
+       200.29
       ]
      },
      "ang135": {
       "path": "assets3d/archer_tower/lvl08/ang135.webp",
       "angle": 135.0,
       "muzzle": [
-       121.31,
-       147.24
+       174.09,
+       165.39
       ]
      },
      "ang157": {
       "path": "assets3d/archer_tower/lvl08/ang157.webp",
       "angle": 157.5,
       "muzzle": [
-       131.56,
-       115.02
+       185.19,
+       130.49
       ]
      },
      "ang180": {
       "path": "assets3d/archer_tower/lvl08/ang180.webp",
       "angle": 180.0,
       "muzzle": [
-       160.76,
-       87.71
+       216.82,
+       100.9
       ]
      },
      "ang202": {
       "path": "assets3d/archer_tower/lvl08/ang202.webp",
       "angle": 202.5,
       "muzzle": [
-       204.46,
-       69.46
+       264.16,
+       81.13
       ]
      },
      "ang225": {
       "path": "assets3d/archer_tower/lvl08/ang225.webp",
       "angle": 225.0,
       "muzzle": [
-       256.0,
-       63.05
+       320.0,
+       74.19
       ]
      },
      "ang247": {
       "path": "assets3d/archer_tower/lvl08/ang247.webp",
       "angle": 247.5,
       "muzzle": [
-       307.54,
-       69.46
+       375.84,
+       81.13
       ]
      },
      "ang270": {
       "path": "assets3d/archer_tower/lvl08/ang270.webp",
       "angle": 270.0,
       "muzzle": [
-       351.24,
-       87.71
+       423.18,
+       100.9
       ]
      },
      "ang292": {
       "path": "assets3d/archer_tower/lvl08/ang292.webp",
       "angle": 292.5,
       "muzzle": [
-       380.44,
-       115.02
+       454.81,
+       130.49
       ]
      },
      "ang315": {
       "path": "assets3d/archer_tower/lvl08/ang315.webp",
       "angle": 315.0,
       "muzzle": [
-       390.69,
-       147.24
+       465.92,
+       165.39
       ]
      },
      "ang337": {
       "path": "assets3d/archer_tower/lvl08/ang337.webp",
       "angle": 337.5,
       "muzzle": [
-       380.44,
-       179.45
+       454.81,
+       200.29
       ]
      }
     }
    },
    "9": {
-    "cell": 512,
+    "cell": 640,
     "px_per_tile": 164.56,
     "anchor": [
-     256.0,
-     403.16
+     320.0,
+     442.63
     ],
     "content_bbox": [
-     102,
-     42,
-     410,
-     491
+     148,
+     49,
+     492,
+     551
     ],
     "files": {
      "ang000": {
       "path": "assets3d/archer_tower/lvl09/ang000.webp",
       "angle": 0.0,
       "muzzle": [
-       356.13,
-       193.56
+       429.2,
+       214.05
       ]
      },
      "ang022": {
       "path": "assets3d/archer_tower/lvl09/ang022.webp",
       "angle": 22.5,
       "muzzle": [
-       310.19,
-       212.75
+       379.1,
+       234.97
       ]
      },
      "ang045": {
       "path": "assets3d/archer_tower/lvl09/ang045.webp",
       "angle": 45.0,
       "muzzle": [
-       256.0,
-       219.48
+       320.0,
+       242.32
       ]
      },
      "ang067": {
       "path": "assets3d/archer_tower/lvl09/ang067.webp",
       "angle": 67.5,
       "muzzle": [
-       201.81,
-       212.75
+       260.9,
+       234.97
       ]
      },
      "ang090": {
       "path": "assets3d/archer_tower/lvl09/ang090.webp",
       "angle": 90.0,
       "muzzle": [
-       155.87,
-       193.56
+       210.8,
+       214.05
       ]
      },
      "ang112": {
       "path": "assets3d/archer_tower/lvl09/ang112.webp",
       "angle": 112.5,
       "muzzle": [
-       125.18,
-       164.85
+       177.33,
+       182.74
       ]
      },
      "ang135": {
       "path": "assets3d/archer_tower/lvl09/ang135.webp",
       "angle": 135.0,
       "muzzle": [
-       114.4,
-       130.98
+       165.57,
+       145.8
       ]
      },
      "ang157": {
       "path": "assets3d/archer_tower/lvl09/ang157.webp",
       "angle": 157.5,
       "muzzle": [
-       125.18,
-       97.12
+       177.33,
+       108.87
       ]
      },
      "ang180": {
       "path": "assets3d/archer_tower/lvl09/ang180.webp",
       "angle": 180.0,
       "muzzle": [
-       155.87,
-       68.4
+       210.8,
+       77.56
       ]
      },
      "ang202": {
       "path": "assets3d/archer_tower/lvl09/ang202.webp",
       "angle": 202.5,
       "muzzle": [
-       201.81,
-       49.22
+       260.9,
+       56.64
       ]
      },
      "ang225": {
       "path": "assets3d/archer_tower/lvl09/ang225.webp",
       "angle": 225.0,
       "muzzle": [
-       256.0,
-       42.48
+       320.0,
+       49.29
       ]
      },
      "ang247": {
       "path": "assets3d/archer_tower/lvl09/ang247.webp",
       "angle": 247.5,
       "muzzle": [
-       310.19,
-       49.22
+       379.1,
+       56.64
       ]
      },
      "ang270": {
       "path": "assets3d/archer_tower/lvl09/ang270.webp",
       "angle": 270.0,
       "muzzle": [
-       356.13,
-       68.4
+       429.2,
+       77.56
       ]
      },
      "ang292": {
       "path": "assets3d/archer_tower/lvl09/ang292.webp",
       "angle": 292.5,
       "muzzle": [
-       386.82,
-       97.12
+       462.67,
+       108.87
       ]
      },
      "ang315": {
       "path": "assets3d/archer_tower/lvl09/ang315.webp",
       "angle": 315.0,
       "muzzle": [
-       397.6,
-       130.98
+       474.43,
+       145.8
       ]
      },
      "ang337": {
       "path": "assets3d/archer_tower/lvl09/ang337.webp",
       "angle": 337.5,
       "muzzle": [
-       386.82,
-       164.85
+       462.67,
+       182.74
       ]
      }
     }
    },
    "10": {
-    "cell": 512,
+    "cell": 640,
     "px_per_tile": 164.56,
     "anchor": [
-     256.0,
-     403.16
+     320.0,
+     442.63
     ],
     "content_bbox": [
-     95,
-     20,
-     417,
-     495
+     139,
+     22,
+     501,
+     557
     ],
     "files": {
      "ang000": {
       "path": "assets3d/archer_tower/lvl10/ang000.webp",
       "angle": 0.0,
       "muzzle": [
-       361.01,
-       178.96
+       435.21,
+       196.66
       ]
      },
      "ang022": {
       "path": "assets3d/archer_tower/lvl10/ang022.webp",
       "angle": 22.5,
       "muzzle": [
-       312.83,
-       199.08
+       382.35,
+       218.73
       ]
      },
      "ang045": {
       "path": "assets3d/archer_tower/lvl10/ang045.webp",
       "angle": 45.0,
       "muzzle": [
-       256.0,
-       206.15
+       320.0,
+       226.48
       ]
      },
      "ang067": {
       "path": "assets3d/archer_tower/lvl10/ang067.webp",
       "angle": 67.5,
       "muzzle": [
-       199.17,
-       199.08
+       257.65,
+       218.73
       ]
      },
      "ang090": {
       "path": "assets3d/archer_tower/lvl10/ang090.webp",
       "angle": 90.0,
       "muzzle": [
-       150.99,
-       178.96
+       204.79,
+       196.66
       ]
      },
      "ang112": {
       "path": "assets3d/archer_tower/lvl10/ang112.webp",
       "angle": 112.5,
       "muzzle": [
-       118.8,
-       148.85
+       169.47,
+       163.62
       ]
      },
      "ang135": {
       "path": "assets3d/archer_tower/lvl10/ang135.webp",
       "angle": 135.0,
       "muzzle": [
-       107.49,
-       113.33
+       157.06,
+       124.65
       ]
      },
      "ang157": {
       "path": "assets3d/archer_tower/lvl10/ang157.webp",
       "angle": 157.5,
       "muzzle": [
-       118.8,
-       77.81
+       169.47,
+       85.68
       ]
      },
      "ang180": {
       "path": "assets3d/archer_tower/lvl10/ang180.webp",
       "angle": 180.0,
       "muzzle": [
-       150.99,
-       47.7
+       204.79,
+       52.64
       ]
      },
      "ang202": {
       "path": "assets3d/archer_tower/lvl10/ang202.webp",
       "angle": 202.5,
       "muzzle": [
-       199.17,
-       27.58
+       257.65,
+       30.56
       ]
      },
      "ang225": {
       "path": "assets3d/archer_tower/lvl10/ang225.webp",
       "angle": 225.0,
       "muzzle": [
-       256.0,
-       20.52
+       320.0,
+       22.81
       ]
      },
      "ang247": {
       "path": "assets3d/archer_tower/lvl10/ang247.webp",
       "angle": 247.5,
       "muzzle": [
-       312.83,
-       27.58
+       382.35,
+       30.56
       ]
      },
      "ang270": {
       "path": "assets3d/archer_tower/lvl10/ang270.webp",
       "angle": 270.0,
       "muzzle": [
-       361.01,
-       47.7
+       435.21,
+       52.64
       ]
      },
      "ang292": {
       "path": "assets3d/archer_tower/lvl10/ang292.webp",
       "angle": 292.5,
       "muzzle": [
-       393.2,
-       77.81
+       470.53,
+       85.68
       ]
      },
      "ang315": {
       "path": "assets3d/archer_tower/lvl10/ang315.webp",
       "angle": 315.0,
       "muzzle": [
-       404.51,
-       113.33
+       482.94,
+       124.65
       ]
      },
      "ang337": {
       "path": "assets3d/archer_tower/lvl10/ang337.webp",
       "angle": 337.5,
       "muzzle": [
-       393.2,
-       148.85
+       470.53,
+       163.62
       ]
      }
     }
@@ -5018,13 +5018,13 @@
     "px_per_tile": 164.56,
     "anchor": [
      256.0,
-     354.1
+     312.32
     ],
     "content_bbox": [
-     171,
-     169,
-     356,
-     408
+     130,
+     184,
+     377,
+     399
     ],
     "files": {
      "fill000": {
@@ -5054,13 +5054,13 @@
     "px_per_tile": 164.56,
     "anchor": [
      256.0,
-     354.1
+     312.32
     ],
     "content_bbox": [
-     164,
-     152,
-     365,
-     413
+     118,
+     172,
+     389,
+     408
     ],
     "files": {
      "fill000": {
@@ -5090,13 +5090,13 @@
     "px_per_tile": 164.56,
     "anchor": [
      256.0,
-     354.1
+     312.32
     ],
     "content_bbox": [
-     156,
-     135,
-     375,
-     418
+     106,
+     159,
+     401,
+     416
     ],
     "files": {
      "fill000": {
@@ -5126,13 +5126,13 @@
     "px_per_tile": 164.56,
     "anchor": [
      256.0,
-     354.1
+     312.32
     ],
     "content_bbox": [
-     148,
-     118,
-     384,
-     423
+     93,
+     146,
+     413,
+     425
     ],
     "files": {
      "fill000": {
@@ -5162,13 +5162,13 @@
     "px_per_tile": 164.56,
     "anchor": [
      256.0,
-     354.1
+     312.32
     ],
     "content_bbox": [
-     140,
-     101,
-     393,
-     427
+     81,
+     134,
+     425,
+     433
     ],
     "files": {
      "fill000": {
@@ -5198,13 +5198,13 @@
     "px_per_tile": 164.56,
     "anchor": [
      256.0,
-     354.1
+     312.32
     ],
     "content_bbox": [
-     133,
-     84,
-     402,
-     432
+     69,
+     121,
+     437,
+     442
     ],
     "files": {
      "fill000": {
@@ -5234,13 +5234,13 @@
     "px_per_tile": 164.56,
     "anchor": [
      256.0,
-     354.1
+     312.32
     ],
     "content_bbox": [
-     125,
-     67,
-     411,
-     437
+     56,
+     109,
+     449,
+     450
     ],
     "files": {
      "fill000": {
@@ -5270,13 +5270,13 @@
     "px_per_tile": 164.56,
     "anchor": [
      256.0,
-     354.1
+     312.32
     ],
     "content_bbox": [
-     117,
-     50,
-     421,
-     442
+     44,
+     96,
+     461,
+     459
     ],
     "files": {
      "fill000": {
@@ -5306,13 +5306,13 @@
     "px_per_tile": 164.56,
     "anchor": [
      256.0,
-     354.1
+     312.32
     ],
     "content_bbox": [
-     109,
-     33,
-     430,
-     447
+     32,
+     84,
+     472,
+     467
     ],
     "files": {
      "fill000": {
@@ -5342,13 +5342,13 @@
     "px_per_tile": 164.56,
     "anchor": [
      256.0,
-     354.1
+     312.32
     ],
     "content_bbox": [
-     101,
-     16,
-     439,
-     452
+     19,
+     71,
+     484,
+     475
     ],
     "files": {
      "fill000": {
@@ -5370,6 +5370,294 @@
      "fill100": {
       "path": "assets3d/gold_storage/lvl10/fill100.webp",
       "fill": 1.0
+     }
+    }
+   }
+  }
+ },
+ "townhall": {
+  "footprint": [
+   4,
+   4
+  ],
+  "levels": {
+   "1": {
+    "cell": 768,
+    "px_per_tile": 164.56,
+    "anchor": [
+     384.0,
+     488.46
+    ],
+    "content_bbox": [
+     224,
+     237,
+     544,
+     589
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/townhall/lvl01/main.webp",
+      "angle": 0,
+      "smoke": [
+       414.81,
+       374.49
+      ],
+      "flag": [
+       385.28,
+       252.43
+      ]
+     }
+    }
+   },
+   "2": {
+    "cell": 768,
+    "px_per_tile": 164.56,
+    "anchor": [
+     384.0,
+     488.46
+    ],
+    "content_bbox": [
+     209,
+     213,
+     559,
+     599
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/townhall/lvl02/main.webp",
+      "angle": 0,
+      "smoke": [
+       417.77,
+       363.53
+      ],
+      "flag": [
+       385.41,
+       229.74
+      ]
+     }
+    }
+   },
+   "3": {
+    "cell": 768,
+    "px_per_tile": 164.56,
+    "anchor": [
+     384.0,
+     488.46
+    ],
+    "content_bbox": [
+     194,
+     189,
+     574,
+     608
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/townhall/lvl03/main.webp",
+      "angle": 0,
+      "smoke": [
+       420.73,
+       352.57
+      ],
+      "flag": [
+       385.53,
+       207.04
+      ]
+     }
+    }
+   },
+   "4": {
+    "cell": 768,
+    "px_per_tile": 164.56,
+    "anchor": [
+     384.0,
+     488.46
+    ],
+    "content_bbox": [
+     175,
+     165,
+     593,
+     618
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/townhall/lvl04/main.webp",
+      "angle": 0,
+      "smoke": [
+       423.69,
+       341.62
+      ],
+      "flag": [
+       385.65,
+       184.35
+      ]
+     }
+    }
+   },
+   "5": {
+    "cell": 768,
+    "px_per_tile": 164.56,
+    "anchor": [
+     384.0,
+     488.46
+    ],
+    "content_bbox": [
+     159,
+     141,
+     609,
+     627
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/townhall/lvl05/main.webp",
+      "angle": 0,
+      "smoke": [
+       426.65,
+       330.66
+      ],
+      "flag": [
+       385.78,
+       161.65
+      ]
+     }
+    }
+   },
+   "6": {
+    "cell": 768,
+    "px_per_tile": 164.56,
+    "anchor": [
+     384.0,
+     488.46
+    ],
+    "content_bbox": [
+     144,
+     117,
+     625,
+     637
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/townhall/lvl06/main.webp",
+      "angle": 0,
+      "smoke": [
+       429.62,
+       319.7
+      ],
+      "flag": [
+       385.9,
+       138.96
+      ]
+     }
+    }
+   },
+   "7": {
+    "cell": 768,
+    "px_per_tile": 164.56,
+    "anchor": [
+     384.0,
+     488.46
+    ],
+    "content_bbox": [
+     128,
+     93,
+     640,
+     646
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/townhall/lvl07/main.webp",
+      "angle": 0,
+      "smoke": [
+       432.58,
+       308.74
+      ],
+      "flag": [
+       386.02,
+       116.26
+      ]
+     }
+    }
+   },
+   "8": {
+    "cell": 768,
+    "px_per_tile": 164.56,
+    "anchor": [
+     384.0,
+     488.46
+    ],
+    "content_bbox": [
+     112,
+     69,
+     656,
+     656
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/townhall/lvl08/main.webp",
+      "angle": 0,
+      "smoke": [
+       435.54,
+       297.78
+      ],
+      "flag": [
+       386.15,
+       93.57
+      ]
+     }
+    }
+   },
+   "9": {
+    "cell": 768,
+    "px_per_tile": 164.56,
+    "anchor": [
+     384.0,
+     488.46
+    ],
+    "content_bbox": [
+     97,
+     45,
+     671,
+     665
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/townhall/lvl09/main.webp",
+      "angle": 0,
+      "smoke": [
+       438.5,
+       286.82
+      ],
+      "flag": [
+       386.27,
+       70.87
+      ]
+     }
+    }
+   },
+   "10": {
+    "cell": 768,
+    "px_per_tile": 164.56,
+    "anchor": [
+     384.0,
+     488.46
+    ],
+    "content_bbox": [
+     81,
+     21,
+     687,
+     675
+    ],
+    "files": {
+     "main": {
+      "path": "assets3d/townhall/lvl10/main.webp",
+      "angle": 0,
+      "smoke": [
+       441.46,
+       275.86
+      ],
+      "flag": [
+       386.39,
+       48.18
+      ]
      }
     }
    }

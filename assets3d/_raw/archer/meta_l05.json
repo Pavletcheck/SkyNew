@@ -1,11 +1,11 @@
 {
  "kind": "archer_tower",
  "level": 5,
- "cell": 512,
+ "cell": 640,
  "px_per_tile": 164.56,
  "anchor": [
-  256.0,
-  403.16
+  320.0,
+  442.63
  ],
  "footprint": [
   3,
@@ -16,128 +16,128 @@
    "file": "assets3d/_raw/archer/lvl05/ang000.png",
    "angle": 0.0,
    "muzzle": [
-    175.41,
-    239.5
+    234.88,
+    269.76
    ]
   },
   "ang022.5": {
    "file": "assets3d/_raw/archer/lvl05/ang022.5.png",
    "angle": 22.5,
    "muzzle": [
-    212.39,
-    254.94
+    273.93,
+    286.07
    ]
   },
   "ang045": {
    "file": "assets3d/_raw/archer/lvl05/ang045.png",
    "angle": 45.0,
    "muzzle": [
-    256.0,
-    260.36
+    320.0,
+    291.8
    ]
   },
   "ang067.5": {
    "file": "assets3d/_raw/archer/lvl05/ang067.5.png",
    "angle": 67.5,
    "muzzle": [
-    299.61,
-    254.94
+    366.07,
+    286.07
    ]
   },
   "ang090": {
    "file": "assets3d/_raw/archer/lvl05/ang090.png",
    "angle": 90.0,
    "muzzle": [
-    336.59,
-    239.5
+    405.12,
+    269.76
    ]
   },
   "ang112.5": {
    "file": "assets3d/_raw/archer/lvl05/ang112.5.png",
    "angle": 112.5,
    "muzzle": [
-    361.3,
-    216.39
+    431.22,
+    245.35
    ]
   },
   "ang135": {
    "file": "assets3d/_raw/archer/lvl05/ang135.png",
    "angle": 135.0,
    "muzzle": [
-    369.97,
-    189.13
+    440.38,
+    216.56
    ]
   },
   "ang157.5": {
    "file": "assets3d/_raw/archer/lvl05/ang157.5.png",
    "angle": 157.5,
    "muzzle": [
-    361.3,
-    161.87
+    431.22,
+    187.77
    ]
   },
   "ang180": {
    "file": "assets3d/_raw/archer/lvl05/ang180.png",
    "angle": 180.0,
    "muzzle": [
-    336.59,
-    138.76
+    405.12,
+    163.36
    ]
   },
   "ang202.5": {
    "file": "assets3d/_raw/archer/lvl05/ang202.5.png",
    "angle": 202.5,
    "muzzle": [
-    299.61,
-    123.32
+    366.07,
+    147.05
    ]
   },
   "ang225": {
    "file": "assets3d/_raw/archer/lvl05/ang225.png",
    "angle": 225.0,
    "muzzle": [
-    256.0,
-    117.89
+    320.0,
+    141.32
    ]
   },
   "ang247.5": {
    "file": "assets3d/_raw/archer/lvl05/ang247.5.png",
    "angle": 247.5,
    "muzzle": [
-    212.39,
-    123.32
+    273.93,
+    147.05
    ]
   },
   "ang270": {
    "file": "assets3d/_raw/archer/lvl05/ang270.png",
    "angle": 270.0,
    "muzzle": [
-    175.41,
-    138.76
+    234.88,
+    163.36
    ]
   },
   "ang292.5": {
    "file": "assets3d/_raw/archer/lvl05/ang292.5.png",
    "angle": 292.5,
    "muzzle": [
-    150.7,
-    161.87
+    208.78,
+    187.77
    ]
   },
   "ang315": {
    "file": "assets3d/_raw/archer/lvl05/ang315.png",
    "angle": 315.0,
    "muzzle": [
-    142.03,
-    189.13
+    199.62,
+    216.56
    ]
   },
   "ang337.5": {
    "file": "assets3d/_raw/archer/lvl05/ang337.5.png",
    "angle": 337.5,
    "muzzle": [
-    150.7,
-    216.39
+    208.78,
+    245.35
    ]
   }
  }

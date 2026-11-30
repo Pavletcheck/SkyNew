@@ -2984,6 +2984,24 @@
       drawTerrain(ctx);
       drawDeployZone(ctx, now);
 
+      // травяной след под 3D-зданиями противника
+      if (Sky.Art && Sky.Art.drawGrassTrail && Sky.Assets && Sky.Assets.has) {
+        const trail = (b) => {
+          if (b.destroyed || b.hidden) return;
+          if (!Sky.Assets.has(b.type)) return;
+          const p = Sky.Iso.project(b.x + b.w / 2, b.y + b.h / 2);
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          Sky.Art.drawGrassTrail(ctx, b.w, b.h, {
+            wall: b.type === 'wall',
+            seed: b.x * 37 + b.y * 61 + (b.uid || 0) * 13
+          });
+          ctx.restore();
+        };
+        for (let i = 0; i < S.walls.length; i++) trail(S.walls[i]);
+        for (let i = 0; i < S.buildings.length; i++) trail(S.buildings[i]);
+      }
+
       const list = S.drawList;
       list.length = 0;
       for (let i = 0; i < S.walls.length; i++) {

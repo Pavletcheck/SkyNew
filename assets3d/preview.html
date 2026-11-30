@@ -137,6 +137,12 @@
       <div class="cap" id="scap"></div>
     </div>
 
+    <div class="card" style="margin-bottom:16px">
+      <h2>Цитадель (4×4, 10 уровней)</h2>
+      <canvas id="cvTown" width="1800" height="360"></canvas>
+      <div class="cap" id="tcap2">золотая/черепичная крыша, каменное основание, флаг; точки <code>smoke</code> и <code>flag</code> в манифесте</div>
+    </div>
+
     <div class="card">
       <h2>Все уровни пушки (вид сбоку, игровой масштаб)</h2>
       <div class="stripWrap"><canvas id="cvStrip" width="1800" height="240"></canvas></div>
@@ -237,6 +243,8 @@ function preload(){
     if (t) for (const k in t.files) img("../" + t.files[k].path);
     const s = M.gold_storage && M.gold_storage.levels[lvlKey(l)];
     if (s) for (const k in s.files) img("../" + s.files[k].path);
+    const th = M.townhall && M.townhall.levels[lvlKey(l)];
+    if (th) for (const k in th.files) img("../" + th.files[k].path);
   }
 }
 
@@ -449,6 +457,40 @@ function drawStore(){
   $("#scap").innerHTML = `<code>${r.f.path}</code><br>заполнение <b>${r.f.fill}</b> · 5 состояний на уровень`;
 }
 
+/* ---------- citadel strip ---------- */
+const cvT = document.getElementById("cvTown"), ctxT = cvT && cvT.getContext("2d");
+function drawTown(){
+  if (!ctxT || !M.townhall) return;
+  const cell = cvT.width / 10;
+  ctxT.clearRect(0,0,cvT.width,cvT.height);
+  ctxT.fillStyle = "#9aa3bb";
+  ctxT.font = "600 16px Segoe UI, sans-serif";
+  ctxT.textAlign = "center";
+  for (let l=1;l<=10;l++){
+    const L = M.townhall.levels[lvlKey(l)];
+    if (!L) continue;
+    const f = L.files.main;
+    const im = img("../" + f.path);
+    const s = cell / L.cell * 1.02;
+    const cx = (l-1)*cell + cell/2;
+    const cy = 60 + 230;
+    if (im.complete){
+      ctxT.drawImage(im, cx - L.anchor[0]*s, cy - L.anchor[1]*s, im.width*s, im.height*s);
+      // flag + smoke markers
+      ctxT.fillStyle = "rgba(246,201,69,.9)";
+      for (const [pt, col] of [[f.flag, "rgba(246,201,69,.95)"], [f.smoke, "rgba(150,200,255,.9)"]]){
+        if (!pt) continue;
+        ctxT.fillStyle = col;
+        ctxT.beginPath();
+        ctxT.arc(cx + (pt[0]-L.anchor[0])*s, cy + (pt[1]-L.anchor[1])*s, 3.2, 0, 7);
+        ctxT.fill();
+      }
+    }
+    ctxT.fillStyle = "#9aa3bb";
+    ctxT.fillText("ур. " + l, cx, 30);
+  }
+}
+
 /* ---------- level strip ---------- */
 const cvS = $("#cvStrip"), ctxS = cvS.getContext("2d");
 function drawStrip(){
@@ -473,7 +515,7 @@ function drawStrip(){
 }
 
 /* ---------- interaction ---------- */
-function drawAll(){ drawCannon(); drawWall(); drawTower(); drawStore(); drawStrip(); }
+function drawAll(){ drawCannon(); drawWall(); drawTower(); drawStore(); drawTown(); drawStrip(); }
 
 $("#lv").oninput = e => { state.lv = +e.target.value; $("#lvVal").textContent = state.lv; preload(); drawCannon(); };
 $("#ang").oninput = e => { state.ang = +e.target.value; $("#angVal").textContent = (state.ang*22.5)+"°"; drawCannon(); };

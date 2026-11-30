@@ -30,7 +30,7 @@ BOLT_LOCAL = Vector((1.06, 0.0, BALLISTA_Z + 0.45))
 
 
 def level_scale(level):
-    return 0.700 + 0.056 * (level - 1)
+    return 0.700 + 0.069 * (level - 1)
 
 
 def level_config(level):
@@ -65,7 +65,8 @@ def level_config(level):
                    balcony=True, body_h=1.58)
     if lv == 10:
         cfg.update(stone=True, wood_body=False, wall="obsidian", wall_d="obsidianD",
-                   wall_l="obsidianL", stone_c="obsidianD", metal="goldD",
+                   wall_l="obsidianL", stone_c="obsidian", stone_d="obsidianD",
+                   metal="goldD",
                    metal_d="bronzeD", metal_l="goldL", accent="crystal",
                    accent_l="crystalL", balcony=True, elite=True, body_h=1.62)
     if lv >= 8:
@@ -83,24 +84,21 @@ def _ring_bolts(parts, r, z, n, mat, mat_l=None, s=0.024):
             T.ico(parts, s * 0.55, (math.cos(a) * r, math.sin(a) * r, z + s), sub=1, mat=mat_l)
 
 
-def build_plinth(cfg):
+def build_base(cfg):
+    """Square stone footing that belongs to the tower (no detached platform)."""
     p = []
-    stone = cfg["stone"]
-    T.cyl(p, 1.000, 0.070, (0, 0, 0.035), verts=8, mat="ironD", bevel=0.010)
-    T.cyl(p, 0.965, 0.130, (0, 0, 0.135), verts=8,
-          mat=cfg["stone_d"] if stone else "woodD", bevel=0.014)
-    T.cyl(p, 0.905, 0.085, (0, 0, 0.238), verts=8,
-          mat="stoneD" if stone else "woodDD", bevel=0.012)
-    T.cyl(p, 0.860, 0.105, (0, 0, 0.333), verts=8,
-          mat=cfg["stone_c"] if stone else "wood", bevel=0.014)
-    T.cyl(p, 0.905, 0.030, (0, 0, 0.288), verts=8, mat=cfg["trim"], bevel=0.006)
-    _ring_bolts(p, 0.82, 0.386, 8, cfg["metal_d"], cfg["trim_l"], 0.026)
-
-    # steps up to the door on the +Y (screen left-down) side
+    T.cube(p, (1.62, 1.62, 0.22), (0, 0, 0.11), bevel=0.030, mat=cfg["stone_d"])
+    T.cube(p, (1.50, 1.50, 0.17), (0, 0, 0.30), bevel=0.026, mat=cfg["stone_c"])
+    T.cube(p, (1.56, 1.56, 0.05), (0, 0, 0.405), bevel=0.010, mat=cfg["trim"])
+    for sx, sy in ((1, 1), (1, -1), (-1, 1), (-1, -1)):
+        T.cube(p, (0.20, 0.20, 0.42), (sx * 0.71, sy * 0.71, 0.21), bevel=0.014,
+               mat=cfg["stone_d"])
+    _ring_bolts(p, 0.76, 0.30, 4, cfg["metal_d"], cfg["trim_l"], 0.024)
+    # steps up to the door on the +Y side
     for i in range(3):
-        T.cube(p, (0.46 - i * 0.06, 0.13, 0.075), (0.10, 0.80 - i * 0.10, 0.20 - i * 0.055),
-               bevel=0.012, mat=cfg["stone_d"] if stone else "woodD")
-    return T.join(p, "SNA_plinth")
+        T.cube(p, (0.44 - i * 0.05, 0.15, 0.075), (0.05, 0.86 - i * 0.11, 0.16 - i * 0.05),
+               bevel=0.012, mat=cfg["stone_d"])
+    return T.join(p, "SNA_base")
 
 
 def build_body(cfg):
@@ -251,18 +249,18 @@ def build(level, coll):
     T.MAT["crystalL"] = T.flat("crystalL")
     T.MAT["hole"] = T.flat("hole")
 
-    plinth = build_plinth(cfg)
+    base = build_base(cfg)
     body = build_body(cfg)
     top = build_top(cfg)
     ballista = build_ballista(cfg)
 
-    for ob in (plinth, body, top, ballista):
+    for ob in (base, body, top, ballista):
         T.origin_to_world(ob)
     dz = cfg["body_h"] - BODY_H
     if abs(dz) > 1e-6:
         ballista.data.transform(Matrix.Translation(Vector((0, 0, dz))))
 
-    static = [plinth, body, top]
+    static = [base, body, top]
     bl = T.outline_of(coll, ballista, 0.026)
     for ob in static:
         T.outline_of(coll, ob, 0.030)

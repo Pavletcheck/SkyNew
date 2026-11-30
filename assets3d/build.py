@@ -30,6 +30,7 @@ import wall_model as W
 import fire_model as F
 import archer_model as A
 import storage_model as S
+import citadel_model as CT
 
 RAW = os.path.join(ASSETS, "_raw")
 CANVAS = 512
@@ -40,8 +41,13 @@ WALL_ORTHO = 2.2
 FIRE_ORTHO = FIRE_CANVAS / (CANVAS / ORTHO)
 CANNON_TARGET = (0, 0, 0.62)
 WALL_TARGET = (0, 0, 0.62)
-ARCHER_TARGET = (0, 0, 1.62)
-STORAGE_TARGET = (0, 0, 1.08)
+ARCHER_CANVAS = 640
+ARCHER_ORTHO = ARCHER_CANVAS / 164.56 * math.sqrt(2.0)
+ARCHER_TARGET = (0, 0, 1.35)
+STORAGE_TARGET = (0, 0, 0.62)
+CITADEL_CANVAS = 768
+CITADEL_ORTHO = CITADEL_CANVAS / 164.56 * math.sqrt(2.0)
+CITADEL_TARGET = (0, 0, 1.15)
 ANGLES = [i * 22.5 for i in range(16)]
 FORMS = ["single",
          "end_px", "end_nx", "end_py", "end_ny",
@@ -189,12 +195,12 @@ def job_archer(levels, angles=None):
         t0 = time.time()
         coll = T.new_collection("SkyNew_Archer")
         info = A.build(level, coll)
-        cam = T.setup_rig(coll, ortho_scale=ORTHO, target=ARCHER_TARGET,
-                          resolution=CANVAS, samples=24)
+        cam = T.setup_rig(coll, ortho_scale=ARCHER_ORTHO, target=ARCHER_TARGET,
+                          resolution=ARCHER_CANVAS, samples=24)
         T.hide_all_except("SkyNew_Archer")
         entry = {
-            "kind": "archer_tower", "level": level, "cell": CANVAS,
-            "px_per_tile": round(CANVAS / ORTHO * math.sqrt(2.0), 2),
+            "kind": "archer_tower", "level": level, "cell": ARCHER_CANVAS,
+            "px_per_tile": round(ARCHER_CANVAS / ARCHER_ORTHO * math.sqrt(2.0), 2),
             "anchor": list(T.anchor_px(cam, (0, 0, 0))),
             "footprint": [3, 3], "frames": {},
         }
@@ -245,6 +251,35 @@ def job_storage(levels):
         print("STORAGE lvl%02d %d fills in %.1fs" % (level, len(fills), time.time() - t0))
 
 
+def job_citadel(levels):
+    """Town hall: one view per level, 768px canvas, smoke/flag anchors."""
+    for level in levels:
+        t0 = time.time()
+        coll = T.new_collection("SkyNew_Citadel")
+        info = CT.build(level, coll)
+        cam = T.setup_rig(coll, ortho_scale=CITADEL_ORTHO, target=CITADEL_TARGET,
+                          resolution=CITADEL_CANVAS, samples=24)
+        T.hide_all_except("SkyNew_Citadel")
+        outdir = os.path.join(RAW, "citadel", "lvl%02d" % level)
+        os.makedirs(outdir, exist_ok=True)
+        path = os.path.join(outdir, "main.png")
+        T.render_still(path)
+        entry = {
+            "kind": "townhall", "level": level, "cell": CITADEL_CANVAS,
+            "px_per_tile": round(CITADEL_CANVAS / CITADEL_ORTHO * math.sqrt(2.0), 2),
+            "anchor": list(T.anchor_px(cam, (0, 0, 0))),
+            "footprint": [4, 4], "frames": {},
+        }
+        smoke = T.anchor_px(cam, info["root"].matrix_world @ info["smoke_local"])
+        flag = T.anchor_px(cam, info["root"].matrix_world @ info["flag_local"])
+        entry["frames"]["main"] = {
+            "file": os.path.relpath(path, ROOT).replace("\\", "/"),
+            "angle": 0, "smoke": list(smoke), "flag": list(flag),
+        }
+        save_meta("citadel", "l%02d" % level, entry)
+        print("CITADEL lvl%02d in %.1fs" % (level, time.time() - t0))
+
+
 def run(job, levels, forms=None):
     print("JOB", job, levels, forms)
     if job == "cannon":
@@ -257,12 +292,15 @@ def run(job, levels, forms=None):
         job_archer(levels)
     elif job == "storage":
         job_storage(levels)
+    elif job == "citadel":
+        job_citadel(levels)
     elif job == "all":
         job_cannon(levels)
         job_wall(levels)
         job_fire([1])
         job_archer(levels)
         job_storage(levels)
+        job_citadel(levels)
     print("DONE", job)
 
 

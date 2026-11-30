@@ -699,6 +699,25 @@
         ctx.restore();
       }
 
+      // травяной след под 3D-зданиями (под спрайтами, над землёй)
+      if (Sky.Art && Sky.Art.drawGrassTrail && Sky.Assets && Sky.Assets.has) {
+        for (const b of S.game.buildings) {
+          if (!Sky.Assets.has(b.type)) continue;
+          const def = S.def(b.type);
+          if (!def) continue;
+          if (!this.onScreen(b, def)) continue;
+          const [w, h] = def.size;
+          const p = Iso.project(b.x + w / 2, b.y + h / 2);
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          Sky.Art.drawGrassTrail(ctx, w, h, {
+            wall: b.type === 'wall',
+            seed: b.x * 37 + b.y * 61 + b.type.length * 7
+          });
+          ctx.restore();
+        }
+      }
+
       // подсветка клеток при размещении
       // (рисуется поверх зданий, чтобы её было видно)
 
