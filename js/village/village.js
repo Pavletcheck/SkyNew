@@ -89,8 +89,10 @@
       }
       if (!this._spriteSub) {
         this._spriteSub = true;
-        // Спрайты догрузились после старта — сбрасываем закэшированный арт.
-        Sky.Bus.on('assets:ready', () => { this._spriteKey = ''; });
+        // Спрайт догрузился после старта — сбрасываем закэшированный арт.
+        const reset = () => { this._spriteKey = ''; };
+        Sky.Bus.on('assets:ready', reset);
+        Sky.Bus.on('assets:item', reset);
       }
       if (!S.game.tutorial || S.game.tutorial < 1) {
         S.game.tutorial = 1;

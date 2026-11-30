@@ -2910,18 +2910,7 @@
     }
   }
 
-  /* Заглушка, если 3D-спрайта для пушки/стены ещё нет: простой серый изобокс. */
-  function drawMissingSpriteBox(ctx, type, w, h, ghost) {
-    groundShadow(ctx, w, h, ghost ? 0.1 : 0.2);
-    const fw = Math.min(w * 0.7, 2.2);
-    const fh = Math.min(h * 0.7, 2.2);
-    const hgt = type === 'wall' ? 18 : 26;
-    prism(ctx, 0, 0, fw, fh, hgt, {
-      top: '#c9cedb', left: '#8d94a5', right: '#adb4c6', stroke: OL, lw: 2
-    }, 1);
-    line(ctx, -fw * 10, -hgt * 0.55, fw * 10, -hgt * 0.55, 'rgba(60,70,90,0.45)', 2);
-    line(ctx, -fw * 7, -hgt * 0.25, fw * 7, -hgt * 0.25, 'rgba(60,70,90,0.35)', 1.6);
-  }
+  /* 3D-спрайт из assets3d, если кадр уже загружен. Иначе — процедурный арт. */
 
   /* Заполнение складов, когда в спрайтах нет кадров с fill: небольшой
      процедурный индикатор у переднего края основания. */
@@ -2996,19 +2985,6 @@
       }
       ctx.restore();
       return true;
-    }
-
-    // Пушка и стена больше не рисуются процедурно: только серая заглушка.
-    if (type === 'cannon' || type === 'wall') {
-      drawMissingSpriteBox(ctx, type, w, h, ghost);
-      if (ghost) {
-        ctx.save();
-        ctx.globalAlpha *= 0.35;
-        diamond(ctx, w, h, 0, 0, 0.2, false, '#9fd8ff', 3);
-        ctx.restore();
-      }
-      ctx.restore();
-      return false;
     }
 
     groundShadow(ctx, w, h, ghost ? 0.1 : 0.22);

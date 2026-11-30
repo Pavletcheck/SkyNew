@@ -82,7 +82,7 @@
   }
 
   /* Склад: файлы fill000..fill100 (или fills) -> ближайшее заполнение. */
-  function buildFillEntries(src, images, assumeFill) {
+  function buildFillEntries(src, assumeFill) {
     const entries = [];
     if (!src) return entries;
     const list = Array.isArray(src)
@@ -104,8 +104,7 @@
       if (!looksFill) continue;
       if (fillVal == null) fillVal = parseFillKey(key);
       if (fillVal == null) continue;
-      if (!images[path]) continue;
-      entries.push({ img: images[path], fill: fillVal, path });
+      entries.push({ path, fill: fillVal });
     }
     entries.sort((a, b) => a.fill - b.fill);
     return entries;
@@ -246,22 +245,43 @@
     tile: null,
     camera: null,
     frameCount: 0,
+    loaded: 0,
+    total: 0,
     _types: Object.create(null),
     _cache: new Map(),
+    _images: Object.create(null),
+    _failed: Object.create(null),
+    _queue: [],
+    _queued: Object.create(null),
+    _active: 0,
+    _maxConcurrent: 6,
+    _done: 0,
+    _gen: 0,
+    _manifestAbs: null,
     _loadToken: 0,
     _total: 0,
 
-    /* Асинхронная загрузка манифеста и картинок. Никогда не бросает. */
+    /* Загружаем только манифест (индекс). Картинки — лениво, по get(). */
     load(url) {
       const self = this;
       url = url || DEFAULT_URL;
       const token = ++this._loadToken;
+      this._gen = token;
       this.loading = true;
       this.ready = false;
       this.error = null;
       this.url = url;
       this._cache.clear();
       this._types = Object.create(null);
+      this._images = Object.create(null);
+      this._failed = Object.create(null);
+      this._queue = [];
+      this._queued = Object.create(null);
+      this._active = 0;
+      this._done = 0;
+      this.loaded = 0;
+      this.total = 0;
+      this._total = 0;
 
       let abs;
       try {
@@ -283,26 +303,16 @@
           self.manifest = manifest;
           self.tile = manifest.tile || null;
           self.camera = manifest.camera || null;
+          self._manifestAbs = abs;
+          self._types = self._buildTypes(manifest);
+          self.frameCount = self._count();
+          self.total = files.length;
           self._total = files.length;
           self._emitProgress(0, files.length);
-
-          let done = 0;
-          const images = Object.create(null);
-          return Promise.all(files.map((path) => {
-            return loadImageCandidates(resolveCandidates(path, abs)).then((img) => {
-              if (img) images[path] = img;
-              done++;
-              if (token === self._loadToken) self._emitProgress(done, files.length);
-            });
-          })).then(() => {
-            if (token !== self._loadToken) return self;
-            self._types = self._buildTypes(manifest, images);
-            self.frameCount = self._count();
-            return self._finish(token, self.frameCount, files.length, null);
-          });
+          return self._finish(token, self.frameCount, files.length, null);
         })
         .catch((err) => {
-          // 404 / нет доступа / битый JSON — тихий откат на заглушки.
+          // 404 / нет доступа / битый JSON — тихий откат на процедурный арт.
           if (token !== self._loadToken) return self;
           self._types = Object.create(null);
           self.frameCount = 0;
@@ -310,7 +320,44 @@
         });
     },
 
-    _buildTypes(manifest, images) {
+    /* Поставить ровно один файл в очередь (дедуп + лимит параллельных). */
+    _enqueue(path) {
+      if (!path || this._images[path] || this._failed[path] || this._queued[path]) return;
+      this._queued[path] = 1;
+      this._queue.push({ path, gen: this._gen });
+      this._pump();
+    },
+
+    _pump() {
+      const self = this;
+      while (this._active < this._maxConcurrent && this._queue.length) {
+        const item = this._queue.shift();
+        const path = item.path;
+        const gen = item.gen;
+        if (this._images[path] || this._failed[path]) continue;
+        this._active++;
+        loadImageCandidates(resolveCandidates(path, this._manifestAbs)).then((img) => {
+          if (gen !== self._gen) return; // манифест перезагрузили — старый ответ игнорируем
+          self._active--;
+          self._done++;
+          delete self._queued[path];
+          if (img) {
+            self._images[path] = img;
+            self.loaded++;
+            self._cache.clear();
+            if (window.Sky && Sky.Bus) {
+              Sky.Bus.emit('assets:item', { key: path, img });
+            }
+          } else {
+            self._failed[path] = 1;
+          }
+          self._emitProgress(self._done, self.total);
+          self._pump();
+        });
+      }
+    },
+
+    _buildTypes(manifest) {
       const types = Object.create(null);
       const tw = gameTileW();
 
@@ -343,7 +390,7 @@
 
           /* Склад: набор кадров заполнения (0/25/50/75/100%). */
           const fillsAvailable = L.fills && (Array.isArray(L.fills) ? L.fills.length : Object.keys(L.fills).length);
-          const fillEntries = buildFillEntries(fillsAvailable ? L.fills : L.files, images, !!fillsAvailable);
+          const fillEntries = buildFillEntries(fillsAvailable ? L.fills : L.files, !!fillsAvailable);
           if (fillEntries.length) {
             outLevels[level] = Object.assign({ mode: 'fill', entries: fillEntries }, base);
             continue;
@@ -354,17 +401,11 @@
             const entries = [];
             for (const fk in L.frames) {
               const f = L.frames[fk];
-              if (!f || !Array.isArray(f.frames)) continue;
-              const imgs = [];
-              for (let i = 0; i < f.frames.length; i++) {
-                const img = images[f.frames[i]];
-                if (img) imgs.push(img);
-              }
-              if (!imgs.length) continue;
+              if (!f || !Array.isArray(f.frames) || !f.frames.length) continue;
               entries.push({
                 angle: num(f.angle, parseAngleKey(fk) || 0),
-                frames: imgs,
-                count: imgs.length
+                frames: f.frames.slice(),
+                count: f.frames.length
               });
             }
             if (entries.length) {
@@ -384,13 +425,13 @@
             for (let i = 0; i < fileKeys.length; i++) {
               const fk = fileKeys[i];
               const f = L.files[fk];
-              if (!f || !images[f.path] || usedPaths[f.path]) continue;
+              if (!f || !f.path || usedPaths[f.path]) continue;
               usedPaths[f.path] = 1;
               const joinsMask = maskFromJoins(f.joins);
               const mask = joinsMask != null ? joinsMask : (SHAPE_MASK[fk] != null ? SHAPE_MASK[fk] : null);
               const category = mask != null ? classifyMask(mask) : 'other';
               entries.push({
-                img: images[f.path],
+                path: f.path,
                 form: fk,
                 joinsMask: mask,
                 category,
@@ -406,7 +447,7 @@
           for (let i = 0; i < fileKeys.length; i++) {
             const fk = fileKeys[i];
             const f = L.files[fk];
-            if (!f || !images[f.path]) continue;
+            if (!f || !f.path) continue;
             const angle = f.angle != null ? num(f.angle, 0) : (parseAngleKey(fk) || 0);
             let muzzle = null;
             if (Array.isArray(f.muzzle) && f.muzzle.length >= 2) {
@@ -416,7 +457,7 @@
               };
             }
             entries.push({
-              img: images[f.path],
+              path: f.path,
               angle: ((angle % 360) + 360) % 360,
               muzzle
             });
@@ -485,7 +526,7 @@
     },
 
     _emitProgress(done, total) {
-      if (window.Sky && Sky.Bus) Sky.Bus.emit('assets:progress', { done, total });
+      if (window.Sky && Sky.Bus) Sky.Bus.emit('assets:progress', { done, total, loaded: this.loaded });
     },
 
     has(type) {
@@ -517,40 +558,44 @@
       let rec = null;
       if (L.mode === 'angle') {
         const e = nearestAngle(L.entries, angle);
-        if (e) {
-          rec = {
-            img: e.img,
-            ax: L.anchor.x,
-            ay: L.anchor.y,
-            w: L.w,
-            h: L.h,
-            scale: L.scale,
-            level: L.level,
-            cell: L.cell,
-            px_per_tile: L.px_per_tile,
-            angle: e.angle,
-            muzzle: e.muzzle || null
-          };
-        }
+        if (!e) return null;
+        const img = this._images[e.path];
+        if (!img) { this._enqueue(e.path); return null; }
+        rec = {
+          img,
+          path: e.path,
+          ax: L.anchor.x,
+          ay: L.anchor.y,
+          w: L.w,
+          h: L.h,
+          scale: L.scale,
+          level: L.level,
+          cell: L.cell,
+          px_per_tile: L.px_per_tile,
+          angle: e.angle,
+          muzzle: e.muzzle || null
+        };
       } else if (L.mode === 'wall') {
         const e = pickWallEntry(L.entries, m, shape);
-        if (e) {
-          rec = {
-            img: e.img,
-            ax: L.anchor.x,
-            ay: L.anchor.y,
-            w: L.w,
-            h: L.h,
-            scale: L.scale,
-            level: L.level,
-            cell: L.cell,
-            px_per_tile: L.px_per_tile,
-            shape: m != null ? classifyMask(m) : e.form,
-            form: e.form,
-            mask: m,
-            joins: e.joinsMask
-          };
-        }
+        if (!e) return null;
+        const img = this._images[e.path];
+        if (!img) { this._enqueue(e.path); return null; }
+        rec = {
+          img,
+          path: e.path,
+          ax: L.anchor.x,
+          ay: L.anchor.y,
+          w: L.w,
+          h: L.h,
+          scale: L.scale,
+          level: L.level,
+          cell: L.cell,
+          px_per_tile: L.px_per_tile,
+          shape: m != null ? classifyMask(m) : e.form,
+          form: e.form,
+          mask: m,
+          joins: e.joinsMask
+        };
       } else if (L.mode === 'fill') {
         const want = f == null ? 0.5 : f;
         let e = L.entries[0], bd = Infinity;
@@ -558,23 +603,26 @@
           const d = Math.abs(L.entries[i].fill - want);
           if (d < bd) { bd = d; e = L.entries[i]; }
         }
-        if (e) {
-          rec = {
-            img: e.img,
-            ax: L.anchor.x,
-            ay: L.anchor.y,
-            w: L.w,
-            h: L.h,
-            scale: L.scale,
-            level: L.level,
-            cell: L.cell,
-            px_per_tile: L.px_per_tile,
-            fill: e.fill,
-            shape: 'fill'
-          };
-        }
+        if (!e) return null;
+        const img = this._images[e.path];
+        if (!img) { this._enqueue(e.path); return null; }
+        rec = {
+          img,
+          path: e.path,
+          ax: L.anchor.x,
+          ay: L.anchor.y,
+          w: L.w,
+          h: L.h,
+          scale: L.scale,
+          level: L.level,
+          cell: L.cell,
+          px_per_tile: L.px_per_tile,
+          fill: e.fill,
+          shape: 'fill'
+        };
       }
 
+      if (!rec) return null;
       this._cache.set(key, rec);
       return rec;
     },
@@ -590,8 +638,13 @@
       let idx = Math.round(num(frame, 0));
       if (idx < 0) idx = 0;
       if (idx >= e.frames.length) idx = e.frames.length - 1;
-      const img = e.frames[idx];
-      if (!img) return null;
+      const path = e.frames[idx];
+      const img = this._images[path];
+      if (!img) {
+        // Вспышка короткая — тянем все её кадры для этого угла сразу.
+        for (let i = 0; i < e.frames.length; i++) this._enqueue(e.frames[i]);
+        return null;
+      }
       return {
         img,
         ax: L.anchor.x,

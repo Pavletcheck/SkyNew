@@ -65,9 +65,10 @@
   const spriteCache = new Map();
   let GROUND = null;
 
-  // Спрайты догрузились после старта боя — пересоберём закэшированный арт.
+  // Спрайты догружаются после старта боя — пересоберём закэшированный арт.
   if (Sky.Bus && typeof Sky.Bus.on === 'function') {
     Sky.Bus.on('assets:ready', () => { spriteCache.clear(); });
+    Sky.Bus.on('assets:item', () => { spriteCache.clear(); });
   }
 
   /* ================= утилиты ================= */
