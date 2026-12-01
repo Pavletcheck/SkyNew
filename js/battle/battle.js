@@ -3651,6 +3651,22 @@
     S._panHintT = setTimeout(dismissPanHint, 3600);
   }
 
+  function preloadVisibleAssets() {
+    const A = Sky.Assets;
+    if (!A || !A.get || !A.has) return;
+    const list = S.buildings.concat(S.walls);
+    for (let i = 0; i < list.length; i++) {
+      const b = list[i];
+      if (b.destroyed || b.hidden) continue;
+      if (!A.has(b.type)) continue;
+      const mask = b.wall ? wallMask(b) : null;
+      const shape = mask != null ? wallShapeFromMask(mask) : null;
+      A.get(b.type, b.level || 1, 0, shape, mask, null);
+      if (A.hasSpin && A.hasSpin(b.type)) A.getSpin(b.type, b.level || 1, null, 0, 0);
+      if (b.type === 'hidden_tesla') A.get(b.type, b.level || 1, 0, null, null, null, 'hidden');
+    }
+  }
+
   /* ================= сцена ================= */
   const scene = {
     blockPan: false,
@@ -3691,6 +3707,7 @@
 
       resetCombat(enemy);
       buildDeployGrid();
+      preloadVisibleAssets();
       const fx = fxModule();
       if (fx && typeof fx.clear === 'function') {
         try { fx.clear(); } catch (e) { /* ignore */ }

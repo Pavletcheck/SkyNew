@@ -48,7 +48,7 @@
         trophies: 0,
         attackLog: [],
         stats: { attacks: 0, wins: 0, stars: 0, lootGold: 0, lootElixir: 0 },
-        settings: { sound: true, music: true, quality: 'auto' },
+        settings: { sound: true, music: true, quality: 'auto', sfxVolume: 0.8, musicVolume: 0.6, ambientVolume: 0.7 },
         tutorial: 0
       };
       this.game = g;
@@ -139,7 +139,10 @@
           g.spells = g.spells || {};
           g.heroes = g.heroes || { king: { level: 0 }, queen: { level: 0 } };
           g.stats = g.stats || { attacks: 0, wins: 0, stars: 0, lootGold: 0, lootElixir: 0 };
-          g.settings = Object.assign({ sound: true, music: true, quality: 'auto' }, g.settings || {});
+          g.settings = Object.assign({
+            sound: true, music: true, quality: 'auto',
+            sfxVolume: 0.8, musicVolume: 0.6, ambientVolume: 0.7
+          }, g.settings || {});
           g.attackLog = g.attackLog || [];
           if (typeof g.xp !== 'number' || !isFinite(g.xp) || g.xp < 0) g.xp = 0;
           if (!g.xpAwards || typeof g.xpAwards !== 'object') g.xpAwards = {};
@@ -1143,6 +1146,7 @@
           g.army[id] = (g.army[id] || 0) + first.count;
           g.training.shift();
           dirty = true;
+          if (Sky.Bus) Sky.Bus.emit('troop:trained', { id, count: first.count });
         }
       }
 

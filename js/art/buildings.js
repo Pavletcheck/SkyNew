@@ -3442,6 +3442,19 @@
       return true;
     }
 
+    // У типа есть 3D-ассеты, но кадр ещё не загрузился: не рисуем старый
+    // процедурный арт, чтобы не было «двойников». Остаётся мягкая тень.
+    if (window.Sky && Sky.Assets && Sky.Assets.has && Sky.Assets.has(type)) {
+      if (ghost) {
+        ctx.save();
+        ctx.globalAlpha *= 0.35;
+        diamond(ctx, w, h, 0, 0, 0.2, false, '#9fd8ff', 3);
+        ctx.restore();
+      }
+      ctx.restore();
+      return false;
+    }
+
     const b = {
       ctx, type, w, h, lv, t, damaged: dmg, ghost, selected: !!o.selected,
       tier, fill, fillStep, fillLevel: fillStep / 4,

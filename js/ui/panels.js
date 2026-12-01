@@ -192,7 +192,8 @@
     '@media (max-width:520px){.sky-army{top:calc(144px + var(--safe-t));}}',
     '.sky-army > *{width:100%;max-width:980px;margin-left:auto;margin-right:auto;}',
     '.army-head{display:flex;align-items:center;gap:8px;flex:none;}',
-    '.army-h-title{display:flex;align-items:center;gap:6px;font-size:21px;white-space:nowrap;}',
+    '.army-h-title{display:flex;align-items:center;gap:6px;font-size:21px;white-space:nowrap;min-width:0;}',
+    '.army-h-title span{overflow:hidden;text-overflow:ellipsis;}',
     '.army-h-title svg{width:30px;height:30px;}',
     '.army-cap{margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:1px;',
     '  font-size:15px;color:var(--dim);white-space:nowrap;line-height:1.15;}',
@@ -201,6 +202,20 @@
     '.army-ships svg{width:20px;height:20px;flex:none;}',
     '.army-cap.overflow .army-troops b, .army-cap.overflow .cap-all{color:#ffb3a8;}',
     '.cap-warn{color:#ffb3a8;font-weight:800;}',
+    '@media (max-width:520px){',
+    '  .army-h-title{font-size:15px;gap:3px;flex:1 1 auto;min-width:0;}',
+    '  .army-h-title svg{width:22px;height:22px;flex:none;}',
+    '  .army-cap{font-size:11px;flex:none;gap:0;}',
+    '  .army-cap b{font-size:15px;}',
+    '  .army-ships{font-size:11px;}',
+    '  .army-ships svg{width:16px;height:16px;}',
+    '}',
+    '@media (max-width:420px){',
+    '  .army-h-title svg{display:none;}',
+    '}',
+    '@media (max-width:380px){',
+    '  .army-h-title{font-size:14px;}',
+    '}',
     '.army-bar{margin:8px auto 6px;flex:none;}',
     '.army-bar.overflow > i{background:linear-gradient(90deg,#ff9a88,#d8442f);}',
     '.army-queue{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 8px;flex:none;scrollbar-width:none;}',
@@ -278,6 +293,8 @@
     '.sky-sheet .stat b{font-size:17px;}',
     '.sky-sheet .stat .up{font-size:14px;margin-left:2px;}',
     '.sheet-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;}',
+    '.sheet-train{min-height:58px;font-size:19px;gap:8px;}',
+    '.sheet-train svg{width:28px;height:28px;}',
     '.sheet-main .btn{width:100%;padding:0 6px;font-size:16px;gap:5px;}',
     '.sheet-main .btn svg{width:22px;height:22px;}',
     '.sheet-main .btn-cost{font-size:15px;margin-left:2px;}',
@@ -313,6 +330,31 @@
     '  background:linear-gradient(180deg,#46588a,#2b3a5b);color:#dbe4f7;box-shadow:0 4px 0 rgba(0,0,0,.3);}',
     '.sky-toggle svg{width:22px;height:22px;}',
     '.sky-toggle.on{background:linear-gradient(180deg,#8aea9e,#43b45b);color:#0d3a18;}',
+    '.set-vols{display:flex;flex-direction:column;gap:8px;margin-bottom:8px;}',
+    '.set-vol{background:rgba(0,0,0,.2);border-radius:16px;padding:8px 10px 6px;}',
+    '.set-vol-head{display:flex;align-items:center;gap:8px;}',
+    '.set-vol-ico{width:34px;height:34px;flex:none;display:flex;align-items:center;justify-content:center;}',
+    '.set-vol-ico svg{width:30px;height:30px;}',
+    '.set-vol-label{flex:1;font-size:17px;font-weight:800;}',
+    '.set-vol-val{font-size:18px;font-weight:900;color:#ffe28a;min-width:52px;text-align:right;',
+    '  font-variant-numeric:tabular-nums;}',
+    '.set-vol.muted .set-vol-val{color:var(--dim);}',
+    '.set-vol-mute{min-width:62px;min-height:44px;padding:0 10px;border-radius:12px;border:3px solid var(--line);',
+    '  font:inherit;font-size:14px;font-weight:900;background:linear-gradient(180deg,#46588a,#2b3a5b);color:#dbe4f7;',
+    '  box-shadow:0 3px 0 rgba(0,0,0,.3);cursor:pointer;}',
+    '.set-vol.muted .set-vol-mute{background:linear-gradient(180deg,#6a4450,#3d2a33);color:#ffb3a8;}',
+    '.vol-range{-webkit-appearance:none;appearance:none;display:block;width:100%;height:44px;margin:0;',
+    '  background:transparent;touch-action:pan-y;cursor:pointer;--v:50%;}',
+    '.vol-range::-webkit-slider-runnable-track{height:16px;border-radius:9px;border:2px solid var(--line);',
+    '  background:linear-gradient(90deg,#8aea9e 0 var(--v),#22304d var(--v) 100%);}',
+    '.vol-range::-webkit-slider-thumb{-webkit-appearance:none;width:32px;height:32px;margin-top:-10px;border-radius:50%;',
+    '  background:radial-gradient(circle at 35% 30%,#fff,#ffd257 60%,#d99a1b);border:3px solid #2b3a5b;',
+    '  box-shadow:0 3px 0 rgba(0,0,0,.35);}',
+    '.vol-range::-moz-range-track{height:16px;border-radius:9px;border:2px solid var(--line);background:#22304d;}',
+    '.vol-range::-moz-range-progress{height:16px;border-radius:9px;background:#8aea9e;}',
+    '.vol-range::-moz-range-thumb{width:32px;height:32px;border-radius:50%;border:3px solid #2b3a5b;',
+    '  background:radial-gradient(circle at 35% 30%,#fff,#ffd257 60%,#d99a1b);box-shadow:0 3px 0 rgba(0,0,0,.35);}',
+    '.vol-range:focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:12px;}',
     '.set-wide{width:100%;margin-top:8px;}',
     '.set-meta{text-align:center;color:var(--dim);font-size:14px;margin-top:12px;}',
     '.how-list{display:flex;flex-direction:column;gap:10px;margin:4px 0 8px;}',
@@ -1307,9 +1349,15 @@
     else renderTroops();
   }
 
-  UI.openArmy = function () {
+  UI.openArmy = function (opts) {
+    const armyTitle = (opts && opts.title) || 'Армия';
     if (armyEl) {
-      if (document.body.contains(armyEl)) { renderArmy(); return; }
+      if (document.body.contains(armyEl)) {
+        const t = armyEl.querySelector('.army-h-title span');
+        if (t) t.textContent = armyTitle;
+        renderArmy();
+        return;
+      }
       // панель осталась от прошлой сцены и уже detached — пересоздаём
       clearInterval(armyTimer);
       armyTimer = null;
@@ -1329,7 +1377,7 @@
     armyEl.className = 'sky-army panel';
     armyEl.innerHTML = [
       '<div class="army-head">',
-      '  <div class="army-h-title">' + icon('shield') + '<span>Армия</span></div>',
+      '  <div class="army-h-title">' + icon('shield') + '<span>' + esc(armyTitle) + '</span></div>',
       '  <div class="army-cap" role="status" aria-label="Занято 0 из 0 мест">',
       '    <div class="army-ships">' + airshipIcon() + '<span>Дирижабли: <b class="cap-ships">0</b></span></div>',
       '    <div class="army-troops">Войска: <b>0</b><span class="cap-all">/0</span> <span class="cap-warn hidden">Переполнено</span></div>',
@@ -1458,6 +1506,10 @@
     }
 
     const parts = [];
+    if (!out.upgrading && typeof sheetOpts.onTrain === 'function') {
+      parts.push('<button type="button" class="btn btn-green sheet-train" data-act="train">' +
+        icon('swords') + '<span>Тренировать</span></button>');
+    }
     const isCollector = !!(ld.production && ld.capacity);
     const pending = pendingOf(b);
     if (isCollector && pending > 0) {
@@ -1567,6 +1619,13 @@
               if (isNew) UI.closeSheet(true);
             }
           });
+          return;
+        }
+        if (act === 'train') {
+          if (typeof sheetOpts.onTrain !== 'function') return;
+          const cb = sheetOpts.onTrain;
+          UI.closeSheet(true);
+          try { cb(b); } catch (e) { console.error('[sheet] onTrain', e); }
           return;
         }
         if (act === 'move') {
@@ -1805,6 +1864,99 @@
     ].join('');
   }
 
+  const VOL_ROWS = [
+    { key: 'sfxVolume', bus: 'sfx', flag: 'sound', label: 'Эффекты', ico: '#i-hammer', def: 0.8 },
+    { key: 'musicVolume', bus: 'music', flag: 'music', label: 'Музыка', ico: '#i-star', def: 0.6 },
+    { key: 'ambientVolume', bus: 'ambient', flag: null, label: 'Амбиент', ico: '#i-elixir', def: 0.7 }
+  ];
+
+  function volGet(row) {
+    const st = (Sky.State && Sky.State.game && Sky.State.game.settings) || {};
+    let v = Number(st[row.key]);
+    if (!isFinite(v)) v = row.def;
+    v = Math.max(0, Math.min(1, v));
+    let on = v > 0.0001;
+    if (row.flag && st[row.flag] === false) on = false;
+    if (row.key === 'ambientVolume' && st.sound === false) on = false;
+    return { v: v, on: on, pct: on ? Math.round(v * 100) : 0 };
+  }
+
+  function applyBusVolume(bus, v) {
+    try {
+      if (Sky.Audio && typeof Sky.Audio.setBusVolume === 'function') {
+        Sky.Audio.setBusVolume(bus, Math.max(0, Math.min(1, Number(v) || 0)));
+      }
+    } catch (e) { /* audio is optional */ }
+  }
+
+  function applyAudioVolumes() {
+    if (!Sky.State || !Sky.State.game) return;
+    VOL_ROWS.forEach(function (row) {
+      applyBusVolume(row.bus, volGet(row).pct / 100);
+    });
+  }
+
+  function volumeRowHTML(row) {
+    const s = volGet(row);
+    return [
+      '<div class="set-vol' + (s.pct <= 0 ? ' muted' : '') + '" data-vol-row="' + row.key + '">',
+      '  <div class="set-vol-head">',
+      '    <span class="set-vol-ico">' + icon(row.ico) + '</span>',
+      '    <span class="set-vol-label">' + row.label + '</span>',
+      '    <span class="set-vol-val" data-vol-val>' + s.pct + '%</span>',
+      '    <button type="button" class="set-vol-mute" data-vol-mute aria-pressed="' + (s.pct > 0) + '">' +
+          (s.pct > 0 ? 'Вкл' : 'Выкл') + '</button>',
+      '  </div>',
+      '  <input type="range" class="vol-range" min="0" max="100" step="1" value="' + s.pct + '"' +
+        ' data-vol="' + row.key + '" aria-label="' + row.label + '" style="--v:' + s.pct + '%">',
+      '</div>'
+    ].join('');
+  }
+
+  function volPaint(row, rowEl) {
+    if (!rowEl) return;
+    const s = volGet(row);
+    const input = rowEl.querySelector('[data-vol]');
+    const val = rowEl.querySelector('[data-vol-val]');
+    const mute = rowEl.querySelector('[data-vol-mute]');
+    if (input) {
+      input.value = String(s.pct);
+      input.style.setProperty('--v', s.pct + '%');
+    }
+    if (val) val.textContent = s.pct + '%';
+    rowEl.classList.toggle('muted', s.pct <= 0);
+    if (mute) {
+      mute.textContent = s.pct > 0 ? 'Вкл' : 'Выкл';
+      mute.setAttribute('aria-pressed', s.pct > 0 ? 'true' : 'false');
+    }
+  }
+
+  function volSet(row, pct, silent) {
+    pct = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
+    const st = Sky.State.game.settings;
+    st[row.key] = pct / 100;
+    let reenabled = false;
+    if (pct > 0) {
+      if (row.flag && st[row.flag] === false) {
+        st[row.flag] = true;
+        reenabled = true;
+        try {
+          if (row.flag === 'music') Sky.Audio.setMusic(true);
+          else Sky.Audio.setEnabled(true);
+        } catch (e) { /* ignore */ }
+      }
+      if (row.key === 'ambientVolume' && st.sound === false) {
+        st.sound = true;
+        reenabled = true;
+        try { Sky.Audio.setEnabled(true); } catch (e) { /* ignore */ }
+      }
+    }
+    applyBusVolume(row.bus, pct / 100);
+    if (reenabled) applyAudioVolumes();
+    if (silent && Sky.State.scheduleSave) Sky.State.scheduleSave();
+    else Sky.State.changed();
+  }
+
   function comingSoonHTML() {
     const meta = (Sky.Data && Sky.Data.meta) || {};
     const raw = meta.comingSoon;
@@ -1851,8 +2003,7 @@
     const pname = PLATFORM_NAME[pid] || pid;
 
     const body = [
-      toggleRowHTML('sound', 'Звук', '#i-hammer'),
-      toggleRowHTML('music', 'Музыка', '#i-star'),
+      '<div class="set-vols">' + VOL_ROWS.map(volumeRowHTML).join('') + '</div>',
       '<button type="button" class="btn btn-dark set-wide" data-act="how">' + icon('star') + '<span>Как играть</span></button>',
       comingSoonHTML(),
       '<div class="set-sep"></div>',
@@ -1865,6 +2016,44 @@
       icon: '#i-gear',
       bodyHTML: body,
       actions: [{ label: 'Готово', kind: 'primary', icon: '#i-check' }]
+    });
+    m.classList.add('settings-modal');
+
+    m.querySelectorAll('.set-vol').forEach(function (rowEl) {
+      const key = rowEl.getAttribute('data-vol-row');
+      const row = VOL_ROWS.filter(function (r) { return r.key === key; })[0];
+      if (!row) return;
+      const input = rowEl.querySelector('[data-vol]');
+      const mute = rowEl.querySelector('[data-vol-mute]');
+      let last = volGet(row).pct || Math.round(row.def * 100);
+
+      if (input) {
+        input.addEventListener('input', function () {
+          const pct = Number(input.value) || 0;
+          if (pct > 0) last = pct;
+          volSet(row, pct, true);
+          volPaint(row, rowEl);
+        });
+        input.addEventListener('change', function () {
+          volSet(row, Number(input.value) || 0);
+          volPaint(row, rowEl);
+          sfx('click');
+        });
+      }
+
+      if (mute) {
+        mute.addEventListener('click', function () {
+          const cur = volGet(row).pct;
+          if (cur > 0) {
+            last = cur;
+            volSet(row, 0);
+          } else {
+            volSet(row, last || Math.round(row.def * 100));
+          }
+          volPaint(row, rowEl);
+          sfx('click');
+        });
+      }
     });
 
     m.querySelectorAll('[data-set]').forEach(function (btn) {
@@ -1949,6 +2138,8 @@
     if (!Sky.Bus) return;
 
     Sky.Bus.on('scene:changed', function () {
+      // применяем сохранённые громкости после загрузки сцены/сейва
+      applyAudioVolumes();
       // панель армии могла остаться detached после очистки #scene-ui
       if (armyEl && !document.body.contains(armyEl)) {
         clearInterval(armyTimer);
@@ -1982,7 +2173,10 @@
       UI.closeSheet(true);
       UI.closeShop();
       UI.closeArmy();
+      applyAudioVolumes();
     });
+
+    applyAudioVolumes();
   };
 
   UI._closeAll = function () {

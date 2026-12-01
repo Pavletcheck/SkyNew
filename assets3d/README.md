@@ -88,28 +88,34 @@ assets3d/
 * **Цитадель**: `townhall` — 4×4, один вид, без плиты; в записи кадра есть `smoke`
   (труба, для дыма) и `flag` (полотнище, для анимации).
 
-## Войска (пилот: рыцарь)
+## Войска (22 юнита)
 
 * **Один риг, один рост.** Скелет (root → hip → head / arm_l / arm_r → weapon, leg_l / leg_r)
   считается в Python-матрицах, без арматуры: части — отдельные меши, привязанные к суставам,
   у каждой своя inverted-hull обводка. Тиры меняют **материалы и сменные меши**, не размер.
-* **5 визуальных тиров** (ключ = минимальный уровень): `1` (1–2) туника + железный шишак +
-  деревянный меч + круглый щит; `3` (3–4) кожаный нагрудник и наплечники + каплевидный щит;
-  `5` (5–6) стальные латы, шлем с плюмажем и наносником, поножи, гербовый щит;
-  `7` (7–8) сталь с золотом, латунный шлем с гребнем, золотой кант щита, плащ;
-  `9` (9–10) обсидиан + золото, кристальный клинок, светящиеся глаза, навершие-кристалл.
-* **Кадр** 160×160, `px_per_tile = 116.04` (юнит ~52 px в игре при 1 тайле = 64 px), якорь —
-  ноги, `anchor = [80, 135.1]` (уже с учётом зеркала). Камера/свет/материалы — те же, что у зданий,
-  `ortho = 1.95`, `target_z = 0.86`, чтобы замах меча и облачко смерти влезали в кадр.
+* **22 юнита**: knight, archer, goblin, giant, wall_breaker, balloon, wizard, healer, lancer,
+  miner, valkyrie, king, queen, golem, ice_golem, bowler, dragon, baby_dragon, minion,
+  lava_hound, hog, witch. Три типа сборки: human (большинство), lyer (драконы, бес,
+  лавовый гончий — walk = полёт, взмах крыльями), alloon (корзина + оболочка) и hog
+  (кабан + наездник). Спека на юнита — SPEC в unit_extra.py.
+* **5 визуальных тиров** (ключ = минимальный уровень): 1 (1–2) простое снаряжение, 3 (3–4)
+  кожа/металл, 5 (5–6) сталь + шлем + поножи, 7 (7–8) сталь с золотом + гребень + плащ,
+  9 (9–10) золото + кристалл + свечение. У рыцаря отдельная, более богатая линейка
+  (вплоть до обсидиана) — он остаётся эталоном.
+* **Кадр** 160×160. px_per_tile у каждого юнита свой (у рыцаря 116.04, у великана ~82,
+  у аэростата ~77): камера подбирается под рост, поэтому в игре 1 мировой юнит = 45.2 px
+  у всех. Якорь — ноги, в манифесте уже с учётом зеркала.
 * **8 направлений** шагом 45° (0° = мировая +X, как у зданий), поворот корня по Z.
-* **Анимации**: `idle` 2 кадра, `walk` 6 (шаг ±30°, подскок, скрутка корпуса),
-  `attack` 5 (замах над головой → удар → возврат), `death` 5 (реакция → оседание →
-  «пушистое» облачко; на 3–4 кадре юнит скрыт, остаётся пух, без крови).
-* **Файлы**: `units/<id>/tNN/<anim>/angNNN_N.webp`, N = индекс кадра. В манифесте
-  `units.<id>.tiers.<minLevel>.anims.<anim>`: `count`, `fps`, `loop`, `frames` (порядок
-  dir-major: `dirs[d]*count + i`) и `by_dir["angNNN"]`.
-* **Пайплайн**: `build.py --job units` рендерит 720 кадров (~111 с headless),
-  `tools/encode_units.py` — flip + lossless WebP + манифест + атласы (~50 с, ~6.4 МБ).
+* **Анимации**: idle 2, walk 4 (у рыцаря 6), ttack 5, death 5 (реакция → оседание →
+  «пушистое» облачко; на 3–4 кадре юнит скрыт, без крови). Атака зависит от оружия:
+  swing (меч/топор/молот/кирка/горшок), shoot (лук/арбалет), cast (посох), throw
+  (бомба/валун), fist (великан/голем), breath (драконы — конус огня из пасти), heal.
+* **Файлы**: units/<id>/tNN/<anim>/angNNN_N.webp. В манифесте
+  units.<id>.tiers.<minLevel>.anims.<anim>: count, ps, loop, dir (папка) и
+  rames (порядок dir-major: dirs[d]*count + i).
+* **Пайплайн**: 720 кадров на юнита (рыцарь) / 640 (остальные), ~0.16 с/кадр headless;
+  тиры можно рендерить параллельно (по процессу на тир), кодирование — тоже
+  (encode_units.py --units ... --no-manifest, затем --merge-only).
 
 ## Перегенерация
 
@@ -128,10 +134,17 @@ $bl = "C:\Program Files (x86)\Steam\steamapps\common\Blender\blender.exe"
 & $bl -b --factory-startup --python assets3d\build.py -- --job hut
 & $bl -b --factory-startup --python assets3d\build.py -- --job barracks --levels 1-10
 & $bl -b --factory-startup --python assets3d\build.py -- --job armycamp --levels 1-10
+& $bl -b --factory-startup --python assets3d\build.py -- --job units --unit all --tiers 1-5
+# ^ все 21 новый юнит; рыцарь отдельно:
 & $bl -b --factory-startup --python assets3d\build.py -- --job units --unit knight --tiers 1-5
+
+# тир-параллельно (5 процессов, ~7 мин на все 22 юнита):
+#   1..5 | % { Start-Process $bl -ArgumentList @('-b','--factory-startup','--python',
+#     'assets3d\build.py','--','--job','units','--unit','all','--tiers',"$_") -NoNewWindow -PassThru } | Wait-Process
 
 python assets3d\tools\encode.py        # flip + WebP + manifest + атласы (включая войска)
 python assets3d\tools\encode_units.py  # только войска + manifest.units
+python assets3d\tools\encode_units.py --merge-only   # пересобрать manifest.units без картинок
 python assets3d\tools\join_check.py    # проверка стыков стены 1×/2×
 ```
 

@@ -353,6 +353,15 @@ body { touch-action: none; }
 .modal-text { color: var(--dim); text-align: center; font-size: 16px; font-weight: 700; line-height: 1.35; margin: 8px 0 14px; }
 .modal-actions { display: flex; gap: 10px; }
 .modal-actions .btn { flex: 1; }
+.modal.settings-modal {
+  display: flex; flex-direction: column;
+  overflow: hidden; max-height: calc(100vh - 40px);
+}
+.modal.settings-modal .modal-body {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto;
+  padding-right: 2px; -webkit-overflow-scrolling: touch;
+}
+.modal.settings-modal .modal-actions { flex: none; margin-top: 10px; }
 
 /* ============ тосты ============ */
 #toast-root {

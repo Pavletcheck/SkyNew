@@ -406,7 +406,7 @@ def _pose(tier, anim, frame):
 PUFF_FRAMES = [(0.00, 0.00), (0.20, 0.05), (0.45, 0.10), (1.00, 0.24), (1.00, 0.20)]
 
 
-def _joint_mats(pose, direction):
+def _joint_mats(pose, direction, scale=1.0):
     out = {}
     for name in JOINT_ORDER:
         parent, off = REST[name]
@@ -420,6 +420,8 @@ def _joint_mats(pose, direction):
         m = Matrix.Translation(loc) @ rot
         if parent is None:
             m = Matrix.Translation(loc) @ Matrix.Rotation(math.radians(direction), 4, "Z") @ rot
+            if scale != 1.0:
+                m = m @ Matrix.Scale(scale, 4)
             out[name] = m
         else:
             out[name] = out[parent] @ m
@@ -428,8 +430,12 @@ def _joint_mats(pose, direction):
 
 def apply_pose(rig, anim, frame, direction=0.0):
     """Pose the rig for one frame; `direction` is world yaw in degrees (0 = +X)."""
-    pose = _pose(rig["tier"], anim, frame)
-    mats = _joint_mats(pose, direction)
+    if rig["unit"] in POSERS:
+        pose = POSERS[rig["unit"]](rig, anim, frame)
+    else:
+        pose = _pose(rig["tier"], anim, frame)
+    mats = _joint_mats(pose, direction, rig.get("scale", 1.0))
+    rig["_mats"] = mats
     for it in rig["parts"]:
         if it["joint"] is None:
             continue
@@ -441,7 +447,8 @@ def apply_pose(rig, anim, frame, direction=0.0):
     puff, pol = rig["puff"]
     scale, z = PUFF_FRAMES[frame] if anim == "death" else (0.0, 0.0)
     if scale > 0.0:
-        m = Matrix.Translation((0.0, 0.0, z)) @ Matrix.Scale(scale, 4)
+        sc = scale * rig.get("scale", 1.0)
+        m = Matrix.Translation((0.0, 0.0, z * rig.get("scale", 1.0))) @ Matrix.Scale(sc, 4)
         puff.matrix_world = m
         pol.matrix_world = m
         puff.hide_render = False
@@ -449,6 +456,20 @@ def apply_pose(rig, anim, frame, direction=0.0):
     else:
         puff.hide_render = True
         pol.hide_render = True
+
+    fx = rig.get("fx")
+    if fx:
+        fobj, fol = fx
+        fn = FX_FN.get(rig["unit"])
+        fm = fn(rig, anim, frame) if fn else None
+        if fm is not None:
+            fobj.matrix_world = fm
+            fol.matrix_world = fm
+            fobj.hide_render = False
+            fol.hide_render = False
+        else:
+            fobj.hide_render = True
+            fol.hide_render = True
 
     gone = (anim == "death" and frame >= 3)
     for it in rig["parts"]:
@@ -475,3 +496,15 @@ DIRS = [i * 45.0 for i in range(8)]
 
 def build(unit_id, tier, coll):
     return BUILDERS[unit_id](coll, tier)
+
+
+# units added by unit_extra.py register their own frame counts / posers here
+ANIMS_BY_UNIT = {}
+POSERS = {}
+FX_FN = {}
+ORTHO = {"knight": 1.95}
+TARGET_Z = {"knight": 0.86}
+
+
+def anims_for(unit_id):
+    return ANIMS_BY_UNIT.get(unit_id, ANIMS)

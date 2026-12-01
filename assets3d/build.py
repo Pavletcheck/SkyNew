@@ -677,18 +677,20 @@ def job_units(unit="knight", tiers=(1, 2, 3, 4, 5), dirs=None, anims=None):
     only, the rig and the height stay identical.
     """
     import unit_model as U
+    import unit_extra  # noqa: F401  (registers the other 21 units)
     dirs = U.DIRS if dirs is None else dirs
-    anims = list(U.ANIMS.keys()) if anims is None else anims
+    counts = U.anims_for(unit)
+    anims = list(counts.keys()) if anims is None else anims
     coll_name = "SkyNew_Units"
     UNIT_CANVAS = 160
-    UNIT_ORTHO = 1.95
-    UNIT_TARGET = (0, 0, 0.86)
+    ortho = U.ORTHO.get(unit, 1.95)
+    UNIT_TARGET = (0, 0, U.TARGET_Z.get(unit, 0.44 * ortho))
     t_all = time.time()
     for tier in tiers:
         t0 = time.time()
         coll = T.new_collection(coll_name)
         rig = U.build(unit, tier - 1, coll)
-        cam = T.setup_rig(coll, ortho_scale=UNIT_ORTHO, target=UNIT_TARGET,
+        cam = T.setup_rig(coll, ortho_scale=ortho, target=UNIT_TARGET,
                           resolution=UNIT_CANVAS, samples=16)
         T.hide_all_except(coll_name)
         png_dir = os.path.join(RAW, "units", unit, "t%02d" % tier)
@@ -697,13 +699,13 @@ def job_units(unit="knight", tiers=(1, 2, 3, 4, 5), dirs=None, anims=None):
             "kind": "unit", "unit": unit, "tier": 2 * tier - 1, "tier_index": tier,
             "level_min": 2 * tier - 1, "levels": [2 * tier - 1, 2 * tier],
             "cell": UNIT_CANVAS,
-            "px_per_tile": round(UNIT_CANVAS / UNIT_ORTHO * math.sqrt(2.0), 2),
+            "px_per_tile": round(UNIT_CANVAS / ortho * math.sqrt(2.0), 2),
             "anchor": list(T.anchor_px(cam, (0, 0, 0))),
             "dirs": list(dirs), "anims": {},
         }
         n_frames = 0
         for anim in anims:
-            count = U.ANIMS[anim]
+            count = counts[anim]
             files = {}
             for d in dirs:
                 key = fmt_angle(d)
@@ -775,7 +777,15 @@ def run(job, levels, forms=None, opts=None):
         tiers = parse_levels(opts.get("tiers", "1-5"))
         dirs = [float(x) for x in opts["dirs"].split(",")] if opts.get("dirs") else None
         anims = opts["anims"].split(",") if opts.get("anims") else None
-        job_units(unit, tiers, dirs, anims)
+        if unit == "all":
+            import unit_model as U2
+            import unit_extra  # noqa: F401
+            for u in list(U2.BUILDERS.keys()):
+                if u == "knight":
+                    continue
+                job_units(u, tiers, dirs, anims)
+        else:
+            job_units(unit, tiers, dirs, anims)
     elif job == "all":
         job_cannon(levels)
         job_wall(levels)

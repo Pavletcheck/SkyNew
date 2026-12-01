@@ -269,15 +269,15 @@
   <section class="card mixer">
     <div class="mix-row">
       <div class="mix-top"><span>Эффекты</span><output id="out-sfx">100%</output></div>
-      <input type="range" id="vol-sfx" min="0" max="150" value="100" step="1" aria-label="Громкость эффектов">
+      <input type="range" id="vol-sfx" min="0" max="100" value="100" step="1" aria-label="Громкость эффектов">
     </div>
     <div class="mix-row">
       <div class="mix-top"><span>Музыка</span><output id="out-music">100%</output></div>
-      <input type="range" id="vol-music" min="0" max="150" value="100" step="1" aria-label="Громкость музыки">
+      <input type="range" id="vol-music" min="0" max="100" value="100" step="1" aria-label="Громкость музыки">
     </div>
     <div class="mix-row">
       <div class="mix-top"><span>Амбиент</span><output id="out-ambient">100%</output></div>
-      <input type="range" id="vol-ambient" min="0" max="150" value="100" step="1" aria-label="Громкость амбиента">
+      <input type="range" id="vol-ambient" min="0" max="100" value="100" step="1" aria-label="Громкость амбиента">
     </div>
     <button class="btn ghost" id="btn-reset">Сбросить 100%</button>
   </section>
@@ -327,6 +327,7 @@
   <footer>
     <b>Микс:</b> эффекты −21…−14 dBFS RMS, пик не выше −1.5 dBFS; музыка −18 LUFS, амбиент −26 LUFS.
     Все звуки короче 1.5 с. Слои: тон + шум + фильтр + реверб, мягкие атаки.
+    Общий выход ослаблен на 35% (×0.65), поэтому 100% на слайдерах — уже новый, более тихий уровень.
     <br>
     <b>Интеграция:</b> <code>Sky.Audio</code> грузит файлы лениво, кэширует их и плавно переключает музыку/амбиент.
     Настройки «Звук» и «Музыка» управляют отдельными шинами.

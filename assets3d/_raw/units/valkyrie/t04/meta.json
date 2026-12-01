@@ -1,0 +1,249 @@
+{
+ "kind": "unit",
+ "unit": "valkyrie",
+ "tier": 7,
+ "tier_index": 4,
+ "level_min": 7,
+ "levels": [
+  7,
+  8
+ ],
+ "cell": 160,
+ "px_per_tile": 114.28,
+ "anchor": [
+  80.0,
+  134.96
+ ],
+ "dirs": [
+  0.0,
+  45.0,
+  90.0,
+  135.0,
+  180.0,
+  225.0,
+  270.0,
+  315.0
+ ],
+ "anims": {
+  "idle": {
+   "count": 2,
+   "fps": 5,
+   "loop": true,
+   "files": {
+    "ang000": [
+     "assets3d/_raw/units/valkyrie/t04/idle_ang000_0.png",
+     "assets3d/_raw/units/valkyrie/t04/idle_ang000_1.png"
+    ],
+    "ang045": [
+     "assets3d/_raw/units/valkyrie/t04/idle_ang045_0.png",
+     "assets3d/_raw/units/valkyrie/t04/idle_ang045_1.png"
+    ],
+    "ang090": [
+     "assets3d/_raw/units/valkyrie/t04/idle_ang090_0.png",
+     "assets3d/_raw/units/valkyrie/t04/idle_ang090_1.png"
+    ],
+    "ang135": [
+     "assets3d/_raw/units/valkyrie/t04/idle_ang135_0.png",
+     "assets3d/_raw/units/valkyrie/t04/idle_ang135_1.png"
+    ],
+    "ang180": [
+     "assets3d/_raw/units/valkyrie/t04/idle_ang180_0.png",
+     "assets3d/_raw/units/valkyrie/t04/idle_ang180_1.png"
+    ],
+    "ang225": [
+     "assets3d/_raw/units/valkyrie/t04/idle_ang225_0.png",
+     "assets3d/_raw/units/valkyrie/t04/idle_ang225_1.png"
+    ],
+    "ang270": [
+     "assets3d/_raw/units/valkyrie/t04/idle_ang270_0.png",
+     "assets3d/_raw/units/valkyrie/t04/idle_ang270_1.png"
+    ],
+    "ang315": [
+     "assets3d/_raw/units/valkyrie/t04/idle_ang315_0.png",
+     "assets3d/_raw/units/valkyrie/t04/idle_ang315_1.png"
+    ]
+   }
+  },
+  "walk": {
+   "count": 4,
+   "fps": 10,
+   "loop": true,
+   "files": {
+    "ang000": [
+     "assets3d/_raw/units/valkyrie/t04/walk_ang000_0.png",
+     "assets3d/_raw/units/valkyrie/t04/walk_ang000_1.png",
+     "assets3d/_raw/units/valkyrie/t04/walk_ang000_2.png",
+     "assets3d/_raw/units/valkyrie/t04/walk_ang000_3.png"
+    ],
+    "ang045": [
+     "assets3d/_raw/units/valkyrie/t04/walk_ang045_0.png",
+     "assets3d/_raw/units/valkyrie/t04/walk_ang045_1.png",
+     "assets3d/_raw/units/valkyrie/t04/walk_ang045_2.png",
+     "assets3d/_raw/units/valkyrie/t04/walk_ang045_3.png"
+    ],
+    "ang090": [
+     "assets3d/_raw/units/valkyrie/t04/walk_ang090_0.png",
+     "assets3d/_raw/units/valkyrie/t04/walk_ang090_1.png",
+     "assets3d/_raw/units/valkyrie/t04/walk_ang090_2.png",
+     "assets3d/_raw/units/valkyrie/t04/walk_ang090_3.png"
+    ],
+    "ang135": [
+     "assets3d/_raw/units/valkyrie/t04/walk_ang135_0.png",
+     "assets3d/_raw/units/valkyrie/t04/walk_ang135_1.png",
+     "assets3d/_raw/units/valkyrie/t04/walk_ang135_2.png",
+     "assets3d/_raw/units/valkyrie/t04/walk_ang135_3.png"
+    ],
+    "ang180": [
+     "assets3d/_raw/units/valkyrie/t04/walk_ang180_0.png",
+     "assets3d/_raw/units/valkyrie/t04/walk_ang180_1.png",
+     "assets3d/_raw/units/valkyrie/t04/walk_ang180_2.png",
+     "assets3d/_raw/units/valkyrie/t04/walk_ang180_3.png"
+    ],
+    "ang225": [
+     "assets3d/_raw/units/valkyrie/t04/walk_ang225_0.png",
+     "assets3d/_raw/units/valkyrie/t04/walk_ang225_1.png",
+     "assets3d/_raw/units/valkyrie/t04/walk_ang225_2.png",
+     "assets3d/_raw/units/valkyrie/t04/walk_ang225_3.png"
+    ],
+    "ang270": [
+     "assets3d/_raw/units/valkyrie/t04/walk_ang270_0.png",
+     "assets3d/_raw/units/valkyrie/t04/walk_ang270_1.png",
+     "assets3d/_raw/units/valkyrie/t04/walk_ang270_2.png",
+     "assets3d/_raw/units/valkyrie/t04/walk_ang270_3.png"
+    ],
+    "ang315": [
+     "assets3d/_raw/units/valkyrie/t04/walk_ang315_0.png",
+     "assets3d/_raw/units/valkyrie/t04/walk_ang315_1.png",
+     "assets3d/_raw/units/valkyrie/t04/walk_ang315_2.png",
+     "assets3d/_raw/units/valkyrie/t04/walk_ang315_3.png"
+    ]
+   }
+  },
+  "attack": {
+   "count": 5,
+   "fps": 12,
+   "loop": false,
+   "files": {
+    "ang000": [
+     "assets3d/_raw/units/valkyrie/t04/attack_ang000_0.png",
+     "assets3d/_raw/units/valkyrie/t04/attack_ang000_1.png",
+     "assets3d/_raw/units/valkyrie/t04/attack_ang000_2.png",
+     "assets3d/_raw/units/valkyrie/t04/attack_ang000_3.png",
+     "assets3d/_raw/units/valkyrie/t04/attack_ang000_4.png"
+    ],
+    "ang045": [
+     "assets3d/_raw/units/valkyrie/t04/attack_ang045_0.png",
+     "assets3d/_raw/units/valkyrie/t04/attack_ang045_1.png",
+     "assets3d/_raw/units/valkyrie/t04/attack_ang045_2.png",
+     "assets3d/_raw/units/valkyrie/t04/attack_ang045_3.png",
+     "assets3d/_raw/units/valkyrie/t04/attack_ang045_4.png"
+    ],
+    "ang090": [
+     "assets3d/_raw/units/valkyrie/t04/attack_ang090_0.png",
+     "assets3d/_raw/units/valkyrie/t04/attack_ang090_1.png",
+     "assets3d/_raw/units/valkyrie/t04/attack_ang090_2.png",
+     "assets3d/_raw/units/valkyrie/t04/attack_ang090_3.png",
+     "assets3d/_raw/units/valkyrie/t04/attack_ang090_4.png"
+    ],
+    "ang135": [
+     "assets3d/_raw/units/valkyrie/t04/attack_ang135_0.png",
+     "assets3d/_raw/units/valkyrie/t04/attack_ang135_1.png",
+     "assets3d/_raw/units/valkyrie/t04/attack_ang135_2.png",
+     "assets3d/_raw/units/valkyrie/t04/attack_ang135_3.png",
+     "assets3d/_raw/units/valkyrie/t04/attack_ang135_4.png"
+    ],
+    "ang180": [
+     "assets3d/_raw/units/valkyrie/t04/attack_ang180_0.png",
+     "assets3d/_raw/units/valkyrie/t04/attack_ang180_1.png",
+     "assets3d/_raw/units/valkyrie/t04/attack_ang180_2.png",
+     "assets3d/_raw/units/valkyrie/t04/attack_ang180_3.png",
+     "assets3d/_raw/units/valkyrie/t04/attack_ang180_4.png"
+    ],
+    "ang225": [
+     "assets3d/_raw/units/valkyrie/t04/attack_ang225_0.png",
+     "assets3d/_raw/units/valkyrie/t04/attack_ang225_1.png",
+     "assets3d/_raw/units/valkyrie/t04/attack_ang225_2.png",
+     "assets3d/_raw/units/valkyrie/t04/attack_ang225_3.png",
+     "assets3d/_raw/units/valkyrie/t04/attack_ang225_4.png"
+    ],
+    "ang270": [
+     "assets3d/_raw/units/valkyrie/t04/attack_ang270_0.png",
+     "assets3d/_raw/units/valkyrie/t04/attack_ang270_1.png",
+     "assets3d/_raw/units/valkyrie/t04/attack_ang270_2.png",
+     "assets3d/_raw/units/valkyrie/t04/attack_ang270_3.png",
+     "assets3d/_raw/units/valkyrie/t04/attack_ang270_4.png"
+    ],
+    "ang315": [
+     "assets3d/_raw/units/valkyrie/t04/attack_ang315_0.png",
+     "assets3d/_raw/units/valkyrie/t04/attack_ang315_1.png",
+     "assets3d/_raw/units/valkyrie/t04/attack_ang315_2.png",
+     "assets3d/_raw/units/valkyrie/t04/attack_ang315_3.png",
+     "assets3d/_raw/units/valkyrie/t04/attack_ang315_4.png"
+    ]
+   }
+  },
+  "death": {
+   "count": 5,
+   "fps": 9,
+   "loop": false,
+   "files": {
+    "ang000": [
+     "assets3d/_raw/units/valkyrie/t04/death_ang000_0.png",
+     "assets3d/_raw/units/valkyrie/t04/death_ang000_1.png",
+     "assets3d/_raw/units/valkyrie/t04/death_ang000_2.png",
+     "assets3d/_raw/units/valkyrie/t04/death_ang000_3.png",
+     "assets3d/_raw/units/valkyrie/t04/death_ang000_4.png"
+    ],
+    "ang045": [
+     "assets3d/_raw/units/valkyrie/t04/death_ang045_0.png",
+     "assets3d/_raw/units/valkyrie/t04/death_ang045_1.png",
+     "assets3d/_raw/units/valkyrie/t04/death_ang045_2.png",
+     "assets3d/_raw/units/valkyrie/t04/death_ang045_3.png",
+     "assets3d/_raw/units/valkyrie/t04/death_ang045_4.png"
+    ],
+    "ang090": [
+     "assets3d/_raw/units/valkyrie/t04/death_ang090_0.png",
+     "assets3d/_raw/units/valkyrie/t04/death_ang090_1.png",
+     "assets3d/_raw/units/valkyrie/t04/death_ang090_2.png",
+     "assets3d/_raw/units/valkyrie/t04/death_ang090_3.png",
+     "assets3d/_raw/units/valkyrie/t04/death_ang090_4.png"
+    ],
+    "ang135": [
+     "assets3d/_raw/units/valkyrie/t04/death_ang135_0.png",
+     "assets3d/_raw/units/valkyrie/t04/death_ang135_1.png",
+     "assets3d/_raw/units/valkyrie/t04/death_ang135_2.png",
+     "assets3d/_raw/units/valkyrie/t04/death_ang135_3.png",
+     "assets3d/_raw/units/valkyrie/t04/death_ang135_4.png"
+    ],
+    "ang180": [
+     "assets3d/_raw/units/valkyrie/t04/death_ang180_0.png",
+     "assets3d/_raw/units/valkyrie/t04/death_ang180_1.png",
+     "assets3d/_raw/units/valkyrie/t04/death_ang180_2.png",
+     "assets3d/_raw/units/valkyrie/t04/death_ang180_3.png",
+     "assets3d/_raw/units/valkyrie/t04/death_ang180_4.png"
+    ],
+    "ang225": [
+     "assets3d/_raw/units/valkyrie/t04/death_ang225_0.png",
+     "assets3d/_raw/units/valkyrie/t04/death_ang225_1.png",
+     "assets3d/_raw/units/valkyrie/t04/death_ang225_2.png",
+     "assets3d/_raw/units/valkyrie/t04/death_ang225_3.png",
+     "assets3d/_raw/units/valkyrie/t04/death_ang225_4.png"
+    ],
+    "ang270": [
+     "assets3d/_raw/units/valkyrie/t04/death_ang270_0.png",
+     "assets3d/_raw/units/valkyrie/t04/death_ang270_1.png",
+     "assets3d/_raw/units/valkyrie/t04/death_ang270_2.png",
+     "assets3d/_raw/units/valkyrie/t04/death_ang270_3.png",
+     "assets3d/_raw/units/valkyrie/t04/death_ang270_4.png"
+    ],
+    "ang315": [
+     "assets3d/_raw/units/valkyrie/t04/death_ang315_0.png",
+     "assets3d/_raw/units/valkyrie/t04/death_ang315_1.png",
+     "assets3d/_raw/units/valkyrie/t04/death_ang315_2.png",
+     "assets3d/_raw/units/valkyrie/t04/death_ang315_3.png",
+     "assets3d/_raw/units/valkyrie/t04/death_ang315_4.png"
+    ]
+   }
+  }
+ }
+}

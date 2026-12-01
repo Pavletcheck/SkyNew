@@ -92,6 +92,7 @@
     _obstacleWatch: null,
     _smoke: [],
     _smokeT: 0,
+    patrol: [],
 
     /* ================= вход ================= */
     enter() {
@@ -101,13 +102,14 @@
       this.buildDock();
       this.ensureGround();
       this.fitIsland();
+      this.preloadVisibleAssets();
       this.ensureCollectButton();
       const vb = document.getElementById('view-buttons');
       if (vb) vb.classList.remove('hidden');
       if (!this._subscribed) {
         this._subscribed = true;
         Sky.Bus.on('game:changed', () => this.buildDock());
-        Sky.Bus.on('game:reset', () => { this.closeAll(); this.buildDock(); this.fitIsland(); });
+        Sky.Bus.on('game:reset', () => { this.closeAll(); this.buildDock(); this.fitIsland(); this.patrol = []; });
       }
       if (!this._obstacleSub) {
         this._obstacleSub = true;
@@ -119,6 +121,10 @@
         const reset = () => { this._spriteKey = ''; };
         Sky.Bus.on('assets:ready', reset);
         Sky.Bus.on('assets:item', reset);
+      }
+      if (!this._troopSub) {
+        this._troopSub = true;
+        Sky.Bus.on('troop:trained', (e) => this.onTroopTrained(e));
       }
       if (!S.game.tutorial || S.game.tutorial < 1) {
         S.game.tutorial = 1;
@@ -1009,6 +1015,26 @@
       return this.boundsFromTiles(x0 - pad, y0 - pad, x1 + pad, y1 + pad, 78);
     },
 
+    preloadVisibleAssets() {
+      const A = Sky.Assets;
+      if (!A || !A.get || !A.has) return;
+      for (const b of S.game.buildings) {
+        if (!A.has(b.type)) continue;
+        const def = S.def(b.type);
+        if (!def || !this.onScreen(b, def)) continue;
+        const level = b.level || 1;
+        const mask = b.type === 'wall' ? wallMaskAt(b.x, b.y) : null;
+        const shape = mask != null ? wallShapeFromMask(mask) : null;
+        const angle = (b.type === 'cannon' || b.type === 'mortar' ||
+          b.type === 'air_defense' || b.type === 'xbow' || b.type === 'inferno_tower') ? 135 : 0;
+        const finfo = this.resourceFill(b);
+        const fill = finfo ? finfo.fill : null;
+        A.get(b.type, level, angle, shape, mask, fill);
+        if (A.hasSpin && A.hasSpin(b.type)) A.getSpin(b.type, level, fill, 0, angle);
+        if (b.type === 'hidden_tesla') A.get(b.type, level, 0, null, null, null, 'hidden');
+      }
+    },
+
     // Сколько места реально доступно между HUD и доком.
     viewInsets() {
       const W = Iso.W, H = Iso.H;
@@ -1429,6 +1455,7 @@
       this.bob = Math.sin(this._t * 2.2);
       if (Sky.Art && Sky.Art.FX) Sky.Art.FX.update(dt);
       this.updateSmoke(dt);
+      this.updatePatrol(dt);
       if (this.placing || this.moving) this.blockPan = true;
       else this.blockPan = false;
     },
@@ -1519,6 +1546,129 @@
       ctx.restore();
     },
 
+    onTroopTrained(e) {
+      if (!e || !e.id) return;
+      if (Sky.Scenes && Sky.Scenes.currentName !== 'village') return;
+      const room = 3 - this.patrol.length;
+      if (room <= 0) return;
+      const n = Math.min(room, Math.max(1, Math.min(3, e.count || 1)));
+      let bar = null;
+      for (const b of S.game.buildings) {
+        if (b.type !== 'barracks' || b.level <= 0) continue;
+        if (!bar || b.level > bar.level) bar = b;
+      }
+      let camp = this.nearestBuilding(bar, 'army_camp');
+      const centerOf = (b) => {
+        const def = S.def(b.type);
+        const s = (def && def.size) || [1, 1];
+        return { x: b.x + s[0] / 2, y: b.y + s[1] / 2 };
+      };
+      const base = bar ? centerOf(bar) : (camp ? centerOf(camp) : { x: 22, y: 22 });
+      const target = camp ? centerOf(camp) : { x: base.x + 2, y: base.y + 2 };
+      const level = S.unitLevel ? S.unitLevel(e.id) : 1;
+      if (Sky.Assets && Sky.Assets.unitFrame) {
+        Sky.Assets.unitFrame(e.id, level, 'walk', 0, 0);
+        Sky.Assets.unitFrame(e.id, level, 'idle', 0, 0);
+      }
+      for (let i = 0; i < n; i++) {
+        const ox = (i - (n - 1) / 2) * 0.28;
+        const sx = base.x + ox;
+        const sy = base.y + 0.55;
+        this.patrol.push({
+          id: e.id,
+          level,
+          x: sx,
+          y: sy,
+          dir: Math.atan2(target.y - sy, target.x - sx),
+          path: [{ x: target.x + ox * 0.5, y: target.y + 0.4 }],
+          camp: target,
+          wait: 0.15 + i * 0.12,
+          patrolT: 0,
+          seed: Math.random() * Math.PI * 2
+        });
+      }
+    },
+
+    nearestBuilding(from, type) {
+      let best = null, bd = Infinity;
+      const fx = from ? from.x : 22, fy = from ? from.y : 22;
+      for (const b of S.game.buildings) {
+        if (b.type !== type || b.level <= 0) continue;
+        const def = S.def(b.type);
+        const s = (def && def.size) || [1, 1];
+        const d = Math.hypot(b.x + s[0] / 2 - fx, b.y + s[1] / 2 - fy);
+        if (d < bd) { bd = d; best = b; }
+      }
+      return best;
+    },
+
+    updatePatrol(dt) {
+      if (!this.patrol || !this.patrol.length) return;
+      const speed = 1.2;
+      for (const u of this.patrol) {
+        u.seed += dt * 0.4;
+        if (u.wait > 0) { u.wait -= dt; continue; }
+        if (u.path && u.path.length) {
+          const wp = u.path[0];
+          const dx = wp.x - u.x, dy = wp.y - u.y;
+          const d = Math.hypot(dx, dy);
+          u.dir = Math.atan2(dy, dx);
+          const step = speed * dt;
+          if (d <= step) {
+            u.x = wp.x; u.y = wp.y;
+            u.path.shift();
+          } else {
+            u.x += dx / d * step;
+            u.y += dy / d * step;
+          }
+          if (!u.path.length) u.wait = 0.45 + Math.random() * 0.9;
+        } else if (u.camp) {
+          u.patrolT += dt;
+          if (u.patrolT > 0.15) {
+            u.patrolT = 0;
+            const a = Math.random() * Math.PI * 2;
+            const r = 0.45 + Math.random() * 1.05;
+            u.path = [{ x: u.camp.x + Math.cos(a) * r, y: u.camp.y + Math.sin(a) * r }];
+          }
+        }
+      }
+    },
+
+    drawPatrolUnit(ctx, u, now) {
+      const p = Iso.project(u.x, u.y);
+      const moving = u.wait <= 0 && u.path && u.path.length > 0;
+      const anim = moving ? 'walk' : 'idle';
+      const dirDeg = (u.dir * 180 / Math.PI + 360) % 360;
+      const A = Sky.Assets;
+      const rec = A && A.unitFrame
+        ? A.unitFrame(u.id, u.level || 1, anim,
+            A.unitDirIndex(u.id, dirDeg),
+            moving ? Math.floor(now / 1000 * 10 + u.seed) % 6 : Math.floor(now / 1000 * 4 + u.seed) % 2)
+        : null;
+      const bob = Math.sin(now * 0.004 + u.seed) * 1.2;
+      if (rec) {
+        const sh = rec.w * 0.15;
+        ctx.save();
+        ctx.globalAlpha = 0.18;
+        ctx.fillStyle = '#000';
+        ctx.beginPath();
+        ctx.ellipse(p.x, p.y, sh, sh * 0.42, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        ctx.drawImage(rec.img, p.x - rec.ax, p.y + bob - rec.ay, rec.w, rec.h);
+        return;
+      }
+      if (Sky.Art && typeof Sky.Art.drawUnit === 'function') {
+        ctx.save();
+        ctx.translate(p.x, p.y + bob);
+        Sky.Art.drawUnit(ctx, {
+          type: u.id, time: now, anim, flip: Math.cos(u.dir) < 0,
+          scale: 0.78, team: 'none'
+        });
+        ctx.restore();
+      }
+    },
+
     draw(ctx, now) {
       // небо
       const g = ctx.createLinearGradient(0, 0, 0, Iso.H);
@@ -1585,6 +1735,9 @@
         if (!this.obstacleOnScreen(o)) continue;
         list.push({ o, depth: o.x + 0.5 + o.y + 0.5 });
       }
+      for (const u of this.patrol || []) {
+        list.push({ u, depth: u.x + u.y });
+      }
       if (Sky.Art && Sky.Art.drawDecor) {
         for (const d of this.decor || []) {
           if (!this.decorVisible(d)) continue;
@@ -1638,6 +1791,8 @@
             ctx.drawImage(spr.canvas, spr.x, spr.y, spr.w, spr.h);
           }
           ctx.restore();
+        } else if (it.u) {
+          this.drawPatrolUnit(ctx, it.u, now);
         }
       }
 
@@ -2347,6 +2502,9 @@
       if (Sky.UI && Sky.UI.buildingSheet) {
         Sky.UI.buildingSheet(b, {
           onClose: () => { this.selected = null; },
+          onTrain: b.type === 'barracks'
+            ? () => { this.selected = null; Sky.UI.openArmy({ title: 'Тренировочный двор' }); }
+            : undefined,
           onMove: () => { Sky.UI.closeSheet(); this.startMove(b); },
           onSell: () => {
             Sky.UI.closeSheet();

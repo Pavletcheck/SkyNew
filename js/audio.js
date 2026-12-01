@@ -73,6 +73,11 @@
   };
 
   const BASE_GAIN = { sfx: 0.90, music: 0.60, ambient: 0.62 };
+  // Customer request: the whole mix is 35% quieter.  The factor is applied
+  // ONCE on the master bus, so SFX/music/ambience all inherit it and their
+  // balance stays exactly as before (no double attenuation).
+  const OUTPUT_TRIM = 0.65;
+  const MASTER_BASE = 0.92;
   const DEFAULT_SFX = Object.keys(MANIFEST);
 
   const A = {
@@ -106,6 +111,8 @@
   A.sfxNames = DEFAULT_SFX;
   A.musicNames = Object.keys(MUSIC);
   A.ambientNames = Object.keys(AMBIENT);
+  A.outputTrim = OUTPUT_TRIM;
+  A.masterBaseGain = MASTER_BASE;
 
   /* ================= graph ================= */
 
@@ -121,7 +128,7 @@
       A.ctx = c;
 
       const master = c.createGain();
-      master.gain.value = 0.92;
+      master.gain.value = MASTER_BASE * OUTPUT_TRIM;
       const comp = c.createDynamicsCompressor();
       comp.threshold.value = -10;
       comp.knee.value = 18;
@@ -237,11 +244,34 @@
     if (A.musicOn && A._wantMusic && A.ctx) A._startMusic(A._wantMusic);
   };
 
-  // volume 0..1.5 for the preview page (multiplied by the base bus gain)
+  // volume 0..1 (100% = the new, quieter baseline)
   A.setBusVolume = function (bus, value) {
-    if (!(bus in A._vol)) return;
-    A._vol[bus] = Math.max(0, Math.min(2, Number(value) || 0));
+    if (!(bus in A._vol)) return 0;
+    A._vol[bus] = Math.max(0, Math.min(1, Number(value) || 0));
     A._applyBuses(0);
+    return A._vol[bus];
+  };
+
+  A.getBusVolume = function (bus) {
+    return (bus in A._vol) ? A._vol[bus] : 0;
+  };
+
+  // Actual bus fader value (without the master stage), useful for diagnostics.
+  A.getBusGain = function (bus) {
+    const base = BASE_GAIN[bus];
+    if (!base) return 0;
+    const on = bus === 'music' ? A.musicOn : A.enabled;
+    return on ? base * A._vol[bus] : 0;
+  };
+
+  A.getMasterGain = function () {
+    return MASTER_BASE * OUTPUT_TRIM;
+  };
+
+  // Final linear coefficient at the destination: bus fader x master stage.
+  // At 100% this is exactly 0.65 of the previous value for every bus.
+  A.getEffectiveGain = function (bus) {
+    return A.getBusGain(bus) * A.getMasterGain();
   };
 
   /* ================= loading ================= */

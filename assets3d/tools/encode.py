@@ -555,7 +555,7 @@ def main():
     # ---------------- units (chibi troops, 5 visual tiers x 8 dirs)
     try:
         import encode_units
-        encode_units.encode(manifest)
+        encode_units.ensure(manifest)
     except Exception as exc:            # never break a building re-encode
         print("units skipped:", exc)
 
