@@ -43,6 +43,8 @@ import airdef_model as AD
 import sweeper_model as SW
 import tesla_model as TS
 import bombtower_model as BT
+import xbow_model as XB
+import inferno_model as IF
 
 RAW = os.path.join(ASSETS, "_raw")
 CANVAS = 512
@@ -331,6 +333,68 @@ def job_citadel(levels):
         print("CITADEL lvl%02d in %.1fs" % (level, time.time() - t0))
 
 
+def job_xbow(levels):
+    """Ballista: 16 turret angles per level, muzzle per frame."""
+    for level in levels:
+        t0 = time.time()
+        coll = T.new_collection("SkyNew_Xbow")
+        info = XB.build(level, coll)
+        cam = T.setup_rig(coll, ortho_scale=ORTHO, target=CANNON_TARGET,
+                          resolution=CANVAS, samples=24)
+        T.hide_all_except("SkyNew_Xbow")
+        entry = {
+            "kind": "xbow", "level": level, "cell": CANVAS,
+            "px_per_tile": round(CANVAS / ORTHO * math.sqrt(2.0), 2),
+            "anchor": list(T.anchor_px(cam, (0, 0, 0))),
+            "footprint": [3, 3], "frames": {},
+        }
+        outdir = os.path.join(RAW, "xbow", "lvl%02d" % level)
+        os.makedirs(outdir, exist_ok=True)
+        for a in ANGLES:
+            XB.set_angle(info["rig"], a)
+            name = fmt_angle(a)
+            path = os.path.join(outdir, name + ".png")
+            T.render_still(path)
+            muzzle = T.anchor_px(cam, XB.muzzle_world(info["rig"], info["muzzle_local"]))
+            entry["frames"][name] = {
+                "file": os.path.relpath(path, ROOT).replace("\\", "/"),
+                "angle": a, "muzzle": list(muzzle),
+            }
+        save_meta("xbow", "l%02d" % level, entry)
+        print("XBOW lvl%02d 16 frames in %.1fs" % (level, time.time() - t0))
+
+
+def job_inferno(levels):
+    """Inferno tower: 8 lens angles per level, beam point, 640 canvas."""
+    for level in levels:
+        t0 = time.time()
+        coll = T.new_collection("SkyNew_Inferno")
+        info = IF.build(level, coll)
+        cam = T.setup_rig(coll, ortho_scale=CITADEL_ORTHO, target=(0, 0, 1.55),
+                          resolution=CITADEL_CANVAS, samples=24)
+        T.hide_all_except("SkyNew_Inferno")
+        entry = {
+            "kind": "inferno_tower", "level": level, "cell": CITADEL_CANVAS,
+            "px_per_tile": round(CITADEL_CANVAS / CITADEL_ORTHO * math.sqrt(2.0), 2),
+            "anchor": list(T.anchor_px(cam, (0, 0, 0))),
+            "footprint": [2, 2], "frames": {},
+        }
+        outdir = os.path.join(RAW, "inferno_tower", "lvl%02d" % level)
+        os.makedirs(outdir, exist_ok=True)
+        for a in [i * 45.0 for i in range(8)]:
+            IF.set_angle(info["rig"], a)
+            name = fmt_angle(a)
+            path = os.path.join(outdir, name + ".png")
+            T.render_still(path)
+            beam = T.anchor_px(cam, IF.beam_world(info["rig"], info["beam_local"]))
+            entry["frames"][name] = {
+                "file": os.path.relpath(path, ROOT).replace("\\", "/"),
+                "angle": a, "beam": list(beam),
+            }
+        save_meta("inferno_tower", "l%02d" % level, entry)
+        print("INFERNO lvl%02d 8 frames in %.1fs" % (level, time.time() - t0))
+
+
 def job_tesla(levels):
     """Hidden tesla: deployed + hidden frame per level (2x2)."""
     for level in levels:
@@ -606,7 +670,64 @@ def job_mortar(levels):
         print("MORTAR lvl%02d %d frames in %.1fs" % (level, len(ANGLES), time.time() - t0))
 
 
-def run(job, levels, forms=None):
+def job_units(unit="knight", tiers=(1, 2, 3, 4, 5), dirs=None, anims=None):
+    """Chibi troops: 5 visual tiers x 8 directions x 4 animations.
+
+    Tiers are 1..5 (level ranges 1-2, 3-4, ... 9-10); geometry/material changes
+    only, the rig and the height stay identical.
+    """
+    import unit_model as U
+    dirs = U.DIRS if dirs is None else dirs
+    anims = list(U.ANIMS.keys()) if anims is None else anims
+    coll_name = "SkyNew_Units"
+    UNIT_CANVAS = 160
+    UNIT_ORTHO = 1.95
+    UNIT_TARGET = (0, 0, 0.86)
+    t_all = time.time()
+    for tier in tiers:
+        t0 = time.time()
+        coll = T.new_collection(coll_name)
+        rig = U.build(unit, tier - 1, coll)
+        cam = T.setup_rig(coll, ortho_scale=UNIT_ORTHO, target=UNIT_TARGET,
+                          resolution=UNIT_CANVAS, samples=16)
+        T.hide_all_except(coll_name)
+        png_dir = os.path.join(RAW, "units", unit, "t%02d" % tier)
+        os.makedirs(png_dir, exist_ok=True)
+        entry = {
+            "kind": "unit", "unit": unit, "tier": 2 * tier - 1, "tier_index": tier,
+            "level_min": 2 * tier - 1, "levels": [2 * tier - 1, 2 * tier],
+            "cell": UNIT_CANVAS,
+            "px_per_tile": round(UNIT_CANVAS / UNIT_ORTHO * math.sqrt(2.0), 2),
+            "anchor": list(T.anchor_px(cam, (0, 0, 0))),
+            "dirs": list(dirs), "anims": {},
+        }
+        n_frames = 0
+        for anim in anims:
+            count = U.ANIMS[anim]
+            files = {}
+            for d in dirs:
+                key = fmt_angle(d)
+                files[key] = []
+                for i in range(count):
+                    U.apply_pose(rig, anim, i, d)
+                    path = os.path.join(png_dir, "%s_%s_%d.png" % (anim, key, i))
+                    T.render_still(path)
+                    files[key].append(os.path.relpath(path, ROOT).replace("\\", "/"))
+                    n_frames += 1
+            entry["anims"][anim] = {
+                "count": count,
+                "fps": {"idle": 5, "walk": 10, "attack": 12, "death": 9}[anim],
+                "loop": anim in ("idle", "walk"),
+                "files": files,
+            }
+        with open(os.path.join(png_dir, "meta.json"), "w") as f:
+            json.dump(entry, f, indent=1)
+        print("UNIT %s tier %d: %d frames in %.1fs" % (unit, tier, n_frames, time.time() - t0))
+    print("UNITS total %.1fs" % (time.time() - t_all))
+
+
+def run(job, levels, forms=None, opts=None):
+    opts = opts or {}
     print("JOB", job, levels, forms)
     if job == "cannon":
         job_cannon(levels)
@@ -625,6 +746,10 @@ def run(job, levels, forms=None):
     elif job == "collector":
         job_fillable("elixir_collector", CL, levels, "SkyNew_Collector",
                   (0, 0, 1.585), spins=[0.0, 22.5, 45.0, 67.5])
+    elif job == "xbow":
+        job_xbow(levels)
+    elif job == "inferno":
+        job_inferno(levels)
     elif job == "tesla":
         job_tesla(levels)
     elif job == "bombtower":
@@ -645,6 +770,12 @@ def run(job, levels, forms=None):
         job_hut()
     elif job == "mortar":
         job_mortar(levels)
+    elif job == "units":
+        unit = opts.get("unit", "knight")
+        tiers = parse_levels(opts.get("tiers", "1-5"))
+        dirs = [float(x) for x in opts["dirs"].split(",")] if opts.get("dirs") else None
+        anims = opts["anims"].split(",") if opts.get("anims") else None
+        job_units(unit, tiers, dirs, anims)
     elif job == "all":
         job_cannon(levels)
         job_wall(levels)
@@ -690,7 +821,7 @@ def main():
     forms = opts.get("forms").split(",") if opts.get("forms") else None
     if bpy.app.background:
         clean_scene()
-    run(job, levels, forms)
+    run(job, levels, forms, opts)
 
 
 if __name__ == "__main__":

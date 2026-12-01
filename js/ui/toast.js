@@ -50,7 +50,7 @@
   }
 
   function baseTop() {
-    return window.innerWidth <= 520 ? 192 : 132;
+    return window.innerWidth <= 520 ? 204 : 132;
   }
 
   function headerBottom() {

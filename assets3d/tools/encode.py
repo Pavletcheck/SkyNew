@@ -130,6 +130,10 @@ def main():
         "air_sweeper": {"footprint": [3, 3], "levels": {}},
         "hidden_tesla": {"footprint": [2, 2], "levels": {}},
         "bomb_tower": {"footprint": [3, 3], "levels": {}},
+        "xbow": {"footprint": [3, 3], "angles": [i * 22.5 for i in range(16)],
+                 "levels": {}},
+        "inferno_tower": {"footprint": [2, 2], "angles": [i * 45.0 for i in range(8)],
+                          "levels": {}},
         "clan_castle": {"footprint": [4, 4], "levels": {}},
         "wizard_tower": {"footprint": [3, 3], "levels": {}},
         "army_camp": {"footprint": [4, 4], "levels": {}},
@@ -401,6 +405,33 @@ def main():
         contact_sheet([os.path.join(ROOT, files[k]["path"]) for k in sorted(files)],
                       160, 1, os.path.join(ASSETS, "atlas", "air_sweeper_%s.webp" % key))
 
+    # ---------------- xbow (16 angles) and inferno (8 angles, beam)
+    for kind, folder, key_name in (("xbow", "xbow", "muzzle"),
+                                   ("inferno_tower", "inferno_tower", "beam")):
+        for meta in load_metas(kind):
+            lvl = meta["level"]
+            key = "lvl%02d" % lvl
+            outdir = os.path.join(ASSETS, folder, key)
+            files = {}
+            imgs = []
+            for name, fr in meta["frames"].items():
+                im = Image.open(os.path.join(ROOT, fr["file"])).convert("RGBA").transpose(FLIP)
+                out = save_webp(im, os.path.join(outdir, canon_name(fr["angle"]) + ".webp"))
+                imgs.append(im)
+                files[canon_name(fr["angle"])] = {
+                    "path": rel(out), "angle": fr["angle"],
+                    key_name: [round(meta["cell"] - fr[key_name][0], 2), fr[key_name][1]],
+                }
+            manifest[kind]["levels"][str(lvl)] = {
+                "cell": meta["cell"],
+                "px_per_tile": meta["px_per_tile"],
+                "anchor": [round(meta["cell"] - meta["anchor"][0], 2), meta["anchor"][1]],
+                "content_bbox": bbox_union(imgs),
+                "files": files,
+            }
+            contact_sheet([os.path.join(ROOT, files[k]["path"]) for k in sorted(files)],
+                          128, 4, os.path.join(ASSETS, "atlas", "%s_%s.webp" % (folder, key)))
+
     # ---------------- hidden tesla (deployed + hidden) and bomb tower
     for kind, folder in (("hidden_tesla", "hidden_tesla"), ("bomb_tower", "bomb_tower")):
         for meta in load_metas(kind):
@@ -520,6 +551,13 @@ def main():
             }
             contact_sheet([os.path.join(ROOT, files[k]["path"]) for k in sorted(files)],
                           160, 1, os.path.join(ASSETS, "atlas", "%s_%s.webp" % (folder, key)))
+
+    # ---------------- units (chibi troops, 5 visual tiers x 8 dirs)
+    try:
+        import encode_units
+        encode_units.encode(manifest)
+    except Exception as exc:            # never break a building re-encode
+        print("units skipped:", exc)
 
     out_manifest = os.path.join(ASSETS, "manifest.json")
     with open(out_manifest, "w") as f:

@@ -10077,6 +10077,2290 @@
    }
   }
  },
+ "xbow": {
+  "footprint": [
+   3,
+   3
+  ],
+  "angles": [
+   0.0,
+   22.5,
+   45.0,
+   67.5,
+   90.0,
+   112.5,
+   135.0,
+   157.5,
+   180.0,
+   202.5,
+   225.0,
+   247.5,
+   270.0,
+   292.5,
+   315.0,
+   337.5
+  ],
+  "levels": {
+   "1": {
+    "cell": 512,
+    "px_per_tile": 164.56,
+    "anchor": [
+     256.0,
+     312.32
+    ],
+    "content_bbox": [
+     109,
+     138,
+     403,
+     388
+    ],
+    "files": {
+     "ang000": {
+      "path": "assets3d/xbow/lvl01/ang000.webp",
+      "angle": 0.0,
+      "muzzle": [
+       338.25,
+       288.95
+      ]
+     },
+     "ang022": {
+      "path": "assets3d/xbow/lvl01/ang022.webp",
+      "angle": 22.5,
+      "muzzle": [
+       300.51,
+       304.71
+      ]
+     },
+     "ang045": {
+      "path": "assets3d/xbow/lvl01/ang045.webp",
+      "angle": 45.0,
+      "muzzle": [
+       256.0,
+       310.24
+      ]
+     },
+     "ang067": {
+      "path": "assets3d/xbow/lvl01/ang067.webp",
+      "angle": 67.5,
+      "muzzle": [
+       211.49,
+       304.71
+      ]
+     },
+     "ang090": {
+      "path": "assets3d/xbow/lvl01/ang090.webp",
+      "angle": 90.0,
+      "muzzle": [
+       173.75,
+       288.95
+      ]
+     },
+     "ang112": {
+      "path": "assets3d/xbow/lvl01/ang112.webp",
+      "angle": 112.5,
+      "muzzle": [
+       148.54,
+       265.36
+      ]
+     },
+     "ang135": {
+      "path": "assets3d/xbow/lvl01/ang135.webp",
+      "angle": 135.0,
+      "muzzle": [
+       139.68,
+       237.54
+      ]
+     },
+     "ang157": {
+      "path": "assets3d/xbow/lvl01/ang157.webp",
+      "angle": 157.5,
+      "muzzle": [
+       148.54,
+       209.72
+      ]
+     },
+     "ang180": {
+      "path": "assets3d/xbow/lvl01/ang180.webp",
+      "angle": 180.0,
+      "muzzle": [
+       173.75,
+       186.14
+      ]
+     },
+     "ang202": {
+      "path": "assets3d/xbow/lvl01/ang202.webp",
+      "angle": 202.5,
+      "muzzle": [
+       211.49,
+       170.38
+      ]
+     },
+     "ang225": {
+      "path": "assets3d/xbow/lvl01/ang225.webp",
+      "angle": 225.0,
+      "muzzle": [
+       256.0,
+       164.84
+      ]
+     },
+     "ang247": {
+      "path": "assets3d/xbow/lvl01/ang247.webp",
+      "angle": 247.5,
+      "muzzle": [
+       300.51,
+       170.38
+      ]
+     },
+     "ang270": {
+      "path": "assets3d/xbow/lvl01/ang270.webp",
+      "angle": 270.0,
+      "muzzle": [
+       338.25,
+       186.14
+      ]
+     },
+     "ang292": {
+      "path": "assets3d/xbow/lvl01/ang292.webp",
+      "angle": 292.5,
+      "muzzle": [
+       363.46,
+       209.72
+      ]
+     },
+     "ang315": {
+      "path": "assets3d/xbow/lvl01/ang315.webp",
+      "angle": 315.0,
+      "muzzle": [
+       372.32,
+       237.54
+      ]
+     },
+     "ang337": {
+      "path": "assets3d/xbow/lvl01/ang337.webp",
+      "angle": 337.5,
+      "muzzle": [
+       363.46,
+       265.36
+      ]
+     }
+    }
+   },
+   "2": {
+    "cell": 512,
+    "px_per_tile": 164.56,
+    "anchor": [
+     256.0,
+     312.32
+    ],
+    "content_bbox": [
+     104,
+     131,
+     408,
+     391
+    ],
+    "files": {
+     "ang000": {
+      "path": "assets3d/xbow/lvl02/ang000.webp",
+      "angle": 0.0,
+      "muzzle": [
+       341.44,
+       288.04
+      ]
+     },
+     "ang022": {
+      "path": "assets3d/xbow/lvl02/ang022.webp",
+      "angle": 22.5,
+      "muzzle": [
+       302.24,
+       304.41
+      ]
+     },
+     "ang045": {
+      "path": "assets3d/xbow/lvl02/ang045.webp",
+      "angle": 45.0,
+      "muzzle": [
+       256.0,
+       310.16
+      ]
+     },
+     "ang067": {
+      "path": "assets3d/xbow/lvl02/ang067.webp",
+      "angle": 67.5,
+      "muzzle": [
+       209.76,
+       304.41
+      ]
+     },
+     "ang090": {
+      "path": "assets3d/xbow/lvl02/ang090.webp",
+      "angle": 90.0,
+      "muzzle": [
+       170.56,
+       288.04
+      ]
+     },
+     "ang112": {
+      "path": "assets3d/xbow/lvl02/ang112.webp",
+      "angle": 112.5,
+      "muzzle": [
+       144.37,
+       263.54
+      ]
+     },
+     "ang135": {
+      "path": "assets3d/xbow/lvl02/ang135.webp",
+      "angle": 135.0,
+      "muzzle": [
+       135.17,
+       234.64
+      ]
+     },
+     "ang157": {
+      "path": "assets3d/xbow/lvl02/ang157.webp",
+      "angle": 157.5,
+      "muzzle": [
+       144.37,
+       205.74
+      ]
+     },
+     "ang180": {
+      "path": "assets3d/xbow/lvl02/ang180.webp",
+      "angle": 180.0,
+      "muzzle": [
+       170.56,
+       181.24
+      ]
+     },
+     "ang202": {
+      "path": "assets3d/xbow/lvl02/ang202.webp",
+      "angle": 202.5,
+      "muzzle": [
+       209.76,
+       164.87
+      ]
+     },
+     "ang225": {
+      "path": "assets3d/xbow/lvl02/ang225.webp",
+      "angle": 225.0,
+      "muzzle": [
+       256.0,
+       159.13
+      ]
+     },
+     "ang247": {
+      "path": "assets3d/xbow/lvl02/ang247.webp",
+      "angle": 247.5,
+      "muzzle": [
+       302.24,
+       164.87
+      ]
+     },
+     "ang270": {
+      "path": "assets3d/xbow/lvl02/ang270.webp",
+      "angle": 270.0,
+      "muzzle": [
+       341.44,
+       181.24
+      ]
+     },
+     "ang292": {
+      "path": "assets3d/xbow/lvl02/ang292.webp",
+      "angle": 292.5,
+      "muzzle": [
+       367.63,
+       205.74
+      ]
+     },
+     "ang315": {
+      "path": "assets3d/xbow/lvl02/ang315.webp",
+      "angle": 315.0,
+      "muzzle": [
+       376.83,
+       234.64
+      ]
+     },
+     "ang337": {
+      "path": "assets3d/xbow/lvl02/ang337.webp",
+      "angle": 337.5,
+      "muzzle": [
+       367.63,
+       263.54
+      ]
+     }
+    }
+   },
+   "3": {
+    "cell": 512,
+    "px_per_tile": 164.56,
+    "anchor": [
+     256.0,
+     312.32
+    ],
+    "content_bbox": [
+     98,
+     124,
+     414,
+     394
+    ],
+    "files": {
+     "ang000": {
+      "path": "assets3d/xbow/lvl03/ang000.webp",
+      "angle": 0.0,
+      "muzzle": [
+       344.63,
+       287.14
+      ]
+     },
+     "ang022": {
+      "path": "assets3d/xbow/lvl03/ang022.webp",
+      "angle": 22.5,
+      "muzzle": [
+       303.96,
+       304.12
+      ]
+     },
+     "ang045": {
+      "path": "assets3d/xbow/lvl03/ang045.webp",
+      "angle": 45.0,
+      "muzzle": [
+       256.0,
+       310.08
+      ]
+     },
+     "ang067": {
+      "path": "assets3d/xbow/lvl03/ang067.webp",
+      "angle": 67.5,
+      "muzzle": [
+       208.04,
+       304.12
+      ]
+     },
+     "ang090": {
+      "path": "assets3d/xbow/lvl03/ang090.webp",
+      "angle": 90.0,
+      "muzzle": [
+       167.37,
+       287.14
+      ]
+     },
+     "ang112": {
+      "path": "assets3d/xbow/lvl03/ang112.webp",
+      "angle": 112.5,
+      "muzzle": [
+       140.2,
+       261.72
+      ]
+     },
+     "ang135": {
+      "path": "assets3d/xbow/lvl03/ang135.webp",
+      "angle": 135.0,
+      "muzzle": [
+       130.66,
+       231.74
+      ]
+     },
+     "ang157": {
+      "path": "assets3d/xbow/lvl03/ang157.webp",
+      "angle": 157.5,
+      "muzzle": [
+       140.2,
+       201.77
+      ]
+     },
+     "ang180": {
+      "path": "assets3d/xbow/lvl03/ang180.webp",
+      "angle": 180.0,
+      "muzzle": [
+       167.37,
+       176.35
+      ]
+     },
+     "ang202": {
+      "path": "assets3d/xbow/lvl03/ang202.webp",
+      "angle": 202.5,
+      "muzzle": [
+       208.04,
+       159.37
+      ]
+     },
+     "ang225": {
+      "path": "assets3d/xbow/lvl03/ang225.webp",
+      "angle": 225.0,
+      "muzzle": [
+       256.0,
+       153.41
+      ]
+     },
+     "ang247": {
+      "path": "assets3d/xbow/lvl03/ang247.webp",
+      "angle": 247.5,
+      "muzzle": [
+       303.96,
+       159.37
+      ]
+     },
+     "ang270": {
+      "path": "assets3d/xbow/lvl03/ang270.webp",
+      "angle": 270.0,
+      "muzzle": [
+       344.63,
+       176.35
+      ]
+     },
+     "ang292": {
+      "path": "assets3d/xbow/lvl03/ang292.webp",
+      "angle": 292.5,
+      "muzzle": [
+       371.8,
+       201.77
+      ]
+     },
+     "ang315": {
+      "path": "assets3d/xbow/lvl03/ang315.webp",
+      "angle": 315.0,
+      "muzzle": [
+       381.34,
+       231.74
+      ]
+     },
+     "ang337": {
+      "path": "assets3d/xbow/lvl03/ang337.webp",
+      "angle": 337.5,
+      "muzzle": [
+       371.8,
+       261.72
+      ]
+     }
+    }
+   },
+   "4": {
+    "cell": 512,
+    "px_per_tile": 164.56,
+    "anchor": [
+     256.0,
+     312.32
+    ],
+    "content_bbox": [
+     92,
+     117,
+     419,
+     397
+    ],
+    "files": {
+     "ang000": {
+      "path": "assets3d/xbow/lvl04/ang000.webp",
+      "angle": 0.0,
+      "muzzle": [
+       347.82,
+       286.23
+      ]
+     },
+     "ang022": {
+      "path": "assets3d/xbow/lvl04/ang022.webp",
+      "angle": 22.5,
+      "muzzle": [
+       305.69,
+       303.82
+      ]
+     },
+     "ang045": {
+      "path": "assets3d/xbow/lvl04/ang045.webp",
+      "angle": 45.0,
+      "muzzle": [
+       256.0,
+       310.0
+      ]
+     },
+     "ang067": {
+      "path": "assets3d/xbow/lvl04/ang067.webp",
+      "angle": 67.5,
+      "muzzle": [
+       206.31,
+       303.82
+      ]
+     },
+     "ang090": {
+      "path": "assets3d/xbow/lvl04/ang090.webp",
+      "angle": 90.0,
+      "muzzle": [
+       164.18,
+       286.23
+      ]
+     },
+     "ang112": {
+      "path": "assets3d/xbow/lvl04/ang112.webp",
+      "angle": 112.5,
+      "muzzle": [
+       136.04,
+       259.9
+      ]
+     },
+     "ang135": {
+      "path": "assets3d/xbow/lvl04/ang135.webp",
+      "angle": 135.0,
+      "muzzle": [
+       126.15,
+       228.84
+      ]
+     },
+     "ang157": {
+      "path": "assets3d/xbow/lvl04/ang157.webp",
+      "angle": 157.5,
+      "muzzle": [
+       136.04,
+       197.79
+      ]
+     },
+     "ang180": {
+      "path": "assets3d/xbow/lvl04/ang180.webp",
+      "angle": 180.0,
+      "muzzle": [
+       164.18,
+       171.46
+      ]
+     },
+     "ang202": {
+      "path": "assets3d/xbow/lvl04/ang202.webp",
+      "angle": 202.5,
+      "muzzle": [
+       206.31,
+       153.87
+      ]
+     },
+     "ang225": {
+      "path": "assets3d/xbow/lvl04/ang225.webp",
+      "angle": 225.0,
+      "muzzle": [
+       256.0,
+       147.69
+      ]
+     },
+     "ang247": {
+      "path": "assets3d/xbow/lvl04/ang247.webp",
+      "angle": 247.5,
+      "muzzle": [
+       305.69,
+       153.87
+      ]
+     },
+     "ang270": {
+      "path": "assets3d/xbow/lvl04/ang270.webp",
+      "angle": 270.0,
+      "muzzle": [
+       347.82,
+       171.46
+      ]
+     },
+     "ang292": {
+      "path": "assets3d/xbow/lvl04/ang292.webp",
+      "angle": 292.5,
+      "muzzle": [
+       375.96,
+       197.79
+      ]
+     },
+     "ang315": {
+      "path": "assets3d/xbow/lvl04/ang315.webp",
+      "angle": 315.0,
+      "muzzle": [
+       385.85,
+       228.84
+      ]
+     },
+     "ang337": {
+      "path": "assets3d/xbow/lvl04/ang337.webp",
+      "angle": 337.5,
+      "muzzle": [
+       375.96,
+       259.9
+      ]
+     }
+    }
+   },
+   "5": {
+    "cell": 512,
+    "px_per_tile": 164.56,
+    "anchor": [
+     256.0,
+     312.32
+    ],
+    "content_bbox": [
+     87,
+     111,
+     425,
+     400
+    ],
+    "files": {
+     "ang000": {
+      "path": "assets3d/xbow/lvl05/ang000.webp",
+      "angle": 0.0,
+      "muzzle": [
+       351.01,
+       285.32
+      ]
+     },
+     "ang022": {
+      "path": "assets3d/xbow/lvl05/ang022.webp",
+      "angle": 22.5,
+      "muzzle": [
+       307.42,
+       303.53
+      ]
+     },
+     "ang045": {
+      "path": "assets3d/xbow/lvl05/ang045.webp",
+      "angle": 45.0,
+      "muzzle": [
+       256.0,
+       309.92
+      ]
+     },
+     "ang067": {
+      "path": "assets3d/xbow/lvl05/ang067.webp",
+      "angle": 67.5,
+      "muzzle": [
+       204.58,
+       303.53
+      ]
+     },
+     "ang090": {
+      "path": "assets3d/xbow/lvl05/ang090.webp",
+      "angle": 90.0,
+      "muzzle": [
+       160.99,
+       285.32
+      ]
+     },
+     "ang112": {
+      "path": "assets3d/xbow/lvl05/ang112.webp",
+      "angle": 112.5,
+      "muzzle": [
+       131.87,
+       258.08
+      ]
+     },
+     "ang135": {
+      "path": "assets3d/xbow/lvl05/ang135.webp",
+      "angle": 135.0,
+      "muzzle": [
+       121.64,
+       225.94
+      ]
+     },
+     "ang157": {
+      "path": "assets3d/xbow/lvl05/ang157.webp",
+      "angle": 157.5,
+      "muzzle": [
+       131.87,
+       193.81
+      ]
+     },
+     "ang180": {
+      "path": "assets3d/xbow/lvl05/ang180.webp",
+      "angle": 180.0,
+      "muzzle": [
+       160.99,
+       166.57
+      ]
+     },
+     "ang202": {
+      "path": "assets3d/xbow/lvl05/ang202.webp",
+      "angle": 202.5,
+      "muzzle": [
+       204.58,
+       148.36
+      ]
+     },
+     "ang225": {
+      "path": "assets3d/xbow/lvl05/ang225.webp",
+      "angle": 225.0,
+      "muzzle": [
+       256.0,
+       141.97
+      ]
+     },
+     "ang247": {
+      "path": "assets3d/xbow/lvl05/ang247.webp",
+      "angle": 247.5,
+      "muzzle": [
+       307.42,
+       148.36
+      ]
+     },
+     "ang270": {
+      "path": "assets3d/xbow/lvl05/ang270.webp",
+      "angle": 270.0,
+      "muzzle": [
+       351.01,
+       166.57
+      ]
+     },
+     "ang292": {
+      "path": "assets3d/xbow/lvl05/ang292.webp",
+      "angle": 292.5,
+      "muzzle": [
+       380.13,
+       193.81
+      ]
+     },
+     "ang315": {
+      "path": "assets3d/xbow/lvl05/ang315.webp",
+      "angle": 315.0,
+      "muzzle": [
+       390.36,
+       225.94
+      ]
+     },
+     "ang337": {
+      "path": "assets3d/xbow/lvl05/ang337.webp",
+      "angle": 337.5,
+      "muzzle": [
+       380.13,
+       258.08
+      ]
+     }
+    }
+   },
+   "6": {
+    "cell": 512,
+    "px_per_tile": 164.56,
+    "anchor": [
+     256.0,
+     312.32
+    ],
+    "content_bbox": [
+     81,
+     104,
+     431,
+     403
+    ],
+    "files": {
+     "ang000": {
+      "path": "assets3d/xbow/lvl06/ang000.webp",
+      "angle": 0.0,
+      "muzzle": [
+       354.19,
+       284.42
+      ]
+     },
+     "ang022": {
+      "path": "assets3d/xbow/lvl06/ang022.webp",
+      "angle": 22.5,
+      "muzzle": [
+       309.14,
+       303.23
+      ]
+     },
+     "ang045": {
+      "path": "assets3d/xbow/lvl06/ang045.webp",
+      "angle": 45.0,
+      "muzzle": [
+       256.0,
+       309.84
+      ]
+     },
+     "ang067": {
+      "path": "assets3d/xbow/lvl06/ang067.webp",
+      "angle": 67.5,
+      "muzzle": [
+       202.86,
+       303.23
+      ]
+     },
+     "ang090": {
+      "path": "assets3d/xbow/lvl06/ang090.webp",
+      "angle": 90.0,
+      "muzzle": [
+       157.81,
+       284.42
+      ]
+     },
+     "ang112": {
+      "path": "assets3d/xbow/lvl06/ang112.webp",
+      "angle": 112.5,
+      "muzzle": [
+       127.7,
+       256.26
+      ]
+     },
+     "ang135": {
+      "path": "assets3d/xbow/lvl06/ang135.webp",
+      "angle": 135.0,
+      "muzzle": [
+       117.13,
+       223.04
+      ]
+     },
+     "ang157": {
+      "path": "assets3d/xbow/lvl06/ang157.webp",
+      "angle": 157.5,
+      "muzzle": [
+       127.7,
+       189.83
+      ]
+     },
+     "ang180": {
+      "path": "assets3d/xbow/lvl06/ang180.webp",
+      "angle": 180.0,
+      "muzzle": [
+       157.81,
+       161.67
+      ]
+     },
+     "ang202": {
+      "path": "assets3d/xbow/lvl06/ang202.webp",
+      "angle": 202.5,
+      "muzzle": [
+       202.86,
+       142.86
+      ]
+     },
+     "ang225": {
+      "path": "assets3d/xbow/lvl06/ang225.webp",
+      "angle": 225.0,
+      "muzzle": [
+       256.0,
+       136.25
+      ]
+     },
+     "ang247": {
+      "path": "assets3d/xbow/lvl06/ang247.webp",
+      "angle": 247.5,
+      "muzzle": [
+       309.14,
+       142.86
+      ]
+     },
+     "ang270": {
+      "path": "assets3d/xbow/lvl06/ang270.webp",
+      "angle": 270.0,
+      "muzzle": [
+       354.19,
+       161.67
+      ]
+     },
+     "ang292": {
+      "path": "assets3d/xbow/lvl06/ang292.webp",
+      "angle": 292.5,
+      "muzzle": [
+       384.3,
+       189.83
+      ]
+     },
+     "ang315": {
+      "path": "assets3d/xbow/lvl06/ang315.webp",
+      "angle": 315.0,
+      "muzzle": [
+       394.87,
+       223.04
+      ]
+     },
+     "ang337": {
+      "path": "assets3d/xbow/lvl06/ang337.webp",
+      "angle": 337.5,
+      "muzzle": [
+       384.3,
+       256.26
+      ]
+     }
+    }
+   },
+   "7": {
+    "cell": 512,
+    "px_per_tile": 164.56,
+    "anchor": [
+     256.0,
+     312.32
+    ],
+    "content_bbox": [
+     75,
+     97,
+     437,
+     406
+    ],
+    "files": {
+     "ang000": {
+      "path": "assets3d/xbow/lvl07/ang000.webp",
+      "angle": 0.0,
+      "muzzle": [
+       357.38,
+       283.51
+      ]
+     },
+     "ang022": {
+      "path": "assets3d/xbow/lvl07/ang022.webp",
+      "angle": 22.5,
+      "muzzle": [
+       310.87,
+       302.94
+      ]
+     },
+     "ang045": {
+      "path": "assets3d/xbow/lvl07/ang045.webp",
+      "angle": 45.0,
+      "muzzle": [
+       256.0,
+       309.76
+      ]
+     },
+     "ang067": {
+      "path": "assets3d/xbow/lvl07/ang067.webp",
+      "angle": 67.5,
+      "muzzle": [
+       201.13,
+       302.94
+      ]
+     },
+     "ang090": {
+      "path": "assets3d/xbow/lvl07/ang090.webp",
+      "angle": 90.0,
+      "muzzle": [
+       154.62,
+       283.51
+      ]
+     },
+     "ang112": {
+      "path": "assets3d/xbow/lvl07/ang112.webp",
+      "angle": 112.5,
+      "muzzle": [
+       123.54,
+       254.44
+      ]
+     },
+     "ang135": {
+      "path": "assets3d/xbow/lvl07/ang135.webp",
+      "angle": 135.0,
+      "muzzle": [
+       112.62,
+       220.15
+      ]
+     },
+     "ang157": {
+      "path": "assets3d/xbow/lvl07/ang157.webp",
+      "angle": 157.5,
+      "muzzle": [
+       123.54,
+       185.85
+      ]
+     },
+     "ang180": {
+      "path": "assets3d/xbow/lvl07/ang180.webp",
+      "angle": 180.0,
+      "muzzle": [
+       154.62,
+       156.78
+      ]
+     },
+     "ang202": {
+      "path": "assets3d/xbow/lvl07/ang202.webp",
+      "angle": 202.5,
+      "muzzle": [
+       201.13,
+       137.36
+      ]
+     },
+     "ang225": {
+      "path": "assets3d/xbow/lvl07/ang225.webp",
+      "angle": 225.0,
+      "muzzle": [
+       256.0,
+       130.53
+      ]
+     },
+     "ang247": {
+      "path": "assets3d/xbow/lvl07/ang247.webp",
+      "angle": 247.5,
+      "muzzle": [
+       310.87,
+       137.36
+      ]
+     },
+     "ang270": {
+      "path": "assets3d/xbow/lvl07/ang270.webp",
+      "angle": 270.0,
+      "muzzle": [
+       357.38,
+       156.78
+      ]
+     },
+     "ang292": {
+      "path": "assets3d/xbow/lvl07/ang292.webp",
+      "angle": 292.5,
+      "muzzle": [
+       388.46,
+       185.85
+      ]
+     },
+     "ang315": {
+      "path": "assets3d/xbow/lvl07/ang315.webp",
+      "angle": 315.0,
+      "muzzle": [
+       399.38,
+       220.15
+      ]
+     },
+     "ang337": {
+      "path": "assets3d/xbow/lvl07/ang337.webp",
+      "angle": 337.5,
+      "muzzle": [
+       388.46,
+       254.44
+      ]
+     }
+    }
+   },
+   "8": {
+    "cell": 512,
+    "px_per_tile": 164.56,
+    "anchor": [
+     256.0,
+     312.32
+    ],
+    "content_bbox": [
+     70,
+     90,
+     442,
+     409
+    ],
+    "files": {
+     "ang000": {
+      "path": "assets3d/xbow/lvl08/ang000.webp",
+      "angle": 0.0,
+      "muzzle": [
+       360.57,
+       282.6
+      ]
+     },
+     "ang022": {
+      "path": "assets3d/xbow/lvl08/ang022.webp",
+      "angle": 22.5,
+      "muzzle": [
+       312.59,
+       302.64
+      ]
+     },
+     "ang045": {
+      "path": "assets3d/xbow/lvl08/ang045.webp",
+      "angle": 45.0,
+      "muzzle": [
+       256.0,
+       309.68
+      ]
+     },
+     "ang067": {
+      "path": "assets3d/xbow/lvl08/ang067.webp",
+      "angle": 67.5,
+      "muzzle": [
+       199.41,
+       302.64
+      ]
+     },
+     "ang090": {
+      "path": "assets3d/xbow/lvl08/ang090.webp",
+      "angle": 90.0,
+      "muzzle": [
+       151.43,
+       282.6
+      ]
+     },
+     "ang112": {
+      "path": "assets3d/xbow/lvl08/ang112.webp",
+      "angle": 112.5,
+      "muzzle": [
+       119.37,
+       252.62
+      ]
+     },
+     "ang135": {
+      "path": "assets3d/xbow/lvl08/ang135.webp",
+      "angle": 135.0,
+      "muzzle": [
+       108.11,
+       217.25
+      ]
+     },
+     "ang157": {
+      "path": "assets3d/xbow/lvl08/ang157.webp",
+      "angle": 157.5,
+      "muzzle": [
+       119.37,
+       181.87
+      ]
+     },
+     "ang180": {
+      "path": "assets3d/xbow/lvl08/ang180.webp",
+      "angle": 180.0,
+      "muzzle": [
+       151.43,
+       151.89
+      ]
+     },
+     "ang202": {
+      "path": "assets3d/xbow/lvl08/ang202.webp",
+      "angle": 202.5,
+      "muzzle": [
+       199.41,
+       131.85
+      ]
+     },
+     "ang225": {
+      "path": "assets3d/xbow/lvl08/ang225.webp",
+      "angle": 225.0,
+      "muzzle": [
+       256.0,
+       124.82
+      ]
+     },
+     "ang247": {
+      "path": "assets3d/xbow/lvl08/ang247.webp",
+      "angle": 247.5,
+      "muzzle": [
+       312.59,
+       131.85
+      ]
+     },
+     "ang270": {
+      "path": "assets3d/xbow/lvl08/ang270.webp",
+      "angle": 270.0,
+      "muzzle": [
+       360.57,
+       151.89
+      ]
+     },
+     "ang292": {
+      "path": "assets3d/xbow/lvl08/ang292.webp",
+      "angle": 292.5,
+      "muzzle": [
+       392.63,
+       181.87
+      ]
+     },
+     "ang315": {
+      "path": "assets3d/xbow/lvl08/ang315.webp",
+      "angle": 315.0,
+      "muzzle": [
+       403.89,
+       217.25
+      ]
+     },
+     "ang337": {
+      "path": "assets3d/xbow/lvl08/ang337.webp",
+      "angle": 337.5,
+      "muzzle": [
+       392.63,
+       252.62
+      ]
+     }
+    }
+   },
+   "9": {
+    "cell": 512,
+    "px_per_tile": 164.56,
+    "anchor": [
+     256.0,
+     312.32
+    ],
+    "content_bbox": [
+     64,
+     84,
+     448,
+     412
+    ],
+    "files": {
+     "ang000": {
+      "path": "assets3d/xbow/lvl09/ang000.webp",
+      "angle": 0.0,
+      "muzzle": [
+       363.76,
+       281.7
+      ]
+     },
+     "ang022": {
+      "path": "assets3d/xbow/lvl09/ang022.webp",
+      "angle": 22.5,
+      "muzzle": [
+       314.32,
+       302.35
+      ]
+     },
+     "ang045": {
+      "path": "assets3d/xbow/lvl09/ang045.webp",
+      "angle": 45.0,
+      "muzzle": [
+       256.0,
+       309.6
+      ]
+     },
+     "ang067": {
+      "path": "assets3d/xbow/lvl09/ang067.webp",
+      "angle": 67.5,
+      "muzzle": [
+       197.68,
+       302.35
+      ]
+     },
+     "ang090": {
+      "path": "assets3d/xbow/lvl09/ang090.webp",
+      "angle": 90.0,
+      "muzzle": [
+       148.24,
+       281.7
+      ]
+     },
+     "ang112": {
+      "path": "assets3d/xbow/lvl09/ang112.webp",
+      "angle": 112.5,
+      "muzzle": [
+       115.2,
+       250.8
+      ]
+     },
+     "ang135": {
+      "path": "assets3d/xbow/lvl09/ang135.webp",
+      "angle": 135.0,
+      "muzzle": [
+       103.6,
+       214.35
+      ]
+     },
+     "ang157": {
+      "path": "assets3d/xbow/lvl09/ang157.webp",
+      "angle": 157.5,
+      "muzzle": [
+       115.2,
+       177.9
+      ]
+     },
+     "ang180": {
+      "path": "assets3d/xbow/lvl09/ang180.webp",
+      "angle": 180.0,
+      "muzzle": [
+       148.24,
+       146.99
+      ]
+     },
+     "ang202": {
+      "path": "assets3d/xbow/lvl09/ang202.webp",
+      "angle": 202.5,
+      "muzzle": [
+       197.68,
+       126.35
+      ]
+     },
+     "ang225": {
+      "path": "assets3d/xbow/lvl09/ang225.webp",
+      "angle": 225.0,
+      "muzzle": [
+       256.0,
+       119.1
+      ]
+     },
+     "ang247": {
+      "path": "assets3d/xbow/lvl09/ang247.webp",
+      "angle": 247.5,
+      "muzzle": [
+       314.32,
+       126.35
+      ]
+     },
+     "ang270": {
+      "path": "assets3d/xbow/lvl09/ang270.webp",
+      "angle": 270.0,
+      "muzzle": [
+       363.76,
+       146.99
+      ]
+     },
+     "ang292": {
+      "path": "assets3d/xbow/lvl09/ang292.webp",
+      "angle": 292.5,
+      "muzzle": [
+       396.8,
+       177.9
+      ]
+     },
+     "ang315": {
+      "path": "assets3d/xbow/lvl09/ang315.webp",
+      "angle": 315.0,
+      "muzzle": [
+       408.4,
+       214.35
+      ]
+     },
+     "ang337": {
+      "path": "assets3d/xbow/lvl09/ang337.webp",
+      "angle": 337.5,
+      "muzzle": [
+       396.8,
+       250.8
+      ]
+     }
+    }
+   },
+   "10": {
+    "cell": 512,
+    "px_per_tile": 164.56,
+    "anchor": [
+     256.0,
+     312.32
+    ],
+    "content_bbox": [
+     59,
+     77,
+     453,
+     415
+    ],
+    "files": {
+     "ang000": {
+      "path": "assets3d/xbow/lvl10/ang000.webp",
+      "angle": 0.0,
+      "muzzle": [
+       366.95,
+       280.79
+      ]
+     },
+     "ang022": {
+      "path": "assets3d/xbow/lvl10/ang022.webp",
+      "angle": 22.5,
+      "muzzle": [
+       316.05,
+       302.05
+      ]
+     },
+     "ang045": {
+      "path": "assets3d/xbow/lvl10/ang045.webp",
+      "angle": 45.0,
+      "muzzle": [
+       256.0,
+       309.52
+      ]
+     },
+     "ang067": {
+      "path": "assets3d/xbow/lvl10/ang067.webp",
+      "angle": 67.5,
+      "muzzle": [
+       195.95,
+       302.05
+      ]
+     },
+     "ang090": {
+      "path": "assets3d/xbow/lvl10/ang090.webp",
+      "angle": 90.0,
+      "muzzle": [
+       145.05,
+       280.79
+      ]
+     },
+     "ang112": {
+      "path": "assets3d/xbow/lvl10/ang112.webp",
+      "angle": 112.5,
+      "muzzle": [
+       111.03,
+       248.98
+      ]
+     },
+     "ang135": {
+      "path": "assets3d/xbow/lvl10/ang135.webp",
+      "angle": 135.0,
+      "muzzle": [
+       99.09,
+       211.45
+      ]
+     },
+     "ang157": {
+      "path": "assets3d/xbow/lvl10/ang157.webp",
+      "angle": 157.5,
+      "muzzle": [
+       111.03,
+       173.92
+      ]
+     },
+     "ang180": {
+      "path": "assets3d/xbow/lvl10/ang180.webp",
+      "angle": 180.0,
+      "muzzle": [
+       145.05,
+       142.1
+      ]
+     },
+     "ang202": {
+      "path": "assets3d/xbow/lvl10/ang202.webp",
+      "angle": 202.5,
+      "muzzle": [
+       195.95,
+       120.84
+      ]
+     },
+     "ang225": {
+      "path": "assets3d/xbow/lvl10/ang225.webp",
+      "angle": 225.0,
+      "muzzle": [
+       256.0,
+       113.38
+      ]
+     },
+     "ang247": {
+      "path": "assets3d/xbow/lvl10/ang247.webp",
+      "angle": 247.5,
+      "muzzle": [
+       316.05,
+       120.84
+      ]
+     },
+     "ang270": {
+      "path": "assets3d/xbow/lvl10/ang270.webp",
+      "angle": 270.0,
+      "muzzle": [
+       366.95,
+       142.1
+      ]
+     },
+     "ang292": {
+      "path": "assets3d/xbow/lvl10/ang292.webp",
+      "angle": 292.5,
+      "muzzle": [
+       400.97,
+       173.92
+      ]
+     },
+     "ang315": {
+      "path": "assets3d/xbow/lvl10/ang315.webp",
+      "angle": 315.0,
+      "muzzle": [
+       412.91,
+       211.45
+      ]
+     },
+     "ang337": {
+      "path": "assets3d/xbow/lvl10/ang337.webp",
+      "angle": 337.5,
+      "muzzle": [
+       400.97,
+       248.98
+      ]
+     }
+    }
+   }
+  }
+ },
+ "inferno_tower": {
+  "footprint": [
+   2,
+   2
+  ],
+  "angles": [
+   0.0,
+   45.0,
+   90.0,
+   135.0,
+   180.0,
+   225.0,
+   270.0,
+   315.0
+  ],
+  "levels": {
+   "1": {
+    "cell": 768,
+    "px_per_tile": 164.56,
+    "anchor": [
+     384.0,
+     524.79
+    ],
+    "content_bbox": [
+     281,
+     200,
+     487,
+     590
+    ],
+    "files": {
+     "ang000": {
+      "path": "assets3d/inferno_tower/lvl01/ang000.webp",
+      "angle": 0.0,
+      "beam": [
+       384.0,
+       273.41
+      ]
+     },
+     "ang045": {
+      "path": "assets3d/inferno_tower/lvl01/ang045.webp",
+      "angle": 45.0,
+      "beam": [
+       384.0,
+       273.41
+      ]
+     },
+     "ang090": {
+      "path": "assets3d/inferno_tower/lvl01/ang090.webp",
+      "angle": 90.0,
+      "beam": [
+       384.0,
+       273.41
+      ]
+     },
+     "ang135": {
+      "path": "assets3d/inferno_tower/lvl01/ang135.webp",
+      "angle": 135.0,
+      "beam": [
+       384.0,
+       273.41
+      ]
+     },
+     "ang180": {
+      "path": "assets3d/inferno_tower/lvl01/ang180.webp",
+      "angle": 180.0,
+      "beam": [
+       384.0,
+       273.41
+      ]
+     },
+     "ang225": {
+      "path": "assets3d/inferno_tower/lvl01/ang225.webp",
+      "angle": 225.0,
+      "beam": [
+       384.0,
+       273.41
+      ]
+     },
+     "ang270": {
+      "path": "assets3d/inferno_tower/lvl01/ang270.webp",
+      "angle": 270.0,
+      "beam": [
+       384.0,
+       273.41
+      ]
+     },
+     "ang315": {
+      "path": "assets3d/inferno_tower/lvl01/ang315.webp",
+      "angle": 315.0,
+      "beam": [
+       384.0,
+       273.41
+      ]
+     }
+    }
+   },
+   "2": {
+    "cell": 768,
+    "px_per_tile": 164.56,
+    "anchor": [
+     384.0,
+     524.79
+    ],
+    "content_bbox": [
+     278,
+     189,
+     490,
+     592
+    ],
+    "files": {
+     "ang000": {
+      "path": "assets3d/inferno_tower/lvl02/ang000.webp",
+      "angle": 0.0,
+      "beam": [
+       384.0,
+       265.03
+      ]
+     },
+     "ang045": {
+      "path": "assets3d/inferno_tower/lvl02/ang045.webp",
+      "angle": 45.0,
+      "beam": [
+       384.0,
+       265.03
+      ]
+     },
+     "ang090": {
+      "path": "assets3d/inferno_tower/lvl02/ang090.webp",
+      "angle": 90.0,
+      "beam": [
+       384.0,
+       265.03
+      ]
+     },
+     "ang135": {
+      "path": "assets3d/inferno_tower/lvl02/ang135.webp",
+      "angle": 135.0,
+      "beam": [
+       384.0,
+       265.03
+      ]
+     },
+     "ang180": {
+      "path": "assets3d/inferno_tower/lvl02/ang180.webp",
+      "angle": 180.0,
+      "beam": [
+       384.0,
+       265.03
+      ]
+     },
+     "ang225": {
+      "path": "assets3d/inferno_tower/lvl02/ang225.webp",
+      "angle": 225.0,
+      "beam": [
+       384.0,
+       265.03
+      ]
+     },
+     "ang270": {
+      "path": "assets3d/inferno_tower/lvl02/ang270.webp",
+      "angle": 270.0,
+      "beam": [
+       384.0,
+       265.03
+      ]
+     },
+     "ang315": {
+      "path": "assets3d/inferno_tower/lvl02/ang315.webp",
+      "angle": 315.0,
+      "beam": [
+       384.0,
+       265.03
+      ]
+     }
+    }
+   },
+   "3": {
+    "cell": 768,
+    "px_per_tile": 164.56,
+    "anchor": [
+     384.0,
+     524.79
+    ],
+    "content_bbox": [
+     275,
+     170,
+     493,
+     594
+    ],
+    "files": {
+     "ang000": {
+      "path": "assets3d/inferno_tower/lvl03/ang000.webp",
+      "angle": 0.0,
+      "beam": [
+       384.0,
+       256.65
+      ]
+     },
+     "ang045": {
+      "path": "assets3d/inferno_tower/lvl03/ang045.webp",
+      "angle": 45.0,
+      "beam": [
+       384.0,
+       256.65
+      ]
+     },
+     "ang090": {
+      "path": "assets3d/inferno_tower/lvl03/ang090.webp",
+      "angle": 90.0,
+      "beam": [
+       384.0,
+       256.65
+      ]
+     },
+     "ang135": {
+      "path": "assets3d/inferno_tower/lvl03/ang135.webp",
+      "angle": 135.0,
+      "beam": [
+       384.0,
+       256.65
+      ]
+     },
+     "ang180": {
+      "path": "assets3d/inferno_tower/lvl03/ang180.webp",
+      "angle": 180.0,
+      "beam": [
+       384.0,
+       256.65
+      ]
+     },
+     "ang225": {
+      "path": "assets3d/inferno_tower/lvl03/ang225.webp",
+      "angle": 225.0,
+      "beam": [
+       384.0,
+       256.65
+      ]
+     },
+     "ang270": {
+      "path": "assets3d/inferno_tower/lvl03/ang270.webp",
+      "angle": 270.0,
+      "beam": [
+       384.0,
+       256.65
+      ]
+     },
+     "ang315": {
+      "path": "assets3d/inferno_tower/lvl03/ang315.webp",
+      "angle": 315.0,
+      "beam": [
+       384.0,
+       256.65
+      ]
+     }
+    }
+   },
+   "4": {
+    "cell": 768,
+    "px_per_tile": 164.56,
+    "anchor": [
+     384.0,
+     524.79
+    ],
+    "content_bbox": [
+     271,
+     158,
+     497,
+     596
+    ],
+    "files": {
+     "ang000": {
+      "path": "assets3d/inferno_tower/lvl04/ang000.webp",
+      "angle": 0.0,
+      "beam": [
+       384.0,
+       248.27
+      ]
+     },
+     "ang045": {
+      "path": "assets3d/inferno_tower/lvl04/ang045.webp",
+      "angle": 45.0,
+      "beam": [
+       384.0,
+       248.27
+      ]
+     },
+     "ang090": {
+      "path": "assets3d/inferno_tower/lvl04/ang090.webp",
+      "angle": 90.0,
+      "beam": [
+       384.0,
+       248.27
+      ]
+     },
+     "ang135": {
+      "path": "assets3d/inferno_tower/lvl04/ang135.webp",
+      "angle": 135.0,
+      "beam": [
+       384.0,
+       248.27
+      ]
+     },
+     "ang180": {
+      "path": "assets3d/inferno_tower/lvl04/ang180.webp",
+      "angle": 180.0,
+      "beam": [
+       384.0,
+       248.27
+      ]
+     },
+     "ang225": {
+      "path": "assets3d/inferno_tower/lvl04/ang225.webp",
+      "angle": 225.0,
+      "beam": [
+       384.0,
+       248.27
+      ]
+     },
+     "ang270": {
+      "path": "assets3d/inferno_tower/lvl04/ang270.webp",
+      "angle": 270.0,
+      "beam": [
+       384.0,
+       248.27
+      ]
+     },
+     "ang315": {
+      "path": "assets3d/inferno_tower/lvl04/ang315.webp",
+      "angle": 315.0,
+      "beam": [
+       384.0,
+       248.27
+      ]
+     }
+    }
+   },
+   "5": {
+    "cell": 768,
+    "px_per_tile": 164.56,
+    "anchor": [
+     384.0,
+     524.79
+    ],
+    "content_bbox": [
+     268,
+     136,
+     500,
+     599
+    ],
+    "files": {
+     "ang000": {
+      "path": "assets3d/inferno_tower/lvl05/ang000.webp",
+      "angle": 0.0,
+      "beam": [
+       384.0,
+       239.89
+      ]
+     },
+     "ang045": {
+      "path": "assets3d/inferno_tower/lvl05/ang045.webp",
+      "angle": 45.0,
+      "beam": [
+       384.0,
+       239.89
+      ]
+     },
+     "ang090": {
+      "path": "assets3d/inferno_tower/lvl05/ang090.webp",
+      "angle": 90.0,
+      "beam": [
+       384.0,
+       239.89
+      ]
+     },
+     "ang135": {
+      "path": "assets3d/inferno_tower/lvl05/ang135.webp",
+      "angle": 135.0,
+      "beam": [
+       384.0,
+       239.89
+      ]
+     },
+     "ang180": {
+      "path": "assets3d/inferno_tower/lvl05/ang180.webp",
+      "angle": 180.0,
+      "beam": [
+       384.0,
+       239.89
+      ]
+     },
+     "ang225": {
+      "path": "assets3d/inferno_tower/lvl05/ang225.webp",
+      "angle": 225.0,
+      "beam": [
+       384.0,
+       239.89
+      ]
+     },
+     "ang270": {
+      "path": "assets3d/inferno_tower/lvl05/ang270.webp",
+      "angle": 270.0,
+      "beam": [
+       384.0,
+       239.89
+      ]
+     },
+     "ang315": {
+      "path": "assets3d/inferno_tower/lvl05/ang315.webp",
+      "angle": 315.0,
+      "beam": [
+       384.0,
+       239.89
+      ]
+     }
+    }
+   },
+   "6": {
+    "cell": 768,
+    "px_per_tile": 164.56,
+    "anchor": [
+     384.0,
+     524.79
+    ],
+    "content_bbox": [
+     264,
+     125,
+     504,
+     601
+    ],
+    "files": {
+     "ang000": {
+      "path": "assets3d/inferno_tower/lvl06/ang000.webp",
+      "angle": 0.0,
+      "beam": [
+       384.0,
+       231.51
+      ]
+     },
+     "ang045": {
+      "path": "assets3d/inferno_tower/lvl06/ang045.webp",
+      "angle": 45.0,
+      "beam": [
+       384.0,
+       231.51
+      ]
+     },
+     "ang090": {
+      "path": "assets3d/inferno_tower/lvl06/ang090.webp",
+      "angle": 90.0,
+      "beam": [
+       384.0,
+       231.51
+      ]
+     },
+     "ang135": {
+      "path": "assets3d/inferno_tower/lvl06/ang135.webp",
+      "angle": 135.0,
+      "beam": [
+       384.0,
+       231.51
+      ]
+     },
+     "ang180": {
+      "path": "assets3d/inferno_tower/lvl06/ang180.webp",
+      "angle": 180.0,
+      "beam": [
+       384.0,
+       231.51
+      ]
+     },
+     "ang225": {
+      "path": "assets3d/inferno_tower/lvl06/ang225.webp",
+      "angle": 225.0,
+      "beam": [
+       384.0,
+       231.51
+      ]
+     },
+     "ang270": {
+      "path": "assets3d/inferno_tower/lvl06/ang270.webp",
+      "angle": 270.0,
+      "beam": [
+       384.0,
+       231.51
+      ]
+     },
+     "ang315": {
+      "path": "assets3d/inferno_tower/lvl06/ang315.webp",
+      "angle": 315.0,
+      "beam": [
+       384.0,
+       231.51
+      ]
+     }
+    }
+   },
+   "7": {
+    "cell": 768,
+    "px_per_tile": 164.56,
+    "anchor": [
+     384.0,
+     524.79
+    ],
+    "content_bbox": [
+     261,
+     102,
+     507,
+     603
+    ],
+    "files": {
+     "ang000": {
+      "path": "assets3d/inferno_tower/lvl07/ang000.webp",
+      "angle": 0.0,
+      "beam": [
+       384.0,
+       223.13
+      ]
+     },
+     "ang045": {
+      "path": "assets3d/inferno_tower/lvl07/ang045.webp",
+      "angle": 45.0,
+      "beam": [
+       384.0,
+       223.13
+      ]
+     },
+     "ang090": {
+      "path": "assets3d/inferno_tower/lvl07/ang090.webp",
+      "angle": 90.0,
+      "beam": [
+       384.0,
+       223.13
+      ]
+     },
+     "ang135": {
+      "path": "assets3d/inferno_tower/lvl07/ang135.webp",
+      "angle": 135.0,
+      "beam": [
+       384.0,
+       223.13
+      ]
+     },
+     "ang180": {
+      "path": "assets3d/inferno_tower/lvl07/ang180.webp",
+      "angle": 180.0,
+      "beam": [
+       384.0,
+       223.13
+      ]
+     },
+     "ang225": {
+      "path": "assets3d/inferno_tower/lvl07/ang225.webp",
+      "angle": 225.0,
+      "beam": [
+       384.0,
+       223.13
+      ]
+     },
+     "ang270": {
+      "path": "assets3d/inferno_tower/lvl07/ang270.webp",
+      "angle": 270.0,
+      "beam": [
+       384.0,
+       223.13
+      ]
+     },
+     "ang315": {
+      "path": "assets3d/inferno_tower/lvl07/ang315.webp",
+      "angle": 315.0,
+      "beam": [
+       384.0,
+       223.13
+      ]
+     }
+    }
+   },
+   "8": {
+    "cell": 768,
+    "px_per_tile": 164.56,
+    "anchor": [
+     384.0,
+     524.79
+    ],
+    "content_bbox": [
+     258,
+     90,
+     510,
+     605
+    ],
+    "files": {
+     "ang000": {
+      "path": "assets3d/inferno_tower/lvl08/ang000.webp",
+      "angle": 0.0,
+      "beam": [
+       384.0,
+       214.75
+      ]
+     },
+     "ang045": {
+      "path": "assets3d/inferno_tower/lvl08/ang045.webp",
+      "angle": 45.0,
+      "beam": [
+       384.0,
+       214.75
+      ]
+     },
+     "ang090": {
+      "path": "assets3d/inferno_tower/lvl08/ang090.webp",
+      "angle": 90.0,
+      "beam": [
+       384.0,
+       214.75
+      ]
+     },
+     "ang135": {
+      "path": "assets3d/inferno_tower/lvl08/ang135.webp",
+      "angle": 135.0,
+      "beam": [
+       384.0,
+       214.75
+      ]
+     },
+     "ang180": {
+      "path": "assets3d/inferno_tower/lvl08/ang180.webp",
+      "angle": 180.0,
+      "beam": [
+       384.0,
+       214.75
+      ]
+     },
+     "ang225": {
+      "path": "assets3d/inferno_tower/lvl08/ang225.webp",
+      "angle": 225.0,
+      "beam": [
+       384.0,
+       214.75
+      ]
+     },
+     "ang270": {
+      "path": "assets3d/inferno_tower/lvl08/ang270.webp",
+      "angle": 270.0,
+      "beam": [
+       384.0,
+       214.75
+      ]
+     },
+     "ang315": {
+      "path": "assets3d/inferno_tower/lvl08/ang315.webp",
+      "angle": 315.0,
+      "beam": [
+       384.0,
+       214.75
+      ]
+     }
+    }
+   },
+   "9": {
+    "cell": 768,
+    "px_per_tile": 164.56,
+    "anchor": [
+     384.0,
+     524.79
+    ],
+    "content_bbox": [
+     254,
+     66,
+     514,
+     607
+    ],
+    "files": {
+     "ang000": {
+      "path": "assets3d/inferno_tower/lvl09/ang000.webp",
+      "angle": 0.0,
+      "beam": [
+       384.0,
+       206.37
+      ]
+     },
+     "ang045": {
+      "path": "assets3d/inferno_tower/lvl09/ang045.webp",
+      "angle": 45.0,
+      "beam": [
+       384.0,
+       206.37
+      ]
+     },
+     "ang090": {
+      "path": "assets3d/inferno_tower/lvl09/ang090.webp",
+      "angle": 90.0,
+      "beam": [
+       384.0,
+       206.37
+      ]
+     },
+     "ang135": {
+      "path": "assets3d/inferno_tower/lvl09/ang135.webp",
+      "angle": 135.0,
+      "beam": [
+       384.0,
+       206.37
+      ]
+     },
+     "ang180": {
+      "path": "assets3d/inferno_tower/lvl09/ang180.webp",
+      "angle": 180.0,
+      "beam": [
+       384.0,
+       206.37
+      ]
+     },
+     "ang225": {
+      "path": "assets3d/inferno_tower/lvl09/ang225.webp",
+      "angle": 225.0,
+      "beam": [
+       384.0,
+       206.37
+      ]
+     },
+     "ang270": {
+      "path": "assets3d/inferno_tower/lvl09/ang270.webp",
+      "angle": 270.0,
+      "beam": [
+       384.0,
+       206.37
+      ]
+     },
+     "ang315": {
+      "path": "assets3d/inferno_tower/lvl09/ang315.webp",
+      "angle": 315.0,
+      "beam": [
+       384.0,
+       206.37
+      ]
+     }
+    }
+   },
+   "10": {
+    "cell": 768,
+    "px_per_tile": 164.56,
+    "anchor": [
+     384.0,
+     524.79
+    ],
+    "content_bbox": [
+     251,
+     54,
+     517,
+     609
+    ],
+    "files": {
+     "ang000": {
+      "path": "assets3d/inferno_tower/lvl10/ang000.webp",
+      "angle": 0.0,
+      "beam": [
+       384.0,
+       197.99
+      ]
+     },
+     "ang045": {
+      "path": "assets3d/inferno_tower/lvl10/ang045.webp",
+      "angle": 45.0,
+      "beam": [
+       384.0,
+       197.99
+      ]
+     },
+     "ang090": {
+      "path": "assets3d/inferno_tower/lvl10/ang090.webp",
+      "angle": 90.0,
+      "beam": [
+       384.0,
+       197.99
+      ]
+     },
+     "ang135": {
+      "path": "assets3d/inferno_tower/lvl10/ang135.webp",
+      "angle": 135.0,
+      "beam": [
+       384.0,
+       197.99
+      ]
+     },
+     "ang180": {
+      "path": "assets3d/inferno_tower/lvl10/ang180.webp",
+      "angle": 180.0,
+      "beam": [
+       384.0,
+       197.99
+      ]
+     },
+     "ang225": {
+      "path": "assets3d/inferno_tower/lvl10/ang225.webp",
+      "angle": 225.0,
+      "beam": [
+       384.0,
+       197.99
+      ]
+     },
+     "ang270": {
+      "path": "assets3d/inferno_tower/lvl10/ang270.webp",
+      "angle": 270.0,
+      "beam": [
+       384.0,
+       197.99
+      ]
+     },
+     "ang315": {
+      "path": "assets3d/inferno_tower/lvl10/ang315.webp",
+      "angle": 315.0,
+      "beam": [
+       384.0,
+       197.99
+      ]
+     }
+    }
+   }
+  }
+ },
  "clan_castle": {
   "footprint": [
    4,
@@ -10507,10 +12791,10 @@
      542.96
     ],
     "content_bbox": [
-     206,
-     171,
-     533,
-     637
+     84,
+     194,
+     684,
+     730
     ],
     "files": {
      "main": {
@@ -10535,10 +12819,10 @@
      542.96
     ],
     "content_bbox": [
-     201,
-     162,
-     536,
-     639
+     84,
+     180,
+     684,
+     730
     ],
     "files": {
      "main": {
@@ -10563,10 +12847,10 @@
      542.96
     ],
     "content_bbox": [
-     197,
-     153,
-     540,
-     641
+     84,
+     167,
+     684,
+     730
     ],
     "files": {
      "main": {
@@ -10591,10 +12875,10 @@
      542.96
     ],
     "content_bbox": [
-     193,
-     143,
-     544,
-     644
+     84,
+     153,
+     684,
+     730
     ],
     "files": {
      "main": {
@@ -10619,10 +12903,10 @@
      542.96
     ],
     "content_bbox": [
-     188,
-     134,
-     547,
-     646
+     84,
+     121,
+     684,
+     730
     ],
     "files": {
      "main": {
@@ -10647,10 +12931,10 @@
      542.96
     ],
     "content_bbox": [
-     184,
-     125,
-     551,
-     648
+     84,
+     107,
+     684,
+     730
     ],
     "files": {
      "main": {
@@ -10675,10 +12959,10 @@
      542.96
     ],
     "content_bbox": [
-     180,
-     116,
-     555,
-     651
+     84,
+     88,
+     684,
+     730
     ],
     "files": {
      "main": {
@@ -10703,10 +12987,10 @@
      542.96
     ],
     "content_bbox": [
-     175,
-     107,
-     558,
-     653
+     84,
+     74,
+     684,
+     730
     ],
     "files": {
      "main": {
@@ -10731,10 +13015,10 @@
      542.96
     ],
     "content_bbox": [
-     171,
-     97,
-     562,
-     655
+     84,
+     54,
+     684,
+     730
     ],
     "files": {
      "main": {
@@ -10759,10 +13043,10 @@
      542.96
     ],
     "content_bbox": [
-     166,
-     88,
-     565,
-     657
+     84,
+     40,
+     684,
+     730
     ],
     "files": {
      "main": {
@@ -10780,5 +13064,1067 @@
     }
    }
   }
- }
+ },
+ "units": {
+  "knight": {
+   "id": "knight",
+   "cell": 160,
+   "px_per_tile": 116.04,
+   "anchor": [
+    80.0,
+    135.08
+   ],
+   "dirs": [
+    0.0,
+    45.0,
+    90.0,
+    135.0,
+    180.0,
+    225.0,
+    270.0,
+    315.0
+   ],
+   "dir_step_deg": 45,
+   "levelTiers": [
+    [
+     1,
+     2
+    ],
+    [
+     3,
+     4
+    ],
+    [
+     5,
+     6
+    ],
+    [
+     7,
+     8
+    ],
+    [
+     9,
+     10
+    ]
+   ],
+   "tiers": {
+    "1": {
+     "tier": 1,
+     "levels": [
+      1,
+      2
+     ],
+     "name": "\u041d\u043e\u0432\u043e\u0431\u0440\u0430\u043d\u0435\u0446",
+     "cell": 160,
+     "px_per_tile": 116.04,
+     "anchor": [
+      80.0,
+      135.08
+     ],
+     "content_bbox": [
+      4,
+      25,
+      156,
+      158
+     ],
+     "height_px": 51.9,
+     "weight_bytes": 1251554,
+     "weight_kb": 1222,
+     "frame_count": 144,
+     "anims": {
+      "idle": {
+       "count": 2,
+       "fps": 5,
+       "loop": true,
+       "dir": "assets3d/units/knight/t01/idle",
+       "frames": [
+        "assets3d/units/knight/t01/idle/ang000_0.webp",
+        "assets3d/units/knight/t01/idle/ang000_1.webp",
+        "assets3d/units/knight/t01/idle/ang045_0.webp",
+        "assets3d/units/knight/t01/idle/ang045_1.webp",
+        "assets3d/units/knight/t01/idle/ang090_0.webp",
+        "assets3d/units/knight/t01/idle/ang090_1.webp",
+        "assets3d/units/knight/t01/idle/ang135_0.webp",
+        "assets3d/units/knight/t01/idle/ang135_1.webp",
+        "assets3d/units/knight/t01/idle/ang180_0.webp",
+        "assets3d/units/knight/t01/idle/ang180_1.webp",
+        "assets3d/units/knight/t01/idle/ang225_0.webp",
+        "assets3d/units/knight/t01/idle/ang225_1.webp",
+        "assets3d/units/knight/t01/idle/ang270_0.webp",
+        "assets3d/units/knight/t01/idle/ang270_1.webp",
+        "assets3d/units/knight/t01/idle/ang315_0.webp",
+        "assets3d/units/knight/t01/idle/ang315_1.webp"
+       ]
+      },
+      "walk": {
+       "count": 6,
+       "fps": 10,
+       "loop": true,
+       "dir": "assets3d/units/knight/t01/walk",
+       "frames": [
+        "assets3d/units/knight/t01/walk/ang000_0.webp",
+        "assets3d/units/knight/t01/walk/ang000_1.webp",
+        "assets3d/units/knight/t01/walk/ang000_2.webp",
+        "assets3d/units/knight/t01/walk/ang000_3.webp",
+        "assets3d/units/knight/t01/walk/ang000_4.webp",
+        "assets3d/units/knight/t01/walk/ang000_5.webp",
+        "assets3d/units/knight/t01/walk/ang045_0.webp",
+        "assets3d/units/knight/t01/walk/ang045_1.webp",
+        "assets3d/units/knight/t01/walk/ang045_2.webp",
+        "assets3d/units/knight/t01/walk/ang045_3.webp",
+        "assets3d/units/knight/t01/walk/ang045_4.webp",
+        "assets3d/units/knight/t01/walk/ang045_5.webp",
+        "assets3d/units/knight/t01/walk/ang090_0.webp",
+        "assets3d/units/knight/t01/walk/ang090_1.webp",
+        "assets3d/units/knight/t01/walk/ang090_2.webp",
+        "assets3d/units/knight/t01/walk/ang090_3.webp",
+        "assets3d/units/knight/t01/walk/ang090_4.webp",
+        "assets3d/units/knight/t01/walk/ang090_5.webp",
+        "assets3d/units/knight/t01/walk/ang135_0.webp",
+        "assets3d/units/knight/t01/walk/ang135_1.webp",
+        "assets3d/units/knight/t01/walk/ang135_2.webp",
+        "assets3d/units/knight/t01/walk/ang135_3.webp",
+        "assets3d/units/knight/t01/walk/ang135_4.webp",
+        "assets3d/units/knight/t01/walk/ang135_5.webp",
+        "assets3d/units/knight/t01/walk/ang180_0.webp",
+        "assets3d/units/knight/t01/walk/ang180_1.webp",
+        "assets3d/units/knight/t01/walk/ang180_2.webp",
+        "assets3d/units/knight/t01/walk/ang180_3.webp",
+        "assets3d/units/knight/t01/walk/ang180_4.webp",
+        "assets3d/units/knight/t01/walk/ang180_5.webp",
+        "assets3d/units/knight/t01/walk/ang225_0.webp",
+        "assets3d/units/knight/t01/walk/ang225_1.webp",
+        "assets3d/units/knight/t01/walk/ang225_2.webp",
+        "assets3d/units/knight/t01/walk/ang225_3.webp",
+        "assets3d/units/knight/t01/walk/ang225_4.webp",
+        "assets3d/units/knight/t01/walk/ang225_5.webp",
+        "assets3d/units/knight/t01/walk/ang270_0.webp",
+        "assets3d/units/knight/t01/walk/ang270_1.webp",
+        "assets3d/units/knight/t01/walk/ang270_2.webp",
+        "assets3d/units/knight/t01/walk/ang270_3.webp",
+        "assets3d/units/knight/t01/walk/ang270_4.webp",
+        "assets3d/units/knight/t01/walk/ang270_5.webp",
+        "assets3d/units/knight/t01/walk/ang315_0.webp",
+        "assets3d/units/knight/t01/walk/ang315_1.webp",
+        "assets3d/units/knight/t01/walk/ang315_2.webp",
+        "assets3d/units/knight/t01/walk/ang315_3.webp",
+        "assets3d/units/knight/t01/walk/ang315_4.webp",
+        "assets3d/units/knight/t01/walk/ang315_5.webp"
+       ]
+      },
+      "attack": {
+       "count": 5,
+       "fps": 12,
+       "loop": false,
+       "dir": "assets3d/units/knight/t01/attack",
+       "frames": [
+        "assets3d/units/knight/t01/attack/ang000_0.webp",
+        "assets3d/units/knight/t01/attack/ang000_1.webp",
+        "assets3d/units/knight/t01/attack/ang000_2.webp",
+        "assets3d/units/knight/t01/attack/ang000_3.webp",
+        "assets3d/units/knight/t01/attack/ang000_4.webp",
+        "assets3d/units/knight/t01/attack/ang045_0.webp",
+        "assets3d/units/knight/t01/attack/ang045_1.webp",
+        "assets3d/units/knight/t01/attack/ang045_2.webp",
+        "assets3d/units/knight/t01/attack/ang045_3.webp",
+        "assets3d/units/knight/t01/attack/ang045_4.webp",
+        "assets3d/units/knight/t01/attack/ang090_0.webp",
+        "assets3d/units/knight/t01/attack/ang090_1.webp",
+        "assets3d/units/knight/t01/attack/ang090_2.webp",
+        "assets3d/units/knight/t01/attack/ang090_3.webp",
+        "assets3d/units/knight/t01/attack/ang090_4.webp",
+        "assets3d/units/knight/t01/attack/ang135_0.webp",
+        "assets3d/units/knight/t01/attack/ang135_1.webp",
+        "assets3d/units/knight/t01/attack/ang135_2.webp",
+        "assets3d/units/knight/t01/attack/ang135_3.webp",
+        "assets3d/units/knight/t01/attack/ang135_4.webp",
+        "assets3d/units/knight/t01/attack/ang180_0.webp",
+        "assets3d/units/knight/t01/attack/ang180_1.webp",
+        "assets3d/units/knight/t01/attack/ang180_2.webp",
+        "assets3d/units/knight/t01/attack/ang180_3.webp",
+        "assets3d/units/knight/t01/attack/ang180_4.webp",
+        "assets3d/units/knight/t01/attack/ang225_0.webp",
+        "assets3d/units/knight/t01/attack/ang225_1.webp",
+        "assets3d/units/knight/t01/attack/ang225_2.webp",
+        "assets3d/units/knight/t01/attack/ang225_3.webp",
+        "assets3d/units/knight/t01/attack/ang225_4.webp",
+        "assets3d/units/knight/t01/attack/ang270_0.webp",
+        "assets3d/units/knight/t01/attack/ang270_1.webp",
+        "assets3d/units/knight/t01/attack/ang270_2.webp",
+        "assets3d/units/knight/t01/attack/ang270_3.webp",
+        "assets3d/units/knight/t01/attack/ang270_4.webp",
+        "assets3d/units/knight/t01/attack/ang315_0.webp",
+        "assets3d/units/knight/t01/attack/ang315_1.webp",
+        "assets3d/units/knight/t01/attack/ang315_2.webp",
+        "assets3d/units/knight/t01/attack/ang315_3.webp",
+        "assets3d/units/knight/t01/attack/ang315_4.webp"
+       ]
+      },
+      "death": {
+       "count": 5,
+       "fps": 9,
+       "loop": false,
+       "dir": "assets3d/units/knight/t01/death",
+       "frames": [
+        "assets3d/units/knight/t01/death/ang000_0.webp",
+        "assets3d/units/knight/t01/death/ang000_1.webp",
+        "assets3d/units/knight/t01/death/ang000_2.webp",
+        "assets3d/units/knight/t01/death/ang000_3.webp",
+        "assets3d/units/knight/t01/death/ang000_4.webp",
+        "assets3d/units/knight/t01/death/ang045_0.webp",
+        "assets3d/units/knight/t01/death/ang045_1.webp",
+        "assets3d/units/knight/t01/death/ang045_2.webp",
+        "assets3d/units/knight/t01/death/ang045_3.webp",
+        "assets3d/units/knight/t01/death/ang045_4.webp",
+        "assets3d/units/knight/t01/death/ang090_0.webp",
+        "assets3d/units/knight/t01/death/ang090_1.webp",
+        "assets3d/units/knight/t01/death/ang090_2.webp",
+        "assets3d/units/knight/t01/death/ang090_3.webp",
+        "assets3d/units/knight/t01/death/ang090_4.webp",
+        "assets3d/units/knight/t01/death/ang135_0.webp",
+        "assets3d/units/knight/t01/death/ang135_1.webp",
+        "assets3d/units/knight/t01/death/ang135_2.webp",
+        "assets3d/units/knight/t01/death/ang135_3.webp",
+        "assets3d/units/knight/t01/death/ang135_4.webp",
+        "assets3d/units/knight/t01/death/ang180_0.webp",
+        "assets3d/units/knight/t01/death/ang180_1.webp",
+        "assets3d/units/knight/t01/death/ang180_2.webp",
+        "assets3d/units/knight/t01/death/ang180_3.webp",
+        "assets3d/units/knight/t01/death/ang180_4.webp",
+        "assets3d/units/knight/t01/death/ang225_0.webp",
+        "assets3d/units/knight/t01/death/ang225_1.webp",
+        "assets3d/units/knight/t01/death/ang225_2.webp",
+        "assets3d/units/knight/t01/death/ang225_3.webp",
+        "assets3d/units/knight/t01/death/ang225_4.webp",
+        "assets3d/units/knight/t01/death/ang270_0.webp",
+        "assets3d/units/knight/t01/death/ang270_1.webp",
+        "assets3d/units/knight/t01/death/ang270_2.webp",
+        "assets3d/units/knight/t01/death/ang270_3.webp",
+        "assets3d/units/knight/t01/death/ang270_4.webp",
+        "assets3d/units/knight/t01/death/ang315_0.webp",
+        "assets3d/units/knight/t01/death/ang315_1.webp",
+        "assets3d/units/knight/t01/death/ang315_2.webp",
+        "assets3d/units/knight/t01/death/ang315_3.webp",
+        "assets3d/units/knight/t01/death/ang315_4.webp"
+       ]
+      }
+     },
+     "sheet": "assets3d/atlas/units_knight_t01.webp"
+    },
+    "3": {
+     "tier": 3,
+     "levels": [
+      3,
+      4
+     ],
+     "name": "\u041a\u043e\u0436\u0430\u043d\u044b\u0439 \u0434\u043e\u0441\u043f\u0435\u0445",
+     "cell": 160,
+     "px_per_tile": 116.04,
+     "anchor": [
+      80.0,
+      135.08
+     ],
+     "content_bbox": [
+      4,
+      25,
+      156,
+      158
+     ],
+     "height_px": 51.9,
+     "weight_bytes": 1286520,
+     "weight_kb": 1256,
+     "frame_count": 144,
+     "anims": {
+      "idle": {
+       "count": 2,
+       "fps": 5,
+       "loop": true,
+       "dir": "assets3d/units/knight/t02/idle",
+       "frames": [
+        "assets3d/units/knight/t02/idle/ang000_0.webp",
+        "assets3d/units/knight/t02/idle/ang000_1.webp",
+        "assets3d/units/knight/t02/idle/ang045_0.webp",
+        "assets3d/units/knight/t02/idle/ang045_1.webp",
+        "assets3d/units/knight/t02/idle/ang090_0.webp",
+        "assets3d/units/knight/t02/idle/ang090_1.webp",
+        "assets3d/units/knight/t02/idle/ang135_0.webp",
+        "assets3d/units/knight/t02/idle/ang135_1.webp",
+        "assets3d/units/knight/t02/idle/ang180_0.webp",
+        "assets3d/units/knight/t02/idle/ang180_1.webp",
+        "assets3d/units/knight/t02/idle/ang225_0.webp",
+        "assets3d/units/knight/t02/idle/ang225_1.webp",
+        "assets3d/units/knight/t02/idle/ang270_0.webp",
+        "assets3d/units/knight/t02/idle/ang270_1.webp",
+        "assets3d/units/knight/t02/idle/ang315_0.webp",
+        "assets3d/units/knight/t02/idle/ang315_1.webp"
+       ]
+      },
+      "walk": {
+       "count": 6,
+       "fps": 10,
+       "loop": true,
+       "dir": "assets3d/units/knight/t02/walk",
+       "frames": [
+        "assets3d/units/knight/t02/walk/ang000_0.webp",
+        "assets3d/units/knight/t02/walk/ang000_1.webp",
+        "assets3d/units/knight/t02/walk/ang000_2.webp",
+        "assets3d/units/knight/t02/walk/ang000_3.webp",
+        "assets3d/units/knight/t02/walk/ang000_4.webp",
+        "assets3d/units/knight/t02/walk/ang000_5.webp",
+        "assets3d/units/knight/t02/walk/ang045_0.webp",
+        "assets3d/units/knight/t02/walk/ang045_1.webp",
+        "assets3d/units/knight/t02/walk/ang045_2.webp",
+        "assets3d/units/knight/t02/walk/ang045_3.webp",
+        "assets3d/units/knight/t02/walk/ang045_4.webp",
+        "assets3d/units/knight/t02/walk/ang045_5.webp",
+        "assets3d/units/knight/t02/walk/ang090_0.webp",
+        "assets3d/units/knight/t02/walk/ang090_1.webp",
+        "assets3d/units/knight/t02/walk/ang090_2.webp",
+        "assets3d/units/knight/t02/walk/ang090_3.webp",
+        "assets3d/units/knight/t02/walk/ang090_4.webp",
+        "assets3d/units/knight/t02/walk/ang090_5.webp",
+        "assets3d/units/knight/t02/walk/ang135_0.webp",
+        "assets3d/units/knight/t02/walk/ang135_1.webp",
+        "assets3d/units/knight/t02/walk/ang135_2.webp",
+        "assets3d/units/knight/t02/walk/ang135_3.webp",
+        "assets3d/units/knight/t02/walk/ang135_4.webp",
+        "assets3d/units/knight/t02/walk/ang135_5.webp",
+        "assets3d/units/knight/t02/walk/ang180_0.webp",
+        "assets3d/units/knight/t02/walk/ang180_1.webp",
+        "assets3d/units/knight/t02/walk/ang180_2.webp",
+        "assets3d/units/knight/t02/walk/ang180_3.webp",
+        "assets3d/units/knight/t02/walk/ang180_4.webp",
+        "assets3d/units/knight/t02/walk/ang180_5.webp",
+        "assets3d/units/knight/t02/walk/ang225_0.webp",
+        "assets3d/units/knight/t02/walk/ang225_1.webp",
+        "assets3d/units/knight/t02/walk/ang225_2.webp",
+        "assets3d/units/knight/t02/walk/ang225_3.webp",
+        "assets3d/units/knight/t02/walk/ang225_4.webp",
+        "assets3d/units/knight/t02/walk/ang225_5.webp",
+        "assets3d/units/knight/t02/walk/ang270_0.webp",
+        "assets3d/units/knight/t02/walk/ang270_1.webp",
+        "assets3d/units/knight/t02/walk/ang270_2.webp",
+        "assets3d/units/knight/t02/walk/ang270_3.webp",
+        "assets3d/units/knight/t02/walk/ang270_4.webp",
+        "assets3d/units/knight/t02/walk/ang270_5.webp",
+        "assets3d/units/knight/t02/walk/ang315_0.webp",
+        "assets3d/units/knight/t02/walk/ang315_1.webp",
+        "assets3d/units/knight/t02/walk/ang315_2.webp",
+        "assets3d/units/knight/t02/walk/ang315_3.webp",
+        "assets3d/units/knight/t02/walk/ang315_4.webp",
+        "assets3d/units/knight/t02/walk/ang315_5.webp"
+       ]
+      },
+      "attack": {
+       "count": 5,
+       "fps": 12,
+       "loop": false,
+       "dir": "assets3d/units/knight/t02/attack",
+       "frames": [
+        "assets3d/units/knight/t02/attack/ang000_0.webp",
+        "assets3d/units/knight/t02/attack/ang000_1.webp",
+        "assets3d/units/knight/t02/attack/ang000_2.webp",
+        "assets3d/units/knight/t02/attack/ang000_3.webp",
+        "assets3d/units/knight/t02/attack/ang000_4.webp",
+        "assets3d/units/knight/t02/attack/ang045_0.webp",
+        "assets3d/units/knight/t02/attack/ang045_1.webp",
+        "assets3d/units/knight/t02/attack/ang045_2.webp",
+        "assets3d/units/knight/t02/attack/ang045_3.webp",
+        "assets3d/units/knight/t02/attack/ang045_4.webp",
+        "assets3d/units/knight/t02/attack/ang090_0.webp",
+        "assets3d/units/knight/t02/attack/ang090_1.webp",
+        "assets3d/units/knight/t02/attack/ang090_2.webp",
+        "assets3d/units/knight/t02/attack/ang090_3.webp",
+        "assets3d/units/knight/t02/attack/ang090_4.webp",
+        "assets3d/units/knight/t02/attack/ang135_0.webp",
+        "assets3d/units/knight/t02/attack/ang135_1.webp",
+        "assets3d/units/knight/t02/attack/ang135_2.webp",
+        "assets3d/units/knight/t02/attack/ang135_3.webp",
+        "assets3d/units/knight/t02/attack/ang135_4.webp",
+        "assets3d/units/knight/t02/attack/ang180_0.webp",
+        "assets3d/units/knight/t02/attack/ang180_1.webp",
+        "assets3d/units/knight/t02/attack/ang180_2.webp",
+        "assets3d/units/knight/t02/attack/ang180_3.webp",
+        "assets3d/units/knight/t02/attack/ang180_4.webp",
+        "assets3d/units/knight/t02/attack/ang225_0.webp",
+        "assets3d/units/knight/t02/attack/ang225_1.webp",
+        "assets3d/units/knight/t02/attack/ang225_2.webp",
+        "assets3d/units/knight/t02/attack/ang225_3.webp",
+        "assets3d/units/knight/t02/attack/ang225_4.webp",
+        "assets3d/units/knight/t02/attack/ang270_0.webp",
+        "assets3d/units/knight/t02/attack/ang270_1.webp",
+        "assets3d/units/knight/t02/attack/ang270_2.webp",
+        "assets3d/units/knight/t02/attack/ang270_3.webp",
+        "assets3d/units/knight/t02/attack/ang270_4.webp",
+        "assets3d/units/knight/t02/attack/ang315_0.webp",
+        "assets3d/units/knight/t02/attack/ang315_1.webp",
+        "assets3d/units/knight/t02/attack/ang315_2.webp",
+        "assets3d/units/knight/t02/attack/ang315_3.webp",
+        "assets3d/units/knight/t02/attack/ang315_4.webp"
+       ]
+      },
+      "death": {
+       "count": 5,
+       "fps": 9,
+       "loop": false,
+       "dir": "assets3d/units/knight/t02/death",
+       "frames": [
+        "assets3d/units/knight/t02/death/ang000_0.webp",
+        "assets3d/units/knight/t02/death/ang000_1.webp",
+        "assets3d/units/knight/t02/death/ang000_2.webp",
+        "assets3d/units/knight/t02/death/ang000_3.webp",
+        "assets3d/units/knight/t02/death/ang000_4.webp",
+        "assets3d/units/knight/t02/death/ang045_0.webp",
+        "assets3d/units/knight/t02/death/ang045_1.webp",
+        "assets3d/units/knight/t02/death/ang045_2.webp",
+        "assets3d/units/knight/t02/death/ang045_3.webp",
+        "assets3d/units/knight/t02/death/ang045_4.webp",
+        "assets3d/units/knight/t02/death/ang090_0.webp",
+        "assets3d/units/knight/t02/death/ang090_1.webp",
+        "assets3d/units/knight/t02/death/ang090_2.webp",
+        "assets3d/units/knight/t02/death/ang090_3.webp",
+        "assets3d/units/knight/t02/death/ang090_4.webp",
+        "assets3d/units/knight/t02/death/ang135_0.webp",
+        "assets3d/units/knight/t02/death/ang135_1.webp",
+        "assets3d/units/knight/t02/death/ang135_2.webp",
+        "assets3d/units/knight/t02/death/ang135_3.webp",
+        "assets3d/units/knight/t02/death/ang135_4.webp",
+        "assets3d/units/knight/t02/death/ang180_0.webp",
+        "assets3d/units/knight/t02/death/ang180_1.webp",
+        "assets3d/units/knight/t02/death/ang180_2.webp",
+        "assets3d/units/knight/t02/death/ang180_3.webp",
+        "assets3d/units/knight/t02/death/ang180_4.webp",
+        "assets3d/units/knight/t02/death/ang225_0.webp",
+        "assets3d/units/knight/t02/death/ang225_1.webp",
+        "assets3d/units/knight/t02/death/ang225_2.webp",
+        "assets3d/units/knight/t02/death/ang225_3.webp",
+        "assets3d/units/knight/t02/death/ang225_4.webp",
+        "assets3d/units/knight/t02/death/ang270_0.webp",
+        "assets3d/units/knight/t02/death/ang270_1.webp",
+        "assets3d/units/knight/t02/death/ang270_2.webp",
+        "assets3d/units/knight/t02/death/ang270_3.webp",
+        "assets3d/units/knight/t02/death/ang270_4.webp",
+        "assets3d/units/knight/t02/death/ang315_0.webp",
+        "assets3d/units/knight/t02/death/ang315_1.webp",
+        "assets3d/units/knight/t02/death/ang315_2.webp",
+        "assets3d/units/knight/t02/death/ang315_3.webp",
+        "assets3d/units/knight/t02/death/ang315_4.webp"
+       ]
+      }
+     },
+     "sheet": "assets3d/atlas/units_knight_t02.webp"
+    },
+    "5": {
+     "tier": 5,
+     "levels": [
+      5,
+      6
+     ],
+     "name": "\u0421\u0442\u0430\u043b\u044c\u043d\u044b\u0435 \u043b\u0430\u0442\u044b",
+     "cell": 160,
+     "px_per_tile": 116.04,
+     "anchor": [
+      80.0,
+      135.08
+     ],
+     "content_bbox": [
+      4,
+      22,
+      156,
+      158
+     ],
+     "height_px": 54.6,
+     "weight_bytes": 1340152,
+     "weight_kb": 1309,
+     "frame_count": 144,
+     "anims": {
+      "idle": {
+       "count": 2,
+       "fps": 5,
+       "loop": true,
+       "dir": "assets3d/units/knight/t03/idle",
+       "frames": [
+        "assets3d/units/knight/t03/idle/ang000_0.webp",
+        "assets3d/units/knight/t03/idle/ang000_1.webp",
+        "assets3d/units/knight/t03/idle/ang045_0.webp",
+        "assets3d/units/knight/t03/idle/ang045_1.webp",
+        "assets3d/units/knight/t03/idle/ang090_0.webp",
+        "assets3d/units/knight/t03/idle/ang090_1.webp",
+        "assets3d/units/knight/t03/idle/ang135_0.webp",
+        "assets3d/units/knight/t03/idle/ang135_1.webp",
+        "assets3d/units/knight/t03/idle/ang180_0.webp",
+        "assets3d/units/knight/t03/idle/ang180_1.webp",
+        "assets3d/units/knight/t03/idle/ang225_0.webp",
+        "assets3d/units/knight/t03/idle/ang225_1.webp",
+        "assets3d/units/knight/t03/idle/ang270_0.webp",
+        "assets3d/units/knight/t03/idle/ang270_1.webp",
+        "assets3d/units/knight/t03/idle/ang315_0.webp",
+        "assets3d/units/knight/t03/idle/ang315_1.webp"
+       ]
+      },
+      "walk": {
+       "count": 6,
+       "fps": 10,
+       "loop": true,
+       "dir": "assets3d/units/knight/t03/walk",
+       "frames": [
+        "assets3d/units/knight/t03/walk/ang000_0.webp",
+        "assets3d/units/knight/t03/walk/ang000_1.webp",
+        "assets3d/units/knight/t03/walk/ang000_2.webp",
+        "assets3d/units/knight/t03/walk/ang000_3.webp",
+        "assets3d/units/knight/t03/walk/ang000_4.webp",
+        "assets3d/units/knight/t03/walk/ang000_5.webp",
+        "assets3d/units/knight/t03/walk/ang045_0.webp",
+        "assets3d/units/knight/t03/walk/ang045_1.webp",
+        "assets3d/units/knight/t03/walk/ang045_2.webp",
+        "assets3d/units/knight/t03/walk/ang045_3.webp",
+        "assets3d/units/knight/t03/walk/ang045_4.webp",
+        "assets3d/units/knight/t03/walk/ang045_5.webp",
+        "assets3d/units/knight/t03/walk/ang090_0.webp",
+        "assets3d/units/knight/t03/walk/ang090_1.webp",
+        "assets3d/units/knight/t03/walk/ang090_2.webp",
+        "assets3d/units/knight/t03/walk/ang090_3.webp",
+        "assets3d/units/knight/t03/walk/ang090_4.webp",
+        "assets3d/units/knight/t03/walk/ang090_5.webp",
+        "assets3d/units/knight/t03/walk/ang135_0.webp",
+        "assets3d/units/knight/t03/walk/ang135_1.webp",
+        "assets3d/units/knight/t03/walk/ang135_2.webp",
+        "assets3d/units/knight/t03/walk/ang135_3.webp",
+        "assets3d/units/knight/t03/walk/ang135_4.webp",
+        "assets3d/units/knight/t03/walk/ang135_5.webp",
+        "assets3d/units/knight/t03/walk/ang180_0.webp",
+        "assets3d/units/knight/t03/walk/ang180_1.webp",
+        "assets3d/units/knight/t03/walk/ang180_2.webp",
+        "assets3d/units/knight/t03/walk/ang180_3.webp",
+        "assets3d/units/knight/t03/walk/ang180_4.webp",
+        "assets3d/units/knight/t03/walk/ang180_5.webp",
+        "assets3d/units/knight/t03/walk/ang225_0.webp",
+        "assets3d/units/knight/t03/walk/ang225_1.webp",
+        "assets3d/units/knight/t03/walk/ang225_2.webp",
+        "assets3d/units/knight/t03/walk/ang225_3.webp",
+        "assets3d/units/knight/t03/walk/ang225_4.webp",
+        "assets3d/units/knight/t03/walk/ang225_5.webp",
+        "assets3d/units/knight/t03/walk/ang270_0.webp",
+        "assets3d/units/knight/t03/walk/ang270_1.webp",
+        "assets3d/units/knight/t03/walk/ang270_2.webp",
+        "assets3d/units/knight/t03/walk/ang270_3.webp",
+        "assets3d/units/knight/t03/walk/ang270_4.webp",
+        "assets3d/units/knight/t03/walk/ang270_5.webp",
+        "assets3d/units/knight/t03/walk/ang315_0.webp",
+        "assets3d/units/knight/t03/walk/ang315_1.webp",
+        "assets3d/units/knight/t03/walk/ang315_2.webp",
+        "assets3d/units/knight/t03/walk/ang315_3.webp",
+        "assets3d/units/knight/t03/walk/ang315_4.webp",
+        "assets3d/units/knight/t03/walk/ang315_5.webp"
+       ]
+      },
+      "attack": {
+       "count": 5,
+       "fps": 12,
+       "loop": false,
+       "dir": "assets3d/units/knight/t03/attack",
+       "frames": [
+        "assets3d/units/knight/t03/attack/ang000_0.webp",
+        "assets3d/units/knight/t03/attack/ang000_1.webp",
+        "assets3d/units/knight/t03/attack/ang000_2.webp",
+        "assets3d/units/knight/t03/attack/ang000_3.webp",
+        "assets3d/units/knight/t03/attack/ang000_4.webp",
+        "assets3d/units/knight/t03/attack/ang045_0.webp",
+        "assets3d/units/knight/t03/attack/ang045_1.webp",
+        "assets3d/units/knight/t03/attack/ang045_2.webp",
+        "assets3d/units/knight/t03/attack/ang045_3.webp",
+        "assets3d/units/knight/t03/attack/ang045_4.webp",
+        "assets3d/units/knight/t03/attack/ang090_0.webp",
+        "assets3d/units/knight/t03/attack/ang090_1.webp",
+        "assets3d/units/knight/t03/attack/ang090_2.webp",
+        "assets3d/units/knight/t03/attack/ang090_3.webp",
+        "assets3d/units/knight/t03/attack/ang090_4.webp",
+        "assets3d/units/knight/t03/attack/ang135_0.webp",
+        "assets3d/units/knight/t03/attack/ang135_1.webp",
+        "assets3d/units/knight/t03/attack/ang135_2.webp",
+        "assets3d/units/knight/t03/attack/ang135_3.webp",
+        "assets3d/units/knight/t03/attack/ang135_4.webp",
+        "assets3d/units/knight/t03/attack/ang180_0.webp",
+        "assets3d/units/knight/t03/attack/ang180_1.webp",
+        "assets3d/units/knight/t03/attack/ang180_2.webp",
+        "assets3d/units/knight/t03/attack/ang180_3.webp",
+        "assets3d/units/knight/t03/attack/ang180_4.webp",
+        "assets3d/units/knight/t03/attack/ang225_0.webp",
+        "assets3d/units/knight/t03/attack/ang225_1.webp",
+        "assets3d/units/knight/t03/attack/ang225_2.webp",
+        "assets3d/units/knight/t03/attack/ang225_3.webp",
+        "assets3d/units/knight/t03/attack/ang225_4.webp",
+        "assets3d/units/knight/t03/attack/ang270_0.webp",
+        "assets3d/units/knight/t03/attack/ang270_1.webp",
+        "assets3d/units/knight/t03/attack/ang270_2.webp",
+        "assets3d/units/knight/t03/attack/ang270_3.webp",
+        "assets3d/units/knight/t03/attack/ang270_4.webp",
+        "assets3d/units/knight/t03/attack/ang315_0.webp",
+        "assets3d/units/knight/t03/attack/ang315_1.webp",
+        "assets3d/units/knight/t03/attack/ang315_2.webp",
+        "assets3d/units/knight/t03/attack/ang315_3.webp",
+        "assets3d/units/knight/t03/attack/ang315_4.webp"
+       ]
+      },
+      "death": {
+       "count": 5,
+       "fps": 9,
+       "loop": false,
+       "dir": "assets3d/units/knight/t03/death",
+       "frames": [
+        "assets3d/units/knight/t03/death/ang000_0.webp",
+        "assets3d/units/knight/t03/death/ang000_1.webp",
+        "assets3d/units/knight/t03/death/ang000_2.webp",
+        "assets3d/units/knight/t03/death/ang000_3.webp",
+        "assets3d/units/knight/t03/death/ang000_4.webp",
+        "assets3d/units/knight/t03/death/ang045_0.webp",
+        "assets3d/units/knight/t03/death/ang045_1.webp",
+        "assets3d/units/knight/t03/death/ang045_2.webp",
+        "assets3d/units/knight/t03/death/ang045_3.webp",
+        "assets3d/units/knight/t03/death/ang045_4.webp",
+        "assets3d/units/knight/t03/death/ang090_0.webp",
+        "assets3d/units/knight/t03/death/ang090_1.webp",
+        "assets3d/units/knight/t03/death/ang090_2.webp",
+        "assets3d/units/knight/t03/death/ang090_3.webp",
+        "assets3d/units/knight/t03/death/ang090_4.webp",
+        "assets3d/units/knight/t03/death/ang135_0.webp",
+        "assets3d/units/knight/t03/death/ang135_1.webp",
+        "assets3d/units/knight/t03/death/ang135_2.webp",
+        "assets3d/units/knight/t03/death/ang135_3.webp",
+        "assets3d/units/knight/t03/death/ang135_4.webp",
+        "assets3d/units/knight/t03/death/ang180_0.webp",
+        "assets3d/units/knight/t03/death/ang180_1.webp",
+        "assets3d/units/knight/t03/death/ang180_2.webp",
+        "assets3d/units/knight/t03/death/ang180_3.webp",
+        "assets3d/units/knight/t03/death/ang180_4.webp",
+        "assets3d/units/knight/t03/death/ang225_0.webp",
+        "assets3d/units/knight/t03/death/ang225_1.webp",
+        "assets3d/units/knight/t03/death/ang225_2.webp",
+        "assets3d/units/knight/t03/death/ang225_3.webp",
+        "assets3d/units/knight/t03/death/ang225_4.webp",
+        "assets3d/units/knight/t03/death/ang270_0.webp",
+        "assets3d/units/knight/t03/death/ang270_1.webp",
+        "assets3d/units/knight/t03/death/ang270_2.webp",
+        "assets3d/units/knight/t03/death/ang270_3.webp",
+        "assets3d/units/knight/t03/death/ang270_4.webp",
+        "assets3d/units/knight/t03/death/ang315_0.webp",
+        "assets3d/units/knight/t03/death/ang315_1.webp",
+        "assets3d/units/knight/t03/death/ang315_2.webp",
+        "assets3d/units/knight/t03/death/ang315_3.webp",
+        "assets3d/units/knight/t03/death/ang315_4.webp"
+       ]
+      }
+     },
+     "sheet": "assets3d/atlas/units_knight_t03.webp"
+    },
+    "7": {
+     "tier": 7,
+     "levels": [
+      7,
+      8
+     ],
+     "name": "\u0417\u043e\u043b\u043e\u0447\u0451\u043d\u044b\u0439",
+     "cell": 160,
+     "px_per_tile": 116.04,
+     "anchor": [
+      80.0,
+      135.08
+     ],
+     "content_bbox": [
+      4,
+      24,
+      156,
+      158
+     ],
+     "height_px": 53.5,
+     "weight_bytes": 1418904,
+     "weight_kb": 1386,
+     "frame_count": 144,
+     "anims": {
+      "idle": {
+       "count": 2,
+       "fps": 5,
+       "loop": true,
+       "dir": "assets3d/units/knight/t04/idle",
+       "frames": [
+        "assets3d/units/knight/t04/idle/ang000_0.webp",
+        "assets3d/units/knight/t04/idle/ang000_1.webp",
+        "assets3d/units/knight/t04/idle/ang045_0.webp",
+        "assets3d/units/knight/t04/idle/ang045_1.webp",
+        "assets3d/units/knight/t04/idle/ang090_0.webp",
+        "assets3d/units/knight/t04/idle/ang090_1.webp",
+        "assets3d/units/knight/t04/idle/ang135_0.webp",
+        "assets3d/units/knight/t04/idle/ang135_1.webp",
+        "assets3d/units/knight/t04/idle/ang180_0.webp",
+        "assets3d/units/knight/t04/idle/ang180_1.webp",
+        "assets3d/units/knight/t04/idle/ang225_0.webp",
+        "assets3d/units/knight/t04/idle/ang225_1.webp",
+        "assets3d/units/knight/t04/idle/ang270_0.webp",
+        "assets3d/units/knight/t04/idle/ang270_1.webp",
+        "assets3d/units/knight/t04/idle/ang315_0.webp",
+        "assets3d/units/knight/t04/idle/ang315_1.webp"
+       ]
+      },
+      "walk": {
+       "count": 6,
+       "fps": 10,
+       "loop": true,
+       "dir": "assets3d/units/knight/t04/walk",
+       "frames": [
+        "assets3d/units/knight/t04/walk/ang000_0.webp",
+        "assets3d/units/knight/t04/walk/ang000_1.webp",
+        "assets3d/units/knight/t04/walk/ang000_2.webp",
+        "assets3d/units/knight/t04/walk/ang000_3.webp",
+        "assets3d/units/knight/t04/walk/ang000_4.webp",
+        "assets3d/units/knight/t04/walk/ang000_5.webp",
+        "assets3d/units/knight/t04/walk/ang045_0.webp",
+        "assets3d/units/knight/t04/walk/ang045_1.webp",
+        "assets3d/units/knight/t04/walk/ang045_2.webp",
+        "assets3d/units/knight/t04/walk/ang045_3.webp",
+        "assets3d/units/knight/t04/walk/ang045_4.webp",
+        "assets3d/units/knight/t04/walk/ang045_5.webp",
+        "assets3d/units/knight/t04/walk/ang090_0.webp",
+        "assets3d/units/knight/t04/walk/ang090_1.webp",
+        "assets3d/units/knight/t04/walk/ang090_2.webp",
+        "assets3d/units/knight/t04/walk/ang090_3.webp",
+        "assets3d/units/knight/t04/walk/ang090_4.webp",
+        "assets3d/units/knight/t04/walk/ang090_5.webp",
+        "assets3d/units/knight/t04/walk/ang135_0.webp",
+        "assets3d/units/knight/t04/walk/ang135_1.webp",
+        "assets3d/units/knight/t04/walk/ang135_2.webp",
+        "assets3d/units/knight/t04/walk/ang135_3.webp",
+        "assets3d/units/knight/t04/walk/ang135_4.webp",
+        "assets3d/units/knight/t04/walk/ang135_5.webp",
+        "assets3d/units/knight/t04/walk/ang180_0.webp",
+        "assets3d/units/knight/t04/walk/ang180_1.webp",
+        "assets3d/units/knight/t04/walk/ang180_2.webp",
+        "assets3d/units/knight/t04/walk/ang180_3.webp",
+        "assets3d/units/knight/t04/walk/ang180_4.webp",
+        "assets3d/units/knight/t04/walk/ang180_5.webp",
+        "assets3d/units/knight/t04/walk/ang225_0.webp",
+        "assets3d/units/knight/t04/walk/ang225_1.webp",
+        "assets3d/units/knight/t04/walk/ang225_2.webp",
+        "assets3d/units/knight/t04/walk/ang225_3.webp",
+        "assets3d/units/knight/t04/walk/ang225_4.webp",
+        "assets3d/units/knight/t04/walk/ang225_5.webp",
+        "assets3d/units/knight/t04/walk/ang270_0.webp",
+        "assets3d/units/knight/t04/walk/ang270_1.webp",
+        "assets3d/units/knight/t04/walk/ang270_2.webp",
+        "assets3d/units/knight/t04/walk/ang270_3.webp",
+        "assets3d/units/knight/t04/walk/ang270_4.webp",
+        "assets3d/units/knight/t04/walk/ang270_5.webp",
+        "assets3d/units/knight/t04/walk/ang315_0.webp",
+        "assets3d/units/knight/t04/walk/ang315_1.webp",
+        "assets3d/units/knight/t04/walk/ang315_2.webp",
+        "assets3d/units/knight/t04/walk/ang315_3.webp",
+        "assets3d/units/knight/t04/walk/ang315_4.webp",
+        "assets3d/units/knight/t04/walk/ang315_5.webp"
+       ]
+      },
+      "attack": {
+       "count": 5,
+       "fps": 12,
+       "loop": false,
+       "dir": "assets3d/units/knight/t04/attack",
+       "frames": [
+        "assets3d/units/knight/t04/attack/ang000_0.webp",
+        "assets3d/units/knight/t04/attack/ang000_1.webp",
+        "assets3d/units/knight/t04/attack/ang000_2.webp",
+        "assets3d/units/knight/t04/attack/ang000_3.webp",
+        "assets3d/units/knight/t04/attack/ang000_4.webp",
+        "assets3d/units/knight/t04/attack/ang045_0.webp",
+        "assets3d/units/knight/t04/attack/ang045_1.webp",
+        "assets3d/units/knight/t04/attack/ang045_2.webp",
+        "assets3d/units/knight/t04/attack/ang045_3.webp",
+        "assets3d/units/knight/t04/attack/ang045_4.webp",
+        "assets3d/units/knight/t04/attack/ang090_0.webp",
+        "assets3d/units/knight/t04/attack/ang090_1.webp",
+        "assets3d/units/knight/t04/attack/ang090_2.webp",
+        "assets3d/units/knight/t04/attack/ang090_3.webp",
+        "assets3d/units/knight/t04/attack/ang090_4.webp",
+        "assets3d/units/knight/t04/attack/ang135_0.webp",
+        "assets3d/units/knight/t04/attack/ang135_1.webp",
+        "assets3d/units/knight/t04/attack/ang135_2.webp",
+        "assets3d/units/knight/t04/attack/ang135_3.webp",
+        "assets3d/units/knight/t04/attack/ang135_4.webp",
+        "assets3d/units/knight/t04/attack/ang180_0.webp",
+        "assets3d/units/knight/t04/attack/ang180_1.webp",
+        "assets3d/units/knight/t04/attack/ang180_2.webp",
+        "assets3d/units/knight/t04/attack/ang180_3.webp",
+        "assets3d/units/knight/t04/attack/ang180_4.webp",
+        "assets3d/units/knight/t04/attack/ang225_0.webp",
+        "assets3d/units/knight/t04/attack/ang225_1.webp",
+        "assets3d/units/knight/t04/attack/ang225_2.webp",
+        "assets3d/units/knight/t04/attack/ang225_3.webp",
+        "assets3d/units/knight/t04/attack/ang225_4.webp",
+        "assets3d/units/knight/t04/attack/ang270_0.webp",
+        "assets3d/units/knight/t04/attack/ang270_1.webp",
+        "assets3d/units/knight/t04/attack/ang270_2.webp",
+        "assets3d/units/knight/t04/attack/ang270_3.webp",
+        "assets3d/units/knight/t04/attack/ang270_4.webp",
+        "assets3d/units/knight/t04/attack/ang315_0.webp",
+        "assets3d/units/knight/t04/attack/ang315_1.webp",
+        "assets3d/units/knight/t04/attack/ang315_2.webp",
+        "assets3d/units/knight/t04/attack/ang315_3.webp",
+        "assets3d/units/knight/t04/attack/ang315_4.webp"
+       ]
+      },
+      "death": {
+       "count": 5,
+       "fps": 9,
+       "loop": false,
+       "dir": "assets3d/units/knight/t04/death",
+       "frames": [
+        "assets3d/units/knight/t04/death/ang000_0.webp",
+        "assets3d/units/knight/t04/death/ang000_1.webp",
+        "assets3d/units/knight/t04/death/ang000_2.webp",
+        "assets3d/units/knight/t04/death/ang000_3.webp",
+        "assets3d/units/knight/t04/death/ang000_4.webp",
+        "assets3d/units/knight/t04/death/ang045_0.webp",
+        "assets3d/units/knight/t04/death/ang045_1.webp",
+        "assets3d/units/knight/t04/death/ang045_2.webp",
+        "assets3d/units/knight/t04/death/ang045_3.webp",
+        "assets3d/units/knight/t04/death/ang045_4.webp",
+        "assets3d/units/knight/t04/death/ang090_0.webp",
+        "assets3d/units/knight/t04/death/ang090_1.webp",
+        "assets3d/units/knight/t04/death/ang090_2.webp",
+        "assets3d/units/knight/t04/death/ang090_3.webp",
+        "assets3d/units/knight/t04/death/ang090_4.webp",
+        "assets3d/units/knight/t04/death/ang135_0.webp",
+        "assets3d/units/knight/t04/death/ang135_1.webp",
+        "assets3d/units/knight/t04/death/ang135_2.webp",
+        "assets3d/units/knight/t04/death/ang135_3.webp",
+        "assets3d/units/knight/t04/death/ang135_4.webp",
+        "assets3d/units/knight/t04/death/ang180_0.webp",
+        "assets3d/units/knight/t04/death/ang180_1.webp",
+        "assets3d/units/knight/t04/death/ang180_2.webp",
+        "assets3d/units/knight/t04/death/ang180_3.webp",
+        "assets3d/units/knight/t04/death/ang180_4.webp",
+        "assets3d/units/knight/t04/death/ang225_0.webp",
+        "assets3d/units/knight/t04/death/ang225_1.webp",
+        "assets3d/units/knight/t04/death/ang225_2.webp",
+        "assets3d/units/knight/t04/death/ang225_3.webp",
+        "assets3d/units/knight/t04/death/ang225_4.webp",
+        "assets3d/units/knight/t04/death/ang270_0.webp",
+        "assets3d/units/knight/t04/death/ang270_1.webp",
+        "assets3d/units/knight/t04/death/ang270_2.webp",
+        "assets3d/units/knight/t04/death/ang270_3.webp",
+        "assets3d/units/knight/t04/death/ang270_4.webp",
+        "assets3d/units/knight/t04/death/ang315_0.webp",
+        "assets3d/units/knight/t04/death/ang315_1.webp",
+        "assets3d/units/knight/t04/death/ang315_2.webp",
+        "assets3d/units/knight/t04/death/ang315_3.webp",
+        "assets3d/units/knight/t04/death/ang315_4.webp"
+       ]
+      }
+     },
+     "sheet": "assets3d/atlas/units_knight_t04.webp"
+    },
+    "9": {
+     "tier": 9,
+     "levels": [
+      9,
+      10
+     ],
+     "name": "\u042d\u043b\u0438\u0442\u0430",
+     "cell": 160,
+     "px_per_tile": 116.04,
+     "anchor": [
+      80.0,
+      135.08
+     ],
+     "content_bbox": [
+      4,
+      19,
+      156,
+      158
+     ],
+     "height_px": 53.5,
+     "weight_bytes": 1384914,
+     "weight_kb": 1352,
+     "frame_count": 144,
+     "anims": {
+      "idle": {
+       "count": 2,
+       "fps": 5,
+       "loop": true,
+       "dir": "assets3d/units/knight/t05/idle",
+       "frames": [
+        "assets3d/units/knight/t05/idle/ang000_0.webp",
+        "assets3d/units/knight/t05/idle/ang000_1.webp",
+        "assets3d/units/knight/t05/idle/ang045_0.webp",
+        "assets3d/units/knight/t05/idle/ang045_1.webp",
+        "assets3d/units/knight/t05/idle/ang090_0.webp",
+        "assets3d/units/knight/t05/idle/ang090_1.webp",
+        "assets3d/units/knight/t05/idle/ang135_0.webp",
+        "assets3d/units/knight/t05/idle/ang135_1.webp",
+        "assets3d/units/knight/t05/idle/ang180_0.webp",
+        "assets3d/units/knight/t05/idle/ang180_1.webp",
+        "assets3d/units/knight/t05/idle/ang225_0.webp",
+        "assets3d/units/knight/t05/idle/ang225_1.webp",
+        "assets3d/units/knight/t05/idle/ang270_0.webp",
+        "assets3d/units/knight/t05/idle/ang270_1.webp",
+        "assets3d/units/knight/t05/idle/ang315_0.webp",
+        "assets3d/units/knight/t05/idle/ang315_1.webp"
+       ]
+      },
+      "walk": {
+       "count": 6,
+       "fps": 10,
+       "loop": true,
+       "dir": "assets3d/units/knight/t05/walk",
+       "frames": [
+        "assets3d/units/knight/t05/walk/ang000_0.webp",
+        "assets3d/units/knight/t05/walk/ang000_1.webp",
+        "assets3d/units/knight/t05/walk/ang000_2.webp",
+        "assets3d/units/knight/t05/walk/ang000_3.webp",
+        "assets3d/units/knight/t05/walk/ang000_4.webp",
+        "assets3d/units/knight/t05/walk/ang000_5.webp",
+        "assets3d/units/knight/t05/walk/ang045_0.webp",
+        "assets3d/units/knight/t05/walk/ang045_1.webp",
+        "assets3d/units/knight/t05/walk/ang045_2.webp",
+        "assets3d/units/knight/t05/walk/ang045_3.webp",
+        "assets3d/units/knight/t05/walk/ang045_4.webp",
+        "assets3d/units/knight/t05/walk/ang045_5.webp",
+        "assets3d/units/knight/t05/walk/ang090_0.webp",
+        "assets3d/units/knight/t05/walk/ang090_1.webp",
+        "assets3d/units/knight/t05/walk/ang090_2.webp",
+        "assets3d/units/knight/t05/walk/ang090_3.webp",
+        "assets3d/units/knight/t05/walk/ang090_4.webp",
+        "assets3d/units/knight/t05/walk/ang090_5.webp",
+        "assets3d/units/knight/t05/walk/ang135_0.webp",
+        "assets3d/units/knight/t05/walk/ang135_1.webp",
+        "assets3d/units/knight/t05/walk/ang135_2.webp",
+        "assets3d/units/knight/t05/walk/ang135_3.webp",
+        "assets3d/units/knight/t05/walk/ang135_4.webp",
+        "assets3d/units/knight/t05/walk/ang135_5.webp",
+        "assets3d/units/knight/t05/walk/ang180_0.webp",
+        "assets3d/units/knight/t05/walk/ang180_1.webp",
+        "assets3d/units/knight/t05/walk/ang180_2.webp",
+        "assets3d/units/knight/t05/walk/ang180_3.webp",
+        "assets3d/units/knight/t05/walk/ang180_4.webp",
+        "assets3d/units/knight/t05/walk/ang180_5.webp",
+        "assets3d/units/knight/t05/walk/ang225_0.webp",
+        "assets3d/units/knight/t05/walk/ang225_1.webp",
+        "assets3d/units/knight/t05/walk/ang225_2.webp",
+        "assets3d/units/knight/t05/walk/ang225_3.webp",
+        "assets3d/units/knight/t05/walk/ang225_4.webp",
+        "assets3d/units/knight/t05/walk/ang225_5.webp",
+        "assets3d/units/knight/t05/walk/ang270_0.webp",
+        "assets3d/units/knight/t05/walk/ang270_1.webp",
+        "assets3d/units/knight/t05/walk/ang270_2.webp",
+        "assets3d/units/knight/t05/walk/ang270_3.webp",
+        "assets3d/units/knight/t05/walk/ang270_4.webp",
+        "assets3d/units/knight/t05/walk/ang270_5.webp",
+        "assets3d/units/knight/t05/walk/ang315_0.webp",
+        "assets3d/units/knight/t05/walk/ang315_1.webp",
+        "assets3d/units/knight/t05/walk/ang315_2.webp",
+        "assets3d/units/knight/t05/walk/ang315_3.webp",
+        "assets3d/units/knight/t05/walk/ang315_4.webp",
+        "assets3d/units/knight/t05/walk/ang315_5.webp"
+       ]
+      },
+      "attack": {
+       "count": 5,
+       "fps": 12,
+       "loop": false,
+       "dir": "assets3d/units/knight/t05/attack",
+       "frames": [
+        "assets3d/units/knight/t05/attack/ang000_0.webp",
+        "assets3d/units/knight/t05/attack/ang000_1.webp",
+        "assets3d/units/knight/t05/attack/ang000_2.webp",
+        "assets3d/units/knight/t05/attack/ang000_3.webp",
+        "assets3d/units/knight/t05/attack/ang000_4.webp",
+        "assets3d/units/knight/t05/attack/ang045_0.webp",
+        "assets3d/units/knight/t05/attack/ang045_1.webp",
+        "assets3d/units/knight/t05/attack/ang045_2.webp",
+        "assets3d/units/knight/t05/attack/ang045_3.webp",
+        "assets3d/units/knight/t05/attack/ang045_4.webp",
+        "assets3d/units/knight/t05/attack/ang090_0.webp",
+        "assets3d/units/knight/t05/attack/ang090_1.webp",
+        "assets3d/units/knight/t05/attack/ang090_2.webp",
+        "assets3d/units/knight/t05/attack/ang090_3.webp",
+        "assets3d/units/knight/t05/attack/ang090_4.webp",
+        "assets3d/units/knight/t05/attack/ang135_0.webp",
+        "assets3d/units/knight/t05/attack/ang135_1.webp",
+        "assets3d/units/knight/t05/attack/ang135_2.webp",
+        "assets3d/units/knight/t05/attack/ang135_3.webp",
+        "assets3d/units/knight/t05/attack/ang135_4.webp",
+        "assets3d/units/knight/t05/attack/ang180_0.webp",
+        "assets3d/units/knight/t05/attack/ang180_1.webp",
+        "assets3d/units/knight/t05/attack/ang180_2.webp",
+        "assets3d/units/knight/t05/attack/ang180_3.webp",
+        "assets3d/units/knight/t05/attack/ang180_4.webp",
+        "assets3d/units/knight/t05/attack/ang225_0.webp",
+        "assets3d/units/knight/t05/attack/ang225_1.webp",
+        "assets3d/units/knight/t05/attack/ang225_2.webp",
+        "assets3d/units/knight/t05/attack/ang225_3.webp",
+        "assets3d/units/knight/t05/attack/ang225_4.webp",
+        "assets3d/units/knight/t05/attack/ang270_0.webp",
+        "assets3d/units/knight/t05/attack/ang270_1.webp",
+        "assets3d/units/knight/t05/attack/ang270_2.webp",
+        "assets3d/units/knight/t05/attack/ang270_3.webp",
+        "assets3d/units/knight/t05/attack/ang270_4.webp",
+        "assets3d/units/knight/t05/attack/ang315_0.webp",
+        "assets3d/units/knight/t05/attack/ang315_1.webp",
+        "assets3d/units/knight/t05/attack/ang315_2.webp",
+        "assets3d/units/knight/t05/attack/ang315_3.webp",
+        "assets3d/units/knight/t05/attack/ang315_4.webp"
+       ]
+      },
+      "death": {
+       "count": 5,
+       "fps": 9,
+       "loop": false,
+       "dir": "assets3d/units/knight/t05/death",
+       "frames": [
+        "assets3d/units/knight/t05/death/ang000_0.webp",
+        "assets3d/units/knight/t05/death/ang000_1.webp",
+        "assets3d/units/knight/t05/death/ang000_2.webp",
+        "assets3d/units/knight/t05/death/ang000_3.webp",
+        "assets3d/units/knight/t05/death/ang000_4.webp",
+        "assets3d/units/knight/t05/death/ang045_0.webp",
+        "assets3d/units/knight/t05/death/ang045_1.webp",
+        "assets3d/units/knight/t05/death/ang045_2.webp",
+        "assets3d/units/knight/t05/death/ang045_3.webp",
+        "assets3d/units/knight/t05/death/ang045_4.webp",
+        "assets3d/units/knight/t05/death/ang090_0.webp",
+        "assets3d/units/knight/t05/death/ang090_1.webp",
+        "assets3d/units/knight/t05/death/ang090_2.webp",
+        "assets3d/units/knight/t05/death/ang090_3.webp",
+        "assets3d/units/knight/t05/death/ang090_4.webp",
+        "assets3d/units/knight/t05/death/ang135_0.webp",
+        "assets3d/units/knight/t05/death/ang135_1.webp",
+        "assets3d/units/knight/t05/death/ang135_2.webp",
+        "assets3d/units/knight/t05/death/ang135_3.webp",
+        "assets3d/units/knight/t05/death/ang135_4.webp",
+        "assets3d/units/knight/t05/death/ang180_0.webp",
+        "assets3d/units/knight/t05/death/ang180_1.webp",
+        "assets3d/units/knight/t05/death/ang180_2.webp",
+        "assets3d/units/knight/t05/death/ang180_3.webp",
+        "assets3d/units/knight/t05/death/ang180_4.webp",
+        "assets3d/units/knight/t05/death/ang225_0.webp",
+        "assets3d/units/knight/t05/death/ang225_1.webp",
+        "assets3d/units/knight/t05/death/ang225_2.webp",
+        "assets3d/units/knight/t05/death/ang225_3.webp",
+        "assets3d/units/knight/t05/death/ang225_4.webp",
+        "assets3d/units/knight/t05/death/ang270_0.webp",
+        "assets3d/units/knight/t05/death/ang270_1.webp",
+        "assets3d/units/knight/t05/death/ang270_2.webp",
+        "assets3d/units/knight/t05/death/ang270_3.webp",
+        "assets3d/units/knight/t05/death/ang270_4.webp",
+        "assets3d/units/knight/t05/death/ang315_0.webp",
+        "assets3d/units/knight/t05/death/ang315_1.webp",
+        "assets3d/units/knight/t05/death/ang315_2.webp",
+        "assets3d/units/knight/t05/death/ang315_3.webp",
+        "assets3d/units/knight/t05/death/ang315_4.webp"
+       ]
+      }
+     },
+     "sheet": "assets3d/atlas/units_knight_t05.webp"
+    }
+   }
+  }
+ },
+ "unitsNote": "units.<id>.tiers.<minLevel>.anims.<anim>: frames are ordered direction-major (dirs[d] * count + i); 5 visual tiers share one rig and one height, only materials and swappable gear change; sprites are mirrored on export."
 }

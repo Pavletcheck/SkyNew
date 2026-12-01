@@ -22,16 +22,22 @@ assets3d/
   air_sweeper/lvlNN/main[_s1..3].webp 40 (10 уровней × 4 кадра пропеллера)
   hidden_tesla/lvlNN/main.webp + hidden.webp 20 (10 уровней × 2 состояния)
   bomb_tower/lvlNN/main.webp         10  (10 уровней, один вид)
+  xbow/lvlNN/angNNN.webp            160  (10 уровней × 16 углов, muzzle)
+  inferno_tower/lvlNN/angNNN.webp    80  (10 уровней × 8 углов, eam)
   clan_castle/lvlNN/main.webp        10  (10 уровней, 768×768, 4×4)
   wizard_tower/lvlNN/main.webp       10  (10 уровней, 640×640, 3×3)
   army_camp/lvlNN/main[_s1..3].webp   40  (10 уровней × 4 кадра пропеллера, 768×768)
   check/wall_joins_1x.png, 2x.png    проверка стыков стены в масштабе 1:1
   atlas/*.webp                       контактные листы
+  units_preview.html                 превью войск: сетка, 8 направлений, 4 анимации, 5 тиров, 2D рядом
+  unit_model.py                      чиби-риг войск: 5 тиров, сменное снаряжение, позы
+  units/<id>/tNN/<anim>/angNNN_N.webp 160  (8 направлений × 18 кадров × 5 тиров)
   _template/template_scene.py        камера, свет, toon-материалы, обводка
   _template/preview_*.py             быстрые проверки стиля в живом Blender
   cannon_model.py / wall_model.py / fire_model.py / archer_model.py / storage_model.py
   build.py                           рендер-джобы (headless или из MCP)
   tools/encode.py                    flip + WebP + manifest + атласы
+  tools/encode_units.py              то же для войск (вызывается из encode.py)
   tools/join_check.py                композит стыков стены 1× и 2×
   _raw/                              исходные PNG (нужны для перекодирования)
 ```
@@ -82,6 +88,29 @@ assets3d/
 * **Цитадель**: `townhall` — 4×4, один вид, без плиты; в записи кадра есть `smoke`
   (труба, для дыма) и `flag` (полотнище, для анимации).
 
+## Войска (пилот: рыцарь)
+
+* **Один риг, один рост.** Скелет (root → hip → head / arm_l / arm_r → weapon, leg_l / leg_r)
+  считается в Python-матрицах, без арматуры: части — отдельные меши, привязанные к суставам,
+  у каждой своя inverted-hull обводка. Тиры меняют **материалы и сменные меши**, не размер.
+* **5 визуальных тиров** (ключ = минимальный уровень): `1` (1–2) туника + железный шишак +
+  деревянный меч + круглый щит; `3` (3–4) кожаный нагрудник и наплечники + каплевидный щит;
+  `5` (5–6) стальные латы, шлем с плюмажем и наносником, поножи, гербовый щит;
+  `7` (7–8) сталь с золотом, латунный шлем с гребнем, золотой кант щита, плащ;
+  `9` (9–10) обсидиан + золото, кристальный клинок, светящиеся глаза, навершие-кристалл.
+* **Кадр** 160×160, `px_per_tile = 116.04` (юнит ~52 px в игре при 1 тайле = 64 px), якорь —
+  ноги, `anchor = [80, 135.1]` (уже с учётом зеркала). Камера/свет/материалы — те же, что у зданий,
+  `ortho = 1.95`, `target_z = 0.86`, чтобы замах меча и облачко смерти влезали в кадр.
+* **8 направлений** шагом 45° (0° = мировая +X, как у зданий), поворот корня по Z.
+* **Анимации**: `idle` 2 кадра, `walk` 6 (шаг ±30°, подскок, скрутка корпуса),
+  `attack` 5 (замах над головой → удар → возврат), `death` 5 (реакция → оседание →
+  «пушистое» облачко; на 3–4 кадре юнит скрыт, остаётся пух, без крови).
+* **Файлы**: `units/<id>/tNN/<anim>/angNNN_N.webp`, N = индекс кадра. В манифесте
+  `units.<id>.tiers.<minLevel>.anims.<anim>`: `count`, `fps`, `loop`, `frames` (порядок
+  dir-major: `dirs[d]*count + i`) и `by_dir["angNNN"]`.
+* **Пайплайн**: `build.py --job units` рендерит 720 кадров (~111 с headless),
+  `tools/encode_units.py` — flip + lossless WebP + манифест + атласы (~50 с, ~6.4 МБ).
+
 ## Перегенерация
 
 ```powershell
@@ -99,8 +128,10 @@ $bl = "C:\Program Files (x86)\Steam\steamapps\common\Blender\blender.exe"
 & $bl -b --factory-startup --python assets3d\build.py -- --job hut
 & $bl -b --factory-startup --python assets3d\build.py -- --job barracks --levels 1-10
 & $bl -b --factory-startup --python assets3d\build.py -- --job armycamp --levels 1-10
+& $bl -b --factory-startup --python assets3d\build.py -- --job units --unit knight --tiers 1-5
 
-python assets3d\tools\encode.py        # flip + WebP + manifest + атласы
+python assets3d\tools\encode.py        # flip + WebP + manifest + атласы (включая войска)
+python assets3d\tools\encode_units.py  # только войска + manifest.units
 python assets3d\tools\join_check.py    # проверка стыков стены 1×/2×
 ```
 
@@ -128,8 +159,8 @@ python assets3d\tools\join_check.py    # проверка стыков стен�
 ## Безопасность Blender
 
 `build.py` работает только в своих коллекциях (`SkyNew_Cannon`, `SkyNew_Wall`,
-`SkyNew_Archer`, `SkyNew_Storage`), не сохраняет .blend и не трогает чужие объекты.
-Headless-запуски идут с `--factory-startup`, живая сцена не затрагивается.
+`SkyNew_Archer`, `SkyNew_Storage`, `SkyNew_Units`), не сохраняет .blend и не трогает чужие
+объекты. Headless-запуски идут с `--factory-startup`, живая сцена не затрагивается.
 
 ## Ограничения
 

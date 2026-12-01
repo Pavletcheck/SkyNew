@@ -138,7 +138,7 @@
 
     /* --- магазин --- */
     '.shop{z-index:34;padding:10px;}',
-    '@media (max-width:520px){.shop{top:calc(118px + var(--safe-t));}}',
+    '@media (max-width:520px){.shop{top:calc(144px + var(--safe-t));}}',
     '.shop-head{display:flex;align-items:center;gap:8px;margin-bottom:8px;flex:none;}',
     '.shop-title{font-size:24px;flex:1;white-space:nowrap;}',
     '.sky-tabs{display:flex;gap:6px;margin-bottom:8px;flex:none;}',
@@ -189,7 +189,7 @@
     '.sky-army{position:absolute;left:0;right:0;bottom:0;top:calc(64px + var(--safe-t));',
     '  z-index:35;display:flex;flex-direction:column;padding:10px 10px calc(8px + var(--safe-b));',
     '  border-radius:24px 24px 0 0;}',
-    '@media (max-width:520px){.sky-army{top:calc(118px + var(--safe-t));}}',
+    '@media (max-width:520px){.sky-army{top:calc(144px + var(--safe-t));}}',
     '.sky-army > *{width:100%;max-width:980px;margin-left:auto;margin-right:auto;}',
     '.army-head{display:flex;align-items:center;gap:8px;flex:none;}',
     '.army-h-title{display:flex;align-items:center;gap:6px;font-size:21px;white-space:nowrap;}',

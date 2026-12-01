@@ -33,6 +33,8 @@
         lastSeen: now,
         nextUid: 1,
         resources: { gold: 1000, elixir: 1000, dark: 0, gems: 300 },
+        xp: 0,
+        xpAwards: {},
         builders: 2,
         lastDaily: 0,
         lastAd: 0,
@@ -53,13 +55,13 @@
 
       const start = [
         ['townhall', 20, 20, 1],
-        ['cannon', 24, 21, 1],
-        ['gold_mine', 16, 24, 1],
+        ['cannon', 24, 17, 1],
+        ['gold_mine', 17, 17, 1],
         ['elixir_collector', 24, 24, 1],
-        ['barracks', 17, 16, 1],
-        ['army_camp', 26, 16, 1],
-        ['builder_hut', 30, 20, 1],
-        ['builder_hut', 13, 20, 1]
+        ['barracks', 17, 24, 1],
+        ['army_camp', 20, 24, 1],
+        ['builder_hut', 24, 21, 1],
+        ['builder_hut', 17, 21, 1]
       ];
       for (const [type, x, y, lvl] of start) {
         if (!Sky.Data.buildings[type]) continue;
@@ -139,6 +141,8 @@
           g.stats = g.stats || { attacks: 0, wins: 0, stars: 0, lootGold: 0, lootElixir: 0 };
           g.settings = Object.assign({ sound: true, music: true, quality: 'auto' }, g.settings || {});
           g.attackLog = g.attackLog || [];
+          if (typeof g.xp !== 'number' || !isFinite(g.xp) || g.xp < 0) g.xp = 0;
+          if (!g.xpAwards || typeof g.xpAwards !== 'object') g.xpAwards = {};
           g.lastSeen = g.lastSeen || Date.now();
           // миграция старых сейвов: заросли появились позже
           if (!Array.isArray(g.obstacles) || g.obstacles.length === 0 || !g.lastObstacle) {
@@ -220,6 +224,58 @@
 
     currencyColor(cur) {
       return ({ gold: C.COLORS.gold, elixir: C.COLORS.elixir, dark: C.COLORS.dark, gems: C.COLORS.gems })[cur] || '#fff';
+    },
+
+    /* ================= опыт игрока ================= */
+    // 1 ур. = 0 XP, далее 100, 250, 450, 700… (шаг растёт на 50)
+    xpForLevel(level) {
+      const l = Math.max(1, Math.floor(level || 1));
+      return 25 * l * l + 25 * l - 50;
+    },
+
+    playerLevel(xp) {
+      xp = Math.max(0, Math.floor(xp || 0));
+      let level = 1;
+      while (level < 99 && xp >= this.xpForLevel(level + 1)) level++;
+      return level;
+    },
+
+    xpInfo() {
+      const g = this.game || {};
+      const xp = Math.max(0, Math.floor(g.xp || 0));
+      const level = this.playerLevel(xp);
+      const base = this.xpForLevel(level);
+      const next = this.xpForLevel(level + 1);
+      const need = Math.max(1, next - base);
+      const into = Math.max(0, xp - base);
+      return {
+        level: level,
+        xp: xp,
+        base: base,
+        next: next,
+        into: Math.min(into, need),
+        need: need,
+        pct: level >= 99 ? 100 : Math.max(0, Math.min(100, Math.round(into / need * 100))),
+        max: level >= 99
+      };
+    },
+
+    awardXp(amount, key, silent) {
+      amount = Math.max(0, Math.floor(amount || 0));
+      const g = this.game;
+      if (!g || !amount) return 0;
+      if (typeof g.xp !== 'number' || !isFinite(g.xp)) g.xp = 0;
+      if (!g.xpAwards || typeof g.xpAwards !== 'object') g.xpAwards = {};
+      if (key) {
+        if (g.xpAwards[key]) return 0;
+        g.xpAwards[key] = 1;
+      }
+      const before = this.playerLevel(g.xp);
+      g.xp = Math.max(0, g.xp + amount);
+      const after = this.playerLevel(g.xp);
+      if (after > before && Sky.Bus) Sky.Bus.emit('level:up', { level: after, xp: g.xp });
+      if (!silent) this.changed();
+      return amount;
     },
 
     /* ================= ратуша ================= */
@@ -1023,6 +1079,13 @@
         th: res.th
       });
       g.attackLog = g.attackLog.slice(0, 30);
+      if (!res._xpAwarded) {
+        res._xpAwarded = true;
+        const stars = Math.max(0, Math.min(3, res.stars || 0));
+        const isPve = res.trophies === 0; // в ПвП кубки всегда ±, в ПвЕ — 0
+        const gain = 10 + 5 * stars + (isPve ? 15 : 0);
+        this.awardXp(gain, 'battle:' + (g.stats.attacks + 1), true);
+      }
       this.changed();
     },
 
@@ -1035,6 +1098,8 @@
 
       for (const b of g.buildings) {
         if (b.upEnd && b.upEnd <= now) {
+          const target = b.upTo != null ? b.upTo : null;
+          const wasNew = !b.level || b.level <= 0;
           if (b.upTo != null) {
             b.level = b.upTo;
             if (b.type === 'townhall') this.syncBuilders();
@@ -1042,6 +1107,9 @@
           b.upTo = null;
           b.upEnd = null;
           b.upTime = 0;
+          if (target != null) {
+            this.awardXp(wasNew ? 5 : 15, 'build:' + b.uid + ':' + target, true);
+          }
           dirty = true;
         }
       }

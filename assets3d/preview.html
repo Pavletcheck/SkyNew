@@ -174,6 +174,38 @@
     </div>
 
     <div class="card" style="margin-bottom:16px">
+      <h2>Баллиста (3×3, 10 уровней × 16 углов)</h2>
+      <canvas id="cvXbow" width="1100" height="560"></canvas>
+      <div class="row">
+        <label>Уровень</label>
+        <input id="xblv" type="range" min="1" max="10" step="1" value="1">
+        <span class="val" id="xblvVal">1</span>
+      </div>
+      <div class="row">
+        <label>Угол</label>
+        <input id="xbang" type="range" min="0" max="15" step="1" value="0">
+        <span class="val" id="xbangVal">0°</span>
+      </div>
+      <div class="cap" id="xbcap"></div>
+    </div>
+
+    <div class="card" style="margin-bottom:16px">
+      <h2>Солнечный маяк (2×2, 10 уровней × 8 углов)</h2>
+      <canvas id="cvInf" width="1100" height="620"></canvas>
+      <div class="row">
+        <label>Уровень</label>
+        <input id="iflv" type="range" min="1" max="10" step="1" value="1">
+        <span class="val" id="iflvVal">1</span>
+      </div>
+      <div class="row">
+        <label>Угол</label>
+        <input id="ifang" type="range" min="0" max="7" step="1" value="0">
+        <span class="val" id="ifangVal">0°</span>
+      </div>
+      <div class="cap" id="ifcap"></div>
+    </div>
+
+    <div class="card" style="margin-bottom:16px">
       <h2>Громоотвод (2×2, 10 уровней)</h2>
       <canvas id="cvTesla" width="900" height="520"></canvas>
       <div class="row">
@@ -276,6 +308,9 @@
         <span class="val" id="airSpinVal">0°</span>
       </div>
       <div class="cap" id="arcap"></div>
+      <div style="height:10px"></div>
+      <canvas id="cvAirStrip" width="1800" height="300"></canvas>
+      <div class="cap">все 10 уровней в ряд — от латаного до элитного</div>
     </div>
 
     <div class="card" style="margin-bottom:16px">
@@ -356,7 +391,7 @@ let state = { lv: 1, ang: 0, zoom: 3, grid: true, playing: false, fireT: -1,
               mlv: 1, mfill: 2, clv: 1, cfill: 2, bolv: 1, boang: 0,
               spinOn: true, spinPhase: 0,
               krlv: 1, arlv: 1, airOn: true, airPhase: 0, cclv: 1, wzlv: 1, adlv: 1, adang: 0, swlv: 1, swOn: true, swPhase: 0,
-              tslv: 1, tsHidden: false, bmlv: 1 };
+              tslv: 1, tsHidden: false, bmlv: 1, xblv: 1, xbang: 0, iflv: 1, ifang: 0 };
 
 function img(src){
   if (imgs[src]) return imgs[src];
@@ -411,7 +446,7 @@ function preload(){
     if (s) for (const k in s.files) img("../" + s.files[k].path);
     const th = M.townhall && M.townhall.levels[lvlKey(l)];
     if (th) for (const k in th.files) img("../" + th.files[k].path);
-    for (const kind of ["gold_mine", "elixir_collector", "mortar", "builder_hut", "barracks", "army_camp", "clan_castle", "wizard_tower", "air_defense", "air_sweeper", "hidden_tesla", "bomb_tower"]) {
+    for (const kind of ["gold_mine", "elixir_collector", "mortar", "builder_hut", "barracks", "army_camp", "clan_castle", "wizard_tower", "air_defense", "air_sweeper", "hidden_tesla", "bomb_tower", "xbow", "inferno_tower"]) {
       const b = M[kind] && M[kind].levels[lvlKey(l)];
       if (b) for (const k in b.files) {
         const f = b.files[k];
@@ -660,6 +695,25 @@ function drawCollector(){
     `мениск <b style="color:#9FE6FF">#9FE6FF</b> · ротор: <b>${spinList.length}</b> кадра × ${fr.spin_step_deg || 0}°`;
 }
 
+/* ---------- xbow & inferno ---------- */
+function drawXbow(){
+  const key = angKey(state.xbang);
+  const r = drawUnit("#cvXbow", "xbow", state.xblv, key, 2);
+  if (!r) return;
+  $("#xblvVal").textContent = state.xblv;
+  $("#xbangVal").textContent = (state.xbang*22.5) + "°";
+  $("#xbcap").innerHTML = `<code>${r.f.path}</code> · болт <b>${r.f.muzzle.map(v=>v.toFixed(0)).join(",")}</b>`;
+}
+
+function drawInf(){
+  const key = "ang" + String(Math.round(state.ifang * 45)).padStart(3, "0");
+  const r = drawUnit("#cvInf", "inferno_tower", state.iflv, key, 2);
+  if (!r) return;
+  $("#iflvVal").textContent = state.iflv;
+  $("#ifangVal").textContent = (state.ifang*45) + "°";
+  $("#ifcap").innerHTML = `<code>${r.f.path}</code> · луч из <b>${r.f.beam.map(v=>v.toFixed(0)).join(",")}</b>`;
+}
+
 /* ---------- tesla & bomb tower ---------- */
 function drawTesla(){
   const key = state.tsHidden ? "hidden" : "main";
@@ -698,6 +752,24 @@ function drawSweep(){
   $("#swlvVal").textContent = state.swlv;
   $("#swSpinVal").textContent = (idx * (fr.spin_step_deg || 0)) + "°";
   $("#swcap").innerHTML = `<code>${spin[idx]}</code> · пропеллер: <b>${spin.length}</b> кадра × ${fr.spin_step_deg || 0}°`;
+}
+
+function drawAirStrip(){
+  const cv = document.getElementById("cvAirStrip"), ctx = cv && cv.getContext("2d");
+  if (!ctx || !M.army_camp) return;
+  const cell = cv.width / 10;
+  ctx.clearRect(0,0,cv.width,cv.height);
+  ctx.fillStyle = "#9aa3bb"; ctx.font = "600 15px Segoe UI, sans-serif"; ctx.textAlign = "center";
+  for (let l=1;l<=10;l++){
+    const L = M.army_camp.levels[lvlKey(l)];
+    if (!L) continue;
+    const im = img("../" + (L.files.main.spin || [L.files.main.path])[0]);
+    const sc = cell / L.cell * 1.05;
+    const cx = (l-1)*cell + cell/2, cy = 190;
+    if (im.complete) ctx.drawImage(im, cx - L.anchor[0]*sc, cy - L.anchor[1]*sc, im.width*sc, im.height*sc);
+    ctx.fillStyle = "#9aa3bb";
+    ctx.fillText("ур. " + l, cx, 26);
+  }
 }
 
 /* ---------- clan castle & wizard tower ---------- */
@@ -825,7 +897,7 @@ function drawStrip(){
 }
 
 /* ---------- interaction ---------- */
-function drawAll(){ drawCannon(); drawWall(); drawTower(); drawStore(); drawMine(); drawCollector(); drawBarracks(); drawAir(); drawCastle(); drawWizard(); drawDef(); drawSweep(); drawTesla(); drawBomb(); drawHut(); drawMortar(); drawTown(); drawStrip(); }
+function drawAll(){ drawAirStrip(); drawCannon(); drawWall(); drawTower(); drawStore(); drawMine(); drawCollector(); drawBarracks(); drawAir(); drawCastle(); drawWizard(); drawDef(); drawSweep(); drawTesla(); drawBomb(); drawXbow(); drawInf(); drawHut(); drawMortar(); drawTown(); drawStrip(); }
 
 $("#lv").oninput = e => { state.lv = +e.target.value; $("#lvVal").textContent = state.lv; preload(); drawCannon(); };
 $("#ang").oninput = e => { state.ang = +e.target.value; $("#angVal").textContent = (state.ang*22.5)+"°"; drawCannon(); };
@@ -850,6 +922,10 @@ $("#swSpin").onclick = e => { state.swOn = !state.swOn; e.target.classList.toggl
 $("#tslv").oninput = e => { state.tslv = +e.target.value; drawTesla(); };
 $("#tsHidden").onclick = e => { state.tsHidden = !state.tsHidden; e.target.classList.toggle("on", state.tsHidden); drawTesla(); };
 $("#bmlv").oninput = e => { state.bmlv = +e.target.value; drawBomb(); };
+$("#xblv").oninput = e => { state.xblv = +e.target.value; drawXbow(); };
+$("#xbang").oninput = e => { state.xbang = +e.target.value; drawXbow(); };
+$("#iflv").oninput = e => { state.iflv = +e.target.value; drawInf(); };
+$("#ifang").oninput = e => { state.ifang = +e.target.value; drawInf(); };
 $("#airSpin").onclick = e => { state.airOn = !state.airOn; e.target.classList.toggle("on", state.airOn); drawAir(); };
 $("#spinBtn").onclick = e => { state.spinOn = !state.spinOn; e.target.classList.toggle("on", state.spinOn); drawCollector(); };
 $("#sfill").oninput = e => { state.sfill = +e.target.value; drawStore(); };$("#gridBtn").onclick = e => { state.grid = !state.grid; e.target.classList.toggle("on", state.grid); drawCannon(); };

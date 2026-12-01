@@ -1229,6 +1229,29 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, cw, ch);
 
+    const A = window.Sky && Sky.Assets;
+    if (A && A.unitFrame && A.hasUnit && A.hasUnit(type)) {
+      const lvl = opts.level || 1;
+      const di = A.unitDirIndex(type, 135);
+      const rec = A.unitFrame(type, lvl, 'idle', di, 0);
+      if (rec) {
+        const sc = Math.min((cw * 0.88) / rec.w, (ch * 0.88) / rec.h);
+        const dw = rec.w * sc, dh = rec.h * sc;
+        ctx.drawImage(rec.img, cw / 2 - dw / 2, ch / 2 - dh / 2 + ch * 0.04, dw, dh);
+        return;
+      }
+      if (!canvas.__unit3dWait && Sky.Bus) {
+        canvas.__unit3dWait = true;
+        const off = Sky.Bus.on('assets:item', () => {
+          const r = A.unitFrame(type, lvl, 'idle', di, 0);
+          if (!r) return;
+          off();
+          canvas.__unit3dWait = false;
+          if (canvas.isConnected) Art.unitThumb(canvas, type, opts);
+        });
+      }
+    }
+
     const key = type + '|' + anim + '|' + (flip ? 1 : 0);
     let rec = thumbCache.get(key);
     if (!rec) {

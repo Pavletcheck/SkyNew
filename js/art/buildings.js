@@ -844,6 +844,365 @@
     ctx.restore();
   }
 
+  /* ==================== ЖИВОЙ ДЕКОР ОСТРОВА ==================== */
+  const D = {
+    leafDark: '#3f7a34', leaf: '#54a043', leafL: '#77c45a', leafXL: '#9ad977',
+    trunk: '#8a5a33', trunkL: '#b57b49', trunkD: '#5c3a1f',
+    stone: '#9aa3ad', stoneL: '#c3cad2', stoneD: '#6d7681',
+    moss: '#6fae4f', gold: '#f6c945', goldD: '#c48f1c'
+  };
+
+  function decorShadow(ctx, rx, ry, a) {
+    ctx.fillStyle = 'rgba(24,44,22,' + (a == null ? 0.20 : a) + ')';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Деревья: 3 вида, лёгкое покачивание от ветра.
+  function decorTree(ctx, variant, s, t, phase) {
+    const sway = Math.sin(t * 0.0013 + phase) * 0.024 + Math.sin(t * 0.0027 + phase * 1.9) * 0.01;
+    ctx.save();
+    ctx.scale(s, s);
+    decorShadow(ctx, 22, 9, 0.19);
+    ctx.rotate(sway);
+    if (variant === 1) {
+      // хвойное: три яруса
+      poly(ctx, [[-4, 0], [-3, -30], [3, -30], [4, 0]], D.trunk, OL, 2);
+      const tiers = [[-15, -26, 27], [-12, -48, 22], [-8, -66, 17]];
+      for (let i = 0; i < tiers.length; i++) {
+        const [w, y, h] = tiers[i];
+        poly(ctx, [[-w, y], [0, y - h], [w, y], [0, y + 5]], i ? '#4c8f3c' : D.leafDark, OL, 2.2);
+        poly(ctx, [[-w * 0.7, y - 2], [0, y - h * 0.78], [1, y - h * 0.2]], 'rgba(160,220,120,0.35)', false);
+      }
+    } else if (variant === 2) {
+      // пальма: изогнутый ствол и листья
+      ctx.beginPath();
+      ctx.moveTo(-4, 0);
+      ctx.quadraticCurveTo(2, -34, 12, -62);
+      ctx.lineTo(18, -60);
+      ctx.quadraticCurveTo(8, -32, 5, 0);
+      ctx.closePath();
+      ctx.fillStyle = D.trunk;
+      ctx.fill();
+      ctx.strokeStyle = OL;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      const topX = 14, topY = -62;
+      const fr = [-2.5, -1.8, -1.1, -0.3, 0.4, 1.1, 1.9];
+      for (let i = 0; i < fr.length; i++) {
+        const a = fr[i] + Math.sin(t * 0.0015 + phase + i) * 0.04;
+        const len = 27 + (i % 3) * 6;
+        ctx.beginPath();
+        ctx.moveTo(topX, topY);
+        ctx.quadraticCurveTo(topX + Math.cos(a) * len * 0.6, topY + Math.sin(a) * len * 0.6 - 8,
+          topX + Math.cos(a) * len, topY + Math.sin(a) * len + 4);
+        ctx.quadraticCurveTo(topX + Math.cos(a) * len * 0.55, topY + Math.sin(a) * len * 0.5 + 4, topX, topY + 2);
+        ctx.closePath();
+        ctx.fillStyle = i % 2 ? '#5cb04a' : '#4a963c';
+        ctx.fill();
+        ctx.strokeStyle = OL;
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+      }
+      ell(ctx, topX - 1, topY + 2, 5, 4, '#c9874a', OL, 1.4);
+      ell(ctx, topX + 5, topY + 5, 3.4, 3, '#f6c945', OL, 1.1);
+    } else {
+      // широколиственное: ствол + 3 кроны
+      poly(ctx, [[-5, 0], [-4, -30], [-1, -38], [4, -30], [5, 0]], D.trunk, OL, 2);
+      line(ctx, 0, -24, -12, -34, OL, 2);
+      line(ctx, 1, -27, 13, -38, OL, 2);
+      ell(ctx, -14, -44, 17, 14, D.leafDark, OL, 2.2);
+      ell(ctx, 14, -46, 16, 13, D.leaf, OL, 2.2);
+      ell(ctx, 0, -58, 21, 17, D.leaf, OL, 2.3);
+      ell(ctx, -7, -64, 12, 9, D.leafL, false);
+      ell(ctx, 8, -58, 7, 5, D.leafXL, false);
+      ell(ctx, -17, -47, 6, 4, 'rgba(190,240,140,0.55)', false);
+      // плоды
+      ell(ctx, 15, -54, 2.2, 2.2, '#e5533d', false);
+      ell(ctx, -3, -68, 2, 2, '#f6c945', false);
+    }
+    ctx.restore();
+  }
+
+  function decorBush(ctx, variant, s, t, phase) {
+    const sway = Math.sin(t * 0.0017 + phase) * 0.02;
+    ctx.save();
+    ctx.scale(s, s);
+    decorShadow(ctx, 15, 6, 0.16);
+    ctx.rotate(sway);
+    ell(ctx, -9, -8, 11, 9, D.leafDark, OL, 2.2);
+    ell(ctx, 9, -7, 10, 8, D.leaf, OL, 2.2);
+    ell(ctx, 0, -16, 12, 10, D.leafL, OL, 2.3);
+    ell(ctx, -4, -20, 5, 3.6, 'rgba(200,245,160,0.65)', false);
+    if (variant === 1) {
+      ell(ctx, -8, -13, 2.2, 2.2, '#f6c945', false);
+      ell(ctx, 7, -11, 2, 2, '#ffffff', false);
+      ell(ctx, 2, -22, 1.8, 1.8, '#ff8a8a', false);
+    } else if (variant === 2) {
+      // ягоды
+      ell(ctx, -5, -12, 2, 2, '#8f5bd8', false);
+      ell(ctx, 7, -14, 2, 2, '#8f5bd8', false);
+      ell(ctx, 1, -9, 1.8, 1.8, '#8f5bd8', false);
+    }
+    ctx.restore();
+  }
+
+  function decorRock(ctx, variant, s) {
+    ctx.save();
+    ctx.scale(s, s);
+    decorShadow(ctx, 16, 6, 0.15);
+    if (variant === 1) {
+      poly(ctx, [[-15, 0], [-12, -12], [-2, -18], [10, -13], [15, -3], [8, 2]], D.stone, OL, 2.2);
+      poly(ctx, [[-12, -12], [-2, -18], [1, -9], [-8, -4]], D.stoneL, false);
+      ell(ctx, -5, -4, 6, 2.4, D.moss, false);
+      line(ctx, 3, -10, 8, -2, D.stoneD, 1.6);
+    } else {
+      poly(ctx, [[-17, 0], [-14, -11], [-6, -17], [4, -16], [13, -8], [16, 0], [6, 4], [-6, 4]], '#a8b0b9', OL, 2.3);
+      poly(ctx, [[-14, -11], [-6, -17], [4, -16], [2, -7], [-7, -3]], '#c6ccd3', false);
+      poly(ctx, [[4, -16], [13, -8], [16, 0], [7, 2], [2, -7]], '#8b949e', false);
+      ell(ctx, -8, -8, 5, 2.2, 'rgba(111,174,79,0.55)', false);
+      line(ctx, -1, -12, 2, -3, '#717a85', 1.5);
+      ell(ctx, 8, 1, 5, 2, 'rgba(111,174,79,0.45)', false);
+    }
+    ctx.restore();
+  }
+
+  function decorRuin(ctx, variant, s) {
+    ctx.save();
+    ctx.scale(s, s);
+    decorShadow(ctx, 22, 8, 0.18);
+    // основание
+    poly(ctx, [[-20, 0], [-16, -7], [16, -7], [20, 0], [8, 4], [-8, 4]], '#9aa3ad', OL, 2.2);
+    if (variant === 1) {
+      // статуя: постамент и фигура
+      poly(ctx, [[-12, -7], [-9, -20], [9, -20], [12, -7]], '#b6bdc5', OL, 2);
+      poly(ctx, [[-9, -20], [9, -20], [7, -23], [-7, -23]], '#d3d8de', false);
+      ell(ctx, 0, -30, 6, 7, '#c9ced6', OL, 2);
+      poly(ctx, [[-6, -28], [6, -28], [5, -22], [-5, -22]], '#b0b7bf', OL, 1.8);
+      ell(ctx, 0, -42, 7, 7, D.gold, OL, 2);
+      ell(ctx, -2, -44, 2.4, 2, 'rgba(255,255,255,0.75)', false);
+      line(ctx, -3, -36, -3, -31, '#8a9199', 1.6);
+      line(ctx, 3, -36, 3, -31, '#8a9199', 1.6);
+      ell(ctx, 10, -1, 5, 2, D.moss, false);
+    } else {
+      // руина: сломанная колонна + блок
+      poly(ctx, [[-12, -7], [-10, -40], [-4, -42], [-2, -7]], '#c1c7ce', OL, 2);
+      poly(ctx, [[-12, -7], [-10, -40], [-7, -41], [-8, -7]], '#8f98a2', false);
+      line(ctx, -10, -24, -3, -22, '#8a929c', 1.5);
+      line(ctx, -9, -32, -4, -30, '#8a929c', 1.5);
+      poly(ctx, [[-20, -1], [-14, -13], [-1, -13], [4, -1], [-6, 2]], '#aeb5bd', OL, 2);
+      poly(ctx, [[-14, -13], [-1, -13], [0, -9], [-12, -9]], '#cdd2d8', false);
+      ell(ctx, -18, -2, 5, 2, D.moss, false);
+      ell(ctx, 1, -1, 4, 1.8, D.moss, false);
+      // трава у основания
+      line(ctx, 13, 0, 15, -8, D.leafL, 1.6);
+      line(ctx, 17, 0, 18, -6, D.leaf, 1.6);
+    }
+    ctx.restore();
+  }
+
+  function decorFlowers(ctx, variant, s, t, phase) {
+    const sway = Math.sin(t * 0.002 + phase) * 0.035;
+    const cols = variant === 1 ? ['#ffd257', '#ffe89a', '#ffb84d']
+      : variant === 2 ? ['#b78cff', '#ff9ec7', '#ffffff']
+        : ['#ff6b6b', '#ffffff', '#ffd257'];
+    ctx.save();
+    ctx.scale(s, s);
+    ctx.rotate(sway);
+    for (let i = 0; i < 6; i++) {
+      const a = rnd(phase * 11 + i * 3.7) * Math.PI * 2;
+      const d = 4 + rnd(phase * 7 + i) * 13;
+      const x = Math.cos(a) * d, y = Math.sin(a) * d * 0.55;
+      const h = 10 + rnd(phase * 5 + i * 2.3) * 10;
+      line(ctx, x, y, x, y - h, '#4f8a3a', 1.5);
+      const c = cols[i % cols.length];
+      for (let p = 0; p < 5; p++) {
+        const pa = p * Math.PI * 2 / 5 - Math.PI / 2;
+        ell(ctx, x + Math.cos(pa) * 3, y - h + Math.sin(pa) * 3, 2.3, 1.8, c, OL, 0.9);
+      }
+      ell(ctx, x, y - h, 1.6, 1.6, '#f6c945', false);
+    }
+    ell(ctx, -3, -2, 5, 2, D.leafL, false);
+    ell(ctx, 4, -3, 4, 1.8, D.leaf, false);
+    ctx.restore();
+  }
+
+  function decorGrassTuft(ctx, s, t, phase) {
+    ctx.save();
+    ctx.scale(s, s);
+    ctx.strokeStyle = D.leafDark;
+    ctx.lineWidth = 1.6;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 7; i++) {
+      const a = (i - 3) * 0.22 + Math.sin(t * 0.002 + phase + i) * 0.1;
+      const h = 8 + rnd(phase + i * 2.1) * 9;
+      ctx.beginPath();
+      ctx.moveTo((i - 3) * 2, 0);
+      ctx.quadraticCurveTo(Math.sin(a) * h * 0.3, -h * 0.6, Math.sin(a) * h, -h);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  Art.drawDecor = function (ctx, o) {
+    if (!ctx || !o) return;
+    const t = o.t || 0;
+    const s = o.s == null ? 1 : o.s;
+    const phase = o.phase == null ? (o.seed || 1) * 0.37 : o.phase;
+    const variant = (o.variant || 0) % 3;
+    ctx.save();
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    switch (o.kind) {
+      case 'tree': decorTree(ctx, variant, s, t, phase); break;
+      case 'bush': decorBush(ctx, variant, s, t, phase); break;
+      case 'rock': decorRock(ctx, (o.variant || 0) % 2, s); break;
+      case 'ruin': decorRuin(ctx, (o.variant || 0) % 2, s); break;
+      case 'flowers': decorFlowers(ctx, variant, s, t, phase); break;
+      default: decorGrassTuft(ctx, s, t, phase);
+    }
+    ctx.restore();
+  };
+
+  /* ==================== ПРОПСЫ У ЗДАНИЙ ==================== */
+  function propBarrel(ctx, s, seed) {
+    ctx.save();
+    ctx.scale(s, s);
+    decorShadow(ctx, 11, 4.5, 0.18);
+    rrect(ctx, -8, -20, 16, 20, 4, '#b97b43', OL, 2);
+    ell(ctx, 0, -20, 8, 3.4, '#d9a05c', OL, 1.6);
+    line(ctx, -8, -15, 8, -15, '#6b4a2e', 2.2);
+    line(ctx, -8.4, -8, 8.4, -8, '#6b4a2e', 2.2);
+    line(ctx, -6, -18, -6, -2, 'rgba(255,220,160,0.35)', 1.4);
+    if (seed % 2 === 0) {
+      rrect(ctx, 4, -28, 10, 12, 3, '#c98a4f', OL, 1.8);
+      ell(ctx, 9, -28, 5, 2.2, '#e6b273', OL, 1.3);
+    }
+    ctx.restore();
+  }
+
+  function propCrate(ctx, s, seed) {
+    ctx.save();
+    ctx.scale(s, s);
+    decorShadow(ctx, 11, 4.5, 0.18);
+    poly(ctx, [[-8, -17], [2, -21], [10, -16], [0, -12]], '#d9a05c', OL, 1.8);
+    poly(ctx, [[-8, -17], [0, -12], [0, 1], [-8, -4]], '#b97b43', OL, 2);
+    poly(ctx, [[0, -12], [10, -16], [10, -3], [0, 1]], '#a86c39', OL, 2);
+    line(ctx, -8, -6, 0, -1, 'rgba(70,40,15,0.5)', 1.4);
+    line(ctx, 2, 0, 9, -4, 'rgba(70,40,15,0.5)', 1.4);
+    if (seed % 3 === 0) {
+      ell(ctx, 12, -2, 4, 2.4, '#d9a05c', OL, 1.4);
+      ell(ctx, 15, -4, 3, 1.8, '#c98a4f', OL, 1.2);
+    }
+    ctx.restore();
+  }
+
+  function propTorch(ctx, s, t, seed) {
+    ctx.save();
+    ctx.scale(s, s);
+    decorShadow(ctx, 6, 2.5, 0.2);
+    line(ctx, 0, 0, 0, -26, '#6b4a2e', 3.4);
+    line(ctx, 0, 0, 0, -26, '#a8703a', 1.8);
+    poly(ctx, [[-5, -26], [5, -26], [3.4, -31], [-3.4, -31]], '#5d5448', OL, 1.6);
+    glow(ctx, 0, -36, 16, 'rgba(255,190,90,0.32)');
+    flame(ctx, 0, -30, 12 + Math.sin(t * 0.008 + seed) * 1.6, t, seed);
+    ctx.restore();
+  }
+
+  function propFlag(ctx, s, t, seed) {
+    ctx.save();
+    ctx.scale(s, s);
+    decorShadow(ctx, 5, 2, 0.18);
+    flag(ctx, 0, 0, t + seed * 900, seed % 2 ? '#e5533d' : '#5b8fe8', 30, 1);
+    ctx.restore();
+  }
+
+  function propSacks(ctx, s, seed) {
+    ctx.save();
+    ctx.scale(s, s);
+    decorShadow(ctx, 12, 4.5, 0.18);
+    ell(ctx, -6, -7, 8, 7.5, '#e2c186', OL, 2);
+    ell(ctx, 6, -6, 7, 6.5, '#d4b276', OL, 2);
+    ell(ctx, 0, -15, 7.5, 7, '#ecd29c', OL, 2);
+    ell(ctx, -5, -8, 4, 3, 'rgba(255,240,200,0.5)', false);
+    line(ctx, -10, -13, -6, -14, '#8a6a3a', 1.4);
+    line(ctx, 2, -22, 4, -20, '#8a6a3a', 1.4);
+    ell(ctx, 10, -1.5, 3, 1.6, '#f6c945', false);
+    ell(ctx, 12, -2, 2.4, 1.3, '#f6c945', false);
+    ctx.restore();
+  }
+
+  function propPlatform(ctx, s, seed) {
+    ctx.save();
+    ctx.scale(s, s);
+    decorShadow(ctx, 20, 7, 0.18);
+    diamond(ctx, 1.2, 1.2, 0, 0, 0, '#b98a55', OL, 2);
+    diamond(ctx, 1.05, 1.05, 0, 0, 3, '#d9a05c', false);
+    for (let i = -1; i <= 1; i++) line(ctx, i * 9, -4, i * 9, 4, 'rgba(90,55,25,0.4)', 1.2);
+    if (seed % 2 === 0) {
+      rrect(ctx, -12, -20, 12, 12, 2, '#c98a4f', OL, 1.6);
+      ell(ctx, -6, -20, 6, 2, '#e6b273', OL, 1.2);
+    } else {
+      ell(ctx, 0, -6, 7, 6, '#d4b276', OL, 1.8);
+    }
+    ctx.restore();
+  }
+
+  Art.drawProp = function (ctx, o) {
+    if (!ctx || !o) return;
+    const s = o.s == null ? 1 : o.s;
+    const t = o.t || 0;
+    const seed = o.seed || 0;
+    ctx.save();
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    switch (o.kind) {
+      case 'crate': propCrate(ctx, s, seed); break;
+      case 'torch': propTorch(ctx, s, t, seed); break;
+      case 'flag': propFlag(ctx, s, t, seed); break;
+      case 'sacks': propSacks(ctx, s, seed); break;
+      case 'platform': propPlatform(ctx, s, seed); break;
+      default: propBarrel(ctx, s, seed);
+    }
+    ctx.restore();
+  };
+
+  /* ==================== ПТИЦЫ И БАБОЧКИ ==================== */
+  Art.drawBird = function (ctx, x, y, s, flap) {
+    const f = Math.sin(flap);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(s, s);
+    ctx.strokeStyle = 'rgba(48,56,66,0.85)';
+    ctx.lineWidth = 1.8;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-10, -f * 3);
+    ctx.quadraticCurveTo(-5, -4 - f * 4, 0, 0);
+    ctx.quadraticCurveTo(5, -4 - f * 4, 10, -f * 3);
+    ctx.stroke();
+    ctx.restore();
+  };
+
+  Art.drawButterfly = function (ctx, x, y, s, t, seed, color) {
+    const flap = Math.abs(Math.sin(t * 0.009 + seed));
+    const bob = Math.sin(t * 0.003 + seed) * 2;
+    ctx.save();
+    ctx.translate(x, y + bob);
+    ctx.scale(s, s);
+    ctx.fillStyle = color || '#ffd257';
+    ctx.strokeStyle = 'rgba(60,45,25,0.8)';
+    ctx.lineWidth = 0.9;
+    for (const dir of [-1, 1]) {
+      ctx.beginPath();
+      ctx.ellipse(dir * 3.4 * (0.4 + flap * 0.6), -2, 3.6 * (0.4 + flap * 0.6), 2.8, dir * 0.35, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+  };
+
   /* ============================ ЗДАНИЯ ============================ */
   const B = {};
 

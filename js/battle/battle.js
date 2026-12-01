@@ -64,6 +64,9 @@
 
   const spriteCache = new Map();
   let GROUND = null;
+  let ATMO = null;
+  let ATMO_KEY = '';
+  let ENV_DECOR = null;
 
   // Спрайты догружаются после старта боя — пересоберём закэшированный арт.
   if (Sky.Bus && typeof Sky.Bus.on === 'function') {
@@ -700,6 +703,7 @@
     S.cards = {};
     S.order = [];
     spriteCache.clear();
+    ENV_DECOR = null;
 
     const grid = {
       blocked: new Uint8Array(GSIZE),
@@ -1005,10 +1009,15 @@
       retargetT: 0,
       atkCd: 0.25,
       anim: 0,
+      animTime: 0,
       hitT: 0,
       bob: Math.random() * 6,
       dead: false,
-      face: 1
+      face: 1,
+      moveDir: 0,
+      attackDir: 0,
+      deathT: null,
+      deathDir: 0
     };
     S.units.push(u);
     for (let i = 0; i < 3; i++) {
@@ -1132,6 +1141,7 @@
       u.x += dx / d * step;
       u.y += dy / d * step;
       u.face = dx >= 0 ? 1 : -1;
+      u.moveDir = Math.atan2(dy, dx);
       u.wasMoving = true;
       return true;
     }
@@ -1161,6 +1171,7 @@
         u.x += dx / d * step;
         u.y += dy / d * step;
         u.face = dx >= 0 ? 1 : -1;
+        u.moveDir = Math.atan2(dy, dx);
       }
       u.wasMoving = true;
       return true;
@@ -1181,6 +1192,8 @@
     const step = u.speed * dt * 0.6;
     u.x += dx / d * step;
     u.y += dy / d * step;
+    u.moveDir = Math.atan2(dy, dx);
+    u.wasMoving = true;
     return true;
   }
 
@@ -1221,6 +1234,8 @@
   function killUnit(u) {
     if (u.dead) return;
     u.dead = true;
+    u.deathDir = u.moveDir || (u.face < 0 ? Math.PI : 0);
+    u.deathT = (Sky.Assets && Sky.Assets.hasUnit && Sky.Assets.hasUnit(u.id)) ? 0 : null;
     for (let i = 0; i < 3; i++) {
       addEffect('puff', u.x + (Math.random() - 0.5) * 0.5, u.y + (Math.random() - 0.5) * 0.5, 0.7, 10 + Math.random() * 8);
     }
@@ -1252,9 +1267,10 @@
   function unitAttack(u, b) {
     if (u.atkCd > 0 || !b || b.destroyed) return;
     u.atkCd = u.attackSpeed;
-    u.anim = 0.2;
-    const dmg = Math.max(1, u.dps * u.attackSpeed);
+    u.anim = 0.42;
     const tp = targetPoint(u, b);
+    u.attackDir = Math.atan2(tp.y - u.y, tp.x - u.x);
+    const dmg = Math.max(1, u.dps * u.attackSpeed);
     const dist = Math.hypot(u.x - tp.x, u.y - tp.y);
     const ranged = u.range > 1.1 || (u.def && u.def.projectile && u.def.projectile !== 'none');
     if (ranged) {
@@ -1348,7 +1364,16 @@
   function updateUnits(dt) {
     for (let i = S.units.length - 1; i >= 0; i--) {
       const u = S.units[i];
-      if (u.dead) { S.units.splice(i, 1); continue; }
+      if (u.dead) {
+        if (u.deathT != null) {
+          u.deathT += dt;
+          if (u.deathT > 0.55) S.units.splice(i, 1);
+        } else {
+          S.units.splice(i, 1);
+        }
+        continue;
+      }
+      u.animTime += dt;
       u.wasMoving = false;
       u.hitT = Math.max(0, u.hitT - dt);
       u.anim = Math.max(0, u.anim - dt);
@@ -2308,12 +2333,15 @@
     const Bb = Sky.Iso.project(N, N);
     const Rb = Sky.Iso.project(N, 0);
     const tipY = Bb.y + 430;
+    const tipW = 190;
     c.beginPath();
     c.moveTo(Lb.x, Lb.y);
     c.lineTo(Bb.x, Bb.y);
     c.lineTo(Rb.x, Rb.y);
-    c.quadraticCurveTo(Rb.x * 0.55, Rb.y + 265, 0, tipY);
-    c.quadraticCurveTo(Lb.x * 0.55, Lb.y + 265, Lb.x, Lb.y);
+    c.quadraticCurveTo(Rb.x * 0.62, Rb.y + 250, tipW, tipY - 52);
+    c.quadraticCurveTo(tipW * 0.5, tipY, 0, tipY + 14);
+    c.quadraticCurveTo(-tipW * 0.5, tipY, -tipW, tipY - 52);
+    c.quadraticCurveTo(Lb.x * 0.62, Lb.y + 250, Lb.x, Lb.y);
     c.closePath();
     const rockG = c.createLinearGradient(0, Bb.y - 40, 0, tipY);
     rockG.addColorStop(0, '#8a6547');
@@ -2344,7 +2372,107 @@
       c.fillStyle = rr() < 0.5 ? 'rgba(35,20,12,.24)' : 'rgba(210,180,140,.11)';
       c.fill();
     }
+
+    // Слоистые скальные полки.
+    for (let i = 0; i < 5; i++) {
+      const y = Bb.y + 58 + i * 66;
+      const w = 560 - i * 66;
+      const shelf = [
+        [-w, y + 8], [-w * 0.55, y - 12], [-w * 0.2, y + 2],
+        [w * 0.24, y - 14], [w * 0.6, y - 2], [w, y + 10],
+        [w * 0.72, y + 36], [w * 0.18, y + 26], [-w * 0.3, y + 40]
+      ];
+      c.beginPath();
+      c.moveTo(shelf[0][0], shelf[0][1]);
+      for (let k = 1; k < shelf.length; k++) c.lineTo(shelf[k][0], shelf[k][1]);
+      c.closePath();
+      c.fillStyle = i % 2 ? 'rgba(28,16,9,0.17)' : 'rgba(58,36,21,0.20)';
+      c.fill();
+      c.beginPath();
+      c.moveTo(-w * 0.55, y - 12);
+      c.quadraticCurveTo(0, y - 22, w * 0.6, y - 2);
+      c.strokeStyle = 'rgba(255,222,174,0.13)';
+      c.lineWidth = 7;
+      c.stroke();
+    }
+    // Водопад.
+    const bwf = 0.26;
+    const wx = Bb.x + (Rb.x - Bb.x) * bwf;
+    const wy = Bb.y + (Rb.y - Bb.y) * bwf + 4;
+    c.beginPath();
+    c.moveTo(wx - 15, wy);
+    c.quadraticCurveTo(wx - 21, wy + 100, wx - 25, wy + 210);
+    c.lineTo(wx + 21, wy + 210);
+    c.quadraticCurveTo(wx + 18, wy + 100, wx + 15, wy);
+    c.closePath();
+    const bwfg = c.createLinearGradient(0, wy, 0, wy + 220);
+    bwfg.addColorStop(0, 'rgba(190,238,250,0.92)');
+    bwfg.addColorStop(0.35, 'rgba(116,196,232,0.78)');
+    bwfg.addColorStop(0.82, 'rgba(74,148,198,0.55)');
+    bwfg.addColorStop(1, 'rgba(120,190,225,0.10)');
+    c.fillStyle = bwfg;
+    c.fill();
+    for (let i = 0; i < 5; i++) {
+      const ox = wx - 10 + i * 5;
+      c.beginPath();
+      c.moveTo(ox, wy + 8);
+      c.quadraticCurveTo(ox - 3, wy + 105, ox - 7 + i, wy + 186);
+      c.strokeStyle = 'rgba(255,255,255,' + (0.34 - i * 0.04).toFixed(2) + ')';
+      c.lineWidth = 1.5 + (i % 2);
+      c.stroke();
+    }
+    c.beginPath();
+    c.ellipse(wx, wy + 1, 16, 5, 0, 0, Math.PI * 2);
+    c.fillStyle = 'rgba(240,252,255,0.9)';
+    c.fill();
+    const bmist = c.createRadialGradient(wx, wy + 205, 4, wx, wy + 205, 78);
+    bmist.addColorStop(0, 'rgba(255,255,255,0.42)');
+    bmist.addColorStop(0.5, 'rgba(235,248,255,0.2)');
+    bmist.addColorStop(1, 'rgba(235,248,255,0)');
+    c.fillStyle = bmist;
+    c.fillRect(wx - 85, wy + 125, 170, 125);
     c.restore();
+
+    // Рваные валуны по силуэту — скала массивная, не ровный конус.
+    for (let i = 0; i < 10; i++) {
+      const side = i % 2 ? 1 : -1;
+      const t = 0.1 + (i / 10) * 0.72;
+      const u = 1 - t;
+      const ex = side > 0
+        ? u * u * Rb.x + 2 * u * t * (Rb.x * 0.62) + t * t * tipW
+        : u * u * Lb.x + 2 * u * t * (Lb.x * 0.62) - t * t * tipW;
+      const ey = side > 0
+        ? u * u * Rb.y + 2 * u * t * (Rb.y + 250) + t * t * (tipY - 52)
+        : u * u * Lb.y + 2 * u * t * (Lb.y + 250) + t * t * (tipY - 52);
+      const rw = 16 + rr() * 26;
+      const rh = 12 + rr() * 20;
+      c.beginPath();
+      c.moveTo(ex - rw, ey + rh * 0.4);
+      c.lineTo(ex - rw * 0.4, ey - rh);
+      c.lineTo(ex + rw * 0.5, ey - rh * 0.7);
+      c.lineTo(ex + rw, ey + rh * 0.2);
+      c.lineTo(ex + rw * 0.2, ey + rh * 0.8);
+      c.closePath();
+      c.fillStyle = i % 3 ? '#5a3d27' : '#4a3120';
+      c.fill();
+      c.strokeStyle = 'rgba(28,16,9,0.55)';
+      c.lineWidth = 2;
+      c.stroke();
+      c.beginPath();
+      c.moveTo(ex - rw * 0.4, ey - rh);
+      c.lineTo(ex + rw * 0.5, ey - rh * 0.7);
+      c.strokeStyle = 'rgba(255,222,174,0.20)';
+      c.lineWidth = 3;
+      c.stroke();
+      if (i % 3 === 0) {
+        c.beginPath();
+        c.moveTo(ex + rw * 0.3, ey);
+        c.quadraticCurveTo(ex + rw * 0.7, ey + 14, ex + rw * 0.4, ey + 24);
+        c.strokeStyle = '#4f8f3c';
+        c.lineWidth = 2.6;
+        c.stroke();
+      }
+    }
 
     const pts = [
       Sky.Iso.project(0, 0),
@@ -2381,7 +2509,136 @@
     c.fillStyle = grad;
     c.fill();
 
-    // лёгкая шахматка
+    // Газон: пятна травы, стриженые полосы, травинки — как в деревне.
+    let gseed = 4242;
+    const grnd = () => (gseed = (gseed * 1664525 + 1013904223) >>> 0) / 4294967296;
+    c.save();
+    c.beginPath();
+    c.moveTo(pts[0].x, pts[0].y);
+    c.lineTo(pts[1].x, pts[1].y);
+    c.lineTo(pts[2].x, pts[2].y);
+    c.lineTo(pts[3].x, pts[3].y);
+    c.closePath();
+    c.clip();
+    c.globalAlpha = 0.55;
+    for (let i = 0; i < N; i += 4) {
+      const a = Sky.Iso.project(0, i);
+      const b = Sky.Iso.project(N, i);
+      const d = Sky.Iso.project(N, i + 2);
+      const e = Sky.Iso.project(0, i + 2);
+      c.beginPath();
+      c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.lineTo(d.x, d.y); c.lineTo(e.x, e.y);
+      c.closePath();
+      c.fillStyle = ((i / 4) | 0) % 2 === 0 ? 'rgba(212,238,160,0.05)' : 'rgba(38,86,30,0.04)';
+      c.fill();
+    }
+    c.globalAlpha = 1;
+    const bpatch = [
+      [178, 222, 126, 0.13], [104, 172, 74, 0.12],
+      [52, 112, 42, 0.12], [196, 205, 124, 0.08]
+    ];
+    for (let i = 0; i < 26; i++) {
+      const x = grnd() * N, y = grnd() * N;
+      const p = Sky.Iso.project(x, y);
+      const r = 70 + grnd() * 190;
+      const col = bpatch[i % bpatch.length];
+      c.save();
+      c.translate(p.x, p.y);
+      c.rotate(grnd() * Math.PI * 2);
+      c.scale(1 + grnd() * 0.6, 0.55 + grnd() * 0.3);
+      const g2 = c.createRadialGradient(0, 0, 0, 0, 0, r);
+      g2.addColorStop(0, 'rgba(' + col[0] + ',' + col[1] + ',' + col[2] + ',' + col[3] + ')');
+      g2.addColorStop(0.55, 'rgba(' + col[0] + ',' + col[1] + ',' + col[2] + ',' + (col[3] * 0.4).toFixed(3) + ')');
+      g2.addColorStop(1, 'rgba(' + col[0] + ',' + col[1] + ',' + col[2] + ',0)');
+      c.fillStyle = g2;
+      c.fillRect(-r, -r, r * 2, r * 2);
+      c.restore();
+    }
+    // травинки
+    const bshades = ['#4c8634', '#58963b', '#67a846', '#7ab954'];
+    for (let i = 0; i < 900; i++) {
+      const p = Sky.Iso.project(grnd() * N, grnd() * N);
+      const len = 1.4 + grnd() * 2.6;
+      c.strokeStyle = bshades[(grnd() * bshades.length) | 0];
+      c.globalAlpha = 0.14 + grnd() * 0.14;
+      c.lineWidth = 1.1;
+      c.beginPath();
+      c.moveTo(p.x, p.y);
+      c.lineTo(p.x + (grnd() - 0.5) * 2, p.y - len);
+      c.stroke();
+    }
+    c.globalAlpha = 1;
+    // камни и цветы
+    for (let i = 0; i < 55; i++) {
+      const p = Sky.Iso.project(grnd() * N, grnd() * N);
+      const r = 1.4 + grnd() * 3;
+      c.fillStyle = i % 3 ? 'rgba(178,182,172,0.55)' : 'rgba(150,158,166,0.55)';
+      c.beginPath(); c.ellipse(p.x, p.y, r, r * 0.55, 0, 0, Math.PI * 2); c.fill();
+    }
+    const bcols = ['#ffd257', '#ffffff', '#ff8f8f', '#9fb9ff'];
+    for (let i = 0; i < 34; i++) {
+      const p = Sky.Iso.project(grnd() * N, grnd() * N);
+      c.fillStyle = bcols[i % bcols.length];
+      for (let k = 0; k < 4; k++) {
+        c.beginPath();
+        c.ellipse(p.x + (k - 1.5) * 2.2, p.y, 1.4, 1, 0, 0, Math.PI * 2);
+        c.fill();
+      }
+    }
+    c.restore();
+
+    // Лианы по передним рёбрам острова.
+    const vineN = 13;
+    for (let i = 0; i < vineN; i++) {
+      const t = (i + 0.5) / vineN;
+      let x, y;
+      if (t < 0.5) {
+        const k = t / 0.5;
+        x = pts[1].x + (pts[2].x - pts[1].x) * k;
+        y = pts[1].y + (pts[2].y - pts[1].y) * k;
+      } else {
+        const k = (t - 0.5) / 0.5;
+        x = pts[2].x + (pts[3].x - pts[2].x) * k;
+        y = pts[2].y + (pts[3].y - pts[2].y) * k;
+      }
+      const len = 26 + ((i * 37) % 50);
+      const ex = x - 2 + Math.sin(i * 1.7) * 7;
+      c.beginPath();
+      c.moveTo(x, y + 5);
+      c.quadraticCurveTo(x + 7, y + len * 0.6, ex, y + len);
+      c.strokeStyle = 'rgba(30,60,24,0.45)';
+      c.lineWidth = 5.5;
+      c.stroke();
+      c.strokeStyle = i % 3 ? '#4f8f3c' : '#5da346';
+      c.lineWidth = 3.4;
+      c.stroke();
+      for (let k = 0; k < 3; k++) {
+        const lt = 0.25 + 0.6 * (k / 3);
+        const u = 1 - lt;
+        const lx = u * u * x + 2 * u * lt * (x + 7) + lt * lt * ex;
+        const ly = u * u * (y + 5) + 2 * u * lt * (y + len * 0.6) + lt * lt * (y + len);
+        c.fillStyle = k % 2 ? '#68b34d' : '#4c8f3a';
+        c.beginPath();
+        c.ellipse(lx + (k % 2 ? 4 : -4), ly, 4.6, 2.4, (k % 2 ? 0.5 : -0.5), 0, Math.PI * 2);
+        c.fill();
+      }
+    }
+
+    // Облака снизу.
+    for (let i = 0; i < 6; i++) {
+      const px = (rr() - 0.5) * 1300;
+      const py = Bb.y + 70 + rr() * 230;
+      const r = 46 + rr() * 84;
+      const cg = c.createRadialGradient(px, py, 0, px, py, r);
+      cg.addColorStop(0, 'rgba(255,255,255,0.50)');
+      cg.addColorStop(0.55, 'rgba(236,247,255,0.30)');
+      cg.addColorStop(1, 'rgba(222,240,255,0)');
+      c.fillStyle = cg;
+      c.beginPath();
+      c.ellipse(px, py, r * 1.5, r * 0.55, 0, 0, Math.PI * 2);
+      c.fill();
+    }
+
     for (let y = 0; y < N; y += 2) {
       for (let x = 0; x < N; x += 2) {
         if (((x + y) / 2) % 2) continue;
@@ -2422,9 +2679,64 @@
     return GROUND;
   }
 
-  function drawTerrain(ctx) {
+  function drawTerrain(ctx, now) {
     const g = ensureGround();
     ctx.drawImage(g.cv, -g.W / 2, 0, g.W, g.H);
+    drawEnvDecor(ctx, now || performance.now());
+  }
+
+  function buildEnvDecor() {
+    ENV_DECOR = [];
+    if (!Sky.Art || !Sky.Art.drawDecor) return;
+    const blocked = (x, y) => {
+      for (let i = 0; i < S.walls.length; i++) {
+        const b = S.walls[i];
+        if (Math.abs(b.x + 0.5 - x) < 1.2 && Math.abs(b.y + 0.5 - y) < 1.2) return true;
+      }
+      for (let i = 0; i < S.buildings.length; i++) {
+        const b = S.buildings[i];
+        if (x > b.x - 0.9 && x < b.x + b.w + 0.9 && y > b.y - 0.9 && y < b.y + b.h + 0.9) return true;
+      }
+      return false;
+    };
+    let seed = 3113;
+    const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+    let made = 0;
+    for (let tries = 0; tries < 140 && made < 18; tries++) {
+      const x = 0.5 + rnd() * (N - 1);
+      const y = 0.5 + rnd() * (N - 1);
+      const edge = x < 2.5 || x > N - 3.5 || y < 2.5 || y > N - 3.5;
+      if (!edge || blocked(x, y)) continue;
+      const r = rnd();
+      const kind = r < 0.3 ? 'tree' : r < 0.62 ? 'bush' : r < 0.82 ? 'flowers' : r < 0.94 ? 'rock' : 'ruin';
+      ENV_DECOR.push({
+        kind, x, y,
+        variant: (rnd() * 3) | 0,
+        s: kind === 'tree' ? 0.85 + rnd() * 0.3 : 0.78 + rnd() * 0.3,
+        phase: rnd() * Math.PI * 2,
+        seed: (rnd() * 9973) | 0
+      });
+      made++;
+    }
+  }
+
+  function drawEnvDecor(ctx, now) {
+    if (!Sky.Art || !Sky.Art.drawDecor) return;
+    if (!ENV_DECOR) buildEnvDecor();
+    const list = ENV_DECOR;
+    if (!list || !list.length) return;
+    for (let i = 0; i < list.length; i++) {
+      const d = list[i];
+      const p = Sky.Iso.project(d.x, d.y);
+      const sway = Math.sin(now * 0.0013 + d.phase) * (d.kind === 'tree' ? 0.02 : 0.03);
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(sway);
+      Sky.Art.drawDecor(ctx, {
+        kind: d.kind, variant: d.variant, s: d.s, t: now, seed: d.seed, phase: d.phase
+      });
+      ctx.restore();
+    }
   }
 
   function drawDeployZone(ctx, now) {
@@ -2513,6 +2825,59 @@
 
   function drawUnit(ctx, u, now) {
     const p = Sky.Iso.project(u.x, u.y);
+
+    if (Sky.Assets && Sky.Assets.unitFrame && Sky.Assets.hasUnit && Sky.Assets.hasUnit(u.id)) {
+      let anim = 'idle';
+      let dir = u.moveDir || (u.face < 0 ? Math.PI : 0);
+      let frame = Math.floor(now / 1000 * 4 + u.bob) % 2;
+      if (u.dead && u.deathT != null) {
+        anim = 'death';
+        dir = u.deathDir || dir;
+        frame = Math.min(4, Math.floor(u.deathT * 12));
+      } else if (u.anim > 0) {
+        anim = 'attack';
+        dir = u.attackDir || dir;
+        frame = Math.min(4, Math.floor(Math.max(0, 0.42 - u.anim) * 12));
+      } else if (u.wasMoving) {
+        anim = 'walk';
+        dir = u.moveDir || dir;
+        frame = Math.floor(now / 1000 * 10 + u.bob) % 6;
+      }
+      const deg = (dir * 180 / Math.PI + 360) % 360;
+      const di = Sky.Assets.unitDirIndex(u.id, deg);
+      const rec = Sky.Assets.unitFrame(u.id, u.level, anim, di, frame);
+      if (rec) {
+        const sh = rec.w * 0.17;
+        ctx.save();
+        ctx.globalAlpha = u.dead ? 0.1 : 0.2;
+        ctx.fillStyle = '#000';
+        ctx.beginPath();
+        ctx.ellipse(p.x, p.y, sh, sh * 0.42, 0, 0, TAU);
+        ctx.fill();
+        ctx.restore();
+        let alpha = 1;
+        if (u.dead && u.deathT != null && u.deathT > 0.4) {
+          alpha = Math.max(0, 1 - (u.deathT - 0.4) / 0.15);
+        }
+        if (alpha > 0.01) {
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.globalAlpha *= alpha;
+          ctx.drawImage(rec.img, -rec.ax, -rec.ay, rec.w, rec.h);
+          ctx.restore();
+        }
+        if (u.hitT > 0) {
+          ctx.save();
+          ctx.globalAlpha = Math.min(0.55, u.hitT * 3);
+          ctx.beginPath();
+          ctx.arc(p.x, p.y - 34, 18, 0, TAU);
+          ctx.fillStyle = '#fff';
+          ctx.fill();
+          ctx.restore();
+        }
+        return;
+      }
+    }
 
     if (Sky.Art && typeof Sky.Art.drawUnit === 'function') {
       const anim = u.anim > 0 ? 'attack' : (u.wasMoving ? 'walk' : (u.hitT > 0 ? 'hurt' : 'idle'));
@@ -2864,18 +3229,27 @@
       if (d.isInferno && d.beam > 0 && d.tgt && !d.tgt.dead) {
         const a = Sky.Iso.project(d.cx, d.cy);
         const b = Sky.Iso.project(d.tgt.x, d.tgt.y);
+        let sx = a.x, sy = a.y - 34;
+        try {
+          const deg = (d.aim * 180 / Math.PI + 360) % 360;
+          const rec = Sky.Assets && Sky.Assets.get && Sky.Assets.get(d.type, d.level || 1, deg);
+          if (rec && rec.beam) {
+            sx += rec.beam.x;
+            sy += rec.beam.y;
+          }
+        } catch (e) { /* ignore */ }
         ctx.save();
         ctx.globalAlpha = 0.8;
         ctx.strokeStyle = '#ff8a3c';
         ctx.lineWidth = 3 + d.charge * 3;
         ctx.beginPath();
-        ctx.moveTo(a.x, a.y - 34);
+        ctx.moveTo(sx, sy);
         ctx.lineTo(b.x, b.y - 14);
         ctx.stroke();
         ctx.strokeStyle = '#ffe28a';
         ctx.lineWidth = 1.6 + d.charge * 1.5;
         ctx.beginPath();
-        ctx.moveTo(a.x, a.y - 34);
+        ctx.moveTo(sx, sy);
         ctx.lineTo(b.x, b.y - 14);
         ctx.stroke();
         ctx.restore();
@@ -2977,6 +3351,58 @@
     if (Sky.Village && Sky.Village.cloudSprite && Sky.Village.drawClouds) {
       try { Sky.Village.drawClouds(ctx, now); } catch (e) { /* ignore */ }
     }
+
+    // Пара дальних птиц — небо живое, но без нагрузки.
+    if (Sky.Art && Sky.Art.drawBird) {
+      const t = (now || 0) * 0.001;
+      for (let i = 0; i < 2; i++) {
+        const f = ((t * (0.012 + i * 0.006) + i * 0.55) % 1 + 1) % 1;
+        Sky.Art.drawBird(ctx, f * (Sky.Iso.W + 240) - 120,
+          Sky.Iso.H * (0.12 + i * 0.09) + Math.sin(t * 1.4 + i * 2) * 12,
+          0.8 - i * 0.15, t * 6 + i * 2);
+      }
+    }
+  }
+
+  function drawAtmosphere(ctx, now) {
+    const W = Sky.Iso.W, H = Sky.Iso.H;
+    const key = W + 'x' + H;
+    if (!ATMO || ATMO_KEY !== key) {
+      const cv = document.createElement('canvas');
+      cv.width = Math.max(1, Math.round(W));
+      cv.height = Math.max(1, Math.round(H));
+      const a = cv.getContext('2d');
+      const warm = a.createRadialGradient(W * 0.2, H * 0.06, 20, W * 0.2, H * 0.06, Math.max(W, H) * 0.9);
+      warm.addColorStop(0, 'rgba(255,236,176,0.12)');
+      warm.addColorStop(0.45, 'rgba(255,228,160,0.04)');
+      warm.addColorStop(1, 'rgba(255,228,160,0)');
+      a.fillStyle = warm;
+      a.fillRect(0, 0, W, H);
+
+      const cool = a.createLinearGradient(W, H, W * 0.35, H * 0.25);
+      cool.addColorStop(0, 'rgba(36,74,112,0.10)');
+      cool.addColorStop(0.6, 'rgba(36,74,112,0.02)');
+      cool.addColorStop(1, 'rgba(36,74,112,0)');
+      a.fillStyle = cool;
+      a.fillRect(0, 0, W, H);
+
+      const haze = a.createLinearGradient(0, H * 0.72, 0, H);
+      haze.addColorStop(0, 'rgba(226,244,255,0)');
+      haze.addColorStop(1, 'rgba(226,244,255,0.09)');
+      a.fillStyle = haze;
+      a.fillRect(0, H * 0.72, W, H * 0.28);
+
+      const vig = a.createRadialGradient(W / 2, H * 0.46, Math.min(W, H) * 0.36,
+        W / 2, H * 0.46, Math.max(W, H) * 0.78);
+      vig.addColorStop(0, 'rgba(16,34,22,0)');
+      vig.addColorStop(0.7, 'rgba(16,34,22,0.035)');
+      vig.addColorStop(1, 'rgba(12,28,18,0.17)');
+      a.fillStyle = vig;
+      a.fillRect(0, 0, W, H);
+      ATMO = cv;
+      ATMO_KEY = key;
+    }
+    ctx.drawImage(ATMO, 0, 0, W, H);
   }
 
   function draw(ctx, nowMs) {
@@ -2985,7 +3411,7 @@
     try {
       drawSky(ctx, now);
       Sky.Iso.begin(ctx);
-      drawTerrain(ctx);
+      drawTerrain(ctx, now);
       drawDeployZone(ctx, now);
 
       // травяной след под 3D-зданиями противника
@@ -3018,7 +3444,7 @@
       }
       for (let i = 0; i < S.units.length; i++) {
         const u = S.units[i];
-        if (!u.dead) list.push({ k: 2, u, d: u.x + u.y });
+        if (!u.dead || u.deathT != null) list.push({ k: 2, u, d: u.x + u.y });
       }
       list.sort((a, b) => a.d - b.d);
       for (let i = 0; i < list.length; i++) drawItem(ctx, list[i], now);
@@ -3040,6 +3466,7 @@
       }
       drawBars(ctx);
       Sky.Iso.end(ctx);
+      drawAtmosphere(ctx, now);
       drawBuildingLevels(ctx);
       const fx = fxModule();
       if (fx && typeof fx.draw === 'function') {

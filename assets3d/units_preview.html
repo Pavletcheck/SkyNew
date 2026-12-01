@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SkyNew — 3D-войска: рыцарь, 5 тиров</title>
+<style>
+  :root{
+    --bg:#151824; --panel:#1e2231; --panel2:#252a3c; --ink:#e9edf7; --dim:#9aa3bb;
+    --gold:#f6c945; --cyan:#79e8ff; --line:#333a52; --red:#e4674e;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "Segoe UI",system-ui,sans-serif}
+  header{padding:20px 26px 6px}
+  h1{font-size:20px;margin:0 0 4px;letter-spacing:.2px}
+  h1 span{color:var(--gold)}
+  .sub{color:var(--dim);font-size:13px}
+  .wrap{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:16px;padding:16px 26px 30px;align-items:start}
+  @media (max-width:1150px){.wrap{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:16px}
+  .card h2{font-size:13px;margin:0 0 10px;color:var(--dim);font-weight:600;
+           text-transform:uppercase;letter-spacing:.8px}
+  canvas{display:block;width:100%;border-radius:10px;background:
+    radial-gradient(circle at 50% 30%, #26304a 0%, #171b28 72%)}
+  .row{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
+  .row>label{color:var(--dim);font-size:12px;min-width:54px}
+  input[type=range]{flex:1;accent-color:var(--gold);min-width:120px}
+  .val{font-variant-numeric:tabular-nums;color:var(--gold);font-size:13px;min-width:56px;text-align:right}
+  button{background:var(--panel2);color:var(--ink);border:1px solid var(--line);
+         border-radius:9px;padding:7px 12px;font:inherit;cursor:pointer;transition:.12s}
+  button:hover{border-color:#4b5573}
+  button.on{background:#3a3350;border-color:#6b5aa0;color:#e7dcff}
+  button.tier{min-width:54px}
+  button.tier small{display:block;font-size:10px;color:var(--dim);line-height:1.1}
+  button.tier.on small{color:#bda9e8}
+  .strip{display:grid;grid-template-columns:repeat(8,1fr);gap:6px}
+  .strip div{text-align:center}
+  .strip canvas{background:transparent;border-radius:6px;
+    background-image:linear-gradient(45deg,#1a1f2e 25%,transparent 25%,transparent 75%,#1a1f2e 75%),
+                     linear-gradient(45deg,#1a1f2e 25%,#1c2231 25%,#1c2231 75%,#1a1f2e 75%);
+    background-size:14px 14px;background-position:0 0,7px 7px}
+  .strip span{display:block;font-size:11px;color:var(--dim);margin-top:2px}
+  .stat{display:flex;justify-content:space-between;font-size:12px;color:var(--dim);
+        padding:4px 0;border-bottom:1px dashed #2a3046;gap:10px}
+  .stat b{color:var(--ink);font-weight:600;text-align:right}
+  code{background:#11141d;padding:1px 5px;border-radius:5px;font-size:11.5px;color:#cfd6e8}
+  .note{font-size:12px;color:var(--dim);margin-top:10px}
+  .note b{color:var(--ink)}
+  .legend{display:flex;gap:14px;font-size:12px;color:var(--dim);margin-top:6px}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;
+            vertical-align:-1px}
+  .scaleWrap{display:flex;align-items:flex-end;gap:10px;overflow-x:auto;padding:6px 2px 2px}
+  .scaleWrap figure{margin:0;text-align:center}
+  .scaleWrap figcaption{font-size:11px;color:var(--dim);margin-top:2px}
+  .badge{display:inline-block;background:#2c2740;border:1px solid #4a3f6b;color:#c9b6f5;
+         border-radius:6px;padding:1px 6px;font-size:11px;margin-left:6px}
+  .err{background:#4a2130;border:1px solid #7b3450;padding:12px;border-radius:10px;margin:10px 0}
+</style>
+</head>
+<body>
+<header>
+  <h1>SkyNew — <span>3D-войска</span> · рыцарь, 5 визуальных тиров</h1>
+  <div class="sub">8 направлений × 4 анимации × 5 тиров. Один риг и один рост: меняются материалы
+    и сменное снаряжение (шлем, наплечники, щит, меч, плащ). Спрайты — Blender 5.3 / EEVEE, WebP.</div>
+</header>
+
+<div class="wrap">
+  <div>
+    <div class="card">
+      <h2>Полигон <span class="badge" id="tierBadge">тир 1 · ур. 1–2</span></h2>
+      <canvas id="cv" width="1040" height="520"></canvas>
+      <div class="row" id="tierBtns"></div>
+      <div class="row" id="animBtns">
+        <label>Анимация</label>
+        <button data-anim="idle" class="on">idle · 2</button>
+        <button data-anim="walk">walk · 6</button>
+        <button data-anim="attack">attack · 5</button>
+        <button data-anim="death">death · 5</button>
+        <button id="play" class="on">⏸ пауза</button>
+        <button id="zoom">зум ×2</button>
+      </div>
+      <div class="row">
+        <label>Направление</label>
+        <input id="dir" type="range" min="0" max="7" step="1" value="0">
+        <span class="val" id="dirVal">0°</span>
+      </div>
+      <div class="legend">
+        <span><i style="background:#79e8ff"></i>сетка 64×40 = 1 тайл игры</span>
+        <span><i style="background:#f6c945"></i>жёлтая клетка — точка постановки (якорь = ноги)</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>8 направлений — <span id="stripAnim">idle</span></h2>
+      <div class="strip" id="strip"></div>
+    </div>
+
+    <div class="card">
+      <h2>Настоящий размер в игре (1 тайл = 64 px) — рост одинаковый на всех тирах</h2>
+      <div class="scaleWrap" id="scaleWrap"></div>
+      <div class="note">Слева — 2D-арт из <code>js/art/units.js</code>, справа — 3D-спрайты тиров 1/3/5/7/9.
+        Высота контента у всех тиров одна и та же, отличия только в снаряжении.</div>
+    </div>
+  </div>
+
+  <aside>
+    <div class="card">
+      <h2>Кадр</h2>
+      <div class="stat"><span>юнит</span><b id="sUnit">knight</b></div>
+      <div class="stat"><span>тир</span><b id="sTier">1 · ур. 1–2</b></div>
+      <div class="stat"><span>анимация</span><b id="sAnim">idle · 2 кадра</b></div>
+      <div class="stat"><span>направление</span><b id="sDir">0°</b></div>
+      <div class="stat"><span>кадр</span><b id="sFrame">ang000_0.webp</b></div>
+      <div class="stat"><span>cell</span><b id="sCell">160 × 160</b></div>
+      <div class="stat"><span>px_per_tile</span><b id="sPpt">116.05</b></div>
+      <div class="stat"><span>якорь (ноги)</span><b id="sAnchor">80, 140</b></div>
+      <div class="stat"><span>bbox контента</span><b id="sBBox">—</b></div>
+      <div class="stat"><span>вес тира</span><b id="sWeight">—</b></div>
+      <div class="stat"><span>высота в игре</span><b id="sHeight">— px</b></div>
+    </div>
+    <div class="card">
+      <h2>Тиры</h2>
+      <div class="note" id="tierList"></div>
+    </div>
+    <div class="card">
+      <h2>Как читать</h2>
+      <div class="note">
+        <p><b>idle</b> — 2 кадра, дыхание. <b>walk</b> — 6 кадров, шаг + подскок.</p>
+        <p><b>attack</b> — 5: замах → удар → возврат. <b>death</b> — 5: оседание → облачко,
+          последний кадр — только пух (без крови).</p>
+        <p>Угол 0° — мировая +X, кадры зеркалятся при экспорте, как у зданий.</p>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<script src="../js/art/buildings.js"></script>
+<script src="../js/art/units.js"></script>
+<script>
+(function () {
+  'use strict';
+  const $ = (s) => document.querySelector(s);
+  const cv = $('#cv'), ctx = cv.getContext('2d');
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const TW = 64, TH = 40;
+  const ANIM_FPS = { idle: 5, walk: 10, attack: 12, death: 9 };
+  const state = { tier: null, anim: 'idle', dir: 0, playing: true, zoom: 2, t0: performance.now() };
+  const imgCache = new Map();
+  let MAN, U, TIERS = [];
+  let dirty = true;
+
+  const url = (p) => p.replace(/^assets3d\//, '');
+
+  function img(p) {
+    if (imgCache.has(p)) return imgCache.get(p);
+    const im = new Image();
+    im.onload = () => { dirty = true; };
+    im.src = url(p);
+    imgCache.set(p, im);
+    return im;
+  }
+
+  function tierRec() { return U.tiers[state.tier]; }
+  function dirKey() { return 'ang' + String(U.dirs[state.dir]).padStart(3, '0'); }
+  function frameCount() { return tierRec().anims[state.anim].count; }
+  function framePaths() {
+    const a = tierRec().anims[state.anim];
+    return a.frames.slice(state.dir * a.count, state.dir * a.count + a.count);
+  }
+  function frameAt(dirIndex, idx) {
+    const a = tierRec().anims[state.anim];
+    return a.frames[dirIndex * a.count + Math.min(idx, a.count - 1)];
+  }
+
+  let acc = 0, last = performance.now(), fi = 0;
+  function tick(now) {
+    const dt = Math.min(0.1, (now - last) / 1000); last = now;
+    if (state.playing) {
+      acc += dt;
+      const dur = 1 / ANIM_FPS[state.anim];
+      while (acc >= dur) { acc -= dur; fi = (fi + 1) % frameCount(); dirty = true; }
+    }
+    if (dirty) { render(); dirty = false; }
+    requestAnimationFrame(tick);
+  }
+
+  /* ---------------- iso grid ---------------- */
+  function gridProject(gx, gy, ox, oy, z) {
+    return [ox + (gx - gy) * TW / 2 * z, oy + (gx + gy) * TH / 2 * z];
+  }
+
+  function drawGrid(ox, oy, z, n) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(121,232,255,0.14)';
+    ctx.lineWidth = 1;
+    for (let i = -n; i <= n; i++) {
+      for (const [ax, ay, bx, by] of [[i, -n, i, n], [-n, i, n, i]]) {
+        const a = gridProject(ax, ay, ox, oy, z), b = gridProject(bx, by, ox, oy, z);
+        ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+      }
+    }
+    // highlight the centre tile
+    const c = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([x, y]) => gridProject(x, y, ox, oy, z));
+    ctx.beginPath(); ctx.moveTo(c[0][0], c[0][1]);
+    for (let i = 1; i < 4; i++) ctx.lineTo(c[i][0], c[i][1]);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(246,201,69,0.10)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(246,201,69,0.45)';
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function unitScreenScale() { return (TW / U.px_per_tile) * state.zoom; }
+
+  function drawSprite(im, px, py, s) {
+    const w = U.cell * s;
+    ctx.drawImage(im, px - U.anchor[0] * s, py - U.anchor[1] * s, w, w);
+  }
+
+  function render() {
+    const w = cv.width, h = cv.height;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    const ox = w / 2, oy = h / 2 - 8;
+    drawGrid(ox, oy, state.zoom, 4);
+    // soft contact shadow under the feet
+    const paths = framePaths();
+    const im = img(paths[fi % paths.length]);
+    const s = unitScreenScale();
+    ctx.save();
+    ctx.translate(ox, oy);
+    ctx.scale(1, 0.5);
+    ctx.beginPath();
+    ctx.arc(0, 0, 21 * state.zoom, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(8,10,18,0.22)';
+    ctx.fill();
+    ctx.restore();
+    if (im.complete && im.naturalWidth) drawSprite(im, ox, oy, s);
+    // small labels
+    ctx.fillStyle = 'rgba(150,165,200,0.85)';
+    ctx.font = '600 13px "Segoe UI", sans-serif';
+    ctx.fillText('тир ' + state.tier + ' · ' + tierRec().name + ' · ' + state.anim + ' · ' +
+                 U.dirs[state.dir] + '°', 16, 26);
+    ctx.fillStyle = 'rgba(120,135,170,0.8)';
+    ctx.font = '12px "Segoe UI", sans-serif';
+    ctx.fillText(paths[fi % paths.length].split('/').slice(-2).join('/'), 16, 46);
+    updateStats(im);
+  }
+
+  function updateStats(im) {
+    const T = tierRec();
+    $('#sUnit').textContent = U.id;
+    $('#sTier').textContent = state.tier + ' · ур. ' + T.levels.join('–');
+    $('#sAnim').textContent = state.anim + ' · ' + frameCount() + ' кадр' +
+      (frameCount() > 1 ? 'а' : '');
+    $('#sDir').textContent = U.dirs[state.dir] + '°';
+    $('#sFrame').textContent = dirKey() + '_' + (fi % frameCount()) + '.webp';
+    $('#sCell').textContent = U.cell + ' × ' + U.cell;
+    $('#sPpt').textContent = U.px_per_tile;
+    $('#sAnchor').textContent = U.anchor.join(', ');
+    $('#sBBox').textContent = T.content_bbox ? T.content_bbox.join(', ') : '—';
+    $('#sHeight').textContent = T.height_px ? T.height_px.toFixed(1) + ' px' : '—';
+    $('#sWeight').textContent = T.weight_kb ? T.weight_kb + ' KB' : '—';
+    $('#tierBadge').textContent = 'тир ' + state.tier + ' · ур. ' + T.levels.join('–') +
+      ' · ' + T.name;
+  }
+
+  /* ---------------- controls ---------------- */
+  function buildTierButtons() {
+    const box = $('#tierBtns');
+    box.innerHTML = '';
+    const lv = { 1: '1–2', 3: '3–4', 5: '5–6', 7: '7–8', 9: '9–10' };
+    TIERS.forEach((t) => {
+      const b = document.createElement('button');
+      b.className = 'tier' + (t === state.tier ? ' on' : '');
+      b.dataset.tier = t;
+      b.innerHTML = 'тир ' + t + '<small>ур. ' + lv[t] + '</small>';
+      b.onclick = () => { state.tier = t; fi = 0; acc = 0; buildTierButtons(); buildStrip(); buildScaleRow(); dirty = true; };
+      box.appendChild(b);
+    });
+  }
+
+  function stripIndex(anim) {
+    const n = tierRec().anims[anim].count;
+    return anim === 'attack' || anim === 'death' ? Math.min(2, n - 1) : 0;
+  }
+
+  function buildStrip() {
+    const box = $('#strip');
+    $('#stripAnim').textContent = state.anim;
+    box.innerHTML = '';
+    U.dirs.forEach((d, i) => {
+      const cell = document.createElement('div');
+      const c = document.createElement('canvas');
+      c.width = 96; c.height = 96;
+      const g = c.getContext('2d');
+      const p = img(frameAt(i, stripIndex(state.anim)));
+      const draw = () => {
+        g.clearRect(0, 0, 96, 96);
+        if (p.complete && p.naturalWidth) {
+          const s = 96 / U.cell * 1.05;
+          g.drawImage(p, 48 - U.anchor[0] * (96 / U.cell), 46 - U.anchor[1] * (96 / U.cell),
+                      U.cell * (96 / U.cell), U.cell * (96 / U.cell));
+        }
+      };
+      p.addEventListener('load', draw);
+      draw();
+      const lab = document.createElement('span');
+      lab.textContent = d + '°';
+      cell.appendChild(c); cell.appendChild(lab);
+      cell.style.cursor = 'pointer';
+      cell.onclick = () => { state.dir = i; $('#dir').value = i; dirty = true; };
+      box.appendChild(cell);
+    });
+  }
+
+  function buildScaleRow() {
+    const box = $('#scaleWrap');
+    box.innerHTML = '';
+    const mk = (caption, painter, w, h) => {
+      const fig = document.createElement('figure');
+      const c = document.createElement('canvas');
+      c.width = w * dpr; c.height = h * dpr;
+      c.style.width = w + 'px'; c.style.height = h + 'px';
+      c.style.background = 'transparent';
+      const g = c.getContext('2d');
+      g.scale(dpr, dpr);
+      painter(g, w, h);
+      const cap = document.createElement('figcaption');
+      cap.textContent = caption;
+      fig.appendChild(c); fig.appendChild(cap);
+      box.appendChild(fig);
+    };
+    // ground line + 64px tile reference
+    const ground = (g, w, h) => {
+      g.strokeStyle = 'rgba(121,232,255,0.25)';
+      g.beginPath();
+      const cy = h - 14;
+      g.moveTo(w / 2 - 32, cy); g.lineTo(w / 2, cy - 20);
+      g.lineTo(w / 2 + 32, cy); g.lineTo(w / 2, cy + 20);
+      g.closePath(); g.stroke();
+      g.beginPath(); g.moveTo(0, cy); g.lineTo(w, cy);
+      g.strokeStyle = 'rgba(121,232,255,0.12)'; g.stroke();
+    };
+    const W = 118, H = 130;
+    // 2D
+    mk('2D-арт', (g, w, h) => {
+      ground(g, w, h);
+      if (window.Sky && Sky.Art && Sky.Art.drawUnit) {
+        g.save();
+        g.translate(w / 2, h - 14);
+        Sky.Art.drawUnit(g, { type: 'knight', time: 900, anim: 'idle', scale: 1, team: 'none' });
+        g.restore();
+      }
+    }, W, H);
+    // 3D tiers
+    TIERS.forEach((t) => {
+      mk('тир ' + t, (g, w, h) => {
+        ground(g, w, h);
+        const T = U.tiers[t];
+        const p = img(T.anims.idle.frames[0]);
+        const s = TW / U.px_per_tile;
+        const draw = () => {
+          if (!p.complete || !p.naturalWidth) return;
+          g.drawImage(p, w / 2 - U.anchor[0] * s, h - 14 - U.anchor[1] * s,
+                      U.cell * s, U.cell * s);
+        };
+        p.addEventListener('load', draw);
+        draw();
+      }, W, H);
+    });
+  }
+
+  function bind() {
+    document.querySelectorAll('#animBtns button[data-anim]').forEach((b) => {
+      b.onclick = () => {
+        state.anim = b.dataset.anim;
+        fi = 0; acc = 0;
+        document.querySelectorAll('#animBtns button[data-anim]').forEach((x) =>
+          x.classList.toggle('on', x === b));
+        buildStrip(); dirty = true;
+      };
+    });
+    $('#play').onclick = () => {
+      state.playing = !state.playing;
+      $('#play').classList.toggle('on', state.playing);
+      $('#play').textContent = state.playing ? '⏸ пауза' : '▶ играть';
+      last = performance.now();
+    };
+    $('#zoom').onclick = () => {
+      state.zoom = state.zoom === 2 ? 1 : 2;
+      $('#zoom').textContent = state.zoom === 2 ? 'зум ×2' : 'зум ×1 (как в игре)';
+      dirty = true;
+    };
+    $('#dir').oninput = (e) => {
+      state.dir = +e.target.value;
+      $('#dirVal').textContent = U.dirs[state.dir] + '°';
+      dirty = true;
+    };
+    cv.onclick = () => { dirty = true; };
+  }
+
+  /* ---------------- boot ---------------- */
+  fetch('manifest.json').then((r) => r.json()).then((m) => {
+    MAN = m;
+    U = MAN.units && MAN.units.knight;
+    if (!U) throw new Error('manifest.units.knight отсутствует — сначала прогоните build.py --job units');
+    TIERS = Object.keys(U.tiers).sort((a, b) => +a - +b);
+    state.tier = TIERS[0];
+    $('#dirVal').textContent = U.dirs[0] + '°';
+    buildTierButtons();
+    bind();
+    buildStrip();
+    buildScaleRow();
+    // tier weight table from the tier records
+    const GEAR = {
+      '1': 'стёганая туника, железный шишак, деревянный меч, круглый щит',
+      '3': 'кожаный нагрудник + наплечники, железный меч, каплевидный щит',
+      '5': 'стальные латы, шлем с плюмажем и наносником, поножи, гербовый щит',
+      '7': 'сталь с золотом, латунный шлем с гребнем, золотой кант щита, плащ',
+      '9': 'обсидиан + золото, кристальный клинок и навершие, светящиеся глаза',
+    };
+    const rows = TIERS.map((t) => {
+      const T = U.tiers[t];
+      return '<div class="stat"><span>тир ' + t + ' · ур. ' + T.levels.join('–') +
+        '</span><b>' + (T.weight_kb ? T.weight_kb + ' KB' : '—') + '</b></div>' +
+        '<div class="note" style="margin:2px 0 8px">' + (GEAR[t] || T.name) + '</div>';
+    }).join('');
+    $('#tierList').innerHTML = rows +
+      '<div class="note">Ключ тира = минимальный уровень; <code>levelTiers</code> в манифесте.</div>';
+    requestAnimationFrame(tick);
+  }).catch((e) => {
+    document.body.insertAdjacentHTML('afterbegin',
+      '<div class="err"><b>Не загрузилось:</b> ' + e.message + '</div>');
+    console.error(e);
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,392 @@
+{
+  "sampleRate": 44100,
+  "channels": {
+    "sfx": 1,
+    "music": 2,
+    "ambient": 2
+  },
+  "sfx": [
+    {
+      "name": "click",
+      "duration": 0.2,
+      "peakDb": -6.25,
+      "rmsDb": -21.0,
+      "lufs": null,
+      "bytes": 5785,
+      "file": "sfx/click.ogg",
+      "formats": {
+        "ogg": 5785,
+        "mp3": 2370
+      }
+    },
+    {
+      "name": "open",
+      "duration": 0.46,
+      "peakDb": -10.5,
+      "rmsDb": -20.0,
+      "lufs": null,
+      "bytes": 7187,
+      "file": "sfx/open.ogg",
+      "formats": {
+        "ogg": 7187,
+        "mp3": 3955
+      }
+    },
+    {
+      "name": "close",
+      "duration": 0.4,
+      "peakDb": -6.58,
+      "rmsDb": -21.0,
+      "lufs": null,
+      "bytes": 7475,
+      "file": "sfx/close.ogg",
+      "formats": {
+        "ogg": 7475,
+        "mp3": 3722
+      }
+    },
+    {
+      "name": "toggle",
+      "duration": 0.3,
+      "peakDb": -8.13,
+      "rmsDb": -21.0,
+      "lufs": null,
+      "bytes": 6488,
+      "file": "sfx/toggle.ogg",
+      "formats": {
+        "ogg": 6488,
+        "mp3": 2811
+      }
+    },
+    {
+      "name": "error",
+      "duration": 0.52,
+      "peakDb": -8.26,
+      "rmsDb": -18.0,
+      "lufs": null,
+      "bytes": 7028,
+      "file": "sfx/error.ogg",
+      "formats": {
+        "ogg": 7028,
+        "mp3": 3695
+      }
+    },
+    {
+      "name": "coin",
+      "duration": 0.42,
+      "peakDb": -4.38,
+      "rmsDb": -17.0,
+      "lufs": null,
+      "bytes": 8165,
+      "file": "sfx/coin.ogg",
+      "formats": {
+        "ogg": 8165,
+        "mp3": 4243
+      }
+    },
+    {
+      "name": "elixir",
+      "duration": 0.58,
+      "peakDb": -4.27,
+      "rmsDb": -17.0,
+      "lufs": null,
+      "bytes": 8628,
+      "file": "sfx/elixir.ogg",
+      "formats": {
+        "ogg": 8628,
+        "mp3": 4605
+      }
+    },
+    {
+      "name": "gem",
+      "duration": 0.85,
+      "peakDb": -7.22,
+      "rmsDb": -19.0,
+      "lufs": null,
+      "bytes": 12257,
+      "file": "sfx/gem.ogg",
+      "formats": {
+        "ogg": 12257,
+        "mp3": 8019
+      }
+    },
+    {
+      "name": "full",
+      "duration": 0.62,
+      "peakDb": -2.1,
+      "rmsDb": -18.39,
+      "lufs": null,
+      "bytes": 8843,
+      "file": "sfx/full.ogg",
+      "formats": {
+        "ogg": 8843,
+        "mp3": 4606
+      }
+    },
+    {
+      "name": "place",
+      "duration": 0.42,
+      "peakDb": -2.39,
+      "rmsDb": -17.01,
+      "lufs": null,
+      "bytes": 7490,
+      "file": "sfx/place.ogg",
+      "formats": {
+        "ogg": 7490,
+        "mp3": 3930
+      }
+    },
+    {
+      "name": "build_start",
+      "duration": 0.9,
+      "peakDb": -2.1,
+      "rmsDb": -19.79,
+      "lufs": null,
+      "bytes": 11462,
+      "file": "sfx/build_start.ogg",
+      "formats": {
+        "ogg": 11462,
+        "mp3": 6895
+      }
+    },
+    {
+      "name": "build_done",
+      "duration": 1.2,
+      "peakDb": -2.86,
+      "rmsDb": -18.0,
+      "lufs": null,
+      "bytes": 15602,
+      "file": "sfx/build_done.ogg",
+      "formats": {
+        "ogg": 15602,
+        "mp3": 10827
+      }
+    },
+    {
+      "name": "upgrade",
+      "duration": 1.35,
+      "peakDb": -7.83,
+      "rmsDb": -19.0,
+      "lufs": null,
+      "bytes": 17617,
+      "file": "sfx/upgrade.ogg",
+      "formats": {
+        "ogg": 17617,
+        "mp3": 15179
+      }
+    },
+    {
+      "name": "deploy",
+      "duration": 0.62,
+      "peakDb": -2.1,
+      "rmsDb": -18.2,
+      "lufs": null,
+      "bytes": 9060,
+      "file": "sfx/deploy.ogg",
+      "formats": {
+        "ogg": 9060,
+        "mp3": 5100
+      }
+    },
+    {
+      "name": "cannon",
+      "duration": 0.95,
+      "peakDb": -2.1,
+      "rmsDb": -18.34,
+      "lufs": null,
+      "bytes": 11580,
+      "file": "sfx/cannon.ogg",
+      "formats": {
+        "ogg": 11580,
+        "mp3": 7364
+      }
+    },
+    {
+      "name": "arrow",
+      "duration": 0.3,
+      "peakDb": -2.1,
+      "rmsDb": -21.43,
+      "lufs": null,
+      "bytes": 6676,
+      "file": "sfx/arrow.ogg",
+      "formats": {
+        "ogg": 6676,
+        "mp3": 3255
+      }
+    },
+    {
+      "name": "magic",
+      "duration": 1.1,
+      "peakDb": -5.61,
+      "rmsDb": -19.0,
+      "lufs": null,
+      "bytes": 14584,
+      "file": "sfx/magic.ogg",
+      "formats": {
+        "ogg": 14584,
+        "mp3": 9236
+      }
+    },
+    {
+      "name": "boom",
+      "duration": 1.35,
+      "peakDb": -2.1,
+      "rmsDb": -16.33,
+      "lufs": null,
+      "bytes": 14119,
+      "file": "sfx/boom.ogg",
+      "formats": {
+        "ogg": 14119,
+        "mp3": 9625
+      }
+    },
+    {
+      "name": "hit",
+      "duration": 0.3,
+      "peakDb": -2.1,
+      "rmsDb": -18.2,
+      "lufs": null,
+      "bytes": 6456,
+      "file": "sfx/hit.ogg",
+      "formats": {
+        "ogg": 6456,
+        "mp3": 2995
+      }
+    },
+    {
+      "name": "wall_break",
+      "duration": 1.15,
+      "peakDb": -2.1,
+      "rmsDb": -17.6,
+      "lufs": null,
+      "bytes": 13257,
+      "file": "sfx/wall_break.ogg",
+      "formats": {
+        "ogg": 13257,
+        "mp3": 8976
+      }
+    },
+    {
+      "name": "tesla",
+      "duration": 0.62,
+      "peakDb": -3.98,
+      "rmsDb": -18.0,
+      "lufs": null,
+      "bytes": 9081,
+      "file": "sfx/tesla.ogg",
+      "formats": {
+        "ogg": 9081,
+        "mp3": 5076
+      }
+    },
+    {
+      "name": "star",
+      "duration": 1.3,
+      "peakDb": -7.8,
+      "rmsDb": -19.0,
+      "lufs": null,
+      "bytes": 17037,
+      "file": "sfx/star.ogg",
+      "formats": {
+        "ogg": 17037,
+        "mp3": 11714
+      }
+    },
+    {
+      "name": "quest",
+      "duration": 1.15,
+      "peakDb": -4.04,
+      "rmsDb": -19.0,
+      "lufs": null,
+      "bytes": 12770,
+      "file": "sfx/quest.ogg",
+      "formats": {
+        "ogg": 12770,
+        "mp3": 8691
+      }
+    },
+    {
+      "name": "levelup",
+      "duration": 1.48,
+      "peakDb": -7.83,
+      "rmsDb": -19.0,
+      "lufs": null,
+      "bytes": 15194,
+      "file": "sfx/levelup.ogg",
+      "formats": {
+        "ogg": 15194,
+        "mp3": 11391
+      }
+    },
+    {
+      "name": "win",
+      "duration": 1.48,
+      "peakDb": -4.19,
+      "rmsDb": -18.0,
+      "lufs": null,
+      "bytes": 16463,
+      "file": "sfx/win.ogg",
+      "formats": {
+        "ogg": 16463,
+        "mp3": 12150
+      }
+    },
+    {
+      "name": "lose",
+      "duration": 1.42,
+      "peakDb": -6.9,
+      "rmsDb": -19.0,
+      "lufs": null,
+      "bytes": 11489,
+      "file": "sfx/lose.ogg",
+      "formats": {
+        "ogg": 11489,
+        "mp3": 7257
+      }
+    }
+  ],
+  "music": [
+    {
+      "name": "music_menu",
+      "duration": 68.563,
+      "peakDb": -1.6,
+      "rmsDb": -16.91,
+      "lufs": -17.82,
+      "bytes": 1318000,
+      "file": "music/music_menu.ogg",
+      "formats": {
+        "ogg": 1318000,
+        "mp3": 1266083
+      }
+    },
+    {
+      "name": "music_battle",
+      "duration": 73.838,
+      "peakDb": -1.72,
+      "rmsDb": -16.45,
+      "lufs": -17.5,
+      "bytes": 1572716,
+      "file": "music/music_battle.ogg",
+      "formats": {
+        "ogg": 1572716,
+        "mp3": 1498357
+      }
+    }
+  ],
+  "ambient": [
+    {
+      "name": "ambient_day",
+      "duration": 84.0,
+      "peakDb": -7.41,
+      "rmsDb": -25.7,
+      "lufs": -26.0,
+      "bytes": 1787460,
+      "file": "ambient/ambient_day.ogg",
+      "formats": {
+        "ogg": 1787460,
+        "mp3": 1589172
+      }
+    }
+  ],
+  "totalBytes": 9491268
+}

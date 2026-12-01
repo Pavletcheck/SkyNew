@@ -1,127 +1,780 @@
-/* Процедурные звуки на WebAudio — без файлов */
+/* SkyNew audio engine v2
+ *
+ * File-based SFX / music / ambience with lazy loading and a procedural
+ * WebAudio fallback.  Everything is mixed through separate buses so the
+ * in-game "sound" and "music" settings (and the preview page) can control
+ * each layer independently.
+ *
+ *   Sky.Audio.play('coin')        - one-shot effect
+ *   Sky.Audio.music('menu')       - crossfade to the menu loop
+ *   Sky.Audio.ambient('day')      - crossfade to the day ambience
+ *   Sky.Audio.setEnabled(false)   - sound off (SFX + ambience)
+ *   Sky.Audio.setMusic(false)     - music off
+ */
 (function () {
   window.Sky = window.Sky || {};
+
+  const BASE = 'assets/audio/';
+
+  // name: file base, gain trim, throttle (s), max voices, random pitch
+  const MANIFEST = {
+    // UI
+    click:       { file: 'sfx/click',        gain: 0.62, min: 0.02,  voices: 4 },
+    open:        { file: 'sfx/open',         gain: 0.62, min: 0.05,  voices: 3 },
+    close:       { file: 'sfx/close',        gain: 0.58, min: 0.05,  voices: 3 },
+    toggle:      { file: 'sfx/toggle',       gain: 0.55, min: 0.04,  voices: 3 },
+    error:       { file: 'sfx/error',        gain: 0.62, min: 0.10,  voices: 2 },
+
+    // economy
+    coin:        { file: 'sfx/coin',         gain: 0.70, min: 0.04,  voices: 4, rate: 0.008 },
+    elixir:      { file: 'sfx/elixir',       gain: 0.70, min: 0.05,  voices: 3, rate: 0.01 },
+    gem:         { file: 'sfx/gem',          gain: 0.66, min: 0.08,  voices: 2 },
+    full:        { file: 'sfx/full',         gain: 0.62, min: 0.20,  voices: 2 },
+
+    // building
+    place:       { file: 'sfx/place',        gain: 0.72, min: 0.05,  voices: 3, rate: 0.015 },
+    build_start: { file: 'sfx/build_start',  gain: 0.66, min: 0.10,  voices: 2, rate: 0.01 },
+    build_done:  { file: 'sfx/build_done',   gain: 0.72, min: 0.20,  voices: 2 },
+    upgrade:     { file: 'sfx/upgrade',      gain: 0.70, min: 0.25,  voices: 2 },
+
+    // battle
+    deploy:      { file: 'sfx/deploy',       gain: 0.72, min: 0.06,  voices: 3, rate: 0.02 },
+    cannon:      { file: 'sfx/cannon',       gain: 0.82, min: 0.05,  voices: 4, rate: 0.025, pan: 0.35 },
+    arrow:       { file: 'sfx/arrow',        gain: 0.52, min: 0.04,  voices: 4, rate: 0.03,  pan: 0.30 },
+    magic:       { file: 'sfx/magic',        gain: 0.66, min: 0.12,  voices: 3, rate: 0.015, pan: 0.20 },
+    boom:        { file: 'sfx/boom',         gain: 0.90, min: 0.08,  voices: 3, rate: 0.02,  pan: 0.25 },
+    hit:         { file: 'sfx/hit',          gain: 0.62, min: 0.035, voices: 5, rate: 0.03,  pan: 0.30 },
+    wall_break:  { file: 'sfx/wall_break',   gain: 0.80, min: 0.12,  voices: 2, rate: 0.01 },
+    tesla:       { file: 'sfx/tesla',        gain: 0.62, min: 0.08,  voices: 3, rate: 0.02,  pan: 0.25 },
+
+    // progress
+    star:        { file: 'sfx/star',         gain: 0.68, min: 0.20,  voices: 2 },
+    quest:       { file: 'sfx/quest',        gain: 0.70, min: 0.20,  voices: 2 },
+    levelup:     { file: 'sfx/levelup',      gain: 0.75, min: 0.30,  voices: 1 },
+    win:         { file: 'sfx/win',          gain: 0.80, min: 0.50,  voices: 1 },
+    lose:        { file: 'sfx/lose',         gain: 0.72, min: 0.50,  voices: 1 }
+  };
+
+  const MUSIC = {
+    music_menu:   { file: 'music/music_menu',   gain: 1.0 },
+    music_battle: { file: 'music/music_battle', gain: 1.0 }
+  };
+
+  const AMBIENT = {
+    ambient_day: { file: 'ambient/ambient_day', gain: 1.0 }
+  };
+
+  // old game names -> new files
+  const ALIAS = {
+    build: 'build_start',
+    shoot: 'cannon',
+    explosion: 'boom',
+    collect: 'coin'
+  };
+
+  const BASE_GAIN = { sfx: 0.90, music: 0.60, ambient: 0.62 };
+  const DEFAULT_SFX = Object.keys(MANIFEST);
 
   const A = {
     ctx: null,
     master: null,
+    comp: null,
+    revSend: null,
+    noise: null,
     enabled: true,
     musicOn: true,
-    _noise: null,
+    buffers: {},
+    loading: {},
+    failed: {},
+    _vol: { sfx: 1, music: 1, ambient: 1 },
+    _active: {},
+    _last: {},
+    _wantMusic: null,
+    _wantAmbient: null,
+    _musicKey: null,
+    _musicSrc: null,
+    _musicGain: null,
+    _musicToken: 0,
+    _ambientKey: null,
+    _ambientSrc: null,
+    _ambientGain: null,
+    _ambientToken: 0,
+    _sources: new Set(),
+    _unlocked: false
+  };
 
-    ensure() {
-      if (this.ctx) {
-        if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
-        return this.ctx;
-      }
+  A.sfxNames = DEFAULT_SFX;
+  A.musicNames = Object.keys(MUSIC);
+  A.ambientNames = Object.keys(AMBIENT);
+
+  /* ================= graph ================= */
+
+  A.ensure = function () {
+    if (A.ctx) {
+      if (A.ctx.state === 'suspended') A.ctx.resume().catch(function () {});
+      return A.ctx;
+    }
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      const c = new AC({ latencyHint: 'interactive' });
+      A.ctx = c;
+
+      const master = c.createGain();
+      master.gain.value = 0.92;
+      const comp = c.createDynamicsCompressor();
+      comp.threshold.value = -10;
+      comp.knee.value = 18;
+      comp.ratio.value = 3.2;
+      comp.attack.value = 0.004;
+      comp.release.value = 0.25;
+      master.connect(comp);
+      comp.connect(c.destination);
+      A.master = master;
+      A.comp = comp;
+
+      A.buses = {};
+      ['sfx', 'music', 'ambient'].forEach(function (name) {
+        const g = c.createGain();
+        g.gain.value = BASE_GAIN[name] * A._vol[name];
+        g.connect(master);
+        A.buses[name] = g;
+      });
+
+      // mono noise source for the fallback synth
+      const len = Math.floor(c.sampleRate * 1.5);
+      const buf = c.createBuffer(1, len, c.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      A.noise = buf;
+
+      // shared reverb for the procedural fallback
       try {
-        const AC = window.AudioContext || window.webkitAudioContext;
-        if (!AC) return null;
-        this.ctx = new AC();
-        this.master = this.ctx.createGain();
-        this.master.gain.value = 0.28;
-        this.master.connect(this.ctx.destination);
-        const len = this.ctx.sampleRate * 0.4;
-        const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
-        const d = buf.getChannelData(0);
-        for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-        this._noise = buf;
-        return this.ctx;
-      } catch (e) {
-        return null;
-      }
-    },
+        const irLen = Math.floor(c.sampleRate * 1.4);
+        const ir = c.createBuffer(2, irLen, c.sampleRate);
+        for (let ch = 0; ch < 2; ch++) {
+          const data = ir.getChannelData(ch);
+          let prev = 0;
+          for (let i = 0; i < irLen; i++) {
+            const t = i / c.sampleRate;
+            const n = Math.random() * 2 - 1;
+            prev += 0.35 * (n - prev); // gentle low-passed noise
+            data[i] = prev * Math.exp(-t / 0.35) * (1 - Math.exp(-t / 0.01));
+          }
+        }
+        const conv = c.createConvolver();
+        conv.buffer = ir;
+        const send = c.createGain();
+        send.gain.value = 1;
+        send.connect(conv);
+        conv.connect(master);
+        A.revSend = send;
+      } catch (e) { A.revSend = null; }
 
-    tone(freq, dur, type, gain, slideTo) {
-      const ctx = this.ensure();
-      if (!ctx || !this.enabled) return;
-      const t = ctx.currentTime;
-      const o = ctx.createOscillator();
-      const g = ctx.createGain();
-      o.type = type || 'sine';
-      o.frequency.setValueAtTime(freq, t);
-      if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(30, slideTo), t + dur);
-      g.gain.setValueAtTime(0, t);
-      g.gain.linearRampToValueAtTime(gain == null ? 0.3 : gain, t + 0.01);
-      g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-      o.connect(g);
-      g.connect(this.master);
-      o.start(t);
-      o.stop(t + dur + 0.02);
-    },
-
-    noise(dur, gain, filterFreq, type) {
-      const ctx = this.ensure();
-      if (!ctx || !this.enabled || !this._noise) return;
-      const t = ctx.currentTime;
-      const src = ctx.createBufferSource();
-      src.buffer = this._noise;
-      const f = ctx.createBiquadFilter();
-      f.type = type || 'lowpass';
-      f.frequency.value = filterFreq || 900;
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(gain == null ? 0.3 : gain, t);
-      g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-      src.connect(f);
-      f.connect(g);
-      g.connect(this.master);
-      src.start(t);
-      src.stop(t + dur + 0.02);
-    },
-
-    play(name) {
-      if (!this.enabled) return;
-      if (Sky.State && Sky.State.game && Sky.State.game.settings && Sky.State.game.settings.sound === false) return;
-      switch (name) {
-        case 'click':
-          this.tone(520, 0.07, 'square', 0.12, 700);
-          break;
-        case 'open':
-          this.tone(420, 0.09, 'sine', 0.16, 620);
-          break;
-        case 'coin':
-          this.tone(880, 0.08, 'triangle', 0.18, 1320);
-          setTimeout(() => this.tone(1180, 0.1, 'triangle', 0.14, 1560), 60);
-          break;
-        case 'build':
-          this.noise(0.18, 0.25, 700);
-          this.tone(180, 0.16, 'square', 0.14, 120);
-          break;
-        case 'upgrade':
-          this.tone(440, 0.1, 'triangle', 0.18, 660);
-          setTimeout(() => this.tone(660, 0.12, 'triangle', 0.16, 880), 90);
-          setTimeout(() => this.tone(880, 0.18, 'triangle', 0.14, 1100), 190);
-          break;
-        case 'deploy':
-          this.tone(300, 0.12, 'sine', 0.18, 500);
-          break;
-        case 'shoot':
-          this.noise(0.06, 0.12, 2200, 'highpass');
-          break;
-        case 'boom':
-          this.noise(0.3, 0.35, 500);
-          this.tone(90, 0.25, 'sine', 0.25, 40);
-          break;
-        case 'hit':
-          this.noise(0.08, 0.18, 1400, 'bandpass');
-          break;
-        case 'win':
-          [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => this.tone(f, 0.22, 'triangle', 0.2), i * 110));
-          break;
-        case 'lose':
-          [392, 330, 262].forEach((f, i) => setTimeout(() => this.tone(f, 0.28, 'sine', 0.18), i * 150));
-          break;
-        case 'error':
-          this.tone(180, 0.16, 'sawtooth', 0.14, 120);
-          break;
-        case 'star':
-          this.tone(1046, 0.12, 'triangle', 0.18, 1568);
-          break;
-        default:
-          this.tone(500, 0.06, 'sine', 0.1);
-      }
+      A.syncSettings(true);
+      return c;
+    } catch (e) {
+      return null;
     }
   };
 
-  Sky.Audio = A;
+  /* ================= settings / buses ================= */
+
+  A.syncSettings = function (force) {
+    let changed = !!force;
+    try {
+      const st = Sky.State && Sky.State.game && Sky.State.game.settings;
+      if (st) {
+        const e = st.sound !== false;
+        const m = st.music !== false;
+        if (e !== A.enabled || m !== A.musicOn) changed = true;
+        A.enabled = e;
+        A.musicOn = m;
+      }
+    } catch (e) { /* ignore */ }
+    if (changed) A._applyBuses(0.2);
+  };
+
+  A._applyBuses = function (fade) {
+    if (!A.ctx || !A.buses) return;
+    const now = A.ctx.currentTime;
+    const targets = {
+      sfx: A.enabled ? BASE_GAIN.sfx * A._vol.sfx : 0,
+      ambient: A.enabled ? BASE_GAIN.ambient * A._vol.ambient : 0,
+      music: A.musicOn ? BASE_GAIN.music * A._vol.music : 0
+    };
+    ['sfx', 'music', 'ambient'].forEach(function (name) {
+      const g = A.buses[name];
+      if (!g) return;
+      try {
+        // The SFX bus is often silent between effects; Chrome can freeze
+        // automation on a silent node, so set its gain immediately. Music and
+        // ambience have a continuous source and keep their smooth fades.
+        if (name === 'sfx' || !(fade > 0)) {
+          g.gain.cancelScheduledValues(now);
+          g.gain.value = targets[name];
+        } else {
+          g.gain.cancelScheduledValues(now);
+          const cur = g.gain.value;
+          g.gain.setValueAtTime(cur, now);
+          g.gain.linearRampToValueAtTime(targets[name], now + fade);
+        }
+      } catch (e) {
+        g.gain.value = targets[name];
+      }
+    });
+  };
+
+  A.setEnabled = function (on) {
+    A.enabled = !!on;
+    A._applyBuses(0.25);
+    if (A.enabled && A._wantAmbient && A.ctx) A._startAmbient(A._wantAmbient);
+  };
+
+  A.setMusic = function (on) {
+    A.musicOn = !!on;
+    A._applyBuses(0.35);
+    if (A.musicOn && A._wantMusic && A.ctx) A._startMusic(A._wantMusic);
+  };
+
+  // volume 0..1.5 for the preview page (multiplied by the base bus gain)
+  A.setBusVolume = function (bus, value) {
+    if (!(bus in A._vol)) return;
+    A._vol[bus] = Math.max(0, Math.min(2, Number(value) || 0));
+    A._applyBuses(0);
+  };
+
+  /* ================= loading ================= */
+
+  function decode(c, arrayBuffer) {
+    return new Promise(function (resolve, reject) {
+      let done = false;
+      const ok = function (b) { if (!done) { done = true; resolve(b); } };
+      const bad = function (e) { if (!done) { done = true; reject(e); } };
+      try {
+        const ret = c.decodeAudioData(arrayBuffer, ok, bad);
+        if (ret && typeof ret.then === 'function') ret.then(ok, bad);
+      } catch (e) { bad(e); }
+    });
+  }
+
+  // Try .ogg, then .mp3, then .wav; a file that downloads but cannot be
+  // decoded (e.g. Vorbis on older Safari) also falls through to the next one.
+  function loadFile(c, base) {
+    let oggOk = true;
+    try {
+      const probe = document.createElement('audio');
+      oggOk = probe.canPlayType('audio/ogg; codecs="vorbis"') !== '';
+    } catch (e) { oggOk = true; }
+    const exts = oggOk ? ['.ogg', '.mp3', '.wav'] : ['.mp3', '.ogg', '.wav'];
+    let i = 0;
+    function next() {
+      if (i >= exts.length) return Promise.reject(new Error('no audio file'));
+      const url = BASE + base + exts[i++];
+      return fetch(url).then(function (r) {
+        if (!r.ok) throw new Error('http ' + r.status);
+        return r.arrayBuffer();
+      }).then(function (ab) {
+        return decode(c, ab);
+      }).catch(next);
+    }
+    return next();
+  }
+
+  A.load = function (key) {
+    if (A.buffers[key]) return Promise.resolve(A.buffers[key]);
+    if (A.loading[key]) return A.loading[key];
+    if (A.failed[key]) return Promise.resolve(null);
+    const entry = MANIFEST[key] || MUSIC[key] || AMBIENT[key];
+    const c = A.ctx || A.ensure();
+    if (!entry || !c) return Promise.resolve(null);
+    const p = loadFile(c, entry.file)
+      .then(function (buf) {
+        A.buffers[key] = buf;
+        A.loading[key] = null;
+        return buf;
+      })
+      .catch(function () {
+        A.failed[key] = true;
+        A.loading[key] = null;
+        return null;
+      });
+    A.loading[key] = p;
+    return p;
+  };
+
+  A.preload = function (names) {
+    const list = (names || DEFAULT_SFX).filter(function (n) {
+      return MANIFEST[n] || MUSIC[n] || AMBIENT[n];
+    });
+    let i = 0;
+    const workers = [];
+    for (let w = 0; w < 3; w++) {
+      workers.push((function loop() {
+        if (i >= list.length) return Promise.resolve();
+        const n = list[i++];
+        return A.load(n).then(loop);
+      })());
+    }
+    return Promise.all(workers);
+  };
+
+  /* ================= one-shots ================= */
+
+  A.play = function (name) {
+    if (!A.enabled) return;
+    const c = A.ensure();
+    if (!c || !A.enabled) return;
+
+    const key = ALIAS[name] || name;
+    const e = MANIFEST[key] || MANIFEST.click;
+    const now = (window.performance && performance.now ? performance.now() : Date.now()) / 1000;
+    if (e.min && now - (A._last[key] || 0) < e.min) return;
+    if (e.voices && (A._active[key] || 0) >= e.voices) return;
+    A._last[key] = now;
+
+    const buf = A.buffers[key];
+    if (buf) {
+      A._startBuffer(key, e, buf);
+    } else {
+      A._fallback(key);
+      A.load(key);
+    }
+  };
+
+  A._startBuffer = function (key, e, buf) {
+    const c = A.ctx;
+    if (!c) return;
+    try {
+      const src = c.createBufferSource();
+      src.buffer = buf;
+      if (e.rate) src.playbackRate.value = 1 + (Math.random() * 2 - 1) * e.rate;
+
+      const g = c.createGain();
+      g.gain.value = e.gain * (0.92 + Math.random() * 0.16);
+
+      let out = g;
+      const pan = e.pan ? (Math.random() * 2 - 1) * e.pan : 0;
+      if (pan && c.createStereoPanner) {
+        const p = c.createStereoPanner();
+        p.pan.value = pan;
+        g.connect(p);
+        out = p;
+      }
+      out.connect(A.buses.sfx);
+
+      A._active[key] = (A._active[key] || 0) + 1;
+      A._sources.add(src);
+      src.onended = function () {
+        A._active[key] = Math.max(0, (A._active[key] || 1) - 1);
+        A._sources.delete(src);
+        try { out.disconnect(); } catch (err) { /* ignore */ }
+        try { g.disconnect(); } catch (err) { /* ignore */ }
+      };
+      src.start();
+    } catch (err) { /* ignore */ }
+  };
+
+  /* ================= music / ambience ================= */
+
+  A.music = function (name) {
+    const key = !name ? null
+      : name === 'menu' ? 'music_menu'
+      : name === 'battle' ? 'music_battle'
+      : name;
+    if (!key) { A._wantMusic = null; A._stopMusic(1.0); return; }
+    if (!MUSIC[key]) return;
+    A._wantMusic = key;
+    if (!A.musicOn) { A._stopMusic(1.0); return; }
+    A._startMusic(key);
+  };
+
+  A._startMusic = function (key) {
+    A.ensure();
+    if (!A.ctx || !A.musicOn) return;
+    if (A._musicKey === key && A._musicSrc) return;
+    // snap the bus to the saved setting in case it was silent while the
+    // volume/mute changed (Chrome can freeze automation on a silent node)
+    A._applyBuses(0);
+    const oldKey = A._musicKey;
+    A._musicKey = key;
+    const token = ++A._musicToken;
+    if (A._musicSrc) {
+      A._fadeStop(A._musicSrc, A._musicGain, 1.2);
+      // decoded music is ~25 MB per track; keep only the active loop
+      if (oldKey && oldKey !== key) {
+        setTimeout(function () {
+          if (A._musicKey !== oldKey && A.buffers[oldKey]) delete A.buffers[oldKey];
+        }, 1900);
+      }
+    }
+    A._musicSrc = null;
+    A._musicGain = null;
+
+    A.load(key).then(function (buf) {
+      if (!buf || token !== A._musicToken || A._wantMusic !== key || !A.musicOn) return;
+      const c = A.ctx;
+      const src = c.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      const g = c.createGain();
+      g.gain.value = 0;
+      src.connect(g);
+      g.connect(A.buses.music);
+      src.start();
+      const now = c.currentTime;
+      g.gain.setValueAtTime(0, now);
+      g.gain.linearRampToValueAtTime(MUSIC[key].gain, now + 1.6);
+      A._musicSrc = src;
+      A._musicGain = g;
+      src.onended = function () {
+        if (A._musicSrc === src) { A._musicSrc = null; A._musicGain = null; }
+      };
+    }).catch(function () { /* stay silent */ });
+  };
+
+  A._stopMusic = function (fade) {
+    const oldKey = A._musicKey;
+    A._musicToken++;
+    A._musicKey = null;
+    if (A._musicSrc) A._fadeStop(A._musicSrc, A._musicGain, fade == null ? 1.2 : fade);
+    A._musicSrc = null;
+    A._musicGain = null;
+    if (oldKey) {
+      setTimeout(function () {
+        if (A._musicKey !== oldKey && A.buffers[oldKey]) delete A.buffers[oldKey];
+      }, (fade == null ? 1.2 : fade) * 1000 + 700);
+    }
+  };
+
+  A.ambient = function (name) {
+    const key = !name ? null
+      : name === 'day' ? 'ambient_day'
+      : name;
+    if (!key) { A._wantAmbient = null; A._stopAmbient(1.4); return; }
+    if (!AMBIENT[key]) return;
+    A._wantAmbient = key;
+    if (!A.enabled) return;
+    A._startAmbient(key);
+  };
+
+  A._startAmbient = function (key) {
+    A.ensure();
+    if (!A.ctx || !A.enabled) return;
+    if (A._ambientKey === key && A._ambientSrc) return;
+    A._applyBuses(0);
+    const oldKey = A._ambientKey;
+    A._ambientKey = key;
+    const token = ++A._ambientToken;
+    if (A._ambientSrc) {
+      A._fadeStop(A._ambientSrc, A._ambientGain, 1.6);
+      if (oldKey && oldKey !== key) {
+        setTimeout(function () {
+          if (A._ambientKey !== oldKey && A.buffers[oldKey]) delete A.buffers[oldKey];
+        }, 2400);
+      }
+    }
+    A._ambientSrc = null;
+    A._ambientGain = null;
+
+    A.load(key).then(function (buf) {
+      if (!buf || token !== A._ambientToken || A._wantAmbient !== key || !A.enabled) return;
+      const c = A.ctx;
+      const src = c.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      const g = c.createGain();
+      g.gain.value = 0;
+      src.connect(g);
+      g.connect(A.buses.ambient);
+      src.start();
+      const now = c.currentTime;
+      g.gain.setValueAtTime(0, now);
+      g.gain.linearRampToValueAtTime(AMBIENT[key].gain, now + 2.0);
+      A._ambientSrc = src;
+      A._ambientGain = g;
+      src.onended = function () {
+        if (A._ambientSrc === src) { A._ambientSrc = null; A._ambientGain = null; }
+      };
+    }).catch(function () { /* stay silent */ });
+  };
+
+  A._stopAmbient = function (fade) {
+    const oldKey = A._ambientKey;
+    A._ambientToken++;
+    A._ambientKey = null;
+    if (A._ambientSrc) A._fadeStop(A._ambientSrc, A._ambientGain, fade == null ? 1.4 : fade);
+    A._ambientSrc = null;
+    A._ambientGain = null;
+    if (oldKey) {
+      setTimeout(function () {
+        if (A._ambientKey !== oldKey && A.buffers[oldKey]) delete A.buffers[oldKey];
+      }, (fade == null ? 1.4 : fade) * 1000 + 800);
+    }
+  };
+
+  A._fadeStop = function (src, gain, secs) {
+    if (!A.ctx || !src) return;
+    const now = A.ctx.currentTime;
+    try {
+      const g = gain && gain.gain;
+      if (g) {
+        if (g.cancelAndHoldAtTime) g.cancelAndHoldAtTime(now);
+        else g.cancelScheduledValues(now);
+        g.setValueAtTime(g.value, now);
+        g.linearRampToValueAtTime(0.0001, now + secs);
+      }
+      src.stop(now + secs + 0.05);
+    } catch (e) { /* ignore */ }
+  };
+
+  A.stopAll = function () {
+    A._stopMusic(0.25);
+    A._stopAmbient(0.25);
+    try {
+      A._sources.forEach(function (src) {
+        try { src.stop(); } catch (e) { /* ignore */ }
+      });
+      A._sources.clear();
+      Object.keys(A._active).forEach(function (k) { A._active[k] = 0; });
+    } catch (e) { /* ignore */ }
+  };
+
+  A.status = function () {
+    return {
+      loaded: Object.keys(A.buffers),
+      failed: Object.keys(A.failed),
+      music: A._musicKey,
+      ambient: A._ambientKey,
+      enabled: A.enabled,
+      musicOn: A.musicOn
+    };
+  };
+
+  /* ================= procedural fallback =================
+   * Small, warm, layered synth voices.  They are only used until the
+   * corresponding file is decoded (or when the files are unavailable).
+   */
+
+  function fbTone(freq, dur, type, gain, slideTo, delay, send) {
+    const c = A.ctx;
+    if (!c) return;
+    const t = c.currentTime + (delay || 0);
+    try {
+      const o = c.createOscillator();
+      const g = c.createGain();
+      o.type = type || 'sine';
+      o.frequency.setValueAtTime(Math.max(20, freq), t);
+      if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), t + dur);
+      const peak = Math.max(0.0003, gain);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(peak, t + Math.min(0.012, dur * 0.25));
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g);
+      g.connect(A.buses.sfx);
+      if (send && A.revSend) {
+        const s = c.createGain();
+        s.gain.value = send;
+        g.connect(s);
+        s.connect(A.revSend);
+      }
+      o.start(t);
+      o.stop(t + dur + 0.03);
+    } catch (e) { /* ignore */ }
+  }
+
+  function fbNoise(dur, gain, freq, type, delay, send, q) {
+    const c = A.ctx;
+    if (!c || !A.noise) return;
+    const t = c.currentTime + (delay || 0);
+    try {
+      const src = c.createBufferSource();
+      src.buffer = A.noise;
+      src.loop = true;
+      const f = c.createBiquadFilter();
+      f.type = type || 'lowpass';
+      f.frequency.value = Math.max(80, Math.min(freq || 900, c.sampleRate * 0.45));
+      if (q) f.Q.value = q;
+      const g = c.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(Math.max(0.0003, gain), t + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      src.connect(f);
+      f.connect(g);
+      g.connect(A.buses.sfx);
+      if (send && A.revSend) {
+        const s = c.createGain();
+        s.gain.value = send;
+        g.connect(s);
+        s.connect(A.revSend);
+      }
+      src.start(t, Math.random() * 0.8);
+      src.stop(t + dur + 0.02);
+    } catch (e) { /* ignore */ }
+  }
+
+  function fbSeq(notes, step, type, gain, send) {
+    notes.forEach(function (f, i) {
+      fbTone(f, 0.22, type, gain, null, i * step, send);
+    });
+  }
+
+  A._fallback = function (name) {
+    if (!A.ctx) return;
+    const n = ALIAS[name] || name;
+    switch (n) {
+      case 'click':
+        fbNoise(0.03, 0.10, 2000, 'bandpass', 0, 0.05, 1.8);
+        fbTone(760, 0.06, 'triangle', 0.12, 640, 0, 0.05);
+        break;
+      case 'open':
+        fbTone(360, 0.22, 'triangle', 0.13, 720, 0, 0.20);
+        fbNoise(0.20, 0.06, 1600, 'bandpass', 0, 0.16, 0.8);
+        break;
+      case 'close':
+        fbTone(620, 0.18, 'triangle', 0.13, 300, 0, 0.15);
+        fbNoise(0.12, 0.06, 900, 'lowpass', 0, 0.10, 0.8);
+        break;
+      case 'toggle':
+        fbTone(620, 0.07, 'sine', 0.13, 0, 0.00, 0.10);
+        fbTone(930, 0.10, 'sine', 0.12, 0, 0.075, 0.10);
+        break;
+      case 'error':
+        fbTone(392, 0.16, 'sine', 0.14, 360, 0.00, 0.20);
+        fbTone(311, 0.18, 'sine', 0.12, 290, 0.14, 0.20);
+        break;
+      case 'coin':
+        fbTone(1046, 0.10, 'triangle', 0.13, 0, 0.00, 0.16);
+        fbTone(1568, 0.16, 'triangle', 0.11, 0, 0.055, 0.18);
+        break;
+      case 'elixir':
+        fbTone(900, 0.16, 'sine', 0.15, 280, 0, 0.22);
+        fbTone(640, 0.10, 'sine', 0.10, 780, 0.10, 0.22);
+        break;
+      case 'gem':
+        fbSeq([1318, 1760, 2637], 0.06, 'sine', 0.09, 0.28);
+        fbNoise(0.30, 0.03, 7000, 'highpass', 0, 0.18, 0.7);
+        break;
+      case 'full':
+        fbTone(150, 0.18, 'sine', 0.16, 70, 0, 0.12);
+        fbNoise(0.08, 0.10, 1300, 'bandpass', 0.02, 0.08, 1.2);
+        fbTone(880, 0.05, 'triangle', 0.06, 0, 0.18, 0.10);
+        break;
+      case 'place':
+        fbTone(140, 0.16, 'sine', 0.16, 60, 0, 0.12);
+        fbNoise(0.14, 0.10, 1200, 'lowpass', 0, 0.10, 0.7);
+        break;
+      case 'build_start':
+        fbNoise(0.05, 0.12, 1500, 'bandpass', 0.00, 0.06, 1.2);
+        fbNoise(0.05, 0.12, 1500, 'bandpass', 0.16, 0.06, 1.2);
+        fbTone(190, 0.12, 'triangle', 0.10, 150, 0.16, 0.08);
+        break;
+      case 'build_done':
+        fbSeq([523, 659, 784, 1046], 0.10, 'triangle', 0.10, 0.22);
+        break;
+      case 'upgrade':
+        fbSeq([392, 523, 659, 784], 0.12, 'triangle', 0.09, 0.26);
+        break;
+      case 'deploy':
+        fbNoise(0.18, 0.08, 1400, 'bandpass', 0, 0.16, 0.8);
+        fbTone(300, 0.12, 'sine', 0.13, 560, 0, 0.10);
+        break;
+      case 'cannon':
+        fbTone(100, 0.28, 'sine', 0.22, 40, 0, 0.18);
+        fbNoise(0.12, 0.20, 1600, 'lowpass', 0, 0.14, 0.7);
+        break;
+      case 'arrow':
+        fbNoise(0.10, 0.10, 3000, 'bandpass', 0, 0.08, 1.4);
+        fbTone(200, 0.06, 'triangle', 0.08, 140, 0, 0.06);
+        break;
+      case 'magic':
+        fbTone(523, 0.55, 'sine', 0.09, 700, 0.00, 0.32);
+        fbTone(784, 0.50, 'sine', 0.07, 1040, 0.08, 0.34);
+        fbNoise(0.45, 0.04, 6500, 'highpass', 0.05, 0.20, 0.7);
+        break;
+      case 'boom':
+        fbTone(80, 0.45, 'sine', 0.24, 34, 0, 0.20);
+        fbNoise(0.38, 0.20, 700, 'lowpass', 0, 0.20, 0.6);
+        fbNoise(0.08, 0.08, 2200, 'bandpass', 0, 0.10, 0.8);
+        break;
+      case 'hit':
+        fbTone(180, 0.10, 'sine', 0.15, 110, 0, 0.06);
+        fbNoise(0.06, 0.12, 1700, 'bandpass', 0, 0.06, 1.0);
+        break;
+      case 'wall_break':
+        fbNoise(0.30, 0.16, 1800, 'lowpass', 0, 0.18, 0.7);
+        fbTone(70, 0.30, 'sine', 0.18, 45, 0, 0.14);
+        [0.08, 0.16, 0.25].forEach(function (d) {
+          fbNoise(0.03, 0.07, 900 + Math.random() * 900, 'bandpass', d, 0.08, 1.5);
+        });
+        break;
+      case 'tesla':
+        fbTone(220, 0.30, 'sawtooth', 0.07, 260, 0, 0.12);
+        fbNoise(0.16, 0.09, 2400, 'bandpass', 0, 0.10, 1.2);
+        break;
+      case 'star':
+        fbSeq([1046, 1318, 1568, 2093], 0.09, 'sine', 0.08, 0.30);
+        break;
+      case 'quest':
+        fbSeq([659, 880, 1318], 0.10, 'triangle', 0.10, 0.24);
+        break;
+      case 'levelup':
+        fbSeq([523, 659, 784, 1046, 1318], 0.10, 'triangle', 0.09, 0.28);
+        break;
+      case 'win':
+        fbSeq([523, 659, 784, 1046, 1318, 1568], 0.11, 'triangle', 0.08, 0.26);
+        break;
+      case 'lose':
+        fbSeq([392, 349, 311, 262], 0.16, 'sine', 0.10, 0.28);
+        break;
+      default:
+        fbTone(520, 0.07, 'sine', 0.10, 0, 0, 0.08);
+    }
+  };
+
+  /* ================= scene + unlock plumbing ================= */
+
+  if (Sky.Bus && typeof Sky.Bus.on === 'function') {
+    Sky.Bus.on('game:changed', function () {
+      A.syncSettings();
+    });
+    Sky.Bus.on('scene:changed', function (name) {
+      A.syncSettings();
+      if (name === 'battle') {
+        A.music('battle');
+        A.ambient(null);
+      } else if (name === 'village') {
+        A.music('menu');
+        A.ambient('day');
+      }
+    });
+  }
+
+  function unlock() {
+    A.ensure();
+    if (A.ctx && A.ctx.state === 'suspended') A.ctx.resume().catch(function () {});
+    if (!A._unlocked) {
+      A._unlocked = true;
+      // warm the small effects in the background; music loads on scene change
+      setTimeout(function () { A.preload(); }, 350);
+    }
+  }
+
+  ['pointerdown', 'touchstart', 'keydown'].forEach(function (ev) {
+    window.addEventListener(ev, unlock, { passive: true });
+  });
+
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', function () {
+      if (!A.ctx) return;
+      if (document.hidden) {
+        // keep the graph silent while suspended
+        A.ctx.suspend().catch(function () {});
+      } else {
+        A.ctx.resume().catch(function () {});
+      }
+    });
+  }
+
+  window.Sky.Audio = A;
 })();

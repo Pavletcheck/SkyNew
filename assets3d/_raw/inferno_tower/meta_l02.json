@@ -1,0 +1,80 @@
+{
+ "kind": "inferno_tower",
+ "level": 2,
+ "cell": 768,
+ "px_per_tile": 164.56,
+ "anchor": [
+  384.0,
+  524.79
+ ],
+ "footprint": [
+  2,
+  2
+ ],
+ "frames": {
+  "ang000": {
+   "file": "assets3d/_raw/inferno_tower/lvl02/ang000.png",
+   "angle": 0.0,
+   "beam": [
+    384.0,
+    265.03
+   ]
+  },
+  "ang045": {
+   "file": "assets3d/_raw/inferno_tower/lvl02/ang045.png",
+   "angle": 45.0,
+   "beam": [
+    384.0,
+    265.03
+   ]
+  },
+  "ang090": {
+   "file": "assets3d/_raw/inferno_tower/lvl02/ang090.png",
+   "angle": 90.0,
+   "beam": [
+    384.0,
+    265.03
+   ]
+  },
+  "ang135": {
+   "file": "assets3d/_raw/inferno_tower/lvl02/ang135.png",
+   "angle": 135.0,
+   "beam": [
+    384.0,
+    265.03
+   ]
+  },
+  "ang180": {
+   "file": "assets3d/_raw/inferno_tower/lvl02/ang180.png",
+   "angle": 180.0,
+   "beam": [
+    384.0,
+    265.03
+   ]
+  },
+  "ang225": {
+   "file": "assets3d/_raw/inferno_tower/lvl02/ang225.png",
+   "angle": 225.0,
+   "beam": [
+    384.0,
+    265.03
+   ]
+  },
+  "ang270": {
+   "file": "assets3d/_raw/inferno_tower/lvl02/ang270.png",
+   "angle": 270.0,
+   "beam": [
+    384.0,
+    265.03
+   ]
+  },
+  "ang315": {
+   "file": "assets3d/_raw/inferno_tower/lvl02/ang315.png",
+   "angle": 315.0,
+   "beam": [
+    384.0,
+    265.03
+   ]
+  }
+ }
+}

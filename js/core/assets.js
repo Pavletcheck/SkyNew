@@ -201,6 +201,22 @@
         }
       }
     }
+    if (manifest.units && typeof manifest.units === 'object') {
+      for (const id in manifest.units) {
+        const u = manifest.units[id];
+        if (!u || !u.tiers) continue;
+        for (const tk in u.tiers) {
+          const T = u.tiers[tk];
+          if (!T || !T.anims) continue;
+          for (const ak in T.anims) {
+            const A = T.anims[ak];
+            if (A && Array.isArray(A.frames)) {
+              for (let i = 0; i < A.frames.length; i++) add(A.frames[i]);
+            }
+          }
+        }
+      }
+    }
     return paths;
   }
 
@@ -260,6 +276,7 @@
     loaded: 0,
     total: 0,
     _types: Object.create(null),
+    _units: Object.create(null),
     _cache: new Map(),
     _images: Object.create(null),
     _failed: Object.create(null),
@@ -285,6 +302,7 @@
       this.url = url;
       this._cache.clear();
       this._types = Object.create(null);
+      this._units = Object.create(null);
       this._images = Object.create(null);
       this._failed = Object.create(null);
       this._queue = [];
@@ -317,6 +335,7 @@
           self.camera = manifest.camera || null;
           self._manifestAbs = abs;
           self._types = self._buildTypes(manifest);
+          self._units = self._buildUnits(manifest);
           self.frameCount = self._count();
           self.total = files.length;
           self._total = files.length;
@@ -475,11 +494,19 @@
                 y: (num(f.smoke[1], ay) - ay) * scale
               };
             }
+            let beam = null;
+            if (Array.isArray(f.beam) && f.beam.length >= 2) {
+              beam = {
+                x: (num(f.beam[0], ax) - ax) * scale,
+                y: (num(f.beam[1], ay) - ay) * scale
+              };
+            }
             entries.push({
               path: f.path,
               angle: ((angle % 360) + 360) % 360,
               muzzle,
               smoke,
+              beam,
               state: f.state || (/hidden/i.test(fk) ? 'hidden' : 'main'),
               spin: Array.isArray(f.spin) && f.spin.length ? f.spin.slice() : null
             });
@@ -510,6 +537,91 @@
         }
       }
       return types;
+    },
+
+    _buildUnits(manifest) {
+      const out = Object.create(null);
+      if (!manifest || !manifest.units || typeof manifest.units !== 'object') return out;
+      const tw = gameTileW();
+      for (const id in manifest.units) {
+        const U = manifest.units[id];
+        if (!U || !U.tiers) continue;
+        const dirs = Array.isArray(U.dirs) && U.dirs.length
+          ? U.dirs.slice()
+          : [0, 45, 90, 135, 180, 225, 270, 315];
+        const tiers = Object.create(null);
+        const order = Object.keys(U.tiers);
+        for (let ti = 0; ti < order.length; ti++) {
+          const tk = order[ti];
+          const T = U.tiers[tk];
+          if (!T) continue;
+          const cell = Math.max(1, num(T.cell, num(U.cell, 160)));
+          const ppt = Math.max(1, num(T.px_per_tile, num(U.px_per_tile, 116.04)));
+          const scale = tw / ppt;
+          const rawAnchor = Array.isArray(T.anchor) ? T.anchor
+            : (Array.isArray(U.anchor) ? U.anchor : [cell / 2, cell]);
+          const ax = num(rawAnchor[0], cell / 2);
+          const ay = num(rawAnchor[1], cell);
+          const anims = Object.create(null);
+          for (const ak in (T.anims || {})) {
+            const A = T.anims[ak];
+            if (!A || !Array.isArray(A.frames) || !A.frames.length) continue;
+            anims[ak] = {
+              count: Math.max(1, num(A.count, 1)),
+              fps: num(A.fps, 8),
+              loop: !!A.loop,
+              dir: A.dir || '',
+              frames: A.frames.slice()
+            };
+          }
+          if (!Object.keys(anims).length) continue;
+          tiers[tk] = {
+            key: tk,
+            levels: Array.isArray(T.levels) ? T.levels : null,
+            cell,
+            px_per_tile: ppt,
+            scale,
+            w: cell * scale,
+            h: cell * scale,
+            anchor: { x: ax * scale, y: ay * scale },
+            anims
+          };
+        }
+        if (!Object.keys(tiers).length) continue;
+        out[id] = {
+          id,
+          dirs,
+          levelTiers: Array.isArray(U.levelTiers) ? U.levelTiers : [],
+          tierOrder: order,
+          tiers
+        };
+      }
+      return out;
+    },
+
+    _pickUnitTier(u, level) {
+      if (!u || !u.tiers) return null;
+      const lv = Math.max(1, Math.round(num(level, 1)));
+      const ranges = u.levelTiers || [];
+      for (let i = 0; i < ranges.length; i++) {
+        const r = ranges[i];
+        if (Array.isArray(r) && lv >= r[0] && lv <= r[1]) {
+          const key = u.tierOrder[i] || String(i + 1);
+          if (u.tiers[key]) return u.tiers[key];
+        }
+      }
+      for (const k in u.tiers) {
+        const L = u.tiers[k].levels;
+        if (Array.isArray(L) && lv >= L[0] && lv <= L[1]) return u.tiers[k];
+      }
+      let best = null, bd = Infinity;
+      for (const k in u.tiers) {
+        const L = u.tiers[k].levels;
+        const mid = Array.isArray(L) ? (L[0] + L[1]) / 2 : num(k, 1);
+        const d = Math.abs(mid - lv);
+        if (d < bd) { bd = d; best = u.tiers[k]; }
+      }
+      return best;
     },
 
     _count() {
@@ -569,6 +681,64 @@
       return !!(this._types[type] && this._types[type].spin);
     },
 
+    hasUnit(id) {
+      return !!this._units[id];
+    },
+
+    unitDirIndex(id, angleDeg) {
+      const u = this._units[id];
+      if (!u || !u.dirs.length) return 0;
+      const a = ((num(angleDeg, 0) % 360) + 360) % 360;
+      let best = 0, bd = Infinity;
+      for (let i = 0; i < u.dirs.length; i++) {
+        let d = Math.abs(u.dirs[i] - a);
+        if (d > 180) d = 360 - d;
+        if (d < bd) { bd = d; best = i; }
+      }
+      return best;
+    },
+
+    /* Кадр юнита: тир по уровню, ближайшее направление, ленивая загрузка. */
+    unitFrame(id, level, anim, dirIndex, frameIndex) {
+      const u = this._units[id];
+      if (!u) return null;
+      const tier = this._pickUnitTier(u, level);
+      if (!tier) return null;
+      const A = tier.anims[anim] || tier.anims.idle || tier.anims.walk;
+      if (!A || !A.frames.length) return null;
+      const dirs = u.dirs.length || 1;
+      let di = Math.round(num(dirIndex, 0));
+      di = ((di % dirs) + dirs) % dirs;
+      const count = Math.max(1, A.count || 1);
+      let fi = Math.round(num(frameIndex, 0));
+      if (A.loop) fi = ((fi % count) + count) % count;
+      else fi = Math.max(0, Math.min(count - 1, fi));
+      const path = A.frames[di * count + fi];
+      if (!path) return null;
+      const key = id + '|' + tier.key + '|' + anim + '|' + di + '|' + fi;
+      if (this._cache.has(key)) return this._cache.get(key);
+      const img = this._images[path];
+      if (!img) { this._enqueue(path); return null; }
+      const rec = {
+        img,
+        path,
+        ax: tier.anchor.x,
+        ay: tier.anchor.y,
+        w: tier.w,
+        h: tier.h,
+        scale: tier.scale,
+        dir: u.dirs[di],
+        dirIndex: di,
+        frame: fi,
+        count,
+        fps: A.fps,
+        loop: A.loop,
+        level: level
+      };
+      this._cache.set(key, rec);
+      return rec;
+    },
+
     _pickFillEntry(L, fill) {
       if (!L || !L.entries || !L.entries.length) return null;
       const want = fill == null ? 0.5 : clamp01(num(fill, 0.5));
@@ -626,6 +796,7 @@
           angle: e.angle,
           muzzle: e.muzzle || null,
           smoke: e.smoke || null,
+          beam: e.beam || null,
           state: e.state || 'main'
         };
       } else if (L.mode === 'wall') {
@@ -691,7 +862,7 @@
         if (e) extra = { fill: e.fill, shape: 'fill' };
       } else if (L.mode === 'angle') {
         e = nearestAngle(L.entries, angle);
-        if (e) extra = { angle: e.angle, muzzle: e.muzzle || null, smoke: e.smoke || null };
+        if (e) extra = { angle: e.angle, muzzle: e.muzzle || null, smoke: e.smoke || null, beam: e.beam || null };
       }
       if (!e) return null;
 

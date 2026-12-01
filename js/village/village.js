@@ -19,6 +19,24 @@
   // Арт рисуется от центра и уходит вверх; запас покрывает тень, зубцы и флажок.
   const WALL_SPRITE = { x: -64, y: -112, w: 128, h: 144 };
 
+  // Габариты процедурного декора (в мировых px при s=1) для кэш-спрайтов.
+  const DECOR_BOX = {
+    tree: { x: -74, y: -128, w: 148, h: 138 },
+    bush: { x: -42, y: -50, w: 84, h: 57 },
+    rock: { x: -46, y: -42, w: 92, h: 52 },
+    ruin: { x: -56, y: -86, w: 112, h: 94 },
+    flowers: { x: -40, y: -52, w: 80, h: 58 },
+    grass: { x: -32, y: -34, w: 64, h: 40 }
+  };
+  const PROP_BOX = {
+    barrel: { x: -15, y: -34, w: 30, h: 38 },
+    crate: { x: -15, y: -26, w: 32, h: 30 },
+    torch: { x: -20, y: -50, w: 40, h: 54 },
+    flag: { x: -8, y: -38, w: 30, h: 42 },
+    sacks: { x: -22, y: -32, w: 44, h: 36 },
+    platform: { x: -28, y: -30, w: 56, h: 34 }
+  };
+
   function wallShapeFromMask(mask) {
     const n = (mask & 1) ? 1 : 0;
     const e = (mask & 2) ? 1 : 0;
@@ -222,7 +240,7 @@
       const H = size * Iso.TH;
       const top = -m * Iso.TH;
       const coneH = 420;                 // «нос» острова
-      const cacheH = (H - top) + coneH;
+      const cacheH = (H - top) + coneH + 40;
 
       const cv = document.createElement('canvas');
       cv.width = Math.ceil(W * s);
@@ -238,12 +256,15 @@
       const tipY = B.y + coneH;
 
       /* ---- конус острова ---- */
+      const tipW = Math.min(190, W * 0.14);
       c.beginPath();
       c.moveTo(L.x, L.y);
       c.lineTo(B.x, B.y);
       c.lineTo(R.x, R.y);
-      c.quadraticCurveTo(R.x * 0.55, R.y + coneH * 0.62, 0, tipY);
-      c.quadraticCurveTo(L.x * 0.55, L.y + coneH * 0.62, L.x, L.y);
+      c.quadraticCurveTo(R.x * 0.62, R.y + coneH * 0.56, tipW, tipY - 52);
+      c.quadraticCurveTo(tipW * 0.5, tipY, 0, tipY + 14);
+      c.quadraticCurveTo(-tipW * 0.5, tipY, -tipW, tipY - 52);
+      c.quadraticCurveTo(L.x * 0.62, L.y + coneH * 0.56, L.x, L.y);
       c.closePath();
 
       const rock = c.createLinearGradient(0, B.y - 40, 0, tipY);
@@ -263,8 +284,8 @@
         c.beginPath();
         c.moveTo(L.x, y - 40);
         c.quadraticCurveTo(0, y + 40, R.x, y - 40);
-        c.strokeStyle = i % 2 ? 'rgba(40,24,14,.32)' : 'rgba(255,226,180,.10)';
-        c.lineWidth = 7 + (i % 3) * 3;
+        c.strokeStyle = i % 2 ? 'rgba(30,17,9,.46)' : 'rgba(255,226,180,.17)';
+        c.lineWidth = 10 + (i % 3) * 4;
         c.stroke();
       }
       for (let i = 0; i < 12; i++) {
@@ -276,9 +297,177 @@
         c.fillStyle = rnd() < 0.5 ? 'rgba(35,20,12,.25)' : 'rgba(210,180,140,.12)';
         c.fill();
       }
+
+      // Объём конуса: затемнённые бока и свет по центру.
+      let sideG = c.createLinearGradient(L.x, 0, 0, 0);
+      sideG.addColorStop(0, 'rgba(18,10,5,0.34)');
+      sideG.addColorStop(0.55, 'rgba(18,10,5,0.06)');
+      sideG.addColorStop(1, 'rgba(18,10,5,0)');
+      c.fillStyle = sideG;
+      c.fillRect(L.x, B.y - 20, -L.x, coneH + 60);
+      sideG = c.createLinearGradient(R.x, 0, 0, 0);
+      sideG.addColorStop(0, 'rgba(18,10,5,0.42)');
+      sideG.addColorStop(0.55, 'rgba(18,10,5,0.08)');
+      sideG.addColorStop(1, 'rgba(18,10,5,0)');
+      c.fillStyle = sideG;
+      c.fillRect(0, B.y - 20, R.x, coneH + 60);
+
+      // Слоистая скала: крупные полки с подсветкой верхней кромки.
+      for (let i = 0; i < 5; i++) {
+        const y = B.y + 52 + i * 62;
+        const w = 520 - i * 58;
+        const shelf = [
+          [-w, y + 8], [-w * 0.55, y - 10], [-w * 0.2, y + 2],
+          [w * 0.24, y - 12], [w * 0.6, y - 2], [w, y + 10],
+          [w * 0.72, y + 34], [w * 0.18, y + 24], [-w * 0.3, y + 38]
+        ];
+        c.beginPath();
+        c.moveTo(shelf[0][0], shelf[0][1]);
+        for (let k = 1; k < shelf.length; k++) c.lineTo(shelf[k][0], shelf[k][1]);
+        c.closePath();
+        c.fillStyle = i % 2 ? 'rgba(28,16,9,0.17)' : 'rgba(58,36,21,0.20)';
+        c.fill();
+        c.beginPath();
+        c.moveTo(-w * 0.55, y - 10);
+        c.quadraticCurveTo(0, y - 20, w * 0.6, y - 2);
+        c.strokeStyle = 'rgba(255,222,174,0.13)';
+        c.lineWidth = 6;
+        c.stroke();
+      }
+      // Вертикальные трещины.
+      for (let i = 0; i < 9; i++) {
+        let x = (rnd() - 0.5) * 900;
+        let y = B.y + 40 + rnd() * 190;
+        c.beginPath();
+        c.moveTo(x, y);
+        for (let k = 0; k < 3; k++) {
+          x += (rnd() - 0.5) * 26;
+          y += 22 + rnd() * 34;
+          c.lineTo(x, y);
+        }
+        c.strokeStyle = 'rgba(24,14,8,0.28)';
+        c.lineWidth = 2 + rnd() * 2;
+        c.stroke();
+      }
+
+      // Выступающие скалы-валуны по бокам — силуэт края не плоский.
+      for (let i = 0; i < 9; i++) {
+        const side = i % 2 ? 1 : -1;
+        const bx = side * (150 + rnd() * 520);
+        const by = B.y + 80 + rnd() * 210;
+        const bw = 26 + rnd() * 52;
+        const bh = 20 + rnd() * 40;
+        c.beginPath();
+        c.moveTo(bx - bw, by + bh * 0.5);
+        c.lineTo(bx - bw * 0.55, by - bh * 0.6);
+        c.lineTo(bx + bw * 0.15, by - bh);
+        c.lineTo(bx + bw * 0.8, by - bh * 0.3);
+        c.lineTo(bx + bw, by + bh * 0.5);
+        c.lineTo(bx, by + bh * 0.8);
+        c.closePath();
+        c.fillStyle = i % 3 ? 'rgba(72,46,28,0.55)' : 'rgba(48,30,18,0.55)';
+        c.fill();
+        c.beginPath();
+        c.moveTo(bx - bw * 0.55, by - bh * 0.6);
+        c.lineTo(bx + bw * 0.15, by - bh);
+        c.lineTo(bx + bw * 0.2, by - bh * 0.25);
+        c.strokeStyle = 'rgba(255,222,174,0.18)';
+        c.lineWidth = 4;
+        c.stroke();
+      }
+
+      // Водопад на передней скале.
+      const wfK = 0.24;
+      const wx = B.x + (R.x - B.x) * wfK;
+      const wy = B.y + (R.y - B.y) * wfK + 4;
+      c.save();
+      c.beginPath();
+      c.moveTo(wx - 19, wy);
+      c.quadraticCurveTo(wx - 27, wy + 105, wx - 34, wy + 235);
+      c.lineTo(wx + 28, wy + 235);
+      c.quadraticCurveTo(wx + 24, wy + 104, wx + 19, wy);
+      c.closePath();
+      const wfg = c.createLinearGradient(0, wy, 0, wy + 240);
+      wfg.addColorStop(0, 'rgba(198,242,252,0.96)');
+      wfg.addColorStop(0.35, 'rgba(116,196,232,0.86)');
+      wfg.addColorStop(0.8, 'rgba(74,148,198,0.62)');
+      wfg.addColorStop(1, 'rgba(120,190,225,0.16)');
+      c.fillStyle = wfg;
+      c.fill();
+      for (let i = 0; i < 6; i++) {
+        const ox = wx - 13 + i * 5.2;
+        c.beginPath();
+        c.moveTo(ox, wy + 8);
+        c.quadraticCurveTo(ox - 4, wy + 110, ox - 9 + i, wy + 205);
+        c.strokeStyle = 'rgba(255,255,255,' + (0.42 - i * 0.045).toFixed(2) + ')';
+        c.lineWidth = 1.6 + (i % 2);
+        c.stroke();
+      }
+      c.beginPath();
+      c.ellipse(wx, wy + 1, 20, 6, 0, 0, Math.PI * 2);
+      c.fillStyle = 'rgba(240,252,255,0.92)';
+      c.fill();
+      // туман у подножия
+      const mist = c.createRadialGradient(wx, wy + 230, 6, wx, wy + 230, 90);
+      mist.addColorStop(0, 'rgba(255,255,255,0.48)');
+      mist.addColorStop(0.5, 'rgba(235,248,255,0.22)');
+      mist.addColorStop(1, 'rgba(235,248,255,0)');
+      c.fillStyle = mist;
+      c.fillRect(wx - 100, wy + 140, 200, 130);
       c.restore();
 
-      /* ---- земляная кромка ---- */
+      // Мох по верхней кромке скалы.
+      c.beginPath();
+      c.moveTo(L.x + 10, L.y + 8);
+      c.quadraticCurveTo(0, B.y - 20, R.x - 10, R.y + 8);
+      c.strokeStyle = 'rgba(72,120,44,0.35)';
+      c.lineWidth = 14;
+      c.stroke();
+      c.restore();
+
+      // Рваные валуны по силуэту скалы — край не выглядит ровным конусом.
+      for (let i = 0; i < 10; i++) {
+        const side = i % 2 ? 1 : -1;
+        const t = 0.1 + (i / 10) * 0.72;
+        const u = 1 - t;
+        const ex = side > 0
+          ? u * u * R.x + 2 * u * t * (R.x * 0.62) + t * t * tipW
+          : u * u * L.x + 2 * u * t * (L.x * 0.62) - t * t * tipW;
+        const ey = side > 0
+          ? u * u * R.y + 2 * u * t * (R.y + coneH * 0.56) + t * t * (tipY - 52)
+          : u * u * L.y + 2 * u * t * (L.y + coneH * 0.56) + t * t * (tipY - 52);
+        const rw = 16 + rnd() * 26;
+        const rh = 12 + rnd() * 20;
+        c.beginPath();
+        c.moveTo(ex - rw, ey + rh * 0.4);
+        c.lineTo(ex - rw * 0.4, ey - rh);
+        c.lineTo(ex + rw * 0.5, ey - rh * 0.7);
+        c.lineTo(ex + rw, ey + rh * 0.2);
+        c.lineTo(ex + rw * 0.2, ey + rh * 0.8);
+        c.closePath();
+        c.fillStyle = i % 3 ? '#5a3d27' : '#4a3120';
+        c.fill();
+        c.strokeStyle = 'rgba(28,16,9,0.55)';
+        c.lineWidth = 2;
+        c.stroke();
+        c.beginPath();
+        c.moveTo(ex - rw * 0.4, ey - rh);
+        c.lineTo(ex + rw * 0.5, ey - rh * 0.7);
+        c.strokeStyle = 'rgba(255,222,174,0.20)';
+        c.lineWidth = 3;
+        c.stroke();
+        // мох/лиана на выступе
+        if (i % 3 === 0) {
+          c.beginPath();
+          c.moveTo(ex + rw * 0.3, ey);
+          c.quadraticCurveTo(ex + rw * 0.7, ey + 14, ex + rw * 0.4, ey + 24);
+          c.strokeStyle = '#4f8f3c';
+          c.lineWidth = 2.6;
+          c.stroke();
+        }
+      }
+
+
       c.beginPath();
       c.moveTo(T.x, T.y + 16);
       c.lineTo(R.x, R.y + 16);
@@ -316,31 +505,77 @@
       const cx = 0;
       const cy = (T.y + B.y) / 2;
 
-      // Крупные мягкие пятна света/тени — газон не плоский.
+      // «Стриженые» полосы газона: широкие диагональные ленты с мягким краем.
+      c.save();
+      c.globalAlpha = 0.72;
+      for (let i = -m - 2; i < size + 2; i += 4) {
+        const strip = [
+          Iso.project(-m - 2, i), Iso.project(size - m, i),
+          Iso.project(size - m, i + 2), Iso.project(-m - 2, i + 2)
+        ];
+        c.beginPath();
+        c.moveTo(strip[0].x, strip[0].y);
+        for (let k = 1; k < strip.length; k++) c.lineTo(strip[k].x, strip[k].y);
+        c.closePath();
+        c.fillStyle = ((i / 4) | 0) % 2 === 0
+          ? 'rgba(216,242,164,0.15)'
+          : 'rgba(34,82,26,0.13)';
+        c.fill();
+      }
+      // Поперечные полосы реже — газон не выглядит линейкой.
+      for (let i = -m - 4; i < size + 4; i += 9) {
+        const strip = [
+          Iso.project(i, -m - 2), Iso.project(i, size - m),
+          Iso.project(i + 3, size - m), Iso.project(i + 3, -m - 2)
+        ];
+        c.beginPath();
+        c.moveTo(strip[0].x, strip[0].y);
+        for (let k = 1; k < strip.length; k++) c.lineTo(strip[k].x, strip[k].y);
+        c.closePath();
+        c.fillStyle = 'rgba(255,248,205,0.05)';
+        c.fill();
+      }
+      c.restore();
+
+      // Крупные мягкие пятна травы 4 оттенков — остров живой, не заливка.
+      const patchCols = [
+        [188, 231, 130, 0.30],   // светлая молодая трава
+        [92, 168, 66, 0.26],     // сочная зелень
+        [40, 98, 34, 0.28],      // тень/густая трава
+        [212, 214, 122, 0.20]    // выгоревшая на солнце
+      ];
       const spots = [];
-      for (let i = 0; i < 18; i++) {
+      for (let i = 0; i < 34; i++) {
         const x = -m + rnd() * size;
         const y = -m + rnd() * size;
-        const r = 70 + rnd() * 190;
+        const r = 90 + rnd() * 230;
+        const col = patchCols[i % patchCols.length];
         spots.push({ x, y, r });
         const p = Iso.project(x, y);
-        const light = i % 3 !== 0;
-        const g = c.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
-        g.addColorStop(0, light ? 'rgba(170,216,126,0.060)' : 'rgba(42,92,32,0.065)');
-        g.addColorStop(0.55, light ? 'rgba(170,216,126,0.030)' : 'rgba(42,92,32,0.035)');
-        g.addColorStop(1, 'rgba(0,0,0,0)');
+        const rot = rnd() * TAU;
+        const sx = 1 + rnd() * 0.8;
+        const sy = 0.5 + rnd() * 0.4;
+        c.save();
+        c.translate(p.x, p.y);
+        c.rotate(rot);
+        c.scale(sx, sy);
+        const g = c.createRadialGradient(0, 0, 0, 0, 0, r);
+        g.addColorStop(0, 'rgba(' + col[0] + ',' + col[1] + ',' + col[2] + ',' + col[3] + ')');
+        g.addColorStop(0.55, 'rgba(' + col[0] + ',' + col[1] + ',' + col[2] + ',' + (col[3] * 0.45).toFixed(3) + ')');
+        g.addColorStop(1, 'rgba(' + col[0] + ',' + col[1] + ',' + col[2] + ',0)');
         c.fillStyle = g;
-        c.fillRect(p.x - r, p.y - r, r * 2, r * 2);
+        c.fillRect(-r, -r, r * 2, r * 2);
+        c.restore();
       }
 
       // Мелкие кочки/кустики для неровности тона.
-      for (let i = 0; i < 180; i++) {
+      for (let i = 0; i < 220; i++) {
         const x = -m + rnd() * size;
         const y = -m + rnd() * size;
         const p = Iso.project(x, y);
-        c.fillStyle = i % 2 === 0 ? 'rgba(150,198,106,0.055)' : 'rgba(48,100,36,0.055)';
+        c.fillStyle = i % 2 === 0 ? 'rgba(158,206,112,0.06)' : 'rgba(42,94,34,0.055)';
         c.beginPath();
-        c.ellipse(p.x, p.y, 4 + rnd() * 9, 1.5 + rnd() * 3.5, 0, 0, TAU);
+        c.ellipse(p.x, p.y, 4 + rnd() * 10, 1.5 + rnd() * 3.6, 0, 0, TAU);
         c.fill();
       }
 
@@ -425,6 +660,156 @@
       }
       c.globalAlpha = 1;
 
+      // Мелкие камни и цветы, вписанные в землю (не объекты — бесплатно по FPS).
+      const cellFree = (x, y) => {
+        const tx = Math.floor(x), ty = Math.floor(y);
+        if (S.at && S.at(tx, ty)) return false;
+        if (S.obstacleAt && S.obstacleAt(tx, ty)) return false;
+        return true;
+      };
+      for (let i = 0; i < 90; i++) {
+        const x = -m + 0.4 + rnd() * (size - 0.8);
+        const y = -m + 0.4 + rnd() * (size - 0.8);
+        if (!cellFree(x, y)) continue;
+        const p = Iso.project(x, y);
+        const r = 1.6 + rnd() * 3.6;
+        c.fillStyle = 'rgba(74,88,72,0.16)';
+        c.beginPath();
+        c.ellipse(p.x + 1.2, p.y + 1.2, r * 1.1, r * 0.55, 0, 0, TAU);
+        c.fill();
+        c.fillStyle = i % 3 ? 'rgba(178,182,172,0.72)' : 'rgba(150,158,166,0.72)';
+        c.beginPath();
+        c.ellipse(p.x, p.y, r, r * 0.58, rnd() * 0.8, 0, TAU);
+        c.fill();
+        c.fillStyle = 'rgba(255,255,240,0.45)';
+        c.beginPath();
+        c.ellipse(p.x - r * 0.3, p.y - r * 0.2, r * 0.4, r * 0.22, 0, 0, TAU);
+        c.fill();
+      }
+
+      const flowerCols = ['#ffd257', '#ffffff', '#ff8f8f', '#9fb9ff', '#d2a6ff'];
+      for (let i = 0; i < 42; i++) {
+        const x = -m + 0.4 + rnd() * (size - 0.8);
+        const y = -m + 0.4 + rnd() * (size - 0.8);
+        if (!cellFree(x, y)) continue;
+        const p = Iso.project(x, y);
+        const col = flowerCols[i % flowerCols.length];
+        const n = 2 + ((rnd() * 3) | 0);
+        for (let k = 0; k < n; k++) {
+          const fx = p.x + (rnd() - 0.5) * 12;
+          const fy = p.y + (rnd() - 0.5) * 7;
+          c.strokeStyle = 'rgba(74,126,48,0.65)';
+          c.lineWidth = 0.8;
+          c.beginPath(); c.moveTo(fx, fy + 2.5); c.lineTo(fx, fy); c.stroke();
+          c.fillStyle = col;
+          for (let q = 0; q < 4; q++) {
+            const qa = q * Math.PI / 2;
+            c.beginPath();
+            c.ellipse(fx + Math.cos(qa) * 1.5, fy + Math.sin(qa) * 1.1, 1.35, 0.95, qa, 0, TAU);
+            c.fill();
+          }
+          c.fillStyle = '#f6c945';
+          c.beginPath(); c.arc(fx, fy, 0.75, 0, TAU); c.fill();
+        }
+      }
+
+      // Протоптанные дорожки между постройками: светло-земляные, мягкие края.
+      const nodes = [];
+      for (const b of S.game.buildings || []) {
+        if (b.type === 'wall') continue;
+        const def = S.def(b.type);
+        if (!def || !def.size) continue;
+        nodes.push({ x: b.x + def.size[0] / 2, y: b.y + def.size[1] / 2, uid: b.uid });
+      }
+      // Вытоптанная земля по периметру построек — следы жизни.
+      for (const b of S.game.buildings || []) {
+        if (b.type === 'wall') continue;
+        const def = S.def(b.type);
+        if (!def || !def.size) continue;
+        const p = Iso.project(b.x + def.size[0] / 2, b.y + def.size[1] / 2);
+        const hw = (def.size[0] + def.size[1]) * Iso.TW / 4;
+        const hh = (def.size[0] + def.size[1]) * Iso.TH / 4;
+        c.save();
+        c.translate(p.x, p.y);
+        c.scale(1, hh / Math.max(1, hw));
+        const ag = c.createRadialGradient(0, 0, hw * 0.55, 0, 0, hw * 1.32);
+        ag.addColorStop(0, 'rgba(178,154,104,0.15)');
+        ag.addColorStop(0.6, 'rgba(178,154,104,0.09)');
+        ag.addColorStop(1, 'rgba(178,154,104,0)');
+        c.fillStyle = ag;
+        c.beginPath();
+        c.arc(0, 0, hw * 1.32, 0, TAU);
+        c.fill();
+        c.restore();
+      }
+      if (nodes.length > 1) {
+        const edgeKey = (a, b) => (a.uid < b.uid ? a.uid + ':' + b.uid : b.uid + ':' + a.uid);
+        const done = Object.create(null);
+        const drawTrail = (a, b, i) => {
+          const key = edgeKey(a, b);
+          if (done[key]) return;
+          done[key] = 1;
+          const pa = Iso.project(a.x, a.y);
+          const pb = Iso.project(b.x, b.y);
+          const mx = (pa.x + pb.x) / 2;
+          const my = (pa.y + pb.y) / 2;
+          const dx = pb.x - pa.x, dy = pb.y - pa.y;
+          const len = Math.hypot(dx, dy) || 1;
+          const bend = (rnd() - 0.5) * Math.min(len * 0.22, 46);
+          const cxp = mx - dy / len * bend;
+          const cyp = my + dx / len * bend;
+          const stroke = (style, lw) => {
+            c.strokeStyle = style;
+            c.lineWidth = lw;
+            c.beginPath();
+            c.moveTo(pa.x, pa.y);
+            c.quadraticCurveTo(cxp, cyp, pb.x, pb.y);
+            c.stroke();
+          };
+          c.save();
+          c.lineCap = 'round';
+          c.lineJoin = 'round';
+          stroke('rgba(96,78,48,0.10)', 27);
+          stroke('rgba(172,148,100,0.24)', 21);
+          stroke('rgba(208,186,136,0.30)', 13);
+          stroke('rgba(228,211,168,0.20)', 6);
+          // камешки по обочинам
+          for (let k = 0; k < 10; k++) {
+            const t = (k + 0.5) / 10;
+            const u = 1 - t;
+            const px = u * u * pa.x + 2 * u * t * cxp + t * t * pb.x;
+            const py = u * u * pa.y + 2 * u * t * cyp + t * t * pb.y;
+            const off = (rnd() - 0.5) * 18;
+            c.fillStyle = 'rgba(120,110,88,0.35)';
+            c.beginPath();
+            c.ellipse(px + off, py + 2, 1.4 + rnd() * 2, 0.9 + rnd(), 0, 0, TAU);
+            c.fill();
+          }
+          c.restore();
+        };
+        // Каждое здание — к двум ближайшим + к Цитадели.
+        for (let i = 0; i < nodes.length; i++) {
+          const a = nodes[i];
+          const near = nodes
+            .map((b, j) => ({ b, j, d: Math.hypot(b.x - a.x, b.y - a.y) }))
+            .filter(o => o.j !== i)
+            .sort((p, q) => p.d - q.d);
+          for (let k = 0; k < Math.min(2, near.length); k++) {
+            if (near[k].d < 22) drawTrail(a, near[k].b, i * 7 + k);
+          }
+        }
+        const th = S.th && S.th();
+        if (th) {
+          const td = S.def('townhall');
+          if (td) {
+            const thn = { x: th.x + td.size[0] / 2, y: th.y + td.size[1] / 2, uid: th.uid };
+            for (const n of nodes) if (n.uid !== th.uid) drawTrail(thn, n, n.uid);
+            // Одна главная тропа от Цитадели к переднему краю поля.
+            drawTrail(thn, { x: C.GRID * 0.5 + 3.2, y: C.GRID + 1.6, uid: 'gate-s' }, 101);
+          }
+        }
+      }
+
       // Сетка клеток — тоньше и прозрачнее.
       c.strokeStyle = 'rgba(26,62,22,0.055)';
       c.lineWidth = 0.55;
@@ -470,11 +855,45 @@
         c.stroke();
       }
 
+      // Контровой свет по верхнему левому ребру и тень по правому.
+      c.beginPath();
+      c.moveTo(L.x, L.y);
+      c.lineTo(T.x, T.y);
+      c.lineTo(R.x, R.y);
+      c.strokeStyle = 'rgba(255,246,194,0.28)';
+      c.lineWidth = 4;
+      c.stroke();
+      c.beginPath();
+      c.moveTo(T.x, T.y);
+      c.lineTo(R.x, R.y);
+      c.lineTo(B.x, B.y);
+      c.strokeStyle = 'rgba(32,66,22,0.16)';
+      c.lineWidth = 7;
+      c.stroke();
+
+      // Травинки-бахрома по кромке.
+      for (let i = 0; i < 120; i++) {
+        const side = i % 4;
+        let x, y;
+        if (side === 0) { const k = rnd(); x = L.x + (T.x - L.x) * k; y = L.y + (T.y - L.y) * k; }
+        else if (side === 1) { const k = rnd(); x = T.x + (R.x - T.x) * k; y = T.y + (R.y - T.y) * k; }
+        else if (side === 2) { const k = rnd(); x = R.x + (B.x - R.x) * k; y = R.y + (B.y - R.y) * k; }
+        else { const k = rnd(); x = B.x + (L.x - B.x) * k; y = B.y + (L.y - B.y) * k; }
+        const len = 2 + rnd() * 4;
+        c.strokeStyle = side < 2 ? 'rgba(150,206,98,0.55)' : 'rgba(52,104,36,0.55)';
+        c.lineWidth = 1.1;
+        c.beginPath();
+        c.moveTo(x, y);
+        c.lineTo(x + (rnd() - 0.5) * 2, y - len);
+        c.stroke();
+      }
+
       c.restore();
 
-      // свисающие лианы
-      for (let i = 0; i < 6; i++) {
-        const t = (i + 0.5) / 6;
+      // Свисающие лианы с листьями (чем ближе к зрителю, тем длиннее).
+      const vineN = 13;
+      for (let i = 0; i < vineN; i++) {
+        const t = (i + 0.5) / vineN;
         let x, y;
         if (t < 0.5) {
           const k = t / 0.5;
@@ -483,13 +902,48 @@
           const k = (t - 0.5) / 0.5;
           x = B.x + (L.x - B.x) * k; y = B.y + (L.y - B.y) * k;
         }
-        const len = 22 + ((i * 31) % 30);
+        const len = 26 + ((i * 37) % 54);
+        const endX = x - 2 + Math.sin(i * 1.7) * 7;
         c.beginPath();
-        c.moveTo(x, y + 6);
-        c.quadraticCurveTo(x + 6, y + len * 0.6, x - 2, y + len);
-        c.strokeStyle = '#4f8f3c';
-        c.lineWidth = 4;
+        c.moveTo(x, y + 5);
+        c.quadraticCurveTo(x + 7, y + len * 0.6, endX, y + len);
+        c.strokeStyle = 'rgba(30,60,24,0.45)';
+        c.lineWidth = 5.5;
         c.stroke();
+        c.strokeStyle = i % 3 ? '#4f8f3c' : '#5da346';
+        c.lineWidth = 3.4;
+        c.stroke();
+        const leaves = 2 + (i % 3);
+        for (let k = 0; k < leaves; k++) {
+          const lt = 0.25 + 0.6 * (k / leaves);
+          const u = 1 - lt;
+          const lx = u * u * x + 2 * u * lt * (x + 7) + lt * lt * endX;
+          const ly = u * u * (y + 5) + 2 * u * lt * (y + len * 0.6) + lt * lt * (y + len);
+          c.fillStyle = k % 2 ? '#68b34d' : '#4c8f3a';
+          c.beginPath();
+          c.ellipse(lx + (k % 2 ? 4 : -4), ly, 4.6, 2.4, (k % 2 ? 0.5 : -0.5), 0, Math.PI * 2);
+          c.fill();
+        }
+      }
+
+      // Облака снизу: несколько пухлых клубов, скала уходит в облачный слой.
+      for (let i = 0; i < 7; i++) {
+        const cx0 = (rnd() - 0.5) * 1300;
+        const cy0 = B.y + 60 + rnd() * 250;
+        const size = 30 + rnd() * 46;
+        for (let k = 0; k < 4; k++) {
+          const px = cx0 + (k - 1.5) * size * 0.85 + (rnd() - 0.5) * 16;
+          const py = cy0 + (rnd() - 0.5) * size * 0.42;
+          const r = size * (0.55 + rnd() * 0.45);
+          const g = c.createRadialGradient(px, py - r * 0.25, 0, px, py, r);
+          g.addColorStop(0, 'rgba(255,255,255,0.40)');
+          g.addColorStop(0.45, 'rgba(240,249,255,0.26)');
+          g.addColorStop(1, 'rgba(226,242,255,0)');
+          c.fillStyle = g;
+          c.beginPath();
+          c.arc(px, py, r, 0, Math.PI * 2);
+          c.fill();
+        }
       }
 
       this.groundRect = { x: -W / 2, y: top, w: W, h: cacheH };
@@ -502,23 +956,19 @@
       this.islets = [];
     },
 
-    fitIsland() {
+    fitIsland(whole) {
       const avail = this.viewInsets();
       const sceneW = Iso.W >= 1000 ? Math.min(avail.w, DESKTOP_SCENE_MAX) : avail.w;
-      let b = this.screenBounds();
+      const fit = C.FIT_ZOOM || { MAX: 1.2, MIN_MOBILE: 0.7, MIN_DESKTOP: 0.8, MOBILE_WIDTH: 700 };
+      const b = whole ? this.screenBounds() : this.baseFitBounds();
       let z = this.zoomForBounds(b, avail, sceneW);
 
-      // Для маленькой базы не приближаемся сильнее, чем область 24×24
-      // вокруг Цитадели — но только если это не мешает комфортному зуму.
-      const c24 = this.citadelScreenBounds();
-      if (c24) {
-        const z24 = this.zoomForBounds(c24, avail, sceneW);
-        const span = (b.x1 - b.x0) + (b.y1 - b.y0);
-        const span24 = (c24.x1 - c24.x0) + (c24.y1 - c24.y0);
-        if (span < span24 && z24 >= 0.6) { b = c24; z = z24; }
-      }
+      // Стартовый вид: база + 2 клетки, но не мельче телефона/десктопа.
+      const mobile = Iso.W < (fit.MOBILE_WIDTH || 700);
+      const floor = mobile ? fit.MIN_MOBILE : fit.MIN_DESKTOP;
+      const ceil = whole ? 0.95 : fit.MAX;
+      z = Math.max(whole ? FIT_MIN_ZOOM : floor, Math.min(ceil, z));
 
-      z = Math.max(FIT_MIN_ZOOM, Math.min(FIT_MAX_ZOOM, z));
       Iso.cam.zoom = z;
       const px = (b.x0 + b.x1) / 2;
       const py = ((b.cy0 != null ? b.cy0 : b.y0) + (b.cy1 != null ? b.cy1 : b.y1)) / 2;
@@ -533,6 +983,30 @@
       this._fitZoom = z;
       // ручной зум не мельче 0.45, но и не мельче уже показанной базы
       this.minZoom = Math.min(MIN_VILLAGE_ZOOM, z);
+    },
+
+    // bbox всех построек + 2 клетки запаса.
+    baseFitBounds() {
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (const b of (S.game && S.game.buildings) || []) {
+        const def = S.def(b.type);
+        if (!def || !def.size) continue;
+        if (b.x < x0) x0 = b.x;
+        if (b.y < y0) y0 = b.y;
+        if (b.x + def.size[0] > x1) x1 = b.x + def.size[0];
+        if (b.y + def.size[1] > y1) y1 = b.y + def.size[1];
+      }
+      if (!isFinite(x0)) {
+        const th = S.th();
+        const td = S.def('townhall');
+        const cx = th ? th.x + (td ? td.size[0] / 2 : 2) : C.GRID / 2;
+        const cy = th ? th.y + (td ? td.size[1] / 2 : 2) : C.GRID / 2;
+        x0 = cx - 4; y0 = cy - 4; x1 = cx + 4; y1 = cy + 4;
+      }
+      const pad = 2;
+      // Запас сверху только под реальную высоту арта (~1.5 клетки),
+      // а не 220px пустоты — иначе fit всегда упирается в нижний порог.
+      return this.boundsFromTiles(x0 - pad, y0 - pad, x1 + pad, y1 + pad, 78);
     },
 
     // Сколько места реально доступно между HUD и доком.
@@ -597,7 +1071,7 @@
       return this.boundsFromTiles(cx - 12, cy - 12, cx + 12, cy + 12);
     },
 
-    boundsFromTiles(x0, y0, x1, y1) {
+    boundsFromTiles(x0, y0, x1, y1, artPad) {
       const pts = [
         Iso.project(x0, y0), Iso.project(x1, y0),
         Iso.project(x1, y1), Iso.project(x0, y1)
@@ -609,7 +1083,8 @@
         if (p.y < minY) minY = p.y;
         if (p.y > maxY) maxY = p.y;
       }
-      return { x0: minX - 16, y0: minY - 220, x1: maxX + 16, y1: maxY + 16, cy0: minY, cy1: maxY };
+      const top = artPad == null ? 220 : artPad;
+      return { x0: minX - 16, y0: minY - top, x1: maxX + 16, y1: maxY + 16, cy0: minY, cy1: maxY };
     },
 
     zoomForBounds(b, avail, sceneW) {
@@ -751,20 +1226,201 @@
     },
 
     makeDecor() {
-      let seed = 1337;
+      let seed = 20261130;
       const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
       const items = [];
       const m = 3;
-      const put = (x, y) => items.push({
-        x: +x.toFixed(2), y: +y.toFixed(2),
-        kind: rnd() < 0.78 ? 'tree' : 'rock',
-        s: 0.66 + rnd() * 0.45
-      });
-      for (let i = 0; i < 8; i++) put(0 + rnd() * C.GRID, -m + 0.4 + rnd() * 1.4);
-      for (let i = 0; i < 8; i++) put(0 + rnd() * C.GRID, C.GRID + 1.2 + rnd() * 1.4);
-      for (let i = 0; i < 7; i++) put(-m + 0.4 + rnd() * 1.4, 0 + rnd() * C.GRID);
-      for (let i = 0; i < 7; i++) put(C.GRID + 1.2 + rnd() * 1.4, 0 + rnd() * C.GRID);
+      const G = C.GRID;
+
+      const blocked = (x, y, pad) => {
+        const p = pad == null ? 0.7 : pad;
+        for (const b of S.game.buildings || []) {
+          const def = S.def(b.type);
+          if (!def || !def.size) continue;
+          if (x > b.x - p && x < b.x + def.size[0] + p &&
+              y > b.y - p && y < b.y + def.size[1] + p) return true;
+        }
+        for (const o of S.game.obstacles || []) {
+          if (Math.abs(o.x + 0.5 - x) < 1.1 && Math.abs(o.y + 0.5 - y) < 1.1) return true;
+        }
+        return false;
+      };
+
+      const add = (kind, x, y, variant, s) => {
+        if (blocked(x, y, kind === 'tree' ? 1.3 : 0.8)) return false;
+        if (x < -m + 0.2 || y < -m + 0.2 || x > G + m - 0.2 || y > G + m - 0.2) return false;
+        items.push({
+          kind, x: +x.toFixed(2), y: +y.toFixed(2),
+          variant: variant == null ? (rnd() * 3) | 0 : variant,
+          s: s == null ? 0.86 + rnd() * 0.42 : s,
+          phase: rnd() * Math.PI * 2,
+          seed: (seed % 9973)
+        });
+        return true;
+      };
+
+      // Края острова: плотная живая рамка из деревьев/кустов/камней.
+      const ring = [
+        { n: 9, fx: () => 0 + rnd() * G, fy: () => -m + 0.7 + rnd() * 1.5 },
+        { n: 9, fx: () => 0 + rnd() * G, fy: () => G + 1.0 + rnd() * 1.5 },
+        { n: 8, fx: () => -m + 0.7 + rnd() * 1.5, fy: () => 0 + rnd() * G },
+        { n: 8, fx: () => G + 1.0 + rnd() * 1.5, fy: () => 0 + rnd() * G }
+      ];
+      for (const side of ring) {
+        for (let i = 0; i < side.n; i++) {
+          const x = side.fx(), y = side.fy();
+          const r = rnd();
+          if (r < 0.56) add('tree', x, y, (rnd() * 3) | 0, 0.92 + rnd() * 0.42);
+          else if (r < 0.76) add('bush', x, y, (rnd() * 3) | 0, 0.85 + rnd() * 0.35);
+          else if (r < 0.88) add('rock', x, y, (rnd() * 2) | 0, 0.8 + rnd() * 0.4);
+          else if (r < 0.95) add('ruin', x, y, (rnd() * 2) | 0, 0.85 + rnd() * 0.3);
+          else add('flowers', x, y, (rnd() * 3) | 0, 0.9 + rnd() * 0.35);
+        }
+      }
+
+      // Пустые места внутри базы: кусты, цветы, камни, редкие деревья.
+      let made = 0;
+      for (let tries = 0; tries < 280 && made < 52; tries++) {
+        const x = 0.5 + rnd() * (G - 1);
+        const y = 0.5 + rnd() * (G - 1);
+        if (blocked(x, y, 1.0)) continue;
+        const r = rnd();
+        let ok = false;
+        if (r < 0.30) ok = add('bush', x, y, (rnd() * 3) | 0, 0.8 + rnd() * 0.3);
+        else if (r < 0.52) ok = add('flowers', x, y, (rnd() * 3) | 0, 0.85 + rnd() * 0.3);
+        else if (r < 0.72) ok = add('rock', x, y, (rnd() * 2) | 0, 0.75 + rnd() * 0.3);
+        else if (r < 0.84) ok = add('tree', x, y, (rnd() * 3) | 0, 0.82 + rnd() * 0.3);
+        else if (r < 0.94) ok = add('ruin', x, y, (rnd() * 2) | 0, 0.75 + rnd() * 0.25);
+        else ok = add('grass', x, y, 0, 0.9 + rnd() * 0.3);
+        if (ok) made++;
+      }
+
+      // Пара «смотровых» статуй у края — ориентиры, как в CoC.
+      add('ruin', G * 0.5, -m + 1.1, 1, 1.15);
+      add('ruin', G * 0.5, G + m - 1.2, 1, 1.15);
+
       this.decor = items;
+      if (Sky.Art && Sky.Art.drawDecor) {
+        for (const d of items) this.decorSprite(d);
+      }
+    },
+
+    // Детерминированные пропсы у 30–40% зданий (бочки, ящики, факелы, флажки).
+    ensureProps() {
+      const list = S.game.buildings || [];
+      let key = '';
+      for (let i = 0; i < list.length; i++) {
+        const b = list[i];
+        key += b.uid + ':' + b.type + ':' + b.x + ':' + b.y + ':' + (b.level || 1) + ';';
+      }
+      if (this._propsKey === key && this.props) return;
+      this._propsKey = key;
+      const props = [];
+      const G = C.GRID;
+      const cand = [];
+      let nonWall = 0;
+      for (const b of list) {
+        if (b.type === 'wall') continue;
+        const def = S.def(b.type);
+        if (!def || !def.size) continue;
+        nonWall++;
+        let h = 7;
+        const str = b.uid + ':' + b.type + ':' + b.x + ':' + b.y;
+        for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) % 10007;
+        h = h / 10007;
+        cand.push({ b, def, h });
+      }
+      cand.sort((a, z) => a.h - z.h);
+      const target = Math.max(1, Math.round(nonWall * 0.36));
+      const free = (tx, ty) => {
+        if (tx < 0.2 || ty < 0.2 || tx > G - 0.2 || ty > G - 0.2) return false;
+        if (S.at(Math.floor(tx), Math.floor(ty))) return false;
+        if (S.obstacleAt && S.obstacleAt(Math.floor(tx), Math.floor(ty))) return false;
+        return true;
+      };
+      for (const c of cand) {
+        if (props.length >= target) break;
+        const b = c.b, def = c.def, h = c.h;
+        const w = def.size[0], hh = def.size[1];
+        const spots = [
+          { x: b.x + w + 0.28 + h * 0.9, y: b.y + hh - 0.55 },
+          { x: b.x + w - 0.45, y: b.y - 0.42 },
+          { x: b.x - 0.38, y: b.y + hh - 0.62 }
+        ];
+        let spot = null;
+        for (const sp of spots) if (free(sp.x, sp.y)) { spot = sp; break; }
+        if (!spot) continue;
+        let kind;
+        const cat = def.category;
+        const r = h * 7 % 1;
+        if (b.type === 'townhall') kind = r < 0.5 ? 'flag' : 'platform';
+        else if (cat === 'defense') kind = r < 0.34 ? 'barrel' : r < 0.64 ? 'crate' : r < 0.84 ? 'torch' : 'flag';
+        else if (cat === 'resource' || cat === 'storage') kind = r < 0.4 ? 'barrel' : r < 0.72 ? 'sacks' : 'crate';
+        else if (b.type === 'builder_hut') kind = r < 0.6 ? 'crate' : 'barrel';
+        else kind = r < 0.45 ? 'barrel' : r < 0.75 ? 'crate' : 'sacks';
+        props.push({
+          kind, x: +spot.x.toFixed(2), y: +spot.y.toFixed(2),
+          s: 0.78 + (h * 3 % 1) * 0.28,
+          seed: (h * 1000) | 0,
+          variant: 0
+        });
+      }
+      this.props = props;
+      if (Sky.Art && Sky.Art.drawProp) {
+        for (const pr of props) if (pr.kind !== 'torch') this.propSprite(pr);
+      }
+    },
+
+    decorVisible(d) {
+      const p = Iso.worldToScreen(d.x, d.y);
+      const pad = 60 + 140 * (Iso.cam.zoom || 1);
+      return p.x > -pad && p.x < Iso.W + pad && p.y > -pad && p.y < Iso.H + pad;
+    },
+
+    // Декор рисуется один раз в спрайт, в кадре — только drawImage + поворот.
+    decorSprite(d) {
+      const SS = Math.min(2, Math.max(1.5, (Iso.dpr || 1) * 1.2));
+      const b = DECOR_BOX[d.kind] || DECOR_BOX.grass;
+      const s = d.s || 1;
+      const key = SS + '|' + d.kind + '|' + d.variant + '|' + s.toFixed(2) + '|' + (d.seed || 0);
+      if (d._spr && d._sprKey === key) return d._spr;
+      const w = Math.max(4, Math.round(b.w * s));
+      const h = Math.max(4, Math.round(b.h * s));
+      const cv = document.createElement('canvas');
+      cv.width = Math.ceil(w * SS);
+      cv.height = Math.ceil(h * SS);
+      const c = cv.getContext('2d');
+      c.setTransform(SS, 0, 0, SS, -b.x * s * SS, -b.y * s * SS);
+      if (Sky.Art && Sky.Art.drawDecor) {
+        Sky.Art.drawDecor(c, {
+          kind: d.kind, variant: d.variant, s, t: 0,
+          seed: d.seed, phase: d.phase
+        });
+      }
+      const spr = { canvas: cv, x: b.x * s, y: b.y * s, w, h };
+      d._spr = spr;
+      d._sprKey = key;
+      return spr;
+    },
+
+    propSprite(pr) {
+      const SS = Math.min(2, Math.max(1.5, (Iso.dpr || 1) * 1.2));
+      const b = PROP_BOX[pr.kind] || PROP_BOX.barrel;
+      const s = pr.s || 1;
+      const key = SS + '|' + pr.kind + '|' + s.toFixed(2) + '|' + (pr.seed || 0);
+      if (pr._spr && pr._sprKey === key) return pr._spr;
+      const w = Math.max(4, Math.round(b.w * s));
+      const h = Math.max(4, Math.round(b.h * s));
+      const cv = document.createElement('canvas');
+      cv.width = Math.ceil(w * SS);
+      cv.height = Math.ceil(h * SS);
+      const c = cv.getContext('2d');
+      c.setTransform(SS, 0, 0, SS, -b.x * s * SS, -b.y * s * SS);
+      if (Sky.Art && Sky.Art.drawProp) Sky.Art.drawProp(c, { kind: pr.kind, s, t: 0, seed: pr.seed });
+      const spr = { canvas: cv, x: b.x * s, y: b.y * s, w, h };
+      pr._spr = spr;
+      pr._sprKey = key;
+      return spr;
     },
 
     /* ================= цикл ================= */
@@ -884,22 +1540,13 @@
       ctx.fill();
 
       this.drawClouds(ctx, now);
+      this.drawBirds(ctx, now);
 
       Iso.begin(ctx);
 
       if (!this.ground) { Iso.end(ctx); return; }
       const gr = this.groundRect;
       ctx.drawImage(this.ground, gr.x, gr.y, gr.w, gr.h);
-
-      // декор
-      for (const d of this.decor || []) {
-        const p = Iso.project(d.x, d.y);
-        ctx.save();
-        ctx.translate(p.x, p.y);
-        if (d.kind === 'tree') drawTree(ctx, d.s);
-        else drawRock(ctx, d.s);
-        ctx.restore();
-      }
 
       // травяной след под 3D-зданиями (под спрайтами, над землёй)
       if (Sky.Art && Sky.Art.drawGrassTrail && Sky.Assets && Sky.Assets.has) {
@@ -923,8 +1570,9 @@
       // подсветка клеток при размещении
       // (рисуется поверх зданий, чтобы её было видно)
 
-      // здания + препятствия + призрак, сортировка по глубине
+      // здания + препятствия + декор + пропсы, сортировка по глубине
       this.ensureSpriteCache();
+      this.ensureProps();
       this._fillCache = null;
       const list = [];
       for (const b of S.game.buildings) {
@@ -936,6 +1584,19 @@
       for (const o of S.game.obstacles || []) {
         if (!this.obstacleOnScreen(o)) continue;
         list.push({ o, depth: o.x + 0.5 + o.y + 0.5 });
+      }
+      if (Sky.Art && Sky.Art.drawDecor) {
+        for (const d of this.decor || []) {
+          if (!this.decorVisible(d)) continue;
+          list.push({ d, depth: d.x + d.y + 0.62 });
+        }
+      }
+      if (Sky.Art && Sky.Art.drawProp) {
+        for (const pr of this.props || []) {
+          const p = Iso.worldToScreen(pr.x, pr.y);
+          if (p.x < -60 || p.x > Iso.W + 60 || p.y < -60 || p.y > Iso.H + 60) continue;
+          list.push({ p: pr, depth: pr.x + pr.y + 0.18 });
+        }
       }
       let ghostItem = null;
       if (this.placing) {
@@ -953,8 +1614,34 @@
 
       for (const it of list) {
         if (it.o) this.drawObstacle(ctx, it.o, now);
-        else this.drawBuilding(ctx, it.b, it.def);
+        else if (it.b) this.drawBuilding(ctx, it.b, it.def);
+        else if (it.d) {
+          const d = it.d;
+          const p = Iso.project(d.x, d.y);
+          const spr = this.decorSprite(d);
+          const amp = d.kind === 'flowers' ? 0.035 : d.kind === 'grass' ? 0.03 : d.kind === 'tree' ? 0.022 : 0.016;
+          const sway = Math.sin(now * 0.0013 + d.phase) * amp + Math.sin(now * 0.0027 + d.phase * 1.9) * amp * 0.4;
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(sway);
+          ctx.drawImage(spr.canvas, spr.x, spr.y, spr.w, spr.h);
+          ctx.restore();
+        } else if (it.p) {
+          const pr = it.p;
+          const p = Iso.project(pr.x, pr.y);
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          if (pr.kind === 'torch') {
+            Sky.Art.drawProp(ctx, { kind: pr.kind, s: pr.s, t: now, seed: pr.seed });
+          } else {
+            const spr = this.propSprite(pr);
+            ctx.drawImage(spr.canvas, spr.x, spr.y, spr.w, spr.h);
+          }
+          ctx.restore();
+        }
       }
+
+      this.drawButterflies(ctx, now);
 
       if (ghostItem) {
         if (this.placing || this.moving) this.drawPlacementOverlay(ctx);
@@ -963,7 +1650,7 @@
         ctx.translate(p.x, p.y);
         ctx.globalAlpha = 0.75;
         this.drawBuildingArt(ctx, ghostItem.type, ghostItem.level || 1, ghostItem.def, null,
-          ghostItem.type === 'cannon' || ghostItem.type === 'mortar' || ghostItem.type === 'air_defense' ? 135 : 0,
+          ghostItem.type === 'cannon' || ghostItem.type === 'mortar' || ghostItem.type === 'air_defense' || ghostItem.type === 'xbow' || ghostItem.type === 'inferno_tower' ? 135 : 0,
           ghostItem.type === 'wall' ? 'single' : null,
           ghostItem.type === 'wall' ? 0 : null);
         ctx.restore();
@@ -975,12 +1662,106 @@
 
       Iso.end(ctx);
 
+      // единый тёплый свет, контактная виньетка и дымка у краёв
+      this.drawAtmosphere(ctx, now);
+
       // экранные бейджи и шкалы ресурсов
       this.drawResourceBars(ctx);
       this.drawBadges(ctx, now);
       this.drawLevels(ctx);
       this.drawObstacleTimers(ctx);
       this.drawCollectAll(ctx);
+    },
+
+    drawAtmosphere(ctx, now) {
+      const W = Iso.W, H = Iso.H;
+      const key = W + 'x' + H;
+      if (!this._atmo || this._atmoKey !== key) {
+        const cv = document.createElement('canvas');
+        cv.width = Math.max(1, Math.round(W));
+        cv.height = Math.max(1, Math.round(H));
+        const a = cv.getContext('2d');
+        // Тёплый свет с верхнего левого края — общее направление для всего арта.
+        const warm = a.createRadialGradient(W * 0.2, H * 0.06, 20, W * 0.2, H * 0.06, Math.max(W, H) * 0.9);
+        warm.addColorStop(0, 'rgba(255,236,176,0.13)');
+        warm.addColorStop(0.45, 'rgba(255,228,160,0.045)');
+        warm.addColorStop(1, 'rgba(255,228,160,0)');
+        a.fillStyle = warm;
+        a.fillRect(0, 0, W, H);
+
+        // Прохладная тень в правом нижнем углу — объём.
+        const cool = a.createLinearGradient(W, H, W * 0.35, H * 0.25);
+        cool.addColorStop(0, 'rgba(36,74,112,0.10)');
+        cool.addColorStop(0.6, 'rgba(36,74,112,0.025)');
+        cool.addColorStop(1, 'rgba(36,74,112,0)');
+        a.fillStyle = cool;
+        a.fillRect(0, 0, W, H);
+
+        // Дымка у нижней кромки — остров парит в облаках.
+        const haze = a.createLinearGradient(0, H * 0.72, 0, H);
+        haze.addColorStop(0, 'rgba(226,244,255,0)');
+        haze.addColorStop(1, 'rgba(226,244,255,0.10)');
+        a.fillStyle = haze;
+        a.fillRect(0, H * 0.72, W, H * 0.28);
+
+        // Мягкая виньетка по краям, интерфейс остаётся читаемым.
+        const vig = a.createRadialGradient(W / 2, H * 0.46, Math.min(W, H) * 0.36,
+          W / 2, H * 0.46, Math.max(W, H) * 0.78);
+        vig.addColorStop(0, 'rgba(16,34,22,0)');
+        vig.addColorStop(0.7, 'rgba(16,34,22,0.035)');
+        vig.addColorStop(1, 'rgba(12,28,18,0.17)');
+        a.fillStyle = vig;
+        a.fillRect(0, 0, W, H);
+        this._atmo = cv;
+        this._atmoKey = key;
+      }
+      ctx.drawImage(this._atmo, 0, 0, W, H);
+    },
+
+    drawBirds(ctx, now) {
+      if (!Sky.Art || !Sky.Art.drawBird) return;
+      if (!this._birds) {
+        let seed = 505;
+        const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+        this._birds = [];
+        for (let i = 0; i < 3; i++) {
+          this._birds.push({
+            y: 0.08 + rnd() * 0.28,
+            amp: 8 + rnd() * 16,
+            sp: 0.018 + rnd() * 0.02,
+            off: rnd(),
+            s: 0.65 + rnd() * 0.5,
+            flap: rnd() * 6
+          });
+        }
+      }
+      const t = now * 0.001;
+      const span = Iso.W + 280;
+      for (const b of this._birds) {
+        let f = (b.off + t * b.sp) % 1;
+        if (f < 0) f += 1;
+        const x = f * span - 140;
+        const y = b.y * Iso.H + Math.sin(t * 1.3 + b.flap) * b.amp;
+        Sky.Art.drawBird(ctx, x, y, b.s, t * 7 + b.flap);
+      }
+    },
+
+    drawButterflies(ctx, now) {
+      if (!Sky.Art || !Sky.Art.drawButterfly) return;
+      if (!this._flies) {
+        this._flies = (this.decor || [])
+          .filter(d => d.kind === 'flowers')
+          .slice(0, 3)
+          .map((d, i) => ({ x: d.x, y: d.y, seed: 1.3 + i * 2.7, col: ['#ffd257', '#ff9ec7', '#9fd8ff'][i % 3] }));
+      }
+      if (!this._flies.length) return;
+      const t = now * 0.001;
+      for (const f of this._flies) {
+        const p = Iso.project(f.x, f.y);
+        const x = p.x + Math.sin(t * 1.1 + f.seed) * 18;
+        const y = p.y - 24 + Math.cos(t * 1.6 + f.seed * 2) * 9;
+        Sky.Art.drawButterfly(ctx, x, y, 0.9, now, f.seed, f.col);
+      }
     },
 
     drawBuildingArt(ctx, type, level, def, fill, angle, shape, mask, spinFrame) {
@@ -1030,7 +1811,7 @@
       const finfo = this.resourceFill(b);
       const mask = b.type === 'wall' ? wallMaskAt(b.x, b.y) : null;
       const shape = mask != null ? wallShapeFromMask(mask) : null;
-      const angle = (b.type === 'cannon' || b.type === 'mortar' || b.type === 'air_defense') ? 135 : 0;
+      const angle = (b.type === 'cannon' || b.type === 'mortar' || b.type === 'air_defense' || b.type === 'xbow' || b.type === 'inferno_tower') ? 135 : 0;
       const spin = !!(Sky.Assets && Sky.Assets.hasSpin && Sky.Assets.hasSpin(b.type));
       const spinFrame = spin ? Math.floor(performance.now() / 1000 * 7) : null;
       const sprite = spin ? null : (b.type === 'wall'
@@ -1260,7 +2041,7 @@
           if (!b) return;
           Sky.Audio.play('click');
           const v = b.dataset.view;
-          if (v === 'fit') { this.fitIsland(); return; }
+          if (v === 'fit') { this.fitIsland(true); return; }
           const factor = v === 'in' ? 1.3 : 1 / 1.3;
           const z = Math.max(this.minZoom || MIN_VILLAGE_ZOOM, Iso.cam.zoom * factor);
           Iso.setZoom(z, Iso.W / 2, Iso.H / 2);

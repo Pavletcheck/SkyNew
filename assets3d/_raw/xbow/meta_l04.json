@@ -1,0 +1,144 @@
+{
+ "kind": "xbow",
+ "level": 4,
+ "cell": 512,
+ "px_per_tile": 164.56,
+ "anchor": [
+  256.0,
+  312.32
+ ],
+ "footprint": [
+  3,
+  3
+ ],
+ "frames": {
+  "ang000": {
+   "file": "assets3d/_raw/xbow/lvl04/ang000.png",
+   "angle": 0.0,
+   "muzzle": [
+    164.18,
+    286.23
+   ]
+  },
+  "ang022.5": {
+   "file": "assets3d/_raw/xbow/lvl04/ang022.5.png",
+   "angle": 22.5,
+   "muzzle": [
+    206.31,
+    303.82
+   ]
+  },
+  "ang045": {
+   "file": "assets3d/_raw/xbow/lvl04/ang045.png",
+   "angle": 45.0,
+   "muzzle": [
+    256.0,
+    310.0
+   ]
+  },
+  "ang067.5": {
+   "file": "assets3d/_raw/xbow/lvl04/ang067.5.png",
+   "angle": 67.5,
+   "muzzle": [
+    305.69,
+    303.82
+   ]
+  },
+  "ang090": {
+   "file": "assets3d/_raw/xbow/lvl04/ang090.png",
+   "angle": 90.0,
+   "muzzle": [
+    347.82,
+    286.23
+   ]
+  },
+  "ang112.5": {
+   "file": "assets3d/_raw/xbow/lvl04/ang112.5.png",
+   "angle": 112.5,
+   "muzzle": [
+    375.96,
+    259.9
+   ]
+  },
+  "ang135": {
+   "file": "assets3d/_raw/xbow/lvl04/ang135.png",
+   "angle": 135.0,
+   "muzzle": [
+    385.85,
+    228.84
+   ]
+  },
+  "ang157.5": {
+   "file": "assets3d/_raw/xbow/lvl04/ang157.5.png",
+   "angle": 157.5,
+   "muzzle": [
+    375.96,
+    197.79
+   ]
+  },
+  "ang180": {
+   "file": "assets3d/_raw/xbow/lvl04/ang180.png",
+   "angle": 180.0,
+   "muzzle": [
+    347.82,
+    171.46
+   ]
+  },
+  "ang202.5": {
+   "file": "assets3d/_raw/xbow/lvl04/ang202.5.png",
+   "angle": 202.5,
+   "muzzle": [
+    305.69,
+    153.87
+   ]
+  },
+  "ang225": {
+   "file": "assets3d/_raw/xbow/lvl04/ang225.png",
+   "angle": 225.0,
+   "muzzle": [
+    256.0,
+    147.69
+   ]
+  },
+  "ang247.5": {
+   "file": "assets3d/_raw/xbow/lvl04/ang247.5.png",
+   "angle": 247.5,
+   "muzzle": [
+    206.31,
+    153.87
+   ]
+  },
+  "ang270": {
+   "file": "assets3d/_raw/xbow/lvl04/ang270.png",
+   "angle": 270.0,
+   "muzzle": [
+    164.18,
+    171.46
+   ]
+  },
+  "ang292.5": {
+   "file": "assets3d/_raw/xbow/lvl04/ang292.5.png",
+   "angle": 292.5,
+   "muzzle": [
+    136.04,
+    197.79
+   ]
+  },
+  "ang315": {
+   "file": "assets3d/_raw/xbow/lvl04/ang315.png",
+   "angle": 315.0,
+   "muzzle": [
+    126.15,
+    228.84
+   ]
+  },
+  "ang337.5": {
+   "file": "assets3d/_raw/xbow/lvl04/ang337.5.png",
+   "angle": 337.5,
+   "muzzle": [
+    136.04,
+    259.9
+   ]
+  }
+ }
+}
