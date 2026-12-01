@@ -1,0 +1,24 @@
+{
+ "kind": "dark_spell_factory",
+ "level": 6,
+ "cell": 512,
+ "px_per_tile": 164.56,
+ "footprint": [
+  3,
+  3
+ ],
+ "frames": {
+  "main": {
+   "file": "assets3d/_raw/dark_spell_factory/lvl06/main.png",
+   "angle": 0,
+   "smoke": [
+    256.0,
+    152.77
+   ]
+  }
+ },
+ "anchor": [
+  256.0,
+  335.94
+ ]
+}

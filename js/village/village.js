@@ -155,7 +155,6 @@
       if (Sky.Scenes && Sky.Scenes.currentName && Sky.Scenes.currentName !== 'village') return;
       const items = [
         { id: 'shop', label: 'Строить', icon: 'i-hammer', onClick: () => this.openShop() },
-        { id: 'army', label: 'Армия', icon: 'i-shield', badge: this.armyBadge(), onClick: () => this.openArmy() },
         { id: 'attack', label: 'В бой', icon: 'i-swords', big: true, onClick: () => this.attack() },
         { id: 'settings', label: 'Ещё', icon: 'i-gear', onClick: () => this.openSettings() }
       ];
@@ -719,102 +718,8 @@
         }
       }
 
-      // Протоптанные дорожки между постройками: светло-земляные, мягкие края.
-      const nodes = [];
-      for (const b of S.game.buildings || []) {
-        if (b.type === 'wall') continue;
-        const def = S.def(b.type);
-        if (!def || !def.size) continue;
-        nodes.push({ x: b.x + def.size[0] / 2, y: b.y + def.size[1] / 2, uid: b.uid });
-      }
-      // Вытоптанная земля по периметру построек — следы жизни.
-      for (const b of S.game.buildings || []) {
-        if (b.type === 'wall') continue;
-        const def = S.def(b.type);
-        if (!def || !def.size) continue;
-        const p = Iso.project(b.x + def.size[0] / 2, b.y + def.size[1] / 2);
-        const hw = (def.size[0] + def.size[1]) * Iso.TW / 4;
-        const hh = (def.size[0] + def.size[1]) * Iso.TH / 4;
-        c.save();
-        c.translate(p.x, p.y);
-        c.scale(1, hh / Math.max(1, hw));
-        const ag = c.createRadialGradient(0, 0, hw * 0.55, 0, 0, hw * 1.32);
-        ag.addColorStop(0, 'rgba(178,154,104,0.15)');
-        ag.addColorStop(0.6, 'rgba(178,154,104,0.09)');
-        ag.addColorStop(1, 'rgba(178,154,104,0)');
-        c.fillStyle = ag;
-        c.beginPath();
-        c.arc(0, 0, hw * 1.32, 0, TAU);
-        c.fill();
-        c.restore();
-      }
-      if (nodes.length > 1) {
-        const edgeKey = (a, b) => (a.uid < b.uid ? a.uid + ':' + b.uid : b.uid + ':' + a.uid);
-        const done = Object.create(null);
-        const drawTrail = (a, b, i) => {
-          const key = edgeKey(a, b);
-          if (done[key]) return;
-          done[key] = 1;
-          const pa = Iso.project(a.x, a.y);
-          const pb = Iso.project(b.x, b.y);
-          const mx = (pa.x + pb.x) / 2;
-          const my = (pa.y + pb.y) / 2;
-          const dx = pb.x - pa.x, dy = pb.y - pa.y;
-          const len = Math.hypot(dx, dy) || 1;
-          const bend = (rnd() - 0.5) * Math.min(len * 0.22, 46);
-          const cxp = mx - dy / len * bend;
-          const cyp = my + dx / len * bend;
-          const stroke = (style, lw) => {
-            c.strokeStyle = style;
-            c.lineWidth = lw;
-            c.beginPath();
-            c.moveTo(pa.x, pa.y);
-            c.quadraticCurveTo(cxp, cyp, pb.x, pb.y);
-            c.stroke();
-          };
-          c.save();
-          c.lineCap = 'round';
-          c.lineJoin = 'round';
-          stroke('rgba(96,78,48,0.10)', 27);
-          stroke('rgba(172,148,100,0.24)', 21);
-          stroke('rgba(208,186,136,0.30)', 13);
-          stroke('rgba(228,211,168,0.20)', 6);
-          // камешки по обочинам
-          for (let k = 0; k < 10; k++) {
-            const t = (k + 0.5) / 10;
-            const u = 1 - t;
-            const px = u * u * pa.x + 2 * u * t * cxp + t * t * pb.x;
-            const py = u * u * pa.y + 2 * u * t * cyp + t * t * pb.y;
-            const off = (rnd() - 0.5) * 18;
-            c.fillStyle = 'rgba(120,110,88,0.35)';
-            c.beginPath();
-            c.ellipse(px + off, py + 2, 1.4 + rnd() * 2, 0.9 + rnd(), 0, 0, TAU);
-            c.fill();
-          }
-          c.restore();
-        };
-        // Каждое здание — к двум ближайшим + к Цитадели.
-        for (let i = 0; i < nodes.length; i++) {
-          const a = nodes[i];
-          const near = nodes
-            .map((b, j) => ({ b, j, d: Math.hypot(b.x - a.x, b.y - a.y) }))
-            .filter(o => o.j !== i)
-            .sort((p, q) => p.d - q.d);
-          for (let k = 0; k < Math.min(2, near.length); k++) {
-            if (near[k].d < 22) drawTrail(a, near[k].b, i * 7 + k);
-          }
-        }
-        const th = S.th && S.th();
-        if (th) {
-          const td = S.def('townhall');
-          if (td) {
-            const thn = { x: th.x + td.size[0] / 2, y: th.y + td.size[1] / 2, uid: th.uid };
-            for (const n of nodes) if (n.uid !== th.uid) drawTrail(thn, n, n.uid);
-            // Одна главная тропа от Цитадели к переднему краю поля.
-            drawTrail(thn, { x: C.GRID * 0.5 + 3.2, y: C.GRID + 1.6, uid: 'gate-s' }, 101);
-          }
-        }
-      }
+      // Дорожки между зданиями убраны по замечанию заказчика.
+      // Остаются только травяные пятна, цветы, камни и стриженые полосы.
 
       // Сетка клеток — тоньше и прозрачнее.
       c.strokeStyle = 'rgba(26,62,22,0.055)';
@@ -1273,6 +1178,8 @@
       };
 
       const add = (kind, x, y, variant, s) => {
+        // Декор — только вне игрового поля 44×44.
+        if (x > 0 && x < G && y > 0 && y < G) return false;
         if (blocked(x, y, kind === 'tree' ? 1.3 : 0.8)) return false;
         if (x < -m + 0.2 || y < -m + 0.2 || x > G + m - 0.2 || y > G + m - 0.2) return false;
         items.push({
@@ -1304,22 +1211,7 @@
         }
       }
 
-      // Пустые места внутри базы: кусты, цветы, камни, редкие деревья.
-      let made = 0;
-      for (let tries = 0; tries < 280 && made < 52; tries++) {
-        const x = 0.5 + rnd() * (G - 1);
-        const y = 0.5 + rnd() * (G - 1);
-        if (blocked(x, y, 1.0)) continue;
-        const r = rnd();
-        let ok = false;
-        if (r < 0.30) ok = add('bush', x, y, (rnd() * 3) | 0, 0.8 + rnd() * 0.3);
-        else if (r < 0.52) ok = add('flowers', x, y, (rnd() * 3) | 0, 0.85 + rnd() * 0.3);
-        else if (r < 0.72) ok = add('rock', x, y, (rnd() * 2) | 0, 0.75 + rnd() * 0.3);
-        else if (r < 0.84) ok = add('tree', x, y, (rnd() * 3) | 0, 0.82 + rnd() * 0.3);
-        else if (r < 0.94) ok = add('ruin', x, y, (rnd() * 2) | 0, 0.75 + rnd() * 0.25);
-        else ok = add('grass', x, y, 0, 0.9 + rnd() * 0.3);
-        if (ok) made++;
-      }
+      // Внутри поля декор не ставим: там только убираемые препятствия.
 
       // Пара «смотровых» статуй у края — ориентиры, как в CoC.
       add('ruin', G * 0.5, -m + 1.1, 1, 1.15);
@@ -1546,6 +1438,127 @@
       ctx.restore();
     },
 
+    _pathBlocked(x, y, campUid) {
+      if (x < 0 || y < 0 || x >= C.GRID || y >= C.GRID) return true;
+      const b = S.at(x, y);
+      if (b) return !(campUid != null && b.uid === campUid);
+      if (S.obstacleAt && S.obstacleAt(x, y)) return true;
+      return false;
+    },
+
+    _openNear(x, y, campUid) {
+      const N = C.GRID;
+      const cx = Math.max(0, Math.min(N - 1, Math.floor(x)));
+      const cy = Math.max(0, Math.min(N - 1, Math.floor(y)));
+      if (!this._pathBlocked(cx, cy, campUid)) return { x: cx, y: cy };
+      for (let r = 1; r <= 8; r++) {
+        for (let dy = -r; dy <= r; dy++) {
+          for (let dx = -r; dx <= r; dx++) {
+            if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+            const nx = cx + dx, ny = cy + dy;
+            if (!this._pathBlocked(nx, ny, campUid)) return { x: nx, y: ny };
+          }
+        }
+      }
+      return { x: cx, y: cy };
+    },
+
+    _lineClear(a, b, campUid) {
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const steps = Math.max(4, Math.ceil(Math.hypot(dx, dy) * 4));
+      for (let i = 1; i < steps; i++) {
+        const t = i / steps;
+        const x = Math.floor(a.x + dx * t);
+        const y = Math.floor(a.y + dy * t);
+        if (this._pathBlocked(x, y, campUid)) return false;
+      }
+      return true;
+    },
+
+    _smoothPath(points, campUid) {
+      if (!points || points.length <= 2) return points || [];
+      const out = [points[0]];
+      let i = 0;
+      while (i < points.length - 1) {
+        let j = points.length - 1;
+        for (; j > i + 1; j--) {
+          if (this._lineClear(points[i], points[j], campUid)) break;
+        }
+        out.push(points[j]);
+        i = j;
+      }
+      return out;
+    },
+
+    findPatrolPath(sx, sy, gx, gy, camp) {
+      const N = C.GRID, total = N * N;
+      const campUid = camp ? camp.uid : null;
+      const start = this._openNear(sx, sy, campUid);
+      const goal = this._openNear(gx, gy, campUid);
+      const sIdx = start.y * N + start.x;
+      const gIdx = goal.y * N + goal.x;
+      if (sIdx === gIdx) return [{ x: start.x + 0.5, y: start.y + 0.5 }];
+
+      const gScore = new Float32Array(total);
+      const fScore = new Float32Array(total);
+      gScore.fill(Infinity);
+      fScore.fill(Infinity);
+      const came = new Int32Array(total);
+      came.fill(-1);
+      const closed = new Uint8Array(total);
+      const open = [sIdx];
+      gScore[sIdx] = 0;
+      const heur = (idx) => {
+        const x = idx % N, y = (idx / N) | 0;
+        const dx = Math.abs(x - goal.x), dy = Math.abs(y - goal.y);
+        return Math.max(dx, dy) + 0.414 * Math.min(dx, dy);
+      };
+      fScore[sIdx] = heur(sIdx);
+      const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+
+      while (open.length) {
+        let bi = 0;
+        for (let i = 1; i < open.length; i++) {
+          if (fScore[open[i]] < fScore[open[bi]]) bi = i;
+        }
+        const cur = open[bi];
+        open.splice(bi, 1);
+        if (cur === gIdx) {
+          const pts = [];
+          for (let c = cur; c !== -1; c = came[c]) {
+            pts.push({ x: (c % N) + 0.5, y: ((c / N) | 0) + 0.5 });
+          }
+          pts.reverse();
+          return this._smoothPath(pts, campUid);
+        }
+        closed[cur] = 1;
+        const cx = cur % N, cy = (cur / N) | 0;
+        for (let d = 0; d < dirs.length; d++) {
+          const dx = dirs[d][0], dy = dirs[d][1];
+          const nx = cx + dx, ny = cy + dy;
+          if (this._pathBlocked(nx, ny, campUid)) continue;
+          if (dx && dy && (this._pathBlocked(cx + dx, cy, campUid) || this._pathBlocked(cx, cy + dy, campUid))) continue;
+          const ni = ny * N + nx;
+          if (closed[ni]) continue;
+          const ng = gScore[cur] + (dx && dy ? 1.414 : 1);
+          if (ng < gScore[ni]) {
+            came[ni] = cur;
+            gScore[ni] = ng;
+            fScore[ni] = ng + heur(ni);
+            if (open.indexOf(ni) < 0) open.push(ni);
+          }
+        }
+      }
+
+      // Путь не найден — короткий обход по краю поля.
+      const edge = { x: start.x < N / 2 ? 0.5 : N - 0.5, y: start.y + 0.5 };
+      return [
+        { x: start.x + 0.5, y: start.y + 0.5 },
+        edge,
+        { x: goal.x + 0.5, y: goal.y + 0.5 }
+      ];
+    },
+
     onTroopTrained(e) {
       if (!e || !e.id) return;
       if (Sky.Scenes && Sky.Scenes.currentName !== 'village') return;
@@ -1565,22 +1578,34 @@
       };
       const base = bar ? centerOf(bar) : (camp ? centerOf(camp) : { x: 22, y: 22 });
       const target = camp ? centerOf(camp) : { x: base.x + 2, y: base.y + 2 };
+      let startPt = { x: base.x, y: base.y + 0.55 };
+      if (bar) {
+        const bd = S.def(bar.type);
+        const bs = (bd && bd.size) || [1, 1];
+        const dx = target.x - base.x, dy = target.y - base.y;
+        const dl = Math.hypot(dx, dy) || 1;
+        const off = Math.max(bs[0], bs[1]) / 2 + 0.7;
+        startPt = { x: base.x + dx / dl * off, y: base.y + dy / dl * off };
+      }
+      const route = this.findPatrolPath(startPt.x, startPt.y, target.x, target.y, camp);
       const level = S.unitLevel ? S.unitLevel(e.id) : 1;
       if (Sky.Assets && Sky.Assets.unitFrame) {
         Sky.Assets.unitFrame(e.id, level, 'walk', 0, 0);
         Sky.Assets.unitFrame(e.id, level, 'idle', 0, 0);
       }
+      const spawn = route[0] || startPt;
       for (let i = 0; i < n; i++) {
-        const ox = (i - (n - 1) / 2) * 0.28;
-        const sx = base.x + ox;
-        const sy = base.y + 0.55;
+        const ox = (i - (n - 1) / 2) * 0.24;
+        const sx = spawn.x + ox;
+        const sy = spawn.y;
+        const next = route[1] || target;
         this.patrol.push({
           id: e.id,
           level,
           x: sx,
           y: sy,
-          dir: Math.atan2(target.y - sy, target.x - sx),
-          path: [{ x: target.x + ox * 0.5, y: target.y + 0.4 }],
+          dir: Math.atan2(next.y - sy, next.x - sx),
+          path: route.slice(1).map((p) => ({ x: p.x, y: p.y })),
           camp: target,
           wait: 0.15 + i * 0.12,
           patrolT: 0,
@@ -1729,7 +1754,10 @@
         const def = S.def(b.type);
         if (!def) continue;
         if (!this.onScreen(b, def)) continue;
-        list.push({ b, def, depth: b.x + def.size[0] / 2 + b.y + def.size[1] / 2 });
+        const depth = b.type === 'army_camp'
+          ? b.x + b.y - 0.5
+          : b.x + def.size[0] / 2 + b.y + def.size[1] / 2;
+        list.push({ b, def, depth });
       }
       for (const o of S.game.obstacles || []) {
         if (!this.obstacleOnScreen(o)) continue;
@@ -1820,12 +1848,61 @@
       // единый тёплый свет, контактная виньетка и дымка у краёв
       this.drawAtmosphere(ctx, now);
 
+      this.drawArmyPlaques(ctx);
+
       // экранные бейджи и шкалы ресурсов
       this.drawResourceBars(ctx);
       this.drawBadges(ctx, now);
       this.drawLevels(ctx);
       this.drawObstacleTimers(ctx);
       this.drawCollectAll(ctx);
+    },
+
+    drawArmyPlaques(ctx) {
+      this._plaqueRects = [];
+      if (!S.game) return;
+      const used = S.armyUsed() + (S.trainingUsed ? S.trainingUsed() : 0);
+      const full = used >= S.armyCap();
+      const type = full ? 'army_camp' : 'barracks';
+      let target = null;
+      for (const b of S.game.buildings) {
+        if (b.type === type && b.level > 0) { target = b; break; }
+      }
+      if (!target) return;
+      const def = S.def(type);
+      if (!def) return;
+      const p = Iso.worldToScreen(target.x + def.size[0] / 2, target.y + def.size[1] / 2);
+      const z = Math.max(0.72, Math.min(1.35, Iso.cam.zoom || 1));
+      const label = full ? 'Полно' : 'Нанять';
+      const fs = Math.round(14 * z);
+      ctx.save();
+      ctx.font = '700 ' + fs + "px -apple-system, 'Segoe UI', sans-serif";
+      const tw = ctx.measureText(label).width;
+      const w = Math.ceil(tw + 30 * z);
+      const h = Math.ceil(22 * z);
+      const x = p.x - w / 2;
+      const y = p.y - (full ? 64 : 105) * z;
+      const r = h / 2;
+      ctx.shadowColor = 'rgba(0,0,0,.35)';
+      ctx.shadowBlur = 8 * z;
+      ctx.shadowOffsetY = 2 * z;
+      ctx.fillStyle = full ? 'rgba(54,38,30,.88)' : 'rgba(20,34,52,.86)';
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(x, y, w, h, r);
+      else ctx.rect(x, y, w, h);
+      ctx.fill();
+      ctx.shadowColor = 'transparent';
+      ctx.shadowBlur = 0;
+      ctx.shadowOffsetY = 0;
+      ctx.strokeStyle = full ? 'rgba(255,178,110,.75)' : 'rgba(122,226,255,.7)';
+      ctx.lineWidth = Math.max(1, 1.4 * z);
+      ctx.stroke();
+      ctx.fillStyle = '#f4f8ff';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, p.x, y + h / 2 + 0.5);
+      ctx.restore();
+      this._plaqueRects.push({ x, y, w, h, label });
     },
 
     drawAtmosphere(ctx, now) {
@@ -2319,6 +2396,18 @@
       }
       if (ev.type === 'tap' || ev.type === 'up') {
         if (ev.type === 'up' && ev.dragged) return;
+        if (this._plaqueRects) {
+          for (const r of this._plaqueRects) {
+            if (ev.x >= r.x && ev.x <= r.x + r.w && ev.y >= r.y && ev.y <= r.y + r.h) {
+              this.openArmy();
+              if (r.label === 'Нанять') {
+                const t = document.querySelector('.army-h-title span');
+                if (t) t.textContent = 'Тренировочный двор';
+              }
+              return;
+            }
+          }
+        }
         if (this.placing) return this.tryPlace(ev);
         if (this.moving) return this.tryMove(ev);
         this.pickAt(ev.tile.x, ev.tile.y);

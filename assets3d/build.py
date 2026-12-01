@@ -18,6 +18,7 @@ import os
 import json
 import math
 import time
+from mathutils import Vector
 
 ROOT = os.environ.get("SKYNEW_ROOT", r"C:\Users\pasha\Desktop\SkyNew")
 ASSETS = os.path.join(ROOT, "assets3d")
@@ -45,6 +46,7 @@ import tesla_model as TS
 import bombtower_model as BT
 import xbow_model as XB
 import inferno_model as IF
+import facility_model as FM
 
 RAW = os.path.join(ASSETS, "_raw")
 CANVAS = 512
@@ -302,6 +304,65 @@ def job_fillable(kind, module, levels, coll_name, target=None, spins=None):
             entry["frames"][key] = frame_entry
         save_meta(kind, "l%02d" % level, entry)
         print("%s lvl%02d %d fills in %.1fs" % (kind.upper(), level, len(fills), time.time() - t0))
+
+
+FACILITY_TARGETS = {
+    "elixir_storage": (0, 0, 1.02),
+    "dark_storage": (0, 0, 0.86),
+    "dark_drill": (0, 0, 0.95),
+    "laboratory": (0, 0, 0.66),
+    "spell_factory": (0, 0, 0.88),
+    "dark_spell_factory": (0, 0, 0.88),
+    "dark_barracks": (0, 0, 0.66),
+    "hero_altar": (0, 0, 0.96),
+}
+FACILITY_FILL = [0.0, 0.25, 0.5, 0.75, 1.0]
+
+
+def job_facility(kind, levels):
+    """The eight support buildings: 5 fills (storages/drill) or one view."""
+    fill_mode = kind in FM.FILL_KINDS
+    target = FACILITY_TARGETS[kind]
+    for level in levels:
+        t0 = time.time()
+        entry = {
+            "kind": kind, "level": level, "cell": CANVAS,
+            "px_per_tile": round(CANVAS / ORTHO * math.sqrt(2.0), 2),
+            "footprint": [3, 3], "frames": {},
+        }
+        outdir = os.path.join(RAW, kind, "lvl%02d" % level)
+        os.makedirs(outdir, exist_ok=True)
+        keys = FACILITY_FILL if fill_mode else [None]
+        for fill in keys:
+            coll = T.new_collection("SkyNew_Facility")
+            info = FM.build(kind, level, coll, fill=fill or 0.0)
+            cam = T.setup_rig(coll, ortho_scale=ORTHO, target=target,
+                              resolution=CANVAS, samples=24)
+            if "anchor" not in entry:
+                entry["anchor"] = list(T.anchor_px(cam, (0, 0, 0)))
+            T.hide_all_except("SkyNew_Facility")
+            if fill_mode:
+                key = "fill%03d" % int(round(fill * 100))
+                path = os.path.join(outdir, key + ".png")
+                T.render_still(path)
+                entry["frames"][key] = {
+                    "file": os.path.relpath(path, ROOT).replace("\\", "/"),
+                    "fill": fill,
+                }
+            else:
+                path = os.path.join(outdir, "main.png")
+                T.render_still(path)
+                frame = {
+                    "file": os.path.relpath(path, ROOT).replace("\\", "/"),
+                    "angle": 0,
+                }
+                if info.get("smoke_local"):
+                    smoke = info["root"].matrix_world @ Vector(info["smoke_local"])
+                    frame["smoke"] = list(T.anchor_px(cam, smoke))
+                entry["frames"]["main"] = frame
+        save_meta(kind, "l%02d" % level, entry)
+        print("%s lvl%02d %d frames in %.1fs" % (
+            kind.upper(), level, len(keys), time.time() - t0))
 
 
 def job_citadel(levels):
@@ -772,6 +833,11 @@ def run(job, levels, forms=None, opts=None):
         job_hut()
     elif job == "mortar":
         job_mortar(levels)
+    elif job == "facility":
+        for kind in FM.BUILDERS:
+            job_facility(kind, levels)
+    elif job in FM.BUILDERS:
+        job_facility(job, levels)
     elif job == "units":
         unit = opts.get("unit", "knight")
         tiers = parse_levels(opts.get("tiers", "1-5"))

@@ -7,6 +7,7 @@
 assets3d/
   manifest.json          ← единственный источник правды: пути, якоря, углы, стыки, заполнение
   preview.html           ← превью: пушка, частокол (струи + 16 форм), башня, склад
+  preview_facilities.html ← превью второй партии: 8 зданий, ползунки уровня и заполнения
   cannon/lvlNN/angNNN.webp          160  (10 уровней × 16 углов, 512×512)
   fire_lvlNN/angNNN_0..2.webp        48  (16 углов × 3 кадра, 192×192, центр = дуло)
   wall/lvlNN/<form>.webp            160  (10 уровней × 16 форм, 256×256, низкий забор)
@@ -18,6 +19,14 @@ assets3d/
   mortar/lvlNN/angNNN.webp          160  (10 уровней × 16 углов, дуло в `muzzle`)
   builder_hut/lvl01/main.webp         1  (один уровень, 2×2, 512×512)
   barracks/lvlNN/main.webp           10  (10 уровней, один вид, 512×512)
+  elixir_storage/lvlNN/fillNNN.webp 50  (10 уровней × 5 заполнений, бак эфира)
+  dark_storage/lvlNN/fillNNN.webp   50  (10 уровней × 5 заполнений, сосуд мрака)
+  dark_drill/lvlNN/fillNNN.webp     50  (10 уровней × 5 заполнений, вышка + бак)
+  laboratory/lvlNN/main.webp        10  (мастерская: верстак, шестерни, чертежи)
+  spell_factory/lvlNN/main.webp     10  (парящий котёл, пар)
+  dark_spell_factory/lvlNN/main.webp 10 (тот же котёл, фиолетовое пламя)
+  dark_barracks/lvlNN/main.webp     10  (пещера в скале со ступенями)
+  hero_altar/lvlNN/main.webp        10  (ступенчатая платформа со статуями)
   air_defense/lvlNN/angNNN.webp      80  (10 уровней × 8 углов, eam)
   air_sweeper/lvlNN/main[_s1..3].webp 40 (10 уровней × 4 кадра пропеллера)
   hidden_tesla/lvlNN/main.webp + hidden.webp 20 (10 уровней × 2 состояния)
@@ -38,6 +47,7 @@ assets3d/
   build.py                           рендер-джобы (headless или из MCP)
   tools/encode.py                    flip + WebP + manifest + атласы
   tools/encode_units.py              то же для войск (вызывается из encode.py)
+  tools/reencode_type.py             перекодировать один тип и вмержить в manifest.json
   tools/join_check.py                композит стыков стены 1× и 2×
   _raw/                              исходные PNG (нужны для перекодирования)
 ```
@@ -88,6 +98,40 @@ assets3d/
 * **Цитадель**: `townhall` — 4×4, один вид, без плиты; в записи кадра есть `smoke`
   (труба, для дыма) и `flag` (полотнище, для анимации).
 
+## Вторая партия зданий (facility_model.py)
+
+Все 8 — 3×3, один вид (у складов и бура — 5 заполнений), без плит-подложек, один
+масштаб камеры (`ortho 4.4`, `px_per_tile 164.56`), якорь = центр следа.
+
+* **Общий рост минимальный**: `K = 1.34 + 0.016·(ур−1)` → 1.34 … 1.484 (+10.7 %),
+  поэтому 1 и 10 ур. отличаются деталями и материалом, а не размером.
+* **Пять материалов**: дерево (1–2) → камень (3–4) → железо/сталь (5–6) → золото (7–8) →
+  обсидиан + кристалл (9–10). Внутри пары уровни различаются деталью:
+  заклёпки/вентиль (2), рёбра/руны (3), лампа/черпак (4), шкала/фонарь (5),
+  вторая труба/второй котёл (6), золотой кант (7), знамя (8), кристаллы (9), парящий кристалл (10).
+* **elixir_storage** — бак с деревянными/каменными/… обручами, стекло-шкала на 5 делений,
+  слив с вентилем, лампа, лестница; эфир `#3FB8FF`, мениск `#9FE6FF`.
+* **dark_storage** — тёмный сосуд-урна на плите, шипы на крышке, окно-шкала мрака
+  (`dark_elixir #8c3fc0`), кран, кристалл на крышке на 2 ур.
+* **dark_drill** — вышка с раскосами, бур в яме, бак мрака спереди-слева со шкалой,
+  труба; ступенчатые пятки и лестница на высоких уровнях.
+* **laboratory** — открытая мастерская: верстак с чертежами, тиски, колба, шестерни на
+  стене и на правом борту, лампа, навес, механическая рука (6 ур.), ящики (2 ур.).
+* **spell_factory / dark_spell_factory** — парящий котёл на треноге с цепями, пламя под
+  дном, пар, черпак (4 ур.), бочонок и склянка (2 ур.), фонарь (5 ур.), второй котёл (6 ур.),
+  золотой обод (7 ур.), знамёна (8 ур.), кристаллы (9–10). Разница только в палитре:
+  зелёное варево/оранжевое пламя против фиолетового мрака/пламени.
+* **dark_barracks** — скала с пещерой, ступени вниз, каменный/золотой портал, факелы,
+  кости и череп (2 ур.), глаза в темноте (5 ур.), второй лаз (6 ур.), знамя и тотем (8 ур.).
+* **hero_altar** — три круглых ступени, пьедестал, статуя героя (золотая с 7 ур.),
+  боковые статуи (4 и 6 ур.), знамёна, жаровни (2 ур.), рунный круг (5 ур.), колонны (8 ур.).
+* **smoke**: у `laboratory`, обоих котлов и `dark_barracks` в записи кадра есть `smoke`
+  (px трубы/пара/факела) — деревня сама сыплет дым для этих типов.
+* **Перекодировать один тип** после перерендера:
+  `python assets3d\tools\reencode_type.py hero_altar` (остальные записи манифеста не трогает).
+* **Превью**: `assets3d/preview_facilities.html` — 8 карточек с ползунком уровня,
+  у складов/бура ещё ползунок заполнения и полоса всех 10 уровней.
+
 ## Войска (22 юнита)
 
 * **Один риг, один рост.** Скелет (root → hip → head / arm_l / arm_r → weapon, leg_l / leg_r)
@@ -134,6 +178,15 @@ $bl = "C:\Program Files (x86)\Steam\steamapps\common\Blender\blender.exe"
 & $bl -b --factory-startup --python assets3d\build.py -- --job hut
 & $bl -b --factory-startup --python assets3d\build.py -- --job barracks --levels 1-10
 & $bl -b --factory-startup --python assets3d\build.py -- --job armycamp --levels 1-10
+& $bl -b --factory-startup --python assets3d\build.py -- --job laboratory --levels 1-10
+& $bl -b --factory-startup --python assets3d\build.py -- --job spell_factory --levels 1-10
+& $bl -b --factory-startup --python assets3d\build.py -- --job dark_spell_factory --levels 1-10
+& $bl -b --factory-startup --python assets3d\build.py -- --job dark_barracks --levels 1-10
+& $bl -b --factory-startup --python assets3d\build.py -- --job hero_altar --levels 1-10
+& $bl -b --factory-startup --python assets3d\build.py -- --job elixir_storage --levels 1-10
+& $bl -b --factory-startup --python assets3d\build.py -- --job dark_storage  --levels 1-10
+& $bl -b --factory-startup --python assets3d\build.py -- --job dark_drill    --levels 1-10
+# или все восемь: --job facility
 & $bl -b --factory-startup --python assets3d\build.py -- --job units --unit all --tiers 1-5
 # ^ все 21 новый юнит; рыцарь отдельно:
 & $bl -b --factory-startup --python assets3d\build.py -- --job units --unit knight --tiers 1-5
@@ -150,7 +203,8 @@ python assets3d\tools\join_check.py    # проверка стыков стен�
 
 Джобы можно запускать параллельно (разные процессы, разные уровни, свои коллекции).
 
-Превью: `python -m http.server 8090` → `http://localhost:8090/assets3d/preview.html`.
+Превью: `python -m http.server 8090` → `http://localhost:8090/assets3d/preview.html`
+и `http://localhost:8090/assets3d/preview_facilities.html`.
 
 ## Стиль и уровни
 

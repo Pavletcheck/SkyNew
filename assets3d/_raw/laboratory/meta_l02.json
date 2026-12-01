@@ -1,0 +1,24 @@
+{
+ "kind": "laboratory",
+ "level": 2,
+ "cell": 512,
+ "px_per_tile": 164.56,
+ "footprint": [
+  3,
+  3
+ ],
+ "frames": {
+  "main": {
+   "file": "assets3d/_raw/laboratory/lvl02/main.png",
+   "angle": 0,
+   "smoke": [
+    244.84,
+    68.94
+   ]
+  }
+ },
+ "anchor": [
+  256.0,
+  315.95
+ ]
+}

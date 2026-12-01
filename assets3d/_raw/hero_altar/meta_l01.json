@@ -1,0 +1,20 @@
+{
+ "kind": "hero_altar",
+ "level": 1,
+ "cell": 512,
+ "px_per_tile": 164.56,
+ "footprint": [
+  3,
+  3
+ ],
+ "frames": {
+  "main": {
+   "file": "assets3d/_raw/hero_altar/lvl01/main.png",
+   "angle": 0
+  }
+ },
+ "anchor": [
+  256.0,
+  343.2
+ ]
+}

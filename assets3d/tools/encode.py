@@ -137,6 +137,17 @@ def main():
         "clan_castle": {"footprint": [4, 4], "levels": {}},
         "wizard_tower": {"footprint": [3, 3], "levels": {}},
         "army_camp": {"footprint": [4, 4], "levels": {}},
+        "elixir_storage": {"footprint": [3, 3], "fills": [0, 0.25, 0.5, 0.75, 1.0],
+                           "levels": {}},
+        "dark_storage": {"footprint": [3, 3], "fills": [0, 0.25, 0.5, 0.75, 1.0],
+                         "levels": {}},
+        "dark_drill": {"footprint": [3, 3], "fills": [0, 0.25, 0.5, 0.75, 1.0],
+                       "levels": {}},
+        "laboratory": {"footprint": [3, 3], "levels": {}},
+        "spell_factory": {"footprint": [3, 3], "levels": {}},
+        "dark_spell_factory": {"footprint": [3, 3], "levels": {}},
+        "dark_barracks": {"footprint": [3, 3], "levels": {}},
+        "hero_altar": {"footprint": [3, 3], "levels": {}},
     }
     WALL_ORDER = list(manifest["wall"]["forms"])
 
@@ -322,7 +333,10 @@ def main():
 
     # ---------------- gold mine / elixir collector (fill-driven)
 
-    for kind, folder in (("gold_mine", "gold_mine"), ("elixir_collector", "elixir_collector")):
+    for kind, folder in (("gold_mine", "gold_mine"), ("elixir_collector", "elixir_collector"),
+                         ("elixir_storage", "elixir_storage"),
+                         ("dark_storage", "dark_storage"),
+                         ("dark_drill", "dark_drill")):
         for meta in load_metas(kind):
             lvl = meta["level"]
             key = "lvl%02d" % lvl
@@ -455,8 +469,13 @@ def main():
             contact_sheet([os.path.join(ROOT, files[k]["path"]) for k in sorted(files)],
                           160, 2, os.path.join(ASSETS, "atlas", "%s_%s.webp" % (folder, key)))
 
-    # ---------------- clan castle + wizard tower (one view per level)
-    for kind, folder in (("clan_castle", "clan_castle"), ("wizard_tower", "wizard_tower")):
+    # ---------------- one view per level (clan castle, wizard tower, workshop...)
+    for kind, folder in (("clan_castle", "clan_castle"), ("wizard_tower", "wizard_tower"),
+                         ("laboratory", "laboratory"),
+                         ("spell_factory", "spell_factory"),
+                         ("dark_spell_factory", "dark_spell_factory"),
+                         ("dark_barracks", "dark_barracks"),
+                         ("hero_altar", "hero_altar")):
         for meta in load_metas(kind):
             lvl = meta["level"]
             key = "lvl%02d" % lvl
@@ -467,7 +486,11 @@ def main():
                 im = Image.open(os.path.join(ROOT, fr["file"])).convert("RGBA").transpose(FLIP)
                 out = save_webp(im, os.path.join(outdir, "main.webp"))
                 imgs.append(im)
-                files[name] = {"path": rel(out), "angle": 0}
+                rec = {"path": rel(out), "angle": 0}
+                smoke = fr.get("smoke")
+                if isinstance(smoke, (list, tuple)) and len(smoke) >= 2:
+                    rec["smoke"] = [round(meta["cell"] - smoke[0], 2), smoke[1]]
+                files[name] = rec
             manifest[kind]["levels"][str(lvl)] = {
                 "cell": meta["cell"],
                 "px_per_tile": meta["px_per_tile"],

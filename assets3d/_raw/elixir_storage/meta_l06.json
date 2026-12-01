@@ -1,0 +1,36 @@
+{
+ "kind": "elixir_storage",
+ "level": 6,
+ "cell": 512,
+ "px_per_tile": 164.56,
+ "footprint": [
+  3,
+  3
+ ],
+ "frames": {
+  "fill000": {
+   "file": "assets3d/_raw/elixir_storage/lvl06/fill000.png",
+   "fill": 0.0
+  },
+  "fill025": {
+   "file": "assets3d/_raw/elixir_storage/lvl06/fill025.png",
+   "fill": 0.25
+  },
+  "fill050": {
+   "file": "assets3d/_raw/elixir_storage/lvl06/fill050.png",
+   "fill": 0.5
+  },
+  "fill075": {
+   "file": "assets3d/_raw/elixir_storage/lvl06/fill075.png",
+   "fill": 0.75
+  },
+  "fill100": {
+   "file": "assets3d/_raw/elixir_storage/lvl06/fill100.png",
+   "fill": 1.0
+  }
+ },
+ "anchor": [
+  256.0,
+  348.65
+ ]
+}

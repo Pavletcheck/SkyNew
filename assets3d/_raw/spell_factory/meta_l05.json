@@ -1,0 +1,24 @@
+{
+ "kind": "spell_factory",
+ "level": 5,
+ "cell": 512,
+ "px_per_tile": 164.56,
+ "footprint": [
+  3,
+  3
+ ],
+ "frames": {
+  "main": {
+   "file": "assets3d/_raw/spell_factory/lvl05/main.png",
+   "angle": 0,
+   "smoke": [
+    256.0,
+    154.84
+   ]
+  }
+ },
+ "anchor": [
+  256.0,
+  335.94
+ ]
+}

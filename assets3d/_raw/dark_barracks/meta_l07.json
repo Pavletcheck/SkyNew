@@ -1,0 +1,24 @@
+{
+ "kind": "dark_barracks",
+ "level": 7,
+ "cell": 512,
+ "px_per_tile": 164.56,
+ "footprint": [
+  3,
+  3
+ ],
+ "frames": {
+  "main": {
+   "file": "assets3d/_raw/dark_barracks/lvl07/main.png",
+   "angle": 0,
+   "smoke": [
+    237.09,
+    331.87
+   ]
+  }
+ },
+ "anchor": [
+  256.0,
+  315.95
+ ]
+}

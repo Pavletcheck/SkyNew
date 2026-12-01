@@ -1250,6 +1250,15 @@
           if (canvas.isConnected) Art.unitThumb(canvas, type, opts);
         });
       }
+      // Пока 3D-кадр не загружен — только лёгкая тень, без 2D-арта.
+      ctx.save();
+      ctx.globalAlpha = 0.16;
+      ctx.fillStyle = '#26324a';
+      ctx.beginPath();
+      ctx.ellipse(cw / 2, ch * 0.82, cw * 0.14, ch * 0.04, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      return;
     }
 
     const key = type + '|' + anim + '|' + (flip ? 1 : 0);

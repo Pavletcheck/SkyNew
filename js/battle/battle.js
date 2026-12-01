@@ -366,10 +366,12 @@
     }
     if (!ok) {
       c.clearRect(0, 0, W, H);
-      c.save();
-      c.translate(ax, ay);
-      paintFallback(c, b);
-      c.restore();
+      if (!(Sky.Assets && Sky.Assets.has && Sky.Assets.has(b.type))) {
+        c.save();
+        c.translate(ax, ay);
+        paintFallback(c, b);
+        c.restore();
+      }
     }
 
     const sp = { cv, W, H, ax, ay };
@@ -2877,6 +2879,16 @@
         }
         return;
       }
+      // Есть 3D-юнит, но кадр ещё грузится: только тень, без 2D-дубля.
+      const sh = 14;
+      ctx.save();
+      ctx.globalAlpha = 0.18;
+      ctx.fillStyle = '#000';
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y, sh, sh * 0.42, 0, 0, TAU);
+      ctx.fill();
+      ctx.restore();
+      return;
     }
 
     if (Sky.Art && typeof Sky.Art.drawUnit === 'function') {
@@ -3440,7 +3452,8 @@
       }
       for (let i = 0; i < S.buildings.length; i++) {
         const b = S.buildings[i];
-        list.push({ k: 1, b, d: b.cx + b.cy });
+        const d = b.type === 'army_camp' ? b.x + b.y - 0.5 : b.cx + b.cy;
+        list.push({ k: 1, b, d });
       }
       for (let i = 0; i < S.units.length; i++) {
         const u = S.units[i];

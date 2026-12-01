@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SkyNew · 3D: склады, бур, мастерская, котлы, логово, зал героев</title>
+<style>
+  :root{
+    --bg:#151824; --panel:#1e2231; --panel2:#252a3c; --ink:#e9edf7; --dim:#9aa3bb;
+    --gold:#f6c945; --cyan:#79e8ff; --violet:#b18cff; --line:#333a52;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+       font:14px/1.45 "Segoe UI",system-ui,sans-serif}
+  header{padding:20px 26px 6px;display:flex;align-items:flex-end;gap:18px;flex-wrap:wrap}
+  h1{font-size:20px;margin:0;letter-spacing:.2px}
+  h1 span{color:var(--gold)}
+  .sub{color:var(--dim);font-size:13px}
+  .totals{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+  .pill{background:var(--panel2);border:1px solid var(--line);border-radius:999px;
+        padding:5px 11px;font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums}
+  .pill b{color:var(--ink);font-weight:600}
+  main{padding:14px 26px 40px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(400px,1fr));gap:16px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;
+        display:flex;flex-direction:column;gap:10px;min-width:0}
+  .card h2{font-size:14px;margin:0;display:flex;align-items:center;gap:8px}
+  .card h2 .id{color:var(--dim);font-size:11.5px;font-weight:400;
+               background:#141824;border:1px solid var(--line);border-radius:6px;padding:1px 6px}
+  .card .note{font-size:12px;color:var(--dim);margin:-4px 0 0}
+  canvas{display:block;width:100%;border-radius:10px
+    ;background:radial-gradient(circle at 50% 42%, #232a3d 0%, #171b28 72%)}
+  .row{display:flex;gap:10px;align-items:center}
+  .row label{color:var(--dim);font-size:12px;min-width:74px}
+  input[type=range]{flex:1;accent-color:var(--gold)}
+  .val{font-variant-numeric:tabular-nums;color:var(--gold);font-size:12.5px;
+       min-width:56px;text-align:right}
+  .stripWrap{overflow-x:auto;padding-bottom:2px}
+  .strip{display:block;border-radius:8px;background:#141824;cursor:pointer}
+  .stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 12px;
+         font-size:11.5px;color:var(--dim)}
+  .stats b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+  code{background:#11141d;padding:1px 5px;border-radius:5px;font-size:11px;color:#cfd6e8;
+       overflow-wrap:anywhere}
+  .foot{margin-top:20px;display:flex;gap:16px;flex-wrap:wrap;align-items:center;
+        color:var(--dim);font-size:12px}
+  .foot a{color:var(--cyan)}
+  .err{background:#4a2130;border:1px solid #7b3450;padding:12px;border-radius:10px;margin:10px 0}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--dim)}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>SkyNew · <span>3D-здания</span> — вторая партия</h1>
+    <div class="sub">Склады эфира и мрака, глубинный бур, мастерская, два котла, логово, зал героев ·
+      10 уровней · изометрия 64×40 · Blender → WebP</div>
+  </div>
+  <div class="totals" id="totals"></div>
+</header>
+
+<main>
+  <div id="boot" class="sub">Загружаю manifest.json…</div>
+  <div id="error" class="err" style="display:none"></div>
+  <div class="grid" id="grid"></div>
+
+  <div class="foot">
+    <span>Ползунок уровня — 1…10; у складов и бура ещё ползунок заполнения (0/25/50/75/100 %).</span>
+    <a href="preview.html">← превью первой партии</a>
+    <a href="atlas/">контактные листы</a>
+    <a href="manifest.json">manifest.json</a>
+  </div>
+</main>
+
+<script>
+(function () {
+  'use strict';
+  const TILE_W = 64, TILE_H = 40;
+  const TYPES = [
+    { id: 'elixir_storage', name: 'Склад эфира', fill: true,
+      note: 'Бак с голубым эфиром, 5 состояний заполнения, стекло-шкала.' },
+    { id: 'dark_storage', name: 'Склад мрака', fill: true,
+      note: 'Тёмный сосуд с фиолетовым мраком, шипы, кристалл на 9–10.' },
+    { id: 'dark_drill', name: 'Глубинный бур', fill: true,
+      note: 'Вышка, бур в яме и бак мрака с окном-шкалой.' },
+    { id: 'laboratory', name: 'Мастерская войск',
+      note: 'Верстак с чертежами, шестерни, лампа, механическая рука.' },
+    { id: 'spell_factory', name: 'Котёл чар',
+      note: 'Парящий котёл на треноге, зелёное варево и пар.' },
+    { id: 'dark_spell_factory', name: 'Тёмный котёл',
+      note: 'Тот же котёл: фиолетовое пламя и мрак.' },
+    { id: 'dark_barracks', name: 'Логово',
+      note: 'Пещера в скале, ступени вниз, факелы, кости.' },
+    { id: 'hero_altar', name: 'Зал героев',
+      note: 'Ступенчатая платформа, статуи, знамёна, жаровни.' }
+  ];
+  const FILLS = [0, 25, 50, 75, 100];
+
+  let M = null;
+  const cache = new Map();
+  const boot = document.getElementById('boot');
+  const errBox = document.getElementById('error');
+
+  function fail(e) {
+    errBox.style.display = '';
+    errBox.textContent = 'Не удалось загрузить manifest.json: ' + (e && e.message ? e.message : e) +
+      '. Откройте страницу через http-сервер: python -m http.server 8090 → ' +
+      'http://localhost:8090/assets3d/preview_facilities.html';
+    boot.textContent = '';
+  }
+
+  function assetPath(p) {
+    // manifest paths are root-relative ("assets3d/..."); the page lives in assets3d/
+    return p.indexOf('assets3d/') === 0 ? p.slice(9) : p;
+  }
+
+  function loadImg(path) {
+    if (cache.has(path)) return cache.get(path);
+    const img = new Image();
+    const pr = new Promise((res) => {
+      img.onload = () => res(img);
+      img.onerror = () => res(null);
+    });
+    img.src = assetPath(path);
+    cache.set(path, pr);
+    return pr;
+  }
+
+  function levelOf(type, lv) {
+    return M[type].levels[String(lv)] || M[type].levels[Object.keys(M[type].levels)[0]];
+  }
+
+  function frameOf(type, lv, fillPct) {
+    const L = levelOf(type, lv);
+    const keys = Object.keys(L.files);
+    if (types(type).fill) {
+      let best = keys[0], bd = 1e9;
+      for (const k of keys) {
+        const f = L.files[k].fill;
+        const d = Math.abs(f * 100 - fillPct);
+        if (d < bd) { bd = d; best = k; }
+      }
+      return L.files[best];
+    }
+    return L.files.main || L.files[keys[0]];
+  }
+
+  function types(id) { return TYPES.find((t) => t.id === id); }
+
+  function prep(cv, cssW, cssH) {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    cv.width = Math.round(cssW * dpr);
+    cv.height = Math.round(cssH * dpr);
+    cv.style.height = cssH + 'px';
+    const ctx = cv.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return ctx;
+  }
+
+  function diamond(ctx, cx, cy, fw, fh, fill, stroke, lw) {
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - fh * TILE_H / 2);
+    ctx.lineTo(cx + fw * TILE_W / 2, cy);
+    ctx.lineTo(cx, cy + fh * TILE_H / 2);
+    ctx.lineTo(cx - fw * TILE_W / 2, cy);
+    ctx.closePath();
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 1; ctx.stroke(); }
+  }
+
+  function drawBoard(ctx, W, H, scale, fw, fh) {
+    const cx = W / 2, cy = H * 0.63;
+    const w = TILE_W * scale, h = TILE_H * scale;
+    // 3x3 tile footprint (isometric diamonds)
+    ctx.lineWidth = 1;
+    for (let y = 0; y < fh; y++) {
+      for (let x = 0; x < fw; x++) {
+        const px = cx + (x - y) * w / 2;
+        const py = cy + (x + y + 1 - fw / 2 - fh / 2) * h / 2;
+        ctx.beginPath();
+        ctx.moveTo(px, py - h / 2);
+        ctx.lineTo(px + w / 2, py);
+        ctx.lineTo(px, py + h / 2);
+        ctx.lineTo(px - w / 2, py);
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(120,150,190,0.06)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(140,170,210,0.30)';
+        ctx.stroke();
+      }
+    }
+    // soft contact shadow under the building
+    ctx.save();
+    ctx.globalAlpha = 0.38;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + h * 0.14, w * 0.55, h * 0.42, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    ctx.fill();
+    ctx.restore();
+  }
+
+  async function drawCard(card) {
+    const { id, state } = card;
+    const L = levelOf(id, state.level);
+    const fr = frameOf(id, state.level, state.fill);
+    const img = await loadImg(fr.path);
+    if (!img) return;
+    const ctx = card.preview;
+    const W = card.previewW, H = card.previewH;
+    ctx.clearRect(0, 0, W, H);
+    const scale = (TILE_W / L.px_per_tile) * 1.95;
+    drawBoard(ctx, W, H, scale, 3, 3);
+    const ax = L.anchor[0] * scale, ay = L.anchor[1] * scale;
+    const w = L.cell * scale, h = L.cell * scale;
+    const px = W / 2 - ax, py = H * 0.63 - ay;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, px, py, w, h);
+
+    card.pathEl.textContent = fr.path + (fr.fill != null ? ' · fill ' + Math.round(fr.fill * 100) + '%' : '');
+    card.statsEl.innerHTML =
+      '<span>cell <b>' + L.cell + '</b></span>' +
+      '<span>px/tile <b>' + L.px_per_tile + '</b></span>' +
+      '<span>anchor <b>' + L.anchor[0].toFixed(1) + ', ' + L.anchor[1].toFixed(1) + '</b></span>' +
+      '<span>bbox <b>' + (L.content_bbox ? L.content_bbox.join(' ') : '—') + '</b></span>';
+
+    // all 10 levels, 5 x 2 cells
+    const sc = card.strip;
+    const SW = card.stripW, SH = card.stripH;
+    const cellW = SW / 5, cellH = SH / 2;
+    sc.clearRect(0, 0, SW, SH);
+    for (let lv = 1; lv <= 10; lv++) {
+      const lvL = levelOf(id, lv);
+      const lvFr = frameOf(id, lv, state.fill);
+      const li = await loadImg(lvFr.path);
+      if (!li) continue;
+      const col = (lv - 1) % 5, row = Math.floor((lv - 1) / 5);
+      const cellX = col * cellW, cellY = row * cellH;
+      if (lv === state.level) {
+        sc.fillStyle = 'rgba(246,201,69,0.12)';
+        sc.fillRect(cellX + 1, cellY + 1, cellW - 2, cellH - 2);
+        sc.strokeStyle = 'rgba(246,201,69,0.55)';
+        sc.lineWidth = 1;
+        sc.strokeRect(cellX + 1.5, cellY + 1.5, cellW - 3, cellH - 3);
+      }
+      const s = (TILE_W / lvL.px_per_tile) * 0.58;
+      const gx = cellX + cellW / 2, gy = cellY + cellH - 13;
+      sc.drawImage(li, gx - lvL.anchor[0] * s, gy - lvL.anchor[1] * s,
+                   lvL.cell * s, lvL.cell * s);
+      sc.fillStyle = lv === state.level ? '#f6c945' : '#7c869f';
+      sc.font = '10px "Segoe UI",sans-serif';
+      sc.textAlign = 'left';
+      sc.fillText(String(lv), cellX + 5, cellY + 13);
+    }
+  }
+
+  function buildCard(t) {
+    const el = document.createElement('section');
+    el.className = 'card';
+    el.innerHTML =
+      '<h2>' + t.name + ' <span class="id">' + t.id + '</span></h2>' +
+      '<div class="note">' + t.note + '</div>' +
+      '<canvas></canvas>' +
+      '<div class="row"><label>Уровень</label>' +
+        '<input type="range" min="1" max="10" step="1" value="1">' +
+        '<span class="val">1</span></div>' +
+      (t.fill ? '<div class="row"><label>Заполнение</label>' +
+        '<input type="range" min="0" max="4" step="1" value="2">' +
+        '<span class="val">50 %</span></div>' : '') +
+      '<div class="stripWrap"><canvas class="strip"></canvas></div>' +
+      '<div class="stats"></div>' +
+      '<div><code class="path"></code></div>';
+
+    const cv = el.querySelector('canvas');
+    const cssW = 372, cssH = 300;
+    el.style.setProperty('--w', cssW + 'px');
+    const ctx = prep(cv, cssW, cssH);
+    cv.style.width = '100%';
+
+    const stripCv = el.querySelector('.strip');
+    const stripW = 372, stripH = 128;
+    const sctx = prep(stripCv, stripW, stripH);
+    stripCv.style.width = '100%';
+    stripCv.style.height = stripH + 'px';
+
+    const card = {
+      id: t.id, state: { level: 1, fill: 50 },
+      preview: ctx, previewW: cssW, previewH: cssH,
+      strip: sctx, stripW: stripW, stripH: stripH,
+      pathEl: el.querySelector('.path'),
+      statsEl: el.querySelector('.stats')
+    };
+    const range = el.querySelectorAll('input[type=range]');
+    const vals = el.querySelectorAll('.val');
+    const redraw = () => {
+      vals[0].textContent = card.state.level;
+      if (t.fill) vals[1].textContent = FILLS[card.state.fill] + ' %';
+      drawCard(card);
+    };
+    range[0].addEventListener('input', (e) => {
+      card.state.level = +e.target.value;
+      redraw();
+    });
+    if (t.fill) {
+      range[1].addEventListener('input', (e) => {
+        card.state.fill = FILLS[+e.target.value];
+        redraw();
+      });
+    }
+    stripCv.addEventListener('click', (e) => {
+      const r = stripCv.getBoundingClientRect();
+      const col = Math.floor((e.clientX - r.left) / (r.width / 5));
+      const row = Math.floor((e.clientY - r.top) / (r.height / 2));
+      const lv = Math.max(1, Math.min(10, row * 5 + col + 1));
+      range[0].value = lv;
+      card.state.level = lv;
+      redraw();
+    });
+    el._card = card;
+    drawCard(card);
+    return el;
+  }
+
+  function totals(m) {
+    let frames = 0, bytes = 0;
+    const ids = TYPES.map((t) => t.id);
+    for (const id of ids) {
+      const levels = m[id] ? m[id].levels : {};
+      for (const k in levels) {
+        const files = levels[k].files;
+        for (const fk in files) {
+          frames++;
+          const f = files[fk];
+          if (f.byteSize) bytes += f.byteSize;
+        }
+      }
+    }
+    const cells = [
+      '<span class="pill">кадров <b>' + frames + '</b></span>',
+      '<span class="pill">типов <b>' + ids.length + '</b></span>',
+      '<span class="pill">уровней <b>10</b> · 3×3</span>',
+      '<span class="pill">px/tile <b>164.56</b></span>'
+    ];
+    document.getElementById('totals').innerHTML = cells.join('');
+  }
+
+  async function start() {
+    try {
+      const res = await fetch('manifest.json', { cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      M = await res.json();
+    } catch (e) { fail(e); return; }
+    boot.remove();
+    totals(M);
+    const grid = document.getElementById('grid');
+    for (const t of TYPES) {
+      if (!M[t.id]) continue;
+      grid.appendChild(buildCard(t));
+    }
+  }
+
+  start();
+})();
+</script>
+</body>
+</html>

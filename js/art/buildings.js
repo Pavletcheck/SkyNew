@@ -3424,7 +3424,9 @@
     buildingShadow(ctx, w, h, { wall: type === 'wall', threeD: has3D });
 
     // Спрайт Blender: рисуем сразу и выходим, если кадр найден.
-    const sprite = tryDrawSprite(ctx, type, lv, { angle: o.angle, shape: o.shape, mask: o.mask });
+    const sprite = tryDrawSprite(ctx, type, lv, {
+      angle: o.angle, shape: o.shape, mask: o.mask, fill: o.fill, state: o.state
+    });
     if (sprite) {
       if (o.fill != null && sprite.fill == null) drawStorageFill(ctx, type, w, h, o.fill);
       if (dmg > 0.14) {
@@ -3577,4 +3579,7 @@
     quadLines, edgeDir, doorIso, windowIso, roundWindow, flag
   };
   Art.drawBuilding = drawBuilding;
+  if (window.Sky && Sky.Bus) {
+    Sky.Bus.on('assets:item', () => { thumbCache.clear(); });
+  }
 })();
