@@ -673,6 +673,15 @@
       if (window.Sky && Sky.Bus) Sky.Bus.emit('assets:progress', { done, total, loaded: this.loaded });
     },
 
+    /* Сколько картинок реально лежит в памяти (для ?debug=1). */
+    imageCount() {
+      return Object.keys(this._images).length;
+    },
+
+    pendingCount() {
+      return this._queue.length + this._active;
+    },
+
     has(type) {
       return !!this._types[type];
     },

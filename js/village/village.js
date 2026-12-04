@@ -2442,7 +2442,7 @@
       if (!S.canPlace('wall', tx, ty)) return;
       const r = S.place('wall', tx, ty);
       if (r.ok) {
-        Sky.Audio.play('build');
+        Sky.Audio.play('place');
         this.updatePlaceBar();
       }
     },
@@ -2486,7 +2486,7 @@
         return false;
       }
 
-      Sky.Audio.play('build');
+      Sky.Audio.play('place');
       const [w, h] = def.size;
       if (Sky.Art && Sky.Art.FX) {
         const p = Iso.project(st.x + w / 2, st.y + h / 2);
@@ -2543,7 +2543,7 @@
       if (!st.valid) { Sky.Audio.play('error'); toast('Здесь нельзя ставить', 'bad'); return; }
       const res = S.move(st.uid, st.x, st.y);
       if (res.ok) {
-        Sky.Audio.play('build');
+        Sky.Audio.play('place');
         this.endMove();
       } else {
         Sky.Audio.play('error');
@@ -2573,7 +2573,8 @@
       if (info && info.amount > 0) {
         const added = S.collect(b.uid);
         if (added > 0) {
-          Sky.Audio.play('coin');
+          // склад почти полон: часть добычи не влезла
+          Sky.Audio.play(added < info.amount ? 'full' : 'coin');
           const def = S.def(b.type);
           const p = Iso.project(b.x + def.size[0] / 2, b.y + def.size[1] / 2);
           if (Sky.Art && Sky.Art.FX) Sky.Art.FX.text(p.x, p.y - 20, '+' + Sky.State.formatNumber(added), info.currency === 'gold' ? '#ffe28a' : info.currency === 'dark' ? '#c6a8ff' : '#9FE6FF');
@@ -2775,7 +2776,10 @@
       wrap.addEventListener('click', (e) => {
         const a = e.target.closest('[data-act]');
         if (!a) return;
-        if (a.dataset.act === 'collect') { S.collect(b.uid); Sky.Audio.play('coin'); }
+        if (a.dataset.act === 'collect') {
+          const added = S.collect(b.uid);
+          Sky.Audio.play(added < info.amount ? 'full' : 'coin');
+        }
         if (a.dataset.act === 'up') { const r = S.upgrade(b.uid); if (!r.ok) toast(r.error, 'bad'); }
         wrap.remove();
         this.selected = null;

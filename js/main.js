@@ -21,6 +21,19 @@
     iso.clamp();
   });
 
+  /* ================= звуковые события ================= */
+  function sfx(name) {
+    try { if (Sky.Audio && Sky.Audio.play) Sky.Audio.play(name); } catch (e) { /* mute */ }
+  }
+
+  Sky.Bus.on('level:up', () => {
+    sfx('levelup');
+    try { if (Sky.Audio && Sky.Audio.duck) Sky.Audio.duck(1300, 0.6); } catch (e) { /* mute */ }
+  });
+  // collectAll() signals that storage could not take everything.
+  Sky.Bus.on('loot:full', () => sfx('full'));
+  Sky.Bus.on('build:complete', () => sfx('build_done'));
+
   /* ================= ввод ================= */  const Input = {
     pointers: new Map(),
     dragMoved: false,
@@ -98,8 +111,12 @@
       } else if (this.pointers.size === 2) {
         const d = this.pinchDist();
         if (this.pinch > 0) {
-          const cx = (this.pointers.get([...this.pointers.keys()][0]).x + this.pointers.get([...this.pointers.keys()][1]).x) / 2;
-          const cy = (this.pointers.get([...this.pointers.keys()][0]).y + this.pointers.get([...this.pointers.keys()][1]).y) / 2;
+          // no array allocation per move: read the first two pointers directly
+          const it = this.pointers.values();
+          const p0 = it.next().value;
+          const p1 = it.next().value;
+          const cx = (p0.x + p1.x) / 2;
+          const cy = (p0.y + p1.y) / 2;
           const rect = e.target.getBoundingClientRect();
           const ax = cx - rect.left, ay = cy - rect.top;
           const minZ = this.villageMinZoom();
@@ -146,9 +163,12 @@
     },
 
     pinchDist() {
-      const arr = [...this.pointers.values()];
-      if (arr.length < 2) return 0;
-      return Math.hypot(arr[0].x - arr[1].x, arr[0].y - arr[1].y);
+      const it = this.pointers.values();
+      const a = it.next();
+      if (a.done) return 0;
+      const b = it.next();
+      if (b.done) return 0;
+      return Math.hypot(a.value.x - b.value.x, a.value.y - b.value.y);
     }
   };
   Sky.Input = Input;

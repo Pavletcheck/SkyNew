@@ -72,6 +72,18 @@
     collect: 'coin'
   };
 
+  // Small, scene-aware preload sets.  The full manifest is loaded lazily on
+  // first use; this keeps the first gesture from downloading every SFX.
+  const PRELOAD_CORE = [
+    'click', 'open', 'close', 'toggle', 'error',
+    'coin', 'place', 'build_start', 'quest', 'levelup', 'full'
+  ];
+  const PRELOAD_VILLAGE = ['build_done', 'upgrade', 'gem', 'elixir'];
+  const PRELOAD_BATTLE = [
+    'deploy', 'cannon', 'arrow', 'magic', 'boom', 'hit',
+    'wall_break', 'tesla', 'star', 'win', 'lose'
+  ];
+
   const BASE_GAIN = { sfx: 0.90, music: 0.60, ambient: 0.62 };
   // Customer request: the whole mix is 35% quieter.  The factor is applied
   // ONCE on the master bus, so SFX/music/ambience all inherit it and their
@@ -105,7 +117,10 @@
     _ambientGain: null,
     _ambientToken: 0,
     _sources: new Set(),
-    _unlocked: false
+    _unlocked: false,
+    _duckGain: null,
+    _booms: [],
+    _lastDuckAt: 0
   };
 
   A.sfxNames = DEFAULT_SFX;
@@ -140,11 +155,18 @@
       A.master = master;
       A.comp = comp;
 
+      // Dedicated music-duck stage.  Keeping it separate from the music bus
+      // means ducking never fights the user's volume/mute automation.
+      const duck = c.createGain();
+      duck.gain.value = 1;
+      duck.connect(master);
+      A._duckGain = duck;
+
       A.buses = {};
       ['sfx', 'music', 'ambient'].forEach(function (name) {
         const g = c.createGain();
         g.gain.value = BASE_GAIN[name] * A._vol[name];
-        g.connect(master);
+        g.connect(name === 'music' ? duck : master);
         A.buses[name] = g;
       });
 
@@ -213,6 +235,13 @@
     ['sfx', 'music', 'ambient'].forEach(function (name) {
       const g = A.buses[name];
       if (!g) return;
+      // Never leave the music stage ducked while the music bus is muted.
+      if (name === 'music' && targets.music === 0 && A._duckGain) {
+        try {
+          A._duckGain.gain.cancelScheduledValues(now);
+          A._duckGain.gain.value = 1;
+        } catch (e) { /* ignore */ }
+      }
       try {
         // The SFX bus is often silent between effects; Chrome can freeze
         // automation on a silent node, so set its gain immediately. Music and
@@ -230,6 +259,32 @@
         g.gain.value = targets[name];
       }
     });
+  };
+
+  /* Temporary music ducking (big explosions, stingers).
+   * ms     — total length, 200..4000 (default 1200)
+   * amount — music multiplier at the deepest point, 0.1..1 (default 0.55).
+   * Ducking lives on its own gain stage, so user volume/mute stays intact. */
+  A.duck = function (ms, amount) {
+    // Do not schedule a dip on a context that is still locked (first gesture).
+    if (!A.ctx || !A._duckGain || !A.musicOn || A.ctx.state !== 'running') return;
+    const dur = Math.max(0.2, Math.min(4, (Number(ms) || 1200) / 1000));
+    let amt = Number(amount);
+    if (!isFinite(amt)) amt = 0.55;
+    amt = Math.max(0.1, Math.min(1, amt));
+    if (amt >= 1) return;
+    const now = A.ctx.currentTime;
+    const g = A._duckGain.gain;
+    try {
+      if (g.cancelAndHoldAtTime) g.cancelAndHoldAtTime(now);
+      else g.cancelScheduledValues(now);
+      g.setValueAtTime(g.value, now);
+      g.linearRampToValueAtTime(amt, now + 0.08);
+      g.setValueAtTime(amt, now + Math.max(0.1, dur - 0.3));
+      g.linearRampToValueAtTime(1, now + dur);
+    } catch (e) {
+      try { g.value = 1; } catch (err) { /* ignore */ }
+    }
   };
 
   A.setEnabled = function (on) {
@@ -362,6 +417,18 @@
     if (e.min && now - (A._last[key] || 0) < e.min) return;
     if (e.voices && (A._active[key] || 0) >= e.voices) return;
     A._last[key] = now;
+
+    // Frequent explosions -> gently duck the music bed so the mix stays clear.
+    if (key === 'boom') {
+      const t = now * 1000;
+      const booms = A._booms;
+      while (booms.length && t - booms[0] > 250) booms.shift();
+      booms.push(t);
+      if (booms.length >= 2 && t - (A._lastDuckAt || 0) > 800) {
+        A._lastDuckAt = t;
+        A.duck(1400, 0.55);
+      }
+    }
 
     const buf = A.buffers[key];
     if (buf) {
@@ -773,9 +840,11 @@
       if (name === 'battle') {
         A.music('battle');
         A.ambient(null);
+        A.preload(PRELOAD_BATTLE);
       } else if (name === 'village') {
         A.music('menu');
         A.ambient('day');
+        A.preload(PRELOAD_VILLAGE);
       }
     });
   }
@@ -785,8 +854,8 @@
     if (A.ctx && A.ctx.state === 'suspended') A.ctx.resume().catch(function () {});
     if (!A._unlocked) {
       A._unlocked = true;
-      // warm the small effects in the background; music loads on scene change
-      setTimeout(function () { A.preload(); }, 350);
+      // warm only the common UI/economy effects; battle/music load per scene
+      setTimeout(function () { A.preload(PRELOAD_CORE); }, 350);
     }
   }
 
