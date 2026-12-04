@@ -71,7 +71,7 @@
     { id: 'army', name: 'Армия', icon: 'shield' },
     { id: 'village', name: 'Деревня', icon: 'hammer' }
   ];
-  /* ---------- список достижений (24, всего 325 кристаллов) ---------- */
+  /* ---------- список достижений (27, всего 370 кристаллов) ---------- */
   const LIST = [
     /* Цитадель */
     {
@@ -125,6 +125,21 @@
       id: 'perfect', group: 'battles', title: 'Три звезды', icon: 'star',
       desc: 'Собери 3 звезды за один бой', goal: 3, reward: 10,
       progress: function (g) { return bestStars(g); }
+    },
+    {
+      id: 'repel1', group: 'battles', title: 'Первая буря', icon: 'shield',
+      desc: 'Отбей первую бурю', goal: 1, reward: 5,
+      progress: function (g) { return num(g && g.raidsRepelled); }
+    },
+    {
+      id: 'repel10', group: 'battles', title: '10 бурь', icon: 'shield',
+      desc: 'Отбей 10 бурь', goal: 10, reward: 15,
+      progress: function (g) { return num(g && g.raidsRepelled); }
+    },
+    {
+      id: 'repel50', group: 'battles', title: '50 бурь', icon: 'home',
+      desc: 'Отбей 50 бурь', goal: 50, reward: 25,
+      progress: function (g) { return num(g && g.raidsRepelled); }
     },
     {
       id: 'cups100', group: 'battles', title: '100 кубков', icon: 'star',

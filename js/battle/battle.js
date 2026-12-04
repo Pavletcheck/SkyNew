@@ -38,6 +38,7 @@
     pveResult: null,
     pveNextId: null,
     pveNextOk: false,
+    match: null,
     selected: null,
     selectedCard: null,
     deploy: null,
@@ -4672,6 +4673,7 @@
       clearTimers();
       S.pve = params.pve || null;
       S.pveResult = null;
+      S.match = (!S.pve && params.match) ? params.match : null;
 
       let th = params.th || (S.pve && S.pve.th);
       if (!th && Sky.State && Sky.State.thLevel) {
@@ -4692,6 +4694,10 @@
       }
       if (!enemy) enemy = fallbackEnemy(th);
       if (!enemy.th) enemy.th = th;
+      // Минимальный хук ПвП-матчмейкинга: лут/сложность под кубки. ПвЕ не затрагивается.
+      if (S.match && Sky.Match && typeof Sky.Match.apply === 'function') {
+        try { Sky.Match.apply(enemy, S.match); } catch (e) { console.warn('[battle] матчмейкинг', e); }
+      }
       S.enemy = enemy;
 
       // В бою разрешаем отдаляться до полного вида базы (кнопка/пинч), в деревне — как было.
@@ -4777,6 +4783,7 @@
       S.enemy = null;
       S.pve = null;
       S.pveResult = null;
+      S.match = null;
     },
 
     update(dt) { update(dt || 0.016); },
