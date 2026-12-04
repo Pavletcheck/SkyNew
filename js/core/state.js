@@ -45,9 +45,14 @@
         training: [],
         heroes: { king: { level: 0 }, queen: { level: 0 } },
         spells: {},
+        spellQueue: [],
         trophies: 0,
         attackLog: [],
-        stats: { attacks: 0, wins: 0, stars: 0, lootGold: 0, lootElixir: 0 },
+        stats: {
+          attacks: 0, wins: 0, stars: 0, lootGold: 0, lootElixir: 0,
+          spellsUsed: 0, troopsTrained: 0, obstacles: 0, defenses: 0, buildersBought: 0
+        },
+        achievements: {},
         settings: { sound: true, music: true, quality: 'auto', sfxVolume: 0.8, musicVolume: 0.6, ambientVolume: 0.7 },
         tutorial: 0
       };
@@ -137,8 +142,14 @@
           g.army = g.army || {};
           g.training = g.training || [];
           g.spells = g.spells || {};
+          g.spellQueue = g.spellQueue || [];
           g.heroes = g.heroes || { king: { level: 0 }, queen: { level: 0 } };
-          g.stats = g.stats || { attacks: 0, wins: 0, stars: 0, lootGold: 0, lootElixir: 0 };
+          const statDefaults = {
+            attacks: 0, wins: 0, stars: 0, lootGold: 0, lootElixir: 0,
+            spellsUsed: 0, troopsTrained: 0, obstacles: 0, defenses: 0, buildersBought: 0
+          };
+          g.stats = Object.assign(statDefaults, g.stats || {});
+          if (!g.achievements || typeof g.achievements !== 'object') g.achievements = {};
           g.settings = Object.assign({
             sound: true, music: true, quality: 'auto',
             sfxVolume: 0.8, musicVolume: 0.6, ambientVolume: 0.7
@@ -1043,12 +1054,215 @@
     },
 
     /* ================= заклинания ================= */
+    spellDef(id) {
+      return (Sky.Data && Sky.Data.spells && Sky.Data.spells[id]) || null;
+    },
+
     spellFactoryLevel() {
       let l = 0;
       for (const b of this.game.buildings) {
-        if ((b.type === 'spell_factory' || b.type === 'dark_spell_factory') && b.level > l) l = b.level;
+        if (b.type === 'spell_factory' && b.level > l) l = b.level;
       }
       return l;
+    },
+
+    darkSpellFactoryLevel() {
+      let l = 0;
+      for (const b of this.game.buildings) {
+        if (b.type === 'dark_spell_factory' && b.level > l) l = b.level;
+      }
+      return l;
+    },
+
+    // обычные заклинания: 2 места на 1 ур. фабрики, 3 на 2 ур. и т.д.
+    spellCap() {
+      const lvl = this.spellFactoryLevel();
+      return lvl > 0 ? lvl + 1 : 0;
+    },
+
+    darkSpellCap() {
+      const lvl = this.darkSpellFactoryLevel();
+      return lvl > 0 ? lvl + 1 : 0;
+    },
+
+    spellCurrency(id) {
+      const d = this.spellDef(id);
+      return (d && d.levels && d.levels[0] && d.levels[0].currency) || 'elixir';
+    },
+
+    spellFactoryFor(id) {
+      return this.spellCurrency(id) === 'dark' ? this.darkSpellFactoryLevel() : this.spellFactoryLevel();
+    },
+
+    spellCapFor(id) {
+      return this.spellCurrency(id) === 'dark' ? this.darkSpellCap() : this.spellCap();
+    },
+
+    // уровень заклинания: не выше уровня фабрики и не выше открытого по цитадели
+    spellLevel(id) {
+      const d = this.spellDef(id);
+      if (!d || !d.levels || !d.levels.length) return 0;
+      const fac = this.spellFactoryFor(id);
+      if (fac <= 0) return 0;
+      const th = this.thLevel();
+      let best = 0;
+      for (const l of d.levels) {
+        const lvl = l.lvl || 0;
+        if ((l.th || 1) > th) continue;
+        if (lvl > fac) continue;
+        if (lvl > best) best = lvl;
+      }
+      return best;
+    },
+
+    spellLevelDef(id) {
+      const d = this.spellDef(id);
+      if (!d || !d.levels || !d.levels.length) return null;
+      const lvl = this.spellLevel(id);
+      return d.levels[Math.max(0, Math.min(d.levels.length - 1, lvl - 1))] || d.levels[0];
+    },
+
+    spellStats(id) {
+      const d = this.spellDef(id);
+      if (!d) return null;
+      const lvl = this.spellLevel(id);
+      if (lvl <= 0) return null;
+      const ld = d.levels[Math.min(d.levels.length, lvl) - 1];
+      return Object.assign({}, d, ld, { lvl });
+    },
+
+    _spellHousing(id) {
+      const d = this.spellDef(id);
+      return (d && d.housing) || 1;
+    },
+
+    // занято мест уже сваренными заклинаниями
+    spellUsed(cur) {
+      cur = cur || 'elixir';
+      let used = 0;
+      const stock = (this.game && this.game.spells) || {};
+      for (const id in stock) {
+        const n = stock[id] || 0;
+        if (n <= 0) continue;
+        if (this.spellCurrency(id) !== cur) continue;
+        used += n * this._spellHousing(id);
+      }
+      return used;
+    },
+
+    // занято мест заклинаниями в очереди варки
+    spellQueued(cur) {
+      cur = cur || 'elixir';
+      let used = 0;
+      for (const q of (this.game && this.game.spellQueue) || []) {
+        if (this.spellCurrency(q.id) !== cur) continue;
+        used += (q.count || 0) * this._spellHousing(q.id);
+      }
+      return used;
+    },
+
+    spellUsedTotal(cur) {
+      return this.spellUsed(cur) + this.spellQueued(cur);
+    },
+
+    brewError(id, n) {
+      n = Math.max(1, Math.floor(n || 1));
+      const d = this.spellDef(id);
+      if (!d) return 'Неизвестное заклинание';
+      const isDark = this.spellCurrency(id) === 'dark';
+      if (this.spellFactoryFor(id) <= 0) {
+        return isDark ? 'Нужна тёмная фабрика' : 'Нужна фабрика заклинаний';
+      }
+      if (this.spellLevel(id) <= 0) {
+        return 'Цитадель ' + ((d.levels[0] && d.levels[0].th) || d.unlockTH || 1);
+      }
+      if ((this.game.spellQueue || []).length >= 2) return 'Очередь заполнена';
+      const cap = this.spellCapFor(id);
+      if (this.spellUsedTotal(this.spellCurrency(id)) + n * this._spellHousing(id) > cap) {
+        return 'Нет места';
+      }
+      const ld = this.spellLevelDef(id);
+      const cur = (ld && ld.currency) || this.spellCurrency(id);
+      if (this.amount(cur) < ((ld && ld.cost) || 0) * n) {
+        return 'Не хватает ' + this.currencyName(cur);
+      }
+      return 'Не получилось';
+    },
+
+    canBrew(id, n) {
+      n = Math.max(1, Math.floor(n || 1));
+      const d = this.spellDef(id);
+      if (!d) return false;
+      if (this.spellFactoryFor(id) <= 0) return false;
+      if (this.spellLevel(id) <= 0) return false;
+      if ((this.game.spellQueue || []).length >= 2) return false;
+      const cap = this.spellCapFor(id);
+      if (this.spellUsedTotal(this.spellCurrency(id)) + n * this._spellHousing(id) > cap) return false;
+      const ld = this.spellLevelDef(id);
+      const cur = (ld && ld.currency) || this.spellCurrency(id);
+      return this.amount(cur) >= ((ld && ld.cost) || 0) * n;
+    },
+
+    brew(id, n) {
+      n = Math.max(1, Math.floor(n || 1));
+      if (!this.canBrew(id, n)) return { ok: false, error: this.brewError(id, n) };
+      const ld = this.spellLevelDef(id);
+      const cur = (ld && ld.currency) || this.spellCurrency(id);
+      const total = ((ld && ld.cost) || 0) * n;
+      if (!this.spend(total, cur)) return { ok: false, error: 'Не хватает ресурсов' };
+      if (!Array.isArray(this.game.spellQueue)) this.game.spellQueue = [];
+      const now = this.now();
+      const last = this.game.spellQueue[this.game.spellQueue.length - 1];
+      const startAt = Math.max(now, last ? last.endAt : 0);
+      const dur = Math.max(1, (ld && ld.time) || 10) * 1000 * n;
+      this.game.spellQueue.push({
+        id, count: n,
+        startAt, endAt: startAt + dur,
+        cost: total, currency: cur
+      });
+      this.changed();
+      return { ok: true };
+    },
+
+    cancelBrew(idx) {
+      const q = (this.game.spellQueue || [])[idx];
+      if (!q) return { ok: false };
+      const cur = q.currency || this.spellCurrency(q.id);
+      const refund = q.cost != null ? q.cost : 0;
+      this.game.resources[cur] = this.amount(cur) + refund;
+      this.game.spellQueue.splice(idx, 1);
+      // пересобираем расписание: следующая партия стартует сразу (или после предыдущей)
+      const now = this.now();
+      let cursor = now;
+      if (idx > 0) {
+        const prev = this.game.spellQueue[idx - 1];
+        cursor = Math.max(now, prev ? prev.endAt : now);
+      }
+      for (let i = idx; i < this.game.spellQueue.length; i++) {
+        const item = this.game.spellQueue[i];
+        const dur = Math.max(0, (item.endAt || 0) - (item.startAt || 0));
+        item.startAt = cursor;
+        item.endAt = cursor + dur;
+        cursor = item.endAt;
+      }
+      this.changed();
+      return { ok: true, refund };
+    },
+
+    spellQueueTimeLeft() {
+      const q = this.game.spellQueue || [];
+      const last = q[q.length - 1];
+      if (!last) return 0;
+      return Math.max(0, (last.endAt - this.now()) / 1000);
+    },
+
+    consumeSpell(id) {
+      const n = (this.game.spells && this.game.spells[id]) || 0;
+      if (n <= 0) return false;
+      this.game.spells[id] = n - 1;
+      if (this.game.spells[id] <= 0) delete this.game.spells[id];
+      this.changed();
+      return true;
     },
 
     /* ================= настройки ================= */
@@ -1058,6 +1272,11 @@
     },
 
     /* ================= бой ================= */
+    addStat(key, n) {
+      if (!this.game || !this.game.stats) return;
+      this.game.stats[key] = (this.game.stats[key] || 0) + (n == null ? 1 : n);
+    },
+
     applyBattleResult(res) {
       const g = this.game;
       g.stats.attacks += 1;
@@ -1130,6 +1349,7 @@
         });
         for (const o of done) {
           g.resources.gems = (g.resources.gems || 0) + 1;
+          g.stats.obstacles = (g.stats.obstacles || 0) + 1;
           dirty = true;
           Sky.Bus.emit('obstacle:done', { kind: o.kind, gems: 1 });
         }
@@ -1144,9 +1364,22 @@
         if (first.endAt <= now) {
           const id = first.unitId;
           g.army[id] = (g.army[id] || 0) + first.count;
+          g.stats.troopsTrained = (g.stats.troopsTrained || 0) + first.count;
           g.training.shift();
           dirty = true;
           if (Sky.Bus) Sky.Bus.emit('troop:trained', { id, count: first.count });
+        }
+      }
+
+      // очередь варки заклинаний
+      if (g.spellQueue && g.spellQueue.length) {
+        const first = g.spellQueue[0];
+        if (first.endAt <= now) {
+          const id = first.id;
+          g.spells[id] = (g.spells[id] || 0) + first.count;
+          g.spellQueue.shift();
+          dirty = true;
+          if (Sky.Bus) Sky.Bus.emit('spell:brewed', { id, count: first.count });
         }
       }
 

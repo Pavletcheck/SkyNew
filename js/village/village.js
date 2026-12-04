@@ -2594,6 +2594,12 @@
           onTrain: b.type === 'barracks'
             ? () => { this.selected = null; Sky.UI.openArmy({ title: 'Тренировочный двор' }); }
             : undefined,
+          onBrew: (b.type === 'spell_factory' || b.type === 'dark_spell_factory')
+            ? () => {
+              this.selected = null;
+              if (Sky.UI && typeof Sky.UI.openSpells === 'function') Sky.UI.openSpells();
+            }
+            : undefined,
           onMove: () => { Sky.UI.closeSheet(); this.startMove(b); },
           onSell: () => {
             Sky.UI.closeSheet();

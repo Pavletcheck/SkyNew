@@ -59,7 +59,17 @@
     active: false,
     hud: null,
     hudPrev: '',
-    starShown: 0
+    starShown: 0,
+    /* --- заклинания --- */
+    spells: {},
+    spellCards: {},
+    spellOrder: [],
+    spellTray: 'troops',
+    selectedSpell: null,
+    spellHintSeen: false,
+    activeSpells: [],
+    lightningFx: [],
+    clock: 0
   };
 
   const spriteCache = new Map();
@@ -640,7 +650,7 @@
           }
           let step = dx && dy ? 1.4142 : 1;
           const wall = grid.wallRef[ni];
-          if (wall && !wall.destroyed) step += 30;
+          if (wall && !wall.destroyed && !(wall.jumpedUntil > S.clock)) step += 30;
           const ng = pfG[cur] + step;
           if (pfStamp[ni] !== pfGen || ng < pfG[ni]) {
             pfStamp[ni] = pfGen;
@@ -704,6 +714,17 @@
     S.heroUsed = {};
     S.cards = {};
     S.order = [];
+    S.spells = {};
+    S.spellCards = {};
+    S.spellOrder = [];
+    S.spellTray = 'troops';
+    S.selectedSpell = null;
+    S.spellHintSeen = false;
+    S.activeSpells = [];
+    S.lightningFx = [];
+    S.clock = 0;
+    S._flashText = null;
+    S._flashUntil = 0;
     spriteCache.clear();
     ENV_DECOR = null;
 
@@ -982,6 +1003,58 @@
     return Object.assign({}, base, ld, { lvl });
   }
 
+  /* ================= заклинания: данные ================= */
+  function thNow() {
+    try {
+      if (Sky.State && typeof Sky.State.thLevel === 'function') return Sky.State.thLevel() | 0;
+    } catch (e) { /* ignore */ }
+    return 1;
+  }
+
+  function spellDefOf(id) {
+    return (Sky.Data && Sky.Data.spells && Sky.Data.spells[id]) || null;
+  }
+
+  // Заклинание доступно в бою, если открыто по цитадели (фабрика нужна для варки).
+  function spellUnlocked(id) {
+    const d = spellDefOf(id);
+    if (!d) return false;
+    if ((d.unlockTH || 1) > thNow()) return false;
+    try {
+      if (Sky.State && typeof Sky.State.spellLevel === 'function' && Sky.State.spellLevel(id) > 0) return true;
+    } catch (e) { /* ignore */ }
+    // фабрику могли продать — купленное заклинание всё равно можно применять
+    return true;
+  }
+
+  function spellStatsOf(id) {
+    let st = null;
+    try {
+      if (Sky.State && typeof Sky.State.spellStats === 'function') st = Sky.State.spellStats(id);
+    } catch (e) { st = null; }
+    if (st) return st;
+    const d = spellDefOf(id);
+    if (!d || !d.levels || !d.levels.length) return null;
+    // запасной вариант (фабрику продали): базовый уровень, без бонусов
+    const ld = d.levels[0];
+    return Object.assign({}, d, ld, { lvl: ld.lvl || 1 });
+  }
+
+  function spellLabel(id) {
+    const d = spellDefOf(id);
+    return (d && d.name) || id;
+  }
+
+  function spellColorOf(id) {
+    const d = spellDefOf(id);
+    return (d && d.color) || '#ffcf57';
+  }
+
+  function inSpellRadius(sp, x, y, extra) {
+    const r = (sp.r || 2) + (extra || 0);
+    return Math.hypot(x - sp.x, y - sp.y) <= r;
+  }
+
   function spawnUnit(id, tx, ty) {
     const def = Sky.Data && Sky.Data.units && Sky.Data.units[id];
     if (!def) return null;
@@ -1075,7 +1148,7 @@
       let wd = Infinity;
       for (let i = 0; i < S.walls.length; i++) {
         const w = S.walls[i];
-        if (w.destroyed) continue;
+        if (w.destroyed || w.jumpedUntil > S.clock) continue;
         const d = rectDist(u.x, u.y, w);
         if (d < wd) { wd = d; best = w; }
       }
@@ -1089,7 +1162,7 @@
     let best = null, bd = Infinity;
     for (let i = 0; i < S.walls.length; i++) {
       const w = S.walls[i];
-      if (w.destroyed) continue;
+      if (w.destroyed || w.jumpedUntil > S.clock) continue;
       const d = rectDist(u.x, u.y, w);
       if (d < bd) { bd = d; best = w; }
     }
@@ -1131,6 +1204,10 @@
     return !!u.path;
   }
 
+  function rageMult(u) {
+    return u && u.rageFactor > 1 ? u.rageFactor : 1;
+  }
+
   function moveUnit(u, dt, t) {
     const tp = targetPoint(u, t);
     const dist = Math.hypot(u.x - tp.x, u.y - tp.y);
@@ -1139,7 +1216,7 @@
     if (u.flying) {
       const dx = tp.x - u.x, dy = tp.y - u.y;
       const d = Math.hypot(dx, dy) || 1;
-      const step = u.speed * dt;
+      const step = u.speed * rageMult(u) * dt;
       u.x += dx / d * step;
       u.y += dy / d * step;
       u.face = dx >= 0 ? 1 : -1;
@@ -1153,7 +1230,7 @@
     if (u.path && u.path.length) {
       const wp = u.path[0];
       const wall = S.grid.wallRef[wp.y * N + wp.x];
-      if (wall && !wall.destroyed) {
+      if (wall && !wall.destroyed && !(wall.jumpedUntil > S.clock)) {
         const wd = rectDist(u.x, u.y, wall);
         if (wd <= u.range + 0.45) {
           u.target = wall;
@@ -1164,7 +1241,7 @@
       const tx = wp.x + 0.5, ty = wp.y + 0.5;
       const dx = tx - u.x, dy = ty - u.y;
       const d = Math.hypot(dx, dy);
-      const step = u.speed * dt;
+      const step = u.speed * rageMult(u) * dt;
       if (d <= step) {
         u.x = tx; u.y = ty;
         u.path.shift();
@@ -1183,7 +1260,7 @@
     let nw = null, nd = 2.5;
     for (let i = 0; i < S.walls.length; i++) {
       const w = S.walls[i];
-      if (w.destroyed) continue;
+      if (w.destroyed || w.jumpedUntil > S.clock) continue;
       const d = rectDist(u.x, u.y, w);
       if (d < nd) { nd = d; nw = w; }
     }
@@ -1191,7 +1268,7 @@
 
     const dx = tp.x - u.x, dy = tp.y - u.y;
     const d = Math.hypot(dx, dy) || 1;
-    const step = u.speed * dt * 0.6;
+    const step = u.speed * rageMult(u) * dt * 0.6;
     u.x += dx / d * step;
     u.y += dy / d * step;
     u.moveDir = Math.atan2(dy, dx);
@@ -1272,7 +1349,7 @@
     u.anim = 0.42;
     const tp = targetPoint(u, b);
     u.attackDir = Math.atan2(tp.y - u.y, tp.x - u.x);
-    const dmg = Math.max(1, u.dps * u.attackSpeed);
+    const dmg = Math.max(1, u.dps * u.attackSpeed * rageMult(u));
     const dist = Math.hypot(u.x - tp.x, u.y - tp.y);
     const ranged = u.range > 1.1 || (u.def && u.def.projectile && u.def.projectile !== 'none');
     if (ranged) {
@@ -1300,7 +1377,7 @@
   function explodeWallBreaker(u) {
     const x = u.x, y = u.y;
     const level = u.level || 1;
-    const dmg = Math.max(160, (u.dps || 0) * 9 + level * 40);
+    const dmg = Math.max(160, (u.dps || 0) * 9 + level * 40) * rageMult(u);
     const r = 2.4;
     addEffect('explosion', x, y, 0.7, 48);
     for (let i = 0; i < 5; i++) {
@@ -1341,7 +1418,7 @@
     if (friend && fd > 2.6) {
       const dx = friend.x - u.x, dy = friend.y - u.y;
       const d = Math.hypot(dx, dy) || 1;
-      const step = u.speed * dt;
+      const step = u.speed * rageMult(u) * dt;
       u.x += dx / d * step;
       u.y += dy / d * step;
       u.face = dx >= 0 ? 1 : -1;
@@ -1498,7 +1575,10 @@
   function shootDefense(d) {
     const t = d.tgt;
     if (!t || t.dead) return;
-    const cd = d.meta.attackSpeed;
+    if (d.frozenUntil > S.clock) return;
+    // яд замедляет стрельбу
+    const poisonSlow = d.poisonUntil > S.clock ? 1.5 : 1;
+    const cd = d.meta.attackSpeed * poisonSlow;
     d.cd = cd;
     d.flash = 0.14;
     d.aim = Math.atan2(t.y - d.cy, t.x - d.cx);
@@ -1529,6 +1609,14 @@
       if (d.fireT > 0) d.fireT = Math.max(0, d.fireT - dt);
       d.cd -= dt;
       d.retargetT -= dt;
+
+      // Заморозка: оборона не стреляет и не поворачивается.
+      if (d.frozenUntil > S.clock) {
+        d.flash = 0;
+        d.beam = 0;
+        d.fireT = 0;
+        continue;
+      }
 
       if (d.isTesla) {
         if (d.emerge < 1) {
@@ -1627,6 +1715,282 @@
     }
   }
 
+  /* ================= заклинания в бою ================= */
+  function spellsAvailable() {
+    return S.spellOrder.length > 0;
+  }
+
+  function spellTotalCount() {
+    let n = 0;
+    for (const id in S.spells) n += S.spells[id] || 0;
+    return n;
+  }
+
+  function selectSpell(id) {
+    if (!S.spells[id] || S.spells[id] <= 0) {
+      flashHint('Эти закончились');
+      return;
+    }
+    S.selectedSpell = id;
+    S.selected = null;
+    S.selectedCard = null;
+    for (const k in S.cards) S.cards[k].card.classList.remove('sel');
+    for (const k in S.spellCards) {
+      S.spellCards[k].card.classList.toggle('sel', k === id);
+    }
+    updateHint();
+    sfx('click');
+  }
+
+  function clearSpellSelection() {
+    S.selectedSpell = null;
+    for (const k in S.spellCards) S.spellCards[k].card.classList.remove('sel');
+  }
+
+  function setSpellTrayMode(mode) {
+    if (!S.ui || !S.ui.spellTray) return;
+    const spellsMode = mode === 'spells';
+    S.spellTray = spellsMode ? 'spells' : 'troops';
+    if (S.ui.tray) S.ui.tray.style.display = spellsMode ? 'none' : 'flex';
+    S.ui.spellTray.style.display = spellsMode ? 'flex' : 'none';
+    if (S.ui.spellBtn) S.ui.spellBtn.classList.toggle('active', spellsMode);
+    if (!spellsMode) {
+      clearSpellSelection();
+      updateHint();
+    } else {
+      S.selected = null;
+      S.selectedCard = null;
+      for (const k in S.cards) S.cards[k].card.classList.remove('sel');
+      updateHint();
+      if (!S.spellHintSeen && spellsAvailable()) {
+        S.spellHintSeen = true;
+        flashHint('Тапни по полю — заклинание сработает');
+      }
+    }
+    syncHudSpells();
+    sfx('toggle');
+  }
+
+  function syncHudSpells() {
+    if (!S.ui || !S.ui.spellBtn) return;
+    const on = S.spellTray === 'spells';
+    S.ui.spellBtn.classList.toggle('active', on);
+    S.ui.spellBtn.style.boxShadow = on
+      ? '0 0 0 3px #ffcf57, 0 4px 0 rgba(0,0,0,.3)'
+      : '0 4px 0 rgba(0,0,0,.3)';
+    const use = S.ui.spellBtn.querySelector('use');
+    if (use) use.setAttribute('href', on ? '#i-swords' : '#i-star');
+    const lbl = S.ui.spellBtn.querySelector('.spell-label');
+    if (lbl) lbl.textContent = on ? 'Войска' : 'Заклинания';
+  }
+
+  function toggleSpellTray() {
+    if (!spellsAvailable()) {
+      flashHint('Сначала свари заклинания');
+      return;
+    }
+    setSpellTrayMode(S.spellTray === 'spells' ? 'troops' : 'spells');
+  }
+
+  function updateSpellTray() {
+    let total = 0;
+    for (const id in S.spellCards) {
+      const c = S.spellCards[id];
+      const n = S.spells[id] || 0;
+      total += n;
+      if (c.cnt) c.cnt.textContent = String(n);
+      c.card.classList.toggle('empty', n <= 0);
+      c.card.classList.toggle('sel', S.selectedSpell === id && n > 0);
+    }
+    if (S.ui && S.ui.spellBtn) {
+      const badge = S.ui.spellBtn.querySelector('.spell-count');
+      if (badge) badge.textContent = String(total);
+      S.ui.spellBtn.classList.toggle('empty', total <= 0);
+      S.ui.spellBtn.style.display = S.spellOrder.length ? 'flex' : 'none';
+    }
+  }
+
+  function jumpApply(sp) {
+    for (let i = 0; i < S.walls.length; i++) {
+      const w = S.walls[i];
+      if (w.destroyed) continue;
+      if (rectDist(sp.x, sp.y, w) <= (sp.r || 3) + 0.4) {
+        w.jumpedUntil = Math.max(w.jumpedUntil || 0, sp.until);
+      }
+    }
+    // пересчитываем пути: теперь к цели можно пройти через стены
+    for (let i = 0; i < S.units.length; i++) {
+      const u = S.units[i];
+      if (u.dead || u.role === 'healer') continue;
+      if (u.target && u.target.wall && (u.target.jumpedUntil > S.clock)) u.target = null;
+      u.path = null;
+      u.pathT = 0;
+    }
+  }
+
+  function castSpellAt(tx, ty) {
+    if (!S.selectedSpell || S.over) return;
+    if (tx < 0 || ty < 0 || tx >= N || ty >= N) return;
+    const id = S.selectedSpell;
+    if (!S.spells[id] || S.spells[id] <= 0) {
+      flashHint('Заклинания закончились');
+      clearSpellSelection();
+      updateSpellTray();
+      updateHint();
+      return;
+    }
+    const st = spellStatsOf(id);
+    if (!st) return;
+
+    // списываем из запаса (и из сохранения)
+    let consumed = false;
+    try {
+      if (Sky.State && typeof Sky.State.consumeSpell === 'function') consumed = Sky.State.consumeSpell(id);
+    } catch (e) { consumed = false; }
+    if (!consumed) {
+      flashHint('Заклинания закончились');
+      clearSpellSelection();
+      updateSpellTray();
+      updateHint();
+      return;
+    }
+    S.spells[id] = Math.max(0, (S.spells[id] | 0) - 1);
+    try { if (Sky.State && Sky.State.addStat) Sky.State.addStat('spellsUsed'); } catch (e) { /* ignore */ }
+
+    if (!S.started) {
+      S.started = true;
+      S.timeLeft = C.BATTLE_TIME;
+      hideDock();
+    }
+
+    const r = st.radius || 3;
+    const dur = st.duration || 0;
+    const x = tx + 0.5, y = ty + 0.5;
+    const sp = {
+      id, x, y, r,
+      color: st.color || '#ffcf57',
+      dur,
+      until: S.clock + Math.max(dur, 0.55),
+      instant: dur <= 0,
+      stats: st,
+      seed: Math.random() * 1000
+    };
+
+    if (id === 'lightning') {
+      const dmg = Math.max(20, st.damage || 200);
+      const hits = S.buildings.concat(S.walls);
+      for (let i = 0; i < hits.length; i++) {
+        const b = hits[i];
+        if (b.destroyed) continue;
+        if (rectDist(x, y, b) <= r) damageBuilding(b, dmg);
+      }
+      S.lightningFx.push({ x, y, t: 0, dur: 0.55, seed: Math.random() * 1000 });
+      addEffect('explosion', x, y, 0.5, 30 + r * 8);
+      sfx('tesla');
+    } else {
+      if (id === 'jump') jumpApply(sp);
+      sfx('magic');
+    }
+
+    S.activeSpells.push(sp);
+    updateSpellTray();
+    if (!S.spells[id]) {
+      clearSpellSelection();
+      flashHint('Заклинания закончились');
+    } else {
+      flashHint(spellLabel(id) + '!');
+    }
+    updateHint();
+  }
+
+  function updateSpells(dt) {
+    const now = S.clock;
+    // ярость действует только пока юнит стоит в зоне
+    for (let i = 0; i < S.units.length; i++) S.units[i].rageFactor = 0;
+
+    const keep = [];
+    for (let i = 0; i < S.activeSpells.length; i++) {
+      const sp = S.activeSpells[i];
+      if (now >= sp.until) continue;
+      keep.push(sp);
+      if (sp.instant) continue;
+
+      if (sp.id === 'heal') {
+        const total = Math.max(1, (sp.stats && sp.stats.heal) || 400);
+        let n = 0;
+        for (let k = 0; k < S.units.length; k++) {
+          const u = S.units[k];
+          if (u.dead || u.hp >= u.maxHp) continue;
+          if (!inSpellRadius(sp, u.x, u.y, 0.15)) continue;
+          n++;
+        }
+        if (n > 0) {
+          const rate = total / Math.max(0.1, sp.dur || 1) / n;
+          for (let k = 0; k < S.units.length; k++) {
+            const u = S.units[k];
+            if (u.dead || u.hp >= u.maxHp) continue;
+            if (!inSpellRadius(sp, u.x, u.y, 0.15)) continue;
+            u.hp = Math.min(u.maxHp, u.hp + rate * dt);
+          }
+        }
+      } else if (sp.id === 'rage') {
+        const factor = Math.max(1.05, (sp.stats && sp.stats.factor) || 1.3);
+        for (let k = 0; k < S.units.length; k++) {
+          const u = S.units[k];
+          if (u.dead || !inSpellRadius(sp, u.x, u.y, 0.2)) continue;
+          u.rageFactor = Math.max(u.rageFactor || 0, factor);
+        }
+      } else if (sp.id === 'jump') {
+        jumpApply(sp);
+      } else if (sp.id === 'freeze') {
+        for (let k = 0; k < S.defenses.length; k++) {
+          const d = S.defenses[k];
+          if (d.destroyed) continue;
+          if (!inSpellRadius(sp, d.cx, d.cy, 0.3)) continue;
+          d.frozenUntil = Math.max(d.frozenUntil || 0, sp.until);
+        }
+      } else if (sp.id === 'poison') {
+        const dps = Math.max(1, (sp.stats && sp.stats.dps) || 60);
+        for (let k = 0; k < S.defenses.length; k++) {
+          const d = S.defenses[k];
+          if (d.destroyed) continue;
+          if (!inSpellRadius(sp, d.cx, d.cy, 0.3)) continue;
+          d.poisonUntil = Math.max(d.poisonUntil || 0, sp.until);
+          damageBuilding(d, dps * dt);
+        }
+      }
+    }
+    S.activeSpells = keep;
+
+    for (let i = S.lightningFx.length - 1; i >= 0; i--) {
+      const f = S.lightningFx[i];
+      f.t += dt;
+      if (f.t >= f.dur) S.lightningFx.splice(i, 1);
+    }
+  }
+
+  function drawSpellIcon(canvas, id) {
+    if (Sky.SpellArt && typeof Sky.SpellArt.drawIcon === 'function') {
+      try { Sky.SpellArt.drawIcon(canvas, id); return; } catch (e) { /* fallback */ }
+    }
+    const ctx = canvas.getContext('2d');
+    const w = canvas.width, h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+    const col = spellColorOf(id);
+    ctx.beginPath();
+    ctx.arc(w / 2, h / 2, Math.min(w, h) * 0.42, 0, TAU);
+    ctx.fillStyle = col;
+    ctx.fill();
+    ctx.strokeStyle = '#26324a';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold ' + Math.round(w * 0.4) + 'px -apple-system, Segoe UI, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(spellLabel(id).charAt(0).toUpperCase(), w / 2, h / 2 + 2);
+  }
+
   /* ================= завершение ================= */
   function armyTotal() {
     let n = 0;
@@ -1663,10 +2027,15 @@
       } catch (e) { console.warn('[battle] PvE-результат', e); }
     }
     hideDock();
+    S.activeSpells.length = 0;
+    S.lightningFx.length = 0;
+    for (let i = 0; i < S.units.length; i++) S.units[i].rageFactor = 0;
     S.result = res;
     S.loot = res.loot;
     S.finished = true;
     sfx(stars > 0 ? 'win' : 'lose');
+    if (S.ui && S.ui.spellBtn) S.ui.spellBtn.classList.add('hidden');
+    if (S.ui && S.ui.spellTray) S.ui.spellTray.classList.add('hidden');
     syncHud();
     later(showResult, 750);
     if (Sky.UI && Sky.UI.closeModal) { try { Sky.UI.closeModal(); } catch (e) { /* ignore */ } }
@@ -1735,6 +2104,27 @@
       const def = Sky.Data && Sky.Data.units && Sky.Data.units[id];
       if (n > 0 && !(def && def.kind === 'hero')) S.army[id] = n;
     }
+    S.spells = {};
+    S.spellCards = {};
+    S.spellOrder = [];
+    const allSpells = (Sky.Data && Sky.Data.spells) || {};
+    const ownedSpells = (Sky.State && Sky.State.game && Sky.State.game.spells) || {};
+    for (const id in ownedSpells) {
+      const n = ownedSpells[id] | 0;
+      if (n <= 0) continue;
+      if (!spellUnlocked(id)) continue;
+      S.spells[id] = n;
+      S.spellOrder.push(id);
+    }
+    S.spellOrder.sort(function (a, b) {
+      const da = allSpells[a] || {};
+      const db = allSpells[b] || {};
+      const ua = da.unlockTH || 1;
+      const ub = db.unlockTH || 1;
+      if (ua !== ub) return ua - ub;
+      return String(da.name || a).localeCompare(String(db.name || b), 'ru');
+    });
+
     S.heroSet = {};
     S.heroUsed = {};
     S.order = [];
@@ -1879,6 +2269,96 @@
       trayFade = setupTrayFade(tray);
     }
 
+    // ---- заклинания: кнопка-переключатель и лента карточек ----
+    let spellBtn = null;
+    let spellTray = null;
+    if (S.spellOrder.length) {
+      spellBtn = el('button', 'btn');
+      spellBtn.id = 'b-spell-btn';
+      spellBtn.type = 'button';
+      spellBtn.setAttribute('aria-label', 'Заклинания');
+      spellBtn.innerHTML =
+        '<svg aria-hidden="true" style="width:24px;height:24px;display:block"><use href="#i-star"></use></svg>' +
+        '<span class="spell-label" style="font-size:9px;font-weight:800;line-height:1.1;position:relative;z-index:2">Заклинания</span>' +
+        '<span class="spell-count" style="position:absolute;right:1px;top:1px;min-width:21px;height:21px;' +
+        'padding:0 5px;border-radius:999px;background:#ffcf57;color:#3a2a00;font-size:12px;font-weight:800;' +
+        'display:flex;align-items:center;justify-content:center;line-height:1;box-shadow:0 2px 0 rgba(0,0,0,.3)">' +
+        spellTotalCount() + '</span>';
+      spellBtn.style.position = 'absolute';
+      spellBtn.style.left = '8px';
+      spellBtn.style.bottom = 'calc(168px + var(--safe-b))';
+      spellBtn.style.width = '84px';
+      spellBtn.style.height = '64px';
+      spellBtn.style.minHeight = '64px';
+      spellBtn.style.padding = '2px 0';
+      spellBtn.style.borderRadius = '18px';
+      spellBtn.style.zIndex = '31';
+      spellBtn.style.display = 'flex';
+      spellBtn.style.flexDirection = 'column';
+      spellBtn.style.gap = '0';
+      spellBtn.style.alignItems = 'center';
+      spellBtn.style.justifyContent = 'center';
+      spellBtn.style.background = 'linear-gradient(180deg,#7a5cc7,#4b338f)';
+      spellBtn.style.borderColor = '#2a1a56';
+      spellBtn.style.color = '#ffe28a';
+      spellBtn.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        toggleSpellTray();
+      });
+      root.appendChild(spellBtn);
+
+      spellTray = el('div', 'troop-tray panel');
+      spellTray.id = 'b-spell-tray';
+      spellTray.style.display = 'none';
+      for (let i = 0; i < S.spellOrder.length; i++) {
+        const id = S.spellOrder[i];
+        const def = allSpells[id] || {};
+        const card = el('div', 'troop-card');
+        card.setAttribute('data-spell', id);
+        card.style.width = '66px';
+        card.style.minWidth = '66px';
+        card.style.height = '84px';
+        card.style.borderColor = def.color || '#8a6ad0';
+        const cv = document.createElement('canvas');
+        cv.width = 132;
+        cv.height = 132;
+        cv.style.width = '58px';
+        cv.style.height = '58px';
+        card.appendChild(cv);
+        const nm = el('span', '', def.name || id);
+        nm.style.position = 'relative';
+        nm.style.fontSize = '10px';
+        nm.style.maxWidth = '58px';
+        nm.style.overflow = 'hidden';
+        nm.style.textOverflow = 'ellipsis';
+        nm.style.whiteSpace = 'nowrap';
+        nm.style.zIndex = '2';
+        card.appendChild(nm);
+        const cnt = el('span', 'cnt', String(S.spells[id] || 0));
+        cnt.style.fontSize = '13px';
+        card.appendChild(cnt);
+        const lv = el('span', '', 'Ур. ' + ((spellStatsOf(id) || {}).lvl || 1));
+        lv.style.position = 'absolute';
+        lv.style.left = '3px';
+        lv.style.top = '3px';
+        lv.style.zIndex = '3';
+        lv.style.fontSize = '8px';
+        lv.style.lineHeight = '1.3';
+        lv.style.padding = '0 4px';
+        lv.style.borderRadius = '999px';
+        lv.style.background = 'rgba(20,29,47,.78)';
+        lv.style.border = '1px solid rgba(255,255,255,.18)';
+        lv.style.color = '#ffe28a';
+        lv.style.pointerEvents = 'none';
+        card.appendChild(lv);
+        card.addEventListener('click', function () { selectSpell(id); });
+        spellTray.appendChild(card);
+        S.spellCards[id] = { card, cnt, name: def.name || id };
+        drawSpellIcon(cv, id);
+      }
+      root.appendChild(spellTray);
+    }
+
     // пустая армия
     S.ui = {
       top,
@@ -1888,9 +2368,13 @@
       hint,
       tray: root.querySelector('#b-tray'),
       trayFade,
+      spellBtn,
+      spellTray,
       surrender: sur,
       fit: fitBtn
     };
+    updateSpellTray();
+    syncHudSpells();
     if (!S.order.length) {
       showEmptyArmy();
     } else {
@@ -1962,6 +2446,7 @@
       flashHint('Эти закончились');
       return;
     }
+    clearSpellSelection();
     S.selected = id;
     for (const k in S.cards) S.cards[k].card.classList.toggle('sel', k === id && !S.heroUsed[k]);
     S.selectedCard = S.cards[id] ? S.cards[id].card : null;
@@ -2004,30 +2489,43 @@
       const gone = isHero ? S.heroUsed[S.selected] : (S.army[S.selected] || 0) <= 0;
       if (gone) selectNext();
     }
+    updateSpellTray();
     updateHint();
   }
 
   function updateHint() {
     if (!S.ui) return;
+    // короткая подсказка после действия не должна пропадать в тот же кадр
+    if (S._flashText && S._flashUntil > Date.now() && !S.finished) {
+      if (S.ui.hint.textContent !== S._flashText) S.ui.hint.textContent = S._flashText;
+      S.ui.hint.classList.remove('hide');
+      return;
+    }
     let txt;
     if (S.finished || (S.over && !S.result)) txt = '';
+    else if (S.selectedSpell) txt = 'Тапни по полю — заклинание сработает';
+    else if (S.spellTray === 'spells') txt = spellTotalCount() > 0 ? 'Выбери заклинание' : 'Заклинания кончились';
     else if (!S.started) txt = S.selected ? 'Тапни по зелёной зоне' : 'Выбери войско';
     else txt = S.selected ? 'Тапни по зелёной зоне' : (availableLeft() > 0 ? 'Выбери войско' : 'Войска кончились');
-    if (!S.selected && S.started && availableLeft() === 0 && S.units.length === 0) txt = 'Бой окончен';
+    if (!S.selected && !S.selectedSpell && S.started && availableLeft() === 0 && S.units.length === 0) txt = 'Бой окончен';
     if (S.ui.hint.textContent !== txt) S.ui.hint.textContent = txt;
     S.ui.hint.classList.toggle('hide', !txt || S.finished);
   }
 
   function flashHint(text) {
     if (!S.ui) return;
+    S._flashText = text;
+    S._flashUntil = Date.now() + 1300;
     S.ui.hint.textContent = text;
     S.ui.hint.classList.remove('hide');
     clearTimeout(S._hintT);
     S._hintT = setTimeout(() => {
       if (!S.active) return;
+      S._flashText = null;
+      S._flashUntil = 0;
       updateHint();
       S._hintT = null;
-    }, 1100);
+    }, 1300);
   }
 
   function syncStars() {
@@ -2068,6 +2566,8 @@
     S.root.appendChild(wrap);
     if (S.ui && S.ui.hint) S.ui.hint.classList.add('hide');
     if (S.ui && S.ui.tray) S.ui.tray.classList.add('hidden');
+    if (S.ui && S.ui.spellBtn) S.ui.spellBtn.classList.add('hidden');
+    if (S.ui && S.ui.spellTray) S.ui.spellTray.classList.add('hidden');
     if (S.ui && S.ui.surrender) S.ui.surrender.classList.add('hidden');
     S.over = true;
   }
@@ -2750,6 +3250,100 @@
     ctx.restore();
   }
 
+  function hexRgba(hex, a) {
+    if (typeof hex !== 'string' || hex.charAt(0) !== '#' || hex.length < 7) return 'rgba(255,207,87,' + a + ')';
+    const n = parseInt(hex.slice(1, 7), 16);
+    return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+  }
+
+  function spellScreenRadius(sp) {
+    return {
+      rx: (sp.r || 3) * Iso.TW / Math.SQRT2,
+      ry: (sp.r || 3) * Iso.TH / Math.SQRT2
+    };
+  }
+
+  // Зоны заклинаний рисуются под юнитами и зданиями.
+  function drawSpellZones(ctx, now) {
+    for (let i = 0; i < S.activeSpells.length; i++) {
+      const sp = S.activeSpells[i];
+      if (sp.instant) continue;
+      const p = Sky.Iso.project(sp.x, sp.y);
+      const rr = spellScreenRadius(sp);
+      const pulse = 0.5 + 0.5 * Math.sin(now * 0.005 + sp.seed);
+      const left = Math.max(0, sp.until - S.clock);
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rr.rx, rr.ry, 0, 0, TAU);
+      ctx.globalAlpha = 0.16 + pulse * 0.08;
+      ctx.fillStyle = sp.color;
+      ctx.fill();
+      ctx.globalAlpha = 0.8;
+      ctx.strokeStyle = hexRgba(sp.color, 0.9);
+      ctx.lineWidth = sp.id === 'jump' ? 4 : 3;
+      if (sp.id === 'jump') ctx.setLineDash([9, 8]);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rr.rx, rr.ry, 0, 0, TAU);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      if (sp.id === 'heal' || sp.id === 'poison') {
+        ctx.globalAlpha = 0.12 + pulse * 0.1;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, rr.rx * 0.62, rr.ry * 0.62, 0, 0, TAU);
+        ctx.fillStyle = sp.color;
+        ctx.fill();
+      }
+      // таймер-дуга по краю зоны
+      if (left > 0 && sp.dur > 0.4) {
+        const k = Math.min(1, left / sp.dur);
+        ctx.globalAlpha = 0.55;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, rr.rx * 0.92, rr.ry * 0.92, 0, -Math.PI / 2, -Math.PI / 2 + TAU * k);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  // Круг-прицел под пальцем/курсором, пока выбрано заклинание.
+  function drawSpellTarget(ctx, now) {
+    if (!S.selectedSpell || S.over || !S.hover) return;
+    const st = spellStatsOf(S.selectedSpell);
+    if (!st) return;
+    const h = S.hover;
+    if (h.x < 0 || h.y < 0 || h.x >= N || h.y >= N) return;
+    const sp = { r: st.radius || 3 };
+    const rr = spellScreenRadius(sp);
+    const p = Sky.Iso.project(h.x + 0.5, h.y + 0.5);
+    const pulse = 0.5 + 0.5 * Math.sin(now * 0.008);
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.globalAlpha = 0.2 + pulse * 0.16;
+    ctx.fillStyle = st.color || '#ffcf57';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rr.rx, rr.ry, 0, 0, TAU);
+    ctx.fill();
+    ctx.globalAlpha = 0.75 + pulse * 0.2;
+    ctx.strokeStyle = st.color || '#ffcf57';
+    ctx.lineWidth = 3;
+    ctx.setLineDash([7, 6]);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rr.rx, rr.ry, 0, 0, TAU);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 0.9;
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-8, 0); ctx.lineTo(8, 0);
+    ctx.moveTo(0, -8); ctx.lineTo(0, 8);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   function drawHoverTile(ctx, now) {
     if (!S.selected || S.over || !S.hover) return;
     const x = S.hover.x, y = S.hover.y;
@@ -3148,6 +3742,171 @@
     }
   }
 
+  function drawSpellOverlay(ctx, now) {
+    if (!S.activeSpells.length && !S.lightningFx.length) return;
+    // ярость: аура вокруг юнитов в зоне
+    for (let i = 0; i < S.units.length; i++) {
+      const u = S.units[i];
+      if (u.dead || !(u.rageFactor > 1)) continue;
+      const p = Sky.Iso.project(u.x, u.y);
+      const pulse = 0.5 + 0.5 * Math.sin(now * 0.012 + u.bob);
+      ctx.save();
+      ctx.globalAlpha = 0.45 + pulse * 0.3;
+      ctx.strokeStyle = '#ff8a3c';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y - 6, 16 + pulse * 4, 8 + pulse * 2, 0, 0, TAU);
+      ctx.stroke();
+      ctx.globalAlpha = 0.5;
+      ctx.fillStyle = '#ffcf57';
+      ctx.beginPath();
+      ctx.arc(p.x + (pulse - 0.5) * 24, p.y - 24 - pulse * 8, 2.5, 0, TAU);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // лёд и яд на зданиях обороны
+    for (let i = 0; i < S.defenses.length; i++) {
+      const d = S.defenses[i];
+      if (d.destroyed) continue;
+      const p = Sky.Iso.project(d.cx, d.cy);
+      if (d.frozenUntil > S.clock) {
+        const c = isoCorners(d.w * 0.82, d.h * 0.82);
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.globalAlpha = 0.32 + 0.08 * Math.sin(now * 0.007 + d.uid);
+        ctx.beginPath();
+        ctx.moveTo(c.top.x, c.top.y);
+        ctx.lineTo(c.right.x, c.right.y);
+        ctx.lineTo(c.bottom.x, c.bottom.y);
+        ctx.lineTo(c.left.x, c.left.y);
+        ctx.closePath();
+        ctx.fillStyle = '#bfefff';
+        ctx.fill();
+        ctx.strokeStyle = '#eaffff';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.globalAlpha = 0.8;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(c.left.x * 0.5, c.left.y * 0.5);
+        ctx.lineTo(c.top.x * 0.4, c.top.y * 0.4);
+        ctx.moveTo(c.right.x * 0.4, c.right.y * 0.4);
+        ctx.lineTo(c.bottom.x * 0.45, c.bottom.y * 0.45);
+        ctx.stroke();
+        ctx.restore();
+      }
+      if (d.poisonUntil > S.clock) {
+        ctx.save();
+        for (let k = 0; k < 3; k++) {
+          const ph = ((now * 0.0009 + k * 0.33 + (d.uid % 7) * 0.13) % 1 + 1) % 1;
+          const bx = p.x + Math.sin(now * 0.002 + k * 2 + d.uid) * 13 + (k - 1) * 9;
+          const by = p.y - 6 - ph * 32;
+          const br = 3 + Math.sin(now * 0.005 + k) * 1.2;
+          ctx.globalAlpha = 0.45 * (1 - ph);
+          ctx.fillStyle = '#9fdc55';
+          ctx.beginPath();
+          ctx.arc(bx, by, br, 0, TAU);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
+
+    // зелёные искры лечения над ранеными
+    for (let s = 0; s < S.activeSpells.length; s++) {
+      const sp = S.activeSpells[s];
+      if (sp.id !== 'heal' || sp.instant) continue;
+      for (let i = 0; i < S.units.length; i++) {
+        const u = S.units[i];
+        if (u.dead || u.hp >= u.maxHp) continue;
+        if (!inSpellRadius(sp, u.x, u.y, 0.15)) continue;
+        const p = Sky.Iso.project(u.x, u.y);
+        for (let k = 0; k < 2; k++) {
+          const ph = ((now * 0.0012 + k * 0.5 + (i % 5) * 0.2) % 1 + 1) % 1;
+          const bx = p.x + (k ? 7 : -6);
+          const by = p.y - 26 - ph * 22;
+          ctx.save();
+          ctx.globalAlpha = 0.75 * (1 - ph);
+          ctx.strokeStyle = '#8ef0a4';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(bx - 3, by); ctx.lineTo(bx + 3, by);
+          ctx.moveTo(bx, by - 3); ctx.lineTo(bx, by + 3);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+    }
+
+    // молнии
+    for (let i = 0; i < S.lightningFx.length; i++) {
+      const f = S.lightningFx[i];
+      const k = clamp(f.t / f.dur, 0, 1);
+      const p = Sky.Iso.project(f.x, f.y);
+      let seed = (f.seed | 0) || 1;
+      const rnd = function () {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        return seed / 4294967296;
+      };
+      ctx.save();
+      ctx.globalAlpha = (1 - k) * 0.9;
+      // зарево
+      const glow = ctx.createRadialGradient(p.x, p.y, 4, p.x, p.y, 52 + k * 40);
+      glow.addColorStop(0, 'rgba(255,250,190,.85)');
+      glow.addColorStop(0.5, 'rgba(255,226,120,.35)');
+      glow.addColorStop(1, 'rgba(255,226,120,0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 52 + k * 40, 0, TAU);
+      ctx.fill();
+      for (let b = 0; b < 2; b++) {
+        ctx.beginPath();
+        ctx.moveTo(p.x + (rnd() - 0.5) * 70, p.y - 430);
+        for (let s = 1; s <= 8; s++) {
+          const t = s / 8;
+          const x = p.x + (rnd() - 0.5) * 46 * (1 - t * 0.5) + (b ? 6 : -6) * (1 - t);
+          const y = p.y - 430 + 430 * t;
+          ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = b ? '#fff7b0' : '#ffffff';
+        ctx.lineWidth = b ? 6 : 2.5;
+        ctx.lineJoin = 'round';
+        ctx.stroke();
+      }
+      // пара веток у молнии
+      ctx.strokeStyle = '#fff7b0';
+      ctx.lineWidth = 2;
+      for (let br = 0; br < 2; br++) {
+        const by = p.y - 300 + br * 120;
+        const bx = p.x + (br ? 12 : -10);
+        ctx.beginPath();
+        ctx.moveTo(bx, by);
+        ctx.lineTo(bx + (br ? 22 : -20), by + 26);
+        ctx.lineTo(bx + (br ? 34 : -32), by + 20);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // фиолетовые искры на стенах, которые можно перепрыгнуть
+    for (let i = 0; i < S.walls.length; i++) {
+      const w = S.walls[i];
+      if (w.destroyed || !(w.jumpedUntil > S.clock)) continue;
+      const p = Sky.Iso.project(w.x + w.w / 2, w.y + w.h / 2);
+      const pulse = 0.5 + 0.5 * Math.sin(now * 0.009 + (w.uid || 0));
+      ctx.save();
+      ctx.globalAlpha = 0.4 + pulse * 0.3;
+      ctx.strokeStyle = '#c07ad0';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y - 8, 9 + pulse * 3, Math.PI * 1.15, Math.PI * 1.85);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
   function drawProjectiles(ctx) {
     for (let i = 0; i < S.projectiles.length; i++) {
       const p = S.projectiles[i];
@@ -3425,6 +4184,8 @@
       Sky.Iso.begin(ctx);
       drawTerrain(ctx, now);
       drawDeployZone(ctx, now);
+      drawSpellZones(ctx, now);
+      drawSpellTarget(ctx, now);
 
       // травяной след под 3D-зданиями противника
       if (Sky.Art && Sky.Art.drawGrassTrail && Sky.Assets && Sky.Assets.has) {
@@ -3467,6 +4228,7 @@
       drawFireFx(ctx);
       drawBeams(ctx);
       drawEffects(ctx);
+      drawSpellOverlay(ctx, now);
       if (S.invalid) {
         const p = Sky.Iso.project(S.invalid.x + 0.5, S.invalid.y + 0.5);
         ctx.save();
@@ -3493,12 +4255,14 @@
   /* ================= update ================= */
   function update(dt) {
     if (!S.active) return;
+    S.clock += dt;
     if (!S.over) {
       if (S.started) {
         S.timeLeft = Math.max(0, S.timeLeft - dt);
         if (S.timeLeft <= 0) finish('time');
       }
       if (!S.over) {
+        updateSpells(dt);
         updateUnits(dt);
         updateDefenses(dt);
         updateProjectiles(dt);
@@ -3539,13 +4303,20 @@
       if (ev.tile) S.hover = ev.tile;
       return;
     }
+    if (ev.tile && (ev.type === 'down' || ev.type === 'drag' || ev.type === 'dragstart')) {
+      S.hover = ev.tile;
+    }
     if (ev.type !== 'tap') return;
     if (S.over) return;
     const t = ev.tile;
     if (!t) return;
     S.hover = t;
+    if (S.selectedSpell) {
+      castSpellAt(t.x, t.y);
+      return;
+    }
     if (!S.selected) {
-      flashHint('Выбери войско');
+      flashHint(S.spellTray === 'spells' ? 'Выбери заклинание' : 'Выбери войско');
       return;
     }
     deployAt(t.x, t.y);
@@ -3785,6 +4556,8 @@
       S.units.length = 0;
       S.projectiles.length = 0;
       S.effects.length = 0;
+      S.activeSpells.length = 0;
+      S.lightningFx.length = 0;
       const fx = fxModule();
       if (fx && typeof fx.clear === 'function') {
         try { fx.clear(); } catch (e) { /* ignore */ }

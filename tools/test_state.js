@@ -462,5 +462,66 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   ok('lastObstacle задан после миграции', typeof S.game.lastObstacle === 'number' && S.game.lastObstacle > 0, S.game.lastObstacle);
 }
 
+/* ================= заклинания ================= */
+{
+  S.newGame();
+  S.game.obstacles = [];
+  S.game.lastObstacle = Date.now();
+
+  ok('заклинания: без фабрики ёмкость 0 и молния закрыта', S.spellCap() === 0 && S.darkSpellCap() === 0 && S.spellLevel('lightning') === 0, { elixir: S.spellCap(), dark: S.darkSpellCap() });
+
+  raiseTH(5);
+  S.game.resources.elixir = 1e6;
+  const spellFac = S.place('spell_factory', 0, 0, true);
+  ok('заклинания: фабрика даёт 2 места, молния и лечение 1 ур., прыжок закрыт', spellFac.ok && S.spellFactoryLevel() === 1 && S.spellCap() === 2 && S.spellLevel('lightning') === 1 && S.spellLevel('heal') === 1 && S.spellLevel('jump') === 0, { fac: S.spellFactoryLevel(), cap: S.spellCap() });
+
+  const elixir0 = S.amount('elixir');
+  const healCost = S.spellLevelDef('heal').cost;
+  const healBrew = S.brew('heal', 1);
+  ok('заклинания: лечение варится и списывает цену', healBrew.ok && S.game.spellQueue.length === 1 && S.amount('elixir') === elixir0 - healCost, { healBrew, before: elixir0, after: S.amount('elixir'), cost: healCost });
+  ok('заклинания: housing 2 занимает 2 места, второе не влезает', S.spellQueued('elixir') === 2 && S.spellUsed('elixir') === 0 && !S.brew('heal', 1).ok, { q: S.spellQueued('elixir'), u: S.spellUsed('elixir') });
+
+  let brewed = null;
+  const offSpell = Sky.Bus.on('spell:brewed', p => { brewed = p; });
+  S.game.spellQueue[0].endAt = Date.now() - 1;
+  S.tick(true);
+  offSpell();
+  ok('заклинания: варка завершена и есть событие', (S.game.spells.heal || 0) === 1 && !!brewed && brewed.id === 'heal', { spells: S.game.spells, brewed });
+  ok('заклинания: расход из запаса', S.consumeSpell('heal') === true && !S.game.spells.heal && S.consumeSpell('heal') === false, S.game.spells);
+
+  S.game.resources.elixir = 1e6;
+  const lightningCost = S.spellLevelDef('lightning').cost;
+  const lb1 = S.brew('lightning', 1);
+  const lb2 = S.brew('lightning', 1);
+  ok('заклинания: максимум 2 записи в очереди', lb1.ok && lb2.ok && !S.brew('lightning', 1).ok && S.game.spellQueue.length === 2);
+  const elixirBeforeCancel = S.amount('elixir');
+  const cancelled = S.cancelBrew(0);
+  ok('заклинания: отмена вернула цену и сдвинула очередь', cancelled.ok && S.amount('elixir') === elixirBeforeCancel + lightningCost && S.game.spellQueue.length === 1 && S.spellQueueTimeLeft() > 0, { cancelled, queue: S.game.spellQueue, cost: lightningCost });
+
+  // тёмная фабрика и яд
+  S.game.spellQueue = [];
+  S.game.spells = {};
+  raiseTH(9);
+  const darkFac = S.place('dark_spell_factory', 6, 0, true);
+  S.game.resources.dark = 10000;
+  ok('заклинания: тёмная фабрика и яд', darkFac.ok && S.darkSpellFactoryLevel() === 1 && S.darkSpellCap() === 2 && S.spellLevel('poison') === 1, { fac: S.darkSpellFactoryLevel(), cap: S.darkSpellCap(), lvl: S.spellLevel('poison') });
+  const darkBefore = S.amount('dark');
+  const poisonCost = S.spellLevelDef('poison').cost;
+  const poisonBrew = S.brew('poison', 1);
+  ok('заклинания: яд варится за мрак', poisonBrew.ok && S.amount('dark') === darkBefore - poisonCost, { poisonBrew, before: darkBefore, after: S.amount('dark'), cost: poisonCost });
+
+  // уровень заклинания не выше уровня фабрики
+  spellFac.building.level = 2;
+  ok('заклинания: уровень ограничен фабрикой', S.spellLevel('lightning') === 2, S.spellLevel('lightning'));
+
+  // миграция старого сейва без spellQueue
+  const oldSpellSave = JSON.parse(JSON.stringify(S.game));
+  delete oldSpellSave.spellQueue;
+  store[Sky.Config.SAVE_KEY] = JSON.stringify(oldSpellSave);
+  S.game = null;
+  S.load();
+  ok('заклинания: spellQueue мигрирует в пустой массив', Array.isArray(S.game.spellQueue) && S.game.spellQueue.length === 0, S.game.spellQueue);
+}
+
 console.log('\n' + (fail === 0 ? 'ВСЁ ОК' : 'ЕСТЬ ОШИБКИ') + ': ' + pass + ' ок, ' + fail + ' ошибок');
 process.exit(fail ? 1 : 0);

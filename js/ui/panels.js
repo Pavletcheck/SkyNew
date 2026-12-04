@@ -198,6 +198,14 @@
     '.army-cap{margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:1px;',
     '  font-size:15px;color:var(--dim);white-space:nowrap;line-height:1.15;}',
     '.army-cap b{color:var(--text);font-size:19px;}',
+    '.army-spell-btn{display:flex;align-items:center;gap:4px;flex:none;min-height:52px;padding:0 10px;',
+    '  border-radius:14px;border:3px solid #2a1a56;background:linear-gradient(180deg,#7a5cc7,#4b338f);',
+    '  color:#ffe28a;font:inherit;font-size:13px;font-weight:800;cursor:pointer;white-space:nowrap;',
+    '  box-shadow:0 3px 0 rgba(0,0,0,.28);}',
+    '.army-spell-btn:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.28);}',
+    '.army-spell-btn svg{width:20px;height:20px;flex:none;}',
+    '@media (max-width:430px){.army-spell-btn{width:52px;min-height:52px;padding:0;justify-content:center;}',
+    '  .army-spell-btn span{display:none;}}',
     '.army-ships{display:flex;align-items:center;gap:4px;font-size:14px;}',
     '.army-ships svg{width:20px;height:20px;flex:none;}',
     '.army-cap.overflow .army-troops b, .army-cap.overflow .cap-all{color:#ffb3a8;}',
@@ -266,6 +274,7 @@
     '.atab{flex:1;min-height:58px;border-radius:14px;border:3px solid var(--line);background:#22304d;',
     '  color:var(--dim);font:inherit;font-size:15px;display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;}',
     '.atab svg{width:24px;height:24px;}',
+    '@media (max-width:430px){.army-tabs{gap:5px;}.atab{font-size:12px;gap:3px;min-height:56px;}.atab svg{width:20px;height:20px;}}',
     '.atab.active{background:linear-gradient(180deg,#ffe28a,var(--accent-2));color:#3a2a00;}',
     '.army-hint{font-size:14px;color:var(--dim);text-align:center;padding:8px;}',
     '.army-empty{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;gap:12px;',
@@ -674,6 +683,33 @@
     }
     const ctx = canvas.getContext('2d');
     fallbackUnit(ctx, canvas.width, canvas.height, unitOf(id));
+  }
+
+  // 3D-спрайты грузятся лениво: когда кадр появился, перерисовываем открытые
+  // превью, иначе магазин/армия/карточка остаются с пустыми кружками до переоткрытия.
+  let artRefreshTimer = 0;
+  function refreshArtPreviews() {
+    clearTimeout(artRefreshTimer);
+    artRefreshTimer = setTimeout(function () {
+      if (shopEl) {
+        shopEl.querySelectorAll('.card[data-type]').forEach(function (card) {
+          drawBuilding(card.querySelector('canvas'), card.getAttribute('data-type'), 1);
+        });
+      }
+      document.querySelectorAll('.unit-card[data-unit]').forEach(function (card) {
+        drawUnit(card.querySelector('canvas'), card.getAttribute('data-unit'));
+      });
+      document.querySelectorAll('.unit-card[data-hero]').forEach(function (card) {
+        drawUnit(card.querySelector('canvas'), card.getAttribute('data-hero'));
+      });
+      if (sheetEl && sheetB && sheetEl.querySelector('canvas')) {
+        drawBuilding(sheetEl.querySelector('canvas'), sheetB.type, sheetB.level || 1);
+      }
+    }, 80);
+  }
+  if (Sky.Bus && Sky.Bus.on) {
+    Sky.Bus.on('assets:item', refreshArtPreviews);
+    Sky.Bus.on('assets:ready', refreshArtPreviews);
   }
 
   const OBSTACLE_NAMES = {
@@ -1382,6 +1418,7 @@
       '    <div class="army-ships">' + airshipIcon() + '<span>Дирижабли: <b class="cap-ships">0</b></span></div>',
       '    <div class="army-troops">Войска: <b>0</b><span class="cap-all">/0</span> <span class="cap-warn hidden">Переполнено</span></div>',
       '  </div>',
+      '  <button type="button" class="army-spell-btn" data-spells aria-label="Заклинания">' + icon('star') + '<span>Заклинания</span></button>',
       '  <button type="button" class="sky-close" data-close aria-label="Закрыть">' + icon('x') + '</button>',
       '</div>',
       '<div class="bar army-bar"><i style="width:0%"></i></div>',
@@ -1403,6 +1440,17 @@
         armyTab = tab.getAttribute('data-tab') || 'troops';
         renderArmy();
       });
+    });
+    const spellTab = armyEl.querySelector('[data-spells]');
+    if (spellTab) spellTab.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      sfx('click');
+      if (Sky.UI && typeof Sky.UI.openSpells === 'function') {
+        UI.closeArmy();
+        Sky.UI.openSpells();
+      } else {
+        UI.toast('Заклинания скоро появятся', 'bad', '#i-star');
+      }
     });
 
     clearInterval(armyTimer);
@@ -1506,6 +1554,10 @@
     }
 
     const parts = [];
+    if (!out.upgrading && typeof sheetOpts.onBrew === 'function') {
+      parts.push('<button type="button" class="btn btn-green sheet-brew" data-act="brew">' +
+        icon('star') + '<span>Варить</span></button>');
+    }
     if (!out.upgrading && typeof sheetOpts.onTrain === 'function') {
       parts.push('<button type="button" class="btn btn-green sheet-train" data-act="train">' +
         icon('swords') + '<span>Тренировать</span></button>');
@@ -1619,6 +1671,13 @@
               if (isNew) UI.closeSheet(true);
             }
           });
+          return;
+        }
+        if (act === 'brew') {
+          if (typeof sheetOpts.onBrew !== 'function') return;
+          const cb = sheetOpts.onBrew;
+          UI.closeSheet(true);
+          try { cb(b); } catch (e) { console.error('[sheet] onBrew', e); }
           return;
         }
         if (act === 'train') {
