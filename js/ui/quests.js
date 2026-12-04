@@ -479,7 +479,10 @@
       });
       if (newly.length) {
         if (Sky.State && Sky.State.changed) Sky.State.changed();
-        try { if (Sky.Audio && Sky.Audio.play) Sky.Audio.play('coin'); } catch (e) { /* без звука */ }
+        try {
+          if (Sky.Audio && Sky.Audio.play) Sky.Audio.play('quest');
+          if (Sky.Audio && Sky.Audio.duck) Sky.Audio.duck(1200, 0.7);
+        } catch (e) { /* без звука */ }
         newly.forEach(function (q) {
           UI.toast('Задание выполнено! +' + q.reward + ' 💎', 'gem', '#i-check');
         });

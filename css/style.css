@@ -618,3 +618,14 @@ body { touch-action: none; }
   .dock-btn.big { width: 80px; height: 80px; }
   #hud { top: calc(4px + var(--safe-t)); }
 }
+
+/* Меньше движения — отключаем тяжёлые анимации, но не ломаем вёрстку. */
+@media (prefers-reduced-motion: reduce) {
+  .loader-cloud { animation: none; }
+  .loader-bar i { transition: none; }
+  .sheet, .shop, .modal-bg, .modal, .result, .toast,
+  .toast.out { animation: none !important; }
+  .btn, .dock-btn, .card, .bar > i, .battle-hint,
+  .result .big-stars svg, .collect-all { transition: none !important; }
+  .btn:active, .dock-btn:active, .card:active { transform: none; }
+}

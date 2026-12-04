@@ -66,11 +66,35 @@
       if (Sky.UI && Sky.UI.toast) Sky.UI.toast('Уровни 1–10 пройдены', 'good', '#i-star');
     });
     add('Сброс', () => { if (confirm('Сбросить прогресс?')) Sky.State.reset(); });
-    add('FPS: —', () => {});
+    const stat = (text) => {
+      const el = document.createElement('div');
+      el.style.cssText = 'padding:2px 4px;font:bold 12px monospace;color:#9fb4ff;white-space:pre';
+      el.textContent = text;
+      panel.appendChild(el);
+      return el;
+    };
+    const fpsEl = stat('FPS: —');
+    const memEl = stat('Память: —');
+    const loadEl = stat('Спрайты: —');
 
-    // показ fps
-    const fps = panel.lastChild;
-    setInterval(() => { if (Sky.fps) fps.textContent = 'FPS: ' + Sky.fps; }, 1000);
+    // показ fps + памяти/загрузки раз в секунду (без влияния на кадры)
+    setInterval(() => {
+      if (Sky.fps) fpsEl.textContent = 'FPS: ' + Sky.fps;
+      const A = Sky.Assets;
+      if (A) {
+        const n = typeof A.imageCount === 'function' ? A.imageCount() : (A.loaded || 0);
+        const pend = typeof A.pendingCount === 'function' ? A.pendingCount() : 0;
+        loadEl.textContent = 'Спрайты: ' + n + '/' + (A.total || 0) + (pend ? ' +' + pend : '') +
+          (A.ready ? '' : ' · манифест…');
+      }
+      const m = window.performance && performance.memory;
+      if (m && m.usedJSHeapSize) {
+        const mb = (v) => (v / 1048576).toFixed(1);
+        memEl.textContent = 'Память: ' + mb(m.usedJSHeapSize) + ' / ' + mb(m.jsHeapSizeLimit) + ' МБ';
+      } else {
+        memEl.textContent = 'Память: н/д';
+      }
+    }, 1000);
   }
 
   if (document.readyState === 'complete') ready();
