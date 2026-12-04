@@ -103,6 +103,12 @@
   function limitOf(type) {
     return Sky.State && Sky.State.limitOf ? Sky.State.limitOf(type) : 0;
   }
+  function trapCount() {
+    return Sky.State && Sky.State.trapCount ? Sky.State.trapCount() : 0;
+  }
+  function trapLimit() {
+    return Sky.State && Sky.State.trapLimit ? Sky.State.trapLimit() : 0;
+  }
   function thLevel() {
     return Sky.State && Sky.State.thLevel ? Sky.State.thLevel() : 1;
   }
@@ -653,9 +659,18 @@
 
   function drawBuilding(canvas, type, level) {
     if (!canvas) return;
+    const d = defOf(type);
     const w = canvas.clientWidth || canvas.parentElement && canvas.parentElement.clientWidth || 130;
     const h = canvas.clientHeight || canvas.parentElement && canvas.parentElement.clientHeight || 84;
     prep(canvas, w, h);
+
+    if (d && d.category === 'trap' && Sky.Art && typeof Sky.Art.trapThumb === 'function') {
+      try {
+        Sky.Art.trapThumb(canvas, type, level || 1);
+        if (hasInk(canvas)) return;
+      } catch (e) { /* рисуем запасной вариант */ }
+      prep(canvas, w, h);
+    }
 
     if (Sky.Art && typeof Sky.Art.buildingThumb === 'function') {
       try {
@@ -879,7 +894,8 @@
     { id: 'defense', label: 'Оборона', icon: '#i-shield', match: ['defense'] },
     { id: 'resource', label: 'Ресурсы', icon: '#i-gold', match: ['resource', 'storage'] },
     { id: 'army', label: 'Армия', icon: '#i-people', match: ['army'] },
-    { id: 'other', label: 'Прочее', icon: '#i-gear', match: ['other', 'trap', 'wall'] }
+    { id: 'trap', label: 'Ловушки', icon: '#i-bomb', match: ['trap'] },
+    { id: 'other', label: 'Прочее', icon: '#i-gear', match: ['other', 'wall'] }
   ];
 
   let shopEl = null;
@@ -888,7 +904,7 @@
 
   function shopList(catId) {
     const all = (Sky.Data && Sky.Data.buildings) || {};
-    const cat = SHOP_CATS.filter(function (c) { return c.id === catId; })[0] || SHOP_CATS[3];
+    const cat = SHOP_CATS.filter(function (c) { return c.id === catId; })[0] || SHOP_CATS[SHOP_CATS.length - 1];
     const list = [];
     Object.keys(all).forEach(function (type) {
       const d = all[type];
@@ -929,8 +945,10 @@
     const cur = ld.currency || d.currency || 'gold';
     const unlockTH = d.unlockTH || 1;
     const locked = unlockTH > thLevel();
-    const limit = limitOf(type);
-    const have = countOf(type);
+    const isTrap = d.category === 'trap';
+    // У ловушек один общий пул на всю базу — счётчик общий, не по типу.
+    const limit = isTrap ? trapLimit() : limitOf(type);
+    const have = isTrap ? trapCount() : countOf(type);
     const maxed = limit > 0 && have >= limit;
     const myLvl = ownedLevel(type);
     const cls = 'card' + (locked ? ' locked' : '') + (maxed ? ' maxed' : '');
@@ -979,8 +997,9 @@
 
       const d = defOf(type) || {};
       const unlockTH = d.unlockTH || 1;
-      const limit = limitOf(type);
-      const maxed = limit > 0 && countOf(type) >= limit;
+      const isTrap = d.category === 'trap';
+      const limit = isTrap ? trapLimit() : limitOf(type);
+      const maxed = limit > 0 && (isTrap ? trapCount() : countOf(type)) >= limit;
       card.addEventListener('click', function () {
         if (unlockTH > thLevel()) {
           UI.toast('Нужна ' + thName() + ' ' + unlockTH, 'bad', '#i-lock');
@@ -1516,6 +1535,22 @@
 
     if (ld.hp) items.push(['Здоровье', pair(ld.hp, next && next.hp)]);
     if (ld.dps) items.push([ld.splashRadius ? 'Урон по площади' : 'Урон', pair(ld.dps, next && next.dps)]);
+    if (d.category === 'trap' && ld.damage) {
+      items.push([ld.splashRadius ? 'Урон по площади' : 'Урон', pair(ld.damage, next && next.damage)]);
+    }
+    if (d.category === 'trap' && ld.splashRadius && !ld.slowFactor) {
+      items.push(['Радиус', pair(ld.splashRadius, next && next.splashRadius)]);
+    }
+    if (d.category === 'trap' && ld.slowFactor) {
+      const pct = Math.round((1 - ld.slowFactor) * 100);
+      const nextPct = next && next.slowFactor ? Math.round((1 - next.slowFactor) * 100) : null;
+      const cur = pct + '% · ' + (ld.duration || 3) + 'с';
+      const nxt = showNext && nextPct != null && nextPct > pct
+        ? pct + '% · ' + (ld.duration || 3) + 'с <span class="up">→ ' + nextPct + '% · ' + (next.duration || 3) + 'с</span>'
+        : cur;
+      items.push(['Замедление', nxt]);
+    }
+    if (d.category === 'trap' && d.targets === 'air') items.push(['Цель', 'Воздух']);
     if (ld.production) {
       const mult = C.PRODUCTION_MULT || 1;
       const perHour = Math.round(ld.production * mult);

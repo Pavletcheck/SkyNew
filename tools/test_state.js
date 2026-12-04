@@ -22,9 +22,9 @@ vm.createContext(ctx);
 
 const files = [
   'js/config.js', 'js/core/bus.js', 'js/core/scenes.js',
-  'js/data/buildings.js', 'js/data/units.js', 'js/data/townhall.js',
+  'js/data/buildings.js', 'js/data/traps.js', 'js/data/units.js', 'js/data/townhall.js',
   'js/data/spells.js', 'js/data/index.js', 'js/data/econ.js',
-  'js/core/state.js'
+  'js/core/state.js', 'js/battle/enemybase.js'
 ];
 for (const f of files) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
 
@@ -530,6 +530,106 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   S.game = null;
   S.load();
   ok('заклинания: spellQueue мигрирует в пустой массив', Array.isArray(S.game.spellQueue) && S.game.spellQueue.length === 0, S.game.spellQueue);
+}
+
+/* ================= ловушки ================= */
+{
+  S.newGame();
+  S.game.obstacles = [];
+  S.game.lastObstacle = Date.now();
+  const trapIds = ['trap_mushroom', 'trap_spring', 'trap_icicle', 'trap_tar'];
+
+  ok('ловушки: 4 типа, 1×1, 5 уровней, золото и мгновенная установка', trapIds.every(function (id) {
+    const d = Sky.Data.buildings[id];
+    return d && d.category === 'trap' && d.size[0] === 1 && d.size[1] === 1 &&
+      d.levels.length === 5 && d.levels.every(function (l) {
+        return l.lvl >= 1 && l.th >= 1 && l.cost > 0 && l.currency === 'gold' && l.time === 0 && l.hp > 0;
+      });
+  }), trapIds.map(function (id) { return Sky.Data.buildings[id] && Sky.Data.buildings[id].levels.length; }));
+
+  ok('ловушки: на TH1 лимит 0 и поставить нельзя', S.trapLimit() === 0 && S.trapCount() === 0 && !S.place('trap_mushroom', 0, 0).ok, { limit: S.trapLimit(), count: S.trapCount() });
+
+  raiseTH(3);
+  ok('ловушки: на TH3 общий лимит 2', S.trapLimit() === 2 && S.limitOf('trap_mushroom') === 2 && S.limitOf('trap_tar') === 2, { limit: S.trapLimit(), mus: S.limitOf('trap_mushroom'), tar: S.limitOf('trap_tar') });
+
+  S.game.resources.gold = 100000;
+  const cannonT = S.game.buildings.find(function (b) { return b.type === 'cannon'; });
+  const mineT = S.game.buildings.find(function (b) { return b.type === 'gold_mine'; });
+  const j1 = S.upgrade(cannonT.uid);
+  const j2 = S.upgrade(mineT.uid);
+  const trap1 = S.place('trap_mushroom', 0, 0);
+  const trap2 = S.place('trap_tar', 3, 0);
+  ok('ловушки: ставятся без строителя и мгновенно', j1.ok && j2.ok && S.freeBuilders() === 0 &&
+    trap1.ok && trap2.ok && trap1.building.level === 1 && trap1.building.upEnd == null &&
+    trap2.building.level === 1 && trap2.building.upEnd == null,
+    { free: S.freeBuilders(), t1: trap1, t2: trap2 });
+
+  const trap3 = S.place('trap_spring', 6, 0);
+  ok('ловушки: общий пул 2/2, третий тип не влезает', S.trapCount() === 2 && S.trapLimit() === 2 && !trap3.ok && trap3.error === 'Достигнут лимит ловушек', { count: S.trapCount(), limit: S.trapLimit(), trap3: trap3 });
+
+  // 2-й уровень гриба открывается на TH5 — завершаем работы и поднимаем Цитадель.
+  cannonT.upEnd = Date.now() - 1;
+  mineT.upEnd = Date.now() - 1;
+  S.tick(true);
+  raiseTH(5);
+  const goldBeforeTrapUp = S.amount('gold');
+  const trapUpCost = S.levelDef('trap_mushroom', 2).cost;
+  const trapUp = S.upgrade(trap1.building.uid);
+  ok('ловушки: апгрейд мгновенный, без строителя, за золото', trapUp.ok && trap1.building.level === 2 &&
+    trap1.building.upEnd == null && S.amount('gold') === goldBeforeTrapUp - trapUpCost,
+    { up: trapUp, lvl: trap1.building.level, gold: S.amount('gold'), before: goldBeforeTrapUp, cost: trapUpCost });
+
+  const trapMove = S.move(trap1.building.uid, 6, 6);
+  ok('ловушки: переносятся как здания', trapMove.ok && trap1.building.x === 6 && trap1.building.y === 6, { move: trapMove, x: trap1.building.x, y: trap1.building.y });
+
+  const goldBeforeTrapSell = S.amount('gold');
+  const trapSellCost = S.levelDef('trap_tar', 1).cost;
+  const trapSell = S.sell(trap2.building.uid);
+  ok('ловушки: продажа возвращает половину и освобождает пул', trapSell.ok && S.trapCount() === 1 &&
+    S.amount('gold') === goldBeforeTrapSell + Math.floor(trapSellCost * 0.5),
+    { sell: trapSell, count: S.trapCount(), gold: S.amount('gold'), before: goldBeforeTrapSell });
+
+  S.save();
+  const trapRaw = JSON.parse(store[Sky.Config.SAVE_KEY]);
+  ok('ловушки: сейв с ловушками валиден', S.validateSave(trapRaw) &&
+    trapRaw.buildings.filter(function (b) { return Sky.Data.buildings[b.type].category === 'trap'; }).length === 1,
+    { count: trapRaw.buildings.length });
+  S.game = null;
+  S.load();
+  ok('ловушки: переживают загрузку сейва', !!S.game && S.trapCount() === 1 && S.validateSave(S.game), { count: S.trapCount() });
+
+  const oldNoTrap = JSON.parse(JSON.stringify(S.game));
+  oldNoTrap.buildings = oldNoTrap.buildings.filter(function (b) {
+    const d = Sky.Data.buildings[b.type];
+    return !(d && d.category === 'trap');
+  });
+  oldNoTrap.obstacles = [];
+  oldNoTrap.lastObstacle = Date.now();
+  store[Sky.Config.SAVE_KEY] = JSON.stringify(oldNoTrap);
+  S.game = null;
+  S.load();
+  ok('ловушки: старый сейв без ловушек валиден', !!S.game && S.trapCount() === 0 && S.validateSave(S.game), { count: S.trapCount() });
+
+  function trapOverlaps(t, b) {
+    const bw = b.w || 1, bh = b.h || 1;
+    return t.x >= b.x && t.x < b.x + bw && t.y >= b.y && t.y < b.y + bh;
+  }
+  const eb5 = Sky.EnemyBase.generate(5, 777);
+  const eb5Ok = eb5.traps.length >= 2 && eb5.traps.length <= 6 && eb5.traps.every(function (t) {
+    const d = Sky.Data.buildings[t.type];
+    return !!d && d.category === 'trap' && t.level >= 1 && t.x >= 3 && t.y >= 3 &&
+      t.x < Sky.Config.GRID - 3 && t.y < Sky.Config.GRID - 3 &&
+      !eb5.buildings.some(function (b) { return trapOverlaps(t, b); });
+  });
+  ok('генератор: на TH5 2–6 ловушек отдельно от зданий и вне зоны высадки', eb5Ok,
+    { n: eb5.traps.length, traps: eb5.traps });
+
+  const eb10 = Sky.EnemyBase.generate(10, 1234);
+  const eb10Ok = eb10.traps.length >= 2 && eb10.traps.length <= 6 && eb10.traps.every(function (t) {
+    const d = Sky.Data.buildings[t.type];
+    return d && d.category === 'trap' && !eb10.walls.some(function (w) { return trapOverlaps(t, w); });
+  });
+  ok('генератор: на TH10 2–6 ловушек, стены не заняты', eb10Ok, { n: eb10.traps.length, traps: eb10.traps });
 }
 
 console.log('\n' + (fail === 0 ? 'ВСЁ ОК' : 'ЕСТЬ ОШИБКИ') + ': ' + pass + ' ок, ' + fail + ' ошибок');

@@ -18,6 +18,7 @@
     ui: null,
     buildings: [],
     walls: [],
+    traps: [],
     defenses: [],
     units: [],
     projectiles: [],
@@ -681,6 +682,7 @@
     S.enemy = enemy;
     S.buildings = [];
     S.walls = [];
+    S.traps = [];
     S.defenses = [];
     S.units = [];
     S.projectiles = [];
@@ -801,6 +803,52 @@
     for (let i = 0; i < S.walls.length; i++) {
       const w = S.walls[i];
       if (w.x >= 0 && w.y >= 0 && w.x < N && w.y < N) grid.wallRef[w.y * N + w.x] = w;
+    }
+
+    // Ловушки — отдельный список: они не входят в S.buildings, чтобы войска
+    // не выбирали их целью и не ломали, как обычные постройки.
+    const trapSrc = (enemy && enemy.traps) || [];
+    for (let i = 0; i < trapSrc.length; i++) {
+      const src = trapSrc[i];
+      if (!src || src.x == null || src.y == null) continue;
+      if (src.x < 0 || src.y < 0 || src.x >= N || src.y >= N) continue;
+      const def = src.def || (Sky.Data && Sky.Data.buildings && Sky.Data.buildings[src.type]) || null;
+      if (!def || def.category !== 'trap') continue;
+      const level = clamp(src.level || 1, 1, (def.levels && def.levels.length) || 1);
+      const ld = (src.ld) || (def.levels && def.levels[level - 1]) || {};
+      const hp = Math.max(1, Math.round(src.hp || ld.hp || 100));
+      const meta = {
+        targets: ld.targets || def.targets || 'ground',
+        effect: ld.effect || def.effect || def.damageType || 'splash',
+        damage: ld.damage != null ? ld.damage : (ld.dps || 0),
+        splashRadius: ld.splashRadius != null ? ld.splashRadius : (def.splashRadius || 0),
+        triggerRadius: ld.triggerRadius != null ? ld.triggerRadius : (def.triggerRadius || 1),
+        slowFactor: ld.slowFactor != null ? ld.slowFactor : 1,
+        duration: ld.duration || 0,
+        pushDistance: ld.pushDistance || 2,
+        maxTargets: ld.maxTargets || 3
+      };
+      S.traps.push({
+        uid: S.uid++,
+        type: src.type,
+        x: src.x + 0.5,
+        y: src.y + 0.5,
+        gx: src.x,
+        gy: src.y,
+        level: level,
+        def: def,
+        ld: ld,
+        meta: meta,
+        used: false,
+        hp: hp,
+        maxHp: hp,
+        triggerRadius: meta.triggerRadius,
+        splashRadius: meta.splashRadius,
+        damage: meta.damage,
+        effect: meta.effect,
+        fxT: 0,
+        fxLife: 0.8
+      });
     }
 
     S.grid = grid;
@@ -1208,6 +1256,17 @@
     return u && u.rageFactor > 1 ? u.rageFactor : 1;
   }
 
+  // Замедление от смоляной лужи: множитель скорости, пока идёт slowUntil.
+  function slowMult(u) {
+    if (!u) return 1;
+    if (!(u.slowUntil > S.clock)) return 1;
+    return u.slowFactor > 0 && u.slowFactor < 1 ? u.slowFactor : 1;
+  }
+
+  function moveMult(u) {
+    return rageMult(u) * slowMult(u);
+  }
+
   function moveUnit(u, dt, t) {
     const tp = targetPoint(u, t);
     const dist = Math.hypot(u.x - tp.x, u.y - tp.y);
@@ -1216,7 +1275,7 @@
     if (u.flying) {
       const dx = tp.x - u.x, dy = tp.y - u.y;
       const d = Math.hypot(dx, dy) || 1;
-      const step = u.speed * rageMult(u) * dt;
+      const step = u.speed * moveMult(u) * dt;
       u.x += dx / d * step;
       u.y += dy / d * step;
       u.face = dx >= 0 ? 1 : -1;
@@ -1241,7 +1300,7 @@
       const tx = wp.x + 0.5, ty = wp.y + 0.5;
       const dx = tx - u.x, dy = ty - u.y;
       const d = Math.hypot(dx, dy);
-      const step = u.speed * rageMult(u) * dt;
+      const step = u.speed * moveMult(u) * dt;
       if (d <= step) {
         u.x = tx; u.y = ty;
         u.path.shift();
@@ -1268,7 +1327,7 @@
 
     const dx = tp.x - u.x, dy = tp.y - u.y;
     const d = Math.hypot(dx, dy) || 1;
-    const step = u.speed * rageMult(u) * dt * 0.6;
+    const step = u.speed * moveMult(u) * dt * 0.6;
     u.x += dx / d * step;
     u.y += dy / d * step;
     u.moveDir = Math.atan2(dy, dx);
@@ -1418,7 +1477,7 @@
     if (friend && fd > 2.6) {
       const dx = friend.x - u.x, dy = friend.y - u.y;
       const d = Math.hypot(dx, dy) || 1;
-      const step = u.speed * rageMult(u) * dt;
+      const step = u.speed * moveMult(u) * dt;
       u.x += dx / d * step;
       u.y += dy / d * step;
       u.face = dx >= 0 ? 1 : -1;
@@ -1488,6 +1547,132 @@
       } else {
         moveUnit(u, dt, t);
       }
+    }
+  }
+
+  /* ================= ловушки ================= */
+  function trapAir(t) {
+    return t.meta.targets === 'air';
+  }
+
+  function trapMatches(t, u) {
+    if (!u || u.dead) return false;
+    return !!u.flying === trapAir(t);
+  }
+
+  function trapNearest(t) {
+    let best = null, bd = Infinity;
+    const r = t.meta.triggerRadius || t.triggerRadius || 1;
+    for (let i = 0; i < S.units.length; i++) {
+      const u = S.units[i];
+      if (!trapMatches(t, u)) continue;
+      const d = Math.hypot(u.x - t.x, u.y - t.y);
+      if (d <= r && d < bd) { bd = d; best = u; }
+    }
+    return best;
+  }
+
+  function pushUnitAway(t, u, dist) {
+    const a = Math.atan2(u.y - t.y, u.x - t.x) + (Math.random() - 0.5) * 0.2;
+    const steps = [dist, dist * 0.65, dist * 0.35];
+    for (let i = 0; i < steps.length; i++) {
+      const nx = clamp(u.x + Math.cos(a) * steps[i], 0.15, N - 0.15);
+      const ny = clamp(u.y + Math.sin(a) * steps[i], 0.15, N - 0.15);
+      const ix = clamp(Math.floor(nx), 0, N - 1);
+      const iy = clamp(Math.floor(ny), 0, N - 1);
+      if (S.grid && S.grid.blocked[iy * N + ix]) continue;
+      u.x = nx;
+      u.y = ny;
+      break;
+    }
+    u.path = null;
+    u.target = null;
+    u.pathT = 0;
+    u.retargetT = 0;
+    u.atkCd = Math.max(u.atkCd || 0, 0.35);
+    u.hitT = Math.max(u.hitT || 0, 0.2);
+  }
+
+  function triggerTrap(t, first) {
+    if (!t || t.used) return;
+    t.used = true;
+    t.fxT = t.fxLife;
+    const effect = t.meta.effect || t.effect || 'splash';
+    const radius = t.meta.splashRadius || t.splashRadius || 1.4;
+    const dmg = t.meta.damage || t.damage || 0;
+
+    if (effect === 'push') {
+      const hits = [];
+      for (let i = 0; i < S.units.length; i++) {
+        const u = S.units[i];
+        if (!trapMatches(t, u)) continue;
+        const d = Math.hypot(u.x - t.x, u.y - t.y);
+        if (d <= radius + 0.2) hits.push({ u: u, d: d });
+      }
+      hits.sort((a, b) => a.d - b.d);
+      const maxN = Math.max(1, t.meta.maxTargets || 3);
+      for (let i = 0; i < hits.length && i < maxN; i++) {
+        const u = hits[i].u;
+        if (dmg > 0) damageUnit(u, dmg);
+        if (!u.dead) pushUnitAway(t, u, t.meta.pushDistance || 2);
+        addEffect('puff', u.x, u.y, 0.65, 14);
+      }
+      addEffect('spark', t.x, t.y, 0.3, 18);
+      sfx('tesla');
+      return;
+    }
+
+    if (effect === 'single') {
+      const target = trapMatches(t, first) ? first : trapNearest(t);
+      if (target) {
+        damageUnit(target, dmg);
+        addEffect('spark', target.x, target.y, 0.32, 20);
+        for (let i = 0; i < 3; i++) addEffect('puff', target.x, target.y, 0.45, 10);
+      }
+      addEffect('spark', t.x, t.y, 0.3, 22);
+      sfx('tesla');
+      return;
+    }
+
+    if (effect === 'slow') {
+      let any = false;
+      for (let i = 0; i < S.units.length; i++) {
+        const u = S.units[i];
+        if (!trapMatches(t, u)) continue;
+        if (Math.hypot(u.x - t.x, u.y - t.y) > radius + 0.2) continue;
+        const until = S.clock + (t.meta.duration || 3);
+        if (!(u.slowUntil > until)) u.slowUntil = until;
+        const sf = t.meta.slowFactor > 0 ? t.meta.slowFactor : 0.5;
+        u.slowFactor = Math.min(u.slowFactor || 1, sf);
+        any = true;
+      }
+      addEffect('puff', t.x, t.y, 0.9, any ? 22 : 14);
+      sfx('magic');
+      return;
+    }
+
+    // splash: урон всем подходящим войскам в радиусе
+    for (let i = 0; i < S.units.length; i++) {
+      const u = S.units[i];
+      if (!trapMatches(t, u)) continue;
+      if (Math.hypot(u.x - t.x, u.y - t.y) <= radius + 0.2) damageUnit(u, dmg);
+    }
+    addEffect('explosion', t.x, t.y, 0.55, Math.max(18, radius * 26));
+    for (let i = 0; i < 4; i++) {
+      addEffect('puff', t.x + (Math.random() - 0.5) * radius, t.y + (Math.random() - 0.5) * radius, 0.7, 12);
+    }
+    sfx('boom');
+  }
+
+  function updateTraps(dt) {
+    for (let i = 0; i < S.traps.length; i++) {
+      const t = S.traps[i];
+      if (t.used) {
+        if (t.fxT > 0) t.fxT = Math.max(0, t.fxT - dt);
+        continue;
+      }
+      const u = trapNearest(t);
+      if (u) triggerTrap(t, u);
     }
   }
 
@@ -3371,6 +3556,23 @@
   }
 
   function drawItem(ctx, it, now) {
+    if (it.k === 3) {
+      const t = it.t;
+      if (!t || !t.used || t.fxT <= 0) return;
+      if (!(Sky.Art && typeof Sky.Art.drawTrap === 'function')) return;
+      const p = Sky.Iso.project(t.x, t.y);
+      const fade = Math.max(0, Math.min(1, t.fxT / (t.fxLife || 0.8)));
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      Sky.Art.drawTrap(ctx, t.type, t.level, {
+        time: now,
+        fade: fade,
+        used: true,
+        scale: 1 + (1 - fade) * 0.15
+      });
+      ctx.restore();
+      return;
+    }
     if (it.k === 1) {
       const b = it.b;
       const p = Sky.Iso.project(b.x + b.w / 2, b.y + b.h / 2);
@@ -4220,6 +4422,12 @@
         const u = S.units[i];
         if (!u.dead || u.deathT != null) list.push({ k: 2, u, d: u.x + u.y });
       }
+      // Ловушка видна только в момент срабатывания — короткая вспышка.
+      for (let i = 0; i < S.traps.length; i++) {
+        const t = S.traps[i];
+        if (!t.used || t.fxT <= 0) continue;
+        list.push({ k: 3, t, d: t.x + t.y - 0.1 });
+      }
       list.sort((a, b) => a.d - b.d);
       for (let i = 0; i < list.length; i++) drawItem(ctx, list[i], now);
 
@@ -4264,6 +4472,7 @@
       if (!S.over) {
         updateSpells(dt);
         updateUnits(dt);
+        updateTraps(dt);
         updateDefenses(dt);
         updateProjectiles(dt);
 
@@ -4556,6 +4765,7 @@
       S.units.length = 0;
       S.projectiles.length = 0;
       S.effects.length = 0;
+      S.traps.length = 0;
       S.activeSpells.length = 0;
       S.lightningFx.length = 0;
       const fx = fxModule();

@@ -1997,6 +1997,10 @@
     },
 
     drawBuildingArt(ctx, type, level, def, fill, angle, shape, mask, spinFrame) {
+      if (def && def.category === 'trap' && Sky.Art && typeof Sky.Art.drawTrap === 'function') {
+        Sky.Art.drawTrap(ctx, type, level, { time: performance.now() });
+        return;
+      }
       if (Sky.Art && Sky.Art.drawBuilding) {
         const o = {
           type, level, w: def.size[0], h: def.size[1],
@@ -2025,6 +2029,17 @@
     drawBuilding(ctx, b, def) {
       const [w, h] = def.size;
       const p = Iso.project(b.x + w / 2, b.y + h / 2);
+      // Ловушки рисуем своим процедурным артом: владелец видит их всегда.
+      if (def.category === 'trap' && Sky.Art && typeof Sky.Art.drawTrap === 'function') {
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        Sky.Art.drawTrap(ctx, b.type, b.level || 1, {
+          time: performance.now(),
+          selected: this.selected === b.uid
+        });
+        ctx.restore();
+        return;
+      }
       ctx.save();
       ctx.translate(p.x, p.y);
 
@@ -2657,16 +2672,23 @@
     startPlacement(type) {
       const def = S.def(type);
       if (!def) return;
+      const isTrap = def.category === 'trap';
+      const instant = type === 'wall' || type === 'builder_hut' || isTrap;
       if (!S.unlocked(type)) { toast('Сначала улучши ратушу', 'bad'); return; }
-      if (S.countOf(type) >= S.limitOf(type)) { toast('Больше нельзя построить', 'bad'); return; }
-      if (S.freeBuilders() <= 0) { toast('Нет свободных строителей', 'bad'); return; }
+      if (isTrap) {
+        if (S.trapCount() >= S.trapLimit()) { toast('Все ловушки расставлены', 'bad'); return; }
+      } else if (S.countOf(type) >= S.limitOf(type)) {
+        toast('Больше нельзя построить', 'bad');
+        return;
+      }
+      if (!instant && S.freeBuilders() <= 0) { toast('Нет свободных строителей', 'bad'); return; }
       const spot = this.findFreeSpot(type);
       this.placing = { type, x: spot ? spot.x : 20, y: spot ? spot.y : 20, valid: false };
       this.placing.valid = S.canPlace(type, this.placing.x, this.placing.y);
       this.selected = null;
       this.blockPan = true;
       this.showPlaceBar();
-      toast(spot ? 'Выбери место для здания' : 'Нет свободного места — подвинь призрак', spot ? 'good' : 'bad', 'i-hammer');
+      toast(spot ? (isTrap ? 'Выбери место для ловушки' : 'Выбери место для здания') : 'Нет свободного места — подвинь призрак', spot ? 'good' : 'bad', isTrap ? 'i-bomb' : 'i-hammer');
       this.updatePlaceBar();
     },
 
