@@ -277,6 +277,8 @@
     if (onVillage()) onVillageEnter();
   }
 
+  UI.openDefense = openJournal;
+
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init);
   } else {

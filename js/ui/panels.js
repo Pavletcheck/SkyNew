@@ -1089,6 +1089,7 @@
 
   UI.openShop = function (opts) {
     shopOpts = opts || {};
+    if (UI.closeProfile) { try { UI.closeProfile(true); } catch (e) { /* ignore */ } }
     if (sheetEl) UI.closeSheet();
     if (armyEl) UI.closeArmy();
     if (!shopEl) {
@@ -1829,7 +1830,7 @@
     if (!b || b.type !== 'townhall' || !Sky.State || !Sky.State.citadelGate) return '';
     if (!byLvl(b.type, (b.level || 0) + 1)) return '';
     const gate = Sky.State.citadelGate((b.level || 0) + 1);
-    if (!gate) return '';
+    if (!gate || gate.enforced === false) return '';
     const starRow = [
       '<div class="cg-row' + (gate.stars >= gate.starsNeed ? ' ok' : '') + '">',
       '  <span class="cg-check">' + icon(gate.stars >= gate.starsNeed ? 'check' : 'lock') + '</span>',
@@ -1903,7 +1904,10 @@
     } else if (b.type !== 'townhall' && (next.th || 1) > thLevel()) {
       parts.push('<button type="button" class="btn" disabled>' + icon('lock') +
         '<span>' + esc(thName()) + ' ' + (next.th || 1) + '</span></button>');
-    } else if (b.type === 'townhall' && Sky.State.citadelGate && !Sky.State.citadelGate(lvl + 1).ok) {
+    } else if (b.type === 'townhall' && Sky.State.citadelGate && (function () {
+      const gate = Sky.State.citadelGate(lvl + 1);
+      return gate.enforced !== false && !gate.ok;
+    })()) {
       parts.push('<button type="button" class="btn btn-primary poor" data-act="gate" data-gate="1">' +
         icon('lock') + '<span>Испытание Цитадели</span></button>');
     } else {

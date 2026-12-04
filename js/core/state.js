@@ -409,6 +409,14 @@
       const pveStars = (this.game && this.game.pve && this.game.pve.stars) || {};
       const stars = Math.max(0, Math.min(3, pveStars[bossId] | 0));
       const maxed = this.maxedBuildingsForTH();
+      // Ранняя Цитадель остаётся свободной: испытание включается с перехода на 5.
+      if (th < 5) {
+        return {
+          targetTH: th, bossId, need, stars, starsNeed: 3,
+          maxed, maxedNeed: need, ok: true, enforced: false,
+          error: '', errors: []
+        };
+      }
       const errors = [];
       if (stars < 3) errors.push('Босс региона: ' + stars + '/3★');
       if (maxed < need) errors.push('Здания на максимуме: ' + maxed + '/' + need);
@@ -421,6 +429,7 @@
         maxed: maxed,
         maxedNeed: need,
         ok: errors.length === 0,
+        enforced: true,
         error: errors.length ? ('Испытание Цитадели: ' + errors.join(' · ')) : '',
         errors: errors
       };

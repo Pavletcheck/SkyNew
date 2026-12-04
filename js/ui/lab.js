@@ -474,6 +474,7 @@
     if (Sky.Bus && Sky.Bus.on) {
       busOff.push(Sky.Bus.on('game:changed', function () {
         if (!labEl || !document.body.contains(labEl)) return;
+        if (UI.setDockVisible) UI.setDockVisible(false);
         renderAll();
       }));
       busOff.push(Sky.Bus.on('research:done', function (p) {

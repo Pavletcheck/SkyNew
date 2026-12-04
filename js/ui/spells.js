@@ -524,6 +524,7 @@
     if (Sky.Bus && Sky.Bus.on) {
       busOff.push(Sky.Bus.on('game:changed', function () {
         if (!spellsEl || !document.body.contains(spellsEl)) return;
+        if (UI.setDockVisible) UI.setDockVisible(false);
         renderAll();
       }));
       busOff.push(Sky.Bus.on('spell:brewed', function (p) {

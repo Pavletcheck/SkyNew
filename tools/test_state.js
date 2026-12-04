@@ -760,40 +760,44 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
     !!S.game.research && !S.game.research.job,
     { legacyKnight, lvl: S.researchLevel('knight') });
 
-  // 11. Испытание Цитадели: без 3★ на боссе региона апгрейд запрещён
+  // 11. Испытание Цитадели: с TH5 без 3★ на боссе региона апгрейд запрещён
   S.newGame();
   S.game.obstacles = [];
   S.game.lastObstacle = Date.now();
+  raiseTH(4);
   S.game.resources.gold = 1e6;
   S.game.pve = { stars: {} };
-  const gateNoBoss = S.citadelGate(2);
+  const earlyGate = S.citadelGate(2);
+  const gateNoBoss = S.citadelGate(5);
   const upNoBoss = S.upgrade(S.th().uid);
-  ok('Цитадель: без босса нельзя, пороги 3/4/5 и босс (TH-1)*10',
+  ok('Цитадель: до TH5 без испытания, с TH5 без босса нельзя, пороги 3/4/5',
+    earlyGate.ok && earlyGate.enforced === false &&
     !upNoBoss.ok && gateNoBoss.stars === 0 && /Босс региона/.test(upNoBoss.error) &&
     S.citadelNeed(4) === 3 && S.citadelNeed(5) === 4 && S.citadelNeed(8) === 5 &&
-    S.citadelBossId(5) === 40 && S.thLevel() === 1 && S.amount('gold') === 1e6,
-    { upNoBoss, gateNoBoss, gold: S.amount('gold') });
+    S.citadelBossId(5) === 40 && S.thLevel() === 4 && S.amount('gold') === 1e6,
+    { earlyGate, upNoBoss, gateNoBoss, gold: S.amount('gold') });
 
   // 12. без нужного числа зданий на максимуме нельзя
   S.newGame();
   S.game.obstacles = [];
   S.game.lastObstacle = Date.now();
+  raiseTH(4);
   S.game.resources.gold = 1e6;
-  S.game.pve = { stars: { 10: 3 } };
+  S.game.pve = { stars: { 40: 3 } };
   S.game.buildings = S.game.buildings.filter(b => b.type === 'townhall');
-  const gateNoBuild = S.citadelGate(2);
+  const gateNoBuild = S.citadelGate(5);
   const upNoBuild = S.upgrade(S.th().uid);
   ok('Цитадель: без зданий на максимуме нельзя',
     !upNoBuild.ok && gateNoBuild.maxed < gateNoBuild.maxedNeed &&
-    /Здания на максимуме/.test(upNoBuild.error) && S.thLevel() === 1,
+    /Здания на максимуме/.test(upNoBuild.error) && S.thLevel() === 4,
     { upNoBuild, gateNoBuild });
 
   // 13. когда условия выполнены — апгрейд проходит
-  for (const [type, x] of [['cannon', 0], ['gold_mine', 4], ['elixir_collector', 8]]) {
+  for (const [type, x] of [['cannon', 0], ['gold_mine', 4], ['elixir_collector', 8], ['barracks', 12]]) {
     const p = S.place(type, x, 0, true);
     if (p.ok) p.building.level = S.maxLevelFor(type);
   }
-  const gateOk = S.citadelGate(2);
+  const gateOk = S.citadelGate(5);
   const upOk = S.upgrade(S.th().uid);
   ok('Цитадель: с 3★ и зданиями апгрейд разрешён',
     gateOk.ok && gateOk.stars === 3 && gateOk.maxed >= gateOk.maxedNeed && upOk.ok,
