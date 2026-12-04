@@ -301,6 +301,52 @@
     '.hero-locked b{font-size:14px;}',
     '.hero-locked span{font-size:12px;color:var(--dim);}',
 
+    /* --- рецепты армии --- */
+    '.army-presets-wrap{flex:none;margin:0 auto 7px;width:100%;max-width:980px;}',
+    '.army-presets{background:rgba(0,0,0,.18);border:2px solid rgba(255,255,255,.07);',
+    '  border-radius:16px;padding:6px 8px 7px;}',
+    '.preset-head{display:flex;align-items:center;gap:6px;margin:0 0 5px;',
+    '  font-size:14px;font-weight:900;color:#cdd8ee;line-height:1;}',
+    '.preset-head svg{width:20px;height:20px;flex:none;}',
+    '.preset-head .preset-hint{margin-left:auto;font-size:11.5px;color:var(--dim);font-weight:800;}',
+    '.preset-row{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 3px;scrollbar-width:none;}',
+    '.preset-row::-webkit-scrollbar{display:none;}',
+    '.preset-card{flex:0 0 226px;min-height:96px;display:flex;flex-direction:column;gap:4px;',
+    '  background:linear-gradient(180deg,rgba(70,88,138,.55),rgba(34,48,77,.7));',
+    '  border:2px solid rgba(0,0,0,.35);border-radius:14px;padding:6px 7px;}',
+    '.preset-card.empty{border-style:dashed;background:rgba(0,0,0,.18);',
+    '  align-items:stretch;justify-content:center;}',
+    '@media (min-width:700px){.preset-card{flex:1 1 0;min-width:0;}}',
+    '.preset-top{display:flex;align-items:center;gap:5px;min-width:0;}',
+    '.preset-name{flex:1;min-width:0;font-size:14px;font-weight:900;line-height:1.1;',
+    '  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
+    '.preset-units{display:flex;align-items:center;gap:4px;min-height:32px;overflow:hidden;}',
+    '.preset-chip{display:flex;align-items:center;gap:2px;background:rgba(0,0,0,.3);',
+    '  border-radius:999px;padding:1px 5px 1px 1px;flex:none;}',
+    '.preset-chip canvas{width:28px;height:28px;display:block;}',
+    '.preset-chip b{font-size:11.5px;line-height:1;color:#dbe4f7;white-space:nowrap;}',
+    '.preset-more{font-size:12px;font-weight:900;color:var(--dim);flex:none;}',
+    '.preset-empty-txt{font-size:13px;color:var(--dim);text-align:center;margin-bottom:4px;}',
+    '.preset-empty .btn{min-height:56px;font-size:15px;border-radius:12px;}',
+    '.preset-foot{display:flex;align-items:center;gap:5px;margin-top:auto;}',
+    '.preset-status{flex:1;min-width:0;font-size:11.5px;font-weight:800;color:var(--dim);',
+    '  line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
+    '.preset-status.ok{color:#b8f7c4;}',
+    '.preset-status.warn{color:#ffcf9a;}',
+    '.preset-apply{min-height:56px;font-size:15px;padding:0 12px;border-radius:12px;flex:none;}',
+    '.preset-apply:disabled{filter:grayscale(.6) brightness(.9);opacity:.75;box-shadow:none;}',
+    '.preset-tool{flex:none;min-height:32px;padding:0 5px;border-radius:9px;border:2px solid rgba(0,0,0,.35);',
+    '  background:rgba(0,0,0,.24);color:#cdd8ee;font:inherit;font-size:10.5px;font-weight:800;',
+    '  display:flex;align-items:center;justify-content:center;gap:2px;cursor:pointer;line-height:1;}',
+    '.preset-tool svg{width:15px;height:15px;}',
+    '.preset-tool:active{transform:translateY(1px);}',
+    '.preset-tool.del{color:#ffb3a8;}',
+    '@media (max-width:430px){',
+    '  .preset-card{flex-basis:212px;}',
+    '  .preset-head{font-size:13px;}',
+    '  .preset-hint{display:none;}',
+    '}',
+
     /* --- карточка здания --- */
     '.sky-sheet{z-index:36;padding:12px 12px 14px;}',
     '.sky-sheet .sheet-head{gap:10px;align-items:flex-start;}',
@@ -1419,6 +1465,178 @@
     if (bar) bar.classList.toggle('overflow', overflow);
   }
 
+  function presetQueued() {
+    const out = {};
+    const q = (Sky.State && Sky.State.game && Sky.State.game.training) || [];
+    q.forEach(function (t) {
+      out[t.unitId] = (out[t.unitId] || 0) + (t.count || 0);
+    });
+    return out;
+  }
+
+  function presetChipsHTML(army, queued) {
+    const g = (Sky.State && Sky.State.game) || {};
+    const current = g.army || {};
+    const ids = Object.keys(army || {});
+    const shown = ids.slice(0, 3);
+    return shown.map(function (id) {
+      const have = (current[id] || 0) + (queued[id] || 0);
+      const want = army[id] || 0;
+      return '<span class="preset-chip" title="' + esc((unitOf(id) || {}).name || id) + '">' +
+        '<canvas data-preset-unit="' + esc(id) + '"></canvas><b>' + have + '/' + want + '</b></span>';
+    }).join('') + (ids.length > 3 ? '<span class="preset-more">+' + (ids.length - 3) + '</span>' : '');
+  }
+
+  function presetCardHTML(p, i, queued) {
+    if (!p) {
+      return [
+        '<div class="preset-card empty" data-slot="' + i + '">',
+        '  <div class="preset-empty-txt">Рецепт ' + (i + 1) + ' · пусто</div>',
+        '  <button type="button" class="btn btn-green" data-preset-save="' + i + '">' +
+          icon('plus') + '<span>Сохранить</span></button>',
+        '</div>'
+      ].join('');
+    }
+    const g = (Sky.State && Sky.State.game) || {};
+    const current = g.army || {};
+    let missing = 0;
+    let queuedN = 0;
+    Object.keys(p.army).forEach(function (id) {
+      const have = (current[id] || 0) + (queued[id] || 0);
+      if (have < p.army[id]) missing += p.army[id] - have;
+      queuedN += queued[id] || 0;
+    });
+    const status = missing <= 0
+      ? (queuedN > 0 ? 'Готовится' : 'Готово')
+      : 'Нужно: ' + missing;
+    return [
+      '<div class="preset-card" data-slot="' + i + '">',
+      '  <div class="preset-top"><span class="preset-name">' + esc(p.name) + '</span>' +
+        '<button type="button" class="preset-tool" data-preset-save="' + i + '" aria-label="Записать текущий отряд">' +
+        icon('plus') + '</button>' +
+        '<button type="button" class="preset-tool" data-preset-rename="' + i + '" aria-label="Переименовать">Имя</button>' +
+        '<button type="button" class="preset-tool del" data-preset-del="' + i + '" aria-label="Удалить рецепт">' +
+        icon('trash') + '</button></div>',
+      '  <div class="preset-units">' + presetChipsHTML(p.army, queued) + '</div>',
+      '  <div class="preset-foot">',
+      '    <span class="preset-status' + (missing <= 0 ? ' ok' : '') + '">' + status + '</span>',
+      '    <button type="button" class="btn btn-green preset-apply" data-preset-apply="' + i + '"' +
+        (missing <= 0 ? ' disabled' : '') + '>' +
+        (missing <= 0 ? (queuedN > 0 ? 'Ждём' : 'Готово') : 'Набрать') + '</button>',
+      '  </div>',
+      '</div>'
+    ].join('');
+  }
+
+  function renderPresets() {
+    if (!armyEl) return;
+    const wrap = armyEl.querySelector('.army-presets-wrap');
+    if (!wrap) return;
+    if (armyTab !== 'troops' || !Sky.State || !Sky.State.presets) {
+      wrap.classList.add('hidden');
+      wrap.innerHTML = '';
+      return;
+    }
+    wrap.classList.remove('hidden');
+    const list = Sky.State.presets();
+    const queued = presetQueued();
+    wrap.innerHTML = [
+      '<div class="army-presets">',
+      '  <div class="preset-head">' + icon('star') + '<span>Рецепты</span>',
+      '    <span class="preset-hint">сохрани отряд</span></div>',
+      '  <div class="preset-row">' + list.map(function (p, i) {
+        return presetCardHTML(p, i, queued);
+      }).join('') + '</div>',
+      '</div>'
+    ].join('');
+
+    wrap.querySelectorAll('canvas[data-preset-unit]').forEach(function (cv) {
+      drawUnit(cv, cv.getAttribute('data-preset-unit'));
+    });
+
+    wrap.querySelectorAll('[data-preset-save]').forEach(function (btn) {
+      btn.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        const i = Number(btn.getAttribute('data-preset-save'));
+        const existing = Sky.State.presets()[i];
+        const doSave = function (overwrite) {
+          const r = Sky.State.savePreset(i, { overwrite: overwrite });
+          if (!r.ok) {
+            UI.toast(r.error || 'Не получилось', 'bad', '#i-x');
+            return;
+          }
+          sfx('build');
+          UI.toast('Рецепт сохранён', 'good', '#i-check');
+          renderPresets();
+        };
+        if (existing) {
+          UI.confirm({
+            title: 'Записать отряд?',
+            text: 'В рецепте уже есть состав. Заменим его?',
+            icon: '#i-star',
+            yesLabel: 'Записать',
+            noLabel: 'Отмена',
+            onYes: function () { doSave(true); }
+          });
+        } else {
+          doSave(false);
+        }
+      });
+    });
+
+    wrap.querySelectorAll('[data-preset-apply]').forEach(function (btn) {
+      btn.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        const i = Number(btn.getAttribute('data-preset-apply'));
+        const r = Sky.State.applyPreset(i);
+        if (!r || !r.ok) {
+          UI.toast((r && r.error) || 'Не получилось', 'bad', '#i-x');
+          return;
+        }
+        if (r.total > 0) {
+          sfx('click');
+          UI.toast('В очередь: ' + r.total, 'good', '#i-shield');
+        }
+        const skipIds = Object.keys(r.skipped || {});
+        if (skipIds.length) {
+          UI.toast(r.skipped[skipIds[0]].reason || 'Часть не влезла', 'bad', '#i-lock');
+        }
+        if (!r.total && !skipIds.length) UI.toast('Отряд уже готов', 'good', '#i-check');
+        renderPresets();
+      });
+    });
+
+    wrap.querySelectorAll('[data-preset-rename]').forEach(function (btn) {
+      btn.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        const i = Number(btn.getAttribute('data-preset-rename'));
+        const r = Sky.State.renamePreset(i);
+        if (!r.ok) UI.toast(r.error || 'Не получилось', 'bad', '#i-x');
+        else { sfx('click'); renderPresets(); }
+      });
+    });
+
+    wrap.querySelectorAll('[data-preset-del]').forEach(function (btn) {
+      btn.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        const i = Number(btn.getAttribute('data-preset-del'));
+        UI.confirm({
+          title: 'Удалить рецепт?',
+          text: 'Состав можно будет сохранить заново.',
+          icon: '#i-trash',
+          yesLabel: 'Удалить',
+          noLabel: 'Отмена',
+          kind: 'red',
+          onYes: function () {
+            const r = Sky.State.deletePreset(i);
+            if (!r.ok) UI.toast(r.error || 'Не получилось', 'bad', '#i-x');
+            else { sfx('click'); renderPresets(); }
+          }
+        });
+      });
+    });
+  }
+
   function renderArmy() {
     if (!armyEl) return;
     armyEl.querySelectorAll('.atab').forEach(function (t) {
@@ -1426,6 +1644,7 @@
     });
     updateArmyCapacity();
     renderQueue();
+    renderPresets();
     if (armyTab === 'heroes') renderHeroes();
     else renderTroops();
   }
@@ -1469,6 +1688,7 @@
       '</div>',
       '<div class="bar army-bar"><i style="width:0%"></i></div>',
       '<div class="army-queue hidden"></div>',
+      '<div class="army-presets-wrap"></div>',
       '<div class="army-body"><div class="army-grid"></div></div>',
       '<div class="army-tabs">',
       '  <button type="button" class="atab" data-tab="troops">' + icon('swords') + '<span>Войска</span></button>',
@@ -2176,6 +2396,26 @@
     ].join('');
   }
 
+  UI.openHowTo = function () {
+    if (!UI.modal) return;
+    UI.modal({
+      title: 'Как играть',
+      icon: '#i-star',
+      bodyHTML: [
+        '<div class="how-list">',
+        '<div class="how-row">' + icon('gold') + '<span>Собери золото с шахты</span></div>',
+        '<div class="how-row">' + icon('hammer') + '<span>Построй и улучшай ' + esc(thName()) + '</span></div>',
+        '<div class="how-row">' + icon('shield') + '<span>Тренируй войска в казарме</span></div>',
+        '<div class="how-row">' + airshipIcon() + '<span>Строй дирижабли и защищай базу</span></div>',
+        '<div class="how-row">' + icon('swords') + '<span>Выбери бой: ПвП или ПвЕ</span></div>',
+        '<div class="how-row hero-how">' + icon('star') + '<span>Получай звёзды и кубки</span></div>',
+        '</div>'
+      ].join(''),
+      actions: [{ label: 'Понятно', kind: 'primary', icon: '#i-check' }],
+      dismissible: true
+    });
+  };
+
   UI.openSettings = function () {
     if (shopEl) UI.closeShop();
     if (sheetEl) UI.closeSheet();
@@ -2260,21 +2500,7 @@
 
     const how = m.querySelector('[data-act="how"]');
     if (how) how.addEventListener('click', function () {
-      UI.modal({
-        title: 'Как играть',
-        icon: '#i-star',
-        bodyHTML: [
-          '<div class="how-list">',
-          '<div class="how-row">' + icon('gold') + '<span>Собери золото с шахты</span></div>',
-          '<div class="how-row">' + icon('hammer') + '<span>Построй и улучшай ' + esc(thName()) + '</span></div>',
-          '<div class="how-row">' + icon('shield') + '<span>Тренируй войска в казарме</span></div>',
-          '<div class="how-row">' + airshipIcon() + '<span>Строй дирижабли и защищай базу</span></div>',
-          '<div class="how-row">' + icon('swords') + '<span>Выбери бой: ПвП или ПвЕ</span></div>',
-          '<div class="how-row hero-how">' + icon('star') + '<span>Получай звёзды и кубки</span></div>',
-          '</div>'
-        ].join(''),
-        actions: [{ label: 'Понятно', kind: 'primary', icon: '#i-check' }]
-      });
+      UI.openHowTo();
     });
 
     const reset = m.querySelector('[data-act="reset"]');
@@ -2302,6 +2528,7 @@
     if (sheetEl) { UI.closeSheet(); return true; }
     if (shopEl) { UI.closeShop(); return true; }
     if (armyEl) { UI.closeArmy(); return true; }
+    if (UI._profileIsOpen && UI._profileIsOpen()) { UI.closeProfile(); return true; }
     return false;
   }
 
@@ -2368,5 +2595,6 @@
     UI.closeSheet(true);
     UI.closeShop();
     UI.closeArmy();
+    if (UI.closeProfile) UI.closeProfile(true);
   };
 })();

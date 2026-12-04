@@ -156,11 +156,12 @@
       const items = [
         { id: 'shop', label: 'Строить', icon: 'i-hammer', onClick: () => this.openShop() },
         { id: 'attack', label: 'В бой', icon: 'i-swords', big: true, onClick: () => this.attack() },
-        { id: 'settings', label: 'Ещё', icon: 'i-gear', onClick: () => this.openSettings() }
+        { id: 'profile', label: 'Ещё', icon: 'i-people', onClick: () => this.openProfile() }
       ];
       if (Sky.UI && Sky.UI.setDock) {
+        const profileOpen = !!(Sky.UI._profileIsOpen && Sky.UI._profileIsOpen());
         Sky.UI.setDock(items);
-        Sky.UI.setDockVisible(true);
+        Sky.UI.setDockVisible(!profileOpen);
         if (Sky.UI.refresh) Sky.UI.refresh();
       } else {
         this.fallbackDock(items);
@@ -217,6 +218,14 @@
       Sky.Audio.play('open');
       if (Sky.UI && Sky.UI.openSettings) Sky.UI.openSettings();
       else toast('Настройки загружаются…', 'bad');
+    },
+
+    openProfile() {
+      this.selected = null;
+      if (Sky.UI && Sky.UI.closeSheet) Sky.UI.closeSheet();
+      Sky.Audio.play('open');
+      if (Sky.UI && Sky.UI.openProfile) Sky.UI.openProfile();
+      else this.openSettings();
     },
 
     attack() {
