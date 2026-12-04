@@ -59,6 +59,11 @@
   function defOf(type) {
     return (Sky.Data && Sky.Data.buildings && Sky.Data.buildings[type]) || null;
   }
+  function buildingName(type, d) {
+    // «Мастерская войск» — своё название вместо CoC-лаборатории.
+    if (type === 'laboratory') return 'Мастерская войск';
+    return (d && d.name) || type;
+  }
   function thName() {
     const d = defOf('townhall');
     return (d && d.name) || 'Ратуша';
@@ -262,6 +267,7 @@
     '  font-size:12px;padding:1px 8px;color:#b8f7c4;}',
     '.uc-name{font-size:15px;line-height:1.1;text-align:center;}',
     '.uc-lvl{font-size:14px;color:#c3cee4;}',
+    '.uc-lvl .uc-next{color:#b8f7c4;font-weight:800;}',
     '.uc-cost{display:flex;align-items:center;gap:3px;font-size:14px;color:var(--elixir-light,#9FE6FF);line-height:1;}',
     '.uc-cost.gold{color:#ffe9a8;} .uc-cost.dark{color:#cbb6ff;} .uc-cost.gems{color:#b8f7c4;}',
     '.uc-cost svg{width:18px;height:18px;}',
@@ -319,6 +325,23 @@
     '.btn-cost.dark{color:#cbb6ff;}',
     '.btn-cost.gems{color:#b8f7c4;}',
     '.btn-cost svg{width:20px;height:20px;}',
+    '.citadel-gate{display:flex;flex-direction:column;gap:5px;margin-top:9px;padding:8px 10px;',
+    '  border-radius:16px;background:rgba(0,0,0,.24);border:3px solid rgba(255,207,87,.55);}',
+    '.citadel-gate.done{border-color:rgba(84,201,107,.75);background:rgba(84,201,107,.12);}',
+    '.cg-title{display:flex;align-items:center;gap:6px;font-size:16px;font-weight:900;color:#ffe28a;}',
+    '.citadel-gate.done .cg-title{color:#b8f7c4;}',
+    '.cg-title svg{width:24px;height:24px;flex:none;}',
+    '.cg-row{display:flex;align-items:center;gap:8px;font-size:16px;line-height:1.15;',
+    '  padding:5px 7px;border-radius:12px;background:rgba(0,0,0,.18);}',
+    '.cg-row.ok{background:rgba(84,201,107,.18);}',
+    '.cg-check{width:28px;height:28px;flex:none;display:flex;align-items:center;justify-content:center;',
+    '  border-radius:50%;background:rgba(255,255,255,.12);}',
+    '.cg-row.ok .cg-check{background:#43b45b;}',
+    '.cg-check svg{width:18px;height:18px;filter:brightness(0) invert(1);}',
+    '.cg-txt{flex:1;min-width:0;}',
+    '.cg-txt b{color:#fff;font-size:17px;}',
+    '.cg-row.ok .cg-txt b{color:#b8f7c4;}',
+    '@media (max-width:380px){.cg-row{font-size:15px;}.cg-txt b{font-size:16px;}}',
     '.sky-sheet .sheet-actions{margin-top:10px;align-items:flex-start;}',
     '.sky-sheet .sheet-actions .btn-icon{height:56px;min-height:56px;align-self:flex-start;}',
     '@media (max-width:380px){',
@@ -944,7 +967,7 @@
 
     return [
       '<div class="' + cls + '" data-type="' + esc(type) + '" role="button" tabindex="0">',
-      '  <div class="card-name">' + esc(d.name || type) + '</div>',
+      '  <div class="card-name">' + esc(buildingName(type, d)) + '</div>',
       '  <div class="card-art"><canvas></canvas>' +
         (limit > 0 ? '<span class="cnt-badge">' + have + '/' + limit + '</span>' : '') +
         (myLvl > 0 ? '<span class="lvl-badge" title="Твой максимальный уровень">Ур. ' + myLvl + '</span>' : '') +
@@ -1102,6 +1125,9 @@
     const cur = stats.currency || 'elixir';
     const have = (Sky.State.game.army && Sky.State.game.army[u.id]) || 0;
     const lvl = (Sky.State.unitLevel && Sky.State.unitLevel(u.id)) || 1;
+    const maxResearch = (Sky.State.maxResearchLevel && Sky.State.maxResearchLevel(u.id)) || lvl;
+    const nextDef = lvl < maxResearch && Sky.State.nextResearchDef ? Sky.State.nextResearchDef(u.id) : null;
+    const nextLvl = nextDef ? nextDef.lvl : 0;
     const need = barracksNeed(u);
     const bLvl = (Sky.State.barracksLevel && Sky.State.barracksLevel()) || 0;
     const locked = bLvl < need;
@@ -1112,7 +1138,7 @@
         (locked ? '<div class="uc-lock">' + icon('lock') + '<b>Казарма ' + need + '</b></div>' : '') +
         '</div>',
       '  <div class="uc-name">' + esc(u.name || u.id) + '</div>',
-      '  <div class="uc-lvl">Ур. ' + lvl + '</div>',
+      '  <div class="uc-lvl">Ур. ' + lvl + (nextLvl ? ' <span class="uc-next">→ ' + nextLvl + '</span>' : '') + '</div>',
       '  <div class="uc-cost ' + curClass(cur) + '">' + icon(curIcon(cur)) + '<span>' + fmt(stats.cost || 0) + '</span></div>',
       '  <div class="uc-btns">',
       '    <button type="button" class="btn btn-green uc-add"' + (locked ? ' disabled' : '') + '>+1</button>',
@@ -1418,6 +1444,7 @@
       '    <div class="army-ships">' + airshipIcon() + '<span>Дирижабли: <b class="cap-ships">0</b></span></div>',
       '    <div class="army-troops">Войска: <b>0</b><span class="cap-all">/0</span> <span class="cap-warn hidden">Переполнено</span></div>',
       '  </div>',
+      '  <button type="button" class="army-spell-btn" data-lab aria-label="Мастерская">' + icon('hammer') + '<span>Мастерская</span></button>',
       '  <button type="button" class="army-spell-btn" data-spells aria-label="Заклинания">' + icon('star') + '<span>Заклинания</span></button>',
       '  <button type="button" class="sky-close" data-close aria-label="Закрыть">' + icon('x') + '</button>',
       '</div>',
@@ -1440,6 +1467,17 @@
         armyTab = tab.getAttribute('data-tab') || 'troops';
         renderArmy();
       });
+    });
+    const labBtn = armyEl.querySelector('[data-lab]');
+    if (labBtn) labBtn.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      sfx('click');
+      if (Sky.UI && typeof Sky.UI.openLab === 'function') {
+        UI.closeArmy();
+        Sky.UI.openLab();
+      } else {
+        UI.toast('Мастерская скоро появится', 'bad', '#i-hammer');
+      }
     });
     const spellTab = armyEl.querySelector('[data-spells]');
     if (spellTab) spellTab.addEventListener('click', function (ev) {
@@ -1532,6 +1570,32 @@
     }).join('') + '</div>';
   }
 
+  function citadelGateHTML(b) {
+    if (!b || b.type !== 'townhall' || !Sky.State || !Sky.State.citadelGate) return '';
+    if (!byLvl(b.type, (b.level || 0) + 1)) return '';
+    const gate = Sky.State.citadelGate((b.level || 0) + 1);
+    if (!gate) return '';
+    const starRow = [
+      '<div class="cg-row' + (gate.stars >= gate.starsNeed ? ' ok' : '') + '">',
+      '  <span class="cg-check">' + icon(gate.stars >= gate.starsNeed ? 'check' : 'lock') + '</span>',
+      '  <span class="cg-txt">Босс региона: <b>' + gate.stars + '/' + gate.starsNeed + '★</b></span>',
+      '</div>'
+    ].join('');
+    const buildRow = [
+      '<div class="cg-row' + (gate.maxed >= gate.maxedNeed ? ' ok' : '') + '">',
+      '  <span class="cg-check">' + icon(gate.maxed >= gate.maxedNeed ? 'check' : 'lock') + '</span>',
+      '  <span class="cg-txt">Здания на максимуме: <b>' + gate.maxed + '/' + gate.maxedNeed + '</b></span>',
+      '</div>'
+    ].join('');
+    return [
+      '<div class="citadel-gate' + (gate.ok ? ' done' : '') + '">',
+      '  <div class="cg-title">' + icon('star') + '<span>Испытание Цитадели</span></div>',
+      starRow,
+      buildRow,
+      '</div>'
+    ].join('');
+  }
+
   function sheetMainHTML(b, out) {
     const d = defOf(b.type) || {};
     const ld = (Sky.State.levelDef && Sky.State.levelDef(b.type, b.level)) || {};
@@ -1558,6 +1622,10 @@
       parts.push('<button type="button" class="btn btn-green sheet-brew" data-act="brew">' +
         icon('star') + '<span>Варить</span></button>');
     }
+    if (!out.upgrading && typeof sheetOpts.onLab === 'function') {
+      parts.push('<button type="button" class="btn btn-green sheet-train" data-act="lab">' +
+        icon('hammer') + '<span>Исследовать</span></button>');
+    }
     if (!out.upgrading && typeof sheetOpts.onTrain === 'function') {
       parts.push('<button type="button" class="btn btn-green sheet-train" data-act="train">' +
         icon('swords') + '<span>Тренировать</span></button>');
@@ -1580,6 +1648,9 @@
     } else if (b.type !== 'townhall' && (next.th || 1) > thLevel()) {
       parts.push('<button type="button" class="btn" disabled>' + icon('lock') +
         '<span>' + esc(thName()) + ' ' + (next.th || 1) + '</span></button>');
+    } else if (b.type === 'townhall' && Sky.State.citadelGate && !Sky.State.citadelGate(lvl + 1).ok) {
+      parts.push('<button type="button" class="btn btn-primary poor" data-act="gate" data-gate="1">' +
+        icon('lock') + '<span>Испытание Цитадели</span></button>');
     } else {
       const cur = next.currency || 'gold';
       const afford = !!(Sky.State.canAfford && Sky.State.canAfford(next.cost || 0, cur));
@@ -1599,7 +1670,12 @@
     const afford = next && Sky.State.canAfford
       ? (Sky.State.canAfford(next.cost || 0, next.currency || 'gold') ? 1 : 0)
       : 0;
-    return [b.uid, b.level, b.upTo || 0, upgrading ? 1 : 0, pending, afford, ld.production ? 1 : 0].join('|');
+    let gateSig = '';
+    if (b.type === 'townhall' && Sky.State.citadelGate) {
+      const gate = Sky.State.citadelGate((b.level || 0) + 1);
+      gateSig = gate ? (gate.ok ? 'g' : 'x') + gate.stars + ':' + gate.maxed : '';
+    }
+    return [b.uid, b.level, b.upTo || 0, upgrading ? 1 : 0, pending, afford, ld.production ? 1 : 0, gateSig].join('|');
   }
 
   function renderSheet() {
@@ -1632,12 +1708,13 @@
       '<div class="sheet-head">',
       '  <div class="sheet-art"><canvas></canvas></div>',
       '  <div class="sheet-title-wrap">',
-      '    <div class="sheet-title">' + esc(d.name || b.type) + (building ? ' · Строится' : '') + '</div>',
+      '    <div class="sheet-title">' + esc(buildingName(b.type, d)) + (building ? ' · Строится' : '') + '</div>',
       '    <div class="sheet-sub">' + (building ? 'Новое здание' : 'Уровень ' + b.level) + '</div>',
       '  </div>',
       '  <button type="button" class="sky-close" data-close aria-label="Закрыть">' + icon('x') + '</button>',
       '</div>',
       sheetStatsHTML(b),
+      citadelGateHTML(b),
       '<div class="sheet-actions">' + tools.join('') + '<div class="sheet-main">' + sheetMainHTML(b, out) + '</div></div>'
     ].join('');
 
@@ -1678,6 +1755,13 @@
           const cb = sheetOpts.onBrew;
           UI.closeSheet(true);
           try { cb(b); } catch (e) { console.error('[sheet] onBrew', e); }
+          return;
+        }
+        if (act === 'lab') {
+          if (typeof sheetOpts.onLab !== 'function') return;
+          const cb = sheetOpts.onLab;
+          UI.closeSheet(true);
+          try { cb(b); } catch (e) { console.error('[sheet] onLab', e); }
           return;
         }
         if (act === 'train') {
@@ -1737,6 +1821,12 @@
           UI.toast('Готово!', 'good', '#i-check');
           Sky.Bus.emit('fx:build', b);
           if (UI.refresh) UI.refresh();
+          return;
+        }
+        if (act === 'gate') {
+          const gate = Sky.State.citadelGate((b.level || 0) + 1);
+          sfx('error');
+          UI.toast(gate ? gate.error : 'Испытание не пройдено', 'bad', '#i-lock');
           return;
         }
         if (act === 'upgrade') {

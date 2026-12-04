@@ -203,6 +203,14 @@
       else toast('Армия загружается…', 'bad');
     },
 
+    openLab() {
+      this.selected = null;
+      if (Sky.UI && Sky.UI.closeSheet) Sky.UI.closeSheet();
+      Sky.Audio.play('open');
+      if (Sky.UI && Sky.UI.openLab) Sky.UI.openLab();
+      else toast('Мастерская загружается…', 'bad');
+    },
+
     openSettings() {
       this.selected = null;
       if (Sky.UI && Sky.UI.closeSheet) Sky.UI.closeSheet();
@@ -2593,6 +2601,9 @@
           onClose: () => { this.selected = null; },
           onTrain: b.type === 'barracks'
             ? () => { this.selected = null; Sky.UI.openArmy({ title: 'Тренировочный двор' }); }
+            : undefined,
+          onLab: b.type === 'laboratory'
+            ? () => { this.selected = null; this.openLab(); }
             : undefined,
           onBrew: (b.type === 'spell_factory' || b.type === 'dark_spell_factory')
             ? () => {
