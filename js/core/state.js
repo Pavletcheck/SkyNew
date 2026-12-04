@@ -46,6 +46,7 @@
         heroes: { king: { level: 0 }, queen: { level: 0 } },
         spells: {},
         spellQueue: [],
+        research: { levels: {}, job: null },
         trophies: 0,
         attackLog: [],
         stats: {
@@ -144,6 +145,20 @@
           g.spells = g.spells || {};
           g.spellQueue = g.spellQueue || [];
           g.heroes = g.heroes || { king: { level: 0 }, queen: { level: 0 } };
+          // Исследования появились позже: старым сейвам переносим прежний
+          // уровень войск (по лаборатории и Цитадели), чтобы прогресс не пропал.
+          if (!g.research || typeof g.research !== 'object') {
+            g.research = { levels: {}, job: null };
+            const units = (Sky.Data && Sky.Data.units) || {};
+            for (const id in units) {
+              const u = units[id];
+              if (!u || u.kind === 'hero' || !u.levels || !u.levels.length) continue;
+              g.research.levels[id] = Math.max(1, Math.min(u.levels.length, this._legacyUnitLevel(id)));
+            }
+          } else {
+            if (!g.research.levels || typeof g.research.levels !== 'object') g.research.levels = {};
+            if (g.research.job === undefined) g.research.job = null;
+          }
           const statDefaults = {
             attacks: 0, wins: 0, stars: 0, lootGold: 0, lootElixir: 0,
             spellsUsed: 0, troopsTrained: 0, obstacles: 0, defenses: 0, buildersBought: 0
@@ -308,6 +323,54 @@
       const t = Sky.Data.townHall;
       if (!t || !t.levels) return null;
       return t.levels[Math.min(this.thLevel(), t.levels.length) - 1];
+    },
+
+    /* ================= «Испытание Цитадели» ================= */
+    // Босс предыдущего региона ПвЕ: 10, 20, … 90-й уровень.
+    citadelBossId(targetTH) {
+      return (Math.max(2, targetTH | 0) - 1) * 10;
+    },
+
+    // Сколько звёзд на боссе и зданий на максимуме нужно для перехода.
+    citadelNeed(targetTH) {
+      const th = Math.max(2, targetTH | 0);
+      return th <= 4 ? 3 : th <= 7 ? 4 : 5;
+    },
+
+    // Здания, уже выжатые до потолка текущей Цитадели.
+    maxedBuildingsForTH() {
+      let n = 0;
+      for (const b of this.game.buildings) {
+        if (b.type === 'townhall' || b.type === 'wall' || b.type === 'builder_hut') continue;
+        if (!b.level || b.level <= 0) continue;
+        if (this.isUpgrading(b)) continue;
+        if (b.level >= this.maxLevelFor(b.type)) n++;
+      }
+      return n;
+    },
+
+    citadelGate(targetTH) {
+      const th = Math.max(2, (targetTH != null ? targetTH : this.thLevel() + 1) | 0);
+      const bossId = this.citadelBossId(th);
+      const need = this.citadelNeed(th);
+      const pveStars = (this.game && this.game.pve && this.game.pve.stars) || {};
+      const stars = Math.max(0, Math.min(3, pveStars[bossId] | 0));
+      const maxed = this.maxedBuildingsForTH();
+      const errors = [];
+      if (stars < 3) errors.push('Босс региона: ' + stars + '/3★');
+      if (maxed < need) errors.push('Здания на максимуме: ' + maxed + '/' + need);
+      return {
+        targetTH: th,
+        bossId: bossId,
+        need: need,
+        stars: stars,
+        starsNeed: 3,
+        maxed: maxed,
+        maxedNeed: need,
+        ok: errors.length === 0,
+        error: errors.length ? ('Испытание Цитадели: ' + errors.join(' · ')) : '',
+        errors: errors
+      };
     },
 
     /* ================= данные зданий ================= */
@@ -722,6 +785,10 @@
       if (!ld) return { ok: false, error: 'Максимальный уровень' };
       const maxLvl = this.maxLevelFor(b.type);
       if (nextLevel > maxLvl) return { ok: false, error: 'Нужна ратуша выше' };
+      if (b.type === 'townhall') {
+        const gate = this.citadelGate(nextLevel);
+        if (!gate.ok) return { ok: false, error: gate.error, gate: gate };
+      }
       const isWall = b.type === 'wall';
       // Ловушки, как и стены, улучшаются мгновенно и не занимают строителя:
       // ребёнку не нужно ждать и разбираться с очередью мастеров.
@@ -959,13 +1026,145 @@
       return used;
     },
 
-    unitLevel(id) {
+    /* ================= исследования войск («Свитки Мастерской») ================= */
+    // ECON-хук: при балансировке сюда добавятся множители цены/времени
+    // исследований (сейчас формулы работают без множителей).
+    _researchState() {
+      const g = this.game;
+      if (!g) return { levels: {}, job: null };
+      if (!g.research || typeof g.research !== 'object') g.research = { levels: {}, job: null };
+      if (!g.research.levels || typeof g.research.levels !== 'object') g.research.levels = {};
+      if (g.research.job === undefined) g.research.job = null;
+      return g.research;
+    },
+
+    // прежняя формула: уровень войск зависел от лаборатории и Цитадели
+    _legacyUnitLevel(id) {
       const u = Sky.Data.units[id];
       if (!u) return 1;
       const lab = this.labLevel();
       let best = 1;
       for (const l of u.levels) if ((l.labLevel || 0) <= lab && (l.th || 1) <= this.thLevel()) best = l.lvl;
       return best;
+    },
+
+    // исследованный уровень войска (1 — базовый, даже без Мастерской)
+    researchLevel(id) {
+      const u = Sky.Data.units[id];
+      if (!u || !u.levels || !u.levels.length) return 0;
+      const r = this._researchState();
+      const raw = r.levels[id] | 0;
+      const lvl = raw > 0 ? raw : 1;
+      return Math.max(1, Math.min(u.levels.length, lvl));
+    },
+
+    // Мастерская ограничивает потолок: её уровень + 1, но не выше данных (7)
+    maxResearchLevel(id) {
+      const u = Sky.Data.units[id];
+      if (!u || !u.levels || !u.levels.length || u.kind === 'hero') return 0;
+      return Math.max(1, Math.min(10, this.labLevel() + 1, u.levels.length));
+    },
+
+    nextResearchDef(id) {
+      const u = Sky.Data.units[id];
+      if (!u || !u.levels) return null;
+      const cur = this.unitLevel(id);
+      return u.levels[cur] || null;
+    },
+
+    // цена — эликсир: 8 обучений следующего уровня, дороже с каждым уровнем
+    researchCost(id) {
+      const next = this.nextResearchDef(id);
+      if (!next || next.lvl <= 1) return 0;
+      const raw = (next.cost || 0) * 8 * (1 + (next.lvl - 2) * 0.5);
+      return Math.max(10, Math.round(raw / 10) * 10);
+    },
+
+    // 28…60 минут в зависимости от уровня
+    researchSeconds(id) {
+      const next = this.nextResearchDef(id);
+      if (!next) return 0;
+      return Math.min(60, Math.max(20, 12 + 8 * next.lvl)) * 60;
+    },
+
+    researchTimeLeft() {
+      const job = this._researchState().job;
+      if (!job) return 0;
+      return Math.max(0, (job.endAt - this.now()) / 1000);
+    },
+
+    researchBoostCost() {
+      if (!this._researchState().job) return 0;
+      return Math.max(1, Math.ceil(this.researchTimeLeft() / 60));
+    },
+
+    researchError(id) {
+      const u = Sky.Data.units[id];
+      if (!u || !u.levels || !u.levels.length) return 'Неизвестное войско';
+      if (u.kind === 'hero') return 'Герои не исследуются';
+      if (this.labLevel() <= 0) return 'Нужна Мастерская';
+      const r = this._researchState();
+      if (r.job) return r.job.unitId === id ? 'Уже исследуется' : 'Мастерская занята';
+      const cur = this.unitLevel(id);
+      if (cur >= u.levels.length) return 'Максимальный уровень';
+      const max = this.maxResearchLevel(id);
+      if (cur >= max) return 'Нужна Мастерская ' + Math.min(10, cur);
+      const next = u.levels[cur];
+      if (!next) return 'Максимальный уровень';
+      if ((next.th || 1) > this.thLevel()) return 'Нужна Цитадель ' + (next.th || 1);
+      if (this.amount('elixir') < this.researchCost(id)) return 'Не хватает эфира';
+      return '';
+    },
+
+    canResearch(id) {
+      return this.researchError(id) === '';
+    },
+
+    researchStart(id) {
+      const err = this.researchError(id);
+      if (err) return { ok: false, error: err };
+      const next = this.nextResearchDef(id);
+      if (!next) return { ok: false, error: 'Максимальный уровень' };
+      const cost = this.researchCost(id);
+      if (!this.spend(cost, 'elixir')) return { ok: false, error: 'Не хватает эфира' };
+      const now = this.now();
+      const secs = this.researchSeconds(id);
+      const r = this._researchState();
+      r.job = { unitId: id, to: next.lvl, startAt: now, endAt: now + secs * 1000 };
+      this.changed();
+      return { ok: true, job: r.job, cost: cost, seconds: secs };
+    },
+
+    _finishResearch() {
+      const r = this._researchState();
+      const job = r.job;
+      if (!job) return null;
+      const u = Sky.Data.units[job.unitId];
+      const maxLvl = u ? u.levels.length : job.to;
+      const level = Math.max(1, Math.min(maxLvl, job.to | 0));
+      const id = job.unitId;
+      r.levels[id] = Math.max(this.researchLevel(id), level);
+      r.job = null;
+      if (Sky.Bus) Sky.Bus.emit('research:done', { id: id, level: r.levels[id] });
+      return { id: id, level: r.levels[id] };
+    },
+
+    researchFinishNow() {
+      const r = this._researchState();
+      if (!r.job) return { ok: false, error: 'Нет исследования' };
+      const cost = this.researchBoostCost();
+      if (this.amount('gems') < cost) return { ok: false, error: 'Не хватает кристаллов', cost: cost };
+      this.spend(cost, 'gems');
+      r.job.endAt = this.now();
+      const done = this._finishResearch();
+      this.changed();
+      return { ok: true, cost: cost, done: done };
+    },
+
+    unitLevel(id) {
+      const u = Sky.Data.units[id];
+      if (!u || !u.levels || !u.levels.length) return 1;
+      return this.researchLevel(id);
     },
 
     labLevel() {
@@ -1398,6 +1597,11 @@
 
       // респавн: одно препятствие раз в 8 часов (с учётом оффлайна)
       if (this.respawnObstacles(now)) dirty = true;
+
+      // исследование в Мастерской
+      if (g.research && g.research.job && g.research.job.endAt <= now) {
+        if (this._finishResearch()) dirty = true;
+      }
 
       // очередь тренировки
       if (g.training && g.training.length) {

@@ -36,9 +36,24 @@ function ok(name, cond, extra) {
   else { fail++; console.log('  FAIL:', name, extra === undefined ? '' : JSON.stringify(extra)); }
 }
 
+// Новое «Испытание Цитадели»: для старых сценариев заранее закрываем условия.
+function satisfyCitadelGate(targetTH) {
+  const gate = S.citadelGate(targetTH || (S.thLevel() + 1));
+  if (!S.game.pve) S.game.pve = {};
+  if (!S.game.pve.stars) S.game.pve.stars = {};
+  S.game.pve.stars[gate.bossId] = 3;
+  for (const b of S.game.buildings) {
+    if (b.type === 'townhall' || b.type === 'wall' || b.type === 'builder_hut') continue;
+    if (!b.level || b.level <= 0) continue;
+    const max = S.maxLevelFor(b.type);
+    if (max > b.level) b.level = max;
+  }
+}
+
 function raiseTH(level) {
   S.game.resources.gold = 1e9;
   while (S.thLevel() < level) {
+    satisfyCitadelGate();
     const th = S.th();
     const r = S.upgrade(th.uid);
     if (!r.ok) { ok('TH апгрейд до ' + level, false, r); break; }
@@ -88,6 +103,7 @@ g.resources.gold = 100000000;
 g.resources.elixir = 100000000;
 g.resources.dark = 10000000;
 for (let i = 0; i < 9; i++) {
+  satisfyCitadelGate();
   const th = S.th();
   const r = S.upgrade(th.uid);
   if (!r.ok) { ok('TH апгрейд ' + (i + 1), false, r); break; }
@@ -218,6 +234,7 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   ok('№7 стартовые 2 домика = 2 строителя', S.game.builders === 2, S.game.builders);
   S.game.resources.gold = 100000;
   for (let i = 0; i < 2; i++) {
+    satisfyCitadelGate();
     const th = S.th();
     const r = S.upgrade(th.uid);
     ok('№7 TH апгрейд ' + (i + 1), r.ok, r);
@@ -555,14 +572,13 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   S.game.resources.gold = 100000;
   const cannonT = S.game.buildings.find(function (b) { return b.type === 'cannon'; });
   const mineT = S.game.buildings.find(function (b) { return b.type === 'gold_mine'; });
-  const j1 = S.upgrade(cannonT.uid);
-  const j2 = S.upgrade(mineT.uid);
+  const freeBeforeTraps = S.freeBuilders();
   const trap1 = S.place('trap_mushroom', 0, 0);
   const trap2 = S.place('trap_tar', 3, 0);
-  ok('ловушки: ставятся без строителя и мгновенно', j1.ok && j2.ok && S.freeBuilders() === 0 &&
+  ok('ловушки: ставятся без строителя и мгновенно', S.freeBuilders() === freeBeforeTraps &&
     trap1.ok && trap2.ok && trap1.building.level === 1 && trap1.building.upEnd == null &&
     trap2.building.level === 1 && trap2.building.upEnd == null,
-    { free: S.freeBuilders(), t1: trap1, t2: trap2 });
+    { free: S.freeBuilders(), freeBefore: freeBeforeTraps, t1: trap1, t2: trap2 });
 
   const trap3 = S.place('trap_spring', 6, 0);
   ok('ловушки: общий пул 2/2, третий тип не влезает', S.trapCount() === 2 && S.trapLimit() === 2 && !trap3.ok && trap3.error === 'Достигнут лимит ловушек', { count: S.trapCount(), limit: S.trapLimit(), trap3: trap3 });
@@ -630,6 +646,167 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
     return d && d.category === 'trap' && !eb10.walls.some(function (w) { return trapOverlaps(t, w); });
   });
   ok('генератор: на TH10 2–6 ловушек, стены не заняты', eb10Ok, { n: eb10.traps.length, traps: eb10.traps });
+}
+
+/* ================= исследования и «Испытание Цитадели» ================= */
+{
+  // 1. новая игра: исследований нет, войска 1 уровня, без Мастерской потолок 1
+  S.newGame();
+  S.game.obstacles = [];
+  S.game.lastObstacle = Date.now();
+  ok('исследования: новая игра без свитков',
+    !!S.game.research && typeof S.game.research.levels === 'object' &&
+    !S.game.research.job && S.unitLevel('knight') === 1 &&
+    S.maxResearchLevel('knight') === 1 && S.researchTimeLeft() === 0,
+    S.game.research);
+
+  // 2. Мастерская даёт потолок 2, данные ограничивают 7, сама лаборатория войска не качает
+  raiseTH(3);
+  S.game.resources.elixir = 1e6;
+  const labRes = S.place('laboratory', 0, 0, true);
+  const labB = labRes.building;
+  const capLow = S.maxResearchLevel('knight');
+  labB.level = 8;
+  const capHigh = S.maxResearchLevel('knight');
+  const stillOne = S.unitLevel('knight');
+  labB.level = 1;
+  ok('исследования: Мастерская 1 → потолок 2, данные → 7, уровень не растёт сам',
+    labRes.ok && capLow === 2 && capHigh === 7 && stillOne === 1,
+    { capLow, capHigh, stillOne });
+
+  // 3. цена и время от следующего уровня
+  ok('исследования: рыцарь 2 ур. стоит 80 и пишется 28 мин',
+    S.researchCost('knight') === 80 && S.researchSeconds('knight') === 28 * 60,
+    { cost: S.researchCost('knight'), sec: S.researchSeconds('knight') });
+
+  // 4. старт списывает эфир и ставит один свиток в работу
+  const elixir0 = S.amount('elixir');
+  const rs = S.researchStart('knight');
+  const job = S.game.research.job;
+  ok('исследования: старт списывает 80 и ставит очередь',
+    rs.ok && elixir0 - S.amount('elixir') === 80 && !!job &&
+    job.unitId === 'knight' && job.to === 2 && job.endAt > Date.now(),
+    { rs, job, spent: elixir0 - S.amount('elixir') });
+
+  // 5. второй свиток не встаёт, пока занято
+  const rsBusy = S.researchStart('archer');
+  ok('исследования: один слот — «Мастерская занята»',
+    !rsBusy.ok && rsBusy.error === 'Мастерская занята', rsBusy);
+
+  // 6. тик завершает исследование и шлёт событие
+  let researchEvent = null;
+  const offResearch = Sky.Bus.on('research:done', p => { researchEvent = p; });
+  job.endAt = Date.now() - 1;
+  S.tick(true);
+  offResearch();
+  ok('исследования: тик завершает и шлёт research:done',
+    S.researchLevel('knight') === 2 && S.unitLevel('knight') === 2 &&
+    !S.game.research.job && !!researchEvent && researchEvent.level === 2,
+    { lvl: S.researchLevel('knight'), researchEvent });
+
+  // 7. потолок Мастерской не даёт прыгнуть выше
+  const elixirCap = S.amount('elixir');
+  const rsCap = S.researchStart('knight');
+  ok('исследования: потолок Мастерской 2 не пускает на 3',
+    !rsCap.ok && rsCap.error === 'Нужна Мастерская 2' && S.amount('elixir') === elixirCap,
+    { rsCap, elixir: S.amount('elixir') });
+
+  // 8. ускорение: 1 кристалл за минуту; исследованный уровень работает в армии
+  raiseTH(5);
+  S.game.resources.elixir = 1e6;
+  S.game.resources.gems = 1000;
+  const rs3 = S.researchStart('knight');
+  const boost = S.researchBoostCost();
+  const gems0 = S.amount('gems');
+  const fin = S.researchFinishNow();
+  const stats3 = S.unitStats('knight');
+  const train3 = S.train('knight', 1);
+  if (S.game.training[0]) S.game.training[0].endAt = Date.now() - 1;
+  S.tick(true);
+  ok('исследования: ускорение списывает 1 кристалл/минуту, армия видит 3 ур.',
+    rs3.ok && fin.ok && fin.cost === boost && gems0 - S.amount('gems') === boost &&
+    S.unitLevel('knight') === 3 && stats3 && stats3.dps === 16 &&
+    train3.ok && (S.game.army.knight || 0) === 1,
+    { rs3, fin, boost, gems: S.amount('gems'), dps: stats3 && stats3.dps, army: S.game.army });
+
+  // 9. прогресс и активный свиток сохраняются
+  S.game.resources.elixir = 1e6;
+  const savedJob = S.researchStart('archer');
+  S.save();
+  S.game = null;
+  S.load();
+  ok('исследования: уровни и активная очередь сохраняются',
+    savedJob.ok && !!S.game.research && S.researchLevel('knight') === 3 &&
+    S.unitLevel('knight') === 3 && !!S.game.research.job &&
+    S.game.research.job.unitId === 'archer' && S.unitLevel('archer') === 1,
+    S.game.research);
+
+  // 10. миграция старого сейва без research: уровень из лаборатории не теряется
+  S.newGame();
+  S.game.obstacles = [];
+  S.game.lastObstacle = Date.now();
+  raiseTH(4);
+  const oldLab = S.place('laboratory', 0, 0, true);
+  oldLab.building.level = 2;
+  const legacyKnight = S._legacyUnitLevel('knight');
+  const oldSave = JSON.parse(JSON.stringify(S.game));
+  delete oldSave.research;
+  store[Sky.Config.SAVE_KEY] = JSON.stringify(oldSave);
+  S.game = null;
+  S.load();
+  ok('исследования: миграция старого сейва сохраняет уровень',
+    legacyKnight === 2 && S.researchLevel('knight') === 2 && S.unitLevel('knight') === 2 &&
+    !!S.game.research && !S.game.research.job,
+    { legacyKnight, lvl: S.researchLevel('knight') });
+
+  // 11. Испытание Цитадели: без 3★ на боссе региона апгрейд запрещён
+  S.newGame();
+  S.game.obstacles = [];
+  S.game.lastObstacle = Date.now();
+  S.game.resources.gold = 1e6;
+  S.game.pve = { stars: {} };
+  const gateNoBoss = S.citadelGate(2);
+  const upNoBoss = S.upgrade(S.th().uid);
+  ok('Цитадель: без босса нельзя, пороги 3/4/5 и босс (TH-1)*10',
+    !upNoBoss.ok && gateNoBoss.stars === 0 && /Босс региона/.test(upNoBoss.error) &&
+    S.citadelNeed(4) === 3 && S.citadelNeed(5) === 4 && S.citadelNeed(8) === 5 &&
+    S.citadelBossId(5) === 40 && S.thLevel() === 1 && S.amount('gold') === 1e6,
+    { upNoBoss, gateNoBoss, gold: S.amount('gold') });
+
+  // 12. без нужного числа зданий на максимуме нельзя
+  S.newGame();
+  S.game.obstacles = [];
+  S.game.lastObstacle = Date.now();
+  S.game.resources.gold = 1e6;
+  S.game.pve = { stars: { 10: 3 } };
+  S.game.buildings = S.game.buildings.filter(b => b.type === 'townhall');
+  const gateNoBuild = S.citadelGate(2);
+  const upNoBuild = S.upgrade(S.th().uid);
+  ok('Цитадель: без зданий на максимуме нельзя',
+    !upNoBuild.ok && gateNoBuild.maxed < gateNoBuild.maxedNeed &&
+    /Здания на максимуме/.test(upNoBuild.error) && S.thLevel() === 1,
+    { upNoBuild, gateNoBuild });
+
+  // 13. когда условия выполнены — апгрейд проходит
+  for (const [type, x] of [['cannon', 0], ['gold_mine', 4], ['elixir_collector', 8]]) {
+    const p = S.place(type, x, 0, true);
+    if (p.ok) p.building.level = S.maxLevelFor(type);
+  }
+  const gateOk = S.citadelGate(2);
+  const upOk = S.upgrade(S.th().uid);
+  ok('Цитадель: с 3★ и зданиями апгрейд разрешён',
+    gateOk.ok && gateOk.stars === 3 && gateOk.maxed >= gateOk.maxedNeed && upOk.ok,
+    { gateOk, upOk });
+
+  // 14. остальные здания гейт не блокирует
+  S.newGame();
+  S.game.obstacles = [];
+  S.game.lastObstacle = Date.now();
+  S.game.resources.gold = 1e6;
+  const cannonFree = S.game.buildings.find(b => b.type === 'cannon');
+  const upCannon = S.upgrade(cannonFree.uid);
+  ok('Цитадель: обычные здания не заблокированы',
+    upCannon.ok && S.isUpgrading(cannonFree), upCannon);
 }
 
 console.log('\n' + (fail === 0 ? 'ВСЁ ОК' : 'ЕСТЬ ОШИБКИ') + ': ' + pass + ' ок, ' + fail + ' ошибок');
