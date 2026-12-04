@@ -24,7 +24,8 @@ const files = [
   'js/config.js', 'js/core/bus.js', 'js/core/scenes.js',
   'js/data/buildings.js', 'js/data/units.js', 'js/data/townhall.js',
   'js/data/spells.js', 'js/data/index.js', 'js/data/econ.js',
-  'js/core/state.js'
+  'js/core/state.js',
+  'js/battle/enemybase.js', 'js/core/match.js'
 ];
 for (const f of files) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
 
@@ -530,6 +531,162 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   S.game = null;
   S.load();
   ok('заклинания: spellQueue мигрирует в пустой массив', Array.isArray(S.game.spellQueue) && S.game.spellQueue.length === 0, S.game.spellQueue);
+}
+
+// ================= журнал бурь =================
+{
+  S.newGame();
+  const g = S.game;
+  g.obstacles = [];
+  g.lastObstacle = Date.now();
+  ok('бури: поля журнала созданы', Array.isArray(g.defenseLog) && g.defenseLog.length === 0 &&
+    g.lastRaid > 0 && g.defenseStars === 0 && g.raidsRepelled === 0 && g.raidPending === false,
+    { log: g.defenseLog.length, lastRaid: g.lastRaid, stars: g.defenseStars });
+
+  const early = S.checkRaids({ now: g.lastRaid + 7 * 3600 * 1000, seed: 11 });
+  ok('бури: раньше 8 часов тихо', early.generated === 0 && g.defenseLog.length === 0, early);
+
+  const onTime = S.checkRaids({ now: g.lastRaid + 8 * 3600 * 1000 + 1, seed: 11 });
+  ok('бури: после 8 часов приходит 1–3', onTime.generated >= 1 && onTime.generated <= 3 &&
+    g.defenseLog.length === onTime.generated, { res: onTime, log: g.defenseLog.length });
+  ok('бури: у отчёта есть звёзды и потери', onTime.reports.every(r =>
+    r.stars >= 0 && r.stars <= 3 && r.loss && typeof r.loss.gold === 'number'), onTime.reports);
+}
+
+{
+  // тестовый интервал
+  Sky.Config.DEFENSE_INTERVAL_MS = 2 * 3600 * 1000;
+  S.newGame();
+  const g = S.game;
+  const early = S.checkRaids({ now: g.lastRaid + 1 * 3600 * 1000, seed: 5 });
+  const due = S.checkRaids({ now: g.lastRaid + 2 * 3600 * 1000 + 1, seed: 5 });
+  delete Sky.Config.DEFENSE_INTERVAL_MS;
+  ok('бури: тестовый интервал учитывается', early.generated === 0 && due.generated >= 1,
+    { early: early.generated, due: due.generated });
+}
+
+{
+  S.newGame();
+  const g = S.game;
+  g.obstacles = [];
+  g.resources = { gold: 100000, elixir: 50000, dark: 10000, gems: 321 };
+  g.trophies = 777;
+  const before = { gold: g.resources.gold, elixir: g.resources.elixir, dark: g.resources.dark, gems: g.resources.gems, trophies: g.trophies };
+  const res = S.checkRaids({ force: true, count: 3, seed: 424242 });
+  const lossesOk = res.reports.every(r => {
+    if (r.stars >= 2) {
+      if (!(r.lossPct > 0 && r.lossPct <= 0.05)) return false;
+    } else if (r.lossPct !== 0) return false;
+    return r.loss.gold <= Math.floor(before.gold * 0.05) &&
+      r.loss.elixir <= Math.floor(before.elixir * 0.05) &&
+      r.loss.dark <= Math.floor(before.dark * 0.05);
+  });
+  ok('бури: потери только при 2–3★ и не больше 5 %', lossesOk, res.reports);
+  ok('бури: склады не уходят в минус', g.resources.gold >= 0 && g.resources.elixir >= 0 &&
+    g.resources.dark >= 0, g.resources);
+  ok('бури: кубки и кристаллы не отбираются', g.trophies === before.trophies &&
+    g.resources.gems === before.gems, { trophies: g.trophies, gems: g.resources.gems });
+  const sumStars = res.reports.reduce((s, r) => s + r.stars, 0);
+  const repelled = res.reports.filter(r => r.stars <= 1).length;
+  ok('бури: defenseStars и отбитые считаются', g.defenseStars === sumStars && g.raidsRepelled === repelled,
+    { stars: g.defenseStars, repelled: g.raidsRepelled, sumStars, repelledExpect: repelled });
+}
+
+{
+  S.newGame();
+  const g = S.game;
+  g.obstacles = [];
+  for (let i = 0; i < 8; i++) S.checkRaids({ force: true, count: 3, seed: 1000 + i });
+  ok('бури: журнал хранит максимум 20', g.defenseLog.length === 20 && g.raidSeq === 24,
+    { log: g.defenseLog.length, seq: g.raidSeq });
+  ok('бури: новые отчёты сверху', g.defenseLog[0].id === g.raidSeq && g.defenseLog[19].id === 5,
+    { first: g.defenseLog[0].id, last: g.defenseLog[19].id, seq: g.raidSeq });
+}
+
+{
+  S.newGame();
+  const g = S.game;
+  g.obstacles = [];
+  const res = S.checkRaids({ force: true, count: 2, seed: 77 });
+  ok('бури: raidPending и непрочитанные', g.raidPending === true && S.unseenRaids() === 2, {
+    pending: g.raidPending, unseen: S.unseenRaids(), res
+  });
+  S.markRaidsSeen();
+  ok('бури: открытие журнала снимает флаг', g.raidPending === false && S.unseenRaids() === 0,
+    { pending: g.raidPending, unseen: S.unseenRaids() });
+}
+
+{
+  // миграция старого сейва без полей журнала
+  S.newGame();
+  const oldSave = JSON.parse(JSON.stringify(S.game));
+  delete oldSave.defenseLog;
+  delete oldSave.lastRaid;
+  delete oldSave.defenseStars;
+  delete oldSave.raidsRepelled;
+  delete oldSave.raidSeq;
+  delete oldSave.raidPending;
+  store[Sky.Config.SAVE_KEY] = JSON.stringify(oldSave);
+  S.game = null;
+  S.load();
+  const g = S.game;
+  ok('бури: старый сейв мигрирует', Array.isArray(g.defenseLog) && g.defenseLog.length === 0 &&
+    g.lastRaid > 0 && g.defenseStars === 0 && g.raidsRepelled === 0 &&
+    g.raidSeq === 0 && g.raidPending === false, {
+      log: g.defenseLog, lastRaid: g.lastRaid, stars: g.defenseStars,
+      repelled: g.raidsRepelled, seq: g.raidSeq, pending: g.raidPending
+    });
+}
+
+{
+  // рейтинг обороны зависит от пушек/стен
+  S.newGame();
+  const g = S.game;
+  const r0 = S.defenseRating();
+  g.buildings.push({
+    uid: g.nextUid++, type: 'cannon', x: 0, y: 0, level: 3,
+    upTo: null, upEnd: null, lastCollect: Date.now(), stored: 0
+  });
+  const r1 = S.defenseRating();
+  g.buildings.push({
+    uid: g.nextUid++, type: 'wall', x: 2, y: 0, level: 3,
+    upTo: null, upEnd: null, lastCollect: Date.now(), stored: 0
+  });
+  const r2 = S.defenseRating();
+  ok('бури: рейтинг растёт от обороны и стен', r0 > 0 && r1 > r0 && r2 > r1, { r0, r1, r2 });
+}
+
+// ================= ПвП-матчмейкинг =================
+{
+  const m = Sky.Match.pick({ th: 5, trophies: 120, seed: 2024 });
+  ok('матч: TH в полосе ±1', m.th >= 4 && m.th <= 6 && m.pvp === true && m.seed >= 0, m);
+  ok('матч: кубки соперника в заявленной полосе', Math.abs(m.trophies - 120) <= m.band,
+    { opp: m.trophies, band: m.band });
+
+  let thOk = true;
+  for (let th = 1; th <= 10; th++) {
+    const mm = Sky.Match.pick({ th, trophies: th * 80, seed: 300 + th });
+    if (mm.th < Math.max(1, th - 1) || mm.th > Math.min(10, th + 1)) thOk = false;
+  }
+  ok('матч: на всех Цитаделях TH ±1', thOk);
+}
+
+{
+  const m = Sky.Match.pick({ th: 6, trophies: 900, seed: 888 });
+  const enemy = Sky.EnemyBase.generate(m.th, m.seed);
+  const beforeGold = enemy.loot.gold;
+  const beforeDefHp = (enemy.buildings.find(b => b.def && b.def.category === 'defense') || {}).hp || 0;
+  Sky.Match.apply(enemy, m);
+  const ratio = beforeGold > 0 ? enemy.loot.gold / beforeGold : 1;
+  const def = enemy.buildings.find(b => b.def && b.def.category === 'defense');
+  ok('матч: лут масштабируется в разумных пределах', ratio >= 0.85 && ratio <= 1.35,
+    { ratio, loot: enemy.loot, match: m });
+  ok('матч: сложность меняет только оборону и в пределах ±20 %', def &&
+    def.hp === def.maxHp && (!beforeDefHp || (def.hp / beforeDefHp >= 0.9 && def.hp / beforeDefHp <= 1.2)),
+    { beforeDefHp, after: def && def.hp, match: m });
+  ok('матч: база не пустая', enemy.buildings.length >= 5 && !!enemy.thBuilding &&
+    enemy.buildings.some(b => b.def && b.def.category === 'defense'),
+    { count: enemy.buildings.length });
 }
 
 console.log('\n' + (fail === 0 ? 'ВСЁ ОК' : 'ЕСТЬ ОШИБКИ') + ': ' + pass + ' ок, ' + fail + ' ошибок');

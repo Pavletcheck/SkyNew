@@ -53,12 +53,21 @@
     return { stars, next: status.id, status, total, trophies, th };
   }
 
+  // ПвП: подбор по Цитадели и кубкам (Sky.Match), с запасным вариантом.
+  function startPvp() {
+    if (Sky.Match && typeof Sky.Match.start === 'function') {
+      Sky.Match.start();
+      return;
+    }
+    Sky.Scenes.go('battle', { th: stats().th });
+  }
+
   const AttackUI = {
     /* Открывает модалку выбора. Армия проверяется в village.attack(). */
     open() {
       if (!UI.modal) {
         // страховка: если UI ещё не загрузился — обычный ПвП
-        Sky.Scenes.go('battle', { th: stats().th });
+        startPvp();
         return;
       }
       const st = stats();
@@ -98,7 +107,7 @@
         sfx('click');
         UI.closeModal();
         if (mode === 'pvp') {
-          Sky.Scenes.go('battle', { th: Sky.State.thLevel() });
+          startPvp();
         } else {
           Sky.Scenes.go('campaign');
         }

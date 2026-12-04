@@ -9,6 +9,25 @@
   const OBSTACLE_MAX = 30;
   const OBSTACLE_PERIOD = 8 * 3600 * 1000;
 
+  // «Журнал бурь»: асинхронные набеги ботов без реального боя
+  const DEFENSE_PERIOD = 8 * 3600 * 1000;
+  const DEFENSE_LOG_MAX = 20;
+  const DEFENSE_WEIGHT = {
+    cannon: 10, archer_tower: 11, mortar: 12, air_defense: 12,
+    wizard_tower: 14, air_sweeper: 10, hidden_tesla: 14,
+    bomb_tower: 14, xbow: 16, inferno_tower: 18, eagle: 20
+  };
+
+  function mulberry32(a) {
+    return function () {
+      a |= 0;
+      a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
   const S = {
     game: null,
     _saveTimer: null,
@@ -48,6 +67,13 @@
         spellQueue: [],
         trophies: 0,
         attackLog: [],
+        // журнал бурь (асинхронная оборона)
+        defenseLog: [],
+        lastRaid: now,
+        defenseStars: 0,
+        raidsRepelled: 0,
+        raidSeq: 0,
+        raidPending: false,
         stats: {
           attacks: 0, wins: 0, stars: 0, lootGold: 0, lootElixir: 0,
           spellsUsed: 0, troopsTrained: 0, obstacles: 0, defenses: 0, buildersBought: 0
@@ -155,6 +181,26 @@
             sfxVolume: 0.8, musicVolume: 0.6, ambientVolume: 0.7
           }, g.settings || {});
           g.attackLog = g.attackLog || [];
+          // миграция журнала бурь: старые сейвы не должны сразу получать набеги
+          if (!Array.isArray(g.defenseLog)) g.defenseLog = [];
+          g.defenseLog = g.defenseLog.slice(0, 20);
+          for (const e of g.defenseLog) {
+            if (!e || typeof e !== 'object') continue;
+            if (typeof e.seen !== 'boolean') e.seen = true;
+          }
+          if (typeof g.lastRaid !== 'number' || !isFinite(g.lastRaid) || g.lastRaid <= 0) {
+            g.lastRaid = Date.now();
+          }
+          if (typeof g.defenseStars !== 'number' || !isFinite(g.defenseStars) || g.defenseStars < 0) {
+            g.defenseStars = 0;
+          }
+          if (typeof g.raidsRepelled !== 'number' || !isFinite(g.raidsRepelled) || g.raidsRepelled < 0) {
+            g.raidsRepelled = 0;
+          }
+          if (typeof g.raidSeq !== 'number' || !isFinite(g.raidSeq) || g.raidSeq < 0) {
+            g.raidSeq = 0;
+          }
+          g.raidPending = !!g.raidPending;
           if (typeof g.xp !== 'number' || !isFinite(g.xp) || g.xp < 0) g.xp = 0;
           if (!g.xpAwards || typeof g.xpAwards !== 'object') g.xpAwards = {};
           g.lastSeen = g.lastSeen || Date.now();
@@ -1321,6 +1367,166 @@
         this.awardXp(gain, 'battle:' + (g.stats.attacks + 1), true);
       }
       this.changed();
+    },
+
+    /* ================= журнал бурь (асинхронная оборона) ================= */
+    defenseInterval() {
+      let ms = DEFENSE_PERIOD;
+      try {
+        if (Sky.Defense && Sky.Defense.INTERVAL_MS > 0) ms = Sky.Defense.INTERVAL_MS;
+        else if (Sky.Config && Sky.Config.DEFENSE_INTERVAL_MS > 0) ms = Sky.Config.DEFENSE_INTERVAL_MS;
+      } catch (e) { /* остаёмся на 8 часах */ }
+      return Math.max(1000, ms || DEFENSE_PERIOD);
+    },
+
+    // Рейтинг обороны: пушки/башни (вес типа × уровень), стены, ловушки и сама Цитадель.
+    defenseRating() {
+      const g = this.game;
+      if (!g) return 0;
+      let rating = 0;
+      for (const b of g.buildings || []) {
+        const d = this.def(b.type);
+        if (!d || !(b.level > 0)) continue;
+        if (d.category === 'defense') {
+          const w = DEFENSE_WEIGHT[b.type] || 10;
+          rating += (5 + b.level * 3) * (w / 10);
+        } else if (b.type === 'wall' || d.category === 'wall') {
+          rating += 0.6 + b.level * 0.4;
+        } else if (d.category === 'trap' || d.isTrap) {
+          rating += 4 + b.level * 2;
+        }
+      }
+      rating += this.thLevel() * 8;
+      return Math.round(rating * 10) / 10;
+    },
+
+    defenseSummary() {
+      const g = this.game;
+      const out = { rating: this.defenseRating(), defenses: 0, walls: 0, traps: 0, th: this.thLevel() };
+      if (!g) return out;
+      for (const b of g.buildings || []) {
+        const d = this.def(b.type);
+        if (!d || !(b.level > 0)) continue;
+        if (d.category === 'defense') out.defenses++;
+        else if (b.type === 'wall' || d.category === 'wall') out.walls++;
+        else if (d.category === 'trap' || d.isTrap) out.traps++;
+      }
+      return out;
+    },
+
+    // Сколько бурь уже накопилось к текущему моменту (не генерирует).
+    raidsDue(now) {
+      const g = this.game;
+      if (!g) return 0;
+      now = now == null ? Date.now() : now;
+      const last = (typeof g.lastRaid === 'number' && g.lastRaid > 0) ? g.lastRaid : now;
+      const elapsed = Math.max(0, now - last);
+      return elapsed >= this.defenseInterval() ? 1 : 0;
+    },
+
+    // Генерирует 1–3 бури. force — для тестов/ручного вызова, count — точное число.
+    checkRaids(opts) {
+      opts = opts || {};
+      const g = this.game;
+      if (!g) return { generated: 0, reports: [], rating: 0 };
+      if (!Array.isArray(g.defenseLog)) g.defenseLog = [];
+      if (typeof g.raidSeq !== 'number' || !isFinite(g.raidSeq)) g.raidSeq = 0;
+
+      const now = (typeof opts.now === 'number' && isFinite(opts.now)) ? opts.now : Date.now();
+      const interval = this.defenseInterval();
+      const last = (typeof g.lastRaid === 'number' && g.lastRaid > 0) ? g.lastRaid : now;
+      const elapsed = Math.max(0, now - last);
+      if (!opts.force && elapsed < interval) {
+        return { generated: 0, reports: [], rating: this.defenseRating() };
+      }
+
+      const baseSeed = opts.seed != null
+        ? (opts.seed >>> 0)
+        : ((now ^ (g.raidSeq * 2654435761)) >>> 0);
+      const countRng = mulberry32(baseSeed ^ 0x9E3779B9);
+      let count = opts.count != null ? Math.floor(opts.count) : (1 + Math.floor(countRng() * 3));
+      count = Math.max(0, Math.min(3, count));
+      if (!count) return { generated: 0, reports: [], rating: this.defenseRating() };
+
+      const rating = Math.max(1, this.defenseRating());
+      const th = Math.max(1, this.thLevel());
+      // «Средний» набег для Цитадели: слабая база пробивается, сильная — держится.
+      const baseline = 12 * Math.pow(th, 1.75);
+      const reports = [];
+
+      g.lastRaid = now;
+
+      for (let i = 0; i < count; i++) {
+        const seed = (baseSeed + i * 0x9E3779B1) >>> 0;
+        const rng = mulberry32(seed);
+        const power = baseline * (0.8 + rng() * 1.2) * (0.96 + rng() * 0.08);
+        const ratio = power / rating;
+        let stars;
+        if (ratio >= 1.75) stars = 3;
+        else if (ratio >= 1.15) stars = 2;
+        else if (ratio >= 0.75) stars = 1;
+        else stars = 0;
+
+        // 0/1★ — отбита, 2–5 % складов теряются только при 2★/3★.
+        let pct = 0;
+        if (stars === 3) pct = 0.05;
+        else if (stars === 2) pct = 0.02 + rng() * 0.03;
+
+        const loss = { gold: 0, elixir: 0, dark: 0 };
+        if (pct > 0) {
+          for (const cur of ['gold', 'elixir', 'dark']) {
+            const before = Math.max(0, Math.floor(this.amount(cur) || 0));
+            const take = Math.min(before, Math.floor(before * pct));
+            if (take > 0) {
+              g.resources[cur] = Math.max(0, before - take);
+              loss[cur] = take;
+            }
+          }
+        }
+
+        const report = {
+          id: ++g.raidSeq,
+          at: now,
+          stars,
+          repelled: stars <= 1,
+          rating,
+          power: Math.round(power),
+          lossPct: Math.round(pct * 1000) / 1000,
+          loss,
+          seed,
+          seen: false
+        };
+        reports.push(report);
+        g.defenseLog.unshift(report);
+        g.defenseStars = Math.max(0, (g.defenseStars || 0) + stars);
+        if (report.repelled) g.raidsRepelled = Math.max(0, (g.raidsRepelled || 0) + 1);
+      }
+
+      g.defenseLog = g.defenseLog.slice(0, DEFENSE_LOG_MAX);
+      if (reports.length) {
+        g.raidPending = true;
+        this.changed();
+      }
+      return { generated: reports.length, reports, rating };
+    },
+
+    unseenRaids() {
+      const g = this.game;
+      if (!g || !Array.isArray(g.defenseLog)) return 0;
+      let n = 0;
+      for (const e of g.defenseLog) if (e && !e.seen) n++;
+      return n;
+    },
+
+    markRaidsSeen() {
+      const g = this.game;
+      if (!g) return;
+      if (!Array.isArray(g.defenseLog)) g.defenseLog = [];
+      for (const e of g.defenseLog) if (e) e.seen = true;
+      if (g.raidPending) {
+        g.raidPending = false;
+        this.changed();
+      }
     },
 
     /* ================= тик ================= */
