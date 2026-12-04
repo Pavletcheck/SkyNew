@@ -892,7 +892,6 @@
     const tData = thDataFor(th);
     const all = [];
     const wallLevel = levelFor('wall', th);
-
     for (let i = 0; i < layout.buildings.length; i++) {
       const b = layout.buildings[i];
       const def = defOf(b.type);
@@ -922,6 +921,56 @@
       all.push(obj);
     }
 
+    /* ---------- ловушки: 1–4 по Цитадели, отдельно от зданий ---------- */
+    const traps = [];
+    if (th >= 2) {
+      const trapDefs = [];
+      for (const id in (Sky.Data && Sky.Data.buildings) || {}) {
+        const d = defOf(id);
+        if (!d || d.category !== 'trap') continue;
+        if ((d.unlockTH || 1) > th) continue;
+        if (!d.levels || !d.levels.length) continue;
+        trapDefs.push(d);
+      }
+      trapDefs.sort(function (a, b) { return (a.unlockTH || 1) - (b.unlockTH || 1); });
+      if (trapDefs.length) {
+        const occ = new Uint8Array(N * N);
+        for (let i = 0; i < all.length; i++) {
+          const b = all[i];
+          for (let yy = b.y; yy < b.y + b.h; yy++) {
+            for (let xx = b.x; xx < b.x + b.w; xx++) {
+              if (xx >= 0 && yy >= 0 && xx < N && yy < N) occ[yy * N + xx] = 1;
+            }
+          }
+        }
+        const rng = mulberry32((((layout.seed | 0) >>> 0) ^ 0x51ED270B) >>> 0);
+        const anchors = all.filter(function (b) {
+          return !b.wall && b.def && (b.def.category === 'defense' || b.type === 'townhall');
+        });
+        const wanted = Math.min(4, 1 + Math.floor((th - 1) / 3));
+        const used = new Uint8Array(N * N);
+        for (let i = 0; i < wanted; i++) {
+          const def = trapDefs[i % trapDefs.length];
+          const lvl = levelFor(def.type, th);
+          let placed = false;
+          for (let attempt = 0; attempt < 80 && !placed; attempt++) {
+            const anchor = anchors.length ? anchors[Math.floor(rng() * anchors.length)] : null;
+            if (!anchor) break;
+            const ang = rng() * TAU;
+            const rad = 1.2 + rng() * 2.8;
+            const x = Math.round(anchor.x + anchor.w / 2 + Math.cos(ang) * rad - 0.5);
+            const y = Math.round(anchor.y + anchor.h / 2 + Math.sin(ang) * rad - 0.5);
+            if (x < 2 || y < 2 || x > N - 3 || y > N - 3) continue;
+            if (used[y * N + x] || occ[y * N + x]) continue;
+            if (Math.max(Math.abs(x + 0.5 - CX), Math.abs(y + 0.5 - CY)) > 13) continue;
+            used[y * N + x] = 1;
+            traps.push({ type: def.id, x: x, y: y, level: lvl });
+            placed = true;
+          }
+        }
+      }
+    }
+
     return {
       th: th,
       seed: layout.seed,
@@ -929,6 +978,7 @@
       specId: layout.specId,
       buildings: all,      // как в EnemyBase: здания и стены вместе
       walls: walls,
+      traps: traps,
       loot: layout.loot,
       rings: layout.rings,
       compartments: layout.compartments,

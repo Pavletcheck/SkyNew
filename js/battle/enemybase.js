@@ -398,6 +398,48 @@
     placeFamily('dark_spell_factory', ['outside']);
     placeFamily('builder_hut', ['outside']);
 
+    /* ---------- ловушки: отдельный список, не мешают ходьбе ---------- */
+    const trapDefs = [];
+    for (const id in table()) {
+      const d = table()[id];
+      if (!d || d.category !== 'trap') continue;
+      if ((d.unlockTH || 1) > th) continue;
+      if (!d.levels || !d.levels.length) continue;
+      trapDefs.push(d);
+    }
+    trapDefs.sort((a, b) => (a.unlockTH || 1) - (b.unlockTH || 1));
+    const traps = [];
+    const trapUsed = new Uint8Array(N * N);
+    if (th >= 2 && trapDefs.length) {
+      const wanted = Math.min(6, 2 + Math.floor((th - 2) / 2), (thData && thData.maxTraps) || 6);
+      const defenders = buildings.filter(b => !b.wall && b.def && b.def.category === 'defense');
+      const anchorMax = Math.max(4, (ringOuter || 8) - 1);
+      for (let i = 0; i < wanted; i++) {
+        const def = trapDefs[i % trapDefs.length];
+        const lvl = levelFor(def, th);
+        let placed = false;
+        for (let attempt = 0; attempt < 90 && !placed; attempt++) {
+          const anchor = defenders.length && rng() < 0.7
+            ? defenders[Math.floor(rng() * defenders.length)]
+            : thB;
+          if (!anchor) break;
+          const ax = anchor.x + (anchor.w || 1) / 2;
+          const ay = anchor.y + (anchor.h || 1) / 2;
+          const ang = rng() * Math.PI * 2;
+          const rad = 1.5 + rng() * 3;
+          const x = Math.round(ax + Math.cos(ang) * rad - 0.5);
+          const y = Math.round(ay + Math.sin(ang) * rad - 0.5);
+          if (x < 3 || y < 3 || x > N - 4 || y > N - 4) continue;
+          if (Math.max(Math.abs(x + 0.5 - MID), Math.abs(y + 0.5 - MID)) > anchorMax + 2) continue;
+          if (trapUsed[idx(x, y)]) continue;
+          if (!rectFree(x, y, 1, 1, false)) continue;
+          trapUsed[idx(x, y)] = 1;
+          traps.push({ type: def.id, x, y, level: lvl });
+          placed = true;
+        }
+      }
+    }
+
     /* ---------- лут 15–25 % от складов ---------- */
     let capGold = 0, capElixir = 0, capDark = 0;
     for (let i = 0; i < buildings.length; i++) {
@@ -433,6 +475,7 @@
       size: N,
       buildings,
       walls,
+      traps,
       loot,
       trophyOffer,
       thBuilding: thB,

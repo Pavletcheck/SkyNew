@@ -335,10 +335,31 @@
       return this.game.buildings.filter(b => b.type === type).length;
     },
 
+    // Общий пул ловушек: лимит даёт Цитадель, а не отдельный тип.
+    isTrap(type) {
+      const d = this.def(type);
+      return !!(d && d.category === 'trap');
+    },
+
+    trapCount() {
+      let n = 0;
+      for (const b of this.game.buildings) {
+        if (this.isTrap(b.type)) n++;
+      }
+      return n;
+    },
+
+    trapLimit() {
+      const th = this.townHallDef();
+      return th ? (th.maxTraps || 0) : 0;
+    },
+
     limitOf(type) {
       const th = this.townHallDef();
       if (!th) return 99;
       if (type === 'wall') return th.maxWalls || 0;
+      const d = this.def(type);
+      if (d && d.category === 'trap') return th.maxTraps || 0;
       const n = th.limits && th.limits[type];
       return n == null ? 0 : n;
     },
@@ -655,11 +676,16 @@
     place(type, x, y, free) {
       const d = this.def(type);
       if (!d) return { ok: false, error: 'Неизвестное здание' };
-      // стены и домик мастера не занимают строителя и ставятся мгновенно
-      const instant = type === 'wall' || type === 'builder_hut';
+      // стены, домик мастера и ловушки не занимают строителя и ставятся мгновенно
+      const isTrap = d.category === 'trap';
+      const instant = type === 'wall' || type === 'builder_hut' || isTrap;
       if (!free) {
         if (!this.unlocked(type)) return { ok: false, error: 'Ещё не открыто' };
-        if (this.countOf(type) >= this.limitOf(type)) return { ok: false, error: 'Достигнут лимит зданий' };
+        if (isTrap) {
+          if (this.trapCount() >= this.trapLimit()) return { ok: false, error: 'Достигнут лимит ловушек' };
+        } else if (this.countOf(type) >= this.limitOf(type)) {
+          return { ok: false, error: 'Достигнут лимит зданий' };
+        }
         if (!instant && this.freeBuilders() <= 0) return { ok: false, error: 'Нет свободных строителей' };
         if (!this.canPlace(type, x, y)) return { ok: false, error: 'Здесь нельзя строить' };
         const c = this.buildCost(type);
@@ -697,10 +723,13 @@
       const maxLvl = this.maxLevelFor(b.type);
       if (nextLevel > maxLvl) return { ok: false, error: 'Нужна ратуша выше' };
       const isWall = b.type === 'wall';
-      if (!isWall && this.freeBuilders() <= 0) return { ok: false, error: 'Нет свободных строителей' };
+      // Ловушки, как и стены, улучшаются мгновенно и не занимают строителя:
+      // ребёнку не нужно ждать и разбираться с очередью мастеров.
+      const isInstant = isWall || this.isTrap(b.type);
+      if (!isInstant && this.freeBuilders() <= 0) return { ok: false, error: 'Нет свободных строителей' };
       if (!this.canAfford(ld.cost || 0, ld.currency || 'gold')) return { ok: false, error: 'Не хватает ресурсов' };
       this.spend(ld.cost || 0, ld.currency || 'gold');
-      if (isWall) {
+      if (isInstant) {
         b.level = nextLevel;
         b.upTo = null;
         b.upEnd = null;
