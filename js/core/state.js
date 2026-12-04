@@ -50,13 +50,17 @@
         attackLog: [],
         stats: {
           attacks: 0, wins: 0, stars: 0, lootGold: 0, lootElixir: 0,
-          spellsUsed: 0, troopsTrained: 0, obstacles: 0, defenses: 0, buildersBought: 0
+          collected: 0, spellsUsed: 0, troopsTrained: 0, obstacles: 0,
+          defenses: 0, buildersBought: 0
         },
         achievements: {},
+        presets: [null, null, null],
+        daily: null,
         settings: { sound: true, music: true, quality: 'auto', sfxVolume: 0.8, musicVolume: 0.6, ambientVolume: 0.7 },
         tutorial: 0
       };
       this.game = g;
+      this.ensureDaily(true);
 
       const start = [
         ['townhall', 20, 20, 1],
@@ -146,10 +150,13 @@
           g.heroes = g.heroes || { king: { level: 0 }, queen: { level: 0 } };
           const statDefaults = {
             attacks: 0, wins: 0, stars: 0, lootGold: 0, lootElixir: 0,
-            spellsUsed: 0, troopsTrained: 0, obstacles: 0, defenses: 0, buildersBought: 0
+            collected: 0, spellsUsed: 0, troopsTrained: 0, obstacles: 0,
+            defenses: 0, buildersBought: 0
           };
           g.stats = Object.assign(statDefaults, g.stats || {});
           if (!g.achievements || typeof g.achievements !== 'object') g.achievements = {};
+          g.presets = this.normalizePresets(g.presets);
+          this.ensureDaily(true);
           g.settings = Object.assign({
             sound: true, music: true, quality: 'auto',
             sfxVolume: 0.8, musicVolume: 0.6, ambientVolume: 0.7
@@ -534,6 +541,141 @@
       return { ok: true, gems: 5 };
     },
 
+    /* ================= совет острова ================= */
+    dayKey(date) {
+      const d = date ? new Date(date) : new Date();
+      const p = n => (n < 10 ? '0' : '') + n;
+      return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+    },
+
+    // ключ недели — понедельник этой недели
+    weekKey(date) {
+      const d = date ? new Date(date) : new Date();
+      d.setHours(0, 0, 0, 0);
+      const shift = (d.getDay() + 6) % 7;
+      d.setDate(d.getDate() - shift);
+      return this.dayKey(d);
+    },
+
+    _dailyDefs(weekly) {
+      if (weekly) {
+        return [{
+          id: 'battles', title: 'Проведи 5 боёв', icon: 'swords',
+          goal: 5, reward: 25, currency: 'gems', stat: 'attacks'
+        }];
+      }
+      return [
+        {
+          id: 'collect', title: 'Собери 300 ресурсов', icon: 'gold',
+          goal: 300, reward: 5, currency: 'gems', stat: 'collected'
+        },
+        {
+          id: 'train', title: 'Обучи 5 войск', icon: 'shield',
+          goal: 5, reward: 5, currency: 'gems', stat: 'troopsTrained'
+        },
+        {
+          id: 'win', title: 'Победи в 1 бою', icon: 'swords',
+          goal: 1, reward: 10, currency: 'gems', stat: 'wins'
+        }
+      ];
+    },
+
+    _dailySlot(bag, def, stats) {
+      if (!bag[def.id] || typeof bag[def.id] !== 'object') {
+        bag[def.id] = {
+          progress: 0,
+          claimed: false,
+          base: Number(stats[def.stat] || 0)
+        };
+      }
+      const slot = bag[def.id];
+      if (typeof slot.base !== 'number' || !isFinite(slot.base)) {
+        slot.base = Number(stats[def.stat] || 0);
+      }
+      if (typeof slot.claimed !== 'boolean') slot.claimed = !!slot.claimed;
+      const value = Number(stats[def.stat] || 0);
+      const progress = Math.max(0, Math.min(def.goal, Math.floor(value - slot.base)));
+      if (slot.progress !== progress) slot.progress = progress;
+      return slot;
+    },
+
+    // Ленивая миграция ежедневных поручений: новый день/неделя — новые цели.
+    ensureDaily(silent) {
+      const g = this.game;
+      if (!g) return false;
+      if (!g.daily || typeof g.daily !== 'object') g.daily = {};
+      const d = g.daily;
+      const today = this.dayKey();
+      const week = this.weekKey();
+      let changed = false;
+
+      if (d.day !== today) {
+        d.day = today;
+        d.tasks = {};
+        changed = true;
+      }
+      if (d.week !== week) {
+        d.week = week;
+        d.weekly = {};
+        changed = true;
+      }
+      if (!d.tasks || typeof d.tasks !== 'object') { d.tasks = {}; changed = true; }
+      if (!d.weekly || typeof d.weekly !== 'object') { d.weekly = {}; changed = true; }
+
+      const stats = g.stats || {};
+      const nDaily = Object.keys(d.tasks).length;
+      this._dailyDefs(false).forEach(def => this._dailySlot(d.tasks, def, stats));
+      if (Object.keys(d.tasks).length !== nDaily) changed = true;
+      const nWeekly = Object.keys(d.weekly).length;
+      this._dailyDefs(true).forEach(def => this._dailySlot(d.weekly, def, stats));
+      if (Object.keys(d.weekly).length !== nWeekly) changed = true;
+
+      if (!silent && changed && this.scheduleSave) this.scheduleSave();
+      return changed;
+    },
+
+    // пересчёт прогресса по дельтам счётчиков (вызывается UI на changed/tick)
+    dailyRefresh() {
+      return this.ensureDaily(true);
+    },
+
+    dailyTasks(weekly) {
+      if (!this.game) return [];
+      this.ensureDaily(true);
+      const bag = weekly ? this.game.daily.weekly : this.game.daily.tasks;
+      const stats = this.game.stats || {};
+      return this._dailyDefs(!!weekly).map(def => {
+        const slot = this._dailySlot(bag, def, stats);
+        return Object.assign({}, def, {
+          progress: slot.progress,
+          claimed: slot.claimed,
+          ready: !slot.claimed && slot.progress >= def.goal
+        });
+      });
+    },
+
+    dailyClaimableCount() {
+      return this.dailyTasks(false).concat(this.dailyTasks(true))
+        .filter(t => t.ready).length;
+    },
+
+    dailyClaim(id, weekly) {
+      if (!this.game) return { ok: false, error: 'Нет игры' };
+      this.ensureDaily(true);
+      const defs = this._dailyDefs(!!weekly);
+      const def = defs.find(x => x.id === id);
+      if (!def) return { ok: false, error: 'Нет такого дела' };
+      const bag = weekly ? this.game.daily.weekly : this.game.daily.tasks;
+      const slot = this._dailySlot(bag, def, this.game.stats || {});
+      if (slot.claimed) return { ok: false, error: 'Уже получено' };
+      if (slot.progress < def.goal) return { ok: false, error: 'Ещё не готово' };
+      slot.claimed = true;
+      this.game.resources[def.currency] =
+        (this.game.resources[def.currency] || 0) + def.reward;
+      this.changed();
+      return { ok: true, reward: def.reward, currency: def.currency };
+    },
+
     obstacleJobs() {
       const now = this.now();
       let n = 0;
@@ -852,6 +994,7 @@
       const info = this.collectorInfo(b);
       if (!info) return 0;
       const added = this.gain(info.currency, info.amount);
+      if (added > 0) this.addStat('collected', added);
       const leftover = info.amount - added;
       b.stored = 0;
       if (leftover > 0) {
@@ -891,6 +1034,7 @@
           b.lastCollect = now;
         }
       }
+      if (total > 0) this.addStat('collected', total);
       if (total > 0 || overflow) this.changed();
       if (overflow) Sky.Bus.emit('loot:full');
       if (total > 0) Sky.Bus.emit('loot:collect', byCur);
@@ -1029,6 +1173,154 @@
       }
       this.changed();
       return { ok: true };
+    },
+
+    /* ================= рецепты армии ================= */
+    normalizePresets(raw) {
+      const out = [null, null, null];
+      if (!Array.isArray(raw)) return out;
+      for (let i = 0; i < 3; i++) {
+        const p = raw[i];
+        if (!p || typeof p !== 'object' || !p.army || typeof p.army !== 'object') continue;
+        const army = {};
+        Object.keys(p.army).forEach(id => {
+          const u = Sky.Data.units[id];
+          const n = Math.floor(Number(p.army[id]) || 0);
+          if (!u || u.kind === 'hero' || n <= 0) return;
+          army[id] = Math.min(999, n);
+        });
+        if (!Object.keys(army).length) continue;
+        let name = (typeof p.name === 'string' && p.name.trim()) ? p.name.trim() : ('Рецепт ' + (i + 1));
+        out[i] = { name: name.slice(0, 24), army };
+      }
+      return out;
+    },
+
+    presets() {
+      const g = this.game;
+      if (!g) return [null, null, null];
+      g.presets = this.normalizePresets(g.presets);
+      return g.presets;
+    },
+
+    armySnapshot() {
+      const g = this.game;
+      const out = {};
+      if (!g || !g.army) return out;
+      Object.keys(g.army).forEach(id => {
+        const u = Sky.Data.units[id];
+        const n = Math.floor(Number(g.army[id]) || 0);
+        if (!u || u.kind === 'hero' || n <= 0) return;
+        out[id] = n;
+      });
+      return out;
+    },
+
+    savePreset(index, opts) {
+      const g = this.game;
+      if (!g) return { ok: false, error: 'Нет игры' };
+      const i = Math.floor(Number(index));
+      if (!(i >= 0 && i < 3)) return { ok: false, error: 'Только 3 рецепта' };
+      const army = this.armySnapshot();
+      if (!Object.keys(army).length) return { ok: false, error: 'Армия пуста' };
+      const list = this.presets();
+      const existing = list[i];
+      if (existing && !(opts && opts.overwrite)) return { ok: false, error: 'Рецепт занят' };
+      list[i] = {
+        name: (existing && existing.name) || ('Рецепт ' + (i + 1)),
+        army
+      };
+      this.changed();
+      return { ok: true, index: i, preset: list[i] };
+    },
+
+    renamePreset(index) {
+      const i = Math.floor(Number(index));
+      const list = this.presets();
+      if (!(i >= 0 && i < 3) || !list[i]) return { ok: false, error: 'Пусто' };
+      const names = ['Рецепт', 'Отряд', 'Дружина'];
+      const cur = String(list[i].name || '');
+      const m = cur.match(/^(Рецепт|Отряд|Дружина)\b/);
+      const next = m ? (names.indexOf(m[1]) + 1) % names.length : 0;
+      list[i].name = names[next] + ' ' + (i + 1);
+      this.changed();
+      return { ok: true, name: list[i].name };
+    },
+
+    deletePreset(index) {
+      const i = Math.floor(Number(index));
+      const list = this.presets();
+      if (!(i >= 0 && i < 3) || !list[i]) return { ok: false, error: 'Пусто' };
+      list[i] = null;
+      this.changed();
+      return { ok: true };
+    },
+
+    // Добавляет недостающие войска в обычную очередь тренировки.
+    // Никаких бесплатных войск: место и ресурсы проверяет train().
+    applyPreset(index) {
+      const g = this.game;
+      if (!g) return { ok: false, error: 'Нет игры' };
+      const i = Math.floor(Number(index));
+      const list = this.presets();
+      const p = (i >= 0 && i < 3) ? list[i] : null;
+      if (!p) return { ok: false, error: 'Рецепт пуст' };
+
+      const queued = {};
+      (g.training || []).forEach(t => {
+        queued[t.unitId] = (queued[t.unitId] || 0) + (t.count || 0);
+      });
+
+      const added = {};
+      const skipped = {};
+      let total = 0;
+
+      Object.keys(p.army).forEach(id => {
+        const u = Sky.Data.units[id];
+        if (!u || u.kind === 'hero') return;
+        const want = Math.floor(Number(p.army[id]) || 0);
+        const have = Math.floor(Number(g.army[id]) || 0) + (queued[id] || 0);
+        let missing = want - have;
+        if (missing <= 0) return;
+
+        const needBar = Math.max(1, u.unlockBarracks || 1);
+        if (this.barracksLevel() < needBar) {
+          skipped[id] = { count: missing, reason: 'Нужна казарма ' + needBar };
+          return;
+        }
+
+        const room = Math.max(0, this.armyCap() - this.armyUsed() - this.trainingUsed());
+        const housing = u.housing || 1;
+        const stats = this.unitStats(id) || {};
+        const cost = Math.max(0, stats.cost || 0);
+        const cur = stats.currency || 'elixir';
+        const byRoom = Math.floor(room / housing);
+        const byRes = cost > 0 ? Math.floor(this.amount(cur) / cost) : Infinity;
+        const n = Math.min(missing, byRoom, byRes);
+        if (n <= 0) {
+          skipped[id] = {
+            count: missing,
+            reason: byRoom <= 0 ? 'Нет места' : ('Не хватает ' + this.currencyName(cur))
+          };
+          return;
+        }
+        const r = this.train(id, n);
+        if (!r || !r.ok) {
+          skipped[id] = { count: missing, reason: (r && r.error) || 'Не получилось' };
+          return;
+        }
+        added[id] = n;
+        total += n;
+      });
+
+      return {
+        ok: true,
+        added,
+        skipped,
+        total,
+        queued: total > 0,
+        done: total === 0 && !Object.keys(skipped).length
+      };
     },
 
     /* ================= герои ================= */

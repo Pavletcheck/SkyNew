@@ -52,8 +52,10 @@
   let iconEl = null;
   let questModal = null;
   let lastSig = '';
+  let lastDailySig = '';
   let hidden = false;
   let busy = false;
+  let view = 'quests';
 
   function game() { return Sky.State && Sky.State.game; }
 
@@ -95,6 +97,25 @@
       return (Sky.Achievements && Sky.Achievements.claimableCount)
         ? Sky.Achievements.claimableCount() : 0;
     } catch (e) { return 0; }
+  }
+
+  function councilReady() {
+    try {
+      return (Sky.State && Sky.State.dailyClaimableCount)
+        ? Sky.State.dailyClaimableCount() : 0;
+    } catch (e) { return 0; }
+  }
+
+  function councilTasks(weekly) {
+    try {
+      return (Sky.State && Sky.State.dailyTasks) ? Sky.State.dailyTasks(weekly) : [];
+    } catch (e) { return []; }
+  }
+
+  function councilSignature() {
+    return councilTasks(false).concat(councilTasks(true)).map(function (t) {
+      return t.id + ':' + t.progress + ':' + (t.claimed ? 1 : 0);
+    }).join('|');
   }
 
   /* ---------- стили ---------- */
@@ -150,6 +171,56 @@
     '.quest-row.done .quest-mark{background:#43b45b;border-color:#1d6b30;}',
     '.quest-done-note{text-align:center;color:#b8f7c4;font-size:16px;margin:6px 0 2px;}',
 
+    /* --- Совет острова --- */
+    '.council-top{display:flex;align-items:center;gap:10px;background:rgba(0,0,0,.22);',
+    '  border-radius:16px;padding:10px 12px;margin:0 0 10px;}',
+    '.council-top > svg{width:38px;height:38px;flex:none;}',
+    '.council-top-txt{flex:1;min-width:0;}',
+    '.council-top-txt b{display:block;font-size:17px;line-height:1.1;}',
+    '.council-top-txt span{display:block;font-size:12.5px;color:var(--dim);line-height:1.2;margin-top:2px;}',
+    '.council-ready{min-width:38px;height:38px;padding:0 8px;border-radius:999px;flex:none;',
+    '  display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:900;',
+    '  background:linear-gradient(180deg,#ffe28a,#ffcf57);color:#3a2a00;border:2px solid #0f1729;}',
+    '.council-list{display:flex;flex-direction:column;gap:8px;margin:0 0 6px;}',
+    '.council-week-title{display:flex;align-items:center;gap:6px;margin:12px 0 7px;',
+    '  font-size:13px;font-weight:900;color:var(--dim);letter-spacing:.3px;}',
+    '.council-week-title svg{width:20px;height:20px;}',
+    '.council-card{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:9px;',
+    '  align-items:center;padding:9px 10px;border-radius:16px;background:rgba(0,0,0,.22);',
+    '  border:2px solid transparent;}',
+    '.council-card.ready{border-color:#54c96b;background:rgba(84,201,107,.13);}',
+    '.council-card.got{background:rgba(84,201,107,.09);}',
+    '.council-ico{width:44px;height:44px;border-radius:13px;display:flex;align-items:center;',
+    '  justify-content:center;background:rgba(0,0,0,.25);flex:none;}',
+    '.council-ico svg{width:29px;height:29px;}',
+    '.council-main{min-width:0;}',
+    '.council-name{font-size:15px;font-weight:900;line-height:1.15;}',
+    '.council-card.ready .council-name{color:#b8f7c4;}',
+    '.council-bar{height:10px;margin-top:5px;}',
+    '.council-meta{display:flex;align-items:center;justify-content:space-between;gap:6px;',
+    '  margin-top:3px;font-size:12.5px;font-weight:800;color:var(--dim);}',
+    '.council-reward{display:inline-flex;align-items:center;gap:3px;color:#b8f7c4;}',
+    '.council-reward svg{width:15px;height:15px;}',
+    '.council-side{flex:none;}',
+    '.council-btn{min-height:56px;font-size:14px;padding:0 12px;border-radius:14px;}',
+    '.council-done{display:flex;align-items:center;gap:4px;color:#b8f7c4;font-size:13px;font-weight:800;}',
+    '.council-done svg{width:22px;height:22px;}',
+    '.council-lock{color:#7c8aa8;display:flex;align-items:center;justify-content:center;}',
+    '.council-lock svg{width:22px;height:22px;opacity:.7;}',
+    '.council-note{display:flex;align-items:center;gap:8px;background:rgba(0,0,0,.2);',
+    '  border-radius:14px;padding:8px 10px;margin:10px 0 2px;font-size:13px;line-height:1.25;color:#c9d6ee;}',
+    '.council-note svg{width:24px;height:24px;flex:none;}',
+
+    '@media (max-width:430px){',
+    '  .quest-tabs{gap:4px;}',
+    '  .qtab{flex-direction:column;gap:2px;min-height:58px;font-size:12.5px;padding:5px 2px;}',
+    '  .qtab svg{width:21px;height:21px;}',
+    '  .council-card{grid-template-columns:40px minmax(0,1fr);}',
+    '  .council-side{grid-column:1 / -1;}',
+    '  .council-side .council-btn{width:100%;}',
+    '  .council-done,.council-lock{width:100%;justify-content:center;padding:4px 0 1px;}',
+    '}',
+
     '@media (max-width:520px){.sky-quests{left:6px;font-size:14px;min-height:48px;padding:0 9px 0 7px;}}',
     '@media (max-width:380px){.sky-quests .q-fab-ico,.sky-quests .q-fab-ico svg{width:22px;height:22px;}}'
   ].join('\n'));
@@ -166,6 +237,7 @@
       '<span class="q-gem-badge" hidden>' + icon('gem') + '<b>0</b></span>';
     fab.addEventListener('click', function (ev) {
       ev.stopPropagation();
+      view = 'quests';
       openPanel();
     });
     (document.getElementById('ui') || document.body).appendChild(fab);
@@ -195,14 +267,14 @@
     if (labelEl) labelEl.textContent = all ? 'Задания выполнены' : 'Задания';
     if (iconEl) iconEl.innerHTML = icon(all ? 'check' : 'star');
     fab.classList.toggle('done', all);
-    const achN = achReady();
+    const rewardN = achReady() + councilReady();
     if (achBadgeEl) {
-      achBadgeEl.hidden = achN <= 0;
+      achBadgeEl.hidden = rewardN <= 0;
       const b = achBadgeEl.querySelector('b');
-      if (b) b.textContent = achN;
+      if (b) b.textContent = rewardN;
     }
     fab.setAttribute('aria-label', 'Задания: выполнено ' + done + ' из ' + QUESTS.length +
-      (achN > 0 ? '; достижений к получению: ' + achN : ''));
+      (rewardN > 0 ? '; наград к получению: ' + rewardN : ''));
     fab.style.display = (hidden || !onVillage() || panelOpen()) ? 'none' : '';
   }
 
@@ -214,6 +286,12 @@
     if (badge) {
       badge.textContent = n;
       badge.hidden = n <= 0;
+    }
+    const cn = councilReady();
+    const cbadge = questModal.querySelector('[data-council-badge]');
+    if (cbadge) {
+      cbadge.textContent = cn;
+      cbadge.hidden = cn <= 0;
     }
   }
 
@@ -232,10 +310,109 @@
     ].join('');
   }
 
+  function tabHTML(id, ic, label, badge) {
+    const on = view === id;
+    return '<button type="button" class="qtab' + (on ? ' on' : '') + '" data-qtab="' + id + '"' +
+      ' aria-pressed="' + (on ? 'true' : 'false') + '">' + icon(ic) + '<span>' + label + '</span>' +
+      '<span class="qtab-badge"' + (badge > 0 ? '' : ' hidden') + ' data-' + id + '-badge>' +
+      (badge > 0 ? badge : 0) + '</span></button>';
+  }
+
+  function tabsHTML() {
+    return '<div class="quest-tabs">' +
+      tabHTML('quests', 'star', 'Задания', 0) +
+      tabHTML('council', 'shield', 'Совет', councilReady()) +
+      tabHTML('ach', 'gem', 'Достижения', achReady()) +
+      '</div>';
+  }
+
+  function councilCardHTML(t, weekly) {
+    const pct = Math.max(0, Math.min(100, Math.round(t.progress / t.goal * 100)));
+    let side;
+    if (t.claimed) {
+      side = '<div class="council-done">' + icon('check') + '<span>Готово</span></div>';
+    } else if (t.ready) {
+      side = '<button type="button" class="btn btn-green council-btn" data-claim-' +
+        (weekly ? 'week' : 'daily') + '="' + esc(t.id) + '">' +
+        icon('gem') + '<span>Забрать</span></button>';
+    } else {
+      side = '<div class="council-lock" aria-hidden="true">' + icon('lock') + '</div>';
+    }
+    return [
+      '<div class="council-card' + (t.claimed ? ' got' : '') + (t.ready ? ' ready' : '') + '">',
+      '  <div class="council-ico">' + icon(t.icon) + '</div>',
+      '  <div class="council-main">',
+      '    <div class="council-name">' + esc(t.title) + '</div>',
+      '    <div class="bar slim council-bar"><i style="width:' + pct + '%"></i></div>',
+      '    <div class="council-meta"><span>' + t.progress + ' / ' + t.goal + '</span>',
+      '      <span class="council-reward">' + icon('gem') + '+' + t.reward + '</span></div>',
+      '  </div>',
+      '  <div class="council-side">' + side + '</div>',
+      '</div>'
+    ].join('');
+  }
+
+  function councilHTML() {
+    const daily = councilTasks(false);
+    const weekly = councilTasks(true);
+    const all = daily.concat(weekly);
+    const done = all.filter(function (t) { return t.claimed; }).length;
+    const ready = all.filter(function (t) { return t.ready; }).length;
+    const note = ready > 0
+      ? 'Награды ждут — забирай!'
+      : (done >= all.length ? 'Все дела сделаны!' : 'Новые дела появятся завтра');
+    return [
+      '<div class="council-top">' + icon('star') +
+        '<div class="council-top-txt"><b>Совет острова</b><span>3 дела на день и одно на неделю</span></div>' +
+        '<div class="council-ready">' + done + '/' + all.length + '</div></div>',
+      '<div class="council-list">' + daily.map(function (t) { return councilCardHTML(t, false); }).join('') + '</div>',
+      '<div class="council-week-title">' + icon('clock') + '<span>На неделю</span></div>',
+      '<div class="council-list">' + weekly.map(function (t) { return councilCardHTML(t, true); }).join('') + '</div>',
+      '<div class="council-note">' + icon(ready > 0 ? 'gem' : 'star') + '<span>' + note + '</span></div>'
+    ].join('');
+  }
+
+  function onPanelClick(ev) {
+    const target = ev.target && ev.target.closest ? ev.target.closest('[data-qtab],[data-claim-daily],[data-claim-week]') : null;
+    if (!target) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+
+    const tab = target.getAttribute('data-qtab');
+    if (tab != null) {
+      if (tab === 'ach') {
+        if (UI.closeModal) UI.closeModal();
+        questModal = null;
+        view = 'quests';
+        if (Sky.openAchievements) Sky.openAchievements();
+        return;
+      }
+      view = tab === 'council' ? 'council' : 'quests';
+      openPanel();
+      return;
+    }
+
+    const dailyId = target.getAttribute('data-claim-daily');
+    const weekId = target.getAttribute('data-claim-week');
+    const id = dailyId || weekId;
+    if (!id || !Sky.State || !Sky.State.dailyClaim) return;
+    const r = Sky.State.dailyClaim(id, !!weekId);
+    if (!r || !r.ok) {
+      UI.toast((r && r.error) || 'Не сейчас', 'bad', '#i-x');
+      return;
+    }
+    try { if (Sky.Audio && Sky.Audio.play) Sky.Audio.play('gem'); } catch (e) { /* без звука */ }
+    UI.toast('+' + r.reward + ' кристаллов!', 'gem', '#i-gem');
+    openPanel();
+    const g = game();
+    if (g) updateFab(g);
+  }
+
   function openPanel() {
     const g = game();
     if (!g || !UI.modal) return;
     ensureState(g);
+    if (Sky.State && Sky.State.dailyRefresh) Sky.State.dailyRefresh();
     let done = 0;
     let currentId = null;
     QUESTS.forEach(function (q) {
@@ -244,21 +421,16 @@
     });
     const all = done >= QUESTS.length;
 
-    const achN = achReady();
-    const body = [
-      '<div class="quest-tabs">',
-      '  <button type="button" class="qtab on" aria-pressed="true">' + icon('star') + '<span>Задания</span></button>',
-      '  <button type="button" class="qtab" data-ach aria-pressed="false">' + icon('gem') +
-        '<span>Достижения</span><span class="qtab-badge" data-ach-badge' +
-        (achN > 0 ? '>' + achN : ' hidden>0') + '</span></button>',
-      '</div>',
+    const questsBody = [
       '<div class="quest-progress">Выполнено ' + done + ' из ' + QUESTS.length + '</div>',
       '<div class="quest-list">' + QUESTS.map(function (q) { return rowHTML(q, g, currentId); }).join('') + '</div>',
       all ? '<div class="quest-done-note">Все задания выполнены!</div>' : ''
     ].join('');
 
+    const body = tabsHTML() + (view === 'council' ? councilHTML() : questsBody);
+
     const actions = [];
-    if (all) {
+    if (view === 'quests' && all) {
       actions.push({
         label: 'Скрыть', kind: 'dark', icon: '#i-x',
         onClick: function () {
@@ -270,22 +442,16 @@
     actions.push({ label: 'Понятно', kind: 'primary', icon: '#i-check' });
 
     questModal = UI.modal({
-      title: 'Задания',
-      icon: '#i-star',
+      title: view === 'council' ? 'Совет острова' : 'Задания',
+      icon: view === 'council' ? '#i-shield' : '#i-star',
       bodyHTML: body,
       actions: actions,
       dismissible: true
     });
 
     if (questModal) {
-      const achBtn = questModal.querySelector('[data-ach]');
-      if (achBtn) achBtn.addEventListener('click', function (ev) {
-        ev.preventDefault();
-        ev.stopPropagation();
-        if (UI.closeModal) UI.closeModal();
-        questModal = null;
-        if (Sky.openAchievements) Sky.openAchievements();
-      });
+      const bodyEl = questModal.querySelector('.modal-body');
+      if (bodyEl) bodyEl.addEventListener('click', onPanelClick);
     }
   }
 
@@ -295,6 +461,10 @@
     const g = game();
     if (!g) return;
     ensureState(g);
+    if (Sky.State && Sky.State.dailyRefresh) Sky.State.dailyRefresh();
+    const dsig = councilSignature();
+    const dailyMoved = dsig !== lastDailySig;
+    if (dailyMoved) lastDailySig = dsig;
 
     busy = true;
     try {
@@ -320,9 +490,11 @@
 
     buildFab();
     const sig = signature(g);
-    if (sig !== lastSig) {
-      lastSig = sig;
-      if (questModal && questModal.isConnected) openPanel();
+    const questMoved = sig !== lastSig;
+    lastSig = sig;
+    if (questModal && questModal.isConnected &&
+      ((questMoved && view === 'quests') || (dailyMoved && view === 'council'))) {
+      openPanel();
     }
     updateFab(g);
     updateTabs();
@@ -344,6 +516,8 @@
       Sky.Bus.on('game:reset', function () {
         hidden = false;
         lastSig = '';
+        lastDailySig = '';
+        view = 'quests';
         questModal = null;
         check();
       });

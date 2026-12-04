@@ -532,5 +532,120 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   ok('заклинания: spellQueue мигрирует в пустой массив', Array.isArray(S.game.spellQueue) && S.game.spellQueue.length === 0, S.game.spellQueue);
 }
 
+/* ================= этап 4: рецепты армии ================= */
+{
+  S.newGame();
+  const gg = S.game;
+  gg.obstacles = [];
+  gg.lastObstacle = Date.now();
+
+  ok('рецепты: 3 слота и пусто', Array.isArray(gg.presets) && gg.presets.length === 3 &&
+    gg.presets.every(p => p === null), gg.presets);
+
+  gg.army = { knight: 3 };
+  gg.resources.elixir = 1e6;
+  const saved = S.savePreset(0);
+  ok('рецепты: сохраняют текущий отряд', saved.ok && saved.preset &&
+    saved.preset.army.knight === 3, saved);
+
+  gg.army = {};
+  const applied = S.applyPreset(0);
+  ok('рецепты: «Набрать» ставит войска в очередь', applied.ok && applied.total === 3 &&
+    gg.army.knight == null && gg.training.length === 1 &&
+    gg.training[0].unitId === 'knight' && gg.training[0].count === 3,
+  { applied, army: gg.army, training: gg.training });
+
+  const again = S.applyPreset(0);
+  ok('рецепты: повторное нажатие не дублирует очередь', again.ok && again.total === 0 &&
+    gg.training.reduce((n, t) => n + t.count, 0) === 3, { again, training: gg.training });
+
+  ok('рецепты: четвёртый слот запрещён', !S.savePreset(3).ok);
+
+  gg.training = [];
+  gg.army = { knight: 2 };
+  const partial = S.applyPreset(0);
+  ok('рецепты: не ломают уже имеющуюся армию', partial.ok && partial.total === 1 &&
+    gg.army.knight === 2 && gg.training[0].count === 1,
+  { partial, army: gg.army, training: gg.training });
+
+  gg.training = [];
+  gg.army = {};
+  gg.resources.elixir = 1e6;
+  S.presets()[1] = { name: 'Рецепт 2', army: { knight: 100 } };
+  const capped = S.applyPreset(1);
+  ok('рецепты: учитывают место в лагере', capped.ok && S.trainingUsed() > 0 &&
+    S.trainingUsed() <= S.armyCap(),
+  { capped, used: S.trainingUsed(), cap: S.armyCap() });
+}
+
+/* ================= этап 4: совет острова ================= */
+{
+  S.newGame();
+  const gg = S.game;
+  gg.stats.collected = 0;
+  gg.stats.troopsTrained = 0;
+  gg.stats.wins = 0;
+  S.ensureDaily(true);
+
+  const daily = S.dailyTasks(false);
+  const weekly = S.dailyTasks(true);
+  ok('совет: 3 дневных дела и одно недельное', daily.length === 3 && weekly.length === 1 &&
+    daily.every(t => t.progress === 0 && !t.claimed), { daily, weekly });
+
+  gg.daily.day = '2000-01-01';
+  gg.daily.tasks.collect = { progress: 999, claimed: true, base: 0 };
+  S.ensureDaily(true);
+  const reset = S.dailyTasks(false).find(t => t.id === 'collect');
+  ok('совет: новый день сбрасывает прогресс и награды',
+    !!reset && reset.progress === 0 && !reset.claimed, reset);
+
+  gg.daily.tasks.collect.base = gg.stats.collected;
+  gg.stats.collected += 300;
+  S.dailyRefresh();
+  const collectTask = S.dailyTasks(false).find(t => t.id === 'collect');
+  ok('совет: прогресс считается по дельте счётчика',
+    collectTask.progress === 300 && collectTask.ready, collectTask);
+
+  const gems0 = S.amount('gems');
+  const claim1 = S.dailyClaim('collect', false);
+  const gems1 = S.amount('gems');
+  const claim2 = S.dailyClaim('collect', false);
+  ok('совет: награду нельзя забрать дважды',
+    claim1.ok && !claim2.ok && gems1 === gems0 + 5 && S.amount('gems') === gems1,
+  { claim1, claim2, gems0, gems1, gems2: S.amount('gems') });
+}
+
+/* ================= этап 4: профиль без состояния ================= */
+{
+  Sky.UI = Sky.UI || {};
+  Sky.UI._style = function () {};
+  Sky.UI._iconHref = function () { return ''; };
+  Sky.UI._icon = function () { return ''; };
+  ctx.document.createElement = function () {
+    return {
+      innerHTML: '', style: {},
+      classList: { add() {}, remove() {}, toggle() {} },
+      appendChild() {}, addEventListener() {}, setAttribute() {},
+      querySelector() { return null; }, querySelectorAll() { return []; }
+    };
+  };
+  ctx.document.head = { appendChild() {} };
+  ctx.document.body = {
+    appendChild() {},
+    classList: { add() {}, remove() {}, toggle() {} }
+  };
+  vm.runInContext(
+    fs.readFileSync(path.join(root, 'js/ui/profile.js'), 'utf8'),
+    ctx, { filename: 'js/ui/profile.js' }
+  );
+  const prevGame = S.game;
+  S.game = null;
+  let threw = false;
+  try { Sky.UI.openProfile(); } catch (e) { threw = true; }
+  ok('профиль: панель открывается без состояния', !threw &&
+    typeof Sky.UI.openProfile === 'function' && Sky.UI._profileModel() === null);
+  S.game = prevGame;
+}
+
 console.log('\n' + (fail === 0 ? 'ВСЁ ОК' : 'ЕСТЬ ОШИБКИ') + ': ' + pass + ' ок, ' + fail + ' ошибок');
 process.exit(fail ? 1 : 0);
