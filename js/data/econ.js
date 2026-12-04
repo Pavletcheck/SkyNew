@@ -102,6 +102,11 @@
     }
   }
 
+  // Крепость вернём вместе с кланами: сейчас она ничего не даёт игроку.
+  if (Sky.Data.buildings && Sky.Data.buildings.clan_castle) {
+    Sky.Data.buildings.clan_castle.hidden = true;
+  }
+
   // Уровень казармы, с которого доступен каждый юнит
   const BARRACKS_UNLOCK = {
     knight: 1, archer: 2, goblin: 2, giant: 3, wall_breaker: 3, balloon: 4,

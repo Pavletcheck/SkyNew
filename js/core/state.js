@@ -425,7 +425,7 @@
       for (const b of this.game.buildings) {
         if (b.type === 'builder_hut' && b.level > 0) huts++;
       }
-      return Math.max(1, Math.min(4, huts));
+      return Math.max(1, Math.min(5, huts));
     },
 
     syncBuilders() {
@@ -438,18 +438,23 @@
     },
 
     /* ================= кристаллы (гемы) ================= */
-    maxBuilders() { return 4; },
+    maxBuilders() { return 5; },
 
-    // 3-й строитель открывается на TH5, 4-й — на TH8
+    // 3-й строитель открывается на TH5, 4-й — на TH8, 5-й — на TH9
     builderGateTH() {
-      return (this.game.builders || 0) >= 3 ? 8 : 5;
+      const n = this.game.builders || 0;
+      if (n >= 4) return 9;
+      if (n >= 3) return 8;
+      return 5;
     },
 
     builderPrice() {
       const total = this.game.builders || 0;
       if (total >= this.maxBuilders()) return 0;
       if (this.thLevel() < this.builderGateTH()) return 0;
-      return total <= 2 ? 250 : 500;
+      if (total <= 2) return 250;
+      if (total === 3) return 500;
+      return 1000;
     },
 
     // свободное место под домик мастера: спираль от центра базы
@@ -1074,15 +1079,19 @@
       return l;
     },
 
-    // обычные заклинания: 2 места на 1 ур. фабрики, 3 на 2 ур. и т.д.
+    // обычные заклинания: ёмкость задана уровнями фабрики в данных (2/4/6/8/10)
     spellCap() {
       const lvl = this.spellFactoryLevel();
-      return lvl > 0 ? lvl + 1 : 0;
+      if (lvl <= 0) return 0;
+      const ld = this.levelDef('spell_factory', lvl);
+      return (ld && ld.capacity) || 0;
     },
 
     darkSpellCap() {
       const lvl = this.darkSpellFactoryLevel();
-      return lvl > 0 ? lvl + 1 : 0;
+      if (lvl <= 0) return 0;
+      const ld = this.levelDef('dark_spell_factory', lvl);
+      return (ld && ld.capacity) || 0;
     },
 
     spellCurrency(id) {
@@ -1098,18 +1107,21 @@
       return this.spellCurrency(id) === 'dark' ? this.darkSpellCap() : this.spellCap();
     },
 
-    // уровень заклинания: не выше уровня фабрики и не выше открытого по цитадели
+    // уровень заклинания: открыт по цитадели и не выше потолка фабрики.
+    // Поздние уровни фабрики дают больше: 1→1, 2→2, 3→3, 4→5, 5→7.
     spellLevel(id) {
       const d = this.spellDef(id);
       if (!d || !d.levels || !d.levels.length) return 0;
       const fac = this.spellFactoryFor(id);
       if (fac <= 0) return 0;
+      const caps = { 1: 1, 2: 2, 3: 3, 4: 5, 5: 7 };
+      const facCap = caps[fac] || fac;
       const th = this.thLevel();
       let best = 0;
       for (const l of d.levels) {
         const lvl = l.lvl || 0;
         if ((l.th || 1) > th) continue;
-        if (lvl > fac) continue;
+        if (lvl > facCap) continue;
         if (lvl > best) best = lvl;
       }
       return best;

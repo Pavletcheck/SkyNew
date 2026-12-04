@@ -504,7 +504,7 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   raiseTH(9);
   const darkFac = S.place('dark_spell_factory', 6, 0, true);
   S.game.resources.dark = 10000;
-  ok('заклинания: тёмная фабрика и яд', darkFac.ok && S.darkSpellFactoryLevel() === 1 && S.darkSpellCap() === 2 && S.spellLevel('poison') === 1, { fac: S.darkSpellFactoryLevel(), cap: S.darkSpellCap(), lvl: S.spellLevel('poison') });
+  ok('заклинания: тёмная фабрика и яд', darkFac.ok && S.darkSpellFactoryLevel() === 1 && S.darkSpellCap() === 1 && S.spellLevel('poison') === 1, { fac: S.darkSpellFactoryLevel(), cap: S.darkSpellCap(), lvl: S.spellLevel('poison') });
   const darkBefore = S.amount('dark');
   const poisonCost = S.spellLevelDef('poison').cost;
   const poisonBrew = S.brew('poison', 1);
@@ -513,6 +513,15 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   // уровень заклинания не выше уровня фабрики
   spellFac.building.level = 2;
   ok('заклинания: уровень ограничен фабрикой', S.spellLevel('lightning') === 2, S.spellLevel('lightning'));
+
+  // поздняя фабрика даёт ёмкость из данных и уровни 6–7
+  raiseTH(10);
+  spellFac.building.level = 5;
+  ok('заклинания: TH10 — 10 мест и молния 7 ур.', S.spellCap() === 10 && S.spellLevel('lightning') === 7, { cap: S.spellCap(), lvl: S.spellLevel('lightning') });
+
+  // строители: 5-й открывается на TH9
+  S.game.builders = 4;
+  ok('строители: максимум 5, пятый на TH9 за 1000', S.maxBuilders() === 5 && S.builderGateTH() === 9 && S.builderPrice() === 1000, { max: S.maxBuilders(), gate: S.builderGateTH(), price: S.builderPrice() });
 
   // миграция старого сейва без spellQueue
   const oldSpellSave = JSON.parse(JSON.stringify(S.game));
