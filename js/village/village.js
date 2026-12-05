@@ -9,6 +9,9 @@
   // и только на 1 уровне: с 2 уровня арт рисует анимированный флаг ранга.
   const STATIC_BUILDING_MAX_LV = { cannon: 1, mortar: 1, builder_hut: 1 };
 
+  // Сколько фигурок войск держим на плацу (производительность).
+  const PATROL_MAX = 28;
+
   // Типы, у которых в манифесте может быть точка smoke (труба/фабрика).
   const SMOKE_TYPES = {
     townhall: 1, laboratory: 1, spell_factory: 1,
@@ -100,16 +103,21 @@
       this.placing = null;
       this.moving = null;
       this.buildDock();
+      this.stripStumps();
       this.ensureGround();
       this.fitIsland();
       this.preloadVisibleAssets();
+      this.syncPatrol();
       this.ensureCollectButton();
       const vb = document.getElementById('view-buttons');
       if (vb) vb.classList.remove('hidden');
       if (!this._subscribed) {
         this._subscribed = true;
-        Sky.Bus.on('game:changed', () => this.buildDock());
-        Sky.Bus.on('game:reset', () => { this.closeAll(); this.buildDock(); this.fitIsland(); this.patrol = []; });
+        Sky.Bus.on('game:changed', () => { this.buildDock(); this.syncPatrol(); });
+        Sky.Bus.on('game:reset', () => {
+          this.closeAll(); this.buildDock(); this.fitIsland();
+          this.patrol = []; this._patrolSig = '';
+        });
       }
       if (!this._obstacleSub) {
         this._obstacleSub = true;
@@ -952,7 +960,11 @@
         const finfo = this.resourceFill(b);
         const fill = finfo ? finfo.fill : null;
         A.get(b.type, level, angle, shape, mask, fill);
-        if (A.hasSpin && A.hasSpin(b.type)) A.getSpin(b.type, level, fill, 0, angle);
+        if (A.hasSpin && A.hasSpin(b.type)) {
+          // Просим первые кадры: getSpin поставит в очередь весь набор
+          // spin-кадров для выбранного заполнения/угла.
+          for (let f = 0; f < 4; f++) A.getSpin(b.type, level, fill, f, angle);
+        }
         if (b.type === 'hidden_tesla') A.get(b.type, level, 0, null, null, null, 'hidden');
       }
     },
@@ -1090,7 +1102,9 @@
       const lv = Math.max(1, level || 1);
       if (!max || lv > max || !def) return null;
       const ang = angle || 0;
-      const ss = this.spriteScale();
+      // Статичные 3D-здания кэшируем не мельче 2×: иначе при зуме ~1
+      // получается двойной ресемпл 512px-спрайта и картинка «мылится».
+      const ss = Math.max(2, this.spriteScale());
       const key = type + '|' + lv + '|' + ang + '|' + ss;
       const cache = this._sprites.building;
       if (cache[key]) return cache[key];
@@ -1365,6 +1379,8 @@
       if (Sky.Art && Sky.Art.FX) Sky.Art.FX.update(dt);
       this.updateSmoke(dt);
       this.updatePatrol(dt);
+      this._stumpT = (this._stumpT || 0) + dt;
+      if (this._stumpT > 2) { this._stumpT = 0; this.stripStumps(); }
       if (this.placing || this.moving) this.blockPan = true;
       else this.blockPan = false;
     },
@@ -1579,56 +1595,192 @@
     onTroopTrained(e) {
       if (!e || !e.id) return;
       if (Sky.Scenes && Sky.Scenes.currentName !== 'village') return;
-      const room = 3 - this.patrol.length;
-      if (room <= 0) return;
-      const n = Math.min(room, Math.max(1, Math.min(3, e.count || 1)));
-      let bar = null;
-      for (const b of S.game.buildings) {
-        if (b.type !== 'barracks' || b.level <= 0) continue;
-        if (!bar || b.level > bar.level) bar = b;
+      // Не «докидываем» юнитов по одному — пересобираем патруль по составу
+      // game.army. Повторные события не создают дублей (см. syncPatrol).
+      this.syncPatrol();
+    },
+
+    /* ================= патруль по составу армии ================= */
+    // Все нанятые войска (по одной фигурке на юнита, не больше PATROL_MAX)
+    // и купленные герои.
+    patrolRoster() {
+      const g = S.game;
+      const roster = [];
+      if (!g) return roster;
+      // Герои занимают место в патруле в первую очередь.
+      const heroes = g.heroes || {};
+      const heroIds = ['king', 'queen'];
+      for (let i = 0; i < heroIds.length; i++) {
+        const id = heroIds[i];
+        const hl = S.heroLevel ? S.heroLevel(id) : ((heroes[id] && heroes[id].level) || 0);
+        if (!hl || !Sky.Data.units[id]) continue;
+        roster.push({ id, level: Math.max(1, hl), hero: true });
       }
-      let camp = this.nearestBuilding(bar, 'army_camp');
-      const centerOf = (b) => {
-        const def = S.def(b.type);
-        const s = (def && def.size) || [1, 1];
-        return { x: b.x + s[0] / 2, y: b.y + s[1] / 2 };
+      const army = g.army || {};
+      const ids = Object.keys(army).sort();
+      for (let i = 0; i < ids.length; i++) {
+        const id = ids[i];
+        const count = Math.max(0, army[id] | 0);
+        if (!count || !Sky.Data.units[id]) continue;
+        const level = S.unitLevel ? S.unitLevel(id) : 1;
+        const room = PATROL_MAX - roster.length;
+        const n = Math.min(count, Math.max(0, room));
+        for (let k = 0; k < n; k++) roster.push({ id, level, hero: false });
+      }
+      return roster;
+    },
+
+    // Лагерь/алтарь, вокруг которого гуляют войска.
+    patrolAnchor(type) {
+      let best = null;
+      for (const b of (S.game && S.game.buildings) || []) {
+        if (b.type !== type || b.level <= 0) continue;
+        if (!best || b.level > best.level) best = b;
+      }
+      return best;
+    },
+
+    // Кольцо свободных точек вокруг футпринта: чем шире — тем больше
+    // точек. Возвращает замкнутый маршрут (A* между точками, без зданий).
+    platformRoute(anchor) {
+      if (!anchor) return [];
+      const def = S.def(anchor.type);
+      const [w, h] = (def && def.size) || [4, 4];
+      const cx = anchor.x + w / 2, cy = anchor.y + h / 2;
+      let best = null;
+      for (let pad = 1.15; pad <= 3.0; pad += 0.45) {
+        const pts = [];
+        const N = 16;
+        for (let i = 0; i < N; i++) {
+          const a = (i / N) * Math.PI * 2 + 0.14;
+          const px = cx + Math.cos(a) * (w / 2 + pad);
+          const py = cy + Math.sin(a) * (h / 2 + pad);
+          if (px < 0.6 || py < 0.6 || px > C.GRID - 0.6 || py > C.GRID - 0.6) continue;
+          if (this._pathBlocked(Math.floor(px), Math.floor(py), null)) continue;
+          pts.push({ x: px, y: py });
+        }
+        // Ближайшее к площадке кольцо, на котором помещается плац.
+        if (pts.length >= 10) { best = pts; break; }
+        if (pts.length >= 6 && (!best || pts.length > best.length)) best = pts;
+      }
+      if (!best) best = this.frontLane(anchor);
+      return this.loopRoute(best);
+    },
+
+    // Запасной маршрут — «променад» перед фасадом площадки.
+    frontLane(anchor) {
+      const def = S.def(anchor.type);
+      const [w, h] = (def && def.size) || [4, 4];
+      const y = Math.min(C.GRID - 0.8, anchor.y + h + 1.15);
+      const x0 = Math.max(0.8, anchor.x - 1.4);
+      const x1 = Math.min(C.GRID - 0.8, anchor.x + w + 1.4);
+      const pts = [];
+      for (let i = 0; i <= 6; i++) {
+        const tx = x0 + (x1 - x0) * i / 6;
+        if (this._pathBlocked(Math.floor(tx), Math.floor(y), null)) continue;
+        pts.push({ x: tx, y });
+      }
+      return pts;
+    },
+
+    // Соединяем точки кольца честным путём в обход зданий (camp = null,
+    // чтобы маршрут не проходил сквозь саму площадку).
+    loopRoute(points) {
+      if (!points || points.length < 2) return [];
+      const out = [];
+      const push = (p) => {
+        const last = out[out.length - 1];
+        if (last && Math.hypot(last.x - p.x, last.y - p.y) < 0.08) return;
+        out.push({ x: p.x, y: p.y });
       };
-      const base = bar ? centerOf(bar) : (camp ? centerOf(camp) : { x: 22, y: 22 });
-      const target = camp ? centerOf(camp) : { x: base.x + 2, y: base.y + 2 };
-      let startPt = { x: base.x, y: base.y + 0.55 };
-      if (bar) {
-        const bd = S.def(bar.type);
-        const bs = (bd && bd.size) || [1, 1];
-        const dx = target.x - base.x, dy = target.y - base.y;
-        const dl = Math.hypot(dx, dy) || 1;
-        const off = Math.max(bs[0], bs[1]) / 2 + 0.7;
-        startPt = { x: base.x + dx / dl * off, y: base.y + dy / dl * off };
+      for (let i = 0; i < points.length; i++) {
+        const a = points[i], b = points[(i + 1) % points.length];
+        const seg = this.findPatrolPath(a.x, a.y, b.x, b.y, null);
+        for (let j = 0; j < seg.length; j++) push(seg[j]);
       }
-      const route = this.findPatrolPath(startPt.x, startPt.y, target.x, target.y, camp);
-      const level = S.unitLevel ? S.unitLevel(e.id) : 1;
-      if (Sky.Assets && Sky.Assets.unitFrame) {
-        Sky.Assets.unitFrame(e.id, level, 'walk', 0, 0);
-        Sky.Assets.unitFrame(e.id, level, 'idle', 0, 0);
+      if (out.length > 2) {
+        const f = out[0], l = out[out.length - 1];
+        if (Math.hypot(f.x - l.x, f.y - l.y) < 0.1) out.pop();
       }
-      const spawn = route[0] || startPt;
-      for (let i = 0; i < n; i++) {
-        const ox = (i - (n - 1) / 2) * 0.24;
-        const sx = spawn.x + ox;
-        const sy = spawn.y;
-        const next = route[1] || target;
-        this.patrol.push({
-          id: e.id,
-          level,
-          x: sx,
-          y: sy,
-          dir: Math.atan2(next.y - sy, next.x - sx),
-          path: route.slice(1).map((p) => ({ x: p.x, y: p.y })),
-          camp: target,
-          wait: 0.15 + i * 0.12,
+      return this.densifyRoute(out);
+    },
+
+    // Ровные шаги ~0.4 клетки: иначе 24 юнита «слипаются» на редких
+    // точках сглаженного A*-маршрута.
+    densifyRoute(route) {
+      if (!route || route.length < 2) return route || [];
+      const out = [];
+      for (let i = 0; i < route.length; i++) {
+        const a = route[i], b = route[(i + 1) % route.length];
+        const d = Math.hypot(b.x - a.x, b.y - a.y);
+        const steps = Math.max(1, Math.ceil(d / 0.4));
+        for (let s = 0; s < steps; s++) {
+          out.push({ x: a.x + (b.x - a.x) * s / steps, y: a.y + (b.y - a.y) * s / steps });
+        }
+      }
+      return out;
+    },
+
+    // Пересобрать патруль строго по game.army + game.heroes.
+    syncPatrol(force) {
+      if (Sky.Scenes && Sky.Scenes.currentName && Sky.Scenes.currentName !== 'village') return;
+      if (!S.game) return;
+      const roster = this.patrolRoster();
+      const camp = this.patrolAnchor('army_camp');
+      const hasHero = roster.some((r) => r.hero);
+      const altar = hasHero ? this.patrolAnchor('hero_altar') : null;
+      const sig = roster.map((r) => r.id + ':' + r.level).join('|') +
+        '|' + (camp ? camp.uid + ':' + camp.x + ':' + camp.y + ':' + camp.level : '-') +
+        '|' + (altar ? altar.uid + ':' + altar.x + ':' + altar.y : '-');
+      if (!force && sig === this._patrolSig) return;
+      this._patrolSig = sig;
+      if (!roster.length || !camp) { this.patrol = []; return; }
+
+      const armyRoute = this.platformRoute(camp);
+      if (!armyRoute || armyRoute.length < 2) {
+        // Маршрут не собрался (плотная застройка) — попробуем при следующем
+        // изменении состояния, а не залипнем с пустым плацем навсегда.
+        this._patrolSig = '';
+        this.patrol = [];
+        return;
+      }
+      let heroRoute = altar ? this.platformRoute(altar) : null;
+      if (!heroRoute || heroRoute.length < 2) heroRoute = armyRoute;
+
+      const list = [];
+      const spawn = (r, route, idx, n) => {
+        if (!route || route.length < 2) return;
+        const off = Math.floor(route.length * idx / Math.max(1, n)) % route.length;
+        const loop = route.slice(off).concat(route.slice(0, off));
+        loop.push({ x: loop[0].x, y: loop[0].y });
+        const pts = loop.slice(1);
+        const start = loop[0];
+        const next = pts[0] || start;
+        list.push({
+          id: r.id,
+          level: r.level || 1,
+          hero: !!r.hero,
+          x: start.x,
+          y: start.y,
+          dir: Math.atan2(next.y - start.y, next.x - start.x),
+          path: pts,
+          loop: pts.slice(),
+          loopWait: 0.35 + (idx % 5) * 0.22,
+          wait: (idx % 4 === 0) ? 0.25 + (idx % 3) * 0.2 : 0,
           patrolT: 0,
-          seed: Math.random() * Math.PI * 2
+          seed: idx * 1.71
         });
-      }
+        // Предзагрузка кадров выбранного типа/тира.
+        if (Sky.Assets && Sky.Assets.unitFrame) {
+          Sky.Assets.unitFrame(r.id, r.level || 1, 'walk', 0, 0);
+          Sky.Assets.unitFrame(r.id, r.level || 1, 'idle', 0, 0);
+        }
+      };
+      const army = roster.filter((r) => !r.hero);
+      for (let i = 0; i < army.length; i++) spawn(army[i], armyRoute, i, army.length);
+      const heroes = roster.filter((r) => r.hero);
+      for (let i = 0; i < heroes.length; i++) spawn(heroes[i], heroRoute, i, heroes.length);
+      this.patrol = list;
     },
 
     nearestBuilding(from, type) {
@@ -1663,7 +1815,11 @@
             u.x += dx / d * step;
             u.y += dy / d * step;
           }
-          if (!u.path.length) u.wait = 0.45 + Math.random() * 0.9;
+          if (!u.path.length) u.wait = 0.25 + (u.loopWait || 0.5) * 0.6;
+        } else if (u.loop && u.loop.length) {
+          // Круг по плацу замкнутый — просто начинаем его заново.
+          u.path = u.loop.slice();
+          u.wait = u.loopWait || 0.4;
         } else if (u.camp) {
           u.patrolT += dt;
           if (u.patrolT > 0.15) {
@@ -1771,12 +1927,16 @@
         const def = S.def(b.type);
         if (!def) continue;
         if (!this.onScreen(b, def)) continue;
-        const depth = b.type === 'army_camp'
-          ? b.x + b.y - 0.5
-          : b.x + def.size[0] / 2 + b.y + def.size[1] / 2;
+        // Глубина по основанию футпринта — это точка, к которой привязан
+        // спрайт (центр основания). Раньше army_camp вручную сдвигали на
+        // -0.5 назад, из-за чего дирижабль прятался за Цитаделью, хотя
+        // площадка стоит перед ней. Сортировка по переднему углу ломает
+        // юнитов, стоящих перед широкими зданиями, поэтому используем якорь.
+        const depth = b.x + def.size[0] / 2 + b.y + def.size[1] / 2;
         list.push({ b, def, depth });
       }
       for (const o of S.game.obstacles || []) {
+        if (o.kind === 'stump') continue; // пни в деревне не показываем
         if (!this.obstacleOnScreen(o)) continue;
         list.push({ o, depth: o.x + 0.5 + o.y + 0.5 });
       }
@@ -1878,48 +2038,98 @@
     drawArmyPlaques(ctx) {
       this._plaqueRects = [];
       if (!S.game) return;
-      const used = S.armyUsed() + (S.trainingUsed ? S.trainingUsed() : 0);
-      const full = used >= S.armyCap();
-      const type = full ? 'army_camp' : 'barracks';
-      let target = null;
-      for (const b of S.game.buildings) {
-        if (b.type === type && b.level > 0) { target = b; break; }
+      const used = S.armyUsed();
+      const cap = Math.max(0, S.armyCap());
+      const training = S.trainingUsed ? S.trainingUsed() : 0;
+      const free = Math.max(0, cap - used - training);
+      const z = Math.max(0.85, Math.min(1.15, Iso.cam.zoom || 1));
+      const ins = this.viewInsets();
+      const left = ins.left + 4, right = Iso.W - ins.right - 4;
+      const top = ins.top + 4, bottom = Iso.H - ins.bottom - 4;
+
+      // Компактная плашка занятости у нижнего угла площадки дирижабля.
+      const camp = this.patrolAnchor('army_camp');
+      const cdef = camp ? S.def(camp.type) : null;
+      if (camp && cdef) {
+        const p = Iso.worldToScreen(camp.x + cdef.size[0] / 2, camp.y + cdef.size[1] + 0.1);
+        const label = used + '/' + cap;
+        const fs = Math.max(12, Math.round(12 * z));
+        ctx.save();
+        ctx.font = '700 ' + fs + "px -apple-system, 'Segoe UI', sans-serif";
+        const tw = ctx.measureText(label).width;
+        const w = Math.ceil(tw + 18 * z);
+        const h = Math.ceil(fs + 7 * z);
+        let x = p.x - w / 2;
+        let y = p.y + 3 * z;
+        x = Math.max(left, Math.min(right - w, x));
+        y = Math.max(top, Math.min(bottom - h, y));
+        const r = h / 2;
+        ctx.shadowColor = 'rgba(0,0,0,.35)';
+        ctx.shadowBlur = 6 * z;
+        ctx.shadowOffsetY = 2 * z;
+        ctx.fillStyle = 'rgba(18,30,46,.92)';
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(x, y, w, h, r);
+        else ctx.rect(x, y, w, h);
+        ctx.fill();
+        ctx.shadowColor = 'transparent';
+        ctx.shadowBlur = 0;
+        ctx.shadowOffsetY = 0;
+        ctx.strokeStyle = free <= 0 ? 'rgba(255,196,120,.85)' : 'rgba(122,226,255,.75)';
+        ctx.lineWidth = Math.max(1, 1.3 * z);
+        ctx.stroke();
+        ctx.fillStyle = free <= 0 ? '#ffe2b8' : '#f4f8ff';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, x + w / 2, y + h / 2 + 0.5);
+        ctx.restore();
+        this._plaqueRects.push({ x, y, w, h, label, kind: 'army' });
       }
-      if (!target) return;
-      const def = S.def(type);
-      if (!def) return;
-      const p = Iso.worldToScreen(target.x + def.size[0] / 2, target.y + def.size[1] / 2);
-      const z = Math.max(0.72, Math.min(1.35, Iso.cam.zoom || 1));
-      const label = full ? 'Полно' : 'Нанять';
-      const fs = Math.round(14 * z);
-      ctx.save();
-      ctx.font = '700 ' + fs + "px -apple-system, 'Segoe UI', sans-serif";
-      const tw = ctx.measureText(label).width;
-      const w = Math.ceil(tw + 30 * z);
-      const h = Math.ceil(22 * z);
-      const x = p.x - w / 2;
-      const y = p.y - (full ? 64 : 105) * z;
-      const r = h / 2;
-      ctx.shadowColor = 'rgba(0,0,0,.35)';
-      ctx.shadowBlur = 8 * z;
-      ctx.shadowOffsetY = 2 * z;
-      ctx.fillStyle = full ? 'rgba(54,38,30,.88)' : 'rgba(20,34,52,.86)';
-      ctx.beginPath();
-      if (ctx.roundRect) ctx.roundRect(x, y, w, h, r);
-      else ctx.rect(x, y, w, h);
-      ctx.fill();
-      ctx.shadowColor = 'transparent';
-      ctx.shadowBlur = 0;
-      ctx.shadowOffsetY = 0;
-      ctx.strokeStyle = full ? 'rgba(255,178,110,.75)' : 'rgba(122,226,255,.7)';
-      ctx.lineWidth = Math.max(1, 1.4 * z);
-      ctx.stroke();
-      ctx.fillStyle = '#f4f8ff';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(label, p.x, y + h / 2 + 0.5);
-      ctx.restore();
-      this._plaqueRects.push({ x, y, w, h, label });
+
+      // «Нанять» над казармой — только когда в армии есть место.
+      if (free > 0) {
+        let bar = null;
+        for (const b of S.game.buildings) {
+          if (b.type !== 'barracks' || b.level <= 0) continue;
+          if (!bar || b.level > bar.level) bar = b;
+        }
+        const bdef = bar ? S.def(bar.type) : null;
+        if (bar && bdef) {
+          const p = Iso.worldToScreen(bar.x + bdef.size[0] / 2, bar.y + bdef.size[1] / 2);
+          const label = 'Нанять';
+          const fs = Math.max(12, Math.round(12 * z));
+          ctx.save();
+          ctx.font = '700 ' + fs + "px -apple-system, 'Segoe UI', sans-serif";
+          const tw = ctx.measureText(label).width;
+          const w = Math.ceil(tw + 20 * z);
+          const h = Math.ceil(fs + 8 * z);
+          let x = p.x - w / 2;
+          let y = p.y - 98 * z;
+          x = Math.max(left, Math.min(right - w, x));
+          y = Math.max(top, Math.min(bottom - h, y));
+          const r = h / 2;
+          ctx.shadowColor = 'rgba(0,0,0,.35)';
+          ctx.shadowBlur = 7 * z;
+          ctx.shadowOffsetY = 2 * z;
+          ctx.fillStyle = 'rgba(20,34,52,.88)';
+          ctx.beginPath();
+          if (ctx.roundRect) ctx.roundRect(x, y, w, h, r);
+          else ctx.rect(x, y, w, h);
+          ctx.fill();
+          ctx.shadowColor = 'transparent';
+          ctx.shadowBlur = 0;
+          ctx.shadowOffsetY = 0;
+          ctx.strokeStyle = 'rgba(122,226,255,.7)';
+          ctx.lineWidth = Math.max(1, 1.3 * z);
+          ctx.stroke();
+          ctx.fillStyle = '#f4f8ff';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(label, x + w / 2, y + h / 2 + 0.5);
+          ctx.restore();
+          this._plaqueRects.push({ x, y, w, h, label, kind: 'train' });
+        }
+      }
     },
 
     drawAtmosphere(ctx, now) {
@@ -2077,7 +2287,7 @@
       const shape = mask != null ? wallShapeFromMask(mask) : null;
       const angle = (b.type === 'cannon' || b.type === 'mortar' || b.type === 'air_defense' || b.type === 'xbow' || b.type === 'inferno_tower') ? 135 : 0;
       const spin = !!(Sky.Assets && Sky.Assets.hasSpin && Sky.Assets.hasSpin(b.type));
-      const spinFrame = spin ? Math.floor(performance.now() / 1000 * 7) : null;
+      const spinFrame = spin ? Math.floor(performance.now() / 1000 * 9) : null;
       const sprite = spin ? null : (b.type === 'wall'
         ? this.wallSprite(b.level || 1, shape, mask)
         : this.buildingSprite(b.type, b.level || 1, def, angle));
@@ -2106,7 +2316,25 @@
       });
     },
 
+    // Пни в деревне не нужны: убираем их из состояния, чтобы они не
+    // перекрывали клетки и не всплывали в таймерах уборки. Остальные
+    // виды препятствий (куст/камень/грибы/цветы) не трогаем.
+    stripStumps() {
+      const arr = S.game && S.game.obstacles;
+      if (!arr || !arr.length) return;
+      let removed = 0;
+      for (let i = arr.length - 1; i >= 0; i--) {
+        const o = arr[i];
+        if (o && o.kind === 'stump' && !o.end) { arr.splice(i, 1); removed++; }
+      }
+      if (removed) {
+        this._propsKey = '';
+        if (S.scheduleSave) S.scheduleSave();
+      }
+    },
+
     obstacleOnScreen(o) {
+      if (o.kind === 'stump') return false;
       const scr = Iso.worldToScreen(o.x + 0.5, o.y + 0.5);
       return scr.x >= -80 && scr.x <= Iso.W + 80 && scr.y >= -80 && scr.y <= Iso.H + 80;
     },
@@ -2180,6 +2408,7 @@
     drawObstacleTimers(ctx) {
       const now = S.now();
       for (const o of S.game.obstacles || []) {
+        if (o.kind === 'stump') continue;
         if (!o.end || o.end <= now) continue;
         const scr = Iso.worldToScreen(o.x + 0.5, o.y + 0.5);
         if (scr.x < -60 || scr.x > Iso.W + 60 || scr.y < -60 || scr.y > Iso.H + 60) continue;
@@ -2584,7 +2813,8 @@
     },
 
     pickAt(x, y) {
-      const o = S.obstacleAt ? S.obstacleAt(x, y) : null;
+      let o = S.obstacleAt ? S.obstacleAt(x, y) : null;
+      if (o && o.kind === 'stump') { this.stripStumps(); o = null; }
       if (o) {
         this.selected = null;
         Sky.Audio.play('click');
@@ -2672,7 +2902,7 @@
         '<div class="sheet-actions"><div class="sheet-main">' +
         (can
           ? '<button class="btn btn-green" data-remove>Убрать · ' + secs + 'с</button>'
-          : '<button class="btn" disabled>' + (free > 0 ? 'Убирается…' : 'Все строители заняты') + '</button>') +
+          : '<button class="btn" disabled>' + (free > 0 ? 'Убирается…' : 'Все бригады заняты') + '</button>') +
         '</div></div>';
       document.getElementById('scene-ui').appendChild(wrap);
       const close = () => wrap.remove();
@@ -2702,7 +2932,7 @@
         toast('Больше нельзя построить', 'bad');
         return;
       }
-      if (!instant && S.freeBuilders() <= 0) { toast('Нет свободных строителей', 'bad'); return; }
+      if (!instant && S.freeBuilders() <= 0) { toast('Нет свободных бригад', 'bad'); return; }
       const spot = this.findFreeSpot(type);
       this.placing = { type, x: spot ? spot.x : 20, y: spot ? spot.y : 20, valid: false };
       this.placing.valid = S.canPlace(type, this.placing.x, this.placing.y);

@@ -1,4 +1,4 @@
-/* Кристаллы: магазин подарков, сундуков за рекламу и строители. */
+/* Кристаллы: магазин подарков, сундуков за рекламу и бригады. */
 (function () {
   window.Sky = window.Sky || {};
   const UI = (Sky.UI = Sky.UI || {});
@@ -271,7 +271,7 @@
       btn: bigBtn
     });
 
-    /* строители */
+    /* бригады */
     let builderBtn;
     let builderOff = false;
     if (total >= maxB) {
@@ -292,7 +292,7 @@
       }
     }
     const builderCard = cardHTML({
-      icon: '#i-hammer', tone: 'blue', name: 'Строители', off: builderOff,
+      icon: '#i-hammer', tone: 'blue', name: 'Бригады', off: builderOff,
       reward: '<b>' + total + ' / ' + maxB + '</b>',
       sub: 'Свободно: ' + freeB,
       btn: builderBtn
@@ -305,7 +305,7 @@
       '  <div class="gs-cards">' + dailyCard + adCard + smallCard + bigCard + '</div>',
       ads ? '' : '<div class="gs-note">' + icon('#i-gem') +
         '<span>Реклама работает в <b>Яндекс Играх</b> и <b>ВКонтакте</b>. Здесь подарки и достижения тоже дают кристаллы.</span></div>',
-      '  <div class="gs-sec">' + icon('#i-hammer') + '<span>Строители</span></div>',
+      '  <div class="gs-sec">' + icon('#i-hammer') + '<span>Бригады</span></div>',
       '  <div class="gs-cards">' + builderCard + '</div>',
       '  <div class="gs-note">' + icon('#i-clock') +
         '<span>Ускорять стройку можно в карточке здания — 1 кристалл = 1 минута.</span></div>',
@@ -350,7 +350,7 @@
           const r = S.buyBuilder();
           if (r.ok) {
             sfx('upgrade');
-            toast('Новый строитель!', 'good', '#i-hammer');
+            toast('Новая бригада!', 'good', '#i-hammer');
             if (UI.refresh) { try { UI.refresh(); } catch (e) { /* ignore */ } }
           } else {
             toast(r.error || 'Не получилось', 'bad');

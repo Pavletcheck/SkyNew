@@ -73,7 +73,9 @@
   function placeToasts() {
     const root = document.getElementById('toast-root');
     if (!root) return;
-    const top = Math.max(baseTop(), Math.round(headerBottom() + 8));
+    const modalRoot = document.getElementById('modal-root');
+    const modalOpen = !!(modalRoot && modalRoot.firstElementChild);
+    const top = modalOpen ? 10 : Math.max(baseTop(), Math.round(headerBottom() + 8));
     root.style.top = 'calc(' + top + 'px + var(--safe-t))';
   }
 

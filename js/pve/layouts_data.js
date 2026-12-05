@@ -4,6 +4,9 @@
    цитадели (в центре / в поясе / снаружи как приманка), мёртвая зона,
    разброс ПВО и ссылка на исследование.
 
+   Архетипы разложены по 10 Цитаделям (2–3 на каждую) и привязаны к
+   50 уровням кампании: по 5 уровней на Цитадель (см. levels.js).
+
    Файл только с данными: движок раскладок — js/pve/layouts.js.
    Поля:
      th        — Цитадель, для которой архетип задуман;
@@ -210,16 +213,34 @@
     byTh[a.th].push(a);
   }
 
-  /* Выбор архетипа для конкретного уровня: внутри Цитадели 10 уровней,
-     архетипы идут по возрастанию «серьёзности» (порядок в таблице). */
+  /* Выбор архетипа для конкретного уровня: внутри Цитадели 5 уровней.
+     Идём по списку архетипов этой Цитадели по кругу, начиная со второго:
+     так соседние уровни не повторяют силуэт, все 2–3 архетипа региона
+     успевают появиться, а пятый уровень заканчивается более поздним
+     (обычно более защищённым) архетипом. Сложность растёт отдельно
+     (level.params / generate). */
   function pick(th, param) {
     const list = byTh[th];
     if (!list || !list.length) return null;
-    const p = Math.max(1, Math.min(10, param | 0 || 1));
-    const idx = Math.max(0, Math.min(list.length - 1,
-      Math.floor((p - 1) * list.length / 10)));
-    return list[idx];
+    const p = Math.max(1, Math.min(5, param | 0 || 1));
+    return list[p % list.length];
   }
+
+  /* Привязка к уровням кампании: levels.js загружается раньше и не знает
+     о раскладках, поэтому проставляем archetypeId здесь. Заодно отдаём
+     наружу полный список 26 идентификаторов. */
+  function bindLevels() {
+    const data = Sky.PveData;
+    if (!data || !Array.isArray(data.list)) return;
+    for (let i = 0; i < data.list.length; i++) {
+      const lv = data.list[i];
+      const a = pick(lv.th, lv.params);
+      if (a) lv.archetypeId = a.id;
+    }
+    data.archetypes = A.map(function (a) { return a.id; });
+    data.archetypeCount = A.length;
+  }
+  bindLevels();
 
   Sky.PveLayoutData = {
     archetypes: A,

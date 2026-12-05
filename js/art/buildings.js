@@ -8,6 +8,10 @@
   const TH = (window.Sky && Sky.Iso && Sky.Iso.TH) || 32;
   const OL = '#2b2338';
 
+  // Визуальный масштаб 3D-спрайта по типу (футпринт при этом не меняется).
+  // Хижина бригады в арте крупнее своей площадки 2×2 — уменьшаем её.
+  const SPRITE_SCALE = { builder_hut: 0.82 };
+
   const P = {
     ol: OL,
     gold: '#f6c945', goldL: '#ffe48f', goldD: '#c48f1c',
@@ -3353,8 +3357,12 @@
     const w = rec.w || rec.img.naturalWidth || rec.img.width;
     const h = rec.h || rec.img.naturalHeight || rec.img.height;
     if (!w || !h) return null;
+    // Индивидуальный масштаб арта: якорь (основание) остаётся на месте,
+    // поэтому футпринт и тень не меняются.
+    const k = SPRITE_SCALE[type] || 1;
     try {
-      ctx.drawImage(rec.img, -rec.ax, -rec.ay, w, h);
+      if (k === 1) ctx.drawImage(rec.img, -rec.ax, -rec.ay, w, h);
+      else ctx.drawImage(rec.img, -rec.ax * k, -rec.ay * k, w * k, h * k);
       return rec;
     } catch (e) {
       return null;
@@ -3425,7 +3433,8 @@
 
     // Спрайт Blender: рисуем сразу и выходим, если кадр найден.
     const sprite = tryDrawSprite(ctx, type, lv, {
-      angle: o.angle, shape: o.shape, mask: o.mask, fill: o.fill, state: o.state
+      angle: o.angle, shape: o.shape, mask: o.mask, fill: o.fill, state: o.state,
+      spinFrame: o.spinFrame
     });
     if (sprite) {
       if (o.fill != null && sprite.fill == null) drawStorageFill(ctx, type, w, h, o.fill);

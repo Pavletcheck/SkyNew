@@ -217,11 +217,88 @@
 
   function setProgress(p, text) {
     const f = loaderFill();
-    if (f) f.style.width = Math.round(p * 100) + '%';
+    if (f) f.style.width = Math.round(Math.max(0, Math.min(1, p)) * 100) + '%';
     if (text) {
       const s = loaderStatus();
       if (s) s.textContent = text;
     }
+  }
+
+  function statusText(pct) {
+    return 'Загружаем графику… ' + pct + '%';
+  }
+
+  /* Стартовый предзагруз: только текущая деревня (+следующий уровень),
+     текущая армия, герои и превью UI. ~5–20 МБ вместо 247 МБ. */
+  async function preloadStartArt() {
+    const A = Sky.Assets;
+    if (!A || typeof A.preloadEssential !== 'function') return;
+    await A.whenReady(8000);
+    if (!A.ready || !A.manifest || A.error) return;
+
+    const game = Sky.State && Sky.State.game;
+    let lastPaint = 0;
+    const job = A.preloadEssential(game, {
+      onProgress(done, total) {
+        const p = total > 0 ? done / total : 1;
+        const now = (window.performance && performance.now) ? performance.now() : Date.now();
+        // не дёргаем DOM чаще ~10 раз в секунду
+        if (done >= total || now - lastPaint > 90) {
+          lastPaint = now;
+          setProgress(0.02 + 0.96 * p, statusText(Math.round(p * 100)));
+        }
+      }
+    });
+    // Ни один битый файл не должен держать ребёнка на экране загрузки.
+    const timeout = new Promise((resolve) => setTimeout(() => resolve('timeout'), 20000));
+    try {
+      await Promise.race([job, timeout]);
+    } catch (e) {
+      console.warn('[assets] предзагрузка', e);
+    }
+  }
+
+  /* Фоновая догрузка в простое: чанками, с паузой на скрытой вкладке.
+     На медленной сети/экономии трафика Assets.preloadAll сам откажется. */
+  function startBackgroundPreload() {
+    const A = Sky.Assets;
+    if (!A || typeof A.preloadAll !== 'function' || A._bgStarted) return;
+    A._bgStarted = true;
+    setTimeout(async () => {
+      try {
+        await A.whenReady(15000);
+        if (!A.ready || A.error) return;
+        const p = A.preloadAll({ state: Sky.State && Sky.State.game });
+        if (p && p.then) {
+          p.then((s) => {
+            if (s && s.reason && s.reason !== 'done' && s.reason !== 'nothing-left') {
+              console.info('[assets] фоновая догрузка:', s.reason, s.loaded + '/' + s.total);
+            }
+          }).catch((e) => console.warn('[assets] фоновая догрузка', e));
+        }
+      } catch (e) {
+        console.warn('[assets] фоновая догрузка', e);
+      }
+    }, 2200);
+  }
+
+  async function startGame() {
+    const play = document.getElementById('btn-play');
+    if (play) {
+      play.disabled = true;
+      play.classList.add('hidden');
+    }
+    setProgress(0, statusText(0));
+    try { await preloadStartArt(); } catch (e) { console.warn('[assets] старт без 3D', e); }
+    setProgress(1, 'Готово');
+
+    const loader = document.getElementById('loader');
+    if (loader) loader.classList.add('hidden');
+    const ui = document.getElementById('ui');
+    if (ui) ui.classList.remove('hidden');
+    Scenes.go('village');
+    Sky.Platform.gameReady();
+    startBackgroundPreload();
   }
 
   async function boot() {
@@ -267,12 +344,12 @@
     const play = document.getElementById('btn-play');
     if (play) {
       play.classList.remove('hidden');
+      let starting = false;
       play.addEventListener('click', () => {
+        if (starting) return;
+        starting = true;
         Sky.Audio.play('click');
-        document.getElementById('loader').classList.add('hidden');
-        document.getElementById('ui').classList.remove('hidden');
-        Scenes.go('village');
-        Sky.Platform.gameReady();
+        startGame();
       });
     }
 

@@ -4416,7 +4416,7 @@
       }
       for (let i = 0; i < S.buildings.length; i++) {
         const b = S.buildings[i];
-        const d = b.type === 'army_camp' ? b.x + b.y - 0.5 : b.cx + b.cy;
+        const d = b.cx + b.cy;
         list.push({ k: 1, b, d });
       }
       for (let i = 0; i < S.units.length; i++) {

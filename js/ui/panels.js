@@ -300,8 +300,20 @@
     '.hero-locked canvas{width:100%;height:100%;display:block;filter:brightness(0) opacity(.34);}',
     '.hero-locked b{font-size:14px;}',
     '.hero-locked span{font-size:12px;color:var(--dim);}',
+    '.heroes-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:8px 0 2px;}',
+    '.heroes-grid .unit-card{margin:0;}',
+    '.heroes-grid .hero-card .uc-art{height:92px;}',
+    '.hero-card .uc-btns .btn{font-size:16px;white-space:normal;line-height:1.05;padding:0 4px;}',
+    '.heroes-note{display:flex;align-items:center;gap:8px;background:rgba(0,0,0,.2);border-radius:14px;',
+    '  padding:8px 10px;margin:0 0 4px;font-size:14px;line-height:1.25;color:#c9d6ee;text-align:left;}',
+    '.heroes-note svg{width:24px;height:24px;flex:none;}',
+    '.heroes-note b{color:#fff;}',
+    '.uc-hero-note{display:flex;align-items:center;justify-content:center;gap:4px;',
+    '  font-size:11.5px;line-height:1.1;color:#ffcf9a;text-align:center;}',
+    '.uc-hero-note svg{width:14px;height:14px;flex:none;}',
+    '@media (max-width:370px){.heroes-grid{gap:6px;}.heroes-grid .hero-card .uc-art{height:78px;}}',
 
-    /* --- рецепты армии --- */
+    /* --- шаблоны армии --- */
     '.army-presets-wrap{flex:none;margin:0 auto 7px;width:100%;max-width:980px;}',
     '.army-presets{background:rgba(0,0,0,.18);border:2px solid rgba(255,255,255,.07);',
     '  border-radius:16px;padding:6px 8px 7px;}',
@@ -342,7 +354,12 @@
     '.preset-tool:active{transform:translateY(1px);}',
     '.preset-tool.del{color:#ffb3a8;}',
     '@media (max-width:430px){',
-    '  .preset-card{flex-basis:212px;}',
+    '  .preset-card{flex:1 1 0;min-width:0;padding:7px 5px;}',
+    '  .preset-empty-txt{font-size:12px;}',
+    '  .preset-name{font-size:12px;}',
+    '  .preset-empty .btn{font-size:13px;padding:0 4px;}',
+    '  .preset-apply{font-size:13px;padding:0 7px;}',
+    '  .preset-row{gap:6px;}',
     '  .preset-head{font-size:13px;}',
     '  .preset-hint{display:none;}',
     '}',
@@ -1138,7 +1155,6 @@
      Армия
      ================================================================ */
   let armyEl = null;
-  let armyTab = 'troops';
   let armyTimer = null;
   let armyDockWasHidden = false;
   let armyHadDock = false;
@@ -1164,19 +1180,6 @@
       const sb = (Sky.State.unitStats && Sky.State.unitStats(b.id)) || {};
       if ((sa.cost || 0) !== (sb.cost || 0)) return (sa.cost || 0) - (sb.cost || 0);
       return String(a.name || a.id).localeCompare(String(b.name || b.id), 'ru');
-    });
-    return out;
-  }
-
-  function heroUnits() {
-    const all = (Sky.Data && Sky.Data.units) || {};
-    const th = thLevel();
-    const out = [];
-    Object.keys(all).forEach(function (id) {
-      const u = all[id];
-      if (!u || u.kind !== 'hero') return;
-      if ((u.unlockTH || 1) > th) return;
-      out.push(u);
     });
     return out;
   }
@@ -1214,28 +1217,54 @@
     ].join('');
   }
 
-  function heroCardHTML(u) {
+  function heroAltarLvl() {
+    try {
+      return (Sky.State && Sky.State.heroAltarLevel && Sky.State.heroAltarLevel()) || 0;
+    } catch (e) {
+      return 0;
+    }
+  }
+
+  function heroCardHTML(u, opts) {
+    opts = opts || {};
     const lvl = (Sky.State.heroLevel && Sky.State.heroLevel(u.id)) || 0;
     const next = (u.levels && u.levels[lvl]) || null;
-    let label, costHTML = '', cls = 'btn btn-primary uc-add', dis = '';
+    const altar = opts.altar != null ? opts.altar : heroAltarLvl();
+    const th = opts.th != null ? opts.th : thLevel();
+    const thNeed = Math.max((u.unlockTH || 1), next ? (next.th || 1) : 0);
+    const altarLocked = altar <= 0;
+    const thLocked = thNeed > th;
+    let label = 'Максимум';
+    let costHTML = '';
+    let note = '';
+    let cls = 'btn btn-primary uc-add';
+    let dis = '';
     if (!next) {
-      label = 'Максимум';
-      dis = ' disabled';
-    } else if ((next.th || 1) > thLevel()) {
-      label = thName() + ' ' + (next.th || 1);
       dis = ' disabled';
     } else {
-      label = lvl > 0 ? 'Улучшить' : 'Нанять';
       costHTML = '<div class="uc-cost dark">' + icon('#i-dark') + '<span>' + fmt(next.cost || 0) + '</span></div>';
-      const afford = !!(Sky.State.canAfford && Sky.State.canAfford(next.cost || 0, next.currency || 'dark'));
-      if (!afford) cls += ' poor';
+      if (altarLocked) {
+        label = 'Нужен Зал';
+        dis = ' disabled';
+        cls += ' poor';
+        note = 'Построй Зал героев';
+      } else if (thLocked) {
+        label = 'Нужна ' + thName() + ' ' + thNeed;
+        dis = ' disabled';
+        cls += ' poor';
+      } else {
+        label = lvl > 0 ? 'Улучшить' : 'Нанять';
+        const afford = !!(Sky.State.canAfford && Sky.State.canAfford(next.cost || 0, next.currency || 'dark'));
+        if (!afford) cls += ' poor';
+      }
     }
     return [
-      '<div class="unit-card" data-hero="' + esc(u.id) + '">',
+      '<div class="unit-card hero-card' + (lvl > 0 ? ' owned' : '') + '" data-hero="' + esc(u.id) + '">',
       '  <div class="uc-art"><canvas></canvas></div>',
       '  <div class="uc-name">' + esc(u.name || u.id) + '</div>',
       '  <div class="uc-lvl">' + (lvl > 0 ? 'Уровень ' + lvl : 'Не нанят') + '</div>',
       costHTML,
+      note ? '  <div class="uc-hero-note">' + icon('lock') + '<span>' + esc(note) + '</span></div>' : '',
       '  <div class="uc-btns">',
       '    <button type="button" class="' + cls + '"' + dis + '>' + label + '</button>',
       '  </div>',
@@ -1295,7 +1324,7 @@
     });
   }
 
-  function bindHeroCard(card) {
+  function bindHeroCard(card, onDone) {
     const id = card.getAttribute('data-hero');
     const btn = card.querySelector('.uc-add');
     if (!btn || btn.disabled) return;
@@ -1306,6 +1335,7 @@
       else {
         sfx('build');
         UI.toast('Герой стал сильнее!', 'good', '#i-up');
+        if (typeof onDone === 'function') onDone();
       }
     });
   }
@@ -1343,38 +1373,6 @@
         return;
       }
       bindTroopCard(card);
-    });
-  }
-
-  function renderHeroes() {
-    const grid = armyEl.querySelector('.army-grid');
-    const list = heroUnits();
-    if (!list.length) {
-      const th = thLevel();
-      const king = unitOf('king') || { name: 'Король', unlockTH: 7 };
-      const queen = unitOf('queen') || { name: 'Королева', unlockTH: 9 };
-      const gate = Math.min(king.unlockTH || 7, queen.unlockTH || 9);
-      const card = function (u) {
-        return '<div class="hero-locked" data-hero-sil="' + esc(u.id || u.name) + '">' +
-          '<div class="uc-art"><canvas data-sil="' + esc(u.id || '') + '"></canvas></div>' +
-          '<b>' + esc(u.name) + '</b>' +
-          '<span>' + esc(thName()) + ' ' + (u.unlockTH || 7) + '</span></div>';
-      };
-      grid.innerHTML = '<div class="army-empty">' +
-        '<div class="empty-title">Герои откроются на ' + esc(thWhere()) + ' ' + gate + '</div>' +
-        '<div class="hero-row">' + card(king) + card(queen) + '</div></div>';
-      grid.querySelectorAll('canvas[data-sil]').forEach(function (cv) {
-        const id = cv.getAttribute('data-sil');
-        if (id) drawUnit(cv, id);
-      });
-      return;
-    }
-    grid.innerHTML = list.map(heroCardHTML).join('');
-    list.forEach(function (u) {
-      const card = grid.querySelector('[data-hero="' + u.id + '"]');
-      if (!card) return;
-      drawUnit(card.querySelector('canvas'), u.id);
-      bindHeroCard(card);
     });
   }
 
@@ -1492,7 +1490,7 @@
     if (!p) {
       return [
         '<div class="preset-card empty" data-slot="' + i + '">',
-        '  <div class="preset-empty-txt">Рецепт ' + (i + 1) + ' · пусто</div>',
+        '  <div class="preset-empty-txt">Шаблон ' + (i + 1) + ' · пусто</div>',
         '  <button type="button" class="btn btn-green" data-preset-save="' + i + '">' +
           icon('plus') + '<span>Сохранить</span></button>',
         '</div>'
@@ -1516,7 +1514,7 @@
         '<button type="button" class="preset-tool" data-preset-save="' + i + '" aria-label="Записать текущий отряд">' +
         icon('plus') + '</button>' +
         '<button type="button" class="preset-tool" data-preset-rename="' + i + '" aria-label="Переименовать">Имя</button>' +
-        '<button type="button" class="preset-tool del" data-preset-del="' + i + '" aria-label="Удалить рецепт">' +
+        '<button type="button" class="preset-tool del" data-preset-del="' + i + '" aria-label="Удалить шаблон">' +
         icon('trash') + '</button></div>',
       '  <div class="preset-units">' + presetChipsHTML(p.army, queued) + '</div>',
       '  <div class="preset-foot">',
@@ -1533,7 +1531,7 @@
     if (!armyEl) return;
     const wrap = armyEl.querySelector('.army-presets-wrap');
     if (!wrap) return;
-    if (armyTab !== 'troops' || !Sky.State || !Sky.State.presets) {
+    if (!Sky.State || !Sky.State.presets) {
       wrap.classList.add('hidden');
       wrap.innerHTML = '';
       return;
@@ -1543,7 +1541,7 @@
     const queued = presetQueued();
     wrap.innerHTML = [
       '<div class="army-presets">',
-      '  <div class="preset-head">' + icon('star') + '<span>Рецепты</span>',
+      '  <div class="preset-head">' + icon('star') + '<span>Шаблоны</span>',
       '    <span class="preset-hint">сохрани отряд</span></div>',
       '  <div class="preset-row">' + list.map(function (p, i) {
         return presetCardHTML(p, i, queued);
@@ -1567,13 +1565,13 @@
             return;
           }
           sfx('build');
-          UI.toast('Рецепт сохранён', 'good', '#i-check');
+          UI.toast('Шаблон сохранён', 'good', '#i-check');
           renderPresets();
         };
         if (existing) {
           UI.confirm({
             title: 'Записать отряд?',
-            text: 'В рецепте уже есть состав. Заменим его?',
+            text: 'В шаблоне уже есть состав. Заменим его?',
             icon: '#i-star',
             yesLabel: 'Записать',
             noLabel: 'Отмена',
@@ -1622,7 +1620,7 @@
         ev.stopPropagation();
         const i = Number(btn.getAttribute('data-preset-del'));
         UI.confirm({
-          title: 'Удалить рецепт?',
+          title: 'Удалить шаблон?',
           text: 'Состав можно будет сохранить заново.',
           icon: '#i-trash',
           yesLabel: 'Удалить',
@@ -1640,14 +1638,10 @@
 
   function renderArmy() {
     if (!armyEl) return;
-    armyEl.querySelectorAll('.atab').forEach(function (t) {
-      t.classList.toggle('active', t.getAttribute('data-tab') === armyTab);
-    });
     updateArmyCapacity();
     renderQueue();
     renderPresets();
-    if (armyTab === 'heroes') renderHeroes();
-    else renderTroops();
+    renderTroops();
   }
 
   UI.openArmy = function (opts) {
@@ -1668,7 +1662,7 @@
     if (sheetEl) UI.closeSheet();
     if (shopEl) UI.closeShop();
 
-    // прячем док, чтобы вкладки панели были доступны
+    // прячем док, чтобы кнопки панели армии были доступны
     const dock = document.getElementById('dock');
     armyHadDock = !!dock;
     armyDockWasHidden = dock ? dock.classList.contains('hidden') : true;
@@ -1683,52 +1677,17 @@
       '    <div class="army-ships">' + airshipIcon() + '<span>Дирижабли: <b class="cap-ships">0</b></span></div>',
       '    <div class="army-troops">Войска: <b>0</b><span class="cap-all">/0</span> <span class="cap-warn hidden">Переполнено</span></div>',
       '  </div>',
-      '  <button type="button" class="army-spell-btn" data-lab aria-label="Мастерская">' + icon('hammer') + '<span>Мастерская</span></button>',
-      '  <button type="button" class="army-spell-btn" data-spells aria-label="Заклинания">' + icon('star') + '<span>Заклинания</span></button>',
       '  <button type="button" class="sky-close" data-close aria-label="Закрыть">' + icon('x') + '</button>',
       '</div>',
       '<div class="bar army-bar"><i style="width:0%"></i></div>',
       '<div class="army-queue hidden"></div>',
       '<div class="army-presets-wrap"></div>',
-      '<div class="army-body"><div class="army-grid"></div></div>',
-      '<div class="army-tabs">',
-      '  <button type="button" class="atab" data-tab="troops">' + icon('swords') + '<span>Войска</span></button>',
-      '  <button type="button" class="atab" data-tab="heroes">' + icon('people') + '<span>Герои</span></button>',
-      '</div>'
+      '<div class="army-body"><div class="army-grid"></div></div>'
     ].join('');
     sceneUI().appendChild(armyEl);
 
     armyEl.querySelector('[data-close]').addEventListener('click', function () {
       UI.closeArmy();
-    });
-    armyEl.querySelectorAll('.atab').forEach(function (tab) {
-      tab.addEventListener('click', function () {
-        sfx('click');
-        armyTab = tab.getAttribute('data-tab') || 'troops';
-        renderArmy();
-      });
-    });
-    const labBtn = armyEl.querySelector('[data-lab]');
-    if (labBtn) labBtn.addEventListener('click', function (ev) {
-      ev.stopPropagation();
-      sfx('click');
-      if (Sky.UI && typeof Sky.UI.openLab === 'function') {
-        UI.closeArmy();
-        Sky.UI.openLab();
-      } else {
-        UI.toast('Мастерская скоро появится', 'bad', '#i-hammer');
-      }
-    });
-    const spellTab = armyEl.querySelector('[data-spells]');
-    if (spellTab) spellTab.addEventListener('click', function (ev) {
-      ev.stopPropagation();
-      sfx('click');
-      if (Sky.UI && typeof Sky.UI.openSpells === 'function') {
-        UI.closeArmy();
-        Sky.UI.openSpells();
-      } else {
-        UI.toast('Заклинания скоро появятся', 'bad', '#i-star');
-      }
     });
 
     clearInterval(armyTimer);
@@ -1760,6 +1719,61 @@
     if (wasOpen && wasAttached && armyHadDock) UI.setDockVisible(!armyDockWasHidden);
     armyHadDock = false;
     syncPanelOpen();
+  };
+
+  /* ================================================================
+     Зал героев
+     ================================================================ */
+  function heroPanelBodyHTML() {
+    const altar = heroAltarLvl();
+    const th = thLevel();
+    const king = unitOf('king') || { id: 'king', name: 'Король', unlockTH: 7 };
+    const queen = unitOf('queen') || { id: 'queen', name: 'Королева', unlockTH: 9 };
+    const note = !altar
+      ? '<div class="heroes-note">' + icon('lock') +
+        '<span>Сначала построй <b>Зал героев</b>.</span></div>'
+      : '';
+    return [
+      '<div class="heroes-panel">',
+      note,
+      '  <div class="heroes-grid">' + [king, queen].map(function (u) {
+        return heroCardHTML(u, { altar: altar, th: th });
+      }).join('') + '</div>',
+      '</div>'
+    ].join('');
+  }
+
+  function refreshHeroesPanel(panel) {
+    if (!panel) return;
+    const body = panel.querySelector('.modal-body');
+    if (!body) return;
+    body.innerHTML = heroPanelBodyHTML();
+    bindHeroesPanel(panel);
+  }
+
+  function bindHeroesPanel(panel) {
+    if (!panel) return;
+    panel.querySelectorAll('[data-hero]').forEach(function (card) {
+      const id = card.getAttribute('data-hero');
+      drawUnit(card.querySelector('canvas'), id);
+      bindHeroCard(card, function () { refreshHeroesPanel(panel); });
+    });
+  }
+
+  UI.openHeroes = function () {
+    if (shopEl) UI.closeShop();
+    if (armyEl) UI.closeArmy();
+    if (sheetEl) UI.closeSheet();
+
+    const panel = UI.modal({
+      title: 'Зал героев',
+      icon: '#i-people',
+      bodyHTML: heroPanelBodyHTML(),
+      actions: [{ label: 'Закрыть', kind: 'dark' }]
+    });
+    bindHeroesPanel(panel);
+    sfx('click');
+    return panel;
   };
 
   /* ================================================================
@@ -1885,6 +1899,10 @@
     if (!out.upgrading && typeof sheetOpts.onTrain === 'function') {
       parts.push('<button type="button" class="btn btn-green sheet-train" data-act="train">' +
         icon('swords') + '<span>Тренировать</span></button>');
+    }
+    if (!out.upgrading && b.type === 'hero_altar' && (b.level || 0) > 0) {
+      parts.push('<button type="button" class="btn btn-green sheet-train" data-act="heroes">' +
+        icon('people') + '<span>Герои</span></button>');
     }
     const isCollector = !!(ld.production && ld.capacity);
     const pending = pendingOf(b);
@@ -2030,6 +2048,11 @@
           try { cb(b); } catch (e) { console.error('[sheet] onTrain', e); }
           return;
         }
+        if (act === 'heroes') {
+          UI.closeSheet();
+          try { UI.openHeroes(); } catch (e) { console.error('[sheet] onHeroes', e); }
+          return;
+        }
         if (act === 'move') {
           if (typeof sheetOpts.onMove !== 'function') return;
           const cb = sheetOpts.onMove;
@@ -2157,7 +2180,7 @@
         '<span>Убирается…</span></button>';
     } else if (free <= 0) {
       button = '<button type="button" class="btn btn-green poor" data-act="remove" data-poor="1">' +
-        icon('hammer') + '<span>Все строители заняты</span></button>';
+        icon('hammer') + '<span>Все бригады заняты</span></button>';
     } else {
       button = '<button type="button" class="btn btn-green" data-act="remove">' +
         icon('trash') + '<span>Убрать · ' + secs + 'с</span></button>';
@@ -2189,7 +2212,7 @@
     if (btn) {
       btn.addEventListener('click', function () {
         if (btn.getAttribute('data-poor') === '1') {
-          UI.toast('Все строители заняты', 'bad', '#i-hammer');
+          UI.toast('Все бригады заняты', 'bad', '#i-hammer');
           return;
         }
         const r = Sky.State.removeObstacle(o.uid);

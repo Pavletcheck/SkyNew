@@ -216,8 +216,8 @@
       progress: builtCount
     },
     {
-      id: 'builder1', group: 'village', title: 'Новый строитель', icon: 'people',
-      desc: 'Найми третьего строителя', goal: 1, reward: 15,
+      id: 'builder1', group: 'village', title: 'Новая бригада', icon: 'people',
+      desc: 'Найми третью бригаду', goal: 1, reward: 15,
       progress: function (g) { return Math.max(0, (num(g && g.builders) - 2)); }
     }
   ];

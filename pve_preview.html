@@ -1,9 +1,9 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="ru">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SkyNew — 100 PvE-баз (приёмка)</title>
+<title>SkyNew вЂ” 100 PvE-Р±Р°Р· (РїСЂРёС‘РјРєР°)</title>
 <style>
   :root{
     --bg:#0e1420; --panel:#161f31; --panel2:#1d2940; --line:#2a3954;
@@ -26,7 +26,7 @@
   .rowhdr{width:64px;flex:0 0 64px;display:flex;flex-direction:column;justify-content:center;
     align-items:flex-start;color:var(--dim);font-size:11px;letter-spacing:.4px;text-transform:uppercase}
   .rowhdr b{color:var(--text);font-size:15px;letter-spacing:0}
-  .cells{display:grid;grid-template-columns:repeat(10,1fr);gap:10px;flex:1}
+  .cells{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;flex:1}
   .cell{position:relative;border-radius:12px;overflow:hidden;background:#101826;
     border:1px solid var(--line);cursor:pointer;transition:transform .12s,border-color .12s,box-shadow .12s}
   .cell:hover{transform:translateY(-2px);border-color:#4a6392;box-shadow:0 8px 22px rgba(0,0,0,.45)}
@@ -69,10 +69,10 @@
 </head>
 <body>
 <header>
-  <h1>Sky<span>New</span> · 100 стратегических PvE-баз</h1>
-  <div class="sub">10 Цитаделей × 10 уровней. Генератор собирает 26 архетипов из исследования:
-    цитадель, кольца стен с воротами, камеры-компартменты, оборона внутри, добыча снаружи.
-    Клик по базе — увеличенный вид с подписями.</div>
+  <h1>Sky<span>New</span> В· 50 СЃС‚СЂР°С‚РµРіРёС‡РµСЃРєРёС… PvE-Р±Р°Р·</h1>
+  <div class="sub">10 Р¦РёС‚Р°РґРµР»РµР№ Г— 5 СѓСЂРѕРІРЅРµР№. Р“РµРЅРµСЂР°С‚РѕСЂ СЃРѕР±РёСЂР°РµС‚ 26 Р°СЂС…РµС‚РёРїРѕРІ РёР· РёСЃСЃР»РµРґРѕРІР°РЅРёСЏ:
+    С†РёС‚Р°РґРµР»СЊ, РєРѕР»СЊС†Р° СЃС‚РµРЅ СЃ РІРѕСЂРѕС‚Р°РјРё, РєР°РјРµСЂС‹-РєРѕРјРїР°СЂС‚РјРµРЅС‚С‹, РѕР±РѕСЂРѕРЅР° РІРЅСѓС‚СЂРё, РґРѕР±С‹С‡Р° СЃРЅР°СЂСѓР¶Рё.
+    РљР»РёРє РїРѕ Р±Р°Р·Рµ вЂ” СѓРІРµР»РёС‡РµРЅРЅС‹Р№ РІРёРґ СЃ РїРѕРґРїРёСЃСЏРјРё.</div>
   <div class="legend" id="legend"></div>
 </header>
 <main id="grid"></main>
@@ -81,15 +81,15 @@
   <div class="panel">
     <div class="phead">
       <div>
-        <h2 id="m-title">—</h2>
+        <h2 id="m-title">вЂ”</h2>
         <div class="meta" id="m-sub"></div>
       </div>
-      <button class="close" id="m-close">✕</button>
+      <button class="close" id="m-close">вњ•</button>
     </div>
     <div class="pbody">
       <div><canvas id="big" width="880" height="880"></canvas></div>
       <aside>
-        <h3>Состав</h3>
+        <h3>РЎРѕСЃС‚Р°РІ</h3>
         <div id="m-info"></div>
       </aside>
     </div>
@@ -118,13 +118,13 @@
     wall: { fill: '#5a6678', ink: '#202834' }
   };
   const SHORT = {
-    townhall: 'ЦИТ', cannon: 'ПУШ', archer_tower: 'БАШ', mortar: 'МОР',
-    air_defense: 'ПВО', wizard_tower: 'МАГ', air_sweeper: 'ВОЗ', hidden_tesla: 'ТЕС',
-    bomb_tower: 'БОМ', xbow: 'X-BO', inferno_tower: 'ИНФ', gold_mine: 'ШАХ',
-    elixir_collector: 'КОЛ', dark_drill: 'БУР', gold_storage: 'ЗОЛ', elixir_storage: 'ЭЛИ',
-    dark_storage: 'ДЭ', army_camp: 'ДИР', barracks: 'КАЗ', dark_barracks: 'ТКА',
-    spell_factory: 'ФАБ', dark_spell_factory: 'ТФА', laboratory: 'ЛАБ', clan_castle: 'ЗАМ',
-    builder_hut: 'МАС', hero_altar: 'ГЕР'
+    townhall: 'Р¦РРў', cannon: 'РџРЈРЁ', archer_tower: 'Р‘РђРЁ', mortar: 'РњРћР ',
+    air_defense: 'РџР’Рћ', wizard_tower: 'РњРђР“', air_sweeper: 'Р’РћР—', hidden_tesla: 'РўР•РЎ',
+    bomb_tower: 'Р‘РћРњ', xbow: 'X-BO', inferno_tower: 'РРќР¤', gold_mine: 'РЁРђРҐ',
+    elixir_collector: 'РљРћР›', dark_drill: 'Р‘РЈР ', gold_storage: 'Р—РћР›', elixir_storage: 'Р­Р›Р',
+    dark_storage: 'Р”Р­', army_camp: 'Р”РР ', barracks: 'РљРђР—', dark_barracks: 'РўРљРђ',
+    spell_factory: 'Р¤РђР‘', dark_spell_factory: 'РўР¤Рђ', laboratory: 'Р›РђР‘', clan_castle: 'Р—РђРњ',
+    builder_hut: 'РњРђРЎ', hero_altar: 'Р“Р•Р '
   };
 
   const levels = Sky.PveData.list;
@@ -150,7 +150,7 @@
     const ox = (W - cell * N) / 2, oy = (H - cell * N) / 2;
     ctx.clearRect(0, 0, W, H);
 
-    // поле
+    // РїРѕР»Рµ
     ctx.fillStyle = '#5f9b4a';
     ctx.fillRect(ox, oy, cell * N, cell * N);
     const g = ctx.createRadialGradient(W / 2, H / 2, cell * 6, W / 2, H / 2, cell * 30);
@@ -162,7 +162,7 @@
     if (!base) {
       ctx.fillStyle = '#c33';
       ctx.font = 'bold 14px sans-serif';
-      ctx.fillText('нет базы', 10, 24);
+      ctx.fillText('РЅРµС‚ Р±Р°Р·С‹', 10, 24);
       return;
     }
 
@@ -182,12 +182,12 @@
       }
     }
 
-    // стены
+    // СЃС‚РµРЅС‹
     ctx.fillStyle = CAT.wall.fill;
     for (const w of base.walls) {
       ctx.fillRect(ox + w.x * cell, oy + w.y * cell, cell + .4, cell + .4);
     }
-    // здания
+    // Р·РґР°РЅРёСЏ
     for (const b of base.buildings) {
       if (b.wall) continue;
       const cat = catOf(b);
@@ -222,33 +222,33 @@
     }
 
     if (opts.labels) {
-      // подписи снаружи не нужны, но рамку поля нарисуем
+      // РїРѕРґРїРёСЃРё СЃРЅР°СЂСѓР¶Рё РЅРµ РЅСѓР¶РЅС‹, РЅРѕ СЂР°РјРєСѓ РїРѕР»СЏ РЅР°СЂРёСЃСѓРµРј
       ctx.strokeStyle = 'rgba(0,0,0,.25)';
       ctx.lineWidth = 2;
       ctx.strokeRect(ox, oy, cell * N, cell * N);
     }
   }
 
-  /* ---------- легенда ---------- */
+  /* ---------- Р»РµРіРµРЅРґР° ---------- */
   const legend = document.getElementById('legend');
   const LS = [
-    ['#f2c14e', 'Цитадель'], ['#e5533d', 'Оборона'], ['#a06be0', 'Склады'],
-    ['#54c96b', 'Добыча'], ['#4a90d9', 'Армия / замок'], ['#9aa4b2', 'Прочее'],
-    ['#5a6678', 'Стены']
+    ['#f2c14e', 'Р¦РёС‚Р°РґРµР»СЊ'], ['#e5533d', 'РћР±РѕСЂРѕРЅР°'], ['#a06be0', 'РЎРєР»Р°РґС‹'],
+    ['#54c96b', 'Р”РѕР±С‹С‡Р°'], ['#4a90d9', 'РђСЂРјРёСЏ / Р·Р°РјРѕРє'], ['#9aa4b2', 'РџСЂРѕС‡РµРµ'],
+    ['#5a6678', 'РЎС‚РµРЅС‹']
   ];
   legend.innerHTML = LS.map(function (p) {
     return '<span><i style="background:' + p[0] + '"></i>' + p[1] + '</span>';
   }).join('');
 
-  /* ---------- сетка ---------- */
+  /* ---------- СЃРµС‚РєР° ---------- */
   const grid = document.getElementById('grid');
-  const rows = 10, cols = 10;
+  const rows = 10, cols = 5;
   for (let r = 0; r < rows; r++) {
     const row = document.createElement('div');
     row.className = 'row';
     const hdr = document.createElement('div');
     hdr.className = 'rowhdr';
-    hdr.innerHTML = '<b>TH' + (r + 1) + '</b><span>' + bases[r * 10].lv.regionName + '</span>';
+    hdr.innerHTML = '<b>TH' + (r + 1) + '</b><span>' + bases[r * 5].lv.regionName + '</span>';
     row.appendChild(hdr);
     const cells = document.createElement('div');
     cells.className = 'cells';
@@ -264,11 +264,11 @@
       const cap = document.createElement('div');
       cap.className = 'cap';
       cap.innerHTML = '<span><b>' + item.lv.id + '</b> ' + item.lv.name + '</span><span>' +
-        (item.base ? item.base.walls.length + ' ст.' : '—') + '</span>';
+        (item.base ? item.base.walls.length + ' СЃС‚.' : 'вЂ”') + '</span>';
       el.appendChild(cap);
       const badge = document.createElement('div');
       badge.className = 'thbadge';
-      badge.textContent = 'ур.' + item.lv.params;
+      badge.textContent = 'СѓСЂ.' + item.lv.params;
       el.appendChild(badge);
       el.addEventListener('click', function () { open(idx); });
       cells.appendChild(el);
@@ -277,7 +277,7 @@
     grid.appendChild(row);
   }
 
-  /* ---------- модалка ---------- */
+  /* ---------- РјРѕРґР°Р»РєР° ---------- */
   const modal = document.getElementById('modal');
   const big = document.getElementById('big');
   const mTitle = document.getElementById('m-title');
@@ -295,11 +295,11 @@
     const lv = item.lv;
     mTitle.textContent = lv.id + '. ' + lv.name;
     const spec = b && b.specId ? Sky.PveLayoutData.byId[b.specId] : null;
-    mSub.textContent = 'Цитадель ' + lv.th + ' · уровень ' + lv.params + '/10 · ' +
-      (spec ? spec.name : '—') + (b ? ' · ' + b.specId : '');
+    mSub.textContent = 'Р¦РёС‚Р°РґРµР»СЊ ' + lv.th + ' В· СѓСЂРѕРІРµРЅСЊ ' + lv.params + '/5 В· ' +
+      (spec ? spec.name : 'вЂ”') + (b ? ' В· ' + b.specId : '');
     drawBase(big, b, { labels: true });
 
-    if (!b) { mInfo.innerHTML = '<div class="kv"><b>База не собрана</b></div>'; modal.classList.add('on'); return; }
+    if (!b) { mInfo.innerHTML = '<div class="kv"><b>Р‘Р°Р·Р° РЅРµ СЃРѕР±СЂР°РЅР°</b></div>'; modal.classList.add('on'); return; }
 
     const counts = {};
     for (const x of b.buildings) {
@@ -315,18 +315,18 @@
     let html = '';
     for (const t of order) {
       if (!counts[t]) continue;
-      html += '<div class="kv"><span>' + shortName(t) + '</span><b>×' + counts[t] + '</b></div>';
+      html += '<div class="kv"><span>' + shortName(t) + '</span><b>Г—' + counts[t] + '</b></div>';
     }
-    html += '<div class="kv"><span>Стены</span><b>' + b.walls.length + '</b></div>';
-    html += '<div class="kv"><span>Лут</span><b>' + b.loot.gold.toLocaleString('ru-RU') + ' зол.</b></div>';
-    html += '<div class="kv"><span>Тёмный эликсир</span><b>' + b.loot.dark.toLocaleString('ru-RU') + '</b></div>';
-    html += '<h3 style="margin-top:18px">Сложность</h3><div class="bar"><i style="width:' +
-      (lv.params * 10) + '%"></i></div>';
+    html += '<div class="kv"><span>РЎС‚РµРЅС‹</span><b>' + b.walls.length + '</b></div>';
+    html += '<div class="kv"><span>Р›СѓС‚</span><b>' + b.loot.gold.toLocaleString('ru-RU') + ' Р·РѕР».</b></div>';
+    html += '<div class="kv"><span>РўС‘РјРЅС‹Р№ СЌР»РёРєСЃРёСЂ</span><b>' + b.loot.dark.toLocaleString('ru-RU') + '</b></div>';
+    html += '<h3 style="margin-top:18px">РЎР»РѕР¶РЅРѕСЃС‚СЊ</h3><div class="bar"><i style="width:' +
+      (lv.params * 20) + '%"></i></div>';
     html += '<div class="tags">' + ((spec && spec.weak) || []).map(function (w) {
       return '<span class="tag">' + w + '</span>';
     }).join('') + '</div>';
-    html += '<div class="note">Кольца: ' + (b.rings.length ? b.rings.join(' / ') : 'без стен') +
-      '. Камер: ~' + b.compartments + '.</div>';
+    html += '<div class="note">РљРѕР»СЊС†Р°: ' + (b.rings.length ? b.rings.join(' / ') : 'Р±РµР· СЃС‚РµРЅ') +
+      '. РљР°РјРµСЂ: ~' + b.compartments + '.</div>';
     mInfo.innerHTML = html;
     modal.classList.add('on');
   }
@@ -343,13 +343,14 @@
 
   window.__PVE_PREVIEW__ = { bases: bases };
 
-  // Прямая ссылка на базу: pve_preview.html?base=55
+  // РџСЂСЏРјР°СЏ СЃСЃС‹Р»РєР° РЅР° Р±Р°Р·Сѓ: pve_preview.html?base=55
   const qp = /[?&]base=(\d+)/.exec(location.search);
   if (qp) {
-    const id = Math.max(1, Math.min(100, parseInt(qp[1], 10) || 1));
+    const id = Math.max(1, Math.min(50, parseInt(qp[1], 10) || 1));
     setTimeout(function () { open(id - 1); }, 60);
   }
 })();
 </script>
 </body>
 </html>
+

@@ -379,9 +379,10 @@
     },
 
     /* ================= «Испытание Цитадели» ================= */
-    // Босс предыдущего региона ПвЕ: 10, 20, … 90-й уровень.
+    // Босс предыдущего региона ПвЕ: 5, 10, … 45-й уровень
+    // (по 5 уровней на Цитадель; для TH5 это 20, для TH10 — 45).
     citadelBossId(targetTH) {
-      return (Math.max(2, targetTH | 0) - 1) * 10;
+      return (Math.max(2, targetTH | 0) - 1) * 5;
     },
 
     // Сколько звёзд на боссе и зданий на максимуме нужно для перехода.
@@ -566,7 +567,7 @@
     },
 
     buildersForTH() {
-      // строителей дают только реально построенные домики мастера
+      // бригады дают только реально построенные хижины бригад
       let huts = 0;
       for (const b of this.game.buildings) {
         if (b.type === 'builder_hut' && b.level > 0) huts++;
@@ -586,7 +587,7 @@
     /* ================= кристаллы (гемы) ================= */
     maxBuilders() { return 5; },
 
-    // 3-й строитель открывается на TH5, 4-й — на TH8, 5-й — на TH9
+    // 3-я бригада открывается на TH5, 4-я — на TH8, 5-я — на TH9
     builderGateTH() {
       const n = this.game.builders || 0;
       if (n >= 4) return 9;
@@ -603,7 +604,7 @@
       return 1000;
     },
 
-    // свободное место под домик мастера: спираль от центра базы
+    // свободное место под хижину бригады: спираль от центра базы
     findBuilderHutSpot() {
       const def = this.def('builder_hut');
       if (!def) return null;
@@ -628,7 +629,7 @@
     buyBuilder() {
       const total = this.game.builders || 0;
       if (total >= this.maxBuilders()) {
-        return { ok: false, error: 'Все строители уже наняты' };
+        return { ok: false, error: 'Все бригады уже наняты' };
       }
       const gate = this.builderGateTH();
       if (this.thLevel() < gate) return { ok: false, error: 'Нужна Цитадель ' + gate };
@@ -936,7 +937,7 @@
     place(type, x, y, free) {
       const d = this.def(type);
       if (!d) return { ok: false, error: 'Неизвестное здание' };
-      // стены, домик мастера и ловушки не занимают строителя и ставятся мгновенно
+      // стены, хижина бригады и ловушки не занимают бригаду и ставятся мгновенно
       const isTrap = d.category === 'trap';
       const instant = type === 'wall' || type === 'builder_hut' || isTrap;
       if (!free) {
@@ -946,7 +947,7 @@
         } else if (this.countOf(type) >= this.limitOf(type)) {
           return { ok: false, error: 'Достигнут лимит зданий' };
         }
-        if (!instant && this.freeBuilders() <= 0) return { ok: false, error: 'Нет свободных строителей' };
+        if (!instant && this.freeBuilders() <= 0) return { ok: false, error: 'Нет свободных бригад' };
         if (!this.canPlace(type, x, y)) return { ok: false, error: 'Здесь нельзя строить' };
         const c = this.buildCost(type);
         if (c && !this.canAfford(c.cost, c.currency)) return { ok: false, error: 'Не хватает ресурсов' };
@@ -987,10 +988,10 @@
         if (!gate.ok) return { ok: false, error: gate.error, gate: gate };
       }
       const isWall = b.type === 'wall';
-      // Ловушки, как и стены, улучшаются мгновенно и не занимают строителя:
-      // ребёнку не нужно ждать и разбираться с очередью мастеров.
+      // Ловушки, как и стены, улучшаются мгновенно и не занимают бригаду:
+      // ребёнку не нужно ждать и разбираться с очередью бригад.
       const isInstant = isWall || this.isTrap(b.type);
-      if (!isInstant && this.freeBuilders() <= 0) return { ok: false, error: 'Нет свободных строителей' };
+      if (!isInstant && this.freeBuilders() <= 0) return { ok: false, error: 'Нет свободных бригад' };
       if (!this.canAfford(ld.cost || 0, ld.currency || 'gold')) return { ok: false, error: 'Не хватает ресурсов' };
       this.spend(ld.cost || 0, ld.currency || 'gold');
       if (isInstant) {
@@ -1115,7 +1116,7 @@
       const o = (this.game.obstacles || []).find(x => x.uid === uid);
       if (!o) return { ok: false, error: 'Препятствие не найдено' };
       if (o.end) return { ok: false, error: 'Уже убирается' };
-      if (this.freeBuilders() <= 0) return { ok: false, error: 'Нет свободных строителей' };
+      if (this.freeBuilders() <= 0) return { ok: false, error: 'Нет свободных бригад' };
       o.end = this.now() + this.obstacleSeconds(o.kind) * 1000;
       this.changed();
       return { ok: true, obstacle: o };
@@ -1625,7 +1626,7 @@
       const ld = u.levels[next - 1];
       if (!ld) return { ok: false, error: 'Максимальный уровень' };
       if ((ld.th || 1) > this.thLevel()) return { ok: false, error: 'Нужна ратуша выше' };
-      // герой улучшается мгновенно: строитель не требуется и не занимается
+      // герой улучшается мгновенно: бригада не требуется и не занимается
       if (!this.canAfford(ld.cost || 0, ld.currency || 'dark')) return { ok: false, error: 'Не хватает ресурсов' };
       this.spend(ld.cost || 0, ld.currency || 'dark');
       this.game.heroes[id] = { level: next, upgrading: false };
@@ -2083,7 +2084,7 @@
         }
       }
 
-      // домики мастера могли достроиться/исчезнуть — пересчитываем строителей
+      // хижины бригад могли достроиться/исчезнуть — пересчитываем бригады
       if (this.syncBuilders()) dirty = true;
 
       // завершение уборки препятствий: +1 гем

@@ -85,8 +85,8 @@
       levels: [{ lvl: 1, th: 1, hp: 250, cost: 200, currency: 'elixir', time: 60 }]
     },
     builder_hut: {
-      id: 'builder_hut', name: 'Домик строителя', category: 'other', size: [2, 2], unlockTH: 1,
-      color: '#b98a5a', desc: 'Здесь живёт строитель.',
+      id: 'builder_hut', name: 'Хижина бригады', category: 'other', size: [2, 2], unlockTH: 1,
+      color: '#b98a5a', desc: 'Здесь живёт бригада.',
       levels: [{ lvl: 1, th: 1, hp: 250, cost: 0, currency: 'gems', time: 0 }]
     },
     laboratory: {

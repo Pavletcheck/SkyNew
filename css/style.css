@@ -116,6 +116,7 @@ body { touch-action: none; }
   top: calc(8px + var(--safe-t));
   left: 8px; right: 8px;
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   gap: 8px;
   pointer-events: none;
@@ -148,6 +149,265 @@ body { touch-action: none; }
 .hud-right { margin-left: auto; display: flex; gap: 6px; align-items: center; }
 .builder-pill { display: flex; align-items: center; gap: 4px; }
 .builder-pill svg { width: 24px; height: 24px; }
+
+/* --- ресурсы в HUD: компактные карточки, крупная иконка + число --- */
+.sky-res {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 760px;
+}
+.hud-extra { display: flex; align-items: center; gap: 6px; }
+
+.hud-level {
+  flex: none;
+  width: 58px;
+  height: 52px;
+  padding: 4px 6px 9px;
+  border: 2px solid var(--line, #0f1729);
+  border-radius: 15px;
+  background: linear-gradient(180deg, #46588a, #2b3a5b);
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  cursor: pointer;
+  position: relative;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, .28), inset 0 1px 0 rgba(255, 255, 255, .08);
+}
+.hud-level:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0, 0, 0, .28), inset 0 1px 0 rgba(255, 255, 255, .08); }
+.hud-level .lvl-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 3px;
+  font-size: 11px;
+  line-height: 1;
+  color: #cfd9ee;
+  white-space: nowrap;
+}
+.hud-level .lvl-top b { font-size: 18px; line-height: 1; color: #ffe9a8; }
+.hud-level .lvl-bar {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 4px;
+  height: 4px;
+  border-radius: 99px;
+  background: rgba(0, 0, 0, .5);
+  overflow: hidden;
+}
+.hud-level .lvl-bar i {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #ffdc72, #e9a51b);
+  transition: width .25s ease;
+}
+
+.sky-pill-btn {
+  appearance: none;
+  -webkit-appearance: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.res-card {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex: none;
+  min-width: 0;
+  height: 52px;
+  padding: 5px 10px 9px;
+  border: 2px solid rgba(0, 0, 0, .5);
+  border-radius: 15px;
+  background: linear-gradient(180deg, rgba(40, 54, 84, .95), rgba(19, 27, 45, .95));
+  box-shadow: 0 3px 0 rgba(0, 0, 0, .28), inset 0 1px 0 rgba(255, 255, 255, .07);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  color: #f4f8ff;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  backdrop-filter: blur(4px);
+}
+.res-card:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0, 0, 0, .28), inset 0 1px 0 rgba(255, 255, 255, .07); }
+
+.res-card.gold { --res: #f6c945; --res-line: rgba(246, 201, 69, .6); --res-soft: rgba(246, 201, 69, .17); --res-glow: rgba(255, 220, 114, .32); }
+.res-card.elixir { --res: #3FB8FF; --res-line: rgba(63, 184, 255, .6); --res-soft: rgba(63, 184, 255, .17); --res-glow: rgba(120, 220, 255, .3); }
+.res-card.dark { --res: #9b7bff; --res-line: rgba(155, 123, 255, .65); --res-soft: rgba(155, 123, 255, .18); --res-glow: rgba(160, 130, 255, .3); }
+.res-card.gem { --res: #57d36b; --res-line: rgba(87, 211, 107, .6); --res-soft: rgba(87, 211, 107, .17); --res-glow: rgba(120, 240, 140, .32); }
+
+.res-ic {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 2px solid var(--res-line, rgba(255, 255, 255, .28));
+  background: radial-gradient(circle at 32% 26%, rgba(255, 255, 255, .22), transparent 58%), var(--res-soft, rgba(255, 255, 255, .08));
+  box-shadow: inset 0 0 10px rgba(0, 0, 0, .35), 0 0 9px var(--res-glow, rgba(255, 255, 255, .12));
+}
+.res-ic svg { width: 22px; height: 22px; }
+
+.res-txt {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  min-width: 42px;
+  padding-bottom: 3px;
+  line-height: 1;
+}
+.res-card .val {
+  font-size: 18px;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: .2px;
+  color: #f7faff;
+  white-space: nowrap;
+}
+.res-card .cap {
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--dim);
+  white-space: nowrap;
+}
+.res-card .res-bar {
+  position: absolute;
+  left: 9px;
+  right: 9px;
+  bottom: 4px;
+  height: 4px;
+  border-radius: 99px;
+  background: rgba(0, 0, 0, .45);
+  overflow: hidden;
+  pointer-events: none;
+}
+.res-card .res-bar i {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--res, #9fd0ff), var(--res-glow, #d9ecff));
+  transition: width .3s ease;
+}
+
+/* склад полон: мягкая рамка + свечение + галочка у иконки, число не краснеет */
+.res-card.full {
+  border-color: var(--res-line, rgba(184, 247, 196, .5));
+  box-shadow: 0 0 0 2px rgba(184, 247, 196, .24), 0 0 15px var(--res-glow, rgba(120, 255, 160, .22)), 0 3px 0 rgba(0, 0, 0, .26);
+}
+.res-card.full .cap { color: #b8f7c4; }
+.res-card.full .res-bar i { background: linear-gradient(90deg, var(--res, #9fd0ff), #a9f3b8); }
+.res-card.full .res-ic::after {
+  content: "✓";
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 14px;
+  height: 14px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1.5px solid #1d6b30;
+  background: #43b45b;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 900;
+  line-height: 1;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .4);
+}
+
+/* кристаллы — отдельная кнопка-витрина с плюсом */
+.res-card.gem { gap: 5px; padding: 5px 8px; }
+.res-card.gem .val { font-size: 17px; }
+.res-plus {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  border-radius: 50%;
+  border: 1.5px solid #1d6b30;
+  background: linear-gradient(180deg, #5bd374, #2f9e48);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, .3);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 900;
+  line-height: 1;
+  pointer-events: none;
+}
+
+/* кубки и строители — компактные чипы рядом с ресурсами */
+.hud-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  min-height: 46px;
+  padding: 0 10px 0 8px;
+  border: 2px solid rgba(0, 0, 0, .5);
+  border-radius: 14px;
+  background: rgba(20, 29, 47, .82);
+  box-shadow: 0 3px 0 rgba(0, 0, 0, .25);
+  color: #ffe9a8;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  cursor: pointer;
+  backdrop-filter: blur(4px);
+}
+.hud-chip svg { width: 22px; height: 22px; flex: none; }
+.hud-chip .val { font-size: 15px; line-height: 1; }
+.hud-chip .cap { font-size: 11px; font-weight: 700; color: var(--dim); margin-left: 0; }
+.hud-chip:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0, 0, 0, .25); }
+.hud-chip.builder { color: #b8f7c4; }
+.hud-chip.builder .cap { color: var(--dim); }
+.hud-chip.builder.none, .hud-chip.builder.none .free, .hud-chip.builder.none .cap { color: #ffb3a8; }
+
+.res-card:focus-visible, .hud-chip:focus-visible, .hud-level:focus-visible {
+  outline: 2px solid #9fd0ff;
+  outline-offset: 2px;
+}
+
+@media (max-width: 520px) {
+  #hud { top: calc(6px + var(--safe-t)); gap: 5px; }
+  /* на телефоне уровень и карточки ресурсов делят общие строки */
+  .sky-res { display: contents; }
+  .hud-extra { gap: 5px; }
+  .hud-level { width: 54px; height: 50px; padding: 3px 4px 9px; border-radius: 14px; }
+  .hud-level .lvl-top { font-size: 10px; gap: 2px; }
+  .hud-level .lvl-top b { font-size: 16px; }
+  .hud-level .lvl-bar { left: 7px; right: 7px; bottom: 3px; height: 3px; }
+  .res-card { height: 50px; gap: 5px; padding: 4px 8px 9px; border-radius: 14px; }
+  .res-ic { width: 32px; height: 32px; }
+  .res-ic svg { width: 21px; height: 21px; }
+  .res-card .val { font-size: 17px; }
+  .res-card .cap { font-size: 10px; }
+  .res-txt { min-width: 38px; }
+  .res-card .res-bar { left: 8px; right: 8px; bottom: 3px; height: 3px; }
+  .res-card.gem { padding: 4px 7px; gap: 4px; }
+  .res-card.gem .val { font-size: 17px; }
+  .res-plus { width: 18px; height: 18px; font-size: 14px; }
+  .hud-chip { min-height: 48px; gap: 4px; padding: 0 9px 0 7px; border-radius: 14px; }
+  .hud-chip svg { width: 20px; height: 20px; }
+  .hud-chip .val { font-size: 14px; }
+  .hud-chip .cap { font-size: 10px; }
+}
 
 /* ============ док (нижнее меню) ============ */
 #dock {

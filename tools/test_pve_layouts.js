@@ -1,5 +1,5 @@
 /* Проверка генератора ПвЕ-раскладок: node tools/test_pve_layouts.js
-   Генерирует все 100 уровней и проверяет инварианты. */
+   Генерирует все 50 уровней (10 Цитаделей × 5) и проверяет инварианты. */
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
@@ -43,6 +43,25 @@ function hpOf(def, lvl) {
   const l = def.levels[Math.max(0, Math.min(def.levels.length - 1, lvl - 1))];
   return (l && l.hp) || 0;
 }
+
+/* --- структура кампании: 50 уровней, по 5 на Цитадель --- */
+ok('уровней ровно 50', levels.length === 50, levels.length);
+ok('id идут 1..50 подряд',
+  levels.every((lv, i) => lv.id === i + 1) && levels[49].id === 50,
+  { first: levels[0] && levels[0].id, last: levels[49] && levels[49].id });
+
+const perTH = {};
+for (const lv of levels) perTH[lv.th] = (perTH[lv.th] || 0) + 1;
+ok('по 5 уровней на каждую из 10 Цитаделей',
+  Object.keys(perTH).length === 10 && Object.keys(perTH).every(th => perTH[th] === 5),
+  perTH);
+ok('последний уровень — Цитадель 10',
+  levels[49].th === 10 && levels[49].region === 10,
+  { th: levels[49].th, region: levels[49].region });
+ok('регион = ceil(id/5)',
+  levels.every(lv => lv.region === Math.ceil(lv.id / 5)));
+ok('в реестре 26 архетипов', Sky.PveLayoutData.total === 26,
+  Sky.PveLayoutData.total);
 
 const bases = [];
 const t0 = Date.now();
@@ -118,6 +137,20 @@ for (const lv of levels) {
   });
 }
 
+// все 26 архетипов должны встретиться среди 50 уровней
+const usedSpecs = new Set(bases.map(b => b.spec).filter(Boolean));
+ok('использованы все 26 архетипов', usedSpecs.size === 26,
+  { used: usedSpecs.size, list: Array.from(usedSpecs) });
+ok('у каждого уровня есть архетип', bases.length === 50 &&
+  bases.every(b => !!b.spec), bases.filter(b => !b.spec).map(b => b.id));
+ok('соседние уровни региона не повторяют архетип', (() => {
+  for (let i = 1; i < bases.length; i++) {
+    if (bases[i].th !== bases[i - 1].th) continue;
+    if (bases[i].spec === bases[i - 1].spec) return false;
+  }
+  return true;
+})(), bases.map(b => b.id + ':' + b.spec));
+
 // детерминизм
 for (let i = 0; i < levels.length; i += 7) {
   const a = Sky.PveLayouts.build(levels[i]);
@@ -149,7 +182,7 @@ for (const b of bases) {
 }
 
 console.log('');
-console.log('TH | баз | стен ср. | зданий ср. | HP ср.   | лут ср.  | стены 1→10');
+console.log('TH | баз | стен ср. | зданий ср. | HP ср.   | лут ср.  | стены 1→5');
 console.log('---+-----+----------+------------+----------+----------+------------------');
 for (let th = 1; th <= 10; th++) {
   const r = byTh[th];

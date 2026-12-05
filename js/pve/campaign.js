@@ -25,10 +25,9 @@
   // Сверху резервируем место под панель и стек тостов (до двух подряд).
   function uiTopPad() { return viewW() < 520 ? 240 : 176; }
 
-  /* 10 точек на острове: две дуги по пять */
+  /* 5 точек на острове: по одной на уровень Цитадели, дугой слева направо */
   const SLOTS = [
-    [-176, -48], [-88, -64], [0, -72], [88, -64], [176, -48],
-    [176, 40], [88, 58], [0, 66], [-88, 58], [-176, 40]
+    [-176, -38], [-88, -64], [0, -72], [88, -64], [176, -38]
   ];
 
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
@@ -119,8 +118,10 @@
     levels: (Sky.PveData && Sky.PveData.levels) || {},
     list: (Sky.PveData && Sky.PveData.list) || [],
 
+    /* Цитадель уровня: 1–5 → 1, 6–10 → 2, … 46–50 → 10. */
     requiredTH(id) {
-      return Math.max(1, Math.ceil((id | 0) / 10));
+      id = Math.max(1, id | 0);
+      return Math.max(1, Math.floor((id - 1) / 5) + 1);
     },
 
     /* Ленивая инициализация прогресса: state.js не трогаем. */
@@ -130,6 +131,11 @@
       if (!g.pve || typeof g.pve !== 'object') g.pve = {};
       const p = g.pve;
       if (!p.stars || typeof p.stars !== 'object') p.stars = {};
+      // после сокращения ПвЕ до 50 уровней чистим звёзды старых сейвов
+      for (const k in p.stars) {
+        const n = k | 0;
+        if (n < 1 || n > 50) delete p.stars[k];
+      }
       if (!p.best || typeof p.best !== 'object') p.best = {};
       return p;
     },
@@ -152,6 +158,29 @@
       let n = 0;
       for (const k in p.stars) n += clamp(p.stars[k] | 0, 0, 3);
       return n;
+    },
+
+    /* Прогресс Цитадели: 5 уровней, максимум 15 звёзд.
+       region — номер региона/Цитадели (1..10). */
+    regionProgress(region) {
+      const r = clamp(Math.round(region) || 1, 1, this.regions.length || 10);
+      let stars = 0, cleared = 0;
+      for (let k = 0; k < 5; k++) {
+        const id = (r - 1) * 5 + k + 1;
+        if (!this.levels[id]) continue;
+        const s = this.stars(id);
+        stars += s;
+        if (s > 0) cleared++;
+      }
+      return {
+        region: r,
+        th: r,
+        levels: 5,
+        stars: stars,
+        max: 15,
+        cleared: cleared,
+        percent: Math.round(stars / 15 * 100)
+      };
     },
 
     /* Остаток первой награды, который не влез в склады. */
@@ -245,8 +274,8 @@
       let th = 1;
       try { th = Sky.State.thLevel(); } catch (e) { th = 1; }
 
-      // Первый уровень региона — витрина требования Цитадели.
-      if (id % 10 === 1 && th < needTH) {
+      // Первый уровень региона — витрина требования Цитадели (1, 6, 11, …).
+      if ((id - 1) % 5 === 0 && th < needTH) {
         return { ok: false, reason: 'Нужна Цитадель ' + needTH, code: 'th' };
       }
       if (id > 1 && this.stars(id - 1) < 1) {
@@ -497,9 +526,9 @@
       const c = regionCenter(i);
       const region = Pve.regions[i] || { th: i + 1, name: 'Регион ' + (i + 1), accent: '#7ddf6a' };
       const levels = [];
-      for (let k = 0; k < 10; k++) {
+      for (let k = 0; k < 5; k++) {
         levels.push({
-          id: i * 10 + k + 1,
+          id: i * 5 + k + 1,
           x: c.x + SLOTS[k][0],
           y: c.y + SLOTS[k][1]
         });
@@ -626,7 +655,7 @@
 
   function focusOnLevel(id) {
     const dots = mapData().dots;
-    const isle = mapData().isles[clamp(Math.floor((id - 1) / 10), 0, 9)];
+    const isle = mapData().isles[clamp(Math.floor((id - 1) / 5), 0, 9)];
     if (!dots.length || !isle) return;
     M.focusId = id;
     M.cam.x = isle.cx;
@@ -649,7 +678,8 @@
       '<button type="button" class="pve-home" data-act="home" aria-label="Домой">' + icon('i-home') + '</button>' +
       '<div class="pve-title panel"><b>Кампания</b><span>Небесные острова</span></div>' +
       '<div class="pve-stars panel" title="Собрано звёзд">' + icon('i-star') +
-        '<b id="pve-stars-num">0</b><span id="pve-stars-max">/ 300</span></div>';
+        '<b id="pve-stars-num">0</b><span id="pve-stars-max">/ ' +
+        ((Sky.PveData && Sky.PveData.totalStars) || 150) + '</span></div>';
     root.appendChild(top);
 
     const zoom = document.createElement('div');
@@ -698,7 +728,7 @@
     const totalEl = document.getElementById('pve-stars-num');
     if (totalEl) totalEl.textContent = String(Pve.totalStars());
     const maxEl = document.getElementById('pve-stars-max');
-    const totalMax = (Sky.PveData && Sky.PveData.totalStars) || 300;
+    const totalMax = (Sky.PveData && Sky.PveData.totalStars) || 150;
     if (maxEl) maxEl.textContent = '/ ' + totalMax;
 
     const st = Pve.nextStatus();
@@ -743,6 +773,11 @@
       starHtml += '<span class="pve-mstar' + (i < stars ? ' on' : '') + '">' + icon('i-star') + '</span>';
     }
 
+    const rp = Pve.regionProgress(lv.region);
+    const progressHtml =
+      '<div class="pve-best">Регион: <b>' + rp.stars + ' / ' + rp.max + '</b>' +
+      ' · пройдено ' + rp.cleared + ' из ' + rp.levels + '</div>';
+
     const reward = lv.firstReward || {};
     let rewardHtml = '';
     if (stars > 0) {
@@ -769,6 +804,7 @@
       '  </div>',
       '  <div class="pve-lv-name">' + lv.name + '</div>',
       '  <div class="pve-lv-stars">' + starHtml + '</div>',
+      progressHtml,
       rewardHtml,
       can.ok ? '' : '<div class="pve-lock">' + icon('i-lock') + '<span>' + can.reason + '</span></div>',
       '</div>'

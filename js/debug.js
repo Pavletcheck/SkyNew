@@ -54,16 +54,16 @@
       }
       S.changed();
     });
-    add('Пройти 10 уровней ПвЕ', () => {
+    add('Пройти всё ПвЕ', () => {
       if (!Sky.Pve) { console.warn('[debug] Sky.Pve не загружен'); return; }
       const pve = Sky.Pve.state();
-      for (let i = 1; i <= 10; i++) pve.stars[i] = 3;
-      // для проверки разблокировки региона 2 нужна Цитадель 2
+      const total = (Sky.PveData && Sky.PveData.total) || 50;
+      for (let i = 1; i <= total; i++) pve.stars[i] = 3;
       const t = Sky.State.th();
-      if (t && (t.level || 1) < 2) { t.level = 2; t.upTo = null; t.upEnd = null; }
+      if (t) { t.level = 10; t.upTo = null; t.upEnd = null; }
       Sky.State.changed();
       Sky.Pve.refresh();
-      if (Sky.UI && Sky.UI.toast) Sky.UI.toast('Уровни 1–10 пройдены', 'good', '#i-star');
+      if (Sky.UI && Sky.UI.toast) Sky.UI.toast('Все ' + total + ' уровней ПвЕ пройдены', 'good', '#i-star');
     });
     add('Сброс', () => { if (confirm('Сбросить прогресс?')) Sky.State.reset(); });
     const stat = (text) => {
