@@ -613,7 +613,18 @@
 
   function blockedIdx(grid, i) { return grid.blocked[i] === 1; }
 
-  function findPath(sx, sy, gx, gy, grid) {
+  // Всадники с jumpWalls перепрыгивают частокол, не ломая его.
+  function jumpOverWalls(u) {
+    return !!(u && (u.jumpWalls || (u.def && u.def.jumpWalls)));
+  }
+
+  // Обычный юнит останавливается у стены и ломает её; кавалерия — нет.
+  function shouldStopAtWall(u, wall) {
+    return !!wall && !wall.destroyed && !(wall.jumpedUntil > S.clock) && !jumpOverWalls(u);
+  }
+
+  function findPath(sx, sy, gx, gy, grid, opts) {
+    const jumpWalls = !!(opts && opts.jumpWalls);
     sx = clamp(sx | 0, 0, N - 1); sy = clamp(sy | 0, 0, N - 1);
     gx = clamp(gx | 0, 0, N - 1); gy = clamp(gy | 0, 0, N - 1);
     const start = sy * N + sx;
@@ -652,7 +663,8 @@
           }
           let step = dx && dy ? 1.4142 : 1;
           const wall = grid.wallRef[ni];
-          if (wall && !wall.destroyed && !(wall.jumpedUntil > S.clock)) step += 30;
+          // Кавалерия считает стену обычной клеткой и летит напрямик.
+          if (wall && !wall.destroyed && !(wall.jumpedUntil > S.clock) && !jumpWalls) step += 30;
           const ng = pfG[cur] + step;
           if (pfStamp[ni] !== pfGen || ng < pfG[ni]) {
             pfStamp[ni] = pfGen;
@@ -1125,6 +1137,10 @@
       range: Math.max(0.8, st.range || 0.5),
       speed: Math.max(0.35, (st.speed || 16) / 16),
       flying: isFlying(id, def),
+      jumpWalls: !!(def && def.jumpWalls),
+      jumpT: 0,
+      jumpDur: 0,
+      jumpCell: -1,
       role: roleOf(id, def),
       housing: isHero ? 0 : (def.housing || 1),
       target: null,
@@ -1248,7 +1264,7 @@
     if (!goal) { u.path = null; return false; }
     const sx = clamp(Math.floor(u.x), 0, N - 1);
     const sy = clamp(Math.floor(u.y), 0, N - 1);
-    u.path = findPath(sx, sy, goal.x, goal.y, S.grid);
+    u.path = findPath(sx, sy, goal.x, goal.y, S.grid, { jumpWalls: jumpOverWalls(u) });
     u.pathT = 0.7;
     return !!u.path;
   }
@@ -1266,6 +1282,25 @@
 
   function moveMult(u) {
     return rageMult(u) * slowMult(u);
+  }
+
+  // Длительность дуги прыжка подбираем по скорости, чтобы всадник
+  // успевал перелететь клетку частокола, а не «зависал» на ней.
+  function jumpAnimDur(u) {
+    return clamp(1.15 / Math.max(0.45, u.speed || 1), 0.45, 0.95);
+  }
+
+  function startJump(u) {
+    u.jumpDur = jumpAnimDur(u);
+    u.jumpT = u.jumpDur;
+    addEffect('puff', u.x, u.y, 0.5, 9);
+  }
+
+  // Вертикальный подъём спрайта над землёй (в пикселях экрана).
+  function jumpLiftPx(u) {
+    if (!(u.jumpT > 0) || !(u.jumpDur > 0)) return 0;
+    const k = clamp(1 - u.jumpT / u.jumpDur, 0, 1);
+    return Math.sin(k * Math.PI) * 30;
   }
 
   function moveUnit(u, dt, t) {
@@ -1291,12 +1326,23 @@
       const wp = u.path[0];
       const wall = S.grid.wallRef[wp.y * N + wp.x];
       if (wall && !wall.destroyed && !(wall.jumpedUntil > S.clock)) {
-        const wd = rectDist(u.x, u.y, wall);
-        if (wd <= u.range + 0.45) {
-          u.target = wall;
-          u.path = null;
-          return false;
+        if (shouldStopAtWall(u, wall)) {
+          const wd = rectDist(u.x, u.y, wall);
+          if (wd <= u.range + 0.45) {
+            u.target = wall;
+            u.path = null;
+            return false;
+          }
+        } else {
+          // Кавалерия не бьёт стену, а перелетает её: путь не сбрасываем.
+          const cell = wp.y * N + wp.x;
+          if (u.jumpCell !== cell) {
+            u.jumpCell = cell;
+            startJump(u);
+          }
         }
+      } else if (u.jumpCell !== -1) {
+        u.jumpCell = -1;
       }
       const tx = wp.x + 0.5, ty = wp.y + 0.5;
       const dx = tx - u.x, dy = ty - u.y;
@@ -1318,11 +1364,13 @@
 
     // путь не найден — идём напрямую, ломая ближайшую стену
     let nw = null, nd = 2.5;
-    for (let i = 0; i < S.walls.length; i++) {
-      const w = S.walls[i];
-      if (w.destroyed || w.jumpedUntil > S.clock) continue;
-      const d = rectDist(u.x, u.y, w);
-      if (d < nd) { nd = d; nw = w; }
+    if (!jumpOverWalls(u)) {
+      for (let i = 0; i < S.walls.length; i++) {
+        const w = S.walls[i];
+        if (w.destroyed || w.jumpedUntil > S.clock) continue;
+        const d = rectDist(u.x, u.y, w);
+        if (d < nd) { nd = d; nw = w; }
+      }
     }
     if (nw) { u.target = nw; return false; }
 
@@ -1515,6 +1563,7 @@
       u.animTime += dt;
       u.wasMoving = false;
       u.hitT = Math.max(0, u.hitT - dt);
+      u.jumpT = Math.max(0, (u.jumpT || 0) - dt);
       u.anim = Math.max(0, u.anim - dt);
       u.atkCd -= dt;
       u.retargetT -= dt;
@@ -3626,6 +3675,7 @@
 
   function drawUnit(ctx, u, now) {
     const p = Sky.Iso.project(u.x, u.y);
+    const jumpLift = jumpLiftPx(u);
 
     if (Sky.Assets && Sky.Assets.unitFrame && Sky.Assets.hasUnit && Sky.Assets.hasUnit(u.id)) {
       let anim = 'idle';
@@ -3650,7 +3700,7 @@
       if (rec) {
         const sh = rec.w * 0.17;
         ctx.save();
-        ctx.globalAlpha = u.dead ? 0.1 : 0.2;
+        ctx.globalAlpha = u.dead ? 0.1 : (jumpLift > 0 ? 0.13 : 0.2);
         ctx.fillStyle = '#000';
         ctx.beginPath();
         ctx.ellipse(p.x, p.y, sh, sh * 0.42, 0, 0, TAU);
@@ -3662,7 +3712,7 @@
         }
         if (alpha > 0.01) {
           ctx.save();
-          ctx.translate(p.x, p.y);
+          ctx.translate(p.x, p.y - jumpLift);
           ctx.globalAlpha *= alpha;
           ctx.drawImage(rec.img, -rec.ax, -rec.ay, rec.w, rec.h);
           ctx.restore();
@@ -3671,7 +3721,7 @@
           ctx.save();
           ctx.globalAlpha = Math.min(0.55, u.hitT * 3);
           ctx.beginPath();
-          ctx.arc(p.x, p.y - 34, 18, 0, TAU);
+          ctx.arc(p.x, p.y - jumpLift - 34, 18, 0, TAU);
           ctx.fillStyle = '#fff';
           ctx.fill();
           ctx.restore();
@@ -3695,7 +3745,7 @@
       let ok = false;
       try {
         ctx.save();
-        ctx.translate(p.x, p.y);
+        ctx.translate(p.x, p.y - jumpLift);
         Sky.Art.drawUnit(ctx, {
           type: u.id,
           time: now,
@@ -3715,7 +3765,7 @@
           ctx.save();
           ctx.globalAlpha = Math.min(0.55, u.hitT * 3);
           ctx.beginPath();
-          ctx.arc(p.x, p.y - 34, 18, 0, TAU);
+          ctx.arc(p.x, p.y - jumpLift - 34, 18, 0, TAU);
           ctx.fillStyle = '#fff';
           ctx.fill();
           ctx.restore();
@@ -3737,7 +3787,7 @@
     const big = u.housing >= 20 ? 1.7 : u.housing >= 10 ? 1.45 : u.housing >= 5 ? 1.22 : 1;
     const r = 10 * big;
     const bob = Math.sin(now * 0.006 + u.bob) * (u.role === 'healer' ? 2.5 : 1.2);
-    const lift = u.flying ? 24 : 0;
+    const lift = (u.flying ? 24 : 0) + jumpLift;
     const y = p.y - r * 1.1 - lift + bob;
 
     // тень
@@ -4423,7 +4473,7 @@
       }
       for (let i = 0; i < S.units.length; i++) {
         const u = S.units[i];
-        if (!u.dead || u.deathT != null) list.push({ k: 2, u, d: u.x + u.y });
+        if (!u.dead || u.deathT != null) list.push({ k: 2, u, d: u.x + u.y + (u.jumpT > 0 ? 0.75 : 0) });
       }
       // Ловушка видна только в момент срабатывания — короткая вспышка.
       for (let i = 0; i < S.traps.length; i++) {
@@ -4820,6 +4870,12 @@
   Sky.Battle.state = S;
   Sky.Battle.scene = scene;
   Sky.Battle.fitCamera = fitCamera;
+  // Небольшие хуки для node-тестов (движок грузится в vm без canvas).
+  Sky.Battle._test = {
+    findPath: findPath,
+    jumpOverWalls: jumpOverWalls,
+    shouldStopAtWall: shouldStopAtWall
+  };
   Sky.Battle.start = function (params) {
     register();
     if (Sky.Scenes) Sky.Scenes.go('battle', params || {});

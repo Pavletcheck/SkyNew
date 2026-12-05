@@ -695,9 +695,9 @@ UNIT_SPECS = [
     dict(id="minion", name="Бес", src="Миньон", role="air", cost=20, projectile="dark_bolt",
          color="#6b4fa8", barracks=1, dark=True,
          desc="Дешёвый воздушный стрелок. Хорош роем, но быстро падает от ПВО."),
-    dict(id="hog", name="Кабанщик", src="Хог", role="melee", cost=60, projectile="none",
-         color="#b06a3a", barracks=2, dark=True,
-         desc="Перепрыгивает стены и идёт прямо к обороне, не тратя время на проход."),
+    dict(id="hog", name="Кавалерия", src="Хог", role="melee", cost=60, projectile="none",
+         color="#b06a3a", barracks=2, dark=True, jump_walls=True,
+         desc="Быстрый всадник: перепрыгивает частокол и стены, не ломая их, и сразу атакует постройки внутри."),
     dict(id="valkyrie", name="Валькирия", src="Валькирия", role="melee", cost=90, projectile="none",
          color="#d07a3a", barracks=3, dark=True,
          desc="Ближний бой с площадным уроном: крутит топор и задевает всех вокруг."),
@@ -779,6 +779,8 @@ def build_units() -> dict:
             "desc": spec["desc"],
             "levels": levels,
         }
+        if spec.get("jump_walls"):
+            units[spec["id"]]["jumpWalls"] = True
         if spec["id"] == "healer":
             units[spec["id"]]["attackSpeed"] = 1
             units[spec["id"]]["targets"] = "ground"

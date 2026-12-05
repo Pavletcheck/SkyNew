@@ -21,12 +21,12 @@ ctx.window = ctx;
 vm.createContext(ctx);
 
 const files = [
-  'js/config.js', 'js/core/bus.js', 'js/core/scenes.js',
+  'js/config.js', 'js/core/iso.js', 'js/core/bus.js', 'js/core/scenes.js',
   'js/data/buildings.js', 'js/data/traps.js', 'js/data/units.js', 'js/data/townhall.js',
   'js/data/spells.js', 'js/data/index.js', 'js/data/econ.js',
   'js/pve/levels.js', 'js/pve/layouts_data.js', 'js/pve/campaign.js',
   'js/core/state.js',
-  'js/battle/enemybase.js', 'js/core/match.js'
+  'js/battle/enemybase.js', 'js/core/match.js', 'js/battle/battle.js'
 ];
 for (const f of files) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
 
@@ -1151,6 +1151,54 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   ok('профиль: панель открывается без состояния', !threw &&
     typeof Sky.UI.openProfile === 'function' && Sky.UI._profileModel() === null);
   S.game = prevGame;
+}
+
+/* ================= кавалерия (hog) и прыжки через стены ================= */
+{
+  const hog = Sky.Data.units.hog;
+  const BT = Sky.Battle && Sky.Battle._test;
+  ok('кавалерия: переименована из Кабанщика', !!hog && hog.name === 'Кавалерия',
+    hog && hog.name);
+  ok('кавалерия: флаг jumpWalls', !!hog && hog.jumpWalls === true, hog && hog.jumpWalls);
+  ok('кавалерия: описание про прыжок через стены',
+    !!hog && /прыг|перепрыг/i.test(hog.desc) && /стен|частокол/i.test(hog.desc),
+    hog && hog.desc);
+  ok('кавалерия: не всадник-танк, скорость и урон сохранены',
+    !!hog && hog.role === 'melee' && hog.speed === 24 && hog.levels[0].dps === 66,
+    hog && { role: hog.role, speed: hog.speed, dps: hog.levels[0].dps });
+
+  const N = Sky.Config.GRID;
+  const makeGrid = () => ({
+    blocked: new Uint8Array(N * N),
+    wallRef: new Array(N * N).fill(null)
+  });
+  const wallAt = (grid, x, y) => {
+    const wall = { x, y, w: 1, h: 1, wall: true, destroyed: false, jumpedUntil: 0 };
+    grid.wallRef[y * N + x] = wall;
+    return wall;
+  };
+  const crosses = (path, x, y) => !!path && path.some(p => p.x === x && p.y === y);
+
+  // A*: обычный юнит обходит стену по открытой земле (штраф +30).
+  const gNormal = makeGrid();
+  wallAt(gNormal, 22, 20);
+  const pNormal = BT.findPath(20, 20, 25, 20, gNormal, { jumpWalls: false });
+  ok('A*: обычный юнит обходит стену, а не идёт сквозь неё',
+    !!pNormal && !crosses(pNormal, 22, 20), pNormal && pNormal.length);
+
+  // A*: кавалерия считает стену обычной клеткой и идёт напрямик.
+  const gJump = makeGrid();
+  const wall = wallAt(gJump, 22, 20);
+  const pJump = BT.findPath(20, 20, 25, 20, gJump, { jumpWalls: true });
+  ok('A*: кавалерия проходит сквозь клетку стены',
+    crosses(pJump, 22, 20), pJump && pJump.map(p => p.x + ',' + p.y).join(' '));
+
+  // Поведение у стены: обычный юнит останавливается бить, кавалерия — прыгает.
+  const rider = { id: 'hog', def: hog, jumpWalls: true };
+  const knight = { id: 'knight', def: Sky.Data.units.knight, jumpWalls: false };
+  ok('стена: обычный юнит останавливается и ломает её', BT.shouldStopAtWall(knight, wall) === true);
+  ok('стена: кавалерия не бьёт стену, а перепрыгивает',
+    BT.jumpOverWalls(rider) === true && BT.shouldStopAtWall(rider, wall) === false);
 }
 
 console.log('\n' + (fail === 0 ? 'ВСЁ ОК' : 'ЕСТЬ ОШИБКИ') + ': ' + pass + ' ок, ' + fail + ' ошибок');
