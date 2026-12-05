@@ -2052,7 +2052,7 @@
       const cdef = camp ? S.def(camp.type) : null;
       if (camp && cdef) {
         const p = Iso.worldToScreen(camp.x + cdef.size[0] / 2, camp.y + cdef.size[1] + 0.1);
-        const label = used + '/' + cap;
+        const label = Math.min(used, cap) + '/' + cap;
         const fs = Math.max(12, Math.round(12 * z));
         ctx.save();
         ctx.font = '700 ' + fs + "px -apple-system, 'Segoe UI', sans-serif";

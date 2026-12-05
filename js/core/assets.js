@@ -139,19 +139,32 @@
     return out;
   }
 
-  function loadImageCandidates(urls) {
+  function loadImageOnce(url, attempt) {
     return new Promise((resolve) => {
-      let i = 0;
-      const next = () => {
-        if (i >= urls.length) return resolve(null);
-        const img = new Image();
-        img.decoding = 'async';
-        img.onload = () => resolve(img);
-        img.onerror = () => next();
-        img.src = urls[i++];
+      const img = new Image();
+      img.decoding = 'async';
+      img.onload = () => resolve(img);
+      img.onerror = () => {
+        // GitHub Pages/CDN иногда отдаёт 503 под пачкой запросов — короткий ретрай.
+        if (attempt < 2) {
+          const retryUrl = /^https?:/i.test(url)
+            ? url + (url.indexOf('?') >= 0 ? '&' : '?') + 'retry=' + (attempt + 1)
+            : url;
+          setTimeout(() => resolve(loadImageOnce(retryUrl, attempt + 1)), 260 * (attempt + 1));
+          return;
+        }
+        resolve(null);
       };
-      next();
+      img.src = url;
     });
+  }
+
+  async function loadImageCandidates(urls) {
+    for (let i = 0; i < urls.length; i++) {
+      const img = await loadImageOnce(urls[i], 0);
+      if (img) return img;
+    }
+    return null;
   }
 
   function collectPaths(manifest) {
@@ -293,7 +306,7 @@
     _queue: [],
     _queued: Object.create(null),
     _active: 0,
-    _maxConcurrent: 6,
+    _maxConcurrent: 4,
     _done: 0,
     _gen: 0,
     _manifestAbs: null,
