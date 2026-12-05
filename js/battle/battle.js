@@ -5074,6 +5074,8 @@
       const mask = b.wall ? wallMask(b) : null;
       const shape = mask != null ? wallShapeFromMask(mask) : null;
       A.get(b.type, b.level || 1, 0, shape, mask, null);
+      // Заранее тянем обломки, чтобы после разрушения не было процедурного fallback.
+      if (A.destroyed) A.destroyed(b.type, b.level || 1, 0);
       if (A.hasSpin && A.hasSpin(b.type)) A.getSpin(b.type, b.level || 1, null, 0, 0);
       if (b.type === 'hidden_tesla') A.get(b.type, b.level || 1, 0, null, null, null, 'hidden');
     }
