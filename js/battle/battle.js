@@ -1715,7 +1715,9 @@
       t: 0,
       dur,
       arc,
-      fx: fxProjectile(kind, from, to),
+      // Эффект снаряда рисуем в мировых координатах (drawProjectiles),
+      // иначе при движении камеры экранный трейл летит в старую точку.
+      fx: false,
       dmg: opts.dmg || 0,
       splash: opts.splash || 0,
       target: opts.target || null,

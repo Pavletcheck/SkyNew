@@ -1270,6 +1270,9 @@
       let nonWall = 0;
       for (const b of list) {
         if (b.type === 'wall') continue;
+        // У Зала героев, Логова и Котла чар не ставим ящики/бочки/пни.
+        if (b.type === 'hero_altar' || b.type === 'dark_barracks' ||
+            b.type === 'spell_factory' || b.type === 'dark_spell_factory') continue;
         const def = S.def(b.type);
         if (!def || !def.size) continue;
         nonWall++;
@@ -1648,9 +1651,9 @@
       const [w, h] = (def && def.size) || [4, 4];
       const cx = anchor.x + w / 2, cy = anchor.y + h / 2;
       let best = null;
-      for (let pad = 1.15; pad <= 3.0; pad += 0.45) {
+      for (let pad = 0.9; pad <= 2.4; pad += 0.35) {
         const pts = [];
-        const N = 16;
+        const N = 20;
         for (let i = 0; i < N; i++) {
           const a = (i / N) * Math.PI * 2 + 0.14;
           const px = cx + Math.cos(a) * (w / 2 + pad);
@@ -1659,12 +1662,13 @@
           if (this._pathBlocked(Math.floor(px), Math.floor(py), null)) continue;
           pts.push({ x: px, y: py });
         }
-        // Ближайшее к площадке кольцо, на котором помещается плац.
-        if (pts.length >= 10) { best = pts; break; }
-        if (pts.length >= 6 && (!best || pts.length > best.length)) best = pts;
+        if (pts.length >= 8) { best = pts; break; }
+        if (pts.length >= 4 && (!best || pts.length > best.length)) best = pts;
       }
       if (!best) best = this.frontLane(anchor);
-      return this.loopRoute(best);
+      // Только компактное кольцо вокруг площадки: без A* по всей базе,
+      // иначе солдаты разбредаются по острову.
+      return this.densifyRoute(best);
     },
 
     // Запасной маршрут — «променад» перед фасадом площадки.
@@ -1798,7 +1802,7 @@
 
     updatePatrol(dt) {
       if (!this.patrol || !this.patrol.length) return;
-      const speed = 1.2;
+      const speed = 0.5; // ленивая прогулка по плацу; в бою скорость своя
       for (const u of this.patrol) {
         u.seed += dt * 0.4;
         if (u.wait > 0) { u.wait -= dt; continue; }
@@ -1811,15 +1815,19 @@
           if (d <= step) {
             u.x = wp.x; u.y = wp.y;
             u.path.shift();
+            // Иногда останавливаемся, чтобы плац выглядел живым, а не строем.
+            u.wait = Math.random() < 0.38
+              ? 1.2 + Math.random() * 2.4
+              : 0.15 + Math.random() * 0.55;
           } else {
             u.x += dx / d * step;
             u.y += dy / d * step;
           }
-          if (!u.path.length) u.wait = 0.25 + (u.loopWait || 0.5) * 0.6;
+          if (!u.path.length) u.wait = 1.4 + Math.random() * 2.2;
         } else if (u.loop && u.loop.length) {
           // Круг по плацу замкнутый — просто начинаем его заново.
           u.path = u.loop.slice();
-          u.wait = u.loopWait || 0.4;
+          u.wait = 1.8 + Math.random() * 2.4;
         } else if (u.camp) {
           u.patrolT += dt;
           if (u.patrolT > 0.15) {
@@ -2047,11 +2055,8 @@
       const left = ins.left + 4, right = Iso.W - ins.right - 4;
       const top = ins.top + 4, bottom = Iso.H - ins.bottom - 4;
 
-      // Компактная плашка занятости у нижнего угла площадки дирижабля.
-      const camp = this.patrolAnchor('army_camp');
-      const cdef = camp ? S.def(camp.type) : null;
-      if (camp && cdef) {
-        const p = Iso.worldToScreen(camp.x + cdef.size[0] / 2, camp.y + cdef.size[1] + 0.1);
+      // Плашка занятости — фиксированная, справа, не следует за камерой.
+      if (cap > 0) {
         const label = Math.min(used, cap) + '/' + cap;
         const fs = Math.max(12, Math.round(12 * z));
         ctx.save();
@@ -2059,8 +2064,8 @@
         const tw = ctx.measureText(label).width;
         const w = Math.ceil(tw + 18 * z);
         const h = Math.ceil(fs + 7 * z);
-        let x = p.x - w / 2;
-        let y = p.y + 3 * z;
+        let x = right - w - Math.max(54, Math.round(64 * z));
+        let y = top + Math.round((bottom - top) * 0.62);
         x = Math.max(left, Math.min(right - w, x));
         y = Math.max(top, Math.min(bottom - h, y));
         const r = h / 2;
