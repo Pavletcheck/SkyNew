@@ -50,6 +50,10 @@ assets3d/
   tools/reencode_type.py             перекодировать один тип и вмержить в manifest.json
   tools/join_check.py                композит стыков стены 1× и 2×
   _raw/                              исходные PNG (нужны для перекодирования)
+  _destroyed/<type>/lvlNN/*.webp     разрушенное состояние: низкие проходимые обломки
+  _destroyed/manifest_destroyed.json отдельный фрагмент манифеста (основной не трогается)
+  build_destroyed.py / destroyed_model.py / tools/encode_destroyed.py
+  preview_destroyed.html             превью: обычное vs разрушено + юнит поверх
 ```
 
 ## Конвенции
@@ -212,6 +216,84 @@ python assets3d\tools\join_check.py    # проверка стыков стен�
 
 Превью: `python -m http.server 8090` → `http://localhost:8090/assets3d/preview.html`
 и `http://localhost:8090/assets3d/preview_facilities.html`.
+
+## Разрушенные состояния (все 27 зданий)
+
+Разрушенное здание — **не** старое здание с уцелевшими стенами, а низкая куча
+обломков на земле: камни, битый кирпич, черепица, доски, балки, немного гари/пыли.
+Высота над землёй ≈ 0.25 тайла у 3×3/4×4 (≈16 px в игре) и ниже у 1×1/2×2;
+юнит визуально идёт поверх/сквозь. Камера, якорь и `px_per_tile` — те же, что у
+обычных спрайтов, поэтому спрайт встаёт на место здания.
+
+```
+$bl = "C:\Program Files (x86)\Steam\steamapps\common\Blender\blender.exe"
+& $bl -b --factory-startup --python assets3d\build_destroyed.py -- `
+    --types all --levels 1-10
+python assets3d\tools\encode_destroyed.py
+```
+
+* `destroyed_model.py` — **универсальный** генератор: футпринт 1×1/2×2/3×3/4×4,
+  материал по тиру уровня (дерево+камень → камень → железо/сталь → золото/бронза
+  → обсидиан+кристалл), небольшие вариации от seed. Тип задаёт только акцентный
+  цвет и характерные фрагменты (черепица, монеты, эфир/мрак, кристаллы, ткань,
+  шестерни, кости, лопасти, оболочка дирижабля).
+* `build_destroyed.py` пишет сырые PNG и `meta_lNN.json` в `_destroyed/_raw/<type>/lvlNN/`.
+* `encode_destroyed.py` зеркалит по X, пишет lossless WebP в `_destroyed/<type>/lvlNN/`,
+  считает `anchor`/`content_bbox`, обновляет `_destroyed/manifest_destroyed.json`
+  и ключ `destroyed` в основном `manifest.json`.
+* Пушка — 2 ракурса (0°/90°); у остальных 1 кадр (`main`) на уровень.
+  `builder_hut` — только 1 уровень. Летающие типы (`army_camp`, `air_sweeper`)
+  лежат обломками на земле, без парящего корпуса.
+* `preview_destroyed.html` — выбор любого из 27 типов, уровень 1–10, ракурс
+  пушки, обычное/разрушенное рядом и рыцарь для масштаба.
+
+Структура `destroyed` в `manifest.json` (верхний уровень без поля `levels`,
+поэтому `Sky.Assets._buildTypes()` не принимает его за тип здания):
+
+```json
+"destroyed": {
+  "note": "Low passable rubble...",
+  "camera": { "...": "..." },
+  "types": {
+    "cannon": {"footprint": [3,3], "angles": [0,90],
+      "levels": {"1": {"cell": 512, "px_per_tile": 164.56,
+        "anchor": [256, 312.32], "content_bbox": [119,223,394,399],
+        "files": {"ang000": {"path": "assets3d/_destroyed/cannon/lvl01/ang000.webp", "angle": 0}}}}},
+    "townhall": {"footprint": [4,4],
+      "levels": {"1": {"cell": 768, "px_per_tile": 164.56, "anchor": [384, 520.25],
+        "files": {"main": {"path": "assets3d/_destroyed/townhall/lvl01/main.webp", "angle": 0}}}}}
+  }
+}
+```
+
+Интеграция в бой (battle.js): рисовать обломки **до** отсортированного
+`S.drawList`, наземным слоем, затем юнитов поверх; в `drawItem` для
+`b.destroyed` ничего не рисовать (старый `rubbleSprite` убрать). В `assets.js`
+добавить ленивый аксессор `destroyed(type, level, angle)`, который берёт кадр из
+`manifest.destroyed.types[type].levels`, nearest level/angle, и возвращает
+`{img, ax, ay, w, h}` в тех же единицах, что `get()`. Тогда:
+
+```js
+for (const b of S.buildings) {
+  if (!b.destroyed) continue;
+  const sp = Sky.Assets.destroyed(b.type, b.level || 1, 0);
+  if (!sp) continue;                       // кадр ещё грузится
+  const p = Sky.Iso.project(b.x + b.w / 2, b.y + b.h / 2);
+  ctx.drawImage(sp.img, p.x - sp.ax, p.y - sp.ay, sp.w, sp.h);
+}
+```
+
+Почему проходимо: в спрайтах нет вертикальных стен/крыши (только низкие
+обломки), а в рендере они рисуются в ground-pass до юнитов — юнит не может
+оказаться «за» мусором. Для 1×1 (стены/ловушки) — одна маленькая кучка на тайл,
+без 16 форм: разрушенной стене форма стыка уже не нужна.
+
+Факт: 27 типов, **271 кадр**, **14.67 МБ** WebP (среднее 55 КБ, 512 — ~50 КБ,
+768 — ~90 КБ), сырые PNG 31.8 МБ. Рендер всех — 7 мин 40 с, кодирование — ~1 мин 40 с.
+`manifest.json` — 1335 КБ (в нём появился ключ `destroyed`; `encode.py` сохраняет
+его при пересборке).
+
+Превью: `http://localhost:8090/assets3d/preview_destroyed.html`.
 
 ## Стиль и уровни
 

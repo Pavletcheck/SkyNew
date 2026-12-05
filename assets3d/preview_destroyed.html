@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SkyNew — разрушенные состояния (все здания)</title>
+<style>
+  :root{
+    --bg:#141220; --panel:#1d1a2b; --panel2:#242035; --ink:#e9e6f5;
+    --dim:#a39db8; --accent:#ffd25a; --line:#3a3452; --grass1:#4d7a3f; --grass2:#3c6132;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(1200px 700px at 70% -10%,#2a2340 0%,var(--bg) 60%);
+       color:var(--ink);font:14px/1.45 "Segoe UI",system-ui,sans-serif}
+  header{padding:24px 30px 6px;max-width:1200px;margin:0 auto}
+  h1{font-size:23px;margin:0 0 6px;letter-spacing:.2px}
+  h1 span{color:var(--accent)}
+  .sub{color:var(--dim);max-width:980px;margin:0 0 12px}
+  .note{background:#241f36;border:1px solid var(--line);border-radius:10px;padding:10px 14px;
+        color:#cfc8e6;max-width:980px;font-size:13px}
+  .note b{color:var(--accent)}
+  .controls{display:flex;gap:20px;align-items:center;flex-wrap:wrap;margin:16px 0 8px}
+  .group{display:flex;gap:6px;align-items:center;color:var(--dim)}
+  .seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .seg button{background:#221e33;color:#cfc8e6;border:0;padding:6px 12px;cursor:pointer;font:inherit}
+  .seg button+button{border-left:1px solid var(--line)}
+  .seg button.on{background:var(--accent);color:#2a2233;font-weight:600}
+  select{background:#221e33;color:#e9e6f5;border:1px solid var(--line);border-radius:8px;
+         padding:6px 9px;font:inherit}
+  .chips{max-width:1200px;margin:2px auto 10px;padding:0 30px;display:flex;flex-wrap:wrap;gap:6px}
+  .chip{background:#221e33;border:1px solid var(--line);color:#cfc8e6;border-radius:20px;
+        padding:5px 11px;font-size:12px;cursor:pointer;white-space:nowrap}
+  .chip:hover{border-color:#5a4f7a}
+  .chip.on{background:var(--accent);border-color:var(--accent);color:#2a2233;font-weight:600}
+  .card{max-width:1200px;margin:8px auto 28px;padding:0 30px}
+  .panel{background:linear-gradient(180deg,var(--panel),#1a1728);border:1px solid var(--line);
+         border-radius:14px;padding:14px;box-shadow:0 12px 30px rgba(0,0,0,.25)}
+  .panel h2{margin:0 0 2px;font-size:17px}
+  .panel h2 small{color:var(--dim);font-weight:400}
+  .meta{color:var(--dim);font-size:12px;margin-bottom:9px}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .stage{position:relative;background:#151322;border:1px solid #2e2942;border-radius:10px;overflow:hidden}
+  .stage canvas{display:block;width:100%;height:auto}
+  .cap{position:absolute;left:8px;top:7px;background:rgba(20,17,31,.72);border:1px solid #373150;
+       border-radius:6px;padding:2px 7px;font-size:11px;color:#cfc8e6;letter-spacing:.2px}
+  .legend{display:flex;gap:16px;color:var(--dim);font-size:12px;margin-top:9px;flex-wrap:wrap}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:0}
+  .all{margin-top:12px;border:1px solid var(--line);border-radius:10px;padding:10px;
+       background:#181525}
+  .all summary{cursor:pointer;color:#cfc8e6}
+  .all img{display:block;width:100%;height:auto;margin-top:10px;border-radius:6px}
+  footer{max-width:1200px;margin:0 auto 36px;padding:0 30px;color:var(--dim);font-size:13px}
+  code{background:#241f36;border:1px solid var(--line);border-radius:5px;padding:1px 5px;color:#e7d9a8}
+  .err{color:#ff8b8b}
+  @media(max-width:760px){.two{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Разрушенные состояния <span>— все 27 зданий</span></h1>
+  <p class="sub">Универсальный генератор низких обломков по футпринту и материалу уровня.
+  Камера/якорь/px_per_tile — как у обычных спрайтов. Один кадр на уровень
+  (пушка — 2 ракурса). Летающие типы тоже лежат на земле.</p>
+  <div class="note"><b>Проходимость:</b> нет стен, крыши и корпуса; высота ≈0.25 тайла
+  (стена 1×1 — ниже). В бою спрайт рисуется наземным слоем <b>до юнитов</b>,
+  поэтому юнит всегда поверх и визуально идёт сквозь мусор.</div>
+
+  <div class="controls">
+    <div class="group">Уровень
+      <select id="lv"></select>
+    </div>
+    <div class="group" id="angWrap">Ракурс пушки
+      <div class="seg" id="angSeg">
+        <button data-ang="0" class="on">0°</button>
+        <button data-ang="90">90°</button>
+      </div>
+    </div>
+    <label class="group"><input type="checkbox" id="unitsChk" checked> показать юнитов</label>
+    <span class="group" id="stat"></span>
+  </div>
+</header>
+
+<div class="chips" id="chips"></div>
+
+<div class="card">
+  <div class="panel">
+    <h2 id="title">—</h2>
+    <div class="meta" id="meta"></div>
+    <div class="two">
+      <div class="stage"><span class="cap">обычное</span>
+        <canvas class="normal" width="380" height="360"></canvas></div>
+      <div class="stage"><span class="cap">разрушено + юнит</span>
+        <canvas class="destroyed" width="380" height="360"></canvas></div>
+    </div>
+    <div class="legend">
+      <span><i style="background:rgba(255,232,140,.55)"></i>футпринт</span>
+      <span><i style="background:#7f8fb0"></i>обычный спрайт</span>
+      <span>рыцарь t01 — для масштаба</span>
+    </div>
+  </div>
+</div>
+
+<footer>
+  <details class="all">
+    <summary>Контактный лист: все типы, уровни 1 и 10</summary>
+    <img src="_destroyed/atlas/destroyed_all.webp" alt="destroyed all types">
+  </details>
+  <p style="margin-top:12px">Данные: <code>assets3d/manifest.json → destroyed</code>
+  (и отдельный <code>_destroyed/manifest_destroyed.json</code>). Рендер:
+  <code>assets3d/build_destroyed.py</code> + <code>destroyed_model.py</code>.</p>
+</footer>
+
+<script>
+(() => {
+  "use strict";
+  const TW = 64, TH = 40;
+  const ORDER = [
+    ["cannon", "Пушка"], ["wall", "Стена"], ["archer_tower", "Башня лучника"],
+    ["mortar", "Камнеброс"], ["xbow", "Арбалет"], ["air_defense", "Воздушная оборона"],
+    ["air_sweeper", "Воздушный ловец"], ["hidden_tesla", "Скрытая Тесла"],
+    ["bomb_tower", "Бомбовая башня"], ["inferno_tower", "Башня инферно"],
+    ["wizard_tower", "Башня мага"], ["townhall", "Ратуша"], ["clan_castle", "Замок клана"],
+    ["builder_hut", "Хижина бригады"], ["barracks", "Тренировочный двор"],
+    ["army_camp", "Военный лагерь"], ["gold_mine", "Золотая жила"],
+    ["elixir_collector", "Коллектор эфира"], ["gold_storage", "Золотой склад"],
+    ["elixir_storage", "Склад эфира"], ["dark_storage", "Тёмный склад"],
+    ["dark_drill", "Тёмный бур"], ["laboratory", "Лаборатория"],
+    ["spell_factory", "Фабрика заклинаний"], ["dark_spell_factory", "Тёмная фабрика"],
+    ["dark_barracks", "Тёмные казармы"], ["hero_altar", "Алтарь героя"]
+  ];
+  let mainM = null, destM = null;
+  let cur = "cannon", level = 1, angle = 0, showUnits = true;
+  const imgCache = new Map();
+  const $ = (s, r = document) => r.querySelector(s);
+  const asset = p => "../" + String(p).replace(/^\/+/, "");
+
+  function loadImage(path) {
+    if (imgCache.has(path)) return imgCache.get(path);
+    const p = new Promise(res => {
+      const im = new Image();
+      im.onload = () => res(im);
+      im.onerror = () => res(null);
+      im.src = asset(path);
+    });
+    imgCache.set(path, p);
+    return p;
+  }
+  function iso(x, y) { return { x: (x - y) * TW / 2, y: (x + y) * TH / 2 }; }
+  function mulberry(a) {
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      let t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function grass(ctx, W, H) {
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, "#3d6434"); g.addColorStop(1, "#2f4d28");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    const rnd = mulberry(7 + level);
+    for (let i = 0; i < 80; i++) {
+      const x = rnd() * W, y = rnd() * H, r = 6 + rnd() * 22;
+      ctx.beginPath(); ctx.ellipse(x, y, r, r * .5, 0, 0, Math.PI * 2);
+      ctx.fillStyle = i % 2 ? "rgba(255,255,255,.025)" : "rgba(0,0,0,.03)";
+      ctx.fill();
+    }
+  }
+  function drawFootprint(ctx, cx, cy, w, h) {
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      const ox = i + .5 - w / 2, oy = j + .5 - h / 2;
+      const pts = [iso(ox-.5, oy-.5), iso(ox+.5, oy-.5), iso(ox+.5, oy+.5), iso(ox-.5, oy+.5)]
+        .map(p => [cx + p.x, cy + p.y]);
+      ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+      for (let k = 1; k < 4; k++) ctx.lineTo(pts[k][0], pts[k][1]);
+      ctx.closePath();
+      ctx.fillStyle = (i + j) % 2 ? "rgba(255,255,255,.035)" : "rgba(0,0,0,.06)";
+      ctx.fill(); ctx.strokeStyle = "rgba(255,255,255,.08)"; ctx.lineWidth = 1; ctx.stroke();
+    }
+    const p = [iso(-w/2,-h/2), iso(w/2,-h/2), iso(w/2,h/2), iso(-w/2,h/2)]
+      .map(q => [cx + q.x, cy + q.y]);
+    ctx.beginPath(); ctx.moveTo(p[0][0], p[0][1]);
+    for (let k = 1; k < 4; k++) ctx.lineTo(p[k][0], p[k][1]);
+    ctx.closePath(); ctx.strokeStyle = "rgba(255,232,140,.55)";
+    ctx.lineWidth = 1.6; ctx.setLineDash([5, 5]); ctx.stroke(); ctx.setLineDash([]);
+  }
+  function drawSprite(ctx, img, cell, ppt, anchor, cx, cy) {
+    const sc = TW / ppt;
+    ctx.drawImage(img, cx - anchor[0] * sc, cy - anchor[1] * sc, cell * sc, cell * sc);
+  }
+  function drawUnit(ctx, img, cell, ppt, anchor, x, y) {
+    const sc = TW / ppt;
+    ctx.save(); ctx.globalAlpha = .22; ctx.fillStyle = "#000";
+    ctx.beginPath(); ctx.ellipse(x, y + 1, 15, 7, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    ctx.drawImage(img, x - anchor[0] * sc, y - anchor[1] * sc, cell * sc, cell * sc);
+  }
+  function nearestAngle(files, ang) {
+    const keys = Object.keys(files || {});
+    if (!keys.length) return null;
+    if (!/^ang/.test(keys[0])) return files[keys[0]];
+    const tgt = ((ang % 360) + 360) % 360;
+    let best = null, bd = 1e9;
+    for (const k of keys) {
+      const f = files[k];
+      let d = Math.abs(((f.angle || 0) + 360) % 360 - tgt);
+      if (d > 180) d = 360 - d;
+      if (d < bd) { bd = d; best = f; }
+    }
+    return best;
+  }
+  function nearestLevel(levels, lv) {
+    if (levels[lv]) return { key: String(lv), L: levels[lv] };
+    let best = null, bd = 1e9;
+    for (const k in levels) {
+      const d = Math.abs(Number(k) - lv);
+      if (d < bd) { bd = d; best = { key: k, L: levels[k] }; }
+    }
+    return best;
+  }
+
+  async function knight() {
+    const u = mainM.units && mainM.units.knight;
+    if (!u) return null;
+    const tk = u.tiers["1"] ? "1" : Object.keys(u.tiers)[0];
+    const tier = u.tiers[tk];
+    const idle = tier.anims.idle || Object.values(tier.anims)[0];
+    const img = await loadImage(idle.frames[0]);
+    return img ? { img, cell: tier.cell, ppt: tier.px_per_tile, anchor: tier.anchor } : null;
+  }
+
+  async function drawVariant(ctx, W, H, fp, sprite, k, destroyed) {
+    grass(ctx, W, H);
+    const cx = W / 2, cy = H * 0.63;
+    drawFootprint(ctx, cx, cy, fp[0], fp[1]);
+    if (sprite) drawSprite(ctx, sprite.img, sprite.cell, sprite.ppt, sprite.anchor, cx, cy);
+    if (destroyed && showUnits && k) {
+      const n = fp[0] <= 1 ? 1 : fp[0] <= 3 ? 2 : 3;
+      const spots = n === 1 ? [[0.9, 0.9]]
+        : n === 2 ? [[-0.7, -0.7], [0.6, 0.6]]
+        : [[-0.8, -0.9], [0.4, 0.2], [0.9, 0.8]];
+      spots.sort((a, b) => (a[0] + a[1]) - (b[0] + b[1]));
+      for (const [tx, ty] of spots) {
+        const p = iso(tx, ty);
+        drawUnit(ctx, k.img, k.cell, k.ppt, k.anchor, cx + p.x, cy + p.y);
+      }
+    }
+  }
+
+  async function refresh() {
+    const t = cur;
+    const dTypes = destM.types;
+    if (!dTypes[t]) return;
+    const dsel = nearestLevel(dTypes[t].levels, level);
+    let lvEff = level;
+    if (t === "builder_hut") lvEff = 1;
+
+    const mainType = mainM[t];
+    const msel = nearestLevel(mainType.levels, lvEff);
+    let mframe;
+    if (t === "wall") mframe = msel.L.files.single || nearestAngle(msel.L.files, angle);
+    else mframe = nearestAngle(msel.L.files, angle);
+    const dframe = nearestAngle(dsel.L.files, t === "cannon" ? angle : 0);
+
+    const imgN = await loadImage(mframe.path);
+    const imgD = await loadImage(dframe.path);
+    const k = await knight();
+    const fp = mainType.footprint || dTypes[t].footprint || [3, 3];
+
+    const cvN = $("canvas.normal"), cvD = $("canvas.destroyed");
+    await drawVariant(cvN.getContext("2d"), cvN.width, cvN.height, fp,
+      imgN ? { img: imgN, cell: msel.L.cell, ppt: msel.L.px_per_tile, anchor: msel.L.anchor } : null,
+      k, false);
+    await drawVariant(cvD.getContext("2d"), cvD.width, cvD.height, fp,
+      imgD ? { img: imgD, cell: dsel.L.cell, ppt: dsel.L.px_per_tile, anchor: dsel.L.anchor } : null,
+      k, true);
+
+    const name = (ORDER.find(x => x[0] === t) || [t, t])[1];
+    $("#title").innerHTML = `${name} <small>${t}</small>`;
+    const bb = dsel.L.content_bbox;
+    const sc = TW / dsel.L.px_per_tile;
+    const sz = bb ? `${Math.round((bb[2]-bb[0])*sc)}×${Math.round((bb[3]-bb[1])*sc)} px` : "—";
+    $("#meta").textContent =
+      `футпринт ${fp[0]}×${fp[1]} · уровень ${dsel.key} · ` +
+      `кадр ${dsel.L.cell}px / ${dsel.L.px_per_tile} px/тайл · bbox ${sz}`;
+    $("#stat").textContent = `типов: ${Object.keys(dTypes).length} · ` +
+      `кадров: ${Object.values(dTypes).reduce((n, x) =>
+        n + Object.values(x.levels).reduce((m, L) => m + Object.keys(L.files).length, 0), 0)}`;
+  }
+
+  function setLevelValue(v) {
+    level = Math.max(1, Math.min(10, Number(v) || 1));
+    $("#lv").value = String(level);
+    const isHut = cur === "builder_hut";
+    $("#lv").disabled = isHut;
+    if (isHut) { level = 1; $("#lv").value = "1"; }
+    $("#angWrap").style.display = cur === "cannon" ? "flex" : "none";
+  }
+
+  function buildChips() {
+    const box = $("#chips");
+    box.innerHTML = "";
+    for (const [id, name] of ORDER) {
+      if (!destM.types[id]) continue;
+      const b = document.createElement("button");
+      b.className = "chip" + (id === cur ? " on" : "");
+      b.textContent = name;
+      b.title = id;
+      b.onclick = () => {
+        cur = id;
+        [...box.children].forEach(x => x.classList.toggle("on", x === b));
+        setLevelValue(level);
+        refresh();
+      };
+      box.appendChild(b);
+    }
+  }
+
+  function bind() {
+    const sel = $("#lv");
+    for (let i = 1; i <= 10; i++) {
+      const o = document.createElement("option");
+      o.value = String(i); o.textContent = String(i);
+      sel.appendChild(o);
+    }
+    sel.value = "1";
+    sel.onchange = () => { setLevelValue(sel.value); refresh(); };
+    $("#angSeg").onclick = (e) => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      angle = Number(b.dataset.ang);
+      [...$("#angSeg").children].forEach(x => x.classList.toggle("on", x === b));
+      refresh();
+    };
+    $("#unitsChk").onchange = (e) => { showUnits = e.target.checked; refresh(); };
+  }
+
+  async function start() {
+    bind();
+    try {
+      const m = await fetch("manifest.json", { cache: "no-store" }).then(r => r.json());
+      mainM = m;
+      destM = m.destroyed;
+      if (!destM || !destM.types) throw new Error("manifest.destroyed отсутствует");
+      buildChips();
+      setLevelValue(1);
+      await refresh();
+      $("#lv").addEventListener("change", () => { });
+    } catch (err) {
+      $("#chips").innerHTML = '<div class="err">Ошибка загрузки манифеста: ' + err + '</div>';
+    }
+  }
+  start();
+})();
+</script>
+</body>
+</html>

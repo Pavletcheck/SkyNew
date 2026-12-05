@@ -8,6 +8,9 @@ BALANCE.md
 BUG_AUDIT.md
 VISUAL_AUDIT.md
 reference/
+assets3d/_destroyed/_raw/
+assets3d/_raw_hog_backup/
+assets3d/_raw/units/hog/
 *.jfif
 .DS_Store
 Thumbs.db

@@ -37010,5 +37010,5583 @@
    }
   }
  },
- "unitsNote": "units.<id>.tiers.<minLevel>.anims.<anim>: frames are direction-major (dirs[d]*count + i), `dir` is the folder; 5 visual tiers share one rig and one height, only materials and swappable gear change; sprites are mirrored on export."
+ "unitsNote": "units.<id>.tiers.<minLevel>.anims.<anim>: frames are direction-major (dirs[d]*count + i), `dir` is the folder; 5 visual tiers share one rig and one height, only materials and swappable gear change; sprites are mirrored on export.",
+ "destroyed": {
+  "schema": 1,
+  "note": "Low passable rubble. Optional overlay; see assets3d/_destroyed/README.md",
+  "tile": {
+   "w": 64,
+   "h": 40
+  },
+  "camera": {
+   "type": "orthographic",
+   "azimuth_deg": 45.0,
+   "elevation_deg": 38.6822,
+   "flip_x_on_export": true,
+   "engine": "EEVEE",
+   "view_transform": "Standard",
+   "film_transparent": true,
+   "notes": "same camera/scale/anchor as normal sprites; low rubble, units draw on top"
+  },
+  "types": {
+   "air_defense": {
+    "footprint": [
+     3,
+     3
+    ],
+    "levels": {
+     "1": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       342.29
+      ],
+      "content_bbox": [
+       109,
+       248,
+       404,
+       432
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/air_defense/lvl01/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "2": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       342.29
+      ],
+      "content_bbox": [
+       151,
+       262,
+       406,
+       431
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/air_defense/lvl02/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "3": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       342.29
+      ],
+      "content_bbox": [
+       106,
+       250,
+       398,
+       418
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/air_defense/lvl03/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "4": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       342.29
+      ],
+      "content_bbox": [
+       98,
+       245,
+       375,
+       426
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/air_defense/lvl04/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "5": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       342.29
+      ],
+      "content_bbox": [
+       107,
+       260,
+       381,
+       432
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/air_defense/lvl05/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "6": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       342.29
+      ],
+      "content_bbox": [
+       113,
+       262,
+       394,
+       435
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/air_defense/lvl06/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "7": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       342.29
+      ],
+      "content_bbox": [
+       114,
+       255,
+       406,
+       422
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/air_defense/lvl07/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "8": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       342.29
+      ],
+      "content_bbox": [
+       119,
+       242,
+       384,
+       434
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/air_defense/lvl08/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "9": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       342.29
+      ],
+      "content_bbox": [
+       107,
+       262,
+       396,
+       422
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/air_defense/lvl09/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "10": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       342.29
+      ],
+      "content_bbox": [
+       111,
+       256,
+       374,
+       432
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/air_defense/lvl10/main.webp",
+        "angle": 0
+       }
+      }
+     }
+    },
+    "angles": [
+     0
+    ]
+   },
+   "air_sweeper": {
+    "footprint": [
+     3,
+     3
+    ],
+    "levels": {
+     "1": {
+      "cell": 768,
+      "px_per_tile": 164.56,
+      "anchor": [
+       384.0,
+       556.59
+      ],
+      "content_bbox": [
+       243,
+       459,
+       533,
+       639
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/air_sweeper/lvl01/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "2": {
+      "cell": 768,
+      "px_per_tile": 164.56,
+      "anchor": [
+       384.0,
+       556.59
+      ],
+      "content_bbox": [
+       285,
+       454,
+       512,
+       641
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/air_sweeper/lvl02/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "3": {
+      "cell": 768,
+      "px_per_tile": 164.56,
+      "anchor": [
+       384.0,
+       556.59
+      ],
+      "content_bbox": [
+       226,
+       476,
+       515,
+       654
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/air_sweeper/lvl03/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "4": {
+      "cell": 768,
+      "px_per_tile": 164.56,
+      "anchor": [
+       384.0,
+       556.59
+      ],
+      "content_bbox": [
+       234,
+       462,
+       504,
+       644
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/air_sweeper/lvl04/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "5": {
+      "cell": 768,
+      "px_per_tile": 164.56,
+      "anchor": [
+       384.0,
+       556.59
+      ],
+      "content_bbox": [
+       258,
+       460,
+       500,
+       622
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/air_sweeper/lvl05/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "6": {
+      "cell": 768,
+      "px_per_tile": 164.56,
+      "anchor": [
+       384.0,
+       556.59
+      ],
+      "content_bbox": [
+       266,
+       459,
+       532,
+       646
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/air_sweeper/lvl06/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "7": {
+      "cell": 768,
+      "px_per_tile": 164.56,
+      "anchor": [
+       384.0,
+       556.59
+      ],
+      "content_bbox": [
+       239,
+       471,
+       517,
+       645
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/air_sweeper/lvl07/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "8": {
+      "cell": 768,
+      "px_per_tile": 164.56,
+      "anchor": [
+       384.0,
+       556.59
+      ],
+      "content_bbox": [
+       233,
+       476,
+       527,
+       648
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/air_sweeper/lvl08/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "9": {
+      "cell": 768,
+      "px_per_tile": 164.56,
+      "anchor": [
+       384.0,
+       556.59
+      ],
+      "content_bbox": [
+       254,
+       464,
+       487,
+       652
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/air_sweeper/lvl09/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "10": {
+      "cell": 768,
+      "px_per_tile": 164.56,
+      "anchor": [
+       384.0,
+       556.59
+      ],
+      "content_bbox": [
+       250,
+       464,
+       528,
+       649
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/air_sweeper/lvl10/main.webp",
+        "angle": 0
+       }
+      }
+     }
+    },
+    "angles": [
+     0
+    ]
+   },
+   "archer_tower": {
+    "footprint": [
+     3,
+     3
+    ],
+    "levels": {
+     "1": {
+      "cell": 640,
+      "px_per_tile": 164.56,
+      "anchor": [
+       320.0,
+       442.63
+      ],
+      "content_bbox": [
+       183,
+       335,
+       462,
+       530
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/archer_tower/lvl01/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "2": {
+      "cell": 640,
+      "px_per_tile": 164.56,
+      "anchor": [
+       320.0,
+       442.63
+      ],
+      "content_bbox": [
+       178,
+       376,
+       460,
+       518
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/archer_tower/lvl02/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "3": {
+      "cell": 640,
+      "px_per_tile": 164.56,
+      "anchor": [
+       320.0,
+       442.63
+      ],
+      "content_bbox": [
+       183,
+       359,
+       461,
+       536
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/archer_tower/lvl03/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "4": {
+      "cell": 640,
+      "px_per_tile": 164.56,
+      "anchor": [
+       320.0,
+       442.63
+      ],
+      "content_bbox": [
+       163,
+       367,
+       468,
+       544
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/archer_tower/lvl04/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "5": {
+      "cell": 640,
+      "px_per_tile": 164.56,
+      "anchor": [
+       320.0,
+       442.63
+      ],
+      "content_bbox": [
+       189,
+       344,
+       471,
+       518
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/archer_tower/lvl05/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "6": {
+      "cell": 640,
+      "px_per_tile": 164.56,
+      "anchor": [
+       320.0,
+       442.63
+      ],
+      "content_bbox": [
+       178,
+       343,
+       474,
+       540
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/archer_tower/lvl06/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "7": {
+      "cell": 640,
+      "px_per_tile": 164.56,
+      "anchor": [
+       320.0,
+       442.63
+      ],
+      "content_bbox": [
+       171,
+       332,
+       473,
+       533
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/archer_tower/lvl07/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "8": {
+      "cell": 640,
+      "px_per_tile": 164.56,
+      "anchor": [
+       320.0,
+       442.63
+      ],
+      "content_bbox": [
+       171,
+       343,
+       464,
+       540
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/archer_tower/lvl08/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "9": {
+      "cell": 640,
+      "px_per_tile": 164.56,
+      "anchor": [
+       320.0,
+       442.63
+      ],
+      "content_bbox": [
+       192,
+       347,
+       461,
+       541
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/archer_tower/lvl09/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "10": {
+      "cell": 640,
+      "px_per_tile": 164.56,
+      "anchor": [
+       320.0,
+       442.63
+      ],
+      "content_bbox": [
+       197,
+       350,
+       470,
+       537
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/archer_tower/lvl10/main.webp",
+        "angle": 0
+       }
+      }
+     }
+    },
+    "angles": [
+     0
+    ]
+   },
+   "army_camp": {
+    "footprint": [
+     4,
+     4
+    ],
+    "levels": {
+     "1": {
+      "cell": 768,
+      "px_per_tile": 164.56,
+      "anchor": [
+       384.0,
+       542.96
+      ],
+      "content_bbox": [
+       240,
+       419,
+       565,
+       658
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/army_camp/lvl01/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "2": {
+      "cell": 768,
+      "px_per_tile": 164.56,
+      "anchor": [
+       384.0,
+       542.96
+      ],
+      "content_bbox": [
+       212,
+       434,
+       563,
+       642
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/army_camp/lvl02/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "3": {
+      "cell": 768,
+      "px_per_tile": 164.56,
+      "anchor": [
+       384.0,
+       542.96
+      ],
+      "content_bbox": [
+       211,
+       427,
+       576,
+       643
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/army_camp/lvl03/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "4": {
+      "cell": 768,
+      "px_per_tile": 164.56,
+      "anchor": [
+       384.0,
+       542.96
+      ],
+      "content_bbox": [
+       230,
+       416,
+       572,
+       660
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/army_camp/lvl04/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "5": {
+      "cell": 768,
+      "px_per_tile": 164.56,
+      "anchor": [
+       384.0,
+       542.96
+      ],
+      "content_bbox": [
+       183,
+       431,
+       562,
+       638
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/army_camp/lvl05/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "6": {
+      "cell": 768,
+      "px_per_tile": 164.56,
+      "anchor": [
+       384.0,
+       542.96
+      ],
+      "content_bbox": [
+       243,
+       420,
+       558,
+       666
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/army_camp/lvl06/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "7": {
+      "cell": 768,
+      "px_per_tile": 164.56,
+      "anchor": [
+       384.0,
+       542.96
+      ],
+      "content_bbox": [
+       214,
+       425,
+       578,
+       664
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/army_camp/lvl07/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "8": {
+      "cell": 768,
+      "px_per_tile": 164.56,
+      "anchor": [
+       384.0,
+       542.96
+      ],
+      "content_bbox": [
+       246,
+       423,
+       562,
+       661
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/army_camp/lvl08/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "9": {
+      "cell": 768,
+      "px_per_tile": 164.56,
+      "anchor": [
+       384.0,
+       542.96
+      ],
+      "content_bbox": [
+       209,
+       426,
+       579,
+       648
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/army_camp/lvl09/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "10": {
+      "cell": 768,
+      "px_per_tile": 164.56,
+      "anchor": [
+       384.0,
+       542.96
+      ],
+      "content_bbox": [
+       188,
+       421,
+       558,
+       664
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/army_camp/lvl10/main.webp",
+        "angle": 0
+       }
+      }
+     }
+    },
+    "angles": [
+     0
+    ]
+   },
+   "barracks": {
+    "footprint": [
+     3,
+     3
+    ],
+    "levels": {
+     "1": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       109,
+       217,
+       394,
+       390
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/barracks/lvl01/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "2": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       133,
+       210,
+       378,
+       388
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/barracks/lvl02/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "3": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       117,
+       211,
+       403,
+       408
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/barracks/lvl03/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "4": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       135,
+       212,
+       397,
+       398
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/barracks/lvl04/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "5": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       119,
+       212,
+       399,
+       407
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/barracks/lvl05/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "6": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       100,
+       207,
+       399,
+       404
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/barracks/lvl06/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "7": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       113,
+       206,
+       384,
+       401
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/barracks/lvl07/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "8": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       135,
+       210,
+       379,
+       389
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/barracks/lvl08/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "9": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       101,
+       212,
+       413,
+       401
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/barracks/lvl09/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "10": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       119,
+       213,
+       395,
+       394
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/barracks/lvl10/main.webp",
+        "angle": 0
+       }
+      }
+     }
+    },
+    "angles": [
+     0
+    ]
+   },
+   "bomb_tower": {
+    "footprint": [
+     3,
+     3
+    ],
+    "levels": {
+     "1": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       135,
+       223,
+       361,
+       387
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/bomb_tower/lvl01/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "2": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       104,
+       212,
+       405,
+       401
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/bomb_tower/lvl02/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "3": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       112,
+       217,
+       378,
+       383
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/bomb_tower/lvl03/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "4": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       99,
+       220,
+       417,
+       395
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/bomb_tower/lvl04/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "5": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       106,
+       218,
+       399,
+       408
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/bomb_tower/lvl05/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "6": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       140,
+       207,
+       393,
+       395
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/bomb_tower/lvl06/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "7": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       126,
+       224,
+       375,
+       392
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/bomb_tower/lvl07/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "8": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       131,
+       244,
+       372,
+       404
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/bomb_tower/lvl08/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "9": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       117,
+       209,
+       401,
+       373
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/bomb_tower/lvl09/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "10": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       144,
+       222,
+       413,
+       398
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/bomb_tower/lvl10/main.webp",
+        "angle": 0
+       }
+      }
+     }
+    },
+    "angles": [
+     0
+    ]
+   },
+   "builder_hut": {
+    "footprint": [
+     2,
+     2
+    ],
+    "levels": {
+     "1": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       154,
+       250,
+       356,
+       380
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/builder_hut/lvl01/main.webp",
+        "angle": 0
+       }
+      }
+     }
+    },
+    "angles": [
+     0
+    ]
+   },
+   "cannon": {
+    "footprint": [
+     3,
+     3
+    ],
+    "levels": {
+     "1": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       101,
+       213,
+       393,
+       411
+      ],
+      "files": {
+       "ang000": {
+        "path": "assets3d/_destroyed/cannon/lvl01/ang000.webp",
+        "angle": 0.0
+       },
+       "ang090": {
+        "path": "assets3d/_destroyed/cannon/lvl01/ang090.webp",
+        "angle": 90.0
+       }
+      }
+     },
+     "2": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       129,
+       226,
+       409,
+       412
+      ],
+      "files": {
+       "ang000": {
+        "path": "assets3d/_destroyed/cannon/lvl02/ang000.webp",
+        "angle": 0.0
+       },
+       "ang090": {
+        "path": "assets3d/_destroyed/cannon/lvl02/ang090.webp",
+        "angle": 90.0
+       }
+      }
+     },
+     "3": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       107,
+       215,
+       360,
+       372
+      ],
+      "files": {
+       "ang000": {
+        "path": "assets3d/_destroyed/cannon/lvl03/ang000.webp",
+        "angle": 0.0
+       },
+       "ang090": {
+        "path": "assets3d/_destroyed/cannon/lvl03/ang090.webp",
+        "angle": 90.0
+       }
+      }
+     },
+     "4": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       104,
+       225,
+       391,
+       407
+      ],
+      "files": {
+       "ang000": {
+        "path": "assets3d/_destroyed/cannon/lvl04/ang000.webp",
+        "angle": 0.0
+       },
+       "ang090": {
+        "path": "assets3d/_destroyed/cannon/lvl04/ang090.webp",
+        "angle": 90.0
+       }
+      }
+     },
+     "5": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       106,
+       231,
+       394,
+       407
+      ],
+      "files": {
+       "ang000": {
+        "path": "assets3d/_destroyed/cannon/lvl05/ang000.webp",
+        "angle": 0.0
+       },
+       "ang090": {
+        "path": "assets3d/_destroyed/cannon/lvl05/ang090.webp",
+        "angle": 90.0
+       }
+      }
+     },
+     "6": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       130,
+       217,
+       399,
+       401
+      ],
+      "files": {
+       "ang000": {
+        "path": "assets3d/_destroyed/cannon/lvl06/ang000.webp",
+        "angle": 0.0
+       },
+       "ang090": {
+        "path": "assets3d/_destroyed/cannon/lvl06/ang090.webp",
+        "angle": 90.0
+       }
+      }
+     },
+     "7": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       108,
+       220,
+       408,
+       408
+      ],
+      "files": {
+       "ang000": {
+        "path": "assets3d/_destroyed/cannon/lvl07/ang000.webp",
+        "angle": 0.0
+       },
+       "ang090": {
+        "path": "assets3d/_destroyed/cannon/lvl07/ang090.webp",
+        "angle": 90.0
+       }
+      }
+     },
+     "8": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       100,
+       215,
+       399,
+       411
+      ],
+      "files": {
+       "ang000": {
+        "path": "assets3d/_destroyed/cannon/lvl08/ang000.webp",
+        "angle": 0.0
+       },
+       "ang090": {
+        "path": "assets3d/_destroyed/cannon/lvl08/ang090.webp",
+        "angle": 90.0
+       }
+      }
+     },
+     "9": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       100,
+       211,
+       369,
+       394
+      ],
+      "files": {
+       "ang000": {
+        "path": "assets3d/_destroyed/cannon/lvl09/ang000.webp",
+        "angle": 0.0
+       },
+       "ang090": {
+        "path": "assets3d/_destroyed/cannon/lvl09/ang090.webp",
+        "angle": 90.0
+       }
+      }
+     },
+     "10": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       105,
+       231,
+       413,
+       411
+      ],
+      "files": {
+       "ang000": {
+        "path": "assets3d/_destroyed/cannon/lvl10/ang000.webp",
+        "angle": 0.0
+       },
+       "ang090": {
+        "path": "assets3d/_destroyed/cannon/lvl10/ang090.webp",
+        "angle": 90.0
+       }
+      }
+     }
+    },
+    "angles": [
+     0.0,
+     90.0
+    ]
+   },
+   "clan_castle": {
+    "footprint": [
+     4,
+     4
+    ],
+    "levels": {
+     "1": {
+      "cell": 768,
+      "px_per_tile": 164.56,
+      "anchor": [
+       384.0,
+       483.92
+      ],
+      "content_bbox": [
+       210,
+       352,
+       554,
+       597
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/clan_castle/lvl01/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "2": {
+      "cell": 768,
+      "px_per_tile": 164.56,
+      "anchor": [
+       384.0,
+       483.92
+      ],
+      "content_bbox": [
+       208,
+       367,
+       552,
+       603
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/clan_castle/lvl02/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "3": {
+      "cell": 768,
+      "px_per_tile": 164.56,
+      "anchor": [
+       384.0,
+       483.92
+      ],
+      "content_bbox": [
+       205,
+       395,
+       580,
+       597
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/clan_castle/lvl03/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "4": {
+      "cell": 768,
+      "px_per_tile": 164.56,
+      "anchor": [
+       384.0,
+       483.92
+      ],
+      "content_bbox": [
+       202,
+       356,
+       575,
+       599
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/clan_castle/lvl04/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "5": {
+      "cell": 768,
+      "px_per_tile": 164.56,
+      "anchor": [
+       384.0,
+       483.92
+      ],
+      "content_bbox": [
+       195,
+       383,
+       555,
+       608
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/clan_castle/lvl05/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "6": {
+      "cell": 768,
+      "px_per_tile": 164.56,
+      "anchor": [
+       384.0,
+       483.92
+      ],
+      "content_bbox": [
+       199,
+       357,
+       568,
+       601
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/clan_castle/lvl06/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "7": {
+      "cell": 768,
+      "px_per_tile": 164.56,
+      "anchor": [
+       384.0,
+       483.92
+      ],
+      "content_bbox": [
+       191,
+       356,
+       582,
+       608
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/clan_castle/lvl07/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "8": {
+      "cell": 768,
+      "px_per_tile": 164.56,
+      "anchor": [
+       384.0,
+       483.92
+      ],
+      "content_bbox": [
+       233,
+       349,
+       569,
+       602
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/clan_castle/lvl08/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "9": {
+      "cell": 768,
+      "px_per_tile": 164.56,
+      "anchor": [
+       384.0,
+       483.92
+      ],
+      "content_bbox": [
+       205,
+       362,
+       563,
+       596
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/clan_castle/lvl09/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "10": {
+      "cell": 768,
+      "px_per_tile": 164.56,
+      "anchor": [
+       384.0,
+       483.92
+      ],
+      "content_bbox": [
+       194,
+       360,
+       565,
+       593
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/clan_castle/lvl10/main.webp",
+        "angle": 0
+       }
+      }
+     }
+    },
+    "angles": [
+     0
+    ]
+   },
+   "dark_barracks": {
+    "footprint": [
+     3,
+     3
+    ],
+    "levels": {
+     "1": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       315.95
+      ],
+      "content_bbox": [
+       124,
+       232,
+       379,
+       384
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/dark_barracks/lvl01/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "2": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       315.95
+      ],
+      "content_bbox": [
+       103,
+       218,
+       394,
+       399
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/dark_barracks/lvl02/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "3": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       315.95
+      ],
+      "content_bbox": [
+       96,
+       212,
+       403,
+       406
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/dark_barracks/lvl03/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "4": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       315.95
+      ],
+      "content_bbox": [
+       107,
+       214,
+       400,
+       398
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/dark_barracks/lvl04/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "5": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       315.95
+      ],
+      "content_bbox": [
+       139,
+       228,
+       401,
+       394
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/dark_barracks/lvl05/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "6": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       315.95
+      ],
+      "content_bbox": [
+       114,
+       225,
+       405,
+       393
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/dark_barracks/lvl06/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "7": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       315.95
+      ],
+      "content_bbox": [
+       135,
+       218,
+       387,
+       409
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/dark_barracks/lvl07/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "8": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       315.95
+      ],
+      "content_bbox": [
+       115,
+       231,
+       379,
+       414
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/dark_barracks/lvl08/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "9": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       315.95
+      ],
+      "content_bbox": [
+       145,
+       223,
+       383,
+       403
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/dark_barracks/lvl09/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "10": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       315.95
+      ],
+      "content_bbox": [
+       108,
+       233,
+       412,
+       402
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/dark_barracks/lvl10/main.webp",
+        "angle": 0
+       }
+      }
+     }
+    },
+    "angles": [
+     0
+    ]
+   },
+   "dark_drill": {
+    "footprint": [
+     3,
+     3
+    ],
+    "levels": {
+     "1": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       342.29
+      ],
+      "content_bbox": [
+       106,
+       248,
+       377,
+       418
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/dark_drill/lvl01/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "2": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       342.29
+      ],
+      "content_bbox": [
+       109,
+       268,
+       394,
+       428
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/dark_drill/lvl02/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "3": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       342.29
+      ],
+      "content_bbox": [
+       114,
+       254,
+       382,
+       442
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/dark_drill/lvl03/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "4": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       342.29
+      ],
+      "content_bbox": [
+       129,
+       254,
+       352,
+       418
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/dark_drill/lvl04/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "5": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       342.29
+      ],
+      "content_bbox": [
+       99,
+       245,
+       388,
+       431
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/dark_drill/lvl05/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "6": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       342.29
+      ],
+      "content_bbox": [
+       106,
+       248,
+       381,
+       423
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/dark_drill/lvl06/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "7": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       342.29
+      ],
+      "content_bbox": [
+       107,
+       263,
+       392,
+       430
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/dark_drill/lvl07/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "8": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       342.29
+      ],
+      "content_bbox": [
+       100,
+       232,
+       377,
+       423
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/dark_drill/lvl08/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "9": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       342.29
+      ],
+      "content_bbox": [
+       117,
+       265,
+       403,
+       428
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/dark_drill/lvl09/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "10": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       342.29
+      ],
+      "content_bbox": [
+       112,
+       252,
+       390,
+       436
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/dark_drill/lvl10/main.webp",
+        "angle": 0
+       }
+      }
+     }
+    },
+    "angles": [
+     0
+    ]
+   },
+   "dark_spell_factory": {
+    "footprint": [
+     3,
+     3
+    ],
+    "levels": {
+     "1": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       335.93
+      ],
+      "content_bbox": [
+       114,
+       245,
+       385,
+       431
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/dark_spell_factory/lvl01/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "2": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       335.93
+      ],
+      "content_bbox": [
+       97,
+       257,
+       405,
+       411
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/dark_spell_factory/lvl02/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "3": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       335.93
+      ],
+      "content_bbox": [
+       114,
+       234,
+       380,
+       416
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/dark_spell_factory/lvl03/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "4": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       335.93
+      ],
+      "content_bbox": [
+       105,
+       245,
+       403,
+       415
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/dark_spell_factory/lvl04/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "5": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       335.93
+      ],
+      "content_bbox": [
+       108,
+       242,
+       409,
+       405
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/dark_spell_factory/lvl05/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "6": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       335.93
+      ],
+      "content_bbox": [
+       119,
+       238,
+       390,
+       419
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/dark_spell_factory/lvl06/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "7": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       335.93
+      ],
+      "content_bbox": [
+       113,
+       254,
+       402,
+       424
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/dark_spell_factory/lvl07/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "8": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       335.93
+      ],
+      "content_bbox": [
+       103,
+       248,
+       411,
+       421
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/dark_spell_factory/lvl08/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "9": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       335.93
+      ],
+      "content_bbox": [
+       108,
+       248,
+       385,
+       401
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/dark_spell_factory/lvl09/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "10": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       335.93
+      ],
+      "content_bbox": [
+       117,
+       240,
+       381,
+       438
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/dark_spell_factory/lvl10/main.webp",
+        "angle": 0
+       }
+      }
+     }
+    },
+    "angles": [
+     0
+    ]
+   },
+   "dark_storage": {
+    "footprint": [
+     3,
+     3
+    ],
+    "levels": {
+     "1": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       334.12
+      ],
+      "content_bbox": [
+       113,
+       248,
+       406,
+       411
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/dark_storage/lvl01/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "2": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       334.12
+      ],
+      "content_bbox": [
+       115,
+       234,
+       390,
+       425
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/dark_storage/lvl02/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "3": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       334.12
+      ],
+      "content_bbox": [
+       145,
+       235,
+       377,
+       407
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/dark_storage/lvl03/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "4": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       334.12
+      ],
+      "content_bbox": [
+       122,
+       246,
+       400,
+       432
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/dark_storage/lvl04/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "5": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       334.12
+      ],
+      "content_bbox": [
+       112,
+       249,
+       377,
+       426
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/dark_storage/lvl05/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "6": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       334.12
+      ],
+      "content_bbox": [
+       118,
+       249,
+       381,
+       408
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/dark_storage/lvl06/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "7": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       334.12
+      ],
+      "content_bbox": [
+       134,
+       235,
+       389,
+       393
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/dark_storage/lvl07/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "8": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       334.12
+      ],
+      "content_bbox": [
+       137,
+       241,
+       372,
+       421
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/dark_storage/lvl08/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "9": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       334.12
+      ],
+      "content_bbox": [
+       122,
+       250,
+       385,
+       432
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/dark_storage/lvl09/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "10": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       334.12
+      ],
+      "content_bbox": [
+       104,
+       250,
+       395,
+       432
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/dark_storage/lvl10/main.webp",
+        "angle": 0
+       }
+      }
+     }
+    },
+    "angles": [
+     0
+    ]
+   },
+   "elixir_collector": {
+    "footprint": [
+     3,
+     3
+    ],
+    "levels": {
+     "1": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       399.97
+      ],
+      "content_bbox": [
+       128,
+       306,
+       374,
+       498
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/elixir_collector/lvl01/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "2": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       399.97
+      ],
+      "content_bbox": [
+       115,
+       298,
+       393,
+       465
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/elixir_collector/lvl02/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "3": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       399.97
+      ],
+      "content_bbox": [
+       108,
+       307,
+       364,
+       487
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/elixir_collector/lvl03/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "4": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       399.97
+      ],
+      "content_bbox": [
+       141,
+       303,
+       394,
+       478
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/elixir_collector/lvl04/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "5": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       399.97
+      ],
+      "content_bbox": [
+       116,
+       302,
+       384,
+       508
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/elixir_collector/lvl05/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "6": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       399.97
+      ],
+      "content_bbox": [
+       109,
+       322,
+       408,
+       494
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/elixir_collector/lvl06/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "7": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       399.97
+      ],
+      "content_bbox": [
+       101,
+       315,
+       400,
+       491
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/elixir_collector/lvl07/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "8": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       399.97
+      ],
+      "content_bbox": [
+       137,
+       311,
+       408,
+       479
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/elixir_collector/lvl08/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "9": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       399.97
+      ],
+      "content_bbox": [
+       133,
+       290,
+       384,
+       484
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/elixir_collector/lvl09/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "10": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       399.97
+      ],
+      "content_bbox": [
+       137,
+       310,
+       392,
+       480
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/elixir_collector/lvl10/main.webp",
+        "angle": 0
+       }
+      }
+     }
+    },
+    "angles": [
+     0
+    ]
+   },
+   "elixir_storage": {
+    "footprint": [
+     3,
+     3
+    ],
+    "levels": {
+     "1": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       348.65
+      ],
+      "content_bbox": [
+       105,
+       255,
+       395,
+       422
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/elixir_storage/lvl01/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "2": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       348.65
+      ],
+      "content_bbox": [
+       118,
+       262,
+       376,
+       429
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/elixir_storage/lvl02/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "3": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       348.65
+      ],
+      "content_bbox": [
+       111,
+       256,
+       409,
+       416
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/elixir_storage/lvl03/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "4": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       348.65
+      ],
+      "content_bbox": [
+       145,
+       244,
+       400,
+       403
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/elixir_storage/lvl04/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "5": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       348.65
+      ],
+      "content_bbox": [
+       111,
+       244,
+       396,
+       439
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/elixir_storage/lvl05/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "6": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       348.65
+      ],
+      "content_bbox": [
+       137,
+       254,
+       398,
+       432
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/elixir_storage/lvl06/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "7": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       348.65
+      ],
+      "content_bbox": [
+       97,
+       271,
+       395,
+       425
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/elixir_storage/lvl07/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "8": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       348.65
+      ],
+      "content_bbox": [
+       129,
+       248,
+       387,
+       446
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/elixir_storage/lvl08/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "9": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       348.65
+      ],
+      "content_bbox": [
+       101,
+       258,
+       405,
+       435
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/elixir_storage/lvl09/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "10": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       348.65
+      ],
+      "content_bbox": [
+       115,
+       249,
+       375,
+       443
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/elixir_storage/lvl10/main.webp",
+        "angle": 0
+       }
+      }
+     }
+    },
+    "angles": [
+     0
+    ]
+   },
+   "gold_mine": {
+    "footprint": [
+     3,
+     3
+    ],
+    "levels": {
+     "1": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       100,
+       245,
+       393,
+       400
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/gold_mine/lvl01/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "2": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       109,
+       227,
+       399,
+       406
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/gold_mine/lvl02/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "3": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       113,
+       226,
+       397,
+       390
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/gold_mine/lvl03/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "4": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       105,
+       220,
+       396,
+       388
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/gold_mine/lvl04/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "5": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       115,
+       217,
+       390,
+       410
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/gold_mine/lvl05/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "6": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       132,
+       214,
+       385,
+       401
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/gold_mine/lvl06/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "7": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       126,
+       212,
+       393,
+       393
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/gold_mine/lvl07/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "8": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       91,
+       234,
+       394,
+       409
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/gold_mine/lvl08/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "9": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       113,
+       222,
+       397,
+       404
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/gold_mine/lvl09/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "10": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       126,
+       218,
+       395,
+       382
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/gold_mine/lvl10/main.webp",
+        "angle": 0
+       }
+      }
+     }
+    },
+    "angles": [
+     0
+    ]
+   },
+   "gold_storage": {
+    "footprint": [
+     3,
+     3
+    ],
+    "levels": {
+     "1": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       98,
+       219,
+       392,
+       384
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/gold_storage/lvl01/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "2": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       136,
+       203,
+       395,
+       408
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/gold_storage/lvl02/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "3": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       138,
+       226,
+       406,
+       403
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/gold_storage/lvl03/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "4": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       118,
+       222,
+       393,
+       401
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/gold_storage/lvl04/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "5": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       130,
+       229,
+       384,
+       390
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/gold_storage/lvl05/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "6": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       106,
+       221,
+       401,
+       406
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/gold_storage/lvl06/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "7": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       121,
+       225,
+       399,
+       410
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/gold_storage/lvl07/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "8": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       123,
+       233,
+       405,
+       393
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/gold_storage/lvl08/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "9": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       139,
+       205,
+       399,
+       398
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/gold_storage/lvl09/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "10": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       118,
+       221,
+       410,
+       409
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/gold_storage/lvl10/main.webp",
+        "angle": 0
+       }
+      }
+     }
+    },
+    "angles": [
+     0
+    ]
+   },
+   "hero_altar": {
+    "footprint": [
+     3,
+     3
+    ],
+    "levels": {
+     "1": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       343.2
+      ],
+      "content_bbox": [
+       144,
+       244,
+       379,
+       443
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/hero_altar/lvl01/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "2": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       343.2
+      ],
+      "content_bbox": [
+       102,
+       252,
+       400,
+       428
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/hero_altar/lvl02/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "3": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       343.2
+      ],
+      "content_bbox": [
+       118,
+       236,
+       399,
+       431
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/hero_altar/lvl03/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "4": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       343.2
+      ],
+      "content_bbox": [
+       118,
+       241,
+       363,
+       434
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/hero_altar/lvl04/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "5": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       343.2
+      ],
+      "content_bbox": [
+       144,
+       269,
+       388,
+       430
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/hero_altar/lvl05/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "6": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       343.2
+      ],
+      "content_bbox": [
+       108,
+       252,
+       415,
+       413
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/hero_altar/lvl06/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "7": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       343.2
+      ],
+      "content_bbox": [
+       112,
+       252,
+       401,
+       446
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/hero_altar/lvl07/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "8": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       343.2
+      ],
+      "content_bbox": [
+       125,
+       243,
+       402,
+       424
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/hero_altar/lvl08/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "9": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       343.2
+      ],
+      "content_bbox": [
+       108,
+       252,
+       387,
+       437
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/hero_altar/lvl09/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "10": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       343.2
+      ],
+      "content_bbox": [
+       117,
+       270,
+       391,
+       428
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/hero_altar/lvl10/main.webp",
+        "angle": 0
+       }
+      }
+     }
+    },
+    "angles": [
+     0
+    ]
+   },
+   "hidden_tesla": {
+    "footprint": [
+     2,
+     2
+    ],
+    "levels": {
+     "1": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       342.29
+      ],
+      "content_bbox": [
+       175,
+       286,
+       340,
+       398
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/hidden_tesla/lvl01/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "2": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       342.29
+      ],
+      "content_bbox": [
+       159,
+       263,
+       359,
+       398
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/hidden_tesla/lvl02/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "3": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       342.29
+      ],
+      "content_bbox": [
+       153,
+       284,
+       356,
+       399
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/hidden_tesla/lvl03/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "4": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       342.29
+      ],
+      "content_bbox": [
+       151,
+       293,
+       335,
+       388
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/hidden_tesla/lvl04/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "5": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       342.29
+      ],
+      "content_bbox": [
+       179,
+       277,
+       348,
+       382
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/hidden_tesla/lvl05/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "6": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       342.29
+      ],
+      "content_bbox": [
+       176,
+       274,
+       341,
+       381
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/hidden_tesla/lvl06/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "7": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       342.29
+      ],
+      "content_bbox": [
+       180,
+       274,
+       324,
+       383
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/hidden_tesla/lvl07/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "8": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       342.29
+      ],
+      "content_bbox": [
+       173,
+       275,
+       316,
+       392
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/hidden_tesla/lvl08/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "9": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       342.29
+      ],
+      "content_bbox": [
+       175,
+       278,
+       357,
+       389
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/hidden_tesla/lvl09/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "10": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       342.29
+      ],
+      "content_bbox": [
+       160,
+       281,
+       361,
+       401
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/hidden_tesla/lvl10/main.webp",
+        "angle": 0
+       }
+      }
+     }
+    },
+    "angles": [
+     0
+    ]
+   },
+   "inferno_tower": {
+    "footprint": [
+     2,
+     2
+    ],
+    "levels": {
+     "1": {
+      "cell": 768,
+      "px_per_tile": 164.56,
+      "anchor": [
+       384.0,
+       524.79
+      ],
+      "content_bbox": [
+       292,
+       473,
+       466,
+       580
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/inferno_tower/lvl01/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "2": {
+      "cell": 768,
+      "px_per_tile": 164.56,
+      "anchor": [
+       384.0,
+       524.79
+      ],
+      "content_bbox": [
+       303,
+       455,
+       462,
+       571
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/inferno_tower/lvl02/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "3": {
+      "cell": 768,
+      "px_per_tile": 164.56,
+      "anchor": [
+       384.0,
+       524.79
+      ],
+      "content_bbox": [
+       295,
+       461,
+       471,
+       587
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/inferno_tower/lvl03/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "4": {
+      "cell": 768,
+      "px_per_tile": 164.56,
+      "anchor": [
+       384.0,
+       524.79
+      ],
+      "content_bbox": [
+       292,
+       456,
+       470,
+       576
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/inferno_tower/lvl04/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "5": {
+      "cell": 768,
+      "px_per_tile": 164.56,
+      "anchor": [
+       384.0,
+       524.79
+      ],
+      "content_bbox": [
+       297,
+       468,
+       473,
+       575
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/inferno_tower/lvl05/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "6": {
+      "cell": 768,
+      "px_per_tile": 164.56,
+      "anchor": [
+       384.0,
+       524.79
+      ],
+      "content_bbox": [
+       284,
+       454,
+       488,
+       581
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/inferno_tower/lvl06/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "7": {
+      "cell": 768,
+      "px_per_tile": 164.56,
+      "anchor": [
+       384.0,
+       524.79
+      ],
+      "content_bbox": [
+       329,
+       462,
+       459,
+       590
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/inferno_tower/lvl07/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "8": {
+      "cell": 768,
+      "px_per_tile": 164.56,
+      "anchor": [
+       384.0,
+       524.79
+      ],
+      "content_bbox": [
+       304,
+       456,
+       472,
+       575
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/inferno_tower/lvl08/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "9": {
+      "cell": 768,
+      "px_per_tile": 164.56,
+      "anchor": [
+       384.0,
+       524.79
+      ],
+      "content_bbox": [
+       287,
+       462,
+       476,
+       585
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/inferno_tower/lvl09/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "10": {
+      "cell": 768,
+      "px_per_tile": 164.56,
+      "anchor": [
+       384.0,
+       524.79
+      ],
+      "content_bbox": [
+       294,
+       464,
+       457,
+       571
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/inferno_tower/lvl10/main.webp",
+        "angle": 0
+       }
+      }
+     }
+    },
+    "angles": [
+     0
+    ]
+   },
+   "laboratory": {
+    "footprint": [
+     3,
+     3
+    ],
+    "levels": {
+     "1": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       315.95
+      ],
+      "content_bbox": [
+       133,
+       215,
+       410,
+       393
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/laboratory/lvl01/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "2": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       315.95
+      ],
+      "content_bbox": [
+       140,
+       238,
+       401,
+       412
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/laboratory/lvl02/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "3": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       315.95
+      ],
+      "content_bbox": [
+       110,
+       222,
+       411,
+       391
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/laboratory/lvl03/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "4": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       315.95
+      ],
+      "content_bbox": [
+       114,
+       211,
+       371,
+       405
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/laboratory/lvl04/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "5": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       315.95
+      ],
+      "content_bbox": [
+       115,
+       226,
+       386,
+       401
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/laboratory/lvl05/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "6": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       315.95
+      ],
+      "content_bbox": [
+       118,
+       228,
+       384,
+       408
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/laboratory/lvl06/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "7": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       315.95
+      ],
+      "content_bbox": [
+       107,
+       225,
+       393,
+       412
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/laboratory/lvl07/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "8": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       315.95
+      ],
+      "content_bbox": [
+       102,
+       222,
+       385,
+       402
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/laboratory/lvl08/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "9": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       315.95
+      ],
+      "content_bbox": [
+       119,
+       229,
+       403,
+       403
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/laboratory/lvl09/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "10": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       315.95
+      ],
+      "content_bbox": [
+       99,
+       248,
+       375,
+       395
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/laboratory/lvl10/main.webp",
+        "angle": 0
+       }
+      }
+     }
+    },
+    "angles": [
+     0
+    ]
+   },
+   "mortar": {
+    "footprint": [
+     3,
+     3
+    ],
+    "levels": {
+     "1": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       121,
+       204,
+       367,
+       390
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/mortar/lvl01/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "2": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       123,
+       213,
+       397,
+       395
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/mortar/lvl02/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "3": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       106,
+       222,
+       401,
+       402
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/mortar/lvl03/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "4": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       137,
+       233,
+       383,
+       411
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/mortar/lvl04/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "5": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       122,
+       211,
+       385,
+       402
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/mortar/lvl05/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "6": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       124,
+       223,
+       401,
+       376
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/mortar/lvl06/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "7": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       146,
+       226,
+       393,
+       397
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/mortar/lvl07/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "8": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       137,
+       219,
+       388,
+       412
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/mortar/lvl08/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "9": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       99,
+       216,
+       383,
+       387
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/mortar/lvl09/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "10": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       124,
+       215,
+       396,
+       402
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/mortar/lvl10/main.webp",
+        "angle": 0
+       }
+      }
+     }
+    },
+    "angles": [
+     0
+    ]
+   },
+   "spell_factory": {
+    "footprint": [
+     3,
+     3
+    ],
+    "levels": {
+     "1": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       335.93
+      ],
+      "content_bbox": [
+       130,
+       238,
+       399,
+       422
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/spell_factory/lvl01/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "2": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       335.93
+      ],
+      "content_bbox": [
+       132,
+       248,
+       417,
+       422
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/spell_factory/lvl02/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "3": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       335.93
+      ],
+      "content_bbox": [
+       117,
+       241,
+       386,
+       423
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/spell_factory/lvl03/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "4": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       335.93
+      ],
+      "content_bbox": [
+       116,
+       262,
+       392,
+       422
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/spell_factory/lvl04/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "5": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       335.93
+      ],
+      "content_bbox": [
+       97,
+       246,
+       386,
+       427
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/spell_factory/lvl05/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "6": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       335.93
+      ],
+      "content_bbox": [
+       114,
+       225,
+       369,
+       421
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/spell_factory/lvl06/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "7": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       335.93
+      ],
+      "content_bbox": [
+       106,
+       241,
+       375,
+       418
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/spell_factory/lvl07/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "8": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       335.93
+      ],
+      "content_bbox": [
+       137,
+       251,
+       388,
+       423
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/spell_factory/lvl08/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "9": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       335.93
+      ],
+      "content_bbox": [
+       121,
+       247,
+       371,
+       434
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/spell_factory/lvl09/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "10": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       335.93
+      ],
+      "content_bbox": [
+       123,
+       238,
+       386,
+       437
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/spell_factory/lvl10/main.webp",
+        "angle": 0
+       }
+      }
+     }
+    },
+    "angles": [
+     0
+    ]
+   },
+   "townhall": {
+    "footprint": [
+     4,
+     4
+    ],
+    "levels": {
+     "1": {
+      "cell": 768,
+      "px_per_tile": 164.56,
+      "anchor": [
+       384.0,
+       520.25
+      ],
+      "content_bbox": [
+       202,
+       397,
+       569,
+       625
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/townhall/lvl01/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "2": {
+      "cell": 768,
+      "px_per_tile": 164.56,
+      "anchor": [
+       384.0,
+       520.25
+      ],
+      "content_bbox": [
+       205,
+       398,
+       560,
+       646
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/townhall/lvl02/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "3": {
+      "cell": 768,
+      "px_per_tile": 164.56,
+      "anchor": [
+       384.0,
+       520.25
+      ],
+      "content_bbox": [
+       194,
+       407,
+       564,
+       633
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/townhall/lvl03/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "4": {
+      "cell": 768,
+      "px_per_tile": 164.56,
+      "anchor": [
+       384.0,
+       520.25
+      ],
+      "content_bbox": [
+       192,
+       390,
+       540,
+       638
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/townhall/lvl04/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "5": {
+      "cell": 768,
+      "px_per_tile": 164.56,
+      "anchor": [
+       384.0,
+       520.25
+      ],
+      "content_bbox": [
+       193,
+       407,
+       579,
+       648
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/townhall/lvl05/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "6": {
+      "cell": 768,
+      "px_per_tile": 164.56,
+      "anchor": [
+       384.0,
+       520.25
+      ],
+      "content_bbox": [
+       206,
+       400,
+       562,
+       622
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/townhall/lvl06/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "7": {
+      "cell": 768,
+      "px_per_tile": 164.56,
+      "anchor": [
+       384.0,
+       520.25
+      ],
+      "content_bbox": [
+       199,
+       385,
+       562,
+       641
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/townhall/lvl07/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "8": {
+      "cell": 768,
+      "px_per_tile": 164.56,
+      "anchor": [
+       384.0,
+       520.25
+      ],
+      "content_bbox": [
+       200,
+       415,
+       542,
+       633
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/townhall/lvl08/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "9": {
+      "cell": 768,
+      "px_per_tile": 164.56,
+      "anchor": [
+       384.0,
+       520.25
+      ],
+      "content_bbox": [
+       210,
+       394,
+       587,
+       642
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/townhall/lvl09/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "10": {
+      "cell": 768,
+      "px_per_tile": 164.56,
+      "anchor": [
+       384.0,
+       520.25
+      ],
+      "content_bbox": [
+       196,
+       407,
+       535,
+       633
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/townhall/lvl10/main.webp",
+        "angle": 0
+       }
+      }
+     }
+    },
+    "angles": [
+     0
+    ]
+   },
+   "wall": {
+    "footprint": [
+     1,
+     1
+    ],
+    "levels": {
+     "1": {
+      "cell": 256,
+      "px_per_tile": 164.56,
+      "anchor": [
+       128.0,
+       184.32
+      ],
+      "content_bbox": [
+       97,
+       144,
+       159,
+       212
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/wall/lvl01/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "2": {
+      "cell": 256,
+      "px_per_tile": 164.56,
+      "anchor": [
+       128.0,
+       184.32
+      ],
+      "content_bbox": [
+       85,
+       137,
+       162,
+       211
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/wall/lvl02/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "3": {
+      "cell": 256,
+      "px_per_tile": 164.56,
+      "anchor": [
+       128.0,
+       184.32
+      ],
+      "content_bbox": [
+       94,
+       142,
+       167,
+       202
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/wall/lvl03/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "4": {
+      "cell": 256,
+      "px_per_tile": 164.56,
+      "anchor": [
+       128.0,
+       184.32
+      ],
+      "content_bbox": [
+       78,
+       146,
+       159,
+       207
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/wall/lvl04/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "5": {
+      "cell": 256,
+      "px_per_tile": 164.56,
+      "anchor": [
+       128.0,
+       184.32
+      ],
+      "content_bbox": [
+       92,
+       148,
+       164,
+       199
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/wall/lvl05/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "6": {
+      "cell": 256,
+      "px_per_tile": 164.56,
+      "anchor": [
+       128.0,
+       184.32
+      ],
+      "content_bbox": [
+       93,
+       147,
+       162,
+       210
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/wall/lvl06/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "7": {
+      "cell": 256,
+      "px_per_tile": 164.56,
+      "anchor": [
+       128.0,
+       184.32
+      ],
+      "content_bbox": [
+       86,
+       148,
+       177,
+       208
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/wall/lvl07/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "8": {
+      "cell": 256,
+      "px_per_tile": 164.56,
+      "anchor": [
+       128.0,
+       184.32
+      ],
+      "content_bbox": [
+       90,
+       145,
+       170,
+       206
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/wall/lvl08/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "9": {
+      "cell": 256,
+      "px_per_tile": 164.56,
+      "anchor": [
+       128.0,
+       184.32
+      ],
+      "content_bbox": [
+       93,
+       146,
+       157,
+       219
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/wall/lvl09/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "10": {
+      "cell": 256,
+      "px_per_tile": 164.56,
+      "anchor": [
+       128.0,
+       184.32
+      ],
+      "content_bbox": [
+       82,
+       144,
+       175,
+       220
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/wall/lvl10/main.webp",
+        "angle": 0
+       }
+      }
+     }
+    },
+    "angles": [
+     0
+    ]
+   },
+   "wizard_tower": {
+    "footprint": [
+     3,
+     3
+    ],
+    "levels": {
+     "1": {
+      "cell": 640,
+      "px_per_tile": 164.56,
+      "anchor": [
+       320.0,
+       497.13
+      ],
+      "content_bbox": [
+       196,
+       417,
+       456,
+       597
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/wizard_tower/lvl01/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "2": {
+      "cell": 640,
+      "px_per_tile": 164.56,
+      "anchor": [
+       320.0,
+       497.13
+      ],
+      "content_bbox": [
+       169,
+       402,
+       456,
+       584
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/wizard_tower/lvl02/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "3": {
+      "cell": 640,
+      "px_per_tile": 164.56,
+      "anchor": [
+       320.0,
+       497.13
+      ],
+      "content_bbox": [
+       167,
+       402,
+       472,
+       595
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/wizard_tower/lvl03/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "4": {
+      "cell": 640,
+      "px_per_tile": 164.56,
+      "anchor": [
+       320.0,
+       497.13
+      ],
+      "content_bbox": [
+       192,
+       393,
+       474,
+       598
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/wizard_tower/lvl04/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "5": {
+      "cell": 640,
+      "px_per_tile": 164.56,
+      "anchor": [
+       320.0,
+       497.13
+      ],
+      "content_bbox": [
+       187,
+       420,
+       474,
+       592
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/wizard_tower/lvl05/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "6": {
+      "cell": 640,
+      "px_per_tile": 164.56,
+      "anchor": [
+       320.0,
+       497.13
+      ],
+      "content_bbox": [
+       173,
+       407,
+       457,
+       597
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/wizard_tower/lvl06/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "7": {
+      "cell": 640,
+      "px_per_tile": 164.56,
+      "anchor": [
+       320.0,
+       497.13
+      ],
+      "content_bbox": [
+       172,
+       395,
+       453,
+       577
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/wizard_tower/lvl07/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "8": {
+      "cell": 640,
+      "px_per_tile": 164.56,
+      "anchor": [
+       320.0,
+       497.13
+      ],
+      "content_bbox": [
+       182,
+       405,
+       454,
+       592
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/wizard_tower/lvl08/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "9": {
+      "cell": 640,
+      "px_per_tile": 164.56,
+      "anchor": [
+       320.0,
+       497.13
+      ],
+      "content_bbox": [
+       167,
+       394,
+       449,
+       578
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/wizard_tower/lvl09/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "10": {
+      "cell": 640,
+      "px_per_tile": 164.56,
+      "anchor": [
+       320.0,
+       497.13
+      ],
+      "content_bbox": [
+       210,
+       388,
+       462,
+       591
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/wizard_tower/lvl10/main.webp",
+        "angle": 0
+       }
+      }
+     }
+    },
+    "angles": [
+     0
+    ]
+   },
+   "xbow": {
+    "footprint": [
+     3,
+     3
+    ],
+    "levels": {
+     "1": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       113,
+       225,
+       398,
+       404
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/xbow/lvl01/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "2": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       133,
+       234,
+       358,
+       393
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/xbow/lvl02/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "3": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       142,
+       221,
+       393,
+       404
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/xbow/lvl03/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "4": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       107,
+       225,
+       392,
+       400
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/xbow/lvl04/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "5": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       132,
+       217,
+       388,
+       387
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/xbow/lvl05/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "6": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       102,
+       218,
+       400,
+       403
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/xbow/lvl06/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "7": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       134,
+       216,
+       383,
+       393
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/xbow/lvl07/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "8": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       136,
+       235,
+       413,
+       390
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/xbow/lvl08/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "9": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       127,
+       217,
+       373,
+       393
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/xbow/lvl09/main.webp",
+        "angle": 0
+       }
+      }
+     },
+     "10": {
+      "cell": 512,
+      "px_per_tile": 164.56,
+      "anchor": [
+       256.0,
+       312.32
+      ],
+      "content_bbox": [
+       100,
+       225,
+       404,
+       394
+      ],
+      "files": {
+       "main": {
+        "path": "assets3d/_destroyed/xbow/lvl10/main.webp",
+        "angle": 0
+       }
+      }
+     }
+    },
+    "angles": [
+     0
+    ]
+   }
+  }
+ }
 }

@@ -583,6 +583,17 @@ def main():
         print("units skipped:", exc)
 
     out_manifest = os.path.join(ASSETS, "manifest.json")
+    # Сохраняем необязательные дополнительные разделы (destroyed и пр.),
+    # которые пишут отдельные энкодеры, чтобы пересборка их не потеряла.
+    if os.path.exists(out_manifest):
+        try:
+            with open(out_manifest, encoding="utf-8") as f:
+                old = json.load(f)
+            for k in ("destroyed",):
+                if old.get(k):
+                    manifest[k] = old[k]
+        except Exception as exc:
+            print("keep extra manifest keys skipped:", exc)
     with open(out_manifest, "w") as f:
         json.dump(manifest, f, indent=1)
     nc = sum(len(l["files"]) for l in manifest["cannon"]["levels"].values())
