@@ -318,7 +318,7 @@
       '    <div class="bar lab-job-bar"><i data-lab-bar style="width:0%"></i></div>',
       '  </div>',
       '  <button type="button" class="lab-boost' + (poor ? ' poor' : '') + '" data-boost="' + (poor ? '1' : '0') + '"' +
-        ' aria-label="Ускорить за ' + boost + ' кристаллов">' + icon('gem') +
+        ' aria-label="Ускорить за ' + boost + ' алмазов">' + icon('gem') +
         '<span data-lab-boost>' + boost + '</span></button>',
       '</div>'
     ].join('');
@@ -327,7 +327,7 @@
     if (btn) btn.addEventListener('click', function () {
       if (btn.getAttribute('data-boost') === '1') {
         sfx('error');
-        UI.toast('Не хватает кристаллов', 'bad', '#i-gem');
+        UI.toast('Не хватает алмазов', 'bad', '#i-gem');
         return;
       }
       const r = S.researchFinishNow();

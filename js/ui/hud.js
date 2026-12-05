@@ -128,18 +128,19 @@
     '#hud .hud-col > *{pointer-events:auto;}',
     '#hud .hud-left{width:min(48vw,196px);}',
     '#hud .hud-right{align-items:flex-end;margin-left:auto;}',
-    '#hud .hud-bar{position:relative;display:flex;align-items:center;justify-content:flex-end;gap:5px;',
+    '#hud .hud-bar{position:relative;display:flex;align-items:center;justify-content:flex-start;gap:5px;',
     '  width:100%;height:36px;padding:0 5px 0 9px;border-radius:12px;border:2px solid #0f1729;',
     '  background:linear-gradient(180deg,#334464,#1e2942);color:#f3f6ff;cursor:pointer;',
     '  font:800 16px/1 -apple-system,"Segoe UI",sans-serif;box-shadow:0 3px 0 rgba(0,0,0,.28);',
     '  overflow:hidden;}',
     '#hud .hud-bar:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.28);}',
-    '#hud .hud-bar .hbar-ic{order:3;width:29px;height:29px;flex:none;border-radius:50%;display:flex;',
+    '#hud .hud-bar .hbar-ic{order:1;width:29px;height:29px;flex:none;border-radius:50%;display:flex;',
     '  align-items:center;justify-content:center;background:radial-gradient(circle at 35% 30%,#fff8,#0003);',
     '  border:2px solid rgba(0,0,0,.35);}',
     '#hud .hud-bar .hbar-ic svg{width:24px;height:24px;}',
-    '#hud .hud-bar .hbar-txt{order:2;display:flex;align-items:baseline;justify-content:flex-end;gap:3px;',
-    '  flex:1;min-width:0;margin-left:auto;white-space:nowrap;overflow:hidden;}',
+    '#hud .hud-bar .hbar-txt{position:absolute;left:0;right:0;top:0;bottom:3px;display:flex;',
+    '  align-items:center;justify-content:center;gap:3px;padding:0 32px;pointer-events:none;',
+    '  white-space:nowrap;overflow:hidden;}',
     '#hud .hud-bar .hbar-val{font-size:17px;font-weight:900;letter-spacing:.2px;color:#fff;',
     '  text-shadow:0 2px 0 rgba(0,0,0,.35);overflow:hidden;text-overflow:ellipsis;}',
     '#hud .hud-bar .hbar-cap{font-size:11px;font-weight:800;color:#a9b6cf;flex:none;}',
@@ -150,14 +151,22 @@
     '#hud .hud-bar.dark{color:#a98bff;}',
     '#hud .hud-bar.full{border-color:#8fe0a0;box-shadow:0 0 0 2px rgba(84,201,107,.22),0 3px 0 rgba(0,0,0,.28);}',
     '#hud .hud-bar.full .hbar-cap{color:#b8f7c4;}',
-    '#hud .hud-gem{height:36px;border-color:#0d3b1e;background:linear-gradient(180deg,#2f6b43,#1d4a2c);color:#57d36b;}',
-    '#hud .hud-gem .hbar-plus{order:1;width:22px;height:22px;flex:none;border-radius:50%;background:#57d36b;',
-    '  color:#0a2a12;font-size:18px;line-height:22px;text-align:center;font-weight:900;}',
-    '#hud .hud-gem .hbar-val{color:#b8f7c4;}',
-    '#hud .hud-builder{height:32px;border-color:#3a2a00;background:linear-gradient(180deg,#8a6a2c,#5c451a);color:#ffcf57;}',
-    '#hud .hud-builder .hbar-ic{width:25px;height:25px;}#hud .hud-builder .hbar-ic svg{width:20px;height:20px;}',
-    '#hud .hud-builder .hbar-val{color:#ffe9a8;font-size:15px;}',
-    '#hud .hud-builder .hbar-cap{color:#e8c97a;}',
+    '#hud .hud-gem{height:29px;margin-bottom:-1px;border-color:#0d3b1e;background:linear-gradient(180deg,#2f6b43,#1d4a2c);color:#57d36b;}',
+    '#hud .hud-gem .hbar-ic{order:1;width:21px;height:21px;}',
+    '#hud .hud-gem .hbar-ic svg{width:17px;height:17px;}',
+    '#hud .hud-gem .hbar-plus{order:2;margin-left:auto;width:19px;height:19px;flex:none;border-radius:50%;',
+    '  background:#57d36b;color:#0a2a12;font-size:16px;line-height:19px;text-align:center;font-weight:900;}',
+    '#hud .hud-gem .hbar-txt{padding:0 30px;bottom:2px;}',
+    '#hud .hud-gem .hbar-val{color:#b8f7c4;font-size:14px;}',
+    '#hud .hud-gem .hbar-bar{left:5px;right:5px;bottom:2px;height:2px;}',
+    '#hud .hud-gem .hbar-bar i{width:100%;opacity:.5;}',
+    '#hud .hud-builder{height:24px;margin-top:-1px;border-color:#3a2a00;background:linear-gradient(180deg,#8a6a2c,#5c451a);color:#ffcf57;}',
+    '#hud .hud-builder .hbar-ic{order:1;width:19px;height:19px;background:none;border:0;}',
+    '#hud .hud-builder .hbar-ic svg{width:16px;height:16px;}',
+    '#hud .hud-builder .hbar-txt{gap:1px;padding:0 28px;bottom:2px;}',
+    '#hud .hud-builder .hbar-val{color:#ffe9a8;font-size:14px;}',
+    '#hud .hud-builder .hbar-cap{color:#e8c97a;font-size:12px;}',
+    '#hud .hud-builder .hbar-bar{left:6px;right:6px;bottom:2px;height:2px;}',
     '@media (max-width:520px){#hud{gap:6px;}#hud .hud-left{width:min(49vw,184px);}}'
   ].join('\n'));
 
@@ -169,14 +178,15 @@
       '  ' + resBarHTML('gold'),
       '  ' + resBarHTML('elixir'),
       '  ' + resBarHTML('dark'),
-      '  <button type="button" class="hud-bar hud-gem sky-pill-btn" data-pill="gems" title="Кристаллы" aria-label="Кристаллы">',
-      '    <span class="hbar-plus" aria-hidden="true">+</span>',
-      '    <span class="hbar-txt"><span class="hbar-val" data-val="gems">0</span></span>',
+      '  <button type="button" class="hud-bar hud-gem sky-pill-btn" data-pill="gems" title="Алмазы" aria-label="Алмазы">',
       '    <span class="hbar-ic" aria-hidden="true">' + ICON('gem') + '</span>',
+      '    <span class="hbar-txt"><span class="hbar-val" data-val="gems">0</span></span>',
+      '    <span class="hbar-plus" aria-hidden="true">+</span>',
       '  </button>',
       '  <button type="button" class="hud-bar hud-builder sky-pill-btn" data-pill="builders" title="Свободные бригады" aria-label="Свободные бригады">',
       '    <span class="hbar-ic" aria-hidden="true">' + ICON('hammer') + '</span>',
       '    <span class="hbar-txt"><span class="hbar-val" data-val="free">0</span><span class="hbar-cap" data-val="builders">/0</span></span>',
+      '    <span class="hbar-bar" aria-hidden="true"><i data-bar="builders"></i></span>',
       '  </button>',
       '</div>',
       '<div class="hud-col hud-right">',
@@ -191,7 +201,7 @@
 
     refs = {};
     refs.caps = {};
-    refs.bars = {};
+    refs.bars = { builders: root.querySelector('[data-bar="builders"]') };
     refs.resPills = {};
     root.querySelectorAll('[data-val]').forEach(function (n) {
       refs[n.getAttribute('data-val')] = n;
@@ -261,8 +271,8 @@
     setText('gems', fmtCompact(r.gems));
     setText('trophies', fmtCompact(g.trophies || 0));
     if (refs.gemsPill) {
-      refs.gemsPill.title = 'Кристаллы: ' + fmtFull(r.gems || 0) + ' · магазин';
-      refs.gemsPill.setAttribute('aria-label', 'Кристаллы: ' + fmtFull(r.gems || 0) + '. Открыть магазин');
+      refs.gemsPill.title = 'Алмазы: ' + fmtFull(r.gems || 0) + ' · магазин';
+      refs.gemsPill.setAttribute('aria-label', 'Алмазы: ' + fmtFull(r.gems || 0) + '. Открыть магазин');
     }
     if (refs.trophyPill) {
       refs.trophyPill.title = 'Кубки: ' + fmtFull(g.trophies || 0);
@@ -289,6 +299,9 @@
     }
     setText('free', String(free));
     setText('builders', '/' + total);
+    if (refs.bars.builders) {
+      refs.bars.builders.style.width = (total > 0 ? Math.round(free / total * 100) : 0) + '%';
+    }
     if (refs.builderPill) {
       refs.builderPill.classList.toggle('none', free <= 0);
       refs.builderPill.title = 'Свободно ' + free + ' из ' + total;
@@ -437,7 +450,7 @@
   }
 
   function openGems() {
-    // если подключён полноценный магазин кристаллов (js/ui/gems.js) — открываем его
+    // если подключён полноценный магазин алмазов (js/ui/gems.js) — открываем его
     if (UI.openGems && UI.openGems !== openGems) {
       try { UI.openGems(); return; } catch (e) { /* показываем заглушку */ }
     }
@@ -445,7 +458,7 @@
     const g = Sky.State && Sky.State.game;
     const gems = (g && g.resources && g.resources.gems) || 0;
     UI.modal({
-      title: 'Гемы',
+      title: 'Алмазы',
       icon: '#i-gem',
       bodyHTML: '<div class="sky-gem-big">' + ICON('gem') + '<b>' + fmt(gems) + '</b></div>' +
         '<div class="modal-text" style="margin:0 0 14px">Скоро можно будет купить</div>',
@@ -584,13 +597,13 @@
       btn.addEventListener('click', function (ev) {
         ev.stopPropagation();
         if (btn.getAttribute('data-poor') === '1') {
-          UI.toast('Не хватает кристаллов', 'bad', '#i-gem');
+          UI.toast('Не хватает алмазов', 'bad', '#i-gem');
           return;
         }
         const uid = Number(btn.getAttribute('data-boost'));
         const r = Sky.State.finishNow(uid);
         if (!r || !r.ok) {
-          UI.toast('Не хватает кристаллов', 'bad', '#i-gem');
+          UI.toast('Не хватает алмазов', 'bad', '#i-gem');
           return;
         }
         try { if (Sky.Audio && Sky.Audio.play) Sky.Audio.play('upgrade'); } catch (e) { /* mute */ }

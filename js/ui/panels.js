@@ -48,12 +48,12 @@
     return 'gold';
   }
   function curName(cur) {
-    const map = { gold: 'золото', elixir: 'эфир', dark: 'мрак', gems: 'кристаллы' };
+    const map = { gold: 'золото', elixir: 'эфир', dark: 'мрак', gems: 'алмазы' };
     if (map[cur]) return map[cur];
     return (Sky.State && Sky.State.currencyName) ? Sky.State.currencyName(cur) : 'ресурсы';
   }
   function curNameGen(cur) {
-    const map = { gold: 'золота', elixir: 'эфира', dark: 'мрака', gems: 'кристаллов' };
+    const map = { gold: 'золота', elixir: 'эфира', dark: 'мрака', gems: 'алмазов' };
     return map[cur] || 'ресурсов';
   }
   function defOf(type) {
@@ -239,9 +239,10 @@
     '.army-bar.overflow > i{background:linear-gradient(90deg,#ff9a88,#d8442f);}',
     '.army-queue{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 8px;flex:none;scrollbar-width:none;}',
     '.army-queue::-webkit-scrollbar{display:none;}',
-    '.q-card{position:relative;flex:none;width:212px;display:flex;gap:6px;align-items:center;padding:6px;',
+    '.q-card{position:relative;flex:none;width:224px;display:flex;flex-direction:column;gap:6px;padding:6px;',
     '  border-radius:14px;background:rgba(0,0,0,.24);border:2px solid rgba(255,255,255,.08);}',
     '.q-card.active{border-color:var(--accent);}',
+    '.q-row{display:flex;gap:6px;align-items:center;}',
     '.q-art{width:44px;height:44px;flex:none;}',
     '.q-art canvas{width:100%;height:100%;display:block;}',
     '.q-mid{flex:1;min-width:0;}',
@@ -250,9 +251,16 @@
     '.q-lvl{font-size:14px;color:#ffd257;font-weight:800;line-height:1;}',
     '.q-time{font-size:12px;color:var(--dim);margin-top:0;line-height:1;font-variant-numeric:tabular-nums;}',
     '.q-bar{height:10px;margin-top:4px;}',
-    '.q-cancel{width:44px;height:44px;min-width:44px;padding:0;border-radius:50%;border:2px solid var(--line);',
+    '.q-cancel{width:38px;height:38px;min-width:38px;padding:0;border-radius:50%;border:2px solid var(--line);',
     '  background:linear-gradient(180deg,#ff9a88,#d8442f);display:flex;align-items:center;justify-content:center;cursor:pointer;}',
-    '.q-cancel svg{width:20px;height:20px;}',
+    '.q-cancel svg{width:18px;height:18px;}',
+    '.q-boost{width:100%;min-height:36px;display:flex;align-items:center;justify-content:center;gap:5px;',
+    '  padding:0 8px;border-radius:10px;border:2px solid rgba(0,0,0,.4);cursor:pointer;',
+    '  background:linear-gradient(180deg,#67d97e,#2f9b4a);color:#08240f;font-family:inherit;',
+    '  font-size:14px;font-weight:900;line-height:1;box-shadow:0 2px 0 rgba(0,0,0,.3);white-space:nowrap;}',
+    '.q-boost svg{width:18px;height:18px;flex:none;}',
+    '.q-boost.poor{filter:grayscale(.65) brightness(.88);opacity:.85;}',
+    '.q-boost:active{transform:translateY(1px);box-shadow:0 1px 0 rgba(0,0,0,.3);}',
     '.army-body{flex:1;overflow-y:auto;min-height:0;padding:2px;margin:0 auto 6px;-webkit-overflow-scrolling:touch;}',
     '.army-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}',
     '@media (min-width:460px) and (max-width:699px){.army-grid{grid-template-columns:repeat(3,minmax(0,1fr));}}',
@@ -1386,18 +1394,26 @@
       return;
     }
     box.classList.remove('hidden');
+    const gems = (Sky.State.amount && Sky.State.amount('gems')) || 0;
     box.innerHTML = q.map(function (t, i) {
       const u = unitOf(t.unitId) || {};
       const lvl = (Sky.State.unitLevel && Sky.State.unitLevel(t.unitId)) || 1;
+      const boost = (Sky.State.trainBoostCost && Sky.State.trainBoostCost(i)) || 1;
+      const poor = gems < boost;
       return [
         '<div class="q-card" data-i="' + i + '">',
-        '  <div class="q-art"><canvas></canvas></div>',
-        '  <div class="q-mid">',
-        '    <div class="q-name">' + esc(u.name || t.unitId) + ' ×' + (t.count || 1) + '</div>',
-        '    <div class="q-sub"><span class="q-lvl">Ур. ' + lvl + '</span><span class="q-time">…</span></div>',
-        '    <div class="bar slim q-bar"><i></i></div>',
+        '  <div class="q-row">',
+        '    <div class="q-art"><canvas></canvas></div>',
+        '    <div class="q-mid">',
+        '      <div class="q-name">' + esc(u.name || t.unitId) + ' ×' + (t.count || 1) + '</div>',
+        '      <div class="q-sub"><span class="q-lvl">Ур. ' + lvl + '</span><span class="q-time">…</span></div>',
+        '      <div class="bar slim q-bar"><i></i></div>',
+        '    </div>',
+        '    <button type="button" class="q-cancel" aria-label="Отменить">' + icon('x') + '</button>',
         '  </div>',
-        '  <button type="button" class="q-cancel" aria-label="Отменить">' + icon('x') + '</button>',
+        '  <button type="button" class="q-boost' + (poor ? ' poor' : '') + '" data-boost="' + i + '"' +
+          ' aria-label="Ускорить за ' + boost + ' алмазов">' +
+          icon('gem') + '<span>Ускорить · ' + fmt(boost) + '</span></button>',
         '</div>'
       ].join('');
     }).join('');
@@ -1410,6 +1426,18 @@
         ev.stopPropagation();
         const r = Sky.State.cancelTrain(i);
         if (!r || !r.ok) UI.toast('Не получилось отменить', 'bad', '#i-x');
+      });
+      const boostBtn = card.querySelector('.q-boost');
+      if (boostBtn) boostBtn.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        const r = Sky.State.boostTrain(i);
+        if (!r || !r.ok) {
+          sfx('error');
+          UI.toast((r && r.error) || 'Не получилось ускорить', 'bad', '#i-gem');
+          return;
+        }
+        sfx('gem');
+        UI.toast('Готово!', 'good', '#i-check');
       });
     });
     updateQueueTimers();
@@ -1882,7 +1910,7 @@
         '</button>',
         '<button type="button" class="btn btn-green sheet-boost' + (canBoost ? '' : ' poor') + '"' +
         ' data-act="boost" data-poor="' + (canBoost ? '0' : '1') + '"' +
-        ' aria-label="Ускорить за ' + boost + ' кристаллов">' +
+        ' aria-label="Ускорить за ' + boost + ' алмазов">' +
         icon('gem') + '<span>Ускорить · <span data-js-boost>' + fmt(boost) + '</span></span></button>'
       ].join('');
     }
@@ -2089,14 +2117,14 @@
         }
         if (act === 'boost') {
           if (actEl.getAttribute('data-poor') === '1') {
-            UI.toast('Не хватает кристаллов', 'bad', '#i-gem');
+            UI.toast('Не хватает алмазов', 'bad', '#i-gem');
             return;
           }
           const r = Sky.State.finishNow(b.uid);
           if (!r || !r.ok) {
             // стройка могла закончиться сама в эту же секунду
             if (!b.upEnd) { renderSheet(); return; }
-            UI.toast('Не хватает кристаллов', 'bad', '#i-gem');
+            UI.toast('Не хватает алмазов', 'bad', '#i-gem');
             return;
           }
           sfx('upgrade');
@@ -2161,7 +2189,7 @@
       const poor = gems < boost;
       boostBtn.classList.toggle('poor', poor);
       boostBtn.setAttribute('data-poor', poor ? '1' : '0');
-      boostBtn.setAttribute('aria-label', 'Ускорить за ' + boost + ' кристаллов');
+      boostBtn.setAttribute('aria-label', 'Ускорить за ' + boost + ' алмазов');
     }
   }
 
@@ -2196,7 +2224,7 @@
       '  <button type="button" class="sky-close" data-close aria-label="Закрыть">' + icon('x') + '</button>',
       '</div>',
       '<div class="stat-row">',
-      '  <div class="stat">Награда<b>+1 кристалл</b></div>',
+      '  <div class="stat">Награда<b>+1 алмаз</b></div>',
       '  <div class="stat">Время<b>' + secs + 'с</b></div>',
       '</div>',
       '<div class="sheet-actions"><div class="sheet-main">' + button + '</div></div>'
@@ -2603,7 +2631,7 @@
 
     Sky.Bus.on('obstacle:done', function (e) {
       const n = (e && e.gems) || 1;
-      UI.toast('+' + n + ' кристалл' + (n === 1 ? '' : 'а'), 'gem', '#i-gem');
+      UI.toast('+' + n + ' алмаз' + (n === 1 ? '' : (n < 5 ? 'а' : 'ов')), 'gem', '#i-gem');
     });
 
     Sky.Bus.on('game:reset', function () {

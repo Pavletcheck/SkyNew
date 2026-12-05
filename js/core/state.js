@@ -301,7 +301,7 @@
     },
 
     currencyName(cur) {
-      return { gold: 'золото', elixir: 'эфир', dark: 'мрак', gems: 'кристаллы' }[cur] || cur;
+      return { gold: 'золото', elixir: 'эфир', dark: 'мрак', gems: 'алмазы' }[cur] || cur;
     },
 
     currencyColor(cur) {
@@ -584,7 +584,7 @@
       return false;
     },
 
-    /* ================= кристаллы (гемы) ================= */
+    /* ================= алмазы (гемы) ================= */
     maxBuilders() { return 5; },
 
     // 3-я бригада открывается на TH5, 4-я — на TH8, 5-я — на TH9
@@ -635,7 +635,7 @@
       if (this.thLevel() < gate) return { ok: false, error: 'Нужна Цитадель ' + gate };
       const price = this.builderPrice();
       if (!price) return { ok: false, error: 'Покупка недоступна' };
-      if (!this.canAfford(price, 'gems')) return { ok: false, error: 'Не хватает кристаллов' };
+      if (!this.canAfford(price, 'gems')) return { ok: false, error: 'Не хватает алмазов' };
       const spot = this.findBuilderHutSpot();
       if (!spot) return { ok: false, error: 'Нет места для домика' };
       this.spend(price, 'gems');
@@ -1012,8 +1012,8 @@
       const b = this.byUid(uid);
       if (!b || !b.upEnd) return { ok: false };
       const left = Math.max(0, (b.upEnd - this.now()) / 1000);
-      const cost = Math.max(1, Math.ceil(left / 60)); // 1 гем за минуту
-      if (this.amount('gems') < cost) return { ok: false, error: 'Не хватает гемов' };
+      const cost = Math.max(1, Math.ceil(left / 60)); // 1 алмаз за минуту
+      if (this.amount('gems') < cost) return { ok: false, error: 'Не хватает алмазов' };
       this.spend(cost, 'gems');
       b.upEnd = this.now();
       this.tick(true);
@@ -1353,7 +1353,7 @@
       const r = this._researchState();
       if (!r.job) return { ok: false, error: 'Нет исследования' };
       const cost = this.researchBoostCost();
-      if (this.amount('gems') < cost) return { ok: false, error: 'Не хватает кристаллов', cost: cost };
+      if (this.amount('gems') < cost) return { ok: false, error: 'Не хватает алмазов', cost: cost };
       this.spend(cost, 'gems');
       r.job.endAt = this.now();
       const done = this._finishResearch();
@@ -1457,6 +1457,49 @@
       }
       this.changed();
       return { ok: true };
+    },
+
+    trainBoostCost(idx) {
+      const q = (this.game && this.game.training) || [];
+      const t = q[idx];
+      if (!t) return 0;
+      return Math.max(1, Math.ceil(Math.max(0, (t.endAt || 0) - this.now()) / 60000));
+    },
+
+    boostTrain(idx) {
+      idx = Math.floor(Number(idx));
+      const q = this.game && this.game.training;
+      if (!q || !q[idx]) return { ok: false, error: 'Нет такой партии' };
+      const t = q[idx];
+      const cost = this.trainBoostCost(idx);
+      if (this.amount('gems') < cost) {
+        return { ok: false, error: 'Не хватает алмазов', cost: cost };
+      }
+      if (!this.spend(cost, 'gems')) {
+        return { ok: false, error: 'Не хватает алмазов', cost: cost };
+      }
+      const count = Math.max(0, t.count || 0);
+      const id = t.unitId;
+      this.game.army[id] = (this.game.army[id] || 0) + count;
+      this.game.stats.troopsTrained = (this.game.stats.troopsTrained || 0) + count;
+      q.splice(idx, 1);
+      // пересобираем расписание оставшихся партий
+      const now = this.now();
+      let cursor = now;
+      if (idx > 0) {
+        const prev = q[idx - 1];
+        cursor = Math.max(now, prev ? prev.endAt : now);
+      }
+      for (let i = idx; i < q.length; i++) {
+        const item = q[i];
+        const dur = Math.max(0, (item.endAt || 0) - (item.startAt || 0));
+        item.startAt = cursor;
+        item.endAt = cursor + dur;
+        cursor = item.endAt;
+      }
+      this.changed();
+      if (Sky.Bus) Sky.Bus.emit('troop:trained', { id: id, count: count });
+      return { ok: true, cost: cost };
     },
 
     /* ================= рецепты армии ================= */
@@ -1837,6 +1880,49 @@
       return { ok: true, refund };
     },
 
+    brewBoostCost(idx) {
+      const q = (this.game && this.game.spellQueue) || [];
+      const item = q[idx];
+      if (!item) return 0;
+      return Math.max(1, Math.ceil(Math.max(0, (item.endAt || 0) - this.now()) / 60000));
+    },
+
+    boostBrew(idx) {
+      idx = Math.floor(Number(idx));
+      const q = this.game && this.game.spellQueue;
+      if (!q || !q[idx]) return { ok: false, error: 'Нет такой записи' };
+      const item = q[idx];
+      const cost = this.brewBoostCost(idx);
+      if (this.amount('gems') < cost) {
+        return { ok: false, error: 'Не хватает алмазов', cost: cost };
+      }
+      if (!this.spend(cost, 'gems')) {
+        return { ok: false, error: 'Не хватает алмазов', cost: cost };
+      }
+      const count = Math.max(0, item.count || 0);
+      const id = item.id;
+      if (!this.game.spells) this.game.spells = {};
+      this.game.spells[id] = (this.game.spells[id] || 0) + count;
+      q.splice(idx, 1);
+      // пересобираем расписание оставшихся записей
+      const now = this.now();
+      let cursor = now;
+      if (idx > 0) {
+        const prev = q[idx - 1];
+        cursor = Math.max(now, prev ? prev.endAt : now);
+      }
+      for (let i = idx; i < q.length; i++) {
+        const next = q[i];
+        const dur = Math.max(0, (next.endAt || 0) - (next.startAt || 0));
+        next.startAt = cursor;
+        next.endAt = cursor + dur;
+        cursor = next.endAt;
+      }
+      this.changed();
+      if (Sky.Bus) Sky.Bus.emit('spell:brewed', { id: id, count: count });
+      return { ok: true, cost: cost };
+    },
+
     spellQueueTimeLeft() {
       const q = this.game.spellQueue || [];
       const last = q[q.length - 1];
@@ -2087,7 +2173,7 @@
       // хижины бригад могли достроиться/исчезнуть — пересчитываем бригады
       if (this.syncBuilders()) dirty = true;
 
-      // завершение уборки препятствий: +1 гем
+      // завершение уборки препятствий: +1 алмаз
       g.obstacles = g.obstacles || [];
       if (g.obstacles.length) {
         const done = [];

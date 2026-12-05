@@ -365,6 +365,35 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   ok('№14 третья идёт сразу за второй', rem[1].startAt === rem[0].endAt, { s: rem[1].startAt, e: rem[0].endAt });
 }
 
+// ускорение тренировки за алмазы
+{
+  S.newGame();
+  S.game.resources.elixir = 100000;
+  S.game.resources.gems = 50;
+  const a = S.train('knight', 1);
+  const b = S.train('knight', 2);
+  ok('ускорение тренировки: две партии в очереди', a.ok && b.ok && S.game.training.length === 2,
+    { a, b, training: S.game.training });
+
+  const gems0 = S.amount('gems');
+  const army0 = S.game.army.knight || 0;
+  const cost = S.trainBoostCost(0);
+  const t0 = Date.now();
+  const boost = S.boostTrain(0);
+  ok('ускорение тренировки: партия завершена, войска в армии, алмазы списаны',
+    boost.ok && boost.cost === cost && S.game.training.length === 1 &&
+    (S.game.army.knight || 0) === army0 + 1 && S.amount('gems') === gems0 - cost,
+    { boost, cost, gems0, gems: S.amount('gems'), army: S.game.army, training: S.game.training });
+
+  const rest = S.game.training[0];
+  S.game.resources.gems = 0;
+  const poor = S.boostTrain(0);
+  ok('ускорение тренировки: следующая стартует сразу, без алмазов отказ',
+    !!rest && rest.startAt >= t0 && rest.startAt - t0 < 1000 &&
+    !poor.ok && poor.error === 'Не хватает алмазов' && S.game.training.length === 1,
+    { rest, poor });
+}
+
 /* ================= размеры, бригады, препятствия, казарма ================= */
 
 // утверждённые размеры: 3×3, кроме особых зданий
@@ -612,6 +641,42 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   S.game = null;
   S.load();
   ok('заклинания: spellQueue мигрирует в пустой массив', Array.isArray(S.game.spellQueue) && S.game.spellQueue.length === 0, S.game.spellQueue);
+}
+
+// ускорение варки заклинаний за алмазы
+{
+  S.newGame();
+  S.game.obstacles = [];
+  S.game.lastObstacle = Date.now();
+  raiseTH(5);
+  S.game.resources.elixir = 1e6;
+  S.game.resources.gems = 50;
+  S.place('spell_factory', 0, 0, true);
+  S.game.spellQueue = [];
+  S.game.spells = {};
+
+  const b1 = S.brew('lightning', 1);
+  const b2 = S.brew('lightning', 1);
+  ok('ускорение варки: две записи в очереди', b1.ok && b2.ok && S.game.spellQueue.length === 2,
+    { b1, b2, queue: S.game.spellQueue });
+
+  const gems0 = S.amount('gems');
+  const brewed0 = S.game.spells.lightning || 0;
+  const cost = S.brewBoostCost(0);
+  const t0 = Date.now();
+  const boost = S.boostBrew(0);
+  ok('ускорение варки: заклинание в запасе, алмазы списаны',
+    boost.ok && boost.cost === cost && S.game.spellQueue.length === 1 &&
+    (S.game.spells.lightning || 0) === brewed0 + 1 && S.amount('gems') === gems0 - cost,
+    { boost, cost, gems0, gems: S.amount('gems'), spells: S.game.spells, queue: S.game.spellQueue });
+
+  const rest = S.game.spellQueue[0];
+  S.game.resources.gems = 0;
+  const poor = S.boostBrew(0);
+  ok('ускорение варки: следующая стартует сразу, без алмазов отказ',
+    !!rest && rest.startAt >= t0 && rest.startAt - t0 < 1000 &&
+    !poor.ok && poor.error === 'Не хватает алмазов' && S.game.spellQueue.length === 1,
+    { rest, poor });
 }
 
 /* ================= ловушки ================= */

@@ -1,4 +1,4 @@
-/* Кристаллы: магазин подарков, сундуков за рекламу и бригады. */
+/* Алмазы: магазин подарков, сундуков за рекламу и бригады. */
 (function () {
   window.Sky = window.Sky || {};
   const UI = (Sky.UI = Sky.UI || {});
@@ -160,7 +160,7 @@
         if (S.changed) S.changed();
       }
       sfx(kind === 'ad' ? 'gem' : 'levelup');
-      toast('+' + reward + ' кристаллов!', 'gem', '#i-gem');
+      toast('+' + reward + ' алмазов!', 'gem', '#i-gem');
       if (UI.refresh) { try { UI.refresh(); } catch (e) { /* ignore */ } }
       rerender(panel);
     };
@@ -300,20 +300,20 @@
 
     const body = [
       '<div class="gs-body">',
-      '  <div class="gs-balance">' + icon('#i-gem') + '<b>' + fmt(gems) + '</b><span>кристаллов</span></div>',
+      '  <div class="gs-balance">' + icon('#i-gem') + '<b>' + fmt(gems) + '</b><span>алмазов</span></div>',
       '  <div class="gs-sec">' + icon('#i-star') + '<span>Подарки</span></div>',
       '  <div class="gs-cards">' + dailyCard + adCard + smallCard + bigCard + '</div>',
       ads ? '' : '<div class="gs-note">' + icon('#i-gem') +
-        '<span>Реклама работает в <b>Яндекс Играх</b> и <b>ВКонтакте</b>. Здесь подарки и достижения тоже дают кристаллы.</span></div>',
+        '<span>Реклама работает в <b>Яндекс Играх</b> и <b>ВКонтакте</b>. Здесь подарки и достижения тоже дают алмазы.</span></div>',
       '  <div class="gs-sec">' + icon('#i-hammer') + '<span>Бригады</span></div>',
       '  <div class="gs-cards">' + builderCard + '</div>',
       '  <div class="gs-note">' + icon('#i-clock') +
-        '<span>Ускорять стройку можно в карточке здания — 1 кристалл = 1 минута.</span></div>',
+        '<span>Ускорять стройку можно в карточке здания — 1 алмаз = 1 минута.</span></div>',
       '</div>'
     ].join('');
 
     const panel = UI.modal({
-      title: 'Кристаллы',
+      title: 'Алмазы',
       icon: '#i-gem',
       bodyHTML: body,
       actions: [
@@ -337,7 +337,7 @@
         const act = t.getAttribute('data-act');
         if (act === 'daily') {
           const r = S.claimDaily();
-          if (r.ok) { sfx('coin'); toast('+5 кристаллов!', 'gem', '#i-gem'); }
+          if (r.ok) { sfx('coin'); toast('+5 алмазов!', 'gem', '#i-gem'); }
           else toast(r.error || 'Не сейчас', 'bad');
           rerender(panel);
         } else if (act === 'ad') {

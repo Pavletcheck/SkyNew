@@ -1,4 +1,4 @@
-/* SkyNew — достижения: 5 групп, награды кристаллами */
+/* SkyNew — достижения: 5 групп, награды алмазами */
 (function () {
   window.Sky = window.Sky || {};
   Sky.UI = Sky.UI || {};
@@ -71,7 +71,7 @@
     { id: 'army', name: 'Армия', icon: 'shield' },
     { id: 'village', name: 'Деревня', icon: 'hammer' }
   ];
-  /* ---------- список достижений (27, всего 370 кристаллов) ---------- */
+  /* ---------- список достижений (27, всего 370 алмазов) ---------- */
   const LIST = [
     /* Цитадель */
     {
@@ -276,7 +276,7 @@
     if (!got) return 0;
     if (Sky.State.changed) Sky.State.changed();
     sfx(got > 1 ? 'levelup' : 'gem');
-    toast('+' + sum + ' кристаллов!', 'gem', '#i-gem');
+    toast('+' + sum + ' алмазов!', 'gem', '#i-gem');
     if (UI.refresh) { try { UI.refresh(); } catch (e) { /* ignore */ } }
     const all = earnedCount(g) >= TOTAL;
     if (all) {
@@ -456,7 +456,7 @@
         ? '<div class="ach-all">' + icon('star') + '<div><b>Все достижения!</b><span>Ты собрал все награды. Вот это да!</span></div></div>'
         : (ready.length
           ? '<div class="ach-note"><b>' + ready.length + '</b> наград ждут тебя!</div>'
-          : '<div class="ach-note">Выполняй дела — и получай кристаллы</div>'),
+          : '<div class="ach-note">Выполняй дела — и получай алмазы</div>'),
       ready.length
         ? '<button type="button" class="btn btn-green ach-all-btn" data-all="1">' +
           icon('gem') + '<span>Забрать всё +' + ready.reduce(function (s, a) { return s + a.reward; }, 0) + '</span></button>'

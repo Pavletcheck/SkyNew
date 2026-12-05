@@ -18,6 +18,20 @@
     dark_spell_factory: 1, dark_barracks: 1
   };
 
+  // Ресурсные здания: у них больше нет значка уровня, полосы заполнения и
+  // старого бейджа — добычу показываем отдельной collect-иконкой над зданием.
+  const RESOURCE_LABEL_TYPES = {
+    gold_mine: 1, elixir_collector: 1, dark_drill: 1,
+    gold_storage: 1, elixir_storage: 1, dark_storage: 1
+  };
+
+  // Добытчики и валюта, которую собирает иконка над ними.
+  const COLLECT_TYPES = {
+    gold_mine: 'gold',
+    elixir_collector: 'elixir',
+    dark_drill: 'dark'
+  };
+
   // Мировой bbox спрайта стены относительно центра основания (1×1).
   // Арт рисуется от центра и уходит вверх; запас покрывает тень, зубцы и флажок.
   const WALL_SPRITE = { x: -64, y: -112, w: 128, h: 144 };
@@ -31,15 +45,6 @@
     flowers: { x: -40, y: -52, w: 80, h: 58 },
     grass: { x: -32, y: -34, w: 64, h: 40 }
   };
-  const PROP_BOX = {
-    barrel: { x: -15, y: -34, w: 30, h: 38 },
-    crate: { x: -15, y: -26, w: 32, h: 30 },
-    torch: { x: -20, y: -50, w: 40, h: 54 },
-    flag: { x: -8, y: -38, w: 30, h: 42 },
-    sacks: { x: -22, y: -32, w: 44, h: 36 },
-    platform: { x: -28, y: -30, w: 56, h: 34 }
-  };
-
   function wallShapeFromMask(mask) {
     const n = (mask & 1) ? 1 : 0;
     const e = (mask & 2) ? 1 : 0;
@@ -104,6 +109,7 @@
       this.moving = null;
       this.buildDock();
       this.stripStumps();
+      this.ensureProps();
       this.ensureGround();
       this.fitIsland();
       this.preloadVisibleAssets();
@@ -1254,73 +1260,12 @@
       }
     },
 
-    // Детерминированные пропсы у 30–40% зданий (бочки, ящики, факелы, флажки).
+    // Пропсы у зданий (ящики, бочки, факелы, «пеньки») полностью убраны:
+    // остаются только декор и убираемые препятствия. Если старые пропсы
+    // успели попасть в память — очищаем их.
     ensureProps() {
-      const list = S.game.buildings || [];
-      let key = '';
-      for (let i = 0; i < list.length; i++) {
-        const b = list[i];
-        key += b.uid + ':' + b.type + ':' + b.x + ':' + b.y + ':' + (b.level || 1) + ';';
-      }
-      if (this._propsKey === key && this.props) return;
-      this._propsKey = key;
-      const props = [];
-      const G = C.GRID;
-      const cand = [];
-      let nonWall = 0;
-      for (const b of list) {
-        if (b.type === 'wall') continue;
-        // У Зала героев, Логова и Котла чар не ставим ящики/бочки/пни.
-        if (b.type === 'hero_altar' || b.type === 'dark_barracks' ||
-            b.type === 'spell_factory' || b.type === 'dark_spell_factory') continue;
-        const def = S.def(b.type);
-        if (!def || !def.size) continue;
-        nonWall++;
-        let h = 7;
-        const str = b.uid + ':' + b.type + ':' + b.x + ':' + b.y;
-        for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) % 10007;
-        h = h / 10007;
-        cand.push({ b, def, h });
-      }
-      cand.sort((a, z) => a.h - z.h);
-      const target = Math.max(1, Math.round(nonWall * 0.36));
-      const free = (tx, ty) => {
-        if (tx < 0.2 || ty < 0.2 || tx > G - 0.2 || ty > G - 0.2) return false;
-        if (S.at(Math.floor(tx), Math.floor(ty))) return false;
-        if (S.obstacleAt && S.obstacleAt(Math.floor(tx), Math.floor(ty))) return false;
-        return true;
-      };
-      for (const c of cand) {
-        if (props.length >= target) break;
-        const b = c.b, def = c.def, h = c.h;
-        const w = def.size[0], hh = def.size[1];
-        const spots = [
-          { x: b.x + w + 0.28 + h * 0.9, y: b.y + hh - 0.55 },
-          { x: b.x + w - 0.45, y: b.y - 0.42 },
-          { x: b.x - 0.38, y: b.y + hh - 0.62 }
-        ];
-        let spot = null;
-        for (const sp of spots) if (free(sp.x, sp.y)) { spot = sp; break; }
-        if (!spot) continue;
-        let kind;
-        const cat = def.category;
-        const r = h * 7 % 1;
-        if (b.type === 'townhall') kind = r < 0.5 ? 'flag' : 'platform';
-        else if (cat === 'defense') kind = r < 0.34 ? 'barrel' : r < 0.64 ? 'crate' : r < 0.84 ? 'torch' : 'flag';
-        else if (cat === 'resource' || cat === 'storage') kind = r < 0.4 ? 'barrel' : r < 0.72 ? 'sacks' : 'crate';
-        else if (b.type === 'builder_hut') kind = r < 0.6 ? 'crate' : 'barrel';
-        else kind = r < 0.45 ? 'barrel' : r < 0.75 ? 'crate' : 'sacks';
-        props.push({
-          kind, x: +spot.x.toFixed(2), y: +spot.y.toFixed(2),
-          s: 0.78 + (h * 3 % 1) * 0.28,
-          seed: (h * 1000) | 0,
-          variant: 0
-        });
-      }
-      this.props = props;
-      if (Sky.Art && Sky.Art.drawProp) {
-        for (const pr of props) if (pr.kind !== 'torch') this.propSprite(pr);
-      }
+      this.props = [];
+      this._propsKey = '';
     },
 
     decorVisible(d) {
@@ -1352,26 +1297,6 @@
       const spr = { canvas: cv, x: b.x * s, y: b.y * s, w, h };
       d._spr = spr;
       d._sprKey = key;
-      return spr;
-    },
-
-    propSprite(pr) {
-      const SS = Math.min(2, Math.max(1.5, (Iso.dpr || 1) * 1.2));
-      const b = PROP_BOX[pr.kind] || PROP_BOX.barrel;
-      const s = pr.s || 1;
-      const key = SS + '|' + pr.kind + '|' + s.toFixed(2) + '|' + (pr.seed || 0);
-      if (pr._spr && pr._sprKey === key) return pr._spr;
-      const w = Math.max(4, Math.round(b.w * s));
-      const h = Math.max(4, Math.round(b.h * s));
-      const cv = document.createElement('canvas');
-      cv.width = Math.ceil(w * SS);
-      cv.height = Math.ceil(h * SS);
-      const c = cv.getContext('2d');
-      c.setTransform(SS, 0, 0, SS, -b.x * s * SS, -b.y * s * SS);
-      if (Sky.Art && Sky.Art.drawProp) Sky.Art.drawProp(c, { kind: pr.kind, s, t: 0, seed: pr.seed });
-      const spr = { canvas: cv, x: b.x * s, y: b.y * s, w, h };
-      pr._spr = spr;
-      pr._sprKey = key;
       return spr;
     },
 
@@ -1922,9 +1847,8 @@
       // подсветка клеток при размещении
       // (рисуется поверх зданий, чтобы её было видно)
 
-      // здания + препятствия + декор + пропсы, сортировка по глубине
+      // здания + препятствия + декор, сортировка по глубине
       this.ensureSpriteCache();
-      this.ensureProps();
       this._fillCache = null;
       const list = [];
       for (const b of S.game.buildings) {
@@ -1960,13 +1884,6 @@
           list.push({ d, depth: d.x + d.y + 0.62 });
         }
       }
-      if (Sky.Art && Sky.Art.drawProp) {
-        for (const pr of this.props || []) {
-          const p = Iso.worldToScreen(pr.x, pr.y);
-          if (p.x < -60 || p.x > Iso.W + 60 || p.y < -60 || p.y > Iso.H + 60) continue;
-          list.push({ p: pr, depth: pr.x + pr.y + 0.18 });
-        }
-      }
       let ghostItem = null;
       if (this.placing) {
         const def = S.def(this.placing.type);
@@ -1995,18 +1912,6 @@
           ctx.translate(p.x, p.y);
           ctx.rotate(sway);
           ctx.drawImage(spr.canvas, spr.x, spr.y, spr.w, spr.h);
-          ctx.restore();
-        } else if (it.p) {
-          const pr = it.p;
-          const p = Iso.project(pr.x, pr.y);
-          ctx.save();
-          ctx.translate(p.x, p.y);
-          if (pr.kind === 'torch') {
-            Sky.Art.drawProp(ctx, { kind: pr.kind, s: pr.s, t: now, seed: pr.seed });
-          } else {
-            const spr = this.propSprite(pr);
-            ctx.drawImage(spr.canvas, spr.x, spr.y, spr.w, spr.h);
-          }
           ctx.restore();
         } else if (it.u) {
           this.drawPatrolUnit(ctx, it.u, now);
@@ -2039,10 +1944,11 @@
 
       this.drawArmyPlaques(ctx);
 
-      // экранные бейджи и шкалы ресурсов
+      // экранные бейджи, collect-иконки добытчиков и шкалы ресурсов
       this.drawResourceBars(ctx);
       this.drawBadges(ctx, now);
       this.drawLevels(ctx);
+      this.drawCollectIcons(ctx, now);
       this.drawObstacleTimers(ctx);
       this.drawCollectAll(ctx);
     },
@@ -2102,49 +2008,75 @@
         }
       }
 
-      // «Нанять» над казармой — только когда в армии есть место.
-      if (free > 0) {
-        let bar = null;
-        for (const b of S.game.buildings) {
-          if (b.type !== 'barracks' || b.level <= 0) continue;
-          if (!bar || b.level > bar.level) bar = b;
+      // «Нанять» — фиксированная экранная кнопка справа, чуть выше кнопок
+      // зума. Не привязана к казарме: при панораме и зуме стоит на месте.
+      if (free > 0 && !this.uiBusy() && !this.placing && !this.moving) {
+        const label = 'Нанять';
+        // Фиксированный кегль: кнопка не меняет размер и не «ездит» при зуме.
+        const fs = 18;
+        ctx.save();
+        ctx.font = '800 ' + fs + "px -apple-system, 'Segoe UI', sans-serif";
+        const tw = ctx.measureText(label).width;
+        const w = Math.ceil(tw + 36);
+        const h = Math.ceil(fs + 20);
+        const vb = document.getElementById('view-buttons');
+        const vbr = vb ? vb.getBoundingClientRect() : null;
+        const zoomTop = vbr && vbr.height > 0 ? vbr.top : bottom - 170;
+
+        // Правая колонка «Задания»/«Бури» — выше кнопок зума.
+        let colBottom = 0, colLeft = Infinity;
+        for (const cls of ['.sky-quests', '.sky-defense-fab']) {
+          const el = document.querySelector(cls);
+          if (!el) continue;
+          const rr = el.getBoundingClientRect();
+          if (rr.width < 1 || rr.height < 1) continue;
+          if (rr.bottom > colBottom) colBottom = rr.bottom;
+          if (rr.left < colLeft) colLeft = rr.left;
         }
-        const bdef = bar ? S.def(bar.type) : null;
-        if (bar && bdef) {
-          const p = Iso.worldToScreen(bar.x + bdef.size[0] / 2, bar.y + bdef.size[1] / 2);
-          const label = 'Нанять';
-          const fs = Math.max(12, Math.round(12 * z));
-          ctx.save();
-          ctx.font = '700 ' + fs + "px -apple-system, 'Segoe UI', sans-serif";
-          const tw = ctx.measureText(label).width;
-          const w = Math.ceil(tw + 20 * z);
-          const h = Math.ceil(fs + 8 * z);
-          let x = p.x - w / 2;
-          let y = p.y - 98 * z;
-          x = Math.max(left, Math.min(right - w, x));
-          y = Math.max(top, Math.min(bottom - h, y));
-          const r = h / 2;
-          ctx.shadowColor = 'rgba(0,0,0,.35)';
-          ctx.shadowBlur = 7 * z;
-          ctx.shadowOffsetY = 2 * z;
-          ctx.fillStyle = 'rgba(20,34,52,.88)';
-          ctx.beginPath();
-          if (ctx.roundRect) ctx.roundRect(x, y, w, h, r);
-          else ctx.rect(x, y, w, h);
-          ctx.fill();
-          ctx.shadowColor = 'transparent';
-          ctx.shadowBlur = 0;
-          ctx.shadowOffsetY = 0;
-          ctx.strokeStyle = 'rgba(122,226,255,.7)';
-          ctx.lineWidth = Math.max(1, 1.3 * z);
-          ctx.stroke();
-          ctx.fillStyle = '#f4f8ff';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText(label, x + w / 2, y + h / 2 + 0.5);
-          ctx.restore();
-          this._plaqueRects.push({ x, y, w, h, label, kind: 'train' });
+
+        let x = Iso.W - 12 - w;
+        let y = zoomTop - 12 - h;
+        if (colBottom > 0 && y < colBottom + 8) {
+          // Чип дотянулся до «Заданий»/«Бурь»: либо опускаем его под них,
+          // либо (если высоты не хватает) уводим левее их колонки.
+          if (colBottom + 8 + h <= zoomTop - 4) {
+            y = colBottom + 8;
+          } else {
+            y = Math.max(top + 4, Math.min(zoomTop - 12 - h, bottom - h - 4));
+            if (colLeft < Infinity) x = Math.max(left + 4, Math.min(x, colLeft - 12 - w));
+          }
         }
+        if (y + h > bottom) y = Math.max(top + 4, bottom - h - 4);
+        const r = h / 2;
+        const grad = ctx.createLinearGradient(0, y, 0, y + h);
+        grad.addColorStop(0, '#ffd964');
+        grad.addColorStop(1, '#f0a32a');
+        ctx.shadowColor = 'rgba(0,0,0,.38)';
+        ctx.shadowBlur = 8;
+        ctx.shadowOffsetY = 3;
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(x, y, w, h, r);
+        else ctx.rect(x, y, w, h);
+        ctx.fill();
+        ctx.shadowColor = 'transparent';
+        ctx.shadowBlur = 0;
+        ctx.shadowOffsetY = 0;
+        ctx.strokeStyle = 'rgba(58,38,8,.85)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,255,255,.5)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(x + 2, y + 2, w - 4, h - 4, r - 2);
+        else ctx.rect(x + 2, y + 2, w - 4, h - 4);
+        ctx.stroke();
+        ctx.fillStyle = '#2a1c08';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, x + w / 2, y + h / 2 + 0.5);
+        ctx.restore();
+        this._plaqueRects.push({ x, y, w, h, label, kind: 'train' });
       }
     },
 
@@ -2508,6 +2440,8 @@
     drawResourceBars(ctx) {
       const zoom = Iso.cam.zoom || 1;
       for (const b of S.game.buildings) {
+        // у ресурсных зданий полосы заполнения убраны — вместо них collect-иконка
+        if (RESOURCE_LABEL_TYPES[b.type]) continue;
         const finfo = this.resourceFill(b);
         if (!finfo) continue;
         const def = S.def(b.type);
@@ -2523,6 +2457,8 @@
     drawLevels(ctx) {
       for (const b of S.game.buildings) {
         if (!b.level || b.type === 'wall') continue;
+        // у ресурсных зданий уровень не показываем
+        if (RESOURCE_LABEL_TYPES[b.type]) continue;
         // у строящегося/улучшаемого уже есть молоток и таймер — не дублируем кружок
         if (S.isUnderConstruction(b) || S.isUpgrading(b)) continue;
         const def = S.def(b.type);
@@ -2551,10 +2487,10 @@
         const scr = Iso.worldToScreen(b.x + w / 2, b.y + h / 2);
         if (scr.x < -80 || scr.x > Iso.W + 80 || scr.y < -100 || scr.y > Iso.H + 100) continue;
         const top = scr.y - (26 + (w + h) * 7) * Math.min(1.2, Iso.cam.zoom + 0.25);
-        list.push({ b, def, x: scr.x, y: top, collector });
+        list.push({ b, def, x: scr.x, y: top });
       }
       for (const it of list) {
-        const { b, def, x, y, collector } = it;
+        const { b, def, x, y } = it;
         if (S.isUpgrading(b)) {
           const t = (b.upEnd - S.now()) / 1000;
           drawBadge(ctx, x, y - 16 * this.bob, 'i-hammer', '#ffcf57', true, 0.85);
@@ -2563,18 +2499,69 @@
           drawBadge(ctx, x, y, 'i-hammer', '#ffcf57', true, 0.85);
           if (b.upEnd) drawTimer(ctx, x, y + 2, Sky.State.formatTime((b.upEnd - S.now()) / 1000), S.progress(b));
         } else {
-          const info = collector ? S.collectorInfo(b) : null;
-          if (info && info.amount > 0) {
-            drawBadge(ctx, x - (def.size[0] + def.size[1]) * 3, y - 4 * this.bob,
-              info.currency === 'gold' ? 'i-gold' : info.currency === 'dark' ? 'i-dark' : 'i-elixir',
-              '#fff', true, 0.82);
-          } else if (this.canUpgrade(b)) {
+          // У ресурсных зданий старый бейдж сбора убран: сбор показывает
+          // отдельная collect-иконка (drawCollectIcons). Заодно не рисуем
+          // им стрелку улучшения — над ними не должно быть лишних значков.
+          if (RESOURCE_LABEL_TYPES[b.type]) continue;
+          if (this.canUpgrade(b)) {
             const [w, h] = def.size;
             const br = Iso.worldToScreen(b.x + w * 0.98, b.y + h * 0.58);
             drawBadge(ctx, br.x, br.y - 2 * this.bob, 'i-up', '#8dff9e', true, 0.62);
           }
         }
       }
+    },
+
+    // Иконки сбора над добытчиками: монета / капля эфира / капля мрака.
+    // Рисуются в экранных координатах (после Iso.end), покачиваются.
+    drawCollectIcons(ctx, now) {
+      const rects = this._collectIcons = [];
+      if (!S.game) return;
+      if (this.uiBusy() || this.placing || this.moving) return;
+      const zoom = Iso.cam.zoom || 1;
+      const size = 28;
+      for (const b of S.game.buildings) {
+        const cur = COLLECT_TYPES[b.type];
+        if (!cur) continue;
+        if (!b.level || b.level <= 0) continue;
+        const def = S.def(b.type);
+        if (!def) continue;
+        const info = S.collectorInfo(b);
+        if (!info || info.amount <= 0) continue;
+        const [w, h] = def.size;
+        const scr = Iso.worldToScreen(b.x + w / 2, b.y + h / 2);
+        // при улучшении над зданием уже висит молоток с таймером — иконку
+        // поднимаем выше, чтобы они не накладывались
+        const extra = S.isUpgrading(b) ? 26 : 0;
+        const lift = extra + (30 + (w + h) * 7) * Math.max(0.7, Math.min(1.25, zoom + 0.25));
+        const bob = Math.sin(now * 0.0032 + (b.uid || 0) * 1.7) * 3;
+        const x = scr.x, y = scr.y - lift + bob;
+        if (x < -40 || x > Iso.W + 40 || y < -40 || y > Iso.H + 40) continue;
+        drawCollectIcon(ctx, x, y, size, cur);
+        const r = size / 2 + 7;
+        rects.push({ x: x - r, y: y - r, w: r * 2, h: r * 2, uid: b.uid });
+      }
+    },
+
+    // Сбор с добытчика: звук по валюте, всплывающая цифра, обучение.
+    // Возвращает реально начисленное количество (0 — если склад полон).
+    collectBuilding(b) {
+      if (!b) return 0;
+      const info = S.collectorInfo(b);
+      if (!info || info.amount <= 0) return 0;
+      const added = S.collect(b.uid);
+      if (added <= 0) return 0;
+      const currency = info.currency || 'gold';
+      const sound = currency === 'gold' ? 'coin' : currency === 'dark' ? 'gem' : 'elixir';
+      Sky.Audio.play(added < info.amount ? 'full' : sound);
+      const def = S.def(b.type);
+      if (def && Sky.Art && Sky.Art.FX) {
+        const p = Iso.project(b.x + def.size[0] / 2, b.y + def.size[1] / 2);
+        Sky.Art.FX.text(p.x, p.y - 26, '+' + Sky.State.formatNumber(added),
+          currency === 'gold' ? '#ffe28a' : currency === 'dark' ? '#d9b8ff' : '#9FE6FF');
+      }
+      this.advanceTutorial(2, 'Молодец! Построй новое здание', 'i-hammer');
+      return added;
     },
 
     /* ================= сбор всего ================= */
@@ -2716,6 +2703,17 @@
       }
       if (ev.type === 'tap' || ev.type === 'up') {
         if (ev.type === 'up' && ev.dragged) return;
+        // тап по иконке сбора — собираем и НЕ открываем карточку здания
+        if (this._collectIcons && this._collectIcons.length) {
+          for (let i = 0; i < this._collectIcons.length; i++) {
+            const r = this._collectIcons[i];
+            if (ev.x >= r.x && ev.x <= r.x + r.w && ev.y >= r.y && ev.y <= r.y + r.h) {
+              this.collectBuilding(S.byUid(r.uid));
+              this._collectIcons.splice(i, 1);
+              return;
+            }
+          }
+        }
         if (this._plaqueRects) {
           for (const r of this._plaqueRects) {
             if (ev.x >= r.x && ev.x <= r.x + r.w && ev.y >= r.y && ev.y <= r.y + r.h) {
@@ -2892,16 +2890,8 @@
       // тап по источнику с накопленным ресурсом — сразу собрать
       const info = S.collectorInfo(b);
       if (info && info.amount > 0) {
-        const added = S.collect(b.uid);
-        if (added > 0) {
-          // склад почти полон: часть добычи не влезла
-          Sky.Audio.play(added < info.amount ? 'full' : 'coin');
-          const def = S.def(b.type);
-          const p = Iso.project(b.x + def.size[0] / 2, b.y + def.size[1] / 2);
-          if (Sky.Art && Sky.Art.FX) Sky.Art.FX.text(p.x, p.y - 20, '+' + Sky.State.formatNumber(added), info.currency === 'gold' ? '#ffe28a' : info.currency === 'dark' ? '#c6a8ff' : '#9FE6FF');
-          this.advanceTutorial(2, 'Молодец! Построй новое здание', 'i-hammer');
-          return;
-        }
+        const added = this.collectBuilding(b);
+        if (added > 0) return;
       }
 
       this.selected = b.uid;
@@ -3165,6 +3155,72 @@
     ctx.beginPath();
     ctx.moveTo(-14, 0); ctx.lineTo(-8, -16); ctx.lineTo(6, -19); ctx.lineTo(15, -4); ctx.lineTo(8, 0);
     ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+
+  // Иконка сбора над добытчиком: монета (золото) или капля (эфир/мрак).
+  // Тёмный контур + мягкая тень, чтобы читалась на траве и на арте здания.
+  function drawCollectIcon(ctx, x, y, size, currency) {
+    const col = currency === 'gold' ? '#f6c945' : currency === 'dark' ? '#8c3fc0' : '#3FB8FF';
+    const dark = '#241a2e';
+    const s = size / 28;
+    ctx.save();
+    ctx.translate(x, y);
+
+    ctx.shadowColor = 'rgba(0,0,0,.42)';
+    ctx.shadowBlur = 7 * s;
+    ctx.shadowOffsetY = 2 * s;
+
+    if (currency === 'gold') {
+      const r = 11 * s;
+      const g = ctx.createRadialGradient(-r * 0.32, -r * 0.36, r * 0.15, 0, 0, r);
+      g.addColorStop(0, '#ffeaa4');
+      g.addColorStop(0.55, col);
+      g.addColorStop(1, '#c98f14');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowColor = 'transparent';
+      ctx.shadowBlur = 0;
+      ctx.shadowOffsetY = 0;
+      ctx.lineWidth = 2.2 * s;
+      ctx.strokeStyle = dark;
+      ctx.stroke();
+      ctx.lineWidth = 1.2 * s;
+      ctx.strokeStyle = 'rgba(122,78,0,.55)';
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.62, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,.78)';
+      ctx.beginPath();
+      ctx.arc(-r * 0.32, -r * 0.38, r * 0.18, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      const r = 10.5 * s;
+      const g = ctx.createLinearGradient(0, -r * 1.55, 0, r * 1.35);
+      g.addColorStop(0, currency === 'dark' ? '#c07ae8' : '#9fe0ff');
+      g.addColorStop(0.5, col);
+      g.addColorStop(1, currency === 'dark' ? '#5a1f80' : '#1b7fc4');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 1.55);
+      ctx.bezierCurveTo(r * 0.55, -r * 0.6, r, -r * 0.1, r, r * 0.35);
+      ctx.arc(0, r * 0.35, r, 0, Math.PI, false);
+      ctx.bezierCurveTo(-r, -r * 0.1, -r * 0.55, -r * 0.6, 0, -r * 1.55);
+      ctx.closePath();
+      ctx.fill();
+      ctx.shadowColor = 'transparent';
+      ctx.shadowBlur = 0;
+      ctx.shadowOffsetY = 0;
+      ctx.lineWidth = 2.2 * s;
+      ctx.strokeStyle = dark;
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,.6)';
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.34, -r * 0.1, r * 0.2, r * 0.36, -0.42, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
   }
 

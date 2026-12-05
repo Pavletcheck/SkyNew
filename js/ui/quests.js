@@ -403,7 +403,7 @@
       return;
     }
     try { if (Sky.Audio && Sky.Audio.play) Sky.Audio.play('gem'); } catch (e) { /* без звука */ }
-    UI.toast('+' + r.reward + ' кристаллов!', 'gem', '#i-gem');
+    UI.toast('+' + r.reward + ' алмазов!', 'gem', '#i-gem');
     openPanel();
     const g = game();
     if (g) updateFab(g);

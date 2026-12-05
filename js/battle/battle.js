@@ -8,6 +8,11 @@
   const MID = N / 2;
   const TAU = Math.PI * 2;
 
+  /* лут: цвета/иконки ресурсов (как в результатах боя и HUD деревни) */
+  const LOOT_CURS = ['gold', 'elixir', 'dark'];
+  const LOOT_COLOR = { gold: '#f6c945', elixir: '#3FB8FF', dark: '#8c3fc0' };
+  const LOOT_ICON = { gold: 'i-gold', elixir: 'i-elixir', dark: 'i-dark' };
+
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   const lerp = (a, b, t) => a + (b - a) * t;
 
@@ -34,6 +39,8 @@
     finished: false,
     deployed: 0,
     loot: null,
+    lootTotal: null,
+    lootPops: [],
     pve: null,
     pveResult: null,
     pveNextId: null,
@@ -678,6 +685,167 @@
     return out;
   }
 
+  /* ================= лут по зданиям ================= */
+  /* Какое ресурсное здание какой ресурс отдаёт. Оборона/стены/прочее — null. */
+  function lootCurrencyOf(b) {
+    const def = b && b.def;
+    if (!def) return null;
+    if (def.category !== 'resource' && def.category !== 'storage') return null;
+    if (def.resource && LOOT_COLOR[def.resource]) return def.resource;
+    const t = b.type;
+    if (t === 'gold_mine' || t === 'gold_storage') return 'gold';
+    if (t === 'elixir_collector' || t === 'elixir_storage') return 'elixir';
+    if (t === 'dark_drill' || t === 'dark_storage') return 'dark';
+    return null;
+  }
+
+  /* Раскладывает пул enemy.loot по ресурсным зданиям при старте боя.
+     Нет зданий нужного типа — остаток уходит в ратушу (как «хранилище»
+     базы), чтобы лут не пропадал на старых/упрощённых базах. */
+  function distributeLoot(enemy) {
+    const total = { gold: 0, elixir: 0, dark: 0 };
+    const src = enemy && enemy.loot;
+    if (src) {
+      for (let i = 0; i < LOOT_CURS.length; i++) {
+        const cur = LOOT_CURS[i];
+        total[cur] = Math.max(0, Math.round(src[cur] || 0));
+      }
+    } else {
+      // enemy.loot отсутствует — оцениваем пул по ёмкостям ресурсных зданий.
+      for (let i = 0; i < S.buildings.length; i++) {
+        const b = S.buildings[i];
+        const cur = lootCurrencyOf(b);
+        if (!cur) continue;
+        const cap = (b.ld && b.ld.capacity) || 0;
+        total[cur] += Math.round(cap * 0.2);
+      }
+      if (enemy) enemy.loot = { gold: total.gold, elixir: total.elixir, dark: total.dark };
+    }
+
+    S.loot = { gold: 0, elixir: 0, dark: 0 };
+    S.lootTotal = { gold: 0, elixir: 0, dark: 0 };
+
+    for (let i = 0; i < S.buildings.length; i++) {
+      const b = S.buildings[i];
+      b.lootPool = null;
+      b.lootGiven = null;
+      b.lootPending = null;
+      b.lootFxAt = -999;
+    }
+
+    for (let ci = 0; ci < LOOT_CURS.length; ci++) {
+      const cur = LOOT_CURS[ci];
+      const pool = total[cur];
+      if (!(pool > 0)) continue;
+
+      let list = [];
+      for (let i = 0; i < S.buildings.length; i++) {
+        if (lootCurrencyOf(S.buildings[i]) === cur) list.push(S.buildings[i]);
+      }
+      // Fallback: ратуша держит остаток, если профильных зданий нет.
+      if (!list.length) {
+        for (let i = 0; i < S.buildings.length; i++) {
+          if (S.buildings[i].type === 'townhall') { list.push(S.buildings[i]); break; }
+        }
+      }
+      if (!list.length) continue;
+
+      // Пропорционально ёмкости; при равных/нулевых — поровну.
+      const weights = [];
+      let wsum = 0;
+      for (let i = 0; i < list.length; i++) {
+        const cap = (list[i].ld && list[i].ld.capacity) || 0;
+        const w = cap > 0 ? cap : 1;
+        weights.push(w);
+        wsum += w;
+      }
+
+      let assigned = 0;
+      for (let i = 0; i < list.length; i++) {
+        const amt = i === list.length - 1
+          ? pool - assigned
+          : Math.floor(pool * weights[i] / wsum);
+        if (amt <= 0) continue;
+        assigned += amt;
+        const b = list[i];
+        if (!b.lootPool) b.lootPool = { gold: 0, elixir: 0, dark: 0 };
+        b.lootPool[cur] += amt;
+        S.lootTotal[cur] += amt;
+      }
+    }
+  }
+
+  /* Выдаёт часть лута пропорционально снятому HP. При разрушении — остаток. */
+  function lootFromDamage(b, destroyed) {
+    if (!b || !b.lootPool) return 0;
+    if (!S.loot) S.loot = { gold: 0, elixir: 0, dark: 0 };
+    let gained = 0;
+    // Доля снятого HP от полного запаса. Считаем от исходного пула и уже
+    // выданного, поэтому мелкий урон не «съедает» лут округлением.
+    const progress = destroyed
+      ? 1
+      : (b.maxHp > 0 ? Math.max(0, Math.min(1, (b.maxHp - Math.max(0, b.hp)) / b.maxHp)) : 0);
+    for (let i = 0; i < LOOT_CURS.length; i++) {
+      const cur = LOOT_CURS[i];
+      const total = b.lootPool[cur] || 0;
+      if (!(total > 0)) continue;
+      if (!b.lootGiven) b.lootGiven = { gold: 0, elixir: 0, dark: 0 };
+      const given = b.lootGiven[cur] || 0;
+      const target = destroyed ? total : Math.floor(total * progress);
+      let give = target - given;
+      if (give <= 0) continue;
+      if (give > total - given) give = total - given;
+      b.lootGiven[cur] = given + give;
+      S.loot[cur] = (S.loot[cur] || 0) + give;
+      if (!b.lootPending) b.lootPending = { gold: 0, elixir: 0, dark: 0 };
+      b.lootPending[cur] += give;
+      gained += give;
+    }
+    if (gained > 0) {
+      syncLootHud();
+      if (destroyed || S.clock - (b.lootFxAt == null ? -999 : b.lootFxAt) >= 0.25) {
+        flushLootPopup(b, destroyed);
+      }
+    }
+    return gained;
+  }
+
+  /* Показывает накопленный за 0.25с лут одним/несколькими «+N». */
+  function flushLootPopup(b, destroyed) {
+    if (!b || !b.lootPending) return;
+    let shown = 0;
+    for (let i = 0; i < LOOT_CURS.length; i++) {
+      const cur = LOOT_CURS[i];
+      const amt = Math.floor(b.lootPending[cur] || 0);
+      b.lootPending[cur] = 0;
+      if (amt <= 0) continue;
+      const off = shown ? (shown % 2 ? 1 : -1) * 0.3 * Math.ceil(shown / 2) : 0;
+      lootPopup(b.cx + off, b.cy - 0.15, cur, amt, destroyed ? 1.4 : 1.1);
+      shown++;
+    }
+    if (shown > 0) b.lootFxAt = S.clock;
+  }
+
+  function lootPopup(x, y, cur, amount, dur) {
+    if (!(amount > 0)) return;
+    if (S.lootPops.length >= 24) S.lootPops.shift();
+    S.lootPops.push({
+      x, y, cur,
+      amount: Math.round(amount),
+      t: 0,
+      dur: dur || 1.1,
+      wob: (Math.random() - 0.5) * 10
+    });
+  }
+
+  function updateLootPops(dt) {
+    for (let i = S.lootPops.length - 1; i >= 0; i--) {
+      const p = S.lootPops[i];
+      p.t += dt;
+      if (p.t >= p.dur) S.lootPops.splice(i, 1);
+    }
+  }
+
   /* ================= создание боя ================= */
   function resetCombat(enemy) {
     S.enemy = enemy;
@@ -699,6 +867,8 @@
     S.finished = false;
     S.deployed = 0;
     S.loot = null;
+    S.lootTotal = null;
+    S.lootPops.length = 0;
     S.result = null;
     S.pveResult = null;
     S.pveNextId = null;
@@ -855,6 +1025,9 @@
     S.grid = grid;
     S.total = S.buildings.length;
     S.percent = 0;
+
+    // Раскладываем лут противника по ресурсным зданиям до старта боя.
+    distributeLoot(enemy);
 
     // оборона
     for (let i = 0; i < S.buildings.length; i++) {
@@ -1340,11 +1513,16 @@
     if (!b || b.destroyed) return;
     b.hp -= dmg;
     b.hitT = Math.max(b.hitT, 0.14);
-    if (b.hp <= 0) destroyBuilding(b);
+    const dead = b.hp <= 0;
+    // Лут пропорционально снятому HP; при разрушении — весь остаток.
+    lootFromDamage(b, dead);
+    if (dead) destroyBuilding(b);
   }
 
   function destroyBuilding(b) {
     if (b.destroyed) return;
+    // Страховка: если здание снесли напрямую, лут всё равно забирается целиком.
+    if (b.lootPool) lootFromDamage(b, true);
     b.destroyed = true;
     b.hp = 0;
     b.hidden = false;
@@ -2193,17 +2371,18 @@
     const stars = S.stars;
     const percent = S.percent;
     const isPve = !!S.pve;
-    const base = (S.enemy && S.enemy.loot) || { gold: 0, elixir: 0, dark: 0 };
-    const mult = Math.min(1, percent / 100 + stars * 0.05);
+    // Лут уже собран по ходу боя (прогрессивно с ресурсных зданий).
+    // В конце ничего не начисляем повторно — только отдаём собранное.
+    const got = S.loot || { gold: 0, elixir: 0, dark: 0 };
     const res = {
       stars,
       percent,
       trophies: isPve ? 0 : (stars >= 2 ? 25 : stars === 1 ? 12 : -8),
       th: S.enemy ? S.enemy.th : 1,
       loot: {
-        gold: Math.round((base.gold || 0) * mult),
-        elixir: Math.round((base.elixir || 0) * mult),
-        dark: Math.round((base.dark || 0) * mult)
+        gold: Math.max(0, Math.round(got.gold || 0)),
+        elixir: Math.max(0, Math.round(got.elixir || 0)),
+        dark: Math.max(0, Math.round(got.dark || 0))
       }
     };
     try {
@@ -2338,6 +2517,49 @@
       '<span class="battle-timer" id="b-timer">' + fmtTime(S.timeLeft) + '</span>';
     root.appendChild(top);
 
+    // счётчики собранного лута (появляются, если на базе есть что грабить)
+    let lootBox = null;
+    let lootRefs = null;
+    const lootTotals = S.lootTotal || {};
+    for (let i = 0; i < LOOT_CURS.length; i++) {
+      const cur = LOOT_CURS[i];
+      if (!((lootTotals[cur] || 0) > 0)) continue;
+      if (!lootBox) {
+        lootBox = el('div', 'battle-loot');
+        lootBox.style.position = 'absolute';
+        lootBox.style.top = 'calc(52px + var(--safe-t))';
+        lootBox.style.left = '50%';
+        lootBox.style.transform = 'translateX(-50%)';
+        lootBox.style.display = 'flex';
+        lootBox.style.alignItems = 'center';
+        lootBox.style.gap = '12px';
+        lootBox.style.padding = '4px 12px';
+        lootBox.style.borderRadius = '999px';
+        lootBox.style.background = 'rgba(20,29,47,.82)';
+        lootBox.style.border = '2px solid rgba(0,0,0,.38)';
+        lootBox.style.zIndex = '25';
+        lootBox.style.fontSize = '14px';
+        lootBox.style.fontWeight = '800';
+        lootBox.style.color = '#fff';
+        lootBox.style.pointerEvents = 'none';
+        lootBox.style.boxShadow = '0 2px 0 rgba(0,0,0,.25)';
+        lootBox.style.whiteSpace = 'nowrap';
+      }
+      const item = el('span');
+      item.style.display = 'flex';
+      item.style.alignItems = 'center';
+      item.style.gap = '4px';
+      item.innerHTML = '<svg aria-hidden="true" style="width:17px;height:17px;display:block">' +
+        '<use href="#' + LOOT_ICON[cur] + '"></use></svg>';
+      const num = el('span', '', '0');
+      num.style.fontVariantNumeric = 'tabular-nums';
+      item.appendChild(num);
+      lootBox.appendChild(item);
+      if (!lootRefs) lootRefs = {};
+      lootRefs[cur] = { item, num };
+    }
+    if (lootBox) root.appendChild(lootBox);
+
     // сдаться
     const sur = el('button', 'btn btn-sm btn-dark', 'Сдаться');
     sur.style.position = 'absolute';
@@ -2352,7 +2574,7 @@
     const fitBtn = el('button', 'btn btn-sm btn-dark', 'Вся база');
     fitBtn.style.position = 'absolute';
     fitBtn.style.right = '8px';
-    fitBtn.style.top = 'calc(58px + var(--safe-t))';
+    fitBtn.style.top = lootBox ? 'calc(92px + var(--safe-t))' : 'calc(58px + var(--safe-t))';
     fitBtn.style.zIndex = '26';
     fitBtn.style.minHeight = '40px';
     fitBtn.style.fontSize = '13px';
@@ -2553,6 +2775,8 @@
       stars: top.querySelector('#b-stars'),
       pct: top.querySelector('#b-pct'),
       timer: top.querySelector('#b-timer'),
+      loot: lootBox,
+      lootRefs,
       hint,
       tray: root.querySelector('#b-tray'),
       trayFade,
@@ -2728,10 +2952,31 @@
     if (S.ui.pct.textContent !== t) S.ui.pct.textContent = t;
   }
 
+  function syncLootHud() {
+    if (!S.ui || !S.ui.lootRefs || !S.loot) return;
+    const refs = S.ui.lootRefs;
+    for (const cur in refs) {
+      const ref = refs[cur];
+      const v = Math.max(0, Math.round(S.loot[cur] || 0));
+      const t = fmtNum(v);
+      if (ref.num.textContent === t) continue;
+      ref.num.textContent = t;
+      try {
+        if (ref.item.animate) {
+          ref.item.animate(
+            [{ transform: 'scale(1)' }, { transform: 'scale(1.22)' }, { transform: 'scale(1)' }],
+            { duration: 260, easing: 'ease-out' }
+          );
+        }
+      } catch (e) { /* ignore */ }
+    }
+  }
+
   function syncHud() {
     if (!S.ui) return;
     syncStars();
     syncPercent();
+    syncLootHud();
     const sec = Math.ceil(S.timeLeft);
     const t = fmtTime(sec);
     if (S.ui.timer && S.ui.timer.textContent !== t) S.ui.timer.textContent = t;
@@ -3947,6 +4192,100 @@
     }
   }
 
+  function drawLootIcon(ctx, cur, x, y, r) {
+    ctx.save();
+    ctx.translate(x, y);
+    const col = LOOT_COLOR[cur] || '#fff';
+    if (cur === 'elixir') {
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 1.15);
+      ctx.bezierCurveTo(r * 0.95, -r * 0.25, r * 0.9, r * 0.55, 0, r * 0.95);
+      ctx.bezierCurveTo(-r * 0.9, r * 0.55, -r * 0.95, -r * 0.25, 0, -r * 1.15);
+      ctx.closePath();
+      ctx.fillStyle = col;
+      ctx.fill();
+      ctx.lineWidth = Math.max(1.4, r * 0.22);
+      ctx.strokeStyle = '#165f8a';
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.28, -r * 0.1, r * 0.2, r * 0.34, -0.5, 0, TAU);
+      ctx.fillStyle = 'rgba(255,255,255,.65)';
+      ctx.fill();
+    } else if (cur === 'dark') {
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 1.1);
+      ctx.lineTo(r * 0.92, 0);
+      ctx.lineTo(0, r * 1.1);
+      ctx.lineTo(-r * 0.92, 0);
+      ctx.closePath();
+      ctx.fillStyle = col;
+      ctx.fill();
+      ctx.lineWidth = Math.max(1.4, r * 0.22);
+      ctx.strokeStyle = '#42155f';
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 0.55);
+      ctx.lineTo(r * 0.42, 0);
+      ctx.lineTo(0, r * 0.55);
+      ctx.lineTo(-r * 0.42, 0);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(255,255,255,.22)';
+      ctx.fill();
+    } else {
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, TAU);
+      ctx.fillStyle = col;
+      ctx.fill();
+      ctx.lineWidth = Math.max(1.4, r * 0.22);
+      ctx.strokeStyle = '#8a6512';
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.52, 0, TAU);
+      ctx.fillStyle = '#ffdc72';
+      ctx.fill();
+      ctx.strokeStyle = '#b98a1c';
+      ctx.lineWidth = Math.max(1, r * 0.14);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  /* Всплывающие «+N» в мировых координатах — поверх атмосферы, в экранных px. */
+  function drawLootPops(ctx) {
+    if (!S.lootPops.length || !Sky.Iso || !Sky.Iso.worldToScreen) return;
+    const zoom = Sky.Iso.cam.zoom || 1;
+    const size = Math.round(clamp(24 * Math.max(0.72, Math.min(zoom, 1.35)), 17, 30));
+    for (let i = 0; i < S.lootPops.length; i++) {
+      const p = S.lootPops[i];
+      const k = clamp(p.t / p.dur, 0, 1);
+      const scr = Sky.Iso.worldToScreen(p.x, p.y);
+      if (scr.x < -90 || scr.x > Sky.Iso.W + 90 || scr.y < -80 || scr.y > Sky.Iso.H + 140) continue;
+      const rise = 42 * (1 - Math.pow(1 - k, 2));
+      const x = scr.x + p.wob * (1 - k);
+      const y = scr.y - 48 - rise;
+      const fade = k < 0.12 ? k / 0.12 : 1 - Math.max(0, (k - 0.55) / 0.45);
+      const txt = '+' + fmtNum(p.amount);
+      ctx.save();
+      ctx.globalAlpha = clamp(fade, 0, 1);
+      ctx.font = 'bold ' + size + 'px -apple-system, Segoe UI, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.lineJoin = 'round';
+      const tw = ctx.measureText(txt).width;
+      const r = Math.max(7, size * 0.32);
+      const gap = r * 0.85;
+      const left = x - (r * 2 + gap + tw) / 2;
+      drawLootIcon(ctx, p.cur, left + r, y, r);
+      const tx = left + r * 2 + gap;
+      ctx.lineWidth = Math.max(3, size * 0.2);
+      ctx.strokeStyle = 'rgba(10,16,28,.9)';
+      ctx.strokeText(txt, tx, y + 1);
+      ctx.fillStyle = LOOT_COLOR[p.cur] || '#fff';
+      ctx.fillText(txt, tx, y + 1);
+      ctx.restore();
+    }
+  }
+
   function drawSpellOverlay(ctx, now) {
     if (!S.activeSpells.length && !S.lightningFx.length) return;
     // ярость: аура вокруг юнитов в зоне
@@ -4453,6 +4792,7 @@
       drawBars(ctx);
       Sky.Iso.end(ctx);
       drawAtmosphere(ctx, now);
+      drawLootPops(ctx);
       drawBuildingLevels(ctx);
       const fx = fxModule();
       if (fx && typeof fx.draw === 'function') {
@@ -4492,6 +4832,7 @@
       }
     }
     updateEffects(dt);
+    updateLootPops(dt);
     if (S.invalid) {
       S.invalid.t -= dt;
       if (S.invalid.t <= 0) S.invalid = null;
@@ -4773,6 +5114,7 @@
       S.units.length = 0;
       S.projectiles.length = 0;
       S.effects.length = 0;
+      S.lootPops.length = 0;
       S.traps.length = 0;
       S.activeSpells.length = 0;
       S.lightningFx.length = 0;

@@ -235,9 +235,10 @@
     '.spells-queue{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 8px;flex:none;scrollbar-width:none;}',
     '.spells-queue::-webkit-scrollbar{display:none;}',
     '.spells-queue:empty{display:none;}',
-    '.sp-q-card{position:relative;flex:none;width:222px;display:flex;gap:7px;align-items:center;padding:6px;',
+    '.sp-q-card{position:relative;flex:none;width:236px;display:flex;flex-direction:column;gap:6px;padding:6px;',
     '  border-radius:14px;background:rgba(0,0,0,.24);border:2px solid rgba(255,255,255,.08);}',
     '.sp-q-card.active{border-color:var(--accent);}',
+    '.sp-q-row{display:flex;gap:7px;align-items:center;}',
     '.sp-q-art{width:44px;height:44px;flex:none;}',
     '.sp-q-art canvas{width:100%;height:100%;display:block;}',
     '.sp-q-mid{flex:1;min-width:0;}',
@@ -245,10 +246,17 @@
     '.sp-q-sub{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:2px;}',
     '.sp-q-time{font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums;}',
     '.sp-q-bar{height:10px;margin-top:4px;}',
-    '.sp-q-cancel{width:52px;height:52px;min-width:52px;padding:0;border-radius:50%;border:2px solid var(--line);',
+    '.sp-q-cancel{width:40px;height:40px;min-width:40px;padding:0;border-radius:50%;border:2px solid var(--line);',
     '  background:linear-gradient(180deg,#ff9a88,#d8442f);display:flex;align-items:center;',
     '  justify-content:center;cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.28);}',
-    '.sp-q-cancel svg{width:20px;height:20px;}',
+    '.sp-q-cancel svg{width:18px;height:18px;}',
+    '.sp-q-boost{width:100%;min-height:36px;display:flex;align-items:center;justify-content:center;gap:5px;',
+    '  padding:0 8px;border-radius:10px;border:2px solid rgba(0,0,0,.4);cursor:pointer;',
+    '  background:linear-gradient(180deg,#67d97e,#2f9b4a);color:#08240f;font-family:inherit;',
+    '  font-size:14px;font-weight:900;line-height:1;box-shadow:0 2px 0 rgba(0,0,0,.3);white-space:nowrap;}',
+    '.sp-q-boost svg{width:18px;height:18px;flex:none;}',
+    '.sp-q-boost.poor{filter:grayscale(.65) brightness(.88);opacity:.85;}',
+    '.sp-q-boost:active{transform:translateY(1px);box-shadow:0 1px 0 rgba(0,0,0,.3);}',
     '.spells-body{flex:1;overflow-y:auto;min-height:0;padding:2px;margin:0 auto;-webkit-overflow-scrolling:touch;}',
     '.spells-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-content:start;padding-bottom:30px;}',
     '@media (min-width:560px){.spells-grid{grid-template-columns:repeat(3,minmax(0,1fr));}}',
@@ -390,17 +398,25 @@
     if (!queueEl || !Sky.State) return;
     const queue = Sky.State.game.spellQueue || [];
     if (!queue.length) { queueEl.innerHTML = ''; return; }
+    const gems = (Sky.State.amount && Sky.State.amount('gems')) || 0;
     queueEl.innerHTML = queue.map(function (q, idx) {
       const d = defs()[q.id] || {};
+      const boost = (Sky.State.brewBoostCost && Sky.State.brewBoostCost(idx)) || 1;
+      const poor = gems < boost;
       return [
         '<div class="sp-q-card' + (idx === 0 ? ' active' : '') + '" data-q="' + idx + '">',
-        '  <div class="sp-q-art"><canvas width="88" height="88"></canvas></div>',
-        '  <div class="sp-q-mid">',
-        '    <div class="sp-q-name">' + esc(d.name || q.id) + ' ×' + (q.count || 1) + '</div>',
-        '    <div class="sp-q-sub"><span class="sp-q-time" data-time="' + idx + '">' + fmtTime((q.endAt - Date.now()) / 1000) + '</span></div>',
-        '    <div class="bar sp-q-bar"><i data-bar="' + idx + '" style="width:0%"></i></div>',
+        '  <div class="sp-q-row">',
+        '    <div class="sp-q-art"><canvas width="88" height="88"></canvas></div>',
+        '    <div class="sp-q-mid">',
+        '      <div class="sp-q-name">' + esc(d.name || q.id) + ' ×' + (q.count || 1) + '</div>',
+        '      <div class="sp-q-sub"><span class="sp-q-time" data-time="' + idx + '">' + fmtTime((q.endAt - Date.now()) / 1000) + '</span></div>',
+        '      <div class="bar sp-q-bar"><i data-bar="' + idx + '" style="width:0%"></i></div>',
+        '    </div>',
+        '    <button type="button" class="sp-q-cancel" data-cancel="' + idx + '" aria-label="Отменить">' + icon('x') + '</button>',
         '  </div>',
-        '  <button type="button" class="sp-q-cancel" data-cancel="' + idx + '" aria-label="Отменить">' + icon('x') + '</button>',
+        '  <button type="button" class="sp-q-boost' + (poor ? ' poor' : '') + '" data-boost="' + idx + '"' +
+          ' aria-label="Ускорить за ' + boost + ' алмазов">' +
+          icon('gem') + '<span>Ускорить · ' + fmt(boost) + '</span></button>',
         '</div>'
       ].join('');
     }).join('');
@@ -419,6 +435,21 @@
         }
         sfx('click');
         UI.toast('Ресурсы вернулись', 'good', '#i-check');
+        renderAll();
+      });
+    });
+    queueEl.querySelectorAll('[data-boost]').forEach(function (btn) {
+      btn.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        const idx = parseInt(btn.getAttribute('data-boost'), 10) || 0;
+        const r = Sky.State.boostBrew(idx);
+        if (!r || !r.ok) {
+          sfx('error');
+          UI.toast((r && r.error) || 'Не получилось ускорить', 'bad', '#i-gem');
+          return;
+        }
+        sfx('upgrade');
+        UI.toast('Готово!', 'good', '#i-check');
         renderAll();
       });
     });
