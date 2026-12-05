@@ -124,49 +124,83 @@
 
   UI._style('hud-coc', [
     '#hud{flex-wrap:nowrap;justify-content:space-between;align-items:flex-start;gap:8px;}',
-    '#hud .hud-col{display:flex;flex-direction:column;gap:5px;pointer-events:none;min-width:0;}',
+    '#hud .hud-col{display:flex;flex-direction:column;gap:6px;pointer-events:none;min-width:0;}',
     '#hud .hud-col > *{pointer-events:auto;}',
     '#hud .hud-left{width:min(48vw,196px);}',
-    '#hud .hud-right{align-items:flex-end;margin-left:auto;}',
-    '#hud .hud-bar{position:relative;display:flex;align-items:center;justify-content:flex-start;gap:5px;',
-    '  width:100%;height:36px;padding:0 5px 0 9px;border-radius:12px;border:2px solid #0f1729;',
-    '  background:linear-gradient(180deg,#334464,#1e2942);color:#f3f6ff;cursor:pointer;',
-    '  font:800 16px/1 -apple-system,"Segoe UI",sans-serif;box-shadow:0 3px 0 rgba(0,0,0,.28);',
-    '  overflow:hidden;}',
-    '#hud .hud-bar:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.28);}',
-    '#hud .hud-bar .hbar-ic{order:1;width:29px;height:29px;flex:none;border-radius:50%;display:flex;',
-    '  align-items:center;justify-content:center;background:radial-gradient(circle at 35% 30%,#fff8,#0003);',
-    '  border:2px solid rgba(0,0,0,.35);}',
-    '#hud .hud-bar .hbar-ic svg{width:24px;height:24px;}',
+    '#hud .hud-right{align-items:flex-end;margin-left:auto;gap:6px;width:158px;}',
+    '#hud .hud-medal{position:relative;flex:none;width:58px;height:58px;padding:3px;border-radius:50%;',
+    '  border:2px solid #0f1729;overflow:visible;',
+    '  background:conic-gradient(#ffd257 var(--xp,0%),rgba(3,8,18,.62) 0);',
+    '  box-shadow:0 4px 0 rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.08);}',
+    '#hud .hud-medal:active{transform:translateY(2px);box-shadow:0 2px 0 rgba(0,0,0,.32);}',
+    '#hud .hud-medal .lvl-top{position:absolute;inset:4px;border-radius:50%;display:flex;flex-direction:column;',
+    '  align-items:center;justify-content:center;gap:0;background:linear-gradient(180deg,#334464,#1e2942);',
+    '  color:#c9d6ee;font-size:9px;line-height:1;letter-spacing:.3px;text-transform:uppercase;}',
+    '#hud .hud-medal .lvl-top b{font-size:20px;line-height:1;color:#fff;font-weight:900;}',
+    '#hud .hud-medal .lvl-bar{display:none;}',
+    '#hud .hud-dchips{display:flex;gap:4px;justify-content:flex-end;width:100%;}',
+    '#hud .hud-chip{height:34px;min-height:0;padding:0 7px;border-radius:11px;border:2px solid #0f1729;',
+    '  background:linear-gradient(180deg,#3b4f74,#1b2540);color:#fff;display:flex;align-items:center;gap:4px;',
+    '  font-size:14px;font-weight:900;flex:none;',
+    '  box-shadow:0 3px 0 rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.07);}',
+    '#hud .hud-chip svg{width:19px;height:19px;flex:none;}',
+    '#hud .hud-chip .val{font-size:14px;color:#fff;}',
+    '#hud .hud-chip.trophy{color:#ffe9a8;}',
+    '#hud .hud-chip.quests{color:#c9d6ee;}',
+    '#hud .hud-chip.storms{color:#7fb7ff;position:relative;padding:0 6px;}',
+    '#hud .hud-chip.storms .hud-dot{position:absolute;right:-3px;top:-4px;width:10px;height:10px;',
+    '  border-radius:50%;background:#e5533d;border:2px solid #2a1612;}',
+    '#hud .hud-chip.storms .hud-dot[hidden]{display:none;}',
+    '#hud .hud-chip:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.3);}',
+    '#ui.hud-d-active .sky-quests,#ui.hud-d-active .sky-defense-fab{display:none!important;}',
+    '#hud .hud-bar{position:relative;display:flex;align-items:center;justify-content:flex-start;gap:6px;',
+    '  width:100%;height:36px;padding:0 7px 5px 8px;border-radius:12px;border:2px solid #0f1729;',
+    '  background:linear-gradient(180deg,#3b4f74,#1b2540);color:#f3f6ff;cursor:pointer;',
+    '  font:800 16px/1 -apple-system,"Segoe UI",sans-serif;',
+    '  box-shadow:0 4px 0 rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.07);overflow:hidden;}',
+    '#hud .hud-bar:active{transform:translateY(2px);box-shadow:0 2px 0 rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.07);}',
+    '#hud .hud-res{height:44px;padding:0 6px 5px 7px;}',
+    '#hud .hud-res .hbar-ic{order:1;width:31px;height:31px;flex:none;border-radius:50%;display:flex;',
+    '  align-items:center;justify-content:center;border:0;padding:3px;',
+    '  background:conic-gradient(currentColor var(--p,0%),rgba(3,8,18,.55) 0);',
+    '  box-shadow:0 0 0 2px rgba(0,0,0,.4);}',
+    '#hud .hud-res .hbar-ic svg{width:21px;height:21px;background:#243250;border-radius:50%;padding:2px;}',
     '#hud .hud-bar .hbar-txt{position:absolute;left:0;right:0;top:0;bottom:3px;display:flex;',
-    '  align-items:center;justify-content:center;gap:3px;padding:0 32px;pointer-events:none;',
+    '  align-items:center;justify-content:center;gap:3px;padding:0 34px;pointer-events:none;',
     '  white-space:nowrap;overflow:hidden;}',
+    '#hud .hud-res .hbar-txt{bottom:5px;}',
     '#hud .hud-bar .hbar-val{font-size:17px;font-weight:900;letter-spacing:.2px;color:#fff;',
-    '  text-shadow:0 2px 0 rgba(0,0,0,.35);overflow:hidden;text-overflow:ellipsis;}',
+    '  text-shadow:0 2px 0 rgba(0,0,0,.4);overflow:hidden;text-overflow:ellipsis;}',
+    '#hud .hud-res .hbar-val{font-size:19px;letter-spacing:.2px;}',
     '#hud .hud-bar .hbar-cap{font-size:11px;font-weight:800;color:#a9b6cf;flex:none;}',
     '#hud .hud-bar .hbar-bar{position:absolute;left:7px;right:7px;bottom:3px;height:3px;border-radius:2px;',
-    '  background:rgba(0,0,0,.38);overflow:hidden;}',
+    '  background:rgba(0,0,0,.42);overflow:hidden;}',
     '#hud .hud-bar .hbar-bar i{display:block;height:100%;border-radius:2px;background:currentColor;}',
+    '#hud .hud-res .hbar-bar{left:8px;right:8px;bottom:4px;height:5px;border-radius:2px;}',
+    '#hud .hud-res .hbar-bar::after{content:"";position:absolute;inset:0;pointer-events:none;',
+    '  background:repeating-linear-gradient(90deg,transparent 0 calc(16.666% - 2px),',
+    '  rgba(3,8,18,.62) calc(16.666% - 2px) 16.666%);}',
     '#hud .hud-bar.gold{color:#f6c945;}#hud .hud-bar.elixir{color:#3FB8FF;}',
     '#hud .hud-bar.dark{color:#a98bff;}',
-    '#hud .hud-bar.full{border-color:#8fe0a0;box-shadow:0 0 0 2px rgba(84,201,107,.22),0 3px 0 rgba(0,0,0,.28);}',
+    '#hud .hud-bar.full{border-color:#8fe0a0;box-shadow:0 0 0 2px rgba(84,201,107,.22),0 4px 0 rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.07);}',
     '#hud .hud-bar.full .hbar-cap{color:#b8f7c4;}',
-    '#hud .hud-gem{height:29px;margin-bottom:-1px;border-color:#0d3b1e;background:linear-gradient(180deg,#2f6b43,#1d4a2c);color:#57d36b;}',
-    '#hud .hud-gem .hbar-ic{order:1;width:21px;height:21px;}',
-    '#hud .hud-gem .hbar-ic svg{width:17px;height:17px;}',
-    '#hud .hud-gem .hbar-plus{order:2;margin-left:auto;width:19px;height:19px;flex:none;border-radius:50%;',
-    '  background:#57d36b;color:#0a2a12;font-size:16px;line-height:19px;text-align:center;font-weight:900;}',
-    '#hud .hud-gem .hbar-txt{padding:0 30px;bottom:2px;}',
+    '#hud .hud-bar.full .hbar-ic{box-shadow:0 0 0 2px rgba(84,201,107,.55);}',
+    '#hud .hud-gem{height:30px;border-color:#0d3b1e;background:linear-gradient(180deg,#3a7d4f,#1d4a2c);color:#57d36b;}',
+    '#hud .hud-gem .hbar-ic{order:1;width:21px;height:21px;flex:none;border-radius:50%;display:flex;',
+    '  align-items:center;justify-content:center;border:2px solid rgba(0,0,0,.32);background:rgba(0,0,0,.22);}',
+    '#hud .hud-gem .hbar-ic svg{width:16px;height:16px;background:none;padding:0;border-radius:0;}',
+    '#hud .hud-gem .hbar-txt{padding:0 30px;bottom:3px;}',
     '#hud .hud-gem .hbar-val{color:#b8f7c4;font-size:14px;}',
-    '#hud .hud-gem .hbar-bar{left:5px;right:5px;bottom:2px;height:2px;}',
+    '#hud .hud-gem .hbar-bar{left:6px;right:6px;bottom:3px;height:2px;}',
     '#hud .hud-gem .hbar-bar i{width:100%;opacity:.5;}',
-    '#hud .hud-builder{height:24px;margin-top:-1px;border-color:#3a2a00;background:linear-gradient(180deg,#8a6a2c,#5c451a);color:#ffcf57;}',
-    '#hud .hud-builder .hbar-ic{order:1;width:19px;height:19px;background:none;border:0;}',
-    '#hud .hud-builder .hbar-ic svg{width:16px;height:16px;}',
-    '#hud .hud-builder .hbar-txt{gap:1px;padding:0 28px;bottom:2px;}',
+    '#hud .hud-builder{height:26px;border-color:#3a2a00;background:linear-gradient(180deg,#8a6a2c,#5c451a);color:#ffcf57;}',
+    '#hud .hud-builder .hbar-ic{order:1;width:19px;height:19px;flex:none;border-radius:0;display:flex;',
+    '  align-items:center;justify-content:center;background:none;border:0;padding:0;}',
+    '#hud .hud-builder .hbar-ic svg{width:16px;height:16px;background:none;padding:0;border-radius:0;}',
+    '#hud .hud-builder .hbar-txt{gap:1px;padding:0 30px;bottom:3px;}',
     '#hud .hud-builder .hbar-val{color:#ffe9a8;font-size:14px;}',
     '#hud .hud-builder .hbar-cap{color:#e8c97a;font-size:12px;}',
-    '#hud .hud-builder .hbar-bar{left:6px;right:6px;bottom:2px;height:2px;}',
+    '#hud .hud-builder .hbar-bar{left:6px;right:6px;bottom:3px;height:2px;}',
     '@media (max-width:520px){#hud{gap:6px;}#hud .hud-left{width:min(49vw,184px);}}'
   ].join('\n'));
 
@@ -181,7 +215,7 @@
       '  <button type="button" class="hud-bar hud-gem sky-pill-btn" data-pill="gems" title="Алмазы" aria-label="Алмазы">',
       '    <span class="hbar-ic" aria-hidden="true">' + ICON('gem') + '</span>',
       '    <span class="hbar-txt"><span class="hbar-val" data-val="gems">0</span></span>',
-      '    <span class="hbar-plus" aria-hidden="true">+</span>',
+      '    <span class="hbar-bar" aria-hidden="true"><i data-bar="gems"></i></span>',
       '  </button>',
       '  <button type="button" class="hud-bar hud-builder sky-pill-btn" data-pill="builders" title="Свободные бригады" aria-label="Свободные бригады">',
       '    <span class="hbar-ic" aria-hidden="true">' + ICON('hammer') + '</span>',
@@ -190,12 +224,18 @@
       '  </button>',
       '</div>',
       '<div class="hud-col hud-right">',
-      '  <button type="button" class="hud-level sky-pill-btn" data-level-btn title="Уровень" aria-label="Уровень">',
+      '  <button type="button" class="hud-level hud-medal sky-pill-btn" data-level-btn title="Уровень" aria-label="Уровень">',
       '    <span class="lvl-top">Ур. <b data-level>1</b></span>',
       '    <span class="lvl-bar" aria-hidden="true"><i data-xpbar></i></span>',
       '  </button>',
-      '  <button type="button" class="hud-chip trophy sky-pill-btn" data-pill="trophies" aria-label="Кубки">' +
+      '  <div class="hud-dchips">',
+      '    <button type="button" class="hud-chip trophy sky-pill-btn" data-pill="trophies" aria-label="Кубки">' +
         ICON('star') + '<span class="val" data-val="trophies">0</span></button>',
+      '    <button type="button" class="hud-chip quests sky-pill-btn" data-hud-quests title="Задания" aria-label="Задания">' +
+        ICON('swords') + '<span class="val" data-val="quests">0</span></button>',
+      '    <button type="button" class="hud-chip storms sky-pill-btn" data-hud-storms title="Бури" aria-label="Бури">' +
+        ICON('shield') + '<em class="hud-dot" data-storm-dot hidden></em></button>',
+      '  </div>',
       '</div>'
     ].join('');
 
@@ -213,6 +253,12 @@
     refs.levelBtn = root.querySelector('[data-level-btn]');
     refs.levelText = root.querySelector('[data-level]');
     refs.xpBar = root.querySelector('[data-xpbar]');
+    refs.questPill = root.querySelector('[data-hud-quests]');
+    refs.stormPill = root.querySelector('[data-hud-storms]');
+    refs.stormDot = root.querySelector('[data-storm-dot]');
+
+    const uiRoot = document.getElementById('ui');
+    if (uiRoot) uiRoot.classList.add('hud-d-active');
 
     ['gold', 'elixir', 'dark'].forEach(function (cur) {
       const pill = root.querySelector('[data-pill="' + cur + '"]');
@@ -233,6 +279,17 @@
     if (trophies) trophies.addEventListener('click', openTrophies);
     const builders = root.querySelector('[data-pill="builders"]');
     if (builders) builders.addEventListener('click', openBuilders);
+
+    if (refs.questPill) refs.questPill.addEventListener('click', function () {
+      const fab = document.querySelector('.sky-quests');
+      if (fab) { fab.click(); return; }
+      if (UI.toast) UI.toast('Задания откроются в деревне', 'bad', '#i-star');
+    });
+    if (refs.stormPill) refs.stormPill.addEventListener('click', function () {
+      if (typeof UI.openDefense === 'function') { UI.openDefense(); return; }
+      const fab = document.querySelector('.sky-defense-fab');
+      if (fab) fab.click();
+    });
   }
 
   function setText(key, value) {
@@ -261,6 +318,7 @@
       const pill = refs.resPills[cur];
       if (pill) {
         pill.classList.toggle('full', full);
+        pill.style.setProperty('--p', pct + '%');
         pill.title = RES[cur].name + ': ' + fmtFull(amount) + ' из ' + fmtFull(cap) +
           (full ? ' · склад полон' : '');
         pill.setAttribute('aria-label', RES[cur].name + ': ' + fmtFull(amount) + ' из ' + fmtFull(cap) +
@@ -270,6 +328,27 @@
 
     setText('gems', fmtCompact(r.gems));
     setText('trophies', fmtCompact(g.trophies || 0));
+
+    const qFab = document.querySelector('.sky-quests');
+    const qBadge = qFab && qFab.querySelector('.q-badge');
+    let quests = qBadge ? Math.max(0, parseInt(qBadge.textContent, 10) || 0) : 0;
+    if (!quests && qFab) {
+      const m = /выполнено\s+(\d+)/.exec(qFab.getAttribute('aria-label') || '');
+      if (m) quests = parseInt(m[1], 10) || 0;
+    }
+    setText('quests', String(quests));
+    if (refs.questPill) {
+      refs.questPill.title = 'Задания: доступно ' + quests;
+      refs.questPill.setAttribute('aria-label', 'Задания: доступно ' + quests);
+    }
+
+    const dBadge = document.querySelector('.sky-defense-fab .d-badge');
+    const storms = !!(dBadge && !dBadge.hidden && (parseInt(dBadge.textContent, 10) || 0) > 0);
+    if (refs.stormDot) refs.stormDot.hidden = !storms;
+    if (refs.stormPill) {
+      refs.stormPill.title = storms ? 'Бури: есть новые события' : 'Бури';
+      refs.stormPill.setAttribute('aria-label', storms ? 'Бури: есть новые события' : 'Бури');
+    }
     if (refs.gemsPill) {
       refs.gemsPill.title = 'Алмазы: ' + fmtFull(r.gems || 0) + ' · магазин';
       refs.gemsPill.setAttribute('aria-label', 'Алмазы: ' + fmtFull(r.gems || 0) + '. Открыть магазин');
@@ -286,6 +365,7 @@
       if (refs.levelText) refs.levelText.textContent = String(xi.level);
       if (refs.xpBar) refs.xpBar.style.width = xi.pct + '%';
       if (refs.levelBtn) {
+        refs.levelBtn.style.setProperty('--xp', xi.pct + '%');
         refs.levelBtn.title = 'Уровень ' + xi.level + ': ' + fmtFull(xi.into) + ' из ' + fmtFull(xi.need) + ' XP';
         refs.levelBtn.setAttribute('aria-label', 'Уровень ' + xi.level + ', опыт ' + fmtFull(xi.xp));
       }

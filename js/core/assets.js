@@ -1274,6 +1274,21 @@
       return !!(this._types[type] && this._types[type].spin);
     },
 
+    /* Карта разрушенных состояний: manifest.destroyed.types.<type>.
+       Фрагмент `_destroyed` не является обычным типом здания (у него нет
+       `levels` верхнего уровня), поэтому живёт рядом с `_types`. */
+    _destroyedTypes() {
+      const d = this.manifest && this.manifest.destroyed;
+      if (!d || typeof d !== 'object') return null;
+      if (d.types && typeof d.types === 'object') return d.types;
+      return d; // допускаем и прямую карту типов
+    },
+
+    hasDestroyed(type) {
+      const types = this._destroyedTypes();
+      return !!(types && type && types[type] && types[type].levels);
+    },
+
     hasUnit(id) {
       return !!this._units[id];
     },
@@ -1435,6 +1450,62 @@
       }
 
       if (!rec) return null;
+      this._cache.set(key, rec);
+      return rec;
+    },
+
+    /*
+     * Кадр разрушенного здания (низкая проходимая куча обломков).
+     * type  — 'cannon', 'townhall', 'wall', ...
+     * level — ближайший доступный (в пилоте только 1 и 10)
+     * angle — ближайший ракурс из files (0, если ракурсов нет)
+     * -> { img, ax, ay, w, h, scale } | null
+     * Пока кадр не загружен — null (вызывающий рисует процедурный fallback).
+     */
+    destroyed(type, level, angle) {
+      const types = this._destroyedTypes();
+      const t = types && type ? types[type] : null;
+      if (!t || !t.levels) return null;
+      const L = this._pickLevel(t.levels, level);
+      if (!L || !L.files) return null;
+
+      const a = angle == null ? 0 : ((num(angle, 0) % 360) + 360) % 360;
+      let e = null, bd = Infinity;
+      for (const k in L.files) {
+        const f = L.files[k];
+        if (!f || !f.path) continue;
+        const fa = f.angle != null ? num(f.angle, 0) : (parseAngleKey(k) || 0);
+        let d = Math.abs((((fa % 360) + 360) % 360) - a);
+        if (d > 180) d = 360 - d;
+        if (d < bd) { bd = d; e = f; }
+      }
+      if (!e) return null;
+
+      const key = 'destroyed|' + type + '|' + e.path;
+      if (this._cache.has(key)) return this._cache.get(key);
+
+      const img = this._images[e.path];
+      if (!img) { this._enqueue(e.path); return null; }
+
+      const tw = gameTileW();
+      const cell = Math.max(1, num(L.cell, 256));
+      const ppt = Math.max(1, num(L.px_per_tile, tw));
+      const scale = tw / ppt;
+      const rawAnchor = Array.isArray(L.anchor) ? L.anchor : [cell / 2, cell];
+      const ax = num(rawAnchor[0], cell / 2);
+      const ay = num(rawAnchor[1], cell);
+      const rec = {
+        img,
+        path: e.path,
+        ax: ax * scale,
+        ay: ay * scale,
+        w: cell * scale,
+        h: cell * scale,
+        scale,
+        cell,
+        px_per_tile: ppt,
+        angle: e.angle != null ? num(e.angle, 0) : a
+      };
       this._cache.set(key, rec);
       return rec;
     },

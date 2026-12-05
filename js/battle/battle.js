@@ -479,6 +479,25 @@
     return sp;
   }
 
+  /* Низкая куча обломков разрушенного здания. Рисуется отдельным
+     ground-pass — до depth-sorted зданий и юнитов, поэтому мусор всегда
+     под ногами. Если 3D-кадр ещё грузится (или `destroyed` нет в
+     манифесте) — процедурный rubbleSprite как fallback. */
+  function drawDestroyedGround(ctx, b) {
+    if (!b || !b.destroyed) return;
+    const p = Sky.Iso.project(b.x + b.w / 2, b.y + b.h / 2);
+    let sp = null;
+    if (Sky.Assets && typeof Sky.Assets.destroyed === 'function') {
+      sp = Sky.Assets.destroyed(b.type, b.level || 1, 0);
+    }
+    if (sp && sp.img) {
+      ctx.drawImage(sp.img, p.x - sp.ax, p.y - sp.ay, sp.w, sp.h);
+      return;
+    }
+    const r = rubbleSprite(b.w, b.h);
+    ctx.drawImage(r.cv, p.x - r.ax, p.y - r.ay, r.W, r.H);
+  }
+
   function paintFallback(c, b) {
     const w = b.w, h = b.h;
     const def = b.def || {};
@@ -3874,8 +3893,9 @@
       const b = it.b;
       const p = Sky.Iso.project(b.x + b.w / 2, b.y + b.h / 2);
       if (b.destroyed) {
-        const sp = rubbleSprite(b.w, b.h);
-        ctx.drawImage(sp.cv, p.x - sp.ax, p.y - sp.ay, sp.W, sp.H);
+        // Мусор рисуется ground-pass'ом (drawDestroyedGround) до юнитов,
+        // чтобы не перекрывать их и не попадать в depth-sort.
+        return;
       } else {
         const teslaHidden = !!(b.isTesla && b.emerge < 0.45);
         const state = teslaHidden ? 'hidden' : 'main';
@@ -4798,6 +4818,11 @@
         for (let i = 0; i < S.walls.length; i++) trail(S.walls[i]);
         for (let i = 0; i < S.buildings.length; i++) trail(S.buildings[i]);
       }
+
+      // Разрушенные здания — плоский мусор всегда под ногами юнитов:
+      // ground-pass после травы/декора, но до сортированных зданий и войск.
+      for (let i = 0; i < S.walls.length; i++) drawDestroyedGround(ctx, S.walls[i]);
+      for (let i = 0; i < S.buildings.length; i++) drawDestroyedGround(ctx, S.buildings[i]);
 
       const list = S.drawList;
       list.length = 0;

@@ -1960,124 +1960,136 @@
       const cap = Math.max(0, S.armyCap());
       const training = S.trainingUsed ? S.trainingUsed() : 0;
       const free = Math.max(0, cap - used - training);
-      const z = Math.max(0.85, Math.min(1.15, Iso.cam.zoom || 1));
       const ins = this.viewInsets();
       const left = ins.left + 4, right = Iso.W - ins.right - 4;
-      const top = ins.top + 4, bottom = Iso.H - ins.bottom - 4;
+      const top = ins.top + 2, bottom = Iso.H - ins.bottom - 2;
 
-      // Когда армия заполнена — над каждым дирижаблем пишем «Полный»,
-      // как на складах. Числовую плашку убрали.
+      // «Полный» — над каждым дирижаблем, по центру его спрайта.
       if (cap > 0 && Math.min(used + training, cap) >= cap) {
-        const camps = this.patrolAnchors('army_camp');
-        for (const camp of camps) {
+        for (const camp of this.patrolAnchors('army_camp')) {
           const cdef = S.def(camp.type);
           if (!cdef) continue;
-          const p = Iso.worldToScreen(camp.x + cdef.size[0] / 2, camp.y + cdef.size[1] / 2);
-          const label = 'Полный';
-          const fs = Math.max(13, Math.round(13 * z));
-          ctx.save();
-          ctx.font = '700 ' + fs + "px -apple-system, 'Segoe UI', sans-serif";
-          const tw = ctx.measureText(label).width;
-          const w = Math.ceil(tw + 22 * z);
-          const h = Math.ceil(fs + 9 * z);
-          let x = p.x - w / 2;
-          let y = p.y - 170 * z;
-          x = Math.max(left, Math.min(right - w, x));
-          y = Math.max(top, Math.min(bottom - h, y));
-          const r = h / 2;
-          ctx.shadowColor = 'rgba(0,0,0,.35)';
-          ctx.shadowBlur = 6 * z;
-          ctx.shadowOffsetY = 2 * z;
-          ctx.fillStyle = 'rgba(54,38,30,.9)';
-          ctx.beginPath();
-          if (ctx.roundRect) ctx.roundRect(x, y, w, h, r);
-          else ctx.rect(x, y, w, h);
-          ctx.fill();
-          ctx.shadowColor = 'transparent';
-          ctx.shadowBlur = 0;
-          ctx.shadowOffsetY = 0;
-          ctx.strokeStyle = 'rgba(255,178,110,.8)';
-          ctx.lineWidth = Math.max(1, 1.3 * z);
-          ctx.stroke();
-          ctx.fillStyle = '#ffe2b8';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText(label, x + w / 2, y + h / 2 + 0.5);
-          ctx.restore();
-          this._plaqueRects.push({ x, y, w, h, label, kind: 'army' });
+          this.drawSpritePlaque(ctx, {
+            type: 'army_camp', level: camp.level || 1, angle: 0, def: cdef,
+            bx: camp.x, by: camp.y, label: 'Полный',
+            fill: 'rgba(54,38,30,.9)', border: 'rgba(255,178,110,.8)', color: '#ffe2b8',
+            left, right, top, bottom
+          });
         }
       }
 
-      // «Нанять» — фиксированная экранная кнопка справа, чуть выше кнопок
-      // зума. Не привязана к казарме: при панораме и зуме стоит на месте.
+      // «Нанять» над Тренировочным двором (выбранным или лучшим) — только
+      // когда в армии есть свободное место.
       if (free > 0 && !this.uiBusy() && !this.placing && !this.moving) {
-        const label = 'Нанять';
-        // Фиксированный кегль: кнопка не меняет размер и не «ездит» при зуме.
-        const fs = 18;
-        ctx.save();
-        ctx.font = '800 ' + fs + "px -apple-system, 'Segoe UI', sans-serif";
-        const tw = ctx.measureText(label).width;
-        const w = Math.ceil(tw + 36);
-        const h = Math.ceil(fs + 20);
-        const vb = document.getElementById('view-buttons');
-        const vbr = vb ? vb.getBoundingClientRect() : null;
-        const zoomTop = vbr && vbr.height > 0 ? vbr.top : bottom - 170;
-
-        // Правая колонка «Задания»/«Бури» — выше кнопок зума.
-        let colBottom = 0, colLeft = Infinity;
-        for (const cls of ['.sky-quests', '.sky-defense-fab']) {
-          const el = document.querySelector(cls);
-          if (!el) continue;
-          const rr = el.getBoundingClientRect();
-          if (rr.width < 1 || rr.height < 1) continue;
-          if (rr.bottom > colBottom) colBottom = rr.bottom;
-          if (rr.left < colLeft) colLeft = rr.left;
+        const bar = this.hireBarracks();
+        const bdef = bar ? S.def(bar.type) : null;
+        if (bar && bdef) {
+          this.drawSpritePlaque(ctx, {
+            type: bar.type, level: bar.level || 1, angle: 0, def: bdef,
+            bx: bar.x, by: bar.y, label: 'Нанять',
+            fill: 'rgba(20,34,52,.88)', border: 'rgba(122,226,255,.7)', color: '#f4f8ff',
+            left, right, top, bottom
+          });
         }
-
-        let x = Iso.W - 12 - w;
-        let y = zoomTop - 12 - h;
-        if (colBottom > 0 && y < colBottom + 8) {
-          // Чип дотянулся до «Заданий»/«Бурь»: либо опускаем его под них,
-          // либо (если высоты не хватает) уводим левее их колонки.
-          if (colBottom + 8 + h <= zoomTop - 4) {
-            y = colBottom + 8;
-          } else {
-            y = Math.max(top + 4, Math.min(zoomTop - 12 - h, bottom - h - 4));
-            if (colLeft < Infinity) x = Math.max(left + 4, Math.min(x, colLeft - 12 - w));
-          }
-        }
-        if (y + h > bottom) y = Math.max(top + 4, bottom - h - 4);
-        const r = h / 2;
-        const grad = ctx.createLinearGradient(0, y, 0, y + h);
-        grad.addColorStop(0, '#ffd964');
-        grad.addColorStop(1, '#f0a32a');
-        ctx.shadowColor = 'rgba(0,0,0,.38)';
-        ctx.shadowBlur = 8;
-        ctx.shadowOffsetY = 3;
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        if (ctx.roundRect) ctx.roundRect(x, y, w, h, r);
-        else ctx.rect(x, y, w, h);
-        ctx.fill();
-        ctx.shadowColor = 'transparent';
-        ctx.shadowBlur = 0;
-        ctx.shadowOffsetY = 0;
-        ctx.strokeStyle = 'rgba(58,38,8,.85)';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-        ctx.strokeStyle = 'rgba(255,255,255,.5)';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        if (ctx.roundRect) ctx.roundRect(x + 2, y + 2, w - 4, h - 4, r - 2);
-        else ctx.rect(x + 2, y + 2, w - 4, h - 4);
-        ctx.stroke();
-        ctx.fillStyle = '#2a1c08';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(label, x + w / 2, y + h / 2 + 0.5);
-        ctx.restore();
-        this._plaqueRects.push({ x, y, w, h, label, kind: 'train' });
       }
+    },
+
+    // Казарма для метки «Нанять»: выбранная игроком, иначе лучшая по уровню.
+    hireBarracks() {
+      if (!S.game) return null;
+      const sel = this.selected != null && S.byUid ? S.byUid(this.selected) : null;
+      if (sel && sel.type === 'barracks' && sel.level > 0) return sel;
+      let best = null;
+      for (const b of S.game.buildings || []) {
+        if (b.type !== 'barracks' || b.level <= 0) continue;
+        if (!best || b.level > best.level) best = b;
+      }
+      return best;
+    },
+
+    // Метка над верхушкой спрайта здания. Спрайт берём из записи Assets
+    // (ax/ay/w/h), поэтому при панораме и зуме метка едет вместе со зданием.
+    drawSpritePlaque(ctx, o) {
+      const zoom = Iso.cam.zoom || 1;
+      const p = Iso.worldToScreen(o.bx + o.def.size[0] / 2, o.by + o.def.size[1] / 2);
+      if (p.x < -120 || p.x > Iso.W + 120 || p.y < -120 || p.y > Iso.H + 120) return;
+      const rec = this.spriteRec(o.type, o.level, o.angle || 0);
+      // без записи спрайта (например, ещё грузится) метку не рисуем
+      if (!rec) return;
+
+      // Верхушка спрайта и его реальный центр с учётом ax.
+      const spriteTop = p.y - rec.ay * zoom;
+      const cx = p.x + (rec.w * 0.5 - rec.ax) * zoom;
+      const fs = Math.max(11, Math.min(16, Math.round(13 * zoom + 2)));
+      const gap = Math.max(4, Math.min(10, 7 * zoom));
+      ctx.save();
+      ctx.font = '700 ' + fs + "px -apple-system, 'Segoe UI', sans-serif";
+      const tw = ctx.measureText(o.label).width;
+      const w = Math.ceil(tw + 14 + 8 * zoom);
+      const h = Math.ceil(fs + 8);
+      let x = Math.max(o.left, Math.min(o.right - w, cx - w / 2));
+      let y = spriteTop - gap - h;
+      // Под верхний HUD не уходим — чуть опускаем метку к зданию.
+      y = Math.max(o.top, Math.min(o.bottom - h, y));
+      // «Задания»/«Бури» в правом верхнем углу: если пересекаемся, опускаем
+      // метку под них, оставаясь над зданием.
+      for (const r of this.uiSideRects()) {
+        if (x < r.x + r.w && x + w > r.x && y < r.y + r.h && y + h > r.y) {
+          y = Math.min(r.y + r.h + 6, o.bottom - h);
+        }
+      }
+
+      const rr = h / 2;
+      ctx.shadowColor = 'rgba(0,0,0,.35)';
+      ctx.shadowBlur = 6 * zoom;
+      ctx.shadowOffsetY = 2 * zoom;
+      ctx.fillStyle = o.fill;
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(x, y, w, h, rr);
+      else ctx.rect(x, y, w, h);
+      ctx.fill();
+      ctx.shadowColor = 'transparent';
+      ctx.shadowBlur = 0;
+      ctx.shadowOffsetY = 0;
+      ctx.strokeStyle = o.border;
+      ctx.lineWidth = Math.max(1, 1.3 * zoom);
+      ctx.stroke();
+      ctx.fillStyle = o.color;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(o.label, x + w / 2, y + h / 2 + 0.5);
+      ctx.restore();
+      this._plaqueRects.push({
+        x, y, w, h, label: o.label,
+        kind: o.label === 'Нанять' ? 'train' : 'army'
+      });
+    },
+
+    // Запись спрайта здания из Assets: тот же кадр, что рисуется в мире.
+    spriteRec(type, level, angle) {
+      const A = Sky.Assets;
+      if (!A) return null;
+      const lvl = level || 1;
+      let rec = null;
+      if (A.hasSpin && A.hasSpin(type) && A.getSpin) {
+        const fr = Math.floor(performance.now() / 1000 * 9);
+        rec = A.getSpin(type, lvl, null, fr, angle || 0);
+      }
+      if (!rec && A.get) rec = A.get(type, lvl, angle || 0);
+      return rec || null;
+    },
+
+    // Прямоугольники «Заданий»/«Бурь» — метки не должны их перекрывать.
+    uiSideRects() {
+      const out = [];
+      for (const sel of ['.sky-quests', '.sky-defense-fab']) {
+        const el = document.querySelector(sel);
+        if (!el) continue;
+        const r = el.getBoundingClientRect();
+        if (r.width < 1 || r.height < 1) continue;
+        out.push({ x: r.left - 4, y: r.top - 4, w: r.width + 8, h: r.height + 8 });
+      }
+      return out;
     },
 
     drawAtmosphere(ctx, now) {
