@@ -24258,14 +24258,14 @@
       134.96
      ],
      "content_bbox": [
-      22,
-      38,
-      144,
-      160
+      4,
+      36,
+      157,
+      159
      ],
-     "height_px": 40.7,
-     "weight_bytes": 894712,
-     "weight_kb": 874,
+     "height_px": 55.3,
+     "weight_bytes": 1157310,
+     "weight_kb": 1130,
      "frame_count": 128,
      "anims": {
       "idle": {
@@ -24445,14 +24445,14 @@
       134.96
      ],
      "content_bbox": [
-      22,
-      38,
-      144,
-      160
+      4,
+      36,
+      157,
+      159
      ],
-     "height_px": 41.3,
-     "weight_bytes": 922046,
-     "weight_kb": 900,
+     "height_px": 55.3,
+     "weight_bytes": 1168330,
+     "weight_kb": 1141,
      "frame_count": 128,
      "anims": {
       "idle": {
@@ -24632,14 +24632,14 @@
       134.96
      ],
      "content_bbox": [
-      20,
-      36,
-      145,
-      160
+      4,
+      32,
+      157,
+      159
      ],
-     "height_px": 42.6,
-     "weight_bytes": 954772,
-     "weight_kb": 932,
+     "height_px": 56.0,
+     "weight_bytes": 1220448,
+     "weight_kb": 1192,
      "frame_count": 128,
      "anims": {
       "idle": {
@@ -24819,14 +24819,14 @@
       134.96
      ],
      "content_bbox": [
-      20,
-      36,
-      145,
-      160
+      4,
+      32,
+      157,
+      159
      ],
-     "height_px": 45.2,
-     "weight_bytes": 972206,
-     "weight_kb": 949,
+     "height_px": 56.0,
+     "weight_bytes": 1238182,
+     "weight_kb": 1209,
      "frame_count": 128,
      "anims": {
       "idle": {
@@ -25006,14 +25006,14 @@
       134.96
      ],
      "content_bbox": [
-      20,
-      36,
-      145,
-      160
+      4,
+      31,
+      157,
+      159
      ],
-     "height_px": 45.2,
-     "weight_bytes": 995240,
-     "weight_kb": 972,
+     "height_px": 57.2,
+     "weight_bytes": 1240544,
+     "weight_kb": 1211,
      "frame_count": 128,
      "anims": {
       "idle": {

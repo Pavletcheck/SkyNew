@@ -306,7 +306,7 @@
     fi = 0; acc = 0;
     document.querySelectorAll('#unitBtns button').forEach((b) =>
       b.classList.toggle('on', b.dataset.unit === n));
-    buildTierButtons(); buildStrip(); buildScaleRow(); labelAnims();
+    buildTierButtons(); buildStrip(); buildScaleRow(); buildTierList(); labelAnims();
     dirty = true;
   }
 

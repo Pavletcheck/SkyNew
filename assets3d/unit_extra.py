@@ -4,7 +4,7 @@ SkyNew troops — data-driven units on the knight's rig.
 Every unit here reuses `unit_model` (joints, materials, outline, poses pipeline)
 and only adds geometry + a spec row:
 
-    SPEC[id] = dict(kind="human"|"flyer"|"balloon"|"hog", scale=1.0, ortho=1.95,
+    SPEC[id] = dict(kind="human"|"flyer"|"balloon"|"cavalry", scale=1.0, ortho=1.95,
                     attack="swing"|"shoot"|"cast"|"throw"|"fist"|"breath"|"heal",
                     palette..., hat=..., weapon=..., off=..., tiers={2:{...}})
 
@@ -148,8 +148,10 @@ SPEC = {
     # ------------------------------------------------------------ specials
     "balloon": dict(kind="balloon", scale=1.0, ortho=3.55, attack="throw",
                     cloth="red", cloth2="wood", metal="iron", trim="gold"),
-    "hog": dict(kind="hog", scale=1.22, ortho=2.25, attack="swing",
-                skin="hairB", cloth="wood", cloth2="woodD", metal="steel", trim="gold"),
+    # "hog" keeps its id (saves, battle tables) but is built as cavalry:
+    # a warhorse + armoured rider with a lance.  Same rig, same 5 tiers.
+    "hog": dict(kind="cavalry", scale=0.80, ortho=2.25, attack="lance",
+                skin="skin", cloth="wood", cloth2="woodD", metal="steel", trim="gold"),
 }
 
 
@@ -662,78 +664,212 @@ def build_balloon(uid, tier, coll):
     return rig
 
 
-# ---------------------------------------------------------------- hog rider
-def build_hog(uid, tier, coll):
+# ---------------------------------------------------------------- cavalry (hog)
+# `hog` keeps its id, but the model is now a warhorse + armoured rider with a
+# lance.  Same rig / height across tiers; only materials and swappable gear move.
+CAV_CLOTH = [("redD", "red"), ("redD", "red"), ("red", "redD"),
+             ("red", "redD"), ("red", "gold")]
+CAV_PANTS = ["woodD", "leatherD", "ironD", "ironD", "goldD"]
+CAV_BOOT = ["leatherD", "leatherD", "steelD", "steelD", "goldD"]
+CAV_BARD = [None, "leatherD", "steel", "steel", "gold"]
+CAV_LANCE = ["woodL", "wood", "wood", "woodD", "goldD"]
+CAV_TIP = ["woodD", "iron", "steelL", "goldL", "crystal"]
+CAV_HELM = ["leather", "ironD", "steel", "brass", "gold"]
+CAV_PLUME = [None, None, "red", "red", "gold"]
+
+
+def build_cavalry(uid, tier, coll):
     t = tier
     cfg = tier_cfg(uid, t)
+    cfg.setdefault("skinD", "skinD")
     reg = []
     rig = {"parts": reg, "puff": None, "fx": None, "unit": uid, "tier": t,
-           "scale": 1.0}
+           "scale": cfg["scale"]}
 
-    # boar body + head + back legs
-    p = []
-    sph(p, 0.300, (0, 0, 0.120), cfg["skin"], scale=(1.35, 0.95, 0.82), seg=18, ring=10)
-    sph(p, 0.230, (0.360, 0, 0.090), cfg["skin"], scale=(1.0, 0.90, 0.90), seg=14, ring=8)
-    box(p, (0.200, 0.170, 0.140), (0.500, 0, 0.060), "hairO", bevel=0.030)
-    sph(p, 0.070, (0.585, 0, 0.035), "skinD", scale=(1.0, 1.15, 0.85), seg=10, ring=8)
-    for sy in (1, -1):
-        sph(p, 0.038, (0.420, sy * 0.110, 0.180), "eye", seg=8, ring=6)
-        cone(p, 0.070, 0.010, 0.130, (0.360, sy * 0.170, 0.230), cfg["skin"],
-             rot=(math.radians(-sy * 38), math.radians(-20), 0), verts=6)
-        cone(p, 0.028, 0.0, 0.110, (0.470, sy * 0.085, 0.010), "bone",
-             rot=(math.radians(sy * 20), math.radians(60), 0), verts=4)
-        sph(p, 0.095, (0.170, sy * 0.230, 0.130), cfg["skin"], seg=10, ring=8)
-    # back legs
-    for sy in (1, -1):
-        box(p, (0.130, 0.130, 0.240), (-0.230, sy * 0.170, -0.020), cfg["skin"], bevel=0.026)
-        box(p, (0.170, 0.140, 0.070), (-0.230, sy * 0.170, -0.150), "obsidianD", bevel=0.016)
-    # saddle + rider torso
-    box(p, (0.240, 0.300, 0.090), (-0.050, 0, 0.290), cfg["trim"], bevel=0.020)
-    box(p, (0.320, 0.300, 0.300), (-0.060, 0, 0.450), cfg["cloth"], bevel=0.034, seg=2)
-    box(p, (0.340, 0.320, 0.075), (-0.060, 0, 0.320), cfg["trim"], bevel=0.016)
-    if t >= 1:
-        box(p, (0.350, 0.330, 0.200), (-0.060, 0, 0.520), cfg["armor"], bevel=0.026, seg=2)
-    if t >= 3:
-        box(p, (0.055, 0.340, 0.420), (-0.230, 0, 0.500), "cape", bevel=0.024,
-            rot=(0, math.radians(-8), 0))
-    _reg(coll, reg, p, "UN_%s_boar" % uid, "hip", 0.018)
+    ARMOR = cfg["armor"] if t < 4 else "goldL"
+    METAL = "crystal" if t == 4 else cfg["metal"]
+    TRIM = cfg["trim"]
+    CAPE = cfg.get("cape")
+    coat, coatL = "hairB", "wood"
+    mane, hoof = "woodDD", "obsidianD"
+    cloth, cloth2 = CAV_CLOTH[t]
+    pants, boot = CAV_PANTS[t], CAV_BOOT[t]
+    barding = CAV_BARD[t]
+    lance_key, tip_key = CAV_LANCE[t], CAV_TIP[t]
+    helm_key, plume = CAV_HELM[t], CAV_PLUME[t]
 
-    # rider head
+    # --- horse body, tack, rider legs/torso, barding -----------------
     p = []
-    sph(p, 0.210, (0, 0, 0.130), "skin", scale=(1, 1, 0.98), seg=18, ring=10)
-    sph(p, 0.034, (0.200, 0, 0.080), "skinD", seg=8, ring=6)
+    # barrel is the first part -> authored coords below are hip-local
+    sph(p, 0.280, (0.000, 0, 0.350), coat, scale=(1.42, 0.95, 0.90), seg=20, ring=12)
+    sph(p, 0.235, (0.300, 0, 0.380), coat, scale=(1.02, 0.92, 1.00), seg=16, ring=10)
+    sph(p, 0.245, (-0.310, 0, 0.360), coat, scale=(1.00, 0.94, 1.00), seg=16, ring=10)
+    sph(p, 0.205, (-0.010, 0, 0.255), coatL, scale=(1.22, 0.78, 0.46), seg=14, ring=8)
+    box(p, (0.195, 0.230, 0.440), (0.430, 0, 0.640), coat, bevel=0.055,
+        rot=(0, math.radians(26), 0), seg=2)
+    sph(p, 0.195, (0.645, 0, 0.865), coat, scale=(1.18, 1.00, 1.00), seg=18, ring=10)
+    box(p, (0.255, 0.178, 0.170), (0.780, 0, 0.815), coat, bevel=0.046,
+        rot=(0, math.radians(10), 0), seg=2)
+    sph(p, 0.078, (0.878, 0, 0.795), coatL, scale=(1.0, 1.05, 0.9), seg=12, ring=8)
     for sy in (1, -1):
-        sph(p, 0.040, (0.194, sy * 0.075, 0.132), "eye", scale=(0.5, 1, 1.1),
+        sph(p, 0.023, (0.886, sy * 0.048, 0.793), "obsidianD", seg=8, ring=6)
+        sph(p, 0.040, (0.642, sy * 0.158, 0.905), "eye", scale=(0.75, 1.0, 1.15),
             seg=10, ring=8)
-    sph(p, 0.216, (0, 0, 0.190), cfg["metal"] if t >= 1 else "hairB",
-        scale=(1, 1, 0.55), seg=16, ring=8)
+        sph(p, 0.014, (0.662, sy * 0.152, 0.920), "white", seg=8, ring=6)
+        cone(p, 0.065, 0.0, 0.200, (0.575, sy * 0.112, 1.040), coat,
+             rot=(math.radians(-sy * 14), math.radians(-8), 0), verts=6)
+        sph(p, 0.032, (0.573, sy * 0.112, 0.950), coatL, seg=8, ring=6)
+    # mane crest + forelock (spikes sit proud of the neck line)
+    for i in range(5):
+        cone(p, 0.058 - i * 0.004, 0.0, 0.165, (0.310 + i * 0.058, 0,
+                                                0.930 + i * 0.045), mane,
+             rot=(0, math.radians(-30), 0), verts=5)
+    cone(p, 0.052, 0.0, 0.150, (0.610, 0, 1.105), mane,
+         rot=(0, math.radians(34), 0), verts=5)
+    # tail: hangs off the top of the rump, clearly outside the body
+    for i, (bx, bz, d, ang) in enumerate(((-0.545, 0.545, 0.280, 237),
+                                          (-0.640, 0.435, 0.260, 232),
+                                          (-0.705, 0.320, 0.210, 222))):
+        cone(p, 0.074 - i * 0.014, 0.0, d, (bx, 0, bz), mane,
+             rot=(0, math.radians(ang), 0), verts=6)
+    # rear legs stay with the body
+    for sy in (1, -1):
+        sph(p, 0.110, (-0.315, sy * 0.150, 0.180), coat, scale=(1, 0.9, 1.0),
+            seg=10, ring=8)
+        box(p, (0.130, 0.115, 0.270), (-0.315, sy * 0.150, 0.115), coat,
+            bevel=0.030, seg=2, rot=(0, math.radians(-7), 0))
+        box(p, (0.082, 0.085, 0.225), (-0.345, sy * 0.150, -0.115), coat,
+            bevel=0.020, seg=2)
+        box(p, (0.132, 0.105, 0.075), (-0.335, sy * 0.150, -0.255), hoof,
+            bevel=0.014)
+    # saddle + stirrups
+    box(p, (0.470, 0.360, 0.060), (-0.030, 0, 0.555), cloth2, bevel=0.016, seg=2)
+    box(p, (0.330, 0.300, 0.105), (-0.030, 0, 0.625),
+        "leatherD" if t < 2 else TRIM, bevel=0.030, seg=2)
+    box(p, (0.070, 0.260, 0.065), (0.135, 0, 0.680), TRIM, bevel=0.014)
+    box(p, (0.065, 0.250, 0.085), (-0.190, 0, 0.675), TRIM, bevel=0.014)
+    for sy in (1, -1):
+        box(p, (0.030, 0.030, 0.230), (-0.020, sy * 0.185, 0.510), "leatherD",
+            bevel=0.008)
+        box(p, (0.075, 0.045, 0.055), (-0.020, sy * 0.190, 0.390), METAL,
+            bevel=0.010)
+    # rider legs astride
+    for sy in (1, -1):
+        box(p, (0.160, 0.130, 0.170), (-0.035, sy * 0.195, 0.705), pants,
+            bevel=0.026, seg=2)
+        box(p, (0.105, 0.115, 0.215), (-0.010, sy * 0.240, 0.540), boot,
+            bevel=0.020, seg=2)
+        box(p, (0.145, 0.120, 0.075), (-0.005, sy * 0.245, 0.445), boot,
+            bevel=0.016)
+    # rider torso
+    box(p, (0.250, 0.300, 0.160), (-0.020, 0, 0.710), cloth2, bevel=0.030, seg=2)
+    box(p, (0.280, 0.290, 0.260), (-0.020, 0, 0.880), cloth, bevel=0.040, seg=2)
+    box(p, (0.300, 0.310, 0.070), (-0.020, 0, 0.755), TRIM, bevel=0.016)
+    box(p, (0.055, 0.235, 0.180), (0.125, 0, 0.840), cloth2, bevel=0.012)
+    if ARMOR:
+        box(p, (0.310, 0.320, 0.190), (-0.015, 0, 0.905), ARMOR, bevel=0.032, seg=2)
+        box(p, (0.060, 0.160, 0.150), (0.155, 0, 0.900), METAL, bevel=0.016)
+        box(p, (0.055, 0.280, 0.045), (0.162, 0, 0.980), TRIM, bevel=0.010)
     if t >= 2:
         for sy in (1, -1):
-            cone(p, 0.045, 0.0, 0.150, (-0.02, sy * 0.190, 0.240), "bone",
-                 rot=(math.radians(-sy * 30), math.radians(-20), 0), verts=5)
-    _reg(coll, reg, p, "UN_%s_head" % uid, "head", 0.014)
+            sph(p, 0.105, (0.000, sy * 0.190, 0.995), ARMOR or METAL,
+                scale=(1.05, 1.0, 0.80), seg=12, ring=8)
+    if t >= 4:
+        sph(p, 0.050, (0.162, 0, 0.905), "crystal", seg=10, ring=8)
+    if CAPE:
+        box(p, (0.050, 0.330, 0.360), (-0.185, 0, 0.795), CAPE, bevel=0.026,
+            rot=(0, math.radians(-8), 0), seg=2)
+        if t >= 4:
+            box(p, (0.026, 0.350, 0.045), (-0.195, 0, 0.625), "gold", bevel=0.008)
+    # barding: chest peytral, side skirts, rump plate
+    if barding:
+        box(p, (0.200, 0.330, 0.250), (0.345, 0, 0.340), barding, bevel=0.042, seg=2)
+        for sy in (1, -1):
+            box(p, (0.400, 0.045, 0.230), (-0.030, sy * 0.260, 0.310), barding,
+                bevel=0.024, seg=2)
+        box(p, (0.130, 0.300, 0.230), (-0.395, 0, 0.350), barding, bevel=0.030, seg=2)
+        if t >= 3:
+            box(p, (0.030, 0.345, 0.060), (0.450, 0, 0.340), "gold", bevel=0.010)
+            for sy in (1, -1):
+                box(p, (0.410, 0.028, 0.050), (-0.030, sy * 0.282, 0.425), "gold",
+                    bevel=0.008)
+    if t >= 2:
+        # chanfron + bridle
+        box(p, (0.225, 0.165, 0.100), (0.675, 0, 0.965), barding or METAL,
+            bevel=0.030, rot=(0, math.radians(6), 0), seg=2)
+        if t >= 3:
+            cone(p, 0.038, 0.0, 0.120, (0.710, 0, 1.065), "gold",
+                 rot=(0, math.radians(-12), 0), verts=5)
+    for sy in (1, -1):
+        box(p, (0.500, 0.020, 0.020), (0.365, sy * 0.132, 0.842), "leatherD",
+            bevel=0.005, rot=(0, math.radians(5), 0))
+    box(p, (0.030, 0.200, 0.028), (0.805, 0, 0.845), "leatherD", bevel=0.006)
+    _reg(coll, reg, p, "UN_%s_horse" % uid, "hip", 0.018)
 
-    # front legs
+    # --- front legs, registered to the two leg joints -----------------
+    # Pivot is set by pose_unit (dx 0.40 / dz 0.20), so these hang from the
+    # chest and the hooves land at the same ground line as the rear hooves.
     for side, jn in (("l", "leg_l"), ("r", "leg_r")):
         p = []
-        box(p, (0.120, 0.120, 0.240), (0, 0, -0.120), cfg["skin"], bevel=0.024)
-        box(p, (0.160, 0.130, 0.070), (0.020, 0, -0.250), "obsidianD", bevel=0.014)
+        sph(p, 0.095, (0, 0, 0.000), coat, scale=(1.0, 0.90, 1.15), seg=12, ring=8)
+        box(p, (0.115, 0.115, 0.240), (0, 0, -0.115), coat, bevel=0.028, seg=2)
+        sph(p, 0.060, (0.010, 0, -0.235), coat, seg=10, ring=8)
+        box(p, (0.078, 0.082, 0.220), (0.018, 0, -0.345), coat, bevel=0.018, seg=2)
+        box(p, (0.135, 0.110, 0.080), (0.025, 0, -0.455), hoof, bevel=0.014)
         _reg(coll, reg, p, "UN_%s_leg_%s" % (uid, side), jn, 0.014)
 
-    # arms + hammer
+    # --- rider head (helmet by tier) ----------------------------------
+    p = []
+    cyl(p, 0.075, 0.100, (0, 0, 0.020), cfg["skin"], verts=10)
+    sph(p, 0.210, (0, 0, 0.300), cfg["skin"], scale=(1, 1, 0.98), seg=18, ring=10)
+    sph(p, 0.036, (0.204, 0, 0.245), cfg["skinD"], seg=10, ring=8)
+    for sy in (1, -1):
+        sph(p, 0.048, (0.202, sy * 0.078, 0.300), "eye", scale=(0.55, 1.0, 1.15),
+            seg=10, ring=8)
+        sph(p, 0.015, (0.226, sy * 0.070, 0.318), "white", seg=8, ring=6)
+    sph(p, 0.218, (0, 0, 0.495), helm_key, scale=(1, 1, 0.68), seg=18, ring=10)
+    cyl(p, 0.212, 0.036, (0, 0, 0.392), TRIM, verts=18)
+    if t >= 2:
+        box(p, (0.045, 0.048, 0.130), (0.205, 0, 0.320), METAL, bevel=0.012)
+        for sy in (1, -1):
+            box(p, (0.070, 0.038, 0.120), (0.040, sy * 0.205, 0.315), METAL,
+                bevel=0.012)
+    if plume:
+        box(p, (0.090, 0.048, 0.190), (-0.040, 0, 0.610), plume, bevel=0.020,
+            rot=(0, math.radians(-24), 0))
+        if t >= 4:
+            cone(p, 0.045, 0.0, 0.150, (-0.095, 0, 0.660), "crystal",
+                 rot=(0, math.radians(-38), 0), verts=6)
+    _reg(coll, reg, p, "UN_%s_head" % uid, "head", 0.015)
+
+    # --- rider arms ---------------------------------------------------
     for side, jn in (("l", "arm_l"), ("r", "arm_r")):
         p = []
-        box(p, (0.100, 0.105, 0.240), (0, 0, -0.115), cfg["cloth2"], bevel=0.020)
-        sph(p, 0.058, (0.010, 0, -0.250), "skin", seg=10, ring=8)
+        sph(p, 0.085, (0, 0, 0.000), ARMOR or cloth, scale=(1.0, 1.0, 0.95),
+            seg=12, ring=8)
+        box(p, (0.100, 0.110, 0.240), (0, 0, -0.115), cloth2, bevel=0.022, seg=2)
+        sph(p, 0.058, (0.012, 0, -0.245), cfg["skin"], seg=10, ring=8)
+        if t >= 2:
+            box(p, (0.085, 0.095, 0.058), (0.005, 0, -0.180), METAL, bevel=0.012)
         _reg(coll, reg, p, "UN_%s_arm_%s" % (uid, side), jn, 0.014)
 
+    # --- lance (weapon joint) -----------------------------------------
     p = []
-    cyl(p, 0.034, 0.520, (0, 0, 0.140), "woodD", verts=8)
-    box(p, (0.170, 0.260, 0.170), (0, 0, 0.400), cfg["metal"], bevel=0.030, seg=2)
-    if t >= 2:
-        for sy in (1, -1):
-            box(p, (0.180, 0.070, 0.180), (0, sy * 0.130, 0.400), cfg["trim"], bevel=0.016)
-    _reg(coll, reg, p, "UN_%s_weapon" % uid, "weapon", 0.012)
+    cyl(p, 0.030, 0.150, (0, 0, 0.000), "leatherD", verts=8)
+    T.torus(p, 0.034, 0.012, (0.010, 0, 0.055), rot=(0, math.radians(90), 0),
+            maj=12, mino=5, mat=mat(TRIM))
+    cyl(p, 0.026, 0.860, (0.230, 0, 0.030), lance_key, verts=8,
+        rot=(0, math.radians(90), 0))
+    cone(p, 0.060, 0.014, 0.085, (0.615, 0, 0.030), TRIM,
+         rot=(0, math.radians(90), 0), verts=8)
+    cone(p, 0.040, 0.0, 0.160, (0.725, 0, 0.030), tip_key,
+         rot=(0, math.radians(90), 0), verts=6)
+    if t >= 3:
+        box(p, (0.160, 0.018, 0.100), (0.575, 0.055, 0.095), "red",
+            bevel=0.008, rot=(0, 0, math.radians(6)))
+    if t >= 4:
+        sph(p, 0.040, (0.620, 0, 0.030), "crystal", seg=10, ring=8)
+    _reg(coll, reg, p, "UN_%s_lance" % uid, "weapon", 0.011)
 
     rig["puff"] = U._build_puff(coll, reg)
     return rig
@@ -779,6 +915,21 @@ DEATH = [(0.000, -16.0, -6.0, -20.0, -44.0, 40.0, 6.0, -6.0),
          (-0.180, 8.0, 10.0, 24.0, 10.0, 6.0, -58.0, 44.0),
          (-0.240, 10.0, 10.0, 26.0, 14.0, 2.0, -62.0, 48.0)]
 
+# cavalry: (hip_ry, hip_rz, arm_r ry, weapon ry, weapon rz, arm_l ry, head ry,
+#           root dx, leg_l ry, leg_r ry)
+CAV_ATK = [(2.0, 0.0, -34.0, 28.0, 2.0, -26.0, 0.0, 0.000, -3.0, 3.0),
+           (-6.0, -6.0, -14.0, 34.0, 16.0, -18.0, -4.0, -0.035, 20.0, 16.0),
+           (12.0, 7.0, -74.0, 62.0, -10.0, -38.0, 7.0, 0.015, -18.0, -14.0),
+           (14.0, 8.0, -66.0, 58.0, -8.0, -34.0, 8.0, 0.010, -14.0, -12.0),
+           (3.0, 1.0, -36.0, 30.0, 1.0, -27.0, 1.0, 0.010, -3.0, 3.0)]
+
+# cavalry: horse folds, rider slumps, cloud takes over on frames 3-4
+CAV_DEATH = [(0.000, -14.0, -5.0, -18.0, -38.0, 36.0, 6.0, -6.0),
+             (-0.030, -4.0, 3.0, 8.0, -18.0, 22.0, -18.0, 16.0),
+             (-0.038, 6.0, 9.0, 18.0, 2.0, 10.0, -34.0, 28.0),
+             (-0.175, 12.0, 11.0, 24.0, 10.0, 6.0, -46.0, 38.0),
+             (-0.235, 14.0, 11.0, 26.0, 14.0, 2.0, -52.0, 42.0)]
+
 
 def pose_unit(rig, anim, frame):
     uid = rig["unit"]
@@ -793,9 +944,19 @@ def pose_unit(rig, anim, frame):
         P.setdefault(j, {})["d"] = (dx, dy, dz)
 
     flier = kind == "flyer"
+    cav = kind == "cavalry"
     hover = 0.42 if flier else 0.0
     if kind == "balloon":
         hover = 0.0
+
+    # The cavalry rig reuses the humanoid joints for a mounted silhouette:
+    # horse forelegs -> leg_l/leg_r, rider -> head/arms, lance -> weapon.
+    if cav:
+        D("leg_l", dx=0.400, dy=0.060, dz=0.200)
+        D("leg_r", dx=0.400, dy=-0.060, dz=0.200)
+        D("head", dz=0.500)
+        D("arm_l", dz=0.620)
+        D("arm_r", dz=0.620)
 
     if anim == "idle":
         bob = 0.016 if frame else 0.0
@@ -809,13 +970,15 @@ def pose_unit(rig, anim, frame):
             D("root", dz=0.030 if frame else -0.010)
             R("head", rz=(2.5 if frame else -2.5), ry=(1.0 if frame else 0.0))
             R("hip", ry=1.0)
-        elif kind == "hog":
-            D("hip", dz=bob)
-            R("hip", ry=1.0)
-            R("head", ry=-(1.0 if frame else 0.0), rz=(2.0 if frame else 0.0))
-            R("arm_l", ry=(-4.0 if frame else 1.0))
-            R("arm_r", ry=-16.0 + (3.0 if frame else 0.0))
-            R("weapon", ry=14.0 - (3.0 if frame else 0.0))
+        elif cav:
+            D("hip", dz=0.014 if frame else 0.0)
+            R("hip", ry=1.6)
+            R("head", ry=-(2.0 if frame else 0.0), rz=(2.5 if frame else -1.0))
+            R("arm_l", ry=-26.0 + (2.0 if frame else 0.0), rx=2.0)
+            R("arm_r", ry=-34.0 + (3.0 if frame else 0.0), rx=-2.0)
+            R("weapon", ry=28.0 + (2.0 if frame else 0.0), rz=2.0)
+            R("leg_l", ry=(5.0 if frame else -3.0))
+            R("leg_r", ry=(-3.0 if frame else 5.0))
         else:
             R("hip", ry=1.0 + (1.2 if frame else 0.0))
             D("hip", dz=bob)
@@ -840,15 +1003,15 @@ def pose_unit(rig, anim, frame):
             D("root", dz=0.045 * math.sin(ph))
             R("hip", ry=2.0, rz=3.0 * s)
             R("head", ry=-1.0, rz=-4.0 * s)
-        elif kind == "hog":
-            D("hip", dz=0.045 * abs(math.cos(ph)))
-            R("hip", ry=3.0, rz=3.0 * s)
-            R("head", ry=-3.0)
-            R("leg_l", ry=34.0 * s)
-            R("leg_r", ry=-34.0 * s)
-            R("arm_l", ry=-14.0 * s)
-            R("arm_r", ry=-16.0 + 10.0 * s)
-            R("weapon", ry=14.0)
+        elif cav:
+            D("hip", dz=0.040 * abs(math.cos(ph)))
+            R("hip", ry=2.5, rz=2.5 * s)
+            R("head", ry=-2.0, rz=-1.5 * s)
+            R("leg_l", ry=26.0 * s)
+            R("leg_r", ry=-26.0 * s)
+            R("arm_l", ry=-26.0 - 3.0 * s)
+            R("arm_r", ry=-34.0 + 5.0 * s)
+            R("weapon", ry=28.0)
         else:
             R("hip", ry=5.0, rz=6.0 * s)
             D("hip", dz=bob)
@@ -858,6 +1021,19 @@ def pose_unit(rig, anim, frame):
             R("arm_l", ry=-22.0 * s, rx=3.0)
             R("arm_r", ry=-22.0 + 14.0 * s, rx=-3.0)
             R("weapon", ry=18.0 - 8.0 * s)
+
+    elif anim == "attack" and cav:
+        # 0 ready, 1 the horse gathers / lance is drawn back, 2 thrust,
+        # 3 ride-through, 4 recover.
+        hy, hz, ar, wr, wrz, al, hd, dx, ll, lr = CAV_ATK[frame]
+        R("hip", ry=hy, rz=hz)
+        R("head", ry=hd, rz=-hz * 0.4)
+        R("arm_r", ry=ar, rx=-6.0)
+        R("weapon", ry=wr, rz=wrz)
+        R("arm_l", ry=al, rx=8.0)
+        R("leg_l", ry=ll)
+        R("leg_r", ry=lr)
+        D("root", dx=dx, dz=-0.012 if frame in (1, 2, 3) else 0.0)
 
     elif anim == "attack":
         table = ATK.get(sp["attack"], ATK["throw"])
@@ -873,26 +1049,34 @@ def pose_unit(rig, anim, frame):
         if flier and sp["attack"] in ("breath", "shoot"):
             R("arm_l", rx=-26.0 if frame < 2 else 10.0)
             R("arm_r", rx=26.0 if frame < 2 else -10.0)
-        if not flier and kind != "hog":
+        if not flier:
             R("leg_l", ry=14.0 if frame in (2, 3) else -8.0)
             R("leg_r", ry=-14.0 if frame in (2, 3) else 8.0)
-        if kind == "hog":
-            R("leg_l", ry=-20.0 if frame in (1, 2) else 12.0)
-            R("leg_r", ry=18.0 if frame in (1, 2) else -10.0)
 
     elif anim == "death":
-        rz_, hy, hz, hd, al, ar, ll, lr = DEATH[frame]
-        D("root", dz=rz_ + (hover * (1.0 - frame / 4.0) if flier else 0.0))
-        R("hip", ry=hy, rz=hz)
-        R("head", ry=hd, rz=hz * 0.5)
-        R("arm_l", ry=al, rx=10.0)
-        R("arm_r", ry=ar, rx=-10.0)
-        R("weapon", ry=20.0 if frame > 1 else 0.0)
-        R("leg_l", ry=ll)
-        R("leg_r", ry=lr)
-        if flier:
-            R("arm_l", rx=-40.0 + frame * 12.0)
-            R("arm_r", rx=40.0 - frame * 12.0)
+        if cav:
+            rz_, hy, hz, hd, al, ar, ll, lr = CAV_DEATH[frame]
+            D("root", dz=rz_)
+            R("hip", ry=hy, rz=hz)
+            R("head", ry=hd, rz=hz * 0.4)
+            R("arm_l", ry=al, rx=10.0)
+            R("arm_r", ry=ar, rx=-10.0)
+            R("weapon", ry=20.0 if frame > 1 else 0.0, rz=8.0)
+            R("leg_l", ry=ll)
+            R("leg_r", ry=lr)
+        else:
+            rz_, hy, hz, hd, al, ar, ll, lr = DEATH[frame]
+            D("root", dz=rz_ + (hover * (1.0 - frame / 4.0) if flier else 0.0))
+            R("hip", ry=hy, rz=hz)
+            R("head", ry=hd, rz=hz * 0.5)
+            R("arm_l", ry=al, rx=10.0)
+            R("arm_r", ry=ar, rx=-10.0)
+            R("weapon", ry=20.0 if frame > 1 else 0.0)
+            R("leg_l", ry=ll)
+            R("leg_r", ry=lr)
+            if flier:
+                R("arm_l", rx=-40.0 + frame * 12.0)
+                R("arm_r", rx=40.0 - frame * 12.0)
     return P
 
 
@@ -904,8 +1088,8 @@ def _bind(uid):
             return build_flyer(uid, tier, coll)
         if kind == "balloon":
             return build_balloon(uid, tier, coll)
-        if kind == "hog":
-            return build_hog(uid, tier, coll)
+        if kind == "cavalry":
+            return build_cavalry(uid, tier, coll)
         return build_humanoid(uid, tier, coll)
     return build
 
