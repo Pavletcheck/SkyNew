@@ -1742,41 +1742,25 @@
       this._patrolSig = sig;
       if (!roster.length || !camps.length) { this.patrol = []; return; }
 
-      const routes = [];
-      for (const camp of camps) {
-        const r = this.platformRoute(camp);
-        if (r && r.length >= 2) routes.push(r);
-      }
-      if (!routes.length) {
-        this._patrolSig = '';
-        this.patrol = [];
-        return;
-      }
-      let heroRoute = altar ? this.platformRoute(altar) : null;
-      if (!heroRoute || heroRoute.length < 2) heroRoute = routes[0];
+      const campBoxes = [];
+      for (const camp of camps) campBoxes.push(this.campBox(camp));
+      if (!campBoxes.length) { this.patrol = []; return; }
 
       const list = [];
-      const spawn = (r, route, idx, n) => {
-        if (!route || route.length < 2) return;
-        const off = Math.floor(route.length * idx / Math.max(1, n)) % route.length;
-        const loop = route.slice(off).concat(route.slice(0, off));
-        loop.push({ x: loop[0].x, y: loop[0].y });
-        const pts = loop.slice(1);
-        const start = loop[0];
-        const next = pts[0] || start;
+      const spawn = (r, box, idx) => {
+        const pt = this.patrolPoint(box);
         list.push({
           id: r.id,
           level: r.level || 1,
           hero: !!r.hero,
-          x: start.x,
-          y: start.y,
-          dir: Math.atan2(next.y - start.y, next.x - start.x),
-          path: pts,
-          loop: pts.slice(),
-          loopWait: 0.35 + (idx % 5) * 0.22,
-          wait: (idx % 4 === 0) ? 0.25 + (idx % 3) * 0.2 : 0,
+          x: pt.x,
+          y: pt.y,
+          dir: Math.random() * Math.PI * 2,
+          target: null,
+          camp: box,
+          wait: 0.2 + Math.random() * 1.2,
           patrolT: 0,
-          seed: idx * 1.71
+          seed: idx * 1.71 + Math.random() * 2
         });
         if (Sky.Assets && Sky.Assets.unitFrame) {
           Sky.Assets.unitFrame(r.id, r.level || 1, 'walk', 0, 0);
@@ -1787,15 +1771,30 @@
       // Войска делим по всем плацам по кругу — все площадки заполняются
       // одновременно, а не только первая.
       const army = roster.filter((r) => !r.hero);
-      const perCamp = Math.ceil(army.length / routes.length);
-      const used = routes.map(() => 0);
-      for (let i = 0; i < army.length; i++) {
-        const ri = i % routes.length;
-        spawn(army[i], routes[ri], used[ri]++, perCamp);
-      }
+      for (let i = 0; i < army.length; i++) spawn(army[i], campBoxes[i % campBoxes.length], i);
       const heroes = roster.filter((r) => r.hero);
-      for (let i = 0; i < heroes.length; i++) spawn(heroes[i], heroRoute, i, heroes.length);
+      const heroBox = altar ? this.campBox(altar) : campBoxes[0];
+      for (let i = 0; i < heroes.length; i++) spawn(heroes[i], heroBox, i);
       this.patrol = list;
+    },
+
+    // Прямоугольник плаца в мировых координатах.
+    campBox(anchor) {
+      const def = S.def(anchor.type);
+      const [w, h] = (def && def.size) || [4, 4];
+      return { x: anchor.x, y: anchor.y, w, h };
+    },
+
+    // Случайная точка на плацу, без мачты по центру.
+    patrolPoint(box) {
+      const cx = box.x + box.w / 2, cy = box.y + box.h / 2;
+      for (let k = 0; k < 14; k++) {
+        const x = box.x + 0.55 + Math.random() * (box.w - 1.1);
+        const y = box.y + 0.55 + Math.random() * (box.h - 1.1);
+        if (Math.hypot(x - cx, y - cy) < 0.85) continue;
+        return { x, y };
+      }
+      return { x: cx + 0.9, y: cy + 0.9 };
     },
 
     nearestBuilding(from, type) {
@@ -1817,43 +1816,29 @@
       for (const u of this.patrol) {
         u.seed += dt * 0.4;
         if (u.wait > 0) { u.wait -= dt; continue; }
-        if (u.path && u.path.length) {
-          const wp = u.path[0];
-          const dx = wp.x - u.x, dy = wp.y - u.y;
-          const d = Math.hypot(dx, dy);
-          u.dir = Math.atan2(dy, dx);
-          const step = speed * dt;
-          if (d <= step) {
-            u.x = wp.x; u.y = wp.y;
-            u.path.shift();
-            // Иногда останавливаемся, чтобы плац выглядел живым, а не строем.
-            u.wait = Math.random() < 0.38
-              ? 1.2 + Math.random() * 2.4
-              : 0.15 + Math.random() * 0.55;
-          } else {
-            u.x += dx / d * step;
-            u.y += dy / d * step;
-          }
-          if (!u.path.length) u.wait = 1.4 + Math.random() * 2.2;
-        } else if (u.loop && u.loop.length) {
-          // Круг по плацу замкнутый — просто начинаем его заново.
-          u.path = u.loop.slice();
-          u.wait = 1.8 + Math.random() * 2.4;
-        } else if (u.camp) {
-          u.patrolT += dt;
-          if (u.patrolT > 0.15) {
-            u.patrolT = 0;
-            const a = Math.random() * Math.PI * 2;
-            const r = 0.45 + Math.random() * 1.05;
-            u.path = [{ x: u.camp.x + Math.cos(a) * r, y: u.camp.y + Math.sin(a) * r }];
-          }
+        // Свободная прогулка: каждый сам выбирает точку на плацу.
+        if (!u.target) {
+          u.target = this.patrolPoint(u.camp);
+          u.dir = Math.atan2(u.target.y - u.y, u.target.x - u.x);
         }
+        const dx = u.target.x - u.x, dy = u.target.y - u.y;
+        const d = Math.hypot(dx, dy);
+        if (d < 0.06) {
+          u.x = u.target.x; u.y = u.target.y;
+          u.target = null;
+          u.wait = 0.9 + Math.random() * 3.2;
+          continue;
+        }
+        u.dir = Math.atan2(dy, dx);
+        const step = Math.min(d, speed * dt);
+        u.x += dx / d * step;
+        u.y += dy / d * step;
       }
     },
 
     drawPatrolUnit(ctx, u, now) {
       const p = Iso.project(u.x, u.y);
-      const moving = u.wait <= 0 && u.path && u.path.length > 0;
+      const moving = u.wait <= 0 && !!u.target;
       const anim = moving ? 'walk' : 'idle';
       const dirDeg = (u.dir * 180 / Math.PI + 360) % 360;
       const A = Sky.Assets;
@@ -1952,7 +1937,14 @@
         // площадка стоит перед ней. Сортировка по переднему углу ломает
         // юнитов, стоящих перед широкими зданиями, поэтому используем якорь.
         const depth = b.x + def.size[0] / 2 + b.y + def.size[1] / 2;
-        list.push({ b, def, depth });
+        // Плац и дирижабль рисуем раздельно: площадка под юнитами,
+        // корпус дирижабля — над ними. Иначе юниты уходят под плац.
+        if (b.type === 'army_camp') {
+          list.push({ b, def, depth: b.x + b.y - 0.8, campLayer: 'base' });
+          list.push({ b, def, depth: b.x + def.size[0] + b.y + def.size[1] + 0.7, campLayer: 'ship' });
+        } else {
+          list.push({ b, def, depth });
+        }
       }
       for (const o of S.game.obstacles || []) {
         if (o.kind === 'stump') continue; // пни в деревне не показываем
@@ -1991,6 +1983,7 @@
 
       for (const it of list) {
         if (it.o) this.drawObstacle(ctx, it.o, now);
+        else if (it.campLayer) this.drawCampLayer(ctx, it.b, it.def, it.campLayer);
         else if (it.b) this.drawBuilding(ctx, it.b, it.def);
         else if (it.d) {
           const d = it.d;
@@ -2066,40 +2059,47 @@
       const left = ins.left + 4, right = Iso.W - ins.right - 4;
       const top = ins.top + 4, bottom = Iso.H - ins.bottom - 4;
 
-      // Плашка занятости — фиксированная, справа, не следует за камерой.
-      if (cap > 0) {
-        const label = Math.min(used, cap) + '/' + cap;
-        const fs = Math.max(12, Math.round(12 * z));
-        ctx.save();
-        ctx.font = '700 ' + fs + "px -apple-system, 'Segoe UI', sans-serif";
-        const tw = ctx.measureText(label).width;
-        const w = Math.ceil(tw + 18 * z);
-        const h = Math.ceil(fs + 7 * z);
-        let x = right - w - Math.max(54, Math.round(64 * z));
-        let y = top + Math.round((bottom - top) * 0.62);
-        x = Math.max(left, Math.min(right - w, x));
-        y = Math.max(top, Math.min(bottom - h, y));
-        const r = h / 2;
-        ctx.shadowColor = 'rgba(0,0,0,.35)';
-        ctx.shadowBlur = 6 * z;
-        ctx.shadowOffsetY = 2 * z;
-        ctx.fillStyle = 'rgba(18,30,46,.92)';
-        ctx.beginPath();
-        if (ctx.roundRect) ctx.roundRect(x, y, w, h, r);
-        else ctx.rect(x, y, w, h);
-        ctx.fill();
-        ctx.shadowColor = 'transparent';
-        ctx.shadowBlur = 0;
-        ctx.shadowOffsetY = 0;
-        ctx.strokeStyle = free <= 0 ? 'rgba(255,196,120,.85)' : 'rgba(122,226,255,.75)';
-        ctx.lineWidth = Math.max(1, 1.3 * z);
-        ctx.stroke();
-        ctx.fillStyle = free <= 0 ? '#ffe2b8' : '#f4f8ff';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(label, x + w / 2, y + h / 2 + 0.5);
-        ctx.restore();
-        this._plaqueRects.push({ x, y, w, h, label, kind: 'army' });
+      // Когда армия заполнена — над каждым дирижаблем пишем «Полный»,
+      // как на складах. Числовую плашку убрали.
+      if (cap > 0 && Math.min(used + training, cap) >= cap) {
+        const camps = this.patrolAnchors('army_camp');
+        for (const camp of camps) {
+          const cdef = S.def(camp.type);
+          if (!cdef) continue;
+          const p = Iso.worldToScreen(camp.x + cdef.size[0] / 2, camp.y + cdef.size[1] / 2);
+          const label = 'Полный';
+          const fs = Math.max(13, Math.round(13 * z));
+          ctx.save();
+          ctx.font = '700 ' + fs + "px -apple-system, 'Segoe UI', sans-serif";
+          const tw = ctx.measureText(label).width;
+          const w = Math.ceil(tw + 22 * z);
+          const h = Math.ceil(fs + 9 * z);
+          let x = p.x - w / 2;
+          let y = p.y - 170 * z;
+          x = Math.max(left, Math.min(right - w, x));
+          y = Math.max(top, Math.min(bottom - h, y));
+          const r = h / 2;
+          ctx.shadowColor = 'rgba(0,0,0,.35)';
+          ctx.shadowBlur = 6 * z;
+          ctx.shadowOffsetY = 2 * z;
+          ctx.fillStyle = 'rgba(54,38,30,.9)';
+          ctx.beginPath();
+          if (ctx.roundRect) ctx.roundRect(x, y, w, h, r);
+          else ctx.rect(x, y, w, h);
+          ctx.fill();
+          ctx.shadowColor = 'transparent';
+          ctx.shadowBlur = 0;
+          ctx.shadowOffsetY = 0;
+          ctx.strokeStyle = 'rgba(255,178,110,.8)';
+          ctx.lineWidth = Math.max(1, 1.3 * z);
+          ctx.stroke();
+          ctx.fillStyle = '#ffe2b8';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(label, x + w / 2, y + h / 2 + 0.5);
+          ctx.restore();
+          this._plaqueRects.push({ x, y, w, h, label, kind: 'army' });
+        }
       }
 
       // «Нанять» над казармой — только когда в армии есть место.
@@ -2267,6 +2267,49 @@
         };
         Iso.box(ctx, w * 0.86, h * 0.86, 22 + Math.min(w, h) * 12, pal);
       }
+    },
+
+    // Дирижабль и плац — один 3D-кадр. Режем его на две части:
+    // нижняя (площадка) уходит под юнитов, верхняя (корпус) — над ними.
+    drawCampLayer(ctx, b, def, layer) {
+      const [w, h] = def.size;
+      const p = Iso.project(b.x + w / 2, b.y + h / 2);
+      const lvl = b.level || 1;
+      const A = Sky.Assets;
+      let rec = null;
+      if (A) {
+        const spin = A.hasSpin && A.hasSpin('army_camp');
+        const fr = spin ? Math.floor(performance.now() / 1000 * 9) : null;
+        rec = spin && A.getSpin ? A.getSpin('army_camp', lvl, null, fr, 0)
+          : (A.get ? A.get('army_camp', lvl, 0) : null);
+      }
+      if (!rec || !rec.img) {
+        // Нет спрайта — рисуем один раз процедурный/полный арт.
+        if (layer === 'base') {
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          this.drawBuildingArt(ctx, 'army_camp', lvl, def, null, 0, null, null, null);
+          ctx.restore();
+        }
+        return;
+      }
+      const img = rec.img;
+      const nw = img.naturalWidth || img.width;
+      const nh = img.naturalHeight || img.height;
+      if (!nw || !nh) return;
+      const split = Math.round(nh * 0.47);
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      if (layer === 'base') {
+        const sh = Math.max(1, nh - split);
+        ctx.drawImage(img, 0, split, nw, sh,
+          -rec.ax, -rec.ay + rec.h * (split / nh), rec.w, rec.h * (sh / nh));
+      } else {
+        const sh = Math.max(1, split);
+        ctx.drawImage(img, 0, 0, nw, sh,
+          -rec.ax, -rec.ay, rec.w, rec.h * (sh / nh));
+      }
+      ctx.restore();
     },
 
     drawBuilding(ctx, b, def) {
