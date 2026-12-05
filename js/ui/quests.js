@@ -120,7 +120,7 @@
 
   /* ---------- стили ---------- */
   UI._style('quests', [
-    '.sky-quests{position:absolute;left:8px;top:calc(96px + var(--safe-t));z-index:14;',
+    '.sky-quests{position:absolute;right:8px;left:auto;top:calc(112px + var(--safe-t));z-index:14;',
     '  display:flex;align-items:center;gap:6px;min-height:48px;padding:0 10px 0 7px;',
     '  border:3px solid var(--line,#0f1729);border-radius:999px;',
     '  background:linear-gradient(180deg,#46588a,#2b3a5b);color:var(--text);',
@@ -221,7 +221,7 @@
     '  .council-done,.council-lock{width:100%;justify-content:center;padding:4px 0 1px;}',
     '}',
 
-    '@media (max-width:520px){.sky-quests{left:6px;font-size:14px;min-height:48px;padding:0 9px 0 7px;}}',
+    '@media (max-width:520px){.sky-quests{left:auto;right:6px;font-size:14px;min-height:48px;padding:0 9px 0 7px;}}',
     '@media (max-width:380px){.sky-quests .q-fab-ico,.sky-quests .q-fab-ico svg{width:22px;height:22px;}}'
   ].join('\n'));
 
@@ -251,7 +251,8 @@
     if (!fab || fab.style.display === 'none') return;
     const hud = document.getElementById('hud');
     if (!hud) return;
-    const r = hud.getBoundingClientRect();
+    const right = hud.querySelector('.hud-right') || hud;
+    const r = right.getBoundingClientRect();
     const top = Math.max(56, Math.round(r.bottom + 8));
     if (fab.dataset.top !== String(top)) {
       fab.dataset.top = String(top);
@@ -264,7 +265,7 @@
     const done = g ? QUESTS.filter(function (q) { return isDone(q, g); }).length : 0;
     const all = done >= QUESTS.length;
     if (badgeEl) badgeEl.textContent = all ? '✓' : String(done);
-    if (labelEl) labelEl.textContent = all ? 'Задания выполнены' : 'Задания';
+    if (labelEl) labelEl.textContent = 'Задания';
     if (iconEl) iconEl.innerHTML = icon(all ? 'check' : 'star');
     fab.classList.toggle('done', all);
     const rewardN = achReady() + councilReady();

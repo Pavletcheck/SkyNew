@@ -47,7 +47,7 @@
 
   /* ---------- стили ---------- */
   UI._style('defense', [
-    '.sky-defense-fab{position:absolute;right:8px;top:calc(96px + var(--safe-t));z-index:14;',
+    '.sky-defense-fab{position:absolute;right:8px;top:calc(168px + var(--safe-t));z-index:14;',
     '  display:flex;align-items:center;gap:6px;min-height:48px;padding:0 11px 0 8px;',
     '  border:3px solid var(--line,#0f1729);border-radius:999px;',
     '  background:linear-gradient(180deg,#7b5bc7,#4b338f);color:#ffe9ff;',
@@ -113,8 +113,11 @@
     if (!fab || fab.style.display === 'none') return;
     const hud = document.getElementById('hud');
     if (!hud) return;
-    const r = hud.getBoundingClientRect();
-    const top = Math.max(56, Math.round(r.bottom + 8));
+    const quest = document.querySelector('.sky-quests');
+    const questVisible = quest && quest.style.display !== 'none';
+    const base = questVisible ? quest.getBoundingClientRect().bottom
+      : (hud.querySelector('.hud-right') || hud).getBoundingClientRect().bottom;
+    const top = Math.max(56, Math.round(base + 8));
     if (fab.dataset.top !== String(top)) {
       fab.dataset.top = String(top);
       fab.style.top = top + 'px';

@@ -111,43 +111,81 @@
     '.sky-trophy-big b{color:#ffe9a8;}'
   ].join('\n'));
 
-  function resPillHTML(cur) {
+  function resBarHTML(cur) {
     const d = RES[cur];
-    return '<button type="button" class="res-pill res-card ' + cur + ' sky-pill-btn" data-pill="' + cur + '">' +
-      '<span class="res-ic" aria-hidden="true">' + ICON(d.icon) + '</span>' +
-      '<span class="res-txt">' +
-        '<span class="val" data-val="' + cur + '">0</span>' +
-        '<span class="cap" data-cap="' + cur + '">/ 0</span>' +
+    return '<button type="button" class="hud-bar hud-res ' + cur + ' sky-pill-btn" data-pill="' + cur + '">' +
+      '<span class="hbar-ic" aria-hidden="true">' + ICON(d.icon) + '</span>' +
+      '<span class="hbar-txt">' +
+        '<span class="hbar-val" data-val="' + cur + '">0</span>' +
       '</span>' +
-      '<span class="res-bar" aria-hidden="true"><i data-bar="' + cur + '"></i></span>' +
+      '<span class="hbar-bar" aria-hidden="true"><i data-bar="' + cur + '"></i></span>' +
       '</button>';
   }
+
+  UI._style('hud-coc', [
+    '#hud{flex-wrap:nowrap;justify-content:space-between;align-items:flex-start;gap:8px;}',
+    '#hud .hud-col{display:flex;flex-direction:column;gap:5px;pointer-events:none;min-width:0;}',
+    '#hud .hud-col > *{pointer-events:auto;}',
+    '#hud .hud-left{width:min(48vw,196px);}',
+    '#hud .hud-right{align-items:flex-end;margin-left:auto;}',
+    '#hud .hud-bar{position:relative;display:flex;align-items:center;justify-content:flex-end;gap:5px;',
+    '  width:100%;height:36px;padding:0 5px 0 9px;border-radius:12px;border:2px solid #0f1729;',
+    '  background:linear-gradient(180deg,#334464,#1e2942);color:#f3f6ff;cursor:pointer;',
+    '  font:800 16px/1 -apple-system,"Segoe UI",sans-serif;box-shadow:0 3px 0 rgba(0,0,0,.28);',
+    '  overflow:hidden;}',
+    '#hud .hud-bar:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.28);}',
+    '#hud .hud-bar .hbar-ic{order:3;width:29px;height:29px;flex:none;border-radius:50%;display:flex;',
+    '  align-items:center;justify-content:center;background:radial-gradient(circle at 35% 30%,#fff8,#0003);',
+    '  border:2px solid rgba(0,0,0,.35);}',
+    '#hud .hud-bar .hbar-ic svg{width:24px;height:24px;}',
+    '#hud .hud-bar .hbar-txt{order:2;display:flex;align-items:baseline;justify-content:flex-end;gap:3px;',
+    '  flex:1;min-width:0;margin-left:auto;white-space:nowrap;overflow:hidden;}',
+    '#hud .hud-bar .hbar-val{font-size:17px;font-weight:900;letter-spacing:.2px;color:#fff;',
+    '  text-shadow:0 2px 0 rgba(0,0,0,.35);overflow:hidden;text-overflow:ellipsis;}',
+    '#hud .hud-bar .hbar-cap{font-size:11px;font-weight:800;color:#a9b6cf;flex:none;}',
+    '#hud .hud-bar .hbar-bar{position:absolute;left:7px;right:7px;bottom:3px;height:3px;border-radius:2px;',
+    '  background:rgba(0,0,0,.38);overflow:hidden;}',
+    '#hud .hud-bar .hbar-bar i{display:block;height:100%;border-radius:2px;background:currentColor;}',
+    '#hud .hud-bar.gold{color:#f6c945;}#hud .hud-bar.elixir{color:#3FB8FF;}',
+    '#hud .hud-bar.dark{color:#a98bff;}',
+    '#hud .hud-bar.full{border-color:#8fe0a0;box-shadow:0 0 0 2px rgba(84,201,107,.22),0 3px 0 rgba(0,0,0,.28);}',
+    '#hud .hud-bar.full .hbar-cap{color:#b8f7c4;}',
+    '#hud .hud-gem{height:36px;border-color:#0d3b1e;background:linear-gradient(180deg,#2f6b43,#1d4a2c);color:#57d36b;}',
+    '#hud .hud-gem .hbar-plus{order:1;width:22px;height:22px;flex:none;border-radius:50%;background:#57d36b;',
+    '  color:#0a2a12;font-size:18px;line-height:22px;text-align:center;font-weight:900;}',
+    '#hud .hud-gem .hbar-val{color:#b8f7c4;}',
+    '#hud .hud-builder{height:32px;border-color:#3a2a00;background:linear-gradient(180deg,#8a6a2c,#5c451a);color:#ffcf57;}',
+    '#hud .hud-builder .hbar-ic{width:25px;height:25px;}#hud .hud-builder .hbar-ic svg{width:20px;height:20px;}',
+    '#hud .hud-builder .hbar-val{color:#ffe9a8;font-size:15px;}',
+    '#hud .hud-builder .hbar-cap{color:#e8c97a;}',
+    '@media (max-width:520px){#hud{gap:6px;}#hud .hud-left{width:min(49vw,184px);}}'
+  ].join('\n'));
 
   function build() {
     root = document.getElementById('hud');
     if (!root) return;
     root.innerHTML = [
-      '<button type="button" class="hud-level sky-pill-btn" data-level-btn title="Уровень" aria-label="Уровень">',
-      '  <span class="lvl-top">Ур. <b data-level>1</b></span>',
-      '  <span class="lvl-bar" aria-hidden="true"><i data-xpbar></i></span>',
-      '</button>',
-      '<div class="res-row sky-res">',
-      '  ' + resPillHTML('gold'),
-      '  ' + resPillHTML('elixir'),
-      '  ' + resPillHTML('dark'),
-      '  <button type="button" class="res-pill res-card gem sky-pill-btn" data-pill="gems"' +
-        ' title="Кристаллы" aria-label="Кристаллы">' +
-        '<span class="res-ic" aria-hidden="true">' + ICON('gem') + '</span>' +
-        '<span class="res-txt"><span class="val" data-val="gems">0</span></span>' +
-        '<span class="res-plus" aria-hidden="true">+</span></button>',
-      '  <div class="hud-extra">',
-      '    <button type="button" class="hud-chip trophy sky-pill-btn" data-pill="trophies" aria-label="Кубки">' +
+      '<div class="hud-col hud-left">',
+      '  ' + resBarHTML('gold'),
+      '  ' + resBarHTML('elixir'),
+      '  ' + resBarHTML('dark'),
+      '  <button type="button" class="hud-bar hud-gem sky-pill-btn" data-pill="gems" title="Кристаллы" aria-label="Кристаллы">',
+      '    <span class="hbar-plus" aria-hidden="true">+</span>',
+      '    <span class="hbar-txt"><span class="hbar-val" data-val="gems">0</span></span>',
+      '    <span class="hbar-ic" aria-hidden="true">' + ICON('gem') + '</span>',
+      '  </button>',
+      '  <button type="button" class="hud-bar hud-builder sky-pill-btn" data-pill="builders" title="Свободные бригады" aria-label="Свободные бригады">',
+      '    <span class="hbar-ic" aria-hidden="true">' + ICON('hammer') + '</span>',
+      '    <span class="hbar-txt"><span class="hbar-val" data-val="free">0</span><span class="hbar-cap" data-val="builders">/0</span></span>',
+      '  </button>',
+      '</div>',
+      '<div class="hud-col hud-right">',
+      '  <button type="button" class="hud-level sky-pill-btn" data-level-btn title="Уровень" aria-label="Уровень">',
+      '    <span class="lvl-top">Ур. <b data-level>1</b></span>',
+      '    <span class="lvl-bar" aria-hidden="true"><i data-xpbar></i></span>',
+      '  </button>',
+      '  <button type="button" class="hud-chip trophy sky-pill-btn" data-pill="trophies" aria-label="Кубки">' +
         ICON('star') + '<span class="val" data-val="trophies">0</span></button>',
-      '    <button type="button" class="hud-chip builder sky-pill-btn" data-pill="builders"' +
-        ' title="Свободные бригады" aria-label="Свободные бригады">' +
-        ICON('hammer') + '<span class="val free" data-val="free">0</span>' +
-        '<span class="cap" data-val="builders">/0</span></button>',
-      '  </div>',
       '</div>'
     ].join('');
 
@@ -206,8 +244,8 @@
       const full = cap > 0 && amount >= cap;
       const pct = cap > 0 ? Math.max(0, Math.min(100, Math.round(amount / cap * 100))) : 0;
 
-      setText(cur, fmtCompact(amount));
-      if (refs.caps[cur]) refs.caps[cur].textContent = '/ ' + fmtCompact(cap);
+      setText(cur, fmtFull(amount));
+      if (refs.caps[cur]) refs.caps[cur].textContent = '';
       if (refs.bars[cur]) refs.bars[cur].style.width = pct + '%';
 
       const pill = refs.resPills[cur];
