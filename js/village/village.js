@@ -1643,32 +1643,26 @@
       return best;
     },
 
-    // Кольцо свободных точек вокруг футпринта: чем шире — тем больше
-    // точек. Возвращает замкнутый маршрут (A* между точками, без зданий).
+    // Кольцо прямо на плацу: эллипс внутри площадки дирижабля,
+    // вокруг мачты. Никакого выхода на траву и A* по базе.
     platformRoute(anchor) {
       if (!anchor) return [];
       const def = S.def(anchor.type);
       const [w, h] = (def && def.size) || [4, 4];
       const cx = anchor.x + w / 2, cy = anchor.y + h / 2;
-      let best = null;
-      for (let pad = 0.9; pad <= 2.4; pad += 0.35) {
-        const pts = [];
-        const N = 20;
-        for (let i = 0; i < N; i++) {
-          const a = (i / N) * Math.PI * 2 + 0.14;
-          const px = cx + Math.cos(a) * (w / 2 + pad);
-          const py = cy + Math.sin(a) * (h / 2 + pad);
-          if (px < 0.6 || py < 0.6 || px > C.GRID - 0.6 || py > C.GRID - 0.6) continue;
-          if (this._pathBlocked(Math.floor(px), Math.floor(py), null)) continue;
-          pts.push({ x: px, y: py });
-        }
-        if (pts.length >= 8) { best = pts; break; }
-        if (pts.length >= 4 && (!best || pts.length > best.length)) best = pts;
+      // 0.55 клетки от края футпринта — по краю серой площадки.
+      const rx = Math.max(0.85, w / 2 - 0.55);
+      const ry = Math.max(0.85, h / 2 - 0.55);
+      const pts = [];
+      const N = 36;
+      for (let i = 0; i < N; i++) {
+        const a = (i / N) * Math.PI * 2 + 0.14;
+        pts.push({
+          x: Math.max(0.6, Math.min(C.GRID - 0.6, cx + Math.cos(a) * rx)),
+          y: Math.max(0.6, Math.min(C.GRID - 0.6, cy + Math.sin(a) * ry))
+        });
       }
-      if (!best) best = this.frontLane(anchor);
-      // Только компактное кольцо вокруг площадки: без A* по всей базе,
-      // иначе солдаты разбредаются по острову.
-      return this.densifyRoute(best);
+      return this.densifyRoute(pts);
     },
 
     // Запасной маршрут — «променад» перед фасадом площадки.
@@ -1726,30 +1720,40 @@
     },
 
     // Пересобрать патруль строго по game.army + game.heroes.
+    patrolAnchors(type) {
+      const out = [];
+      for (const b of S.game.buildings || []) {
+        if (b.type === type && b.level > 0) out.push(b);
+      }
+      return out;
+    },
+
     syncPatrol(force) {
       if (Sky.Scenes && Sky.Scenes.currentName && Sky.Scenes.currentName !== 'village') return;
       if (!S.game) return;
       const roster = this.patrolRoster();
-      const camp = this.patrolAnchor('army_camp');
+      const camps = this.patrolAnchors('army_camp');
       const hasHero = roster.some((r) => r.hero);
       const altar = hasHero ? this.patrolAnchor('hero_altar') : null;
       const sig = roster.map((r) => r.id + ':' + r.level).join('|') +
-        '|' + (camp ? camp.uid + ':' + camp.x + ':' + camp.y + ':' + camp.level : '-') +
+        '|' + camps.map((c) => c.uid + ':' + c.x + ':' + c.y + ':' + c.level).join(',') +
         '|' + (altar ? altar.uid + ':' + altar.x + ':' + altar.y : '-');
       if (!force && sig === this._patrolSig) return;
       this._patrolSig = sig;
-      if (!roster.length || !camp) { this.patrol = []; return; }
+      if (!roster.length || !camps.length) { this.patrol = []; return; }
 
-      const armyRoute = this.platformRoute(camp);
-      if (!armyRoute || armyRoute.length < 2) {
-        // Маршрут не собрался (плотная застройка) — попробуем при следующем
-        // изменении состояния, а не залипнем с пустым плацем навсегда.
+      const routes = [];
+      for (const camp of camps) {
+        const r = this.platformRoute(camp);
+        if (r && r.length >= 2) routes.push(r);
+      }
+      if (!routes.length) {
         this._patrolSig = '';
         this.patrol = [];
         return;
       }
       let heroRoute = altar ? this.platformRoute(altar) : null;
-      if (!heroRoute || heroRoute.length < 2) heroRoute = armyRoute;
+      if (!heroRoute || heroRoute.length < 2) heroRoute = routes[0];
 
       const list = [];
       const spawn = (r, route, idx, n) => {
@@ -1774,14 +1778,21 @@
           patrolT: 0,
           seed: idx * 1.71
         });
-        // Предзагрузка кадров выбранного типа/тира.
         if (Sky.Assets && Sky.Assets.unitFrame) {
           Sky.Assets.unitFrame(r.id, r.level || 1, 'walk', 0, 0);
           Sky.Assets.unitFrame(r.id, r.level || 1, 'idle', 0, 0);
         }
       };
+
+      // Войска делим по всем плацам по кругу — все площадки заполняются
+      // одновременно, а не только первая.
       const army = roster.filter((r) => !r.hero);
-      for (let i = 0; i < army.length; i++) spawn(army[i], armyRoute, i, army.length);
+      const perCamp = Math.ceil(army.length / routes.length);
+      const used = routes.map(() => 0);
+      for (let i = 0; i < army.length; i++) {
+        const ri = i % routes.length;
+        spawn(army[i], routes[ri], used[ri]++, perCamp);
+      }
       const heroes = roster.filter((r) => r.hero);
       for (let i = 0; i < heroes.length; i++) spawn(heroes[i], heroRoute, i, heroes.length);
       this.patrol = list;
