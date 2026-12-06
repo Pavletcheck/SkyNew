@@ -1,4 +1,4 @@
-/* SkyNew — заклинания: варка в деревне и карточки в бою */
+﻿/* SkyNew вЂ” Р·Р°РєР»РёРЅР°РЅРёСЏ: РІР°СЂРєР° РІ РґРµСЂРµРІРЅРµ Рё РєР°СЂС‚РѕС‡РєРё РІ Р±РѕСЋ */
 (function () {
   'use strict';
   window.Sky = window.Sky || {};
@@ -23,14 +23,14 @@
     sec = Math.max(0, Math.ceil(sec || 0));
     const m = Math.floor(sec / 60);
     const s = sec % 60;
-    if (m > 0) return m + 'м ' + s + 'с';
-    return s + 'с';
+    if (m > 0) return m + 'Рј ' + s + 'СЃ';
+    return s + 'СЃ';
   }
   function store() { return (Sky.State && Sky.State.game) || null; }
   function defs() { return (Sky.Data && Sky.Data.spells) || {}; }
   function thName() {
     const d = Sky.Data && Sky.Data.buildings && Sky.Data.buildings.townhall;
-    return (d && d.name) || 'Цитадель';
+    return (d && d.name) || 'Р¦РёС‚Р°РґРµР»СЊ';
   }
   function spellList() {
     const all = defs();
@@ -45,7 +45,7 @@
     return out;
   }
 
-  /* ================= рисовалки иконок ================= */
+  /* ================= СЂРёСЃРѕРІР°Р»РєРё РёРєРѕРЅРѕРє ================= */
   function mix(hex, amt) {
     if (typeof hex !== 'string' || hex.charAt(0) !== '#' || hex.length < 7) return hex || '#8a6ad0';
     const n = parseInt(hex.slice(1, 7), 16);
@@ -154,7 +154,7 @@
         }
       }
     } else if (id === 'curse') {
-      // фиолетовое облако с руной-глазом
+      // С„РёРѕР»РµС‚РѕРІРѕРµ РѕР±Р»Р°РєРѕ СЃ СЂСѓРЅРѕР№-РіР»Р°Р·РѕРј
       ctx.fillStyle = 'rgba(60,24,110,.78)';
       ctx.strokeStyle = 'rgba(20,8,40,.75)';
       ctx.lineWidth = 2.5;
@@ -219,7 +219,7 @@
       ctx.font = 'bold 48px -apple-system, Segoe UI, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('★', 50, 52);
+      ctx.fillText('в…', 50, 52);
     }
   }
 
@@ -253,12 +253,12 @@
     ctx.restore();
   };
 
-  /* ================= стили ================= */
+  /* ================= СЃС‚РёР»Рё ================= */
   UI._style('spells', [
     '.sky-spells{position:absolute;left:0;right:0;bottom:0;top:calc(64px + var(--safe-t));z-index:36;',
     '  display:flex;flex-direction:column;padding:10px 10px calc(8px + var(--safe-b));',
     '  border-radius:24px 24px 0 0;}',
-    '@media (max-width:520px){.sky-spells{top:calc(144px + var(--safe-t));}}',
+    '@media (max-width:520px){.sky-spells{top:calc(158px + var(--safe-t));}}',
     '.sky-spells > *{width:100%;max-width:980px;margin-left:auto;margin-right:auto;}',
     '.spells-head{display:flex;align-items:center;gap:8px;flex:none;}',
     '.spells-title{display:flex;align-items:center;gap:6px;font-size:21px;white-space:nowrap;min-width:0;}',
@@ -327,7 +327,7 @@
     '.spells-empty svg{width:48px;height:48px;opacity:.8;}'
   ].join(''));
 
-  /* ================= панель ================= */
+  /* ================= РїР°РЅРµР»СЊ ================= */
   let spellsEl = null;
   let gridEl = null;
   let queueEl = null;
@@ -361,7 +361,7 @@
     const d = defs()[id];
     if (!S || !d) return '';
     if (S.spellFactoryFor(id) <= 0) {
-      return S.spellCurrency(id) === 'dark' ? 'Нужна тёмная фабрика' : 'Нужна фабрика заклинаний';
+      return S.spellCurrency(id) === 'dark' ? 'РќСѓР¶РЅР° С‚С‘РјРЅР°СЏ С„Р°Р±СЂРёРєР°' : 'РќСѓР¶РЅР° С„Р°Р±СЂРёРєР° Р·Р°РєР»РёРЅР°РЅРёР№';
     }
     if (S.spellLevel(id) <= 0) {
       const th = (d.levels[0] && d.levels[0].th) || d.unlockTH || 1;
@@ -386,20 +386,20 @@
     if (locked) {
       const noFactory = S && S.spellFactoryFor(id) <= 0;
       btn = '<button type="button" class="btn spell-btn" disabled>' + icon('lock') +
-        '<span>' + (noFactory ? (S.spellCurrency(id) === 'dark' ? 'Тёмная фабрика' : 'Нужна фабрика') : (thName() + ' ' + ((d.levels[0] && d.levels[0].th) || d.unlockTH || 1))) +
+        '<span>' + (noFactory ? (S.spellCurrency(id) === 'dark' ? 'РўС‘РјРЅР°СЏ С„Р°Р±СЂРёРєР°' : 'РќСѓР¶РЅР° С„Р°Р±СЂРёРєР°') : (thName() + ' ' + ((d.levels[0] && d.levels[0].th) || d.unlockTH || 1))) +
         '</span></button>';
     } else {
       btn = '<button type="button" class="btn btn-green spell-btn' + (can ? '' : ' poor') + '" data-brew="' + esc(id) + '"' +
-        (can ? '' : ' disabled') + '>' + icon('plus') + '<span>Варить</span></button>';
+        (can ? '' : ' disabled') + '>' + icon('plus') + '<span>Р’Р°СЂРёС‚СЊ</span></button>';
     }
     return [
       '<div class="spell-card' + (locked ? ' locked' : '') + '" data-spell="' + esc(id) + '">',
-      '  <div class="spell-art"><canvas width="128" height="128"></canvas><span class="spell-have">×' + have + '</span></div>',
+      '  <div class="spell-art"><canvas width="128" height="128"></canvas><span class="spell-have">Г—' + have + '</span></div>',
       '  <div class="spell-name">' + esc(d.name || id) + '</div>',
-      '  <div class="spell-lvl">' + (locked ? 'Закрыто' : 'Ур. ' + lvl) + '</div>',
+      '  <div class="spell-lvl">' + (locked ? 'Р—Р°РєСЂС‹С‚Рѕ' : 'РЈСЂ. ' + lvl) + '</div>',
       '  <div class="spell-sub">' + esc(d.desc || '') + '</div>',
       '  <div class="spell-cost' + (cur === 'dark' ? ' dark' : '') + '">' + icon(cur) +
-        '<span>' + (locked ? '—' : fmt(cost)) + '</span></div>',
+        '<span>' + (locked ? 'вЂ”' : fmt(cost)) + '</span></div>',
       btn,
       '  <div class="spell-why">' + esc(why) + '</div>',
       '</div>'
@@ -410,7 +410,7 @@
     if (!gridEl) return;
     const list = spellList();
     if (!list.length) {
-      gridEl.innerHTML = '<div class="spells-empty">' + icon('star') + '<div>Заклинания ещё не открыты</div></div>';
+      gridEl.innerHTML = '<div class="spells-empty">' + icon('star') + '<div>Р—Р°РєР»РёРЅР°РЅРёСЏ РµС‰С‘ РЅРµ РѕС‚РєСЂС‹С‚С‹</div></div>';
       return;
     }
     gridEl.innerHTML = list.map(cardHTML).join('');
@@ -422,7 +422,7 @@
         if (ev.target.closest('button')) return;
         if (!Sky.State || Sky.State.spellLevel(id) <= 0) {
           sfx('error');
-          UI.toast(whyText(id) || 'Ещё закрыто', 'bad', '#i-lock');
+          UI.toast(whyText(id) || 'Р•С‰С‘ Р·Р°РєСЂС‹С‚Рѕ', 'bad', '#i-lock');
           return;
         }
         brewery(id);
@@ -450,15 +450,15 @@
         '  <div class="sp-q-row">',
         '    <div class="sp-q-art"><canvas width="88" height="88"></canvas></div>',
         '    <div class="sp-q-mid">',
-        '      <div class="sp-q-name">' + esc(d.name || q.id) + ' ×' + (q.count || 1) + '</div>',
+        '      <div class="sp-q-name">' + esc(d.name || q.id) + ' Г—' + (q.count || 1) + '</div>',
         '      <div class="sp-q-sub"><span class="sp-q-time" data-time="' + idx + '">' + fmtTime((q.endAt - Date.now()) / 1000) + '</span></div>',
         '      <div class="bar sp-q-bar"><i data-bar="' + idx + '" style="width:0%"></i></div>',
         '    </div>',
-        '    <button type="button" class="sp-q-cancel" data-cancel="' + idx + '" aria-label="Отменить">' + icon('x') + '</button>',
+        '    <button type="button" class="sp-q-cancel" data-cancel="' + idx + '" aria-label="РћС‚РјРµРЅРёС‚СЊ">' + icon('x') + '</button>',
         '  </div>',
         '  <button type="button" class="sp-q-boost' + (poor ? ' poor' : '') + '" data-boost="' + idx + '"' +
-          ' aria-label="Ускорить за ' + boost + ' алмазов">' +
-          icon('gem') + '<span>Ускорить · ' + fmt(boost) + '</span></button>',
+          ' aria-label="РЈСЃРєРѕСЂРёС‚СЊ Р·Р° ' + boost + ' Р°Р»РјР°Р·РѕРІ">' +
+          icon('gem') + '<span>РЈСЃРєРѕСЂРёС‚СЊ В· ' + fmt(boost) + '</span></button>',
         '</div>'
       ].join('');
     }).join('');
@@ -472,11 +472,11 @@
         const r = Sky.State.cancelBrew(idx);
         if (!r || !r.ok) {
           sfx('error');
-          UI.toast('Не получилось отменить', 'bad', '#i-x');
+          UI.toast('РќРµ РїРѕР»СѓС‡РёР»РѕСЃСЊ РѕС‚РјРµРЅРёС‚СЊ', 'bad', '#i-x');
           return;
         }
         sfx('click');
-        UI.toast('Ресурсы вернулись', 'good', '#i-check');
+        UI.toast('Р РµСЃСѓСЂСЃС‹ РІРµСЂРЅСѓР»РёСЃСЊ', 'good', '#i-check');
         renderAll();
       });
     });
@@ -487,11 +487,11 @@
         const r = Sky.State.boostBrew(idx);
         if (!r || !r.ok) {
           sfx('error');
-          UI.toast((r && r.error) || 'Не получилось ускорить', 'bad', '#i-gem');
+          UI.toast((r && r.error) || 'РќРµ РїРѕР»СѓС‡РёР»РѕСЃСЊ СѓСЃРєРѕСЂРёС‚СЊ', 'bad', '#i-gem');
           return;
         }
         sfx('upgrade');
-        UI.toast('Готово!', 'good', '#i-check');
+        UI.toast('Р“РѕС‚РѕРІРѕ!', 'good', '#i-check');
         renderAll();
       });
     });
@@ -528,15 +528,15 @@
     const r = Sky.State.brew(id, 1);
     if (!r || !r.ok) {
       sfx('error');
-      UI.toast((r && r.error) || whyText(id) || 'Не получилось', 'bad', '#i-x');
+      UI.toast((r && r.error) || whyText(id) || 'РќРµ РїРѕР»СѓС‡РёР»РѕСЃСЊ', 'bad', '#i-x');
       return;
     }
     sfx('build_start');
-    UI.toast('Варится: ' + name, 'good', '#i-check');
+    UI.toast('Р’Р°СЂРёС‚СЃСЏ: ' + name, 'good', '#i-check');
     renderAll();
   }
 
-  /* ================= открыть / закрыть ================= */
+  /* ================= РѕС‚РєСЂС‹С‚СЊ / Р·Р°РєСЂС‹С‚СЊ ================= */
   UI.openSpells = function () {
     if (spellsEl && document.body.contains(spellsEl)) {
       renderAll();
@@ -559,14 +559,14 @@
     const hasFactory = Sky.State && (Sky.State.spellFactoryLevel() > 0 || Sky.State.darkSpellFactoryLevel() > 0);
     spellsEl.innerHTML = [
       '<div class="spells-head">',
-      '  <div class="spells-title">' + icon('star') + '<span>Заклинания</span></div>',
+      '  <div class="spells-title">' + icon('star') + '<span>Р—Р°РєР»РёРЅР°РЅРёСЏ</span></div>',
       '  <div class="spells-caps"></div>',
-      '  <button type="button" class="sky-close" data-close aria-label="Закрыть">' + icon('x') + '</button>',
+      '  <button type="button" class="sky-close" data-close aria-label="Р—Р°РєСЂС‹С‚СЊ">' + icon('x') + '</button>',
       '</div>',
       '<div class="spell-info">' + icon('elixir') +
         '<span>' + (hasFactory
-          ? 'Вари заклинания и бери их в бой. В бою нажми «Заклинания» под лентой войск.'
-          : 'Сначала построй фабрику заклинаний — она откроется на Цитадели 5.') + '</span></div>',
+          ? 'Р’Р°СЂРё Р·Р°РєР»РёРЅР°РЅРёСЏ Рё Р±РµСЂРё РёС… РІ Р±РѕР№. Р’ Р±РѕСЋ РЅР°Р¶РјРё В«Р—Р°РєР»РёРЅР°РЅРёСЏВ» РїРѕРґ Р»РµРЅС‚РѕР№ РІРѕР№СЃРє.'
+          : 'РЎРЅР°С‡Р°Р»Р° РїРѕСЃС‚СЂРѕР№ С„Р°Р±СЂРёРєСѓ Р·Р°РєР»РёРЅР°РЅРёР№ вЂ” РѕРЅР° РѕС‚РєСЂРѕРµС‚СЃСЏ РЅР° Р¦РёС‚Р°РґРµР»Рё 5.') + '</span></div>',
       '<div class="spells-queue"></div>',
       '<div class="spells-body"><div class="spells-grid"></div></div>'
     ].join('');
@@ -604,7 +604,7 @@
         if (!spellsEl || !document.body.contains(spellsEl)) return;
         const d = defs()[p.id] || {};
         sfx('build_done');
-        UI.toast('Готово: ' + (d.name || p.id) + ' ×' + (p.count || 1), 'good', '#i-check');
+        UI.toast('Р“РѕС‚РѕРІРѕ: ' + (d.name || p.id) + ' Г—' + (p.count || 1), 'good', '#i-check');
         renderAll();
       }));
     }
@@ -628,3 +628,4 @@
     }
   };
 })();
+
