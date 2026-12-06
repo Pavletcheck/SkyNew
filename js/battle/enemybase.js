@@ -483,8 +483,45 @@
     };
   }
 
+  // Короткая сводка для экрана разведки (без повторного обхода базы в UI).
+  function summary(enemy) {
+    const out = {
+      th: 1,
+      defenses: 0,
+      walls: 0,
+      traps: 0,
+      buildings: 0,
+      loot: { gold: 0, elixir: 0, dark: 0 },
+      trophyOffer: 0,
+      rings: []
+    };
+    if (!enemy || typeof enemy !== 'object') return out;
+    out.th = enemy.th || 1;
+    out.trophyOffer = enemy.trophyOffer || 0;
+    out.rings = Array.isArray(enemy.rings) ? enemy.rings.slice() : [];
+    const loot = enemy.loot || {};
+    out.loot = {
+      gold: Math.max(0, Math.round(loot.gold || 0)),
+      elixir: Math.max(0, Math.round(loot.elixir || 0)),
+      dark: Math.max(0, Math.round(loot.dark || 0))
+    };
+    const list = Array.isArray(enemy.buildings) ? enemy.buildings : [];
+    out.buildings = list.length;
+    for (let i = 0; i < list.length; i++) {
+      const b = list[i];
+      if (!b) continue;
+      if (b.wall) out.walls++;
+      else if (b.def && b.def.category === 'defense') out.defenses++;
+    }
+    // walls может быть отдельным массивом — не считаем дважды, но подстрахуемся.
+    if (!out.walls && Array.isArray(enemy.walls)) out.walls = enemy.walls.length;
+    out.traps = Array.isArray(enemy.traps) ? enemy.traps.length : 0;
+    return out;
+  }
+
   Sky.EnemyBase = Sky.EnemyBase || {};
   Sky.EnemyBase.generate = generate;
+  Sky.EnemyBase.summary = summary;
   Sky.EnemyBase.levelFor = levelFor;
   Sky.EnemyBase.levelData = levelData;
 })();

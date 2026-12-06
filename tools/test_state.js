@@ -26,7 +26,8 @@ const files = [
   'js/data/spells.js', 'js/data/index.js', 'js/data/econ.js',
   'js/pve/levels.js', 'js/pve/layouts_data.js', 'js/pve/campaign.js',
   'js/core/state.js',
-  'js/battle/enemybase.js', 'js/core/match.js', 'js/battle/battle.js'
+  'js/battle/enemybase.js', 'js/core/match.js', 'js/battle/battle.js',
+  'js/ui/pvp.js'
 ];
 for (const f of files) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
 
@@ -1511,6 +1512,199 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
     picked.length === 2 && picked.every(u => !u.flying) &&
     BT.pickDefenseTargets(mortar2, 1).length === 1,
     picked.map(u => u.flying));
+}
+
+/* ================= ПвП: лиги по кубкам ================= */
+{
+  const L = Sky.Leagues;
+  ok('лиги: пять уровней с нашими названиями',
+    L.list.length === 5 && L.current(0).name === 'Зелёные луга' &&
+    L.current(400).name === 'Ветряные скалы' && L.current(1000).name === 'Грозовые острова' &&
+    L.current(1800).name === 'Небесная лига' && L.current(3000).name === 'Легенды небес',
+    L.list.map(l => l.name + ':' + l.min));
+
+  ok('лиги: границы кубков не съезжают',
+    L.current(399).id === 'meadows' && L.current(400).id === 'cliffs' &&
+    L.current(999).id === 'cliffs' && L.current(1000).id === 'storms' &&
+    L.current(1799).id === 'storms' && L.current(1800).id === 'sky' &&
+    L.current(2999).id === 'sky' && L.current(3000).id === 'legend' &&
+    L.current(100000).id === 'legend',
+    { a: L.current(399).id, b: L.current(400).id, c: L.current(2999).id, d: L.current(3000).id });
+
+  const p = L.progress(200);
+  ok('лиги: прогресс до следующей лиги', p.league.id === 'meadows' && p.next.id === 'cliffs' &&
+    p.left === 200 && p.pct === 50 && p.max === false, p);
+  const pmax = L.progress(3500);
+  ok('лиги: у высшей лиги прогресс 100 %', pmax.max === true && pmax.pct === 100 &&
+    pmax.next === null, pmax);
+  ok('лиги: отрицательные и NaN считаются нулём',
+    L.current(-50).id === 'meadows' && L.current(NaN).id === 'meadows' &&
+    L.index(undefined) === 0);
+}
+
+/* ================= щит после неудачной атаки ================= */
+{
+  S.newGame();
+  const g = S.game;
+  g.obstacles = [];
+  const now = 2000000000000;
+  ok('щит: новый сейв без щита',
+    g.shieldUntil === 0 && S.shieldLeft(now) === 0 && S.hasShield(now) === false,
+    { until: g.shieldUntil });
+
+  const until = S.grantShield(4, now);
+  ok('щит: выдан ровно на 4 часа',
+    until === now + 4 * 3600 * 1000 && S.shieldLeft(now) === 4 * 3600 * 1000 &&
+    S.hasShield(now) === true, { until, left: S.shieldLeft(now) });
+
+  const trophiesBefore = g.trophies;
+  const blocked = S.checkRaids({ now: now + 1000, force: true, count: 3, seed: 5 });
+  ok('щит: блокирует новые бури даже при force',
+    blocked.generated === 0 && blocked.blocked === true &&
+    blocked.shieldLeft > 0 && g.defenseLog.length === 0,
+    { res: blocked, log: g.defenseLog.length });
+  ok('щит: кубки за бури не отбираются', g.trophies === trophiesBefore, g.trophies);
+
+  const extended = S.grantShield(1, now + 1000);
+  ok('щит: повторная выдача не сокращает срок', extended === until, { extended, until });
+
+  const after = S.checkRaids({ now: until + 1, force: true, count: 1, seed: 5 });
+  ok('щит: после истечения бури снова приходят',
+    S.shieldLeft(until + 1) === 0 && after.generated === 1 && after.blocked !== true,
+    { res: after, left: S.shieldLeft(until + 1) });
+}
+
+{
+  // Разгром базы бурей (3★) тоже даёт щит — набеги не идут стеной.
+  S.newGame();
+  const g = S.game;
+  g.obstacles = [];
+  const thB = g.buildings.find(b => b.type === 'townhall');
+  thB.level = 10;
+  g.buildings = [thB];
+  g.lastRaid = 1000000;
+  g.defenseLog = [];
+  g.raidSeq = 0;
+  g.shieldUntil = 0;
+  const now = 1000000 + 8 * 3600 * 1000 + 1;
+  const raid = S.checkRaids({ now: now, count: 1, seed: 123 });
+  ok('щит: разгром базы на 3★ даёт 4 часа щита',
+    raid.generated === 1 && raid.reports[0].stars === 3 && raid.shield === 4 &&
+    S.shieldLeft(now) > 0,
+    { raid, left: S.shieldLeft(now) });
+}
+
+{
+  S.newGame();
+  const g = S.game;
+  g.obstacles = [];
+  g.trophies = 100;
+  const fail = { stars: 0, percent: 21, trophies: -8, th: 5, loot: { gold: 40, elixir: 0, dark: 0 } };
+  S.applyBattleResult(fail);
+  const left = S.shieldLeft();
+  ok('щит: ПвП с 0 звёзд выдаёт щит на 4 часа',
+    left > 3.9 * 3600 * 1000 && left <= 4 * 3600 * 1000 && fail.shieldUntil > 0,
+    { left, until: fail.shieldUntil });
+  const entry = g.attackLog[0];
+  ok('журнал: запись ПвП хранит звёзды, %, лут, кубки, дату',
+    !!entry && entry.type === 'pvp' && entry.stars === 0 && entry.percent === 21 &&
+    entry.trophies === -8 && entry.loot.gold === 40 && typeof entry.at === 'number',
+    entry);
+
+  g.shieldUntil = 0;
+  S.applyBattleResult({ stars: 2, percent: 70, trophies: 25, th: 5, loot: { gold: 10, elixir: 10, dark: 0 } });
+  ok('щит: победа щит не выдаёт', S.shieldLeft() === 0, g.shieldUntil);
+
+  g.shieldUntil = 0;
+  S.applyBattleResult({ stars: 0, percent: 9, trophies: 0, th: 3, loot: { gold: 0, elixir: 0, dark: 0 } });
+  ok('щит: ПвЕ с 0 звёзд щит не выдаёт', S.shieldLeft() === 0, g.shieldUntil);
+  ok('журнал: ПвЕ помечается отдельно', g.attackLog[0].type === 'pve', g.attackLog[0]);
+}
+
+/* ================= «Следующая база»: seed, TH, лимит ================= */
+{
+  Sky.Pvp.resetRotation(1000000);
+  const seeds = {};
+  let thOk = true;
+  let liveOk = true;
+  let allOk = true;
+  for (let i = 0; i < 5; i++) {
+    const r = Sky.Pvp.next({ th: 5, trophies: 120, seed: 12345, now: 1000000 + i });
+    if (!r.ok) { allOk = false; break; }
+    seeds[r.entry.seed] = (seeds[r.entry.seed] || 0) + 1;
+    if (r.entry.th < 4 || r.entry.th > 6) thOk = false;
+    if (!(r.entry.defenses >= 1 && r.entry.buildings >= 5 &&
+      r.entry.loot && typeof r.entry.loot.gold === 'number')) liveOk = false;
+  }
+  ok('следующая: каждый раз новый seed', allOk && Object.keys(seeds).length === 5, seeds);
+  ok('следующая: TH остаётся в полосе ±1 и база живая', thOk && liveOk);
+
+  Sky.Pvp.resetRotation(2000000);
+  let last = null;
+  for (let i = 0; i < Sky.Pvp.ROTATE_LIMIT + 3; i++) {
+    last = Sky.Pvp.next({ th: 5, trophies: 120, now: 2000000 + i });
+  }
+  ok('следующая: лимит прокруток 10–20 и тост «Позже»',
+    Sky.Pvp.ROTATE_LIMIT >= 10 && Sky.Pvp.ROTATE_LIMIT <= 20 &&
+    last.ok === false && last.reason === 'limit' && last.left === 0,
+    { limit: Sky.Pvp.ROTATE_LIMIT, last });
+
+  const sameWindow = Sky.Pvp.next({ th: 5, trophies: 120, now: 2000000 + 100 });
+  ok('следующая: после лимита прокрутка не выдаётся', sameWindow.ok === false, sameWindow);
+  Sky.Pvp.resetRotation(2000100);
+  const fresh = Sky.Pvp.next({ th: 5, trophies: 120, now: 2000200 });
+  ok('следующая: сброс открывает новую серию', fresh.ok === true && fresh.left === 19, fresh && fresh.left);
+}
+
+{
+  // разведка использует тот же генератор, что и бой: сводка совпадает
+  const entry = Sky.Pvp.candidate({ th: 6, trophies: 500, seed: 777 });
+  const raw = Sky.EnemyBase.generate(entry.th, entry.seed);
+  const sum = Sky.EnemyBase.summary(raw);
+  ok('разведка: сводка берётся из генератора базы',
+    entry.defenses === sum.defenses && entry.walls === sum.walls &&
+    entry.traps === sum.traps && entry.buildings === sum.buildings,
+    { candidate: { d: entry.defenses, w: entry.walls, t: entry.traps },
+      summary: { d: sum.defenses, w: sum.walls, t: sum.traps } });
+  ok('разведка: лига соперника по его кубкам',
+    entry.league && entry.league.id === Sky.Leagues.current(entry.oppTrophies).id,
+    { opp: entry.oppTrophies, league: entry.league && entry.league.id });
+}
+
+/* ================= журнал боёв: лимит записей ================= */
+{
+  S.newGame();
+  const g = S.game;
+  g.obstacles = [];
+  for (let i = 0; i < 35; i++) {
+    S.applyBattleResult({
+      stars: i % 2 ? 2 : 0, percent: 40 + i, trophies: i % 2 ? 20 : -6,
+      th: 5, loot: { gold: 100, elixir: 50, dark: 0 }
+    });
+  }
+  ok('журнал: хранит максимум 30 боёв', g.attackLog.length === 30, g.attackLog.length);
+  ok('журнал: сверху самые свежие', g.attackLog[0].at >= g.attackLog[29].at,
+    { first: g.attackLog[0].at, last: g.attackLog[29].at });
+  ok('журнал: итоги, без записи юнитов',
+    g.attackLog.every(e => e.type && e.loot && typeof e.percent === 'number' &&
+      !e.units && !e.replay), g.attackLog[0]);
+}
+
+{
+  // миграция: старый сейв без shieldUntil и без типа в журнале
+  S.newGame();
+  const old = JSON.parse(JSON.stringify(S.game));
+  delete old.shieldUntil;
+  old.attackLog = [{ at: 1, stars: 2, percent: 50, trophies: 12, th: 4 }];
+  store[Sky.Config.SAVE_KEY] = JSON.stringify(old);
+  S.game = null;
+  S.load();
+  const g = S.game;
+  ok('миграция: щит и старый журнал боёв обновляются',
+    g.shieldUntil === 0 && g.attackLog.length === 1 &&
+    g.attackLog[0].type === 'pvp' && g.attackLog[0].loot &&
+    g.attackLog[0].loot.gold === 0,
+    { shieldUntil: g.shieldUntil, entry: g.attackLog[0] });
 }
 
 console.log('\n' + (fail === 0 ? 'ВСЁ ОК' : 'ЕСТЬ ОШИБКИ') + ': ' + pass + ' ок, ' + fail + ' ошибок');

@@ -67,6 +67,11 @@
     '.df-top svg{width:30px;height:30px;flex:none;}',
     '.df-top b{color:#ffe9a8;font-size:18px;}',
     '.df-top .df-rating{margin-left:auto;text-align:right;white-space:nowrap;}',
+    '.df-shield{display:flex;align-items:center;gap:9px;background:rgba(127,183,255,.14);',
+    '  border:2px solid rgba(127,183,255,.4);border-radius:16px;padding:9px 11px;margin:0 0 10px;',
+    '  font-size:14px;line-height:1.2;color:#dcecff;}',
+    '.df-shield svg{width:32px;height:32px;flex:none;}',
+    '.df-shield b{color:#bfe0ff;}',
     '.df-note{text-align:center;font-size:14px;color:var(--dim);margin:0 0 10px;line-height:1.3;}',
     '.df-list{display:flex;flex-direction:column;gap:8px;}',
     '.df-card{display:flex;align-items:center;gap:10px;padding:10px;border-radius:16px;',
@@ -178,10 +183,20 @@
     ].join('');
   }
 
+  function shieldBanner() {
+    const left = (Sky.State && Sky.State.shieldLeft) ? Sky.State.shieldLeft() : 0;
+    if (!(left > 0)) return '';
+    const text = (Sky.Pvp && Sky.Pvp.formatLeft) ? Sky.Pvp.formatLeft(left)
+      : Math.ceil(left / 60000) + 'м';
+    return '<div class="df-shield">' + icon('shield') +
+      '<div><b>Щит предков</b><br>Бури не придут ещё ' + esc(text) + '</div></div>';
+  }
+
   function journalBody(g) {
     const list = Array.isArray(g.defenseLog) ? g.defenseLog : [];
     const summary = Sky.State.defenseSummary ? Sky.State.defenseSummary() : { rating: 0, defenses: 0, walls: 0, traps: 0 };
     const top = [
+      shieldBanner(),
       '<div class="df-top">' + icon('shield') +
       '<div>Оборона <b>' + fmt(summary.rating) + '</b><br>' +
       'пушки ' + summary.defenses + ' · стены ' + summary.walls +
