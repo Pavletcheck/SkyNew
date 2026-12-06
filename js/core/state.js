@@ -475,9 +475,33 @@
       return n;
     },
 
+    trapCountOf(type) {
+      let n = 0;
+      for (const b of this.game.buildings) {
+        if (b.type === type && this.isTrap(b.type)) n++;
+      }
+      return n;
+    },
+
     trapLimit() {
       const th = this.townHallDef();
       return th ? (th.maxTraps || 0) : 0;
+    },
+
+    // Лимит на ОДИН тип ловушки поверх общего maxTraps.
+    // Формула: ceil(maxTraps / 4), но не меньше 2 и не больше 8.
+    // TH3–5: 2, TH6: 3, TH7: 4, TH8: 6, TH9: 7, TH10: 8.
+    // Сумма по 4 типам всегда >= общего лимита, поэтому общий пул остаётся
+    // главным ограничителем, а «30 одинаковых грибов» поставить нельзя.
+    trapLimitOf(type) {
+      const th = this.townHallDef();
+      const total = th ? (th.maxTraps || 0) : 0;
+      if (total <= 0) return 0;
+      const d = this.def(type);
+      if (d && typeof d.trapLimit === 'number') {
+        return Math.max(0, Math.min(total, d.trapLimit));
+      }
+      return Math.max(2, Math.min(8, Math.ceil(total / 4)));
     },
 
     limitOf(type) {
@@ -485,7 +509,7 @@
       if (!th) return 99;
       if (type === 'wall') return th.maxWalls || 0;
       const d = this.def(type);
-      if (d && d.category === 'trap') return th.maxTraps || 0;
+      if (d && d.category === 'trap') return this.trapLimitOf(type);
       const n = th.limits && th.limits[type];
       return n == null ? 0 : n;
     },
@@ -524,18 +548,25 @@
     amount(cur) { return this.game.resources[cur] || 0; },
 
     capacity(cur) {
-      let cap = 0;
+      // В данных Цитадели storageCap — это уже ОБЩИЙ потолок ресурса
+      // (Цитадель + все разрешённые склады). Поэтому склады не прибавляем
+      // к нему, а берём максимум: раньше двойное сложение давало на TH10
+      // 15,5 млн золота вместо 8,5 млн и 380 тыс. мрака вместо 200 тыс.
       const th = this.townHallDef();
-      if (th && th.storageCap) cap += th.storageCap[cur] || 0;
+      const thCap = (th && th.storageCap) ? (th.storageCap[cur] || 0) : 0;
+      let stored = 0;
       for (const b of this.game.buildings) {
         const d = this.def(b.type);
         if (!d || d.category !== 'storage') continue;
         if (b.level <= 0) continue;
         if (this.resourceOf(b.type) !== cur) continue;
         const ld = this.levelDef(b.type, b.level);
-        if (ld && ld.capacity) cap += ld.capacity;
+        if (ld && ld.capacity) stored += ld.capacity;
       }
-      return cap;
+      // Паспорт Цитадели уже включает склады, поэтому при наличии
+      // storageCap возвращаем ровно его. Сумма складов — только запасной
+      // вариант для неполных/тестовых данных, а не добавка.
+      return thCap > 0 ? thCap : stored;
     },
 
     canAfford(cost, cur) {
@@ -944,6 +975,9 @@
         if (!this.unlocked(type)) return { ok: false, error: 'Ещё не открыто' };
         if (isTrap) {
           if (this.trapCount() >= this.trapLimit()) return { ok: false, error: 'Достигнут лимит ловушек' };
+          if (this.trapCountOf(type) >= this.trapLimitOf(type)) {
+            return { ok: false, error: 'Достигнут лимит таких ловушек' };
+          }
         } else if (this.countOf(type) >= this.limitOf(type)) {
           return { ok: false, error: 'Достигнут лимит зданий' };
         }
@@ -1272,19 +1306,27 @@
       return u.levels[cur] || null;
     },
 
-    // цена — эликсир: 8 обучений следующего уровня, дороже с каждым уровнем
+    // Цена исследования — эликсир: раньше это были «8 обучений» (рыцарь 2 ур.
+    // стоил 80), теперь стоимость поднята в 30 раз от старой базы и растёт
+    // с уровнем: 1→2 у рыцаря ≈ 2 400, у дракона ≈ 240 000.
+    // Это в разы дешевле таблицы CoC, но без гринда на десятки миллионов.
     researchCost(id) {
       const next = this.nextResearchDef(id);
       if (!next || next.lvl <= 1) return 0;
-      const raw = (next.cost || 0) * 8 * (1 + (next.lvl - 2) * 0.5);
-      return Math.max(10, Math.round(raw / 10) * 10);
+      const base = Math.max(10, next.cost || 0);
+      const growth = 1 + (next.lvl - 2) * 0.6;
+      const raw = base * 8 * 30 * growth;
+      const step = raw >= 100000 ? 1000 : raw >= 10000 ? 100 : 10;
+      return Math.max(10, Math.round(raw / step) * step);
     },
 
-    // 28…60 минут в зависимости от уровня
+    // 45 минут на 2-й уровень, +40 минут за уровень, потолок 6 часов.
+    // Ранние уровни — 45–85 мин, поздние (6–7) — 3,5–4 ч.
     researchSeconds(id) {
       const next = this.nextResearchDef(id);
       if (!next) return 0;
-      return Math.min(60, Math.max(20, 12 + 8 * next.lvl)) * 60;
+      const minutes = Math.min(360, 45 + Math.max(0, next.lvl - 2) * 40);
+      return minutes * 60;
     },
 
     researchTimeLeft() {

@@ -334,7 +334,7 @@
     "id": "poison",
     "name": "Яд",
     "kind": "spell",
-    "unlockTH": 9,
+    "unlockTH": 8,
     "housing": 1,
     "radius": 4,
     "color": "#7fbf3f",
@@ -343,7 +343,7 @@
     "levels": [
       {
         "lvl": 1,
-        "th": 9,
+        "th": 8,
         "cost": 300,
         "currency": "dark",
         "time": 60,

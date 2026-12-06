@@ -609,11 +609,21 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   const cancelled = S.cancelBrew(0);
   ok('заклинания: отмена вернула цену и сдвинула очередь', cancelled.ok && S.amount('elixir') === elixirBeforeCancel + lightningCost && S.game.spellQueue.length === 1 && S.spellQueueTimeLeft() > 0, { cancelled, queue: S.game.spellQueue, cost: lightningCost });
 
-  // тёмная фабрика и яд
+  // тёмная фабрика и яд: первое тёмное заклинание открывается уже на TH8
   S.game.spellQueue = [];
   S.game.spells = {};
+  raiseTH(8);
+  const darkFac8 = S.place('dark_spell_factory', 6, 0, true);
+  const poisonThs = Sky.Data.spells.poison.levels.map(l => l.th);
+  ok('заклинания: на TH8 тёмная фабрика уже не пустая — яд 1 ур.',
+    darkFac8.ok && Sky.Data.spells.poison.unlockTH === 8 &&
+    S.darkSpellFactoryLevel() === 1 && S.darkSpellCap() === 1 &&
+    S.spellLevel('poison') === 1 && poisonThs.join(',') === '8,9,9,10',
+    { fac: S.darkSpellFactoryLevel(), cap: S.darkSpellCap(), lvl: S.spellLevel('poison'), poisonThs });
+
   raiseTH(9);
-  const darkFac = S.place('dark_spell_factory', 6, 0, true);
+  const darkFac = darkFac8;
+  darkFac.building.level = 1; // helper поднял здание до максимума TH; проверяем 1-й уровень
   S.game.resources.dark = 10000;
   ok('заклинания: тёмная фабрика и яд', darkFac.ok && S.darkSpellFactoryLevel() === 1 && S.darkSpellCap() === 1 && S.spellLevel('poison') === 1, { fac: S.darkSpellFactoryLevel(), cap: S.darkSpellCap(), lvl: S.spellLevel('poison') });
   const darkBefore = S.amount('dark');
@@ -756,6 +766,16 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   S.load();
   ok('ловушки: старый сейв без ловушек валиден', !!S.game && S.trapCount() === 0 && S.validateSave(S.game), { count: S.trapCount() });
 
+  // Лимит на один тип: на TH5 общий пул 8, но больше 2 грибов не поставить.
+  S.game.resources.gold = 100000;
+  const mushA = S.place('trap_mushroom', 0, 6);
+  const mushB = S.place('trap_mushroom', 1, 6);
+  const mushC = S.place('trap_mushroom', 2, 6);
+  ok('ловушки: на TH5 не больше 2 одного типа, третий запрещён',
+    mushA.ok && mushB.ok && !mushC.ok && mushC.error === 'Достигнут лимит таких ловушек' &&
+    S.trapLimitOf('trap_mushroom') === 2 && S.trapLimit() === 8,
+    { a: mushA.ok, b: mushB.ok, c: mushC, perType: S.trapLimitOf('trap_mushroom'), total: S.trapLimit() });
+
   function trapOverlaps(t, b) {
     const bw = b.w || 1, bh = b.h || 1;
     return t.x >= b.x && t.x < b.x + bw && t.y >= b.y && t.y < b.y + bh;
@@ -804,19 +824,32 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
     labRes.ok && capLow === 2 && capHigh === 7 && stillOne === 1,
     { capLow, capHigh, stillOne });
 
-  // 3. цена и время от следующего уровня
-  ok('исследования: рыцарь 2 ур. стоит 80 и пишется 28 мин',
-    S.researchCost('knight') === 80 && S.researchSeconds('knight') === 28 * 60,
-    { cost: S.researchCost('knight'), sec: S.researchSeconds('knight') });
+  // 3. цена и время от следующего уровня: исследование заметно дороже обучения
+  const knightCost = S.researchCost('knight');
+  const knightSec = S.researchSeconds('knight');
+  const dragonCost = S.researchCost('dragon');
+  ok('исследования: рыцарь 2 ур. стоит 2 400 и пишется 45 мин, дракон дороже в разы',
+    knightCost === 2400 && knightSec === 45 * 60 && dragonCost >= knightCost * 20 &&
+    dragonCost >= 100000,
+    { cost: knightCost, sec: knightSec, dragon: dragonCost });
+
+  // 3б. поздние уровни дороже и дольше, но не превращаются в гринд
+  S.game.research.levels.knight = 6;
+  const lateCost = S.researchCost('knight');
+  const lateSec = S.researchSeconds('knight');
+  delete S.game.research.levels.knight;
+  ok('исследования: поздний уровень дороже и идёт 2–6 часов',
+    lateCost > knightCost * 3 && lateSec >= 2 * 3600 && lateSec <= 6 * 3600,
+    { lateCost, hours: lateSec / 3600 });
 
   // 4. старт списывает эфир и ставит один свиток в работу
   const elixir0 = S.amount('elixir');
   const rs = S.researchStart('knight');
   const job = S.game.research.job;
-  ok('исследования: старт списывает 80 и ставит очередь',
-    rs.ok && elixir0 - S.amount('elixir') === 80 && !!job &&
+  ok('исследования: старт списывает цену и ставит очередь',
+    rs.ok && elixir0 - S.amount('elixir') === knightCost && !!job &&
     job.unitId === 'knight' && job.to === 2 && job.endAt > Date.now(),
-    { rs, job, spent: elixir0 - S.amount('elixir') });
+    { rs, job, spent: elixir0 - S.amount('elixir'), cost: knightCost });
 
   // 5. второй свиток не встаёт, пока занято
   const rsBusy = S.researchStart('archer');
@@ -1264,6 +1297,220 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   ok('стена: обычный юнит останавливается и ломает её', BT.shouldStopAtWall(knight, wall) === true);
   ok('стена: кавалерия не бьёт стену, а перепрыгивает',
     BT.jumpOverWalls(rider) === true && BT.shouldStopAtWall(rider, wall) === false);
+}
+
+/* ================= ёмкость складов: Цитадель задаёт общий потолок ================= */
+{
+  S.newGame();
+  S.game.obstacles = [];
+  S.game.lastObstacle = Date.now();
+
+  ok('склады: TH1 — 2 500 золота/эфира, мрака ещё нет',
+    S.capacity('gold') === 2500 && S.capacity('elixir') === 2500 &&
+    S.capacity('dark') === 0,
+    { gold: S.capacity('gold'), elixir: S.capacity('elixir'), dark: S.capacity('dark') });
+
+  raiseTH(5);
+  ok('склады: TH5 — 1 000 000 золота/эфира без двойного сложения',
+    S.capacity('gold') === 1000000 && S.capacity('elixir') === 1000000 &&
+    S.capacity('dark') === 0,
+    { gold: S.capacity('gold'), elixir: S.capacity('elixir'), dark: S.capacity('dark') });
+
+  raiseTH(8);
+  ok('склады: TH8 — 6 000 000 золота/эфира и 80 000 мрака',
+    S.capacity('gold') === 6000000 && S.capacity('elixir') === 6000000 &&
+    S.capacity('dark') === 80000,
+    { gold: S.capacity('gold'), elixir: S.capacity('elixir'), dark: S.capacity('dark') });
+
+  raiseTH(10);
+  // Достраиваем полный комплект складов максимального уровня.
+  for (let i = 1; i <= 3; i++) {
+    S.game.buildings.push({
+      uid: S.game.nextUid++, type: 'gold_storage', x: i * 4, y: 40,
+      level: S.maxLevelFor('gold_storage'), upTo: null, upEnd: null,
+      lastCollect: Date.now(), stored: 0
+    });
+    S.game.buildings.push({
+      uid: S.game.nextUid++, type: 'elixir_storage', x: i * 4, y: 40,
+      level: S.maxLevelFor('elixir_storage'), upTo: null, upEnd: null,
+      lastCollect: Date.now(), stored: 0
+    });
+  }
+  S.game.buildings.push({
+    uid: S.game.nextUid++, type: 'dark_storage', x: 20, y: 40,
+    level: S.maxLevelFor('dark_storage'), upTo: null, upEnd: null,
+    lastCollect: Date.now(), stored: 0
+  });
+  const goldSum = S.capacity('gold');
+  const darkSum = S.capacity('dark');
+  ok('склады: TH10 с 4 складами — 8 500 000 золота/эфира и 200 000 мрака (не 15,5 млн/380 тыс.)',
+    goldSum === 8500000 && S.capacity('elixir') === 8500000 && darkSum === 200000 &&
+    S.townHallDef().storageCap.gold === 8500000 && S.townHallDef().storageCap.dark === 200000,
+    { gold: goldSum, elixir: S.capacity('elixir'), dark: darkSum });
+  ok('ловушки: на TH10 общий лимит 30, но на один тип только 8',
+    S.trapLimit() === 30 && S.trapLimitOf('trap_mushroom') === 8 &&
+    S.trapLimitOf('trap_spring') === 8 && S.limitOf('trap_tar') === 8,
+    { total: S.trapLimit(), perType: S.trapLimitOf('trap_mushroom') });
+}
+
+/* ================= миграция старых сейвов: переполненные склады и ловушки ================= */
+{
+  S.newGame();
+  S.game.obstacles = [];
+  S.game.lastObstacle = Date.now();
+  raiseTH(10);
+  for (let i = 1; i <= 3; i++) {
+    S.game.buildings.push({
+      uid: S.game.nextUid++, type: 'gold_storage', x: i * 4, y: 40,
+      level: S.maxLevelFor('gold_storage'), upTo: null, upEnd: null,
+      lastCollect: Date.now(), stored: 0
+    });
+    S.game.buildings.push({
+      uid: S.game.nextUid++, type: 'elixir_storage', x: i * 4, y: 40,
+      level: S.maxLevelFor('elixir_storage'), upTo: null, upEnd: null,
+      lastCollect: Date.now(), stored: 0
+    });
+  }
+  S.game.buildings.push({
+    uid: S.game.nextUid++, type: 'dark_storage', x: 20, y: 40,
+    level: S.maxLevelFor('dark_storage'), upTo: null, upEnd: null,
+    lastCollect: Date.now(), stored: 0
+  });
+  // «Старый» сейв с багом: ресурсов больше нового потолка, 30 одинаковых грибов.
+  S.game.resources.gold = 15500000;
+  S.game.resources.elixir = 15500000;
+  S.game.resources.dark = 380000;
+  for (let i = 0; i < 30; i++) {
+    S.game.buildings.push({
+      uid: S.game.nextUid++, type: 'trap_mushroom', x: i, y: 0,
+      level: 1, upTo: null, upEnd: null, lastCollect: Date.now(), stored: 0
+    });
+  }
+  store[Sky.Config.SAVE_KEY] = JSON.stringify(S.game);
+  S.game = null;
+  S.load();
+  ok('миграция: сейв с переполненными складами и 30 одинаковыми ловушками загружается',
+    !!S.game && S.validateSave(S.game) && S.capacity('gold') === 8500000 &&
+    S.capacity('dark') === 200000 && S.amount('gold') === 15500000 &&
+    S.trapCount() === 30 && S.trapCountOf('trap_mushroom') === 30,
+    { cap: S.game && S.capacity('gold'), darkCap: S.game && S.capacity('dark'),
+      gold: S.game && S.amount('gold'), traps: S.game && S.trapCount() });
+  const trapsBefore = S.trapCount();
+  S.game.obstacles = [];
+  S.game.resources.gold = 1000000;
+  const extraTrap = S.place('trap_mushroom', 40, 40);
+  ok('миграция: старые ловушки не удаляются, новую сверх лимита поставить нельзя',
+    !extraTrap.ok && S.trapCount() === trapsBefore &&
+    S.trapCountOf('trap_mushroom') === trapsBefore,
+    { extraTrap, before: trapsBefore, after: S.trapCount() });
+}
+
+/* ================= оборона TH9–10: X-Bow, Инферно, Бомбомёт ================= */
+{
+  const BT = Sky.Battle && Sky.Battle._test;
+  const st = Sky.Battle.state;
+  const unit = (x, y, flying, hp) => ({
+    uid: Math.random(), x, y, flying: !!flying, dead: false,
+    hp: hp || 5000, maxHp: hp || 5000
+  });
+  const makeEnemy = () => ({
+    th: 10, seed: 7, size: Sky.Config.GRID,
+    buildings: [
+      { type: 'townhall', level: 1, x: 10, y: 10 },
+      { type: 'xbow', level: 4, x: 20, y: 20 },
+      { type: 'inferno_tower', level: 3, x: 24, y: 20 },
+      { type: 'bomb_tower', level: 4, x: 28, y: 20 },
+      { type: 'mortar', level: 8, x: 32, y: 20 }
+    ],
+    walls: [], traps: [],
+    loot: { gold: 0, elixir: 0, dark: 0 }
+  });
+  const defOf = type => st.defenses.filter(d => d.type === type)[0];
+
+  // --- X-Bow / Баллиста ---
+  BT.resetCombat(makeEnemy());
+  const xbow = defOf('xbow');
+  const mortar = defOf('mortar');
+  ok('X-Bow: в данных и в бою целится и по земле, и по воздуху',
+    Sky.Data.buildings.xbow.targets === 'both' &&
+    !!xbow && xbow.meta.targets === 'both',
+    xbow && xbow.meta.targets);
+  ok('X-Bow: canHit пропускает воздушные войска',
+    !!xbow && BT.canHit(xbow, { flying: true }) === true &&
+    BT.canHit(xbow, { flying: false }) === true);
+  ok('Камнеброс остаётся только по земле',
+    BT.canHit(mortar, { flying: true }) === false &&
+    BT.canHit(mortar, { flying: false }) === true);
+
+  // --- Бомбовая башня: взрыв при разрушении войсками ---
+  const bomb = defOf('bomb_tower');
+  const blastDmg = BT.deathBombDamage(bomb.ld.dps);
+  const blastR = BT.deathBombRadius(bomb.def.splashRadius);
+  const near = unit(bomb.cx + 0.4, bomb.cy + 0.4, false);
+  const air = unit(bomb.cx, bomb.cy, true);
+  const far = unit(bomb.cx + 8, bomb.cy, false);
+  const nearDist0 = Math.hypot(near.x - bomb.cx, near.y - bomb.cy);
+  st.units = [near, air, far];
+  BT.destroyBuilding(bomb, 'combat');
+  ok('Бомбомёт: урон/радиус взрыва считаются от DPS и splashRadius',
+    blastDmg === 352 && blastR > 2 && blastR <= BT.BOMB_DEATH.maxRadius,
+    { blastDmg, blastR });
+  ok('Бомбомёт: взрыв бьёт и отбрасывает наземных в радиусе',
+    near.hp === 5000 - blastDmg &&
+    Math.hypot(near.x - bomb.cx, near.y - bomb.cy) > nearDist0,
+    { hp: near.hp, d0: nearDist0, d1: Math.hypot(near.x - bomb.cx, near.y - bomb.cy) });
+  ok('Бомбомёт: воздушные и дальние войска не задеты',
+    air.hp === 5000 && far.hp === 5000 && bomb.deathBlastDone === true,
+    { air: air.hp, far: far.hp });
+
+  // --- Бомбовая башня, снесённая заклинанием: взрыва нет ---
+  BT.resetCombat(makeEnemy());
+  const bomb2 = defOf('bomb_tower');
+  const near2 = unit(bomb2.cx, bomb2.cy, false);
+  st.units = [near2];
+  BT.destroyBuilding(bomb2, 'spell');
+  ok('Бомбомёт: заклинание гасит запал, войска не задеты',
+    near2.hp === 5000 && bomb2.deathBlastDone === false,
+    { hp: near2.hp, blast: bomb2.deathBlastDone });
+
+  // --- Инферно: одиночный луч → перегрев в мультицель ---
+  BT.resetCombat(makeEnemy());
+  const inf = defOf('inferno_tower');
+  st.clock = 0;
+  const u1 = unit(inf.cx + 1, inf.cy, false);
+  const u2 = unit(inf.cx - 1, inf.cy + 0.5, false);
+  const u3 = unit(inf.cx, inf.cy + 1.2, false);
+  st.units = [u1, u2, u3];
+  for (let i = 0; i < 10; i++) BT.updateDefenses(0.1);
+  ok('Инферно: первые секунды — обычный одиночный луч',
+    inf.multi === false && u1.hp < 5000 && u2.hp === 5000 && u3.hp === 5000,
+    { multi: inf.multi, a: u1.hp, b: u2.hp, c: u3.hp });
+  for (let i = 0; i < 45; i++) BT.updateDefenses(0.1);
+  ok('Инферно: после 4 с непрерывного огня бьёт 2–3 цели',
+    inf.multi === true && inf.beamTargets && inf.beamTargets.length >= 2 &&
+    u1.hp < 5000 && u2.hp < 5000 && u3.hp < 5000,
+    { multi: inf.multi, n: inf.beamTargets && inf.beamTargets.length,
+      a: u1.hp, b: u2.hp, c: u3.hp });
+  const hps = [u1.hp, u2.hp, u3.hp];
+  inf.frozenUntil = 1000;
+  for (let i = 0; i < 10; i++) BT.updateDefenses(0.1);
+  ok('Инферно: заморозка сбрасывает перегрев и останавливает урон',
+    inf.multi === false && inf.charge === 0 &&
+    u1.hp === hps[0] && u2.hp === hps[1] && u3.hp === hps[2],
+    { multi: inf.multi, charge: inf.charge });
+
+  // --- pickDefenseTargets: только подходящие цели, не больше лимита ---
+  BT.resetCombat(makeEnemy());
+  const mortar2 = defOf('mortar');
+  const flyNear = unit(mortar2.cx + 0.5, mortar2.cy, true);
+  const gr1 = unit(mortar2.cx + 5, mortar2.cy, false);
+  const gr2 = unit(mortar2.cx + 6, mortar2.cy, false);
+  st.units = [flyNear, gr1, gr2];
+  const picked = BT.pickDefenseTargets(mortar2, 3);
+  ok('Оборона: выбор целей фильтрует воздух и соблюдает лимит',
+    picked.length === 2 && picked.every(u => !u.flying) &&
+    BT.pickDefenseTargets(mortar2, 1).length === 1,
+    picked.map(u => u.flying));
 }
 
 console.log('\n' + (fail === 0 ? 'ВСЁ ОК' : 'ЕСТЬ ОШИБКИ') + ': ' + pass + ' ок, ' + fail + ' ошибок');

@@ -16,6 +16,33 @@
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   const lerp = (a, b, t) => a + (b - a) * t;
 
+  /* --- Инферно: разгон одиночного луча и «перегрев» в мультицель ---
+     Одиночный режим как раньше: 1× → 3× DPS за 3 с.
+     После 4 с непрерывного огня (или с 5 уровня) башня греется и бьёт
+     до 3 целей сразу, но каждой — меньше, чем усиленный одиночный луч. */
+  const INFERNO = {
+    rampTime: 3,        // сек до максимального одиночного урона
+    multiAfter: 4,      // сек непрерывного огня до мультирежима
+    multiTargets: 3,    // сколько целей берёт перегретая башня
+    multiShare: 0.7     // доля базового DPS на каждую цель (0.7 → 1.0 с разогревом)
+  };
+
+  /* --- Бомбовая башня: «пушистый» взрыв при разрушении ---
+     Урон масштабируется от DPS башни, радиус — от splashRadius из данных.
+     Наносит урон только наземным войскам (башня сама бьёт только по земле),
+     здания и стены не задевает, чтобы не было цепных разрушений. */
+  const BOMB_DEATH = {
+    dpsFactor: 8,       // урон = DPS × 8 (26→208 … 44→352)
+    minDamage: 120,
+    radiusScale: 1.8,   // радиус = splashRadius × 1.8 (1.5 → 2.7 клетки)
+    minRadius: 2.2,
+    maxRadius: 3.4,
+    push: 0.9           // насколько «подбрасывает» выживших, клетки
+  };
+
+  // Разрушена ли башня заклинанием: магия гасит запал, взрыва нет.
+  const BOMB_DEATH_ON_SPELL = false;
+
   /* ================= состояние ================= */
   const S = {
     enemy: null,
@@ -1072,7 +1099,8 @@
         attackSpeed: def.attackSpeed > 0 ? def.attackSpeed : 1,
         minRange: def.minRange || 0,
         splash: ld.splashRadius != null ? ld.splashRadius : (def.splashRadius || 0),
-        targets: /xbow|x_bow/.test(b.type) ? 'ground' : (def.targets || 'both'),
+        // X-Bow («Баллиста») в данных бьёт и по земле, и по воздуху — не урезаем.
+        targets: def.targets || 'both',
         damageType: def.damageType || 'single',
         projectile: def.projectile || 'cannonball'
       };
@@ -1083,6 +1111,10 @@
       b.flash = 0;
       b.charge = 0;
       b.beam = 0;
+      b.multi = false;      // Инферно: перегрет до мультицели
+      b.multiT = 0;         // Инферно: сек непрерывного огня
+      b.beamTargets = null; // Инферно: цели мультилучей (для отрисовки)
+      b.deathBlastDone = false;
       b.emerge = /tesla/.test(b.type) ? 0 : 1;
       b.isTesla = /tesla/.test(b.type);
       b.isSweeper = meta.damageType === 'push' || /sweeper/.test(b.type);
@@ -1576,17 +1608,62 @@
     return true;
   }
 
-  function damageBuilding(b, dmg) {
+  /* ================= бомбовая башня: взрыв при разрушении ================= */
+  function deathBombDamage(dps) {
+    return Math.round(Math.max(BOMB_DEATH.minDamage, (dps || 0) * BOMB_DEATH.dpsFactor));
+  }
+
+  function deathBombRadius(splashRadius) {
+    const sr = splashRadius > 0 ? splashRadius : 1.5;
+    return clamp(sr * BOMB_DEATH.radiusScale, BOMB_DEATH.minRadius, BOMB_DEATH.maxRadius);
+  }
+
+  // Пушистый взрыв: урон и лёгкий подскок наземных войск в радиусе.
+  function bombTowerBlast(b) {
+    if (b.deathBlastDone) return;
+    b.deathBlastDone = true;
+    const dps = (b.ld && b.ld.dps) || (b.meta && b.meta.dps) || 0;
+    const radius = deathBombRadius((b.meta && b.meta.splash) ||
+      (b.def && b.def.splashRadius) || 0);
+    const dmg = deathBombDamage(dps);
+    addEffect('explosion', b.cx, b.cy, 0.8, Math.min(64, 30 + radius * 10));
+    for (let i = 0; i < 7; i++) {
+      const a = Math.random() * TAU;
+      const rr = Math.random() * radius * 0.7;
+      addEffect('puff', b.cx + Math.cos(a) * rr, b.cy + Math.sin(a) * rr,
+        0.9 + Math.random() * 0.4, 16 + Math.random() * 12);
+    }
+    sfx('boom');
+    for (let i = 0; i < S.units.length; i++) {
+      const u = S.units[i];
+      if (u.dead || u.flying) continue; // башня бьёт только по земле
+      const dx = u.x - b.cx, dy = u.y - b.cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > radius + 0.3) continue;
+      damageUnit(u, dmg);
+      if (u.dead) continue;
+      // «подбрасывание»: отбрасываем выживших от башни
+      const k = 1 - Math.min(1, dist / Math.max(0.3, radius));
+      const push = BOMB_DEATH.push * (0.35 + 0.65 * k);
+      const nx = dist > 0.05 ? dx / dist : Math.cos(Math.random() * TAU);
+      const ny = dist > 0.05 ? dy / dist : Math.sin(Math.random() * TAU);
+      u.x = clamp(u.x + nx * push, 0.3, N - 0.3);
+      u.y = clamp(u.y + ny * push, 0.3, N - 0.3);
+      addEffect('puff', u.x, u.y, 0.6, 12);
+    }
+  }
+
+  function damageBuilding(b, dmg, cause) {
     if (!b || b.destroyed) return;
     b.hp -= dmg;
     b.hitT = Math.max(b.hitT, 0.14);
     const dead = b.hp <= 0;
     // Лут пропорционально снятому HP; при разрушении — весь остаток.
     lootFromDamage(b, dead);
-    if (dead) destroyBuilding(b);
+    if (dead) destroyBuilding(b, cause);
   }
 
-  function destroyBuilding(b) {
+  function destroyBuilding(b, cause) {
     if (b.destroyed) return;
     // Страховка: если здание снесли напрямую, лут всё равно забирается целиком.
     if (b.lootPool) lootFromDamage(b, true);
@@ -1610,6 +1687,12 @@
     if (b.def && b.def.category === 'defense' && b.type !== 'townhall') {
       // небольшая «пушистая» волна от разрушенной обороны
       addEffect('explosion', b.cx, b.cy, 0.75, 22);
+    }
+    // Бомбовая башня взрывается при разрушении войсками.
+    // Если её снесло заклинанием — запал гаснет (BOMB_DEATH_ON_SPELL = false),
+    // чтобы молния/яд не наносили неожиданный урон своим же войскам.
+    if (b.type === 'bomb_tower' && (cause !== 'spell' || BOMB_DEATH_ON_SPELL)) {
+      bombTowerBlast(b);
     }
     updateScore();
     if (S.percent >= 100) S.winDelay = 1.3;
@@ -1947,6 +2030,22 @@
     return best;
   }
 
+  // Ближайшие N целей в радиусе — для перегретого Инферно.
+  function pickDefenseTargets(d, count) {
+    const range = defenseRange(d);
+    const minR = d.meta.minRange;
+    const found = [];
+    for (let i = 0; i < S.units.length; i++) {
+      const u = S.units[i];
+      if (u.dead || !canHit(d, u)) continue;
+      const dist = Math.hypot(u.x - d.cx, u.y - d.cy);
+      if (dist > range || dist < minR) continue;
+      found.push({ u, dist });
+    }
+    found.sort((a, b) => a.dist - b.dist);
+    return found.slice(0, Math.max(1, count | 0)).map(o => o.u);
+  }
+
   function spawnProjectile(kind, from, to, opts) {
     if (S.projectiles.length > 120) return;
     const dx = to.x - from.x, dy = to.y - from.y;
@@ -2049,6 +2148,11 @@
         d.flash = 0;
         d.beam = 0;
         d.fireT = 0;
+        // луч остывает: после льда Инферно снова начинает с одиночного режима
+        d.charge = 0;
+        d.multi = false;
+        d.multiT = 0;
+        d.beamTargets = null;
         continue;
       }
 
@@ -2087,15 +2191,52 @@
       }
 
       if (d.isInferno) {
-        if (!d.tgt || d.tgt.dead || Math.hypot(d.tgt.x - d.cx, d.tgt.y - d.cy) > defenseRange(d)) {
+        const inRange = (u) => {
+          if (!u || u.dead || !canHit(d, u)) return false;
+          const dd = Math.hypot(u.x - d.cx, u.y - d.cy);
+          return dd <= defenseRange(d) && dd >= d.meta.minRange;
+        };
+        if (!inRange(d.tgt)) {
           d.tgt = pickDefenseTarget(d);
           d.charge = 0;
+          d.multi = false;
+          d.multiT = 0;
+          d.beamTargets = null;
         }
         if (!d.tgt) continue;
-        const dist = Math.hypot(d.tgt.x - d.cx, d.tgt.y - d.cy);
-        if (dist > defenseRange(d) || dist < d.meta.minRange) { d.tgt = null; d.charge = 0; continue; }
-        d.charge = Math.min(1, d.charge + dt / 3);
-        const mult = 1 + 2 * d.charge;
+
+        d.charge = Math.min(1, d.charge + dt / INFERNO.rampTime);
+        d.multiT += dt;
+        const mult = 1 + 2 * d.charge; // одиночный луч: 1× → 3×
+
+        // Перегрев: непрерывный огонь дольше multiAfter секунд или 5+ уровень.
+        if (!d.multi && (d.level >= 5 || d.multiT >= INFERNO.multiAfter)) {
+          d.multi = true;
+        }
+
+        if (d.multi) {
+          const list = pickDefenseTargets(d, INFERNO.multiTargets);
+          if (!list.length) {
+            d.tgt = null;
+            d.charge = 0;
+            d.multi = false;
+            d.multiT = 0;
+            d.beamTargets = null;
+            continue;
+          }
+          d.tgt = list[0];
+          d.beamTargets = list;
+          // Каждая цель получает долю DPS: 0.7 базового на старте, до 1.0 с разогревом.
+          const share = INFERNO.multiShare + (1 - INFERNO.multiShare) * d.charge;
+          const dmg = Math.max(1, d.meta.dps) * share * dt;
+          for (let k = 0; k < list.length; k++) damageUnit(list[k], dmg);
+          d.beam = 0.1;
+          d.aim = Math.atan2(list[0].y - d.cy, list[0].x - d.cx);
+          if (Math.random() < dt * 1.5) sfx('shoot');
+          continue;
+        }
+
+        d.beamTargets = null;
         damageUnit(d.tgt, Math.max(1, d.meta.dps) * mult * dt);
         d.beam = 0.1;
         d.aim = Math.atan2(d.tgt.y - d.cy, d.tgt.x - d.cx);
@@ -2316,7 +2457,7 @@
       for (let i = 0; i < hits.length; i++) {
         const b = hits[i];
         if (b.destroyed) continue;
-        if (rectDist(x, y, b) <= r) damageBuilding(b, dmg);
+        if (rectDist(x, y, b) <= r) damageBuilding(b, dmg, 'spell');
       }
       S.lightningFx.push({ x, y, t: 0, dur: 0.55, seed: Math.random() * 1000 });
       addEffect('explosion', x, y, 0.5, 30 + r * 8);
@@ -2390,7 +2531,7 @@
           if (d.destroyed) continue;
           if (!inSpellRadius(sp, d.cx, d.cy, 0.3)) continue;
           d.poisonUntil = Math.max(d.poisonUntil || 0, sp.until);
-          damageBuilding(d, dps * dt);
+          damageBuilding(d, dps * dt, 'spell');
         }
       }
     }
@@ -4611,9 +4752,12 @@
         ctx.fill();
         ctx.restore();
       }
-      if (d.isInferno && d.beam > 0 && d.tgt && !d.tgt.dead) {
+      if (d.isInferno && d.beam > 0) {
+        const targets = (d.multi && d.beamTargets && d.beamTargets.length)
+          ? d.beamTargets
+          : (d.tgt && !d.tgt.dead ? [d.tgt] : []);
+        if (!targets.length) continue;
         const a = Sky.Iso.project(d.cx, d.cy);
-        const b = Sky.Iso.project(d.tgt.x, d.tgt.y);
         let sx = a.x, sy = a.y - 34;
         try {
           const deg = (d.aim * 180 / Math.PI + 360) % 360;
@@ -4623,21 +4767,26 @@
             sy += rec.beam.y;
           }
         } catch (e) { /* ignore */ }
-        ctx.save();
-        ctx.globalAlpha = 0.8;
-        ctx.strokeStyle = '#ff8a3c';
-        ctx.lineWidth = 3 + d.charge * 3;
-        ctx.beginPath();
-        ctx.moveTo(sx, sy);
-        ctx.lineTo(b.x, b.y - 14);
-        ctx.stroke();
-        ctx.strokeStyle = '#ffe28a';
-        ctx.lineWidth = 1.6 + d.charge * 1.5;
-        ctx.beginPath();
-        ctx.moveTo(sx, sy);
-        ctx.lineTo(b.x, b.y - 14);
-        ctx.stroke();
-        ctx.restore();
+        for (let k = 0; k < targets.length; k++) {
+          const tgt = targets[k];
+          if (!tgt || tgt.dead) continue;
+          const b = Sky.Iso.project(tgt.x, tgt.y);
+          ctx.save();
+          ctx.globalAlpha = d.multi ? 0.68 : 0.8;
+          ctx.strokeStyle = '#ff8a3c';
+          ctx.lineWidth = (d.multi ? 2.4 : 3) + d.charge * 3;
+          ctx.beginPath();
+          ctx.moveTo(sx, sy);
+          ctx.lineTo(b.x, b.y - 14);
+          ctx.stroke();
+          ctx.strokeStyle = '#ffe28a';
+          ctx.lineWidth = (d.multi ? 1.2 : 1.6) + d.charge * 1.5;
+          ctx.beginPath();
+          ctx.moveTo(sx, sy);
+          ctx.lineTo(b.x, b.y - 14);
+          ctx.stroke();
+          ctx.restore();
+        }
       }
     }
   }
@@ -5243,7 +5392,20 @@
   Sky.Battle._test = {
     findPath: findPath,
     jumpOverWalls: jumpOverWalls,
-    shouldStopAtWall: shouldStopAtWall
+    shouldStopAtWall: shouldStopAtWall,
+    canHit: canHit,
+    pickDefenseTarget: pickDefenseTarget,
+    pickDefenseTargets: pickDefenseTargets,
+    updateDefenses: updateDefenses,
+    deathBombDamage: deathBombDamage,
+    deathBombRadius: deathBombRadius,
+    bombTowerBlast: bombTowerBlast,
+    damageBuilding: damageBuilding,
+    destroyBuilding: destroyBuilding,
+    resetCombat: resetCombat,
+    INFERNO: INFERNO,
+    BOMB_DEATH: BOMB_DEATH,
+    BOMB_DEATH_ON_SPELL: BOMB_DEATH_ON_SPELL
   };
   Sky.Battle.start = function (params) {
     register();
