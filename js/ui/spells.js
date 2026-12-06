@@ -153,6 +153,48 @@
           ctx.stroke();
         }
       }
+    } else if (id === 'curse') {
+      // фиолетовое облако с руной-глазом
+      ctx.fillStyle = 'rgba(60,24,110,.78)';
+      ctx.strokeStyle = 'rgba(20,8,40,.75)';
+      ctx.lineWidth = 2.5;
+      const cloud = [[36, 49, 15], [52, 40, 13], [65, 50, 12], [50, 58, 14]];
+      for (let i = 0; i < cloud.length; i++) {
+        ctx.beginPath();
+        ctx.arc(cloud[i][0], cloud[i][1], cloud[i][2], 0, TAU);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.strokeStyle = '#e4d6ff';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(29, 51);
+      ctx.quadraticCurveTo(50, 32, 71, 51);
+      ctx.quadraticCurveTo(50, 69, 29, 51);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.fillStyle = '#b98cff';
+      ctx.beginPath();
+      ctx.arc(50, 51, 7, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = '#2a1247';
+      ctx.beginPath();
+      ctx.arc(50, 51, 3, 0, TAU);
+      ctx.fill();
+      ctx.strokeStyle = '#d9c4ff';
+      ctx.lineWidth = 2.2;
+      for (let i = 0; i < 3; i++) {
+        const a = -Math.PI / 2 + i * TAU / 3;
+        const bx = 50 + Math.cos(a) * 33;
+        const by = 50 + Math.sin(a) * 33;
+        ctx.beginPath();
+        ctx.moveTo(bx, by - 5);
+        ctx.lineTo(bx + 4, by);
+        ctx.lineTo(bx, by + 5);
+        ctx.lineTo(bx - 4, by);
+        ctx.closePath();
+        ctx.stroke();
+      }
     } else if (id === 'poison') {
       ctx.strokeStyle = 'rgba(35,70,10,.7)';
       ctx.fillStyle = '#eaffc8';

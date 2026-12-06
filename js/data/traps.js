@@ -22,7 +22,8 @@
         slowFactor: r.slowFactor,
         duration: r.duration,
         pushDistance: r.pushDistance,
-        maxTargets: r.maxTargets
+        maxTargets: r.maxTargets,
+        damageFactor: r.damageFactor
       };
     });
   }
@@ -131,10 +132,64 @@
     ])
   };
 
+  Sky.Data.buildings.trap_geyser = {
+    id: 'trap_geyser',
+    name: 'Гейзер',
+    category: 'trap',
+    size: [1, 1],
+    unlockTH: 5,
+    maxLevel: 5,
+    targets: 'air',
+    damageType: 'push',
+    range: 0,
+    minRange: 0,
+    attackSpeed: 0,
+    splashRadius: 1.6,
+    triggerRadius: 1.1,
+    projectile: 'none',
+    color: '#66d9e8',
+    desc: 'Пробивает паровую струю в небо: подбрасывает и разбрасывает воздушные войска. Урона почти нет.',
+    levels: levels([
+      { th: 5,  hp: 110, cost: 700,    damage: 4,  splash: 1.6, trigger: 1.1,  effect: 'geyser', pushDistance: 2.2, maxTargets: 3 },
+      { th: 6,  hp: 160, cost: 2800,   damage: 6,  splash: 1.7, trigger: 1.15, effect: 'geyser', pushDistance: 2.4, maxTargets: 3 },
+      { th: 8,  hp: 240, cost: 11000,  damage: 8,  splash: 1.8, trigger: 1.2,  effect: 'geyser', pushDistance: 2.6, maxTargets: 3 },
+      { th: 9,  hp: 340, cost: 45000,  damage: 11, splash: 1.9, trigger: 1.25, effect: 'geyser', pushDistance: 2.8, maxTargets: 3 },
+      { th: 10, hp: 480, cost: 170000, damage: 15, splash: 2.0, trigger: 1.3,  effect: 'geyser', pushDistance: 3,   maxTargets: 3 }
+    ])
+  };
+
+  Sky.Data.buildings.trap_web = {
+    id: 'trap_web',
+    name: 'Паутина',
+    category: 'trap',
+    size: [1, 1],
+    unlockTH: 6,
+    maxLevel: 5,
+    targets: 'ground',
+    damageType: 'slow',
+    range: 0,
+    minRange: 0,
+    attackSpeed: 0,
+    splashRadius: 1.7,
+    triggerRadius: 1.1,
+    projectile: 'none',
+    color: '#b9a5e8',
+    desc: 'Опутывает наземные войска липкой сетью: они замедляются и бьют слабее. Урона нет.',
+    levels: levels([
+      { th: 6,  hp: 120, cost: 600,    damage: 0, splash: 1.7, trigger: 1.1,  effect: 'web', slowFactor: 0.65, duration: 3.5, damageFactor: 0.85 },
+      { th: 7,  hp: 170, cost: 2400,   damage: 0, splash: 1.9, trigger: 1.15, effect: 'web', slowFactor: 0.6,  duration: 4,   damageFactor: 0.82 },
+      { th: 8,  hp: 250, cost: 9500,   damage: 0, splash: 2.1, trigger: 1.2,  effect: 'web', slowFactor: 0.55, duration: 4.5, damageFactor: 0.8 },
+      { th: 9,  hp: 360, cost: 38000,  damage: 0, splash: 2.3, trigger: 1.25, effect: 'web', slowFactor: 0.5,  duration: 5,   damageFactor: 0.78 },
+      { th: 10, hp: 500, cost: 130000, damage: 0, splash: 2.5, trigger: 1.3,  effect: 'web', slowFactor: 0.45, duration: 5.5, damageFactor: 0.75 }
+    ])
+  };
+
   Sky.Data.traps = {
     mushroom: 'trap_mushroom',
     spring: 'trap_spring',
     icicle: 'trap_icicle',
-    tar: 'trap_tar'
+    tar: 'trap_tar',
+    geyser: 'trap_geyser',
+    web: 'trap_web'
   };
 })();

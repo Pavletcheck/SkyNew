@@ -256,11 +256,147 @@
     ctx.fill();
   }
 
+  function drawGeyser(ctx, lv, t) {
+    // каменная воронка / жерло
+    diamond(ctx, 'rgba(102,217,232,0.16)', 'rgba(96,210,225,0.5)');
+    ctx.fillStyle = '#5c6f6e';
+    ctx.strokeStyle = '#2c3b3c';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(0, -3, 20, 8.5, 0, 0, TAU);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#223133';
+    ctx.beginPath();
+    ctx.ellipse(0, -4, 12, 5.2, 0, 0, TAU);
+    ctx.fill();
+
+    // струя воды: высота плавно пульсирует
+    const pulse = 0.72 + 0.28 * Math.sin(t * 0.0045);
+    const h = 30 + lv * 2.5;
+    const jet = ctx.createLinearGradient(0, -4, 0, -h * pulse);
+    jet.addColorStop(0, '#eaffff');
+    jet.addColorStop(0.45, '#8be9f4');
+    jet.addColorStop(1, 'rgba(102,217,232,0.15)');
+    ctx.fillStyle = jet;
+    ctx.strokeStyle = 'rgba(220,255,255,0.85)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-7, -4);
+    ctx.quadraticCurveTo(-10, -h * pulse * 0.55, -4, -h * pulse);
+    ctx.quadraticCurveTo(0, -h * pulse - 5, 4, -h * pulse);
+    ctx.quadraticCurveTo(10, -h * pulse * 0.55, 7, -4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // брызги и пар
+    for (let i = 0; i < 4; i++) {
+      const ph = ((t * 0.0013 + i * 0.27) % 1 + 1) % 1;
+      const a = -1.1 + i * 0.72;
+      const bx = Math.cos(a) * (8 + ph * 13);
+      const by = -h * pulse + Math.sin(a) * 8 - ph * 14;
+      ctx.globalAlpha *= 0.9 - ph * 0.55;
+      ctx.fillStyle = i % 2 ? '#d8fbff' : '#a8eef6';
+      ctx.beginPath();
+      ctx.arc(bx, by, 3.2 - ph * 1.4, 0, TAU);
+      ctx.fill();
+      ctx.globalAlpha /= 0.9 - ph * 0.55;
+    }
+
+    // каменные глыбы по краю
+    ctx.fillStyle = '#829593';
+    ctx.strokeStyle = '#354544';
+    ctx.lineWidth = 1.5;
+    const rocks = [[-18, 2, 5, 3.4], [17, 1, 4.6, 3], [-11, 5, 3.6, 2.6], [11, 5, 4, 2.8]];
+    for (let i = 0; i < rocks.length; i++) {
+      const r = rocks[i];
+      ctx.beginPath();
+      ctx.ellipse(r[0], r[1], r[2], r[3], i * 0.4, 0, TAU);
+      ctx.fill();
+      ctx.stroke();
+    }
+    if (lv >= 4) spark(ctx, 15, -h * pulse, 9, '#c9fbff');
+  }
+
+  function drawWeb(ctx, lv, t) {
+    // светлая подложка-паутина
+    diamond(ctx, 'rgba(185,165,232,0.2)', 'rgba(150,125,205,0.55)');
+    const cx = 0, cy = -5;
+    const R = 22 + lv * 1.2;
+    const spokes = 8;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(236,230,255,0.9)';
+    ctx.lineWidth = 1.3;
+    ctx.lineCap = 'round';
+
+    // радиальные нити
+    for (let i = 0; i < spokes; i++) {
+      const a = (i / spokes) * TAU + Math.PI / spokes;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R * 0.62);
+      ctx.stroke();
+    }
+
+    // кольца сети
+    ctx.strokeStyle = 'rgba(220,210,248,0.72)';
+    for (let ring = 1; ring <= 3; ring++) {
+      const rr = R * (ring / 3.4);
+      ctx.beginPath();
+      for (let i = 0; i <= spokes; i++) {
+        const a = (i / spokes) * TAU + Math.PI / spokes;
+        const sag = 1 - 0.09 * Math.sin(i * 2.1 + t * 0.0012);
+        const x = cx + Math.cos(a) * rr * sag;
+        const y = cy + Math.sin(a) * rr * 0.62 * sag;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      ctx.stroke();
+    }
+
+    // росинки
+    ctx.fillStyle = 'rgba(240,250,255,0.9)';
+    const dew = [[-12, -9], [9, -15], [15, 1], [-7, 4], [2, -4]];
+    for (let i = 0; i < dew.length; i++) {
+      ctx.beginPath();
+      ctx.arc(dew[i][0], dew[i][1] + Math.sin(t * 0.003 + i) * 0.7, 1.7, 0, TAU);
+      ctx.fill();
+    }
+
+    // паучок на нижней нити
+    if (lv >= 2) {
+      const sx = Math.sin(t * 0.0018) * 9;
+      const sy = 7 + Math.cos(t * 0.0018) * 1.4;
+      ctx.strokeStyle = '#312643';
+      ctx.fillStyle = '#4a3763';
+      ctx.lineWidth = 1.2;
+      for (let i = 0; i < 4; i++) {
+        const a = 0.5 + i * 0.55;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(sx + Math.cos(a) * 6, sy + Math.sin(a) * 4);
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(sx - Math.cos(a) * 6, sy + Math.sin(a) * 4);
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.arc(sx, sy, 3, 0, TAU);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+    if (lv >= 4) spark(ctx, -17, -22, 8, '#e9ddff');
+  }
+
   const DRAW = {
     trap_mushroom: drawMushroom,
     trap_spring: drawSpring,
     trap_icicle: drawIcicle,
-    trap_tar: drawTar
+    trap_tar: drawTar,
+    trap_geyser: drawGeyser,
+    trap_web: drawWeb
   };
 
   /* Отрисовка ловушки в локальных координатах клетки (центр клетки = 0,0). */
@@ -301,7 +437,7 @@
       ctx.save();
       ctx.globalAlpha *= Math.max(0, fade) * 0.85;
       const r = 18 + (1 - fade) * 26;
-      ctx.strokeStyle = type === 'trap_icicle' ? '#bff0ff' : type === 'trap_tar' ? '#b79acb' : '#ffd977';
+      ctx.strokeStyle = type === 'trap_icicle' ? '#bff0ff' : type === 'trap_tar' ? '#b79acb' : type === 'trap_geyser' ? '#aef7ff' : type === 'trap_web' ? '#e4d6ff' : '#ffd977';
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.ellipse(0, -2, r, r * 0.5, 0, 0, TAU);

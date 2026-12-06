@@ -24,7 +24,7 @@ const files = [
   'js/config.js', 'js/core/iso.js', 'js/core/bus.js', 'js/core/scenes.js',
   'js/data/buildings.js', 'js/data/traps.js', 'js/data/units.js', 'js/data/townhall.js',
   'js/data/spells.js', 'js/data/index.js', 'js/data/econ.js',
-  'js/pve/levels.js', 'js/pve/layouts_data.js', 'js/pve/campaign.js',
+  'js/pve/levels.js', 'js/pve/layouts_data.js', 'js/pve/layouts.js', 'js/pve/campaign.js',
   'js/core/state.js',
   'js/battle/enemybase.js', 'js/core/match.js', 'js/battle/battle.js'
 ];
@@ -694,9 +694,9 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   S.newGame();
   S.game.obstacles = [];
   S.game.lastObstacle = Date.now();
-  const trapIds = ['trap_mushroom', 'trap_spring', 'trap_icicle', 'trap_tar'];
+  const trapIds = ['trap_mushroom', 'trap_spring', 'trap_icicle', 'trap_tar', 'trap_geyser', 'trap_web'];
 
-  ok('ловушки: 4 типа, 1×1, 5 уровней, золото и мгновенная установка', trapIds.every(function (id) {
+  ok('ловушки: 6 типов, 1×1, 5 уровней, золото и мгновенная установка', trapIds.every(function (id) {
     const d = Sky.Data.buildings[id];
     return d && d.category === 'trap' && d.size[0] === 1 && d.size[1] === 1 &&
       d.levels.length === 5 && d.levels.every(function (l) {
@@ -796,6 +796,120 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
     return d && d.category === 'trap' && !eb10.walls.some(function (w) { return trapOverlaps(t, w); });
   });
   ok('генератор: на TH10 2–6 ловушек, стены не заняты', eb10Ok, { n: eb10.traps.length, traps: eb10.traps });
+
+  /* --- новые ловушки: данные, лимиты и эффекты в бою --- */
+  const geyser = Sky.Data.buildings.trap_geyser;
+  const web = Sky.Data.buildings.trap_web;
+  ok('ловушки: Гейзер — воздушный, почти без урона, с отбросом', !!geyser &&
+    geyser.unlockTH === 5 && geyser.targets === 'air' && geyser.size[0] === 1 &&
+    geyser.levels.length === 5 && geyser.levels.every(function (l) {
+      return l.effect === 'geyser' && l.currency === 'gold' && l.damage < 30 && l.pushDistance >= 2;
+    }), geyser && geyser.levels.map(function (l) { return [l.damage, l.pushDistance]; }));
+
+  ok('ловушки: Паутина — наземная, без урона, замедляет и ослабляет', !!web &&
+    web.unlockTH === 6 && web.targets === 'ground' && web.size[0] === 1 &&
+    web.levels.length === 5 && web.levels.every(function (l) {
+      return l.effect === 'web' && l.currency === 'gold' && l.damage === 0 &&
+        l.slowFactor > 0 && l.slowFactor < 1 && l.damageFactor > 0 && l.damageFactor < 1 && l.duration >= 3;
+    }), web && web.levels.map(function (l) { return [l.slowFactor, l.damageFactor, l.duration]; }));
+
+  S.newGame();
+  raiseTH(10);
+  ok('ловушки: на TH10 открыты все 6 типов и у каждого свой лимит', trapIds.every(function (id) {
+    return S.unlocked(id) && S.limitOf(id) > 0 && S.limitOf(id) <= S.trapLimit();
+  }) && S.trapLimit() >= 6, { total: S.trapLimit(), limits: trapIds.map(function (id) { return S.limitOf(id); }) });
+
+  const B = Sky.Battle.state;
+  const BT = Sky.Battle._test;
+  const NN = Sky.Config.GRID;
+  const airUnit = { id: 'balloon', flying: true, x: 10.5, y: 10.5, hp: 100, maxHp: 100, dead: false, atkCd: 0, hitT: 0 };
+  const groundUnit = { id: 'knight', flying: false, x: 10.5, y: 10.5, hp: 100, maxHp: 100, dead: false, atkCd: 0, hitT: 0 };
+  function resetBattleState() {
+    B.clock = 10;
+    B.units = [airUnit, groundUnit];
+    B.defenses = [];
+    B.activeSpells = [];
+    B.effects = [];
+    B.projectiles = [];
+    B.lightningFx = [];
+    B.grid = { blocked: new Uint8Array(NN * NN) };
+  }
+  resetBattleState();
+  const geyserTrap = {
+    x: 10, y: 10, used: false, fxLife: 0.8,
+    meta: { targets: 'air', effect: 'geyser', splashRadius: 2, damage: 5, pushDistance: 2.2, maxTargets: 3, triggerRadius: 1.2 }
+  };
+  BT.triggerTrap(geyserTrap, airUnit);
+  const airMoved = Math.hypot(airUnit.x - 10.5, airUnit.y - 10.5);
+  ok('бой: гейзер подбрасывает только воздух и почти не ранит', geyserTrap.used &&
+    airMoved > 0.5 && airUnit.jumpT > 0 && airUnit.hp <= 100 && airUnit.hp >= 90 &&
+    groundUnit.hp === 100 && groundUnit.x === 10.5 && groundUnit.y === 10.5,
+    { moved: airMoved, jumpT: airUnit.jumpT, airHp: airUnit.hp, groundHp: groundUnit.hp });
+
+  resetBattleState();
+  groundUnit.x = 10.5; groundUnit.y = 10.5;
+  const webTrap = {
+    x: 10, y: 10, used: false, fxLife: 0.8,
+    meta: { targets: 'ground', effect: 'web', splashRadius: 2, damage: 0, slowFactor: 0.5, damageFactor: 0.8, duration: 4, triggerRadius: 1.2 }
+  };
+  BT.triggerTrap(webTrap, groundUnit);
+  ok('бой: паутина замедляет и снижает урон без урона', webTrap.used && groundUnit.hp === 100 &&
+    groundUnit.slowUntil === 14 && groundUnit.weakUntil === 14 &&
+    Math.abs(BT.slowMult(groundUnit) - 0.5) < 1e-9 &&
+    Math.abs(BT.unitDamageMult(groundUnit) - 0.8) < 1e-9,
+    { hp: groundUnit.hp, slowUntil: groundUnit.slowUntil, weakUntil: groundUnit.weakUntil,
+      slow: BT.slowMult(groundUnit), dmg: BT.unitDamageMult(groundUnit) });
+
+  const curse = Sky.Data.spells.curse;
+  ok('заклинания: Проклятие есть, тёмное, открывается на TH8', !!curse &&
+    curse.unlockTH === 8 && curse.radius >= 4 && curse.levels.length >= 2 &&
+    curse.levels.every(function (l) { return l.currency === 'dark' && l.radius >= 4 && l.radius <= 5; }),
+    curse && { unlock: curse.unlockTH, levels: curse.levels.length });
+
+  ok('заклинания: Проклятие 8–12 с, −30% скорости стрельбы и −20% урона', curse.levels.every(function (l) {
+    return l.duration >= 8 && l.duration <= 12 && l.attackSlow === 0.7 && l.damageFactor === 0.8;
+  }), curse.levels.map(function (l) { return [l.duration, l.attackSlow, l.damageFactor]; }));
+
+  resetBattleState();
+  const cursedDef = { uid: 1, cx: 10.5, cy: 10.5, w: 2, h: 2, destroyed: false };
+  B.defenses = [cursedDef];
+  B.activeSpells = [{
+    id: 'curse', x: 10, y: 10, r: 4, dur: 10, until: 20, instant: false,
+    stats: { attackSlow: 0.7, damageFactor: 0.8 }
+  }];
+  BT.updateSpells(0.1);
+  ok('бой: проклятие вешает замедление стрельбы и снижение урона на оборону', cursedDef.curseUntil === 20 &&
+    cursedDef.curseAttackSlow === 0.7 && cursedDef.curseDamage === 0.8,
+    { until: cursedDef.curseUntil, rate: cursedDef.curseAttackSlow, dmg: cursedDef.curseDamage });
+
+  const ebTypes = {};
+  for (let seed = 1; seed <= 24; seed++) {
+    const base = Sky.EnemyBase.generate(10, seed);
+    for (let i = 0; i < base.traps.length; i++) ebTypes[base.traps[i].type] = 1;
+  }
+  ok('генератор: новые ловушки ставятся в ПвП наравне со старыми', !!ebTypes.trap_geyser && !!ebTypes.trap_web && trapIds.every(function (id) { return !!ebTypes[id]; }), ebTypes);
+
+  let webAtTh5 = false;
+  for (let seed = 50; seed < 70; seed++) {
+    const base = Sky.EnemyBase.generate(5, seed);
+    if (base.traps.some(function (t) { return t.type === 'trap_web'; })) webAtTh5 = true;
+  }
+  ok('генератор: Паутина не появляется раньше TH6', !webAtTh5, { seen: webAtTh5 });
+
+  const pveTh10 = (Sky.PveData.list || []).filter(function (lv) { return lv.th === 10; });
+  const pveTypes = {};
+  let pveBadLevel = 0;
+  for (let i = 0; i < pveTh10.length; i++) {
+    const lay = Sky.PveLayouts.build(pveTh10[i]);
+    if (!lay) continue;
+    for (let k = 0; k < lay.traps.length; k++) {
+      const tr = lay.traps[k];
+      pveTypes[tr.type] = 1;
+      if (tr.level < 1) pveBadLevel++;
+    }
+  }
+  ok('генератор: новые ловушки ставятся в ПвЕ на TH10', !!pveTypes.trap_geyser && !!pveTypes.trap_web && pveBadLevel === 0,
+    { types: pveTypes, badLevel: pveBadLevel, layouts: pveTh10.length });
 }
 
 /* ================= исследования и «Испытание Цитадели» ================= */
