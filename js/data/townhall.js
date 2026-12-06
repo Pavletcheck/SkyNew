@@ -445,7 +445,9 @@
         "dark_spell_factory",
         "lancer",
         "valkyrie",
-        "golem"
+        "golem",
+        "poison",
+        "curse"
       ]
     },
     {
@@ -502,8 +504,7 @@
         "lava_hound",
         "queen",
         "jump",
-        "freeze",
-        "poison"
+        "freeze"
       ]
     },
     {

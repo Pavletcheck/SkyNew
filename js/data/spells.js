@@ -382,6 +382,63 @@
         "dps": 198
       }
     ]
+  },
+  "curse": {
+    "id": "curse",
+    "name": "Проклятие",
+    "kind": "spell",
+    "unlockTH": 8,
+    "housing": 1,
+    "radius": 4,
+    "color": "#9b6cff",
+    "projectile": "curse",
+    "desc": "Накрывает оборону фиолетовым проклятием: она стреляет на 30% медленнее и наносит на 20% меньше урона.",
+    "levels": [
+      {
+        "lvl": 1,
+        "th": 8,
+        "cost": 350,
+        "currency": "dark",
+        "time": 60,
+        "radius": 4,
+        "duration": 8,
+        "attackSlow": 0.7,
+        "damageFactor": 0.8
+      },
+      {
+        "lvl": 2,
+        "th": 8,
+        "cost": 450,
+        "currency": "dark",
+        "time": 70,
+        "radius": 4.5,
+        "duration": 9,
+        "attackSlow": 0.7,
+        "damageFactor": 0.8
+      },
+      {
+        "lvl": 3,
+        "th": 9,
+        "cost": 600,
+        "currency": "dark",
+        "time": 80,
+        "radius": 4.5,
+        "duration": 10,
+        "attackSlow": 0.7,
+        "damageFactor": 0.8
+      },
+      {
+        "lvl": 4,
+        "th": 10,
+        "cost": 900,
+        "currency": "dark",
+        "time": 90,
+        "radius": 5,
+        "duration": 12,
+        "attackSlow": 0.7,
+        "damageFactor": 0.8
+      }
+    ]
   }
 };
 })();

@@ -953,14 +953,15 @@
           }
         }
         const rng = mulberry32((((layout.seed | 0) >>> 0) ^ 0x51ED270B) >>> 0);
+        const trapStart = Math.floor(rng() * trapDefs.length);
         const anchors = all.filter(function (b) {
           return !b.wall && b.def && (b.def.category === 'defense' || b.type === 'townhall');
         });
         const wanted = Math.min(4, 1 + Math.floor((th - 1) / 3));
         const used = new Uint8Array(N * N);
         for (let i = 0; i < wanted; i++) {
-          const def = trapDefs[i % trapDefs.length];
-          const lvl = levelFor(def.type, th);
+          const def = trapDefs[(trapStart + i) % trapDefs.length];
+          const lvl = levelFor(def.id, th);
           let placed = false;
           for (let attempt = 0; attempt < 80 && !placed; attempt++) {
             const anchor = anchors.length ? anchors[Math.floor(rng() * anchors.length)] : null;

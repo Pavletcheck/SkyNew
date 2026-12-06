@@ -1055,7 +1055,8 @@
         slowFactor: ld.slowFactor != null ? ld.slowFactor : 1,
         duration: ld.duration || 0,
         pushDistance: ld.pushDistance || 2,
-        maxTargets: ld.maxTargets || 3
+        maxTargets: ld.maxTargets || 3,
+        damageFactor: ld.damageFactor != null ? ld.damageFactor : 1
       };
       S.traps.push({
         uid: S.uid++,
@@ -1497,11 +1498,18 @@
     return u && u.rageFactor > 1 ? u.rageFactor : 1;
   }
 
-  // Замедление от смоляной лужи: множитель скорости, пока идёт slowUntil.
+  // Замедление от смоляной лужи и паутины: множитель скорости, пока идёт slowUntil.
   function slowMult(u) {
     if (!u) return 1;
     if (!(u.slowUntil > S.clock)) return 1;
     return u.slowFactor > 0 && u.slowFactor < 1 ? u.slowFactor : 1;
+  }
+
+  // Паутина дополнительно ослабляет удар войск, пока идёт weakUntil.
+  function unitDamageMult(u) {
+    if (!u) return 1;
+    if (!(u.weakUntil > S.clock)) return 1;
+    return u.weakFactor > 0 && u.weakFactor < 1 ? u.weakFactor : 1;
   }
 
   function moveMult(u) {
@@ -1737,7 +1745,7 @@
     u.anim = 0.42;
     const tp = targetPoint(u, b);
     u.attackDir = Math.atan2(tp.y - u.y, tp.x - u.x);
-    const dmg = Math.max(1, u.dps * u.attackSpeed * rageMult(u));
+    const dmg = Math.max(1, u.dps * u.attackSpeed * rageMult(u) * unitDamageMult(u));
     const dist = Math.hypot(u.x - tp.x, u.y - tp.y);
     const ranged = u.range > 1.1 || (u.def && u.def.projectile && u.def.projectile !== 'none');
     if (ranged) {
@@ -1765,7 +1773,7 @@
   function explodeWallBreaker(u) {
     const x = u.x, y = u.y;
     const level = u.level || 1;
-    const dmg = Math.max(160, (u.dps || 0) * 9 + level * 40) * rageMult(u);
+    const dmg = Math.max(160, (u.dps || 0) * 9 + level * 40) * rageMult(u) * unitDamageMult(u);
     const r = 2.4;
     addEffect('explosion', x, y, 0.7, 48);
     for (let i = 0; i < 5; i++) {
@@ -1923,6 +1931,15 @@
     u.hitT = Math.max(u.hitT || 0, 0.2);
   }
 
+  // Гейзер: отбрасывает и подкидывает воздушную цель (визуально — дуга прыжка).
+  function liftUnit(t, u, dist) {
+    pushUnitAway(t, u, dist);
+    const dur = 0.55;
+    u.jumpDur = Math.max(u.jumpDur || 0, dur);
+    u.jumpT = u.jumpDur;
+    u.hitT = Math.max(u.hitT || 0, 0.25);
+  }
+
   function triggerTrap(t, first) {
     if (!t || t.used) return;
     t.used = true;
@@ -1949,6 +1966,54 @@
       }
       addEffect('spark', t.x, t.y, 0.3, 18);
       sfx('tesla');
+      return;
+    }
+
+    if (effect === 'geyser') {
+      const hits = [];
+      for (let i = 0; i < S.units.length; i++) {
+        const u = S.units[i];
+        if (!trapMatches(t, u)) continue;
+        const d = Math.hypot(u.x - t.x, u.y - t.y);
+        if (d <= radius + 0.2) hits.push({ u: u, d: d });
+      }
+      hits.sort((a, b) => a.d - b.d);
+      const maxN = Math.max(1, t.meta.maxTargets || 3);
+      for (let i = 0; i < hits.length && i < maxN; i++) {
+        const u = hits[i].u;
+        if (dmg > 0) damageUnit(u, dmg);
+        if (!u.dead) liftUnit(t, u, t.meta.pushDistance || 2.4);
+        addEffect('puff', u.x, u.y - 0.4, 0.75, 16);
+      }
+      addEffect('spark', t.x, t.y, 0.4, 22);
+      for (let i = 0; i < 4; i++) {
+        addEffect('puff', t.x + (Math.random() - 0.5) * radius, t.y + (Math.random() - 0.5) * radius, 0.8, 12);
+      }
+      sfx('tesla');
+      return;
+    }
+
+    if (effect === 'web') {
+      let any = false;
+      const until = S.clock + (t.meta.duration || 4);
+      const df = t.meta.damageFactor > 0 && t.meta.damageFactor < 1 ? t.meta.damageFactor : 0.8;
+      for (let i = 0; i < S.units.length; i++) {
+        const u = S.units[i];
+        if (!trapMatches(t, u)) continue;
+        if (Math.hypot(u.x - t.x, u.y - t.y) > radius + 0.2) continue;
+        const hadSlow = u.slowUntil > S.clock;
+        const hadWeak = u.weakUntil > S.clock;
+        if (!(u.slowUntil > until)) u.slowUntil = until;
+        const sf = t.meta.slowFactor > 0 ? t.meta.slowFactor : 0.55;
+        if (!hadSlow || !(u.slowFactor > 0) || sf < u.slowFactor) u.slowFactor = sf;
+        if (!hadWeak || !(u.weakFactor > 0) || df < u.weakFactor) u.weakFactor = df;
+        if (!(u.weakUntil > until)) u.weakUntil = until;
+        addEffect('puff', u.x, u.y, 0.6, 12);
+        any = true;
+      }
+      addEffect('puff', t.x, t.y, 0.95, any ? 24 : 15);
+      addEffect('spark', t.x, t.y, 0.4, 18);
+      sfx('magic');
       return;
     }
 
@@ -2111,14 +2176,18 @@
     if (d.frozenUntil > S.clock) return;
     // яд замедляет стрельбу
     const poisonSlow = d.poisonUntil > S.clock ? 1.5 : 1;
-    const cd = d.meta.attackSpeed * poisonSlow;
+    // проклятие: −30 % к скорости стрельбы (кулдаун делится на 0.7)
+    const curseRate = d.curseUntil > S.clock ? clamp(d.curseAttackSlow || 0.7, 0.2, 1) : 1;
+    const cd = d.meta.attackSpeed * poisonSlow / curseRate;
     d.cd = cd;
     d.flash = 0.14;
     d.aim = Math.atan2(t.y - d.cy, t.x - d.cx);
     d.fireAngle = (d.aim * 180 / Math.PI + 360) % 360;
     d.fireLife = 0.16;
     d.fireT = d.fireLife;
-    const dmg = Math.max(1, d.meta.dps * cd);
+    // проклятие: −20 % к урону каждого выстрела (не меняет поведение яда)
+    const curseDmg = d.curseUntil > S.clock ? clamp(d.curseDamage || 0.8, 0.1, 1) : 1;
+    const dmg = Math.max(1, d.meta.dps * d.meta.attackSpeed * poisonSlow * curseDmg);
     const from = { x: d.cx, y: d.cy };
     const to = { x: t.x, y: t.y };
     spawnProjectile(d.meta.projectile, from, to, {
@@ -2523,6 +2592,18 @@
           if (d.destroyed) continue;
           if (!inSpellRadius(sp, d.cx, d.cy, 0.3)) continue;
           d.frozenUntil = Math.max(d.frozenUntil || 0, sp.until);
+        }
+      } else if (sp.id === 'curse') {
+        const st = sp.stats || {};
+        const rate = st.attackSlow > 0 && st.attackSlow <= 1 ? st.attackSlow : 0.7;
+        const dmgF = st.damageFactor > 0 && st.damageFactor < 1 ? st.damageFactor : 0.8;
+        for (let k = 0; k < S.defenses.length; k++) {
+          const d = S.defenses[k];
+          if (d.destroyed) continue;
+          if (!inSpellRadius(sp, d.cx, d.cy, 0.3)) continue;
+          d.curseUntil = Math.max(d.curseUntil || 0, sp.until);
+          d.curseAttackSlow = rate;
+          d.curseDamage = dmgF;
         }
       } else if (sp.id === 'poison') {
         const dps = Math.max(1, (sp.stats && sp.stats.dps) || 60);
@@ -3929,12 +4010,33 @@
       ctx.ellipse(0, 0, rr.rx, rr.ry, 0, 0, TAU);
       ctx.stroke();
       ctx.setLineDash([]);
-      if (sp.id === 'heal' || sp.id === 'poison') {
+      if (sp.id === 'heal' || sp.id === 'poison' || sp.id === 'curse') {
         ctx.globalAlpha = 0.12 + pulse * 0.1;
         ctx.beginPath();
         ctx.ellipse(0, 0, rr.rx * 0.62, rr.ry * 0.62, 0, 0, TAU);
         ctx.fillStyle = sp.color;
         ctx.fill();
+      }
+      if (sp.id === 'curse') {
+        ctx.globalAlpha = 0.55 + pulse * 0.25;
+        ctx.strokeStyle = '#d9c4ff';
+        ctx.lineWidth = 1.6;
+        for (let k = 0; k < 6; k++) {
+          const a = now * 0.0007 + k * TAU / 6;
+          const rx = Math.cos(a) * rr.rx * 0.7;
+          const ry = Math.sin(a) * rr.ry * 0.7;
+          ctx.save();
+          ctx.translate(rx, ry);
+          ctx.rotate(a);
+          ctx.beginPath();
+          ctx.moveTo(0, -5);
+          ctx.lineTo(3.2, 0);
+          ctx.lineTo(0, 5);
+          ctx.lineTo(-3.2, 0);
+          ctx.closePath();
+          ctx.stroke();
+          ctx.restore();
+        }
       }
       // таймер-дуга по краю зоны
       if (left > 0 && sp.dur > 0.4) {
@@ -4567,6 +4669,73 @@
         }
         ctx.restore();
       }
+      if (d.curseUntil > S.clock) {
+        // проклятие: фиолетовое руническое кольцо и тёмные искры над обороной
+        ctx.save();
+        const pulse = 0.5 + 0.5 * Math.sin(now * 0.006 + d.uid);
+        ctx.translate(p.x, p.y - 16 - pulse * 3);
+        ctx.globalAlpha = 0.5 + pulse * 0.3;
+        ctx.strokeStyle = '#c9a6ff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 15 + pulse * 3, 7 + pulse * 1.5, 0, 0, TAU);
+        ctx.stroke();
+        ctx.rotate(now * 0.0012 + d.uid * 0.7);
+        ctx.strokeStyle = '#e4d6ff';
+        ctx.lineWidth = 1.6;
+        for (let k = 0; k < 3; k++) {
+          const a = k * TAU / 3;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * 12, Math.sin(a) * 5.2);
+          ctx.lineTo(Math.cos(a + 1.9) * 12, Math.sin(a + 1.9) * 5.2);
+          ctx.stroke();
+        }
+        ctx.rotate(-(now * 0.0012 + d.uid * 0.7));
+        for (let k = 0; k < 2; k++) {
+          const ph = ((now * 0.001 + k * 0.5 + (d.uid % 5) * 0.17) % 1 + 1) % 1;
+          ctx.globalAlpha = 0.4 * (1 - ph);
+          ctx.fillStyle = '#8d5cf0';
+          ctx.beginPath();
+          ctx.arc((k - 0.5) * 16 + Math.sin(now * 0.003 + k) * 4, -ph * 24, 2.5 + (1 - ph) * 1.5, 0, TAU);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
+
+    // проклятие: фиолетовые облака и руны над зоной
+    for (let s = 0; s < S.activeSpells.length; s++) {
+      const sp = S.activeSpells[s];
+      if (sp.id !== 'curse' || sp.instant) continue;
+      const p = Sky.Iso.project(sp.x, sp.y);
+      const rr = spellScreenRadius(sp);
+      const pulse = 0.5 + 0.5 * Math.sin(now * 0.004 + sp.seed);
+      ctx.save();
+      ctx.globalAlpha = 0.16 + pulse * 0.1;
+      ctx.fillStyle = '#8d5cf0';
+      for (let k = 0; k < 4; k++) {
+        const bx = Math.cos(now * 0.0004 + k * TAU / 4 + sp.seed) * rr.rx * 0.55;
+        const by = Math.sin(now * 0.0005 + k * TAU / 4 + sp.seed) * rr.ry * 0.5 - 10 - pulse * 4;
+        ctx.beginPath();
+        ctx.ellipse(p.x + bx, p.y + by, 12 + k * 1.5, 6 + k, 0, 0, TAU);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 0.5 + pulse * 0.3;
+      ctx.strokeStyle = '#e4d6ff';
+      ctx.lineWidth = 1.8;
+      for (let k = 0; k < 5; k++) {
+        const a = now * 0.0009 + k * TAU / 5;
+        const bx = p.x + Math.cos(a) * rr.rx * 0.42;
+        const by = p.y + Math.sin(a) * rr.ry * 0.42 - 14 - pulse * 4;
+        ctx.beginPath();
+        ctx.moveTo(bx, by - 4);
+        ctx.lineTo(bx + 3, by);
+        ctx.lineTo(bx, by + 4);
+        ctx.lineTo(bx - 3, by);
+        ctx.closePath();
+        ctx.stroke();
+      }
+      ctx.restore();
     }
 
     // зелёные искры лечения над ранеными
@@ -5397,6 +5566,12 @@
     pickDefenseTarget: pickDefenseTarget,
     pickDefenseTargets: pickDefenseTargets,
     updateDefenses: updateDefenses,
+    updateSpells: updateSpells,
+    triggerTrap: triggerTrap,
+    trapMatches: trapMatches,
+    inSpellRadius: inSpellRadius,
+    slowMult: slowMult,
+    unitDamageMult: unitDamageMult,
     deathBombDamage: deathBombDamage,
     deathBombRadius: deathBombRadius,
     bombTowerBlast: bombTowerBlast,

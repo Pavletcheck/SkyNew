@@ -414,8 +414,11 @@
       const wanted = Math.min(6, 2 + Math.floor((th - 2) / 2), (thData && thData.maxTraps) || 6);
       const defenders = buildings.filter(b => !b.wall && b.def && b.def.category === 'defense');
       const anchorMax = Math.max(4, (ringOuter || 8) - 1);
+      // Случайный старт по кругу: все открытые типы ловушек (включая новые)
+      // получают шанс, а не только самые ранние по TH.
+      const trapStart = Math.floor(rng() * trapDefs.length);
       for (let i = 0; i < wanted; i++) {
-        const def = trapDefs[i % trapDefs.length];
+        const def = trapDefs[(trapStart + i) % trapDefs.length];
         const lvl = levelFor(def, th);
         let placed = false;
         for (let attempt = 0; attempt < 90 && !placed; attempt++) {

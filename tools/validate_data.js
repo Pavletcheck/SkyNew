@@ -32,7 +32,7 @@ const UNIT_IDS = [
     'valkyrie', 'golem', 'witch', 'lava_hound', 'bowler', 'ice_golem',
 ];
 const HERO_IDS = ['king', 'queen'];
-const SPELL_IDS = ['lightning', 'heal', 'rage', 'jump', 'freeze', 'poison'];
+const SPELL_IDS = ['lightning', 'heal', 'rage', 'jump', 'freeze', 'poison', 'curse'];
 
 const SIZES = {
     townhall: [4, 4], clan_castle: [4, 4], army_camp: [4, 4], hero_altar: [3, 3],
