@@ -1627,5 +1627,179 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
     picked.map(u => u.flying));
 }
 
+/* ================= третий герой, отдых, способности ================= */
+{
+  const P = Sky.Data.units.prince;
+  ok('третий герой: Ветряной принц — TH9, 10 уровней, мрак, воздух',
+    !!P && P.kind === 'hero' && P.unlockTH === 9 && P.levels.length === 10 &&
+    P.flying === true && P.levels.every(l => l.th === 9 && l.currency === 'dark'),
+    P && { th: P.unlockTH, n: P.levels.length, flying: P.flying });
+  ok('третий герой: DPS и HP растут от 1 к 10 уровню',
+    !!P && P.levels[9].dps > P.levels[0].dps && P.levels[9].hp > P.levels[0].hp,
+    P && [P.levels[0], P.levels[9]]);
+  ok('герои: отдых 10/15/20 мин, у всех есть способность',
+    Sky.Data.units.prince.restMinutes === 10 &&
+    Sky.Data.units.king.restMinutes === 15 &&
+    Sky.Data.units.queen.restMinutes === 20 &&
+    ['king', 'queen', 'prince'].every(id => !!Sky.Data.units[id].ability),
+    ['king', 'queen', 'prince'].map(id => Sky.Data.units[id].restMinutes));
+}
+
+{
+  // найм третьего героя, отдых и вклад героев в рейтинг обороны
+  S.newGame();
+  S.game.obstacles = [];
+  S.game.lastObstacle = Date.now();
+  const g = S.game;
+  S.th().level = 9;
+  g.resources.gold = 1e9;
+  g.resources.elixir = 1e6;
+  g.resources.dark = 1e9;
+  const baseRating = S.defenseRating();
+  const altar = S.place('hero_altar', 10, 4);
+  if (altar.ok) altar.building.level = 1;
+  const hirePrince = S.upgradeHero('prince');
+  const hireKing = S.upgradeHero('king');
+  const hireQueen = S.upgradeHero('queen');
+  ok('третий герой нанимается в Зале героев на TH9',
+    !!(altar.ok && altar.building) && hirePrince.ok && S.heroLevel('prince') === 1, { altar, hirePrince });
+
+  const bonus = S.heroDefenseBonus();
+  ok('рейтинг обороны растёт от уровней героев',
+    S.defenseRating() > baseRating && bonus === 3 * (6 + 2),
+    { baseRating, rating: S.defenseRating(), bonus });
+  const sum = S.defenseSummary();
+  ok('сводка обороны считает героев', sum.heroes === 3 && sum.heroBonus === bonus, sum);
+
+  const rest = S.restHeroes(['king', 'queen', 'prince']);
+  const by = {};
+  for (const r of rest.rested) by[r.id] = r;
+  ok('после боя герои уходят на отдых 10/15/20 мин',
+    by.prince && by.prince.minutes === 10 &&
+    by.king && by.king.minutes === 15 &&
+    by.queen && by.queen.minutes === 20 &&
+    S.heroRestLeft('prince') > 9 * 60 && S.heroRestLeft('prince') <= 10 * 60,
+    { prince: S.heroRestLeft('prince'), king: S.heroRestLeft('king'), queen: S.heroRestLeft('queen') });
+  ok('отдыхающего героя нельзя взять в бой',
+    !S.canBattleHero('prince') && !S.canBattleHero('king') && !S.canBattleHero('queen') &&
+    S.heroIsResting('prince'), S.canBattleHero('prince'));
+}
+
+{
+  // миграция старых сейвов: без Принца и без restUntil
+  S.newGame();
+  S.game.heroes = { king: { level: 2 }, queen: { level: 1 } };
+  store[Sky.Config.SAVE_KEY] = JSON.stringify(S.game);
+  S.game = null;
+  S.load();
+  const h = S.game.heroes;
+  ok('миграция: старый сейв получает Принца и поле restUntil',
+    !!h.prince && h.prince.level === 0 && h.prince.restUntil === 0 &&
+    h.king.level === 2 && h.king.restUntil === 0 && h.queen.restUntil === 0,
+    h);
+}
+
+{
+  // способности в бою: бафф, залп, вихрь и «одна активация за бой»
+  const BT = Sky.Battle && Sky.Battle._test;
+  const st = Sky.Battle.state;
+  const makeEnemy = () => ({
+    th: 9, seed: 11, size: Sky.Config.GRID,
+    buildings: [
+      { type: 'townhall', level: 1, x: 16, y: 16 },
+      { type: 'cannon', level: 5, x: 12, y: 12 },
+      { type: 'archer_tower', level: 5, x: 13, y: 12 }
+    ],
+    walls: [], traps: [], loot: { gold: 0, elixir: 0, dark: 0 }
+  });
+  const mkHero = (id, x, y) => ({
+    id, x, y, dead: false, hp: 1000, maxHp: 1000, dps: 150,
+    attackSpeed: 1, range: 1, speed: 1, flying: false, target: null
+  });
+  const setupHeroes = () => {
+    st.heroSet = { king: true, queen: true, prince: true };
+    st.heroUsed = { king: true, queen: true, prince: true };
+    st.clock = 0;
+  };
+
+  BT.resetCombat(makeEnemy());
+  setupHeroes();
+  const king = mkHero('king', 11, 12);
+  const ally = mkHero('knight', 11.5, 12);
+  const far = mkHero('knight', 30, 30);
+  st.units = [king, ally, far];
+  const kingAb = BT.heroAbilityOf('king');
+  const cry = BT.activateHeroAbility('king');
+  BT.updateHeroAbilities(0.2);
+  ok('способности: «Клич» Короля баффает союзников в зоне',
+    !!kingAb && kingAb.id === 'cry' && cry.ok &&
+    BT.cryMult(ally) > 1.4 && BT.cryMult(far) === 1,
+    { ab: kingAb && kingAb.id, ally: ally.cryFactor, far: far.cryFactor });
+  const cryAgain = BT.activateHeroAbility('king');
+  ok('способности: одна активация на героя за бой',
+    cryAgain.ok === false && /использована/.test(cryAgain.error || ''),
+    cryAgain);
+
+  BT.resetCombat(makeEnemy());
+  setupHeroes();
+  const queen = mkHero('queen', 10, 10);
+  st.units = [queen];
+  const cannon = st.defenses.filter(d => d.type === 'cannon')[0];
+  const cannonHp = cannon ? cannon.hp : 0;
+  const rain = BT.activateHeroAbility('queen');
+  BT.updateHeroAbilities(1);
+  ok('способности: «Ливень стрел» бьёт оборону по области',
+    rain.ok && !!cannon && cannon.hp < cannonHp,
+    { ok: rain.ok, before: cannonHp, after: cannon && cannon.hp });
+
+  BT.resetCombat(makeEnemy());
+  setupHeroes();
+  const prince = mkHero('prince', 10, 10);
+  prince.flying = true;
+  st.units = [prince];
+  const vortex = BT.activateHeroAbility('prince');
+  BT.updateHeroAbilities(0.1);
+  const slowed = st.defenses.filter(d => d.heroSlowUntil > st.clock && d.heroMissChance > 0);
+  ok('способности: «Вихрь» Принца замедляет и сбивает прицел обороны',
+    vortex.ok && slowed.length >= 1 &&
+    slowed[0].heroSlowFactor > 1 && slowed[0].heroMissChance >= 0.3,
+    slowed.map(d => ({ t: d.type, slow: d.heroSlowFactor, miss: d.heroMissChance })));
+}
+
+{
+  // тёмные исследования платятся мраком, обычные — эфиром
+  S.newGame();
+  const g = S.game;
+  S.th().level = 10;
+  g.resources.dark = 1e6;
+  g.resources.elixir = 1e6;
+  g.buildings.push({
+    uid: g.nextUid++, type: 'laboratory', x: 2, y: 2, level: 5,
+    upTo: null, upEnd: null, lastCollect: Date.now(), stored: 0
+  });
+  g.research.levels.minion = 1;
+  g.research.levels.knight = 1;
+  const darkIds = ['minion', 'hog', 'golem', 'witch', 'lava_hound', 'ice_golem'];
+  ok('тёмная валюта: тёмные войска качаются за мрак, обычные — за эфир',
+    darkIds.every(id => S.researchCurrency(id) === 'dark') &&
+    S.researchCurrency('knight') === 'elixir' &&
+    S.researchCurrency('dragon') === 'elixir',
+    darkIds.map(id => [id, S.researchCurrency(id)]));
+
+  const darkBefore = S.amount('dark');
+  const elixirBefore = S.amount('elixir');
+  const darkStart = S.researchStart('minion');
+  const darkAfter = S.amount('dark');
+  const elixirAfterDark = S.amount('elixir');
+
+  g.research.job = null;
+  const elixir2 = S.amount('elixir');
+  const normalStart = S.researchStart('knight');
+  ok('тёмное исследование списывает мрак, а обычное остаётся на эфире',
+    darkStart.ok && darkAfter < darkBefore && elixirAfterDark === elixirBefore &&
+    normalStart.ok && S.amount('elixir') < elixir2,
+    { darkStart, dark: darkAfter, normalStart, elixir: S.amount('elixir') });
+}
+
 console.log('\n' + (fail === 0 ? 'ВСЁ ОК' : 'ЕСТЬ ОШИБКИ') + ': ' + pass + ' ок, ' + fail + ' ошибок');
 process.exit(fail ? 1 : 0);

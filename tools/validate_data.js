@@ -31,7 +31,7 @@ const UNIT_IDS = [
     'healer', 'dragon', 'lancer', 'baby_dragon', 'miner', 'minion', 'hog',
     'valkyrie', 'golem', 'witch', 'lava_hound', 'bowler', 'ice_golem',
 ];
-const HERO_IDS = ['king', 'queen'];
+const HERO_IDS = ['king', 'queen', 'prince'];
 const SPELL_IDS = ['lightning', 'heal', 'rage', 'jump', 'freeze', 'poison', 'curse'];
 
 const SIZES = {

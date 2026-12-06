@@ -1537,7 +1537,7 @@
       if (!g) return roster;
       // Герои занимают место в патруле в первую очередь.
       const heroes = g.heroes || {};
-      const heroIds = ['king', 'queen'];
+      const heroIds = ['king', 'queen', 'prince'];
       for (let i = 0; i < heroIds.length; i++) {
         const id = heroIds[i];
         const hl = S.heroLevel ? S.heroLevel(id) : ((heroes[id] && heroes[id].level) || 0);

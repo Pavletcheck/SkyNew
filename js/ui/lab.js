@@ -111,6 +111,7 @@
     '.lab-cost{display:flex;align-items:center;gap:4px;font-size:14px;font-weight:800;',
     '  color:var(--elixir-light,#9FE6FF);line-height:1.1;}',
     '.lab-cost svg{width:18px;height:18px;}',
+    '.lab-cost.dark{color:#d3b6ff;}',
     '.lab-cost .sep{color:var(--dim);font-weight:600;margin:0 2px;}',
     '.lab-btn{width:100%;min-height:54px;font-size:16px;gap:6px;padding:4px 8px;}',
     '.lab-btn svg{width:22px;height:22px;}',
@@ -239,6 +240,7 @@
     const isMax = st.cur >= u.levels.length || st.cur >= st.max;
     const cost = st.next ? S.researchCost(u.id) : 0;
     const secs = st.next ? S.researchSeconds(u.id) : 0;
+    const cur = S.researchCurrency ? S.researchCurrency(u.id) : 'elixir';
 
     let btn;
     if (!st.next) {
@@ -256,7 +258,7 @@
     }
 
     const costHTML = st.next
-      ? '<div class="lab-cost">' + icon('elixir') + '<span>' + fmt(cost) + '</span>' +
+      ? '<div class="lab-cost' + (cur === 'dark' ? ' dark' : '') + '">' + icon(cur) + '<span>' + fmt(cost) + '</span>' +
         '<span class="sep">·</span>' + icon('clock') + '<span>' + timeStr(secs) + '</span></div>'
       : '';
 

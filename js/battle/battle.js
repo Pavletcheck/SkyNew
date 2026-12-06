@@ -105,6 +105,9 @@
     spellHintSeen: false,
     activeSpells: [],
     lightningFx: [],
+    /* --- способности героев --- */
+    heroAbility: {},
+    heroFx: [],
     clock: 0
   };
 
@@ -953,6 +956,8 @@
     S.spellHintSeen = false;
     S.activeSpells = [];
     S.lightningFx = [];
+    S.heroAbility = {};
+    S.heroFx = [];
     S.clock = 0;
     S._flashText = null;
     S._flashUntil = 0;
@@ -1289,6 +1294,152 @@
     return Object.assign({}, base, ld, { lvl });
   }
 
+  /* ================= способности героев ================= */
+  // Одна активация на героя за бой. Кнопка живёт в ленте войск на карточке героя.
+  function heroAbilityOf(id) {
+    const def = Sky.Data && Sky.Data.units && Sky.Data.units[id];
+    return (def && def.ability) || null;
+  }
+
+  function heroUnitOf(id) {
+    for (let i = 0; i < S.units.length; i++) {
+      const u = S.units[i];
+      if (!u.dead && u.id === id) return u;
+    }
+    return null;
+  }
+
+  function cryMult(u) {
+    return u && u.cryFactor > 1 ? u.cryFactor : 1;
+  }
+
+  function heroAbilityUsed(id) {
+    return !!(S.heroAbility[id] && S.heroAbility[id].used);
+  }
+
+  // Центр зоны: текущая цель героя, иначе самое плотное скопление обороны.
+  function bestDefenseCenter(hero, radius) {
+    const hx = hero ? hero.x : N / 2;
+    const hy = hero ? hero.y : N / 2;
+    if (hero && hero.target && !hero.target.destroyed && hero.target.cx != null) {
+      return { x: hero.target.cx, y: hero.target.cy };
+    }
+    let best = { x: hx, y: hy };
+    let bestScore = -Infinity;
+    for (let i = 0; i < S.defenses.length; i++) {
+      const d = S.defenses[i];
+      if (d.destroyed) continue;
+      let n = 0;
+      for (let k = 0; k < S.defenses.length; k++) {
+        const e = S.defenses[k];
+        if (e.destroyed) continue;
+        if (Math.hypot(e.cx - d.cx, e.cy - d.cy) <= radius) n++;
+      }
+      const dist = Math.hypot(d.cx - hx, d.cy - hy);
+      const score = n * 100 - dist;
+      if (score > bestScore) { bestScore = score; best = { x: d.cx, y: d.cy }; }
+    }
+    return best;
+  }
+
+  function activateHeroAbility(id) {
+    if (!id || S.over) return { ok: false, error: 'Бой окончен' };
+    const ab = heroAbilityOf(id);
+    if (!ab) return { ok: false, error: 'Нет способности' };
+    if (!S.heroSet[id] || !S.heroUsed[id]) {
+      flashHint('Сначала высади героя');
+      return { ok: false, error: 'Герой не в бою' };
+    }
+    if (heroAbilityUsed(id)) {
+      flashHint('Способность уже использована');
+      return { ok: false, error: 'Способность уже использована' };
+    }
+    const hero = heroUnitOf(id);
+    if (!hero) {
+      flashHint('Герой пал');
+      return { ok: false, error: 'Герой пал' };
+    }
+    const radius = Math.max(1, ab.radius || 5);
+    const duration = Math.max(0.5, ab.duration || 6);
+    const center = (ab.id === 'cry')
+      ? { x: hero.x, y: hero.y }
+      : bestDefenseCenter(hero, radius);
+    const fx = {
+      kind: ab.id,
+      heroId: id,
+      name: ab.name || id,
+      color: ab.color || '#ffcf57',
+      x: center.x,
+      y: center.y,
+      r: radius,
+      dur: duration,
+      until: S.clock + duration,
+      seed: Math.random() * 1000
+    };
+    if (ab.id === 'cry') {
+      fx.factor = Math.max(1.05, ab.factor || 1.4);
+    } else if (ab.id === 'arrow_rain') {
+      fx.dps = Math.max(1, (hero.dps || 100) * (ab.factor || 4));
+    } else if (ab.id === 'vortex') {
+      fx.slow = Math.max(1.05, ab.factor || 1.6);
+      fx.missChance = clamp(ab.missChance != null ? ab.missChance : 0.3, 0, 0.8);
+    }
+    S.heroAbility[id] = { used: true, at: S.clock, abilityId: ab.id };
+    S.heroFx.push(fx);
+    updateHeroAbilities(0);
+    addEffect('puff', fx.x, fx.y, 0.8, 34);
+    addEffect('spark', fx.x, fx.y, 0.5, 24);
+    sfx('magic');
+    flashHint((ab.name || 'Способность') + '!');
+    updateTray();
+    return { ok: true, ability: ab, effect: fx };
+  }
+
+  function updateHeroAbilities(dt) {
+    for (let i = 0; i < S.units.length; i++) S.units[i].cryFactor = 0;
+    if (!S.heroFx.length) return;
+    const keep = [];
+    for (let i = 0; i < S.heroFx.length; i++) {
+      const fx = S.heroFx[i];
+      if (S.clock >= fx.until) continue;
+      keep.push(fx);
+      if (fx.kind === 'cry') {
+        const owner = heroUnitOf(fx.heroId);
+        if (owner) { fx.x = owner.x; fx.y = owner.y; }
+        for (let k = 0; k < S.units.length; k++) {
+          const u = S.units[k];
+          if (u.dead) continue;
+          if (Math.hypot(u.x - fx.x, u.y - fx.y) > fx.r + 0.2) continue;
+          u.cryFactor = Math.max(u.cryFactor || 0, fx.factor);
+        }
+      } else if (fx.kind === 'arrow_rain') {
+        for (let k = 0; k < S.defenses.length; k++) {
+          const d = S.defenses[k];
+          if (d.destroyed) continue;
+          if (Math.hypot(d.cx - fx.x, d.cy - fx.y) > fx.r + 0.3) continue;
+          damageBuilding(d, fx.dps * dt, 'hero');
+        }
+        if (dt > 0 && Math.random() < dt * 7) {
+          const a = Math.random() * TAU;
+          const rr = Math.random() * fx.r;
+          addEffect('slash', fx.x + Math.cos(a) * rr, fx.y + Math.sin(a) * rr, 0.25, 12);
+        }
+      } else if (fx.kind === 'vortex') {
+        for (let k = 0; k < S.defenses.length; k++) {
+          const d = S.defenses[k];
+          if (d.destroyed) continue;
+          if (Math.hypot(d.cx - fx.x, d.cy - fx.y) > fx.r + 0.3) continue;
+          d.heroSlowUntil = Math.max(d.heroSlowUntil || 0, fx.until);
+          if (!(d.heroSlowFactor > 0) || d.heroSlowFactor > fx.slow) d.heroSlowFactor = fx.slow;
+          d.heroMissUntil = Math.max(d.heroMissUntil || 0, fx.until);
+          d.heroMissChance = Math.max(d.heroMissChance || 0, fx.missChance);
+        }
+        if (dt > 0 && Math.random() < dt * 4) addEffect('wind', fx.x, fx.y, 0.7, 40);
+      }
+    }
+    S.heroFx = keep;
+  }
+
   /* ================= заклинания: данные ================= */
   function thNow() {
     try {
@@ -1513,7 +1664,7 @@
   }
 
   function moveMult(u) {
-    return rageMult(u) * slowMult(u);
+    return rageMult(u) * slowMult(u) * cryMult(u);
   }
 
   // Длительность дуги прыжка подбираем по скорости, чтобы всадник
@@ -1745,7 +1896,7 @@
     u.anim = 0.42;
     const tp = targetPoint(u, b);
     u.attackDir = Math.atan2(tp.y - u.y, tp.x - u.x);
-    const dmg = Math.max(1, u.dps * u.attackSpeed * rageMult(u) * unitDamageMult(u));
+    const dmg = Math.max(1, u.dps * u.attackSpeed * rageMult(u) * unitDamageMult(u) * cryMult(u));
     const dist = Math.hypot(u.x - tp.x, u.y - tp.y);
     const ranged = u.range > 1.1 || (u.def && u.def.projectile && u.def.projectile !== 'none');
     if (ranged) {
@@ -2178,14 +2329,22 @@
     const poisonSlow = d.poisonUntil > S.clock ? 1.5 : 1;
     // проклятие: −30 % к скорости стрельбы (кулдаун делится на 0.7)
     const curseRate = d.curseUntil > S.clock ? clamp(d.curseAttackSlow || 0.7, 0.2, 1) : 1;
-    const cd = d.meta.attackSpeed * poisonSlow / curseRate;
+    // вихрь Принца замедляет перезарядку
+    const whirlSlow = (d.heroSlowUntil > S.clock && d.heroSlowFactor > 1) ? d.heroSlowFactor : 1;
+    const cd = d.meta.attackSpeed * poisonSlow * whirlSlow / curseRate;
     d.cd = cd;
     d.flash = 0.14;
     d.aim = Math.atan2(t.y - d.cy, t.x - d.cx);
     d.fireAngle = (d.aim * 180 / Math.PI + 360) % 360;
     d.fireLife = 0.16;
     d.fireT = d.fireLife;
-    // проклятие: −20 % к урону каждого выстрела (не меняет поведение яда)
+    // вихрь Принца сбивает прицел: часть выстрелов уходит в молоко
+    if (d.heroMissUntil > S.clock && Math.random() < (d.heroMissChance || 0)) {
+      d.cd = cd * 0.55;
+      addEffect('puff', t.x, t.y, 0.4, 12);
+      return;
+    }
+    // проклятие: −20 % к урону каждого выстрела
     const curseDmg = d.curseUntil > S.clock ? clamp(d.curseDamage || 0.8, 0.1, 1) : 1;
     const dmg = Math.max(1, d.meta.dps * d.meta.attackSpeed * poisonSlow * curseDmg);
     const from = { x: d.cx, y: d.cy };
@@ -2240,7 +2399,8 @@
       }
 
       if (d.isSweeper) {
-        // воздуходув: отталкивает воздушных
+        // воздуходув: отталкивает воздушных (вихрь Принца ослабляет поток)
+        const whirl = (d.heroSlowUntil > S.clock && d.heroSlowFactor > 1) ? d.heroSlowFactor : 1;
         const range = defenseRange(d);
         let pushed = false;
         for (let k = 0; k < S.units.length; k++) {
@@ -2249,8 +2409,8 @@
           const dx = u.x - d.cx, dy = u.y - d.cy;
           const dist = Math.hypot(dx, dy);
           if (dist > range || dist < 0.8) continue;
-          u.x += dx / dist * dt * 2.1;
-          u.y += dy / dist * dt * 2.1;
+          u.x += dx / dist * dt * 2.1 / whirl;
+          u.y += dy / dist * dt * 2.1 / whirl;
           u.x = clamp(u.x, 0.3, N - 0.3);
           u.y = clamp(u.y, 0.3, N - 0.3);
           pushed = true;
@@ -2277,6 +2437,7 @@
         d.charge = Math.min(1, d.charge + dt / INFERNO.rampTime);
         d.multiT += dt;
         const mult = 1 + 2 * d.charge; // одиночный луч: 1× → 3×
+        const whirlCut = (d.heroSlowUntil > S.clock && d.heroSlowFactor > 1) ? 1 / d.heroSlowFactor : 1;
 
         // Перегрев: непрерывный огонь дольше multiAfter секунд или 5+ уровень.
         if (!d.multi && (d.level >= 5 || d.multiT >= INFERNO.multiAfter)) {
@@ -2297,7 +2458,7 @@
           d.beamTargets = list;
           // Каждая цель получает долю DPS: 0.7 базового на старте, до 1.0 с разогревом.
           const share = INFERNO.multiShare + (1 - INFERNO.multiShare) * d.charge;
-          const dmg = Math.max(1, d.meta.dps) * share * dt;
+          const dmg = Math.max(1, d.meta.dps) * share * dt * whirlCut;
           for (let k = 0; k < list.length; k++) damageUnit(list[k], dmg);
           d.beam = 0.1;
           d.aim = Math.atan2(list[0].y - d.cy, list[0].x - d.cx);
@@ -2306,7 +2467,7 @@
         }
 
         d.beamTargets = null;
-        damageUnit(d.tgt, Math.max(1, d.meta.dps) * mult * dt);
+        damageUnit(d.tgt, Math.max(1, d.meta.dps) * mult * dt * whirlCut);
         d.beam = 0.1;
         d.aim = Math.atan2(d.tgt.y - d.cy, d.tgt.x - d.cx);
         if (Math.random() < dt * 1.5) sfx('shoot');
@@ -2686,7 +2847,16 @@
     hideDock();
     S.activeSpells.length = 0;
     S.lightningFx.length = 0;
+    S.heroFx.length = 0;
     for (let i = 0; i < S.units.length; i++) S.units[i].rageFactor = 0;
+    // Герои, побывавшие в бою, уходят на отдых (Принц — быстрее всех).
+    const usedHeroes = [];
+    for (const id in S.heroUsed) if (S.heroUsed[id]) usedHeroes.push(id);
+    if (usedHeroes.length) {
+      try {
+        if (Sky.State && typeof Sky.State.restHeroes === 'function') Sky.State.restHeroes(usedHeroes);
+      } catch (e) { console.warn('[battle] отдых героев', e); }
+    }
     S.result = res;
     S.loot = res.loot;
     S.finished = true;
@@ -2785,13 +2955,19 @@
     S.heroSet = {};
     S.heroUsed = {};
     S.order = [];
-    const HERO_ORDER = ['king', 'queen'];
+    const HERO_ORDER = ['king', 'queen', 'prince'];
     for (let i = 0; i < HERO_ORDER.length; i++) {
       const id = HERO_ORDER[i];
       const def = Sky.Data && Sky.Data.units && Sky.Data.units[id];
       if (!def) continue;
       const lvl = heroLevelOf(id);
       if (lvl <= 0) continue;
+      // Герой на отдыхе после прошлого боя в бой не берётся.
+      let resting = false;
+      try {
+        if (Sky.State && typeof Sky.State.heroIsResting === 'function') resting = !!Sky.State.heroIsResting(id);
+      } catch (e) { resting = false; }
+      if (resting) continue;
       S.heroSet[id] = true;
       S.heroUsed[id] = false;
       S.order.push(id);
@@ -2957,11 +3133,42 @@
           heroLabel.style.pointerEvents = 'none';
           card.appendChild(heroLabel);
         }
+        let abBtn = null;
+        const ab = isHero ? heroAbilityOf(id) : null;
+        if (ab) {
+          abBtn = el('button', 'hero-ab', '⚡');
+          abBtn.type = 'button';
+          abBtn.title = (ab.name || 'Способность') + ': ' + (ab.desc || '');
+          abBtn.setAttribute('aria-label', ab.name || 'Способность героя');
+          abBtn.style.position = 'absolute';
+          abBtn.style.right = compact ? '2px' : '4px';
+          abBtn.style.bottom = compact ? '2px' : '4px';
+          abBtn.style.width = compact ? '21px' : '24px';
+          abBtn.style.height = compact ? '21px' : '24px';
+          abBtn.style.minWidth = '0';
+          abBtn.style.minHeight = '0';
+          abBtn.style.padding = '0';
+          abBtn.style.borderRadius = '50%';
+          abBtn.style.border = '2px solid rgba(0,0,0,.35)';
+          abBtn.style.zIndex = '5';
+          abBtn.style.fontSize = compact ? '11px' : '13px';
+          abBtn.style.lineHeight = '1';
+          abBtn.style.display = 'flex';
+          abBtn.style.alignItems = 'center';
+          abBtn.style.justifyContent = 'center';
+          abBtn.style.boxShadow = '0 2px 0 rgba(0,0,0,.3)';
+          abBtn.style.cursor = 'pointer';
+          abBtn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            activateHeroAbility(id);
+          });
+          card.appendChild(abBtn);
+        }
         card.addEventListener('click', () => selectUnit(id));
         tray.appendChild(card);
         S.cards[id] = {
           card, cnt, name: def.name || id, level: lvl,
-          hero: isHero, heroLabel
+          hero: isHero, heroLabel, abBtn, ability: ab
         };
         drawThumb(cv, id);
       }
@@ -3185,6 +3392,21 @@
         c.heroLabel.style.background = used ? 'rgba(20,29,47,.85)' : '#ffcf57';
         c.heroLabel.style.color = used ? '#a9b6cf' : '#3a2a00';
       }
+      if (c.abBtn) {
+        const abUsed = heroAbilityUsed(id);
+        const active = S.heroFx.some(f => f.heroId === id && S.clock < f.until);
+        c.abBtn.disabled = abUsed;
+        c.abBtn.textContent = abUsed ? '✓' : '⚡';
+        c.abBtn.style.opacity = used ? '1' : '.5';
+        c.abBtn.style.background = abUsed ? 'rgba(20,29,47,.85)' : '#ffcf57';
+        c.abBtn.style.color = abUsed ? '#a9b6cf' : '#3a2a00';
+        c.abBtn.style.boxShadow = active ? '0 0 0 3px rgba(255,207,87,.55)' : '0 2px 0 rgba(0,0,0,.3)';
+        c.abBtn.style.cursor = (used && !abUsed) ? 'pointer' : 'default';
+        c.abBtn.title = abUsed
+          ? (c.ability && c.ability.name ? c.ability.name : 'Способность') + ': использована'
+          : (c.ability && c.ability.name ? c.ability.name : 'Способность') +
+            (used ? '' : ': сначала высади героя');
+      }
     }
     if (S.selected) {
       const isHero = !!S.heroSet[S.selected];
@@ -3193,6 +3415,15 @@
     }
     updateSpellTray();
     updateHint();
+  }
+
+  function deployHint() {
+    let txt = 'Тапни по зелёной зоне';
+    if (S.selected && S.heroSet[S.selected]) {
+      const ab = heroAbilityOf(S.selected);
+      if (ab && S.heroUsed[S.selected] && !heroAbilityUsed(S.selected)) txt += ' · ⚡ ' + ab.name;
+    }
+    return txt;
   }
 
   function updateHint() {
@@ -3207,8 +3438,8 @@
     if (S.finished || (S.over && !S.result)) txt = '';
     else if (S.selectedSpell) txt = 'Тапни по полю — заклинание сработает';
     else if (S.spellTray === 'spells') txt = spellTotalCount() > 0 ? 'Выбери заклинание' : 'Заклинания кончились';
-    else if (!S.started) txt = S.selected ? 'Тапни по зелёной зоне' : 'Выбери войско';
-    else txt = S.selected ? 'Тапни по зелёной зоне' : (availableLeft() > 0 ? 'Выбери войско' : 'Войска кончились');
+    else if (!S.started) txt = S.selected ? deployHint() : 'Выбери войско';
+    else txt = S.selected ? deployHint() : (availableLeft() > 0 ? 'Выбери войско' : 'Войска кончились');
     if (!S.selected && !S.selectedSpell && S.started && availableLeft() === 0 && S.units.length === 0) txt = 'Бой окончен';
     if (S.ui.hint.textContent !== txt) S.ui.hint.textContent = txt;
     S.ui.hint.classList.toggle('hide', !txt || S.finished);
@@ -4046,6 +4277,68 @@
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.ellipse(0, 0, rr.rx * 0.92, rr.ry * 0.92, 0, -Math.PI / 2, -Math.PI / 2 + TAU * k);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  // Зоны способностей героев: живут поверх зон заклинаний.
+  function drawHeroAbilityZones(ctx, now) {
+    if (!S.heroFx.length) return;
+    for (let i = 0; i < S.heroFx.length; i++) {
+      const fx = S.heroFx[i];
+      if (S.clock >= fx.until) continue;
+      const p = Sky.Iso.project(fx.x, fx.y);
+      const rx = fx.r * Iso.TW / Math.SQRT2;
+      const ry = fx.r * Iso.TH / Math.SQRT2;
+      const pulse = 0.5 + 0.5 * Math.sin(now * 0.006 + fx.seed);
+      const left = Math.max(0, fx.until - S.clock);
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rx, ry, 0, 0, TAU);
+      ctx.globalAlpha = 0.12 + pulse * 0.08;
+      ctx.fillStyle = fx.color || '#ffcf57';
+      ctx.fill();
+      ctx.globalAlpha = 0.75;
+      ctx.strokeStyle = hexRgba(fx.color || '#ffcf57', 0.9);
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rx, ry, 0, 0, TAU);
+      ctx.stroke();
+      if (fx.kind === 'vortex') {
+        ctx.globalAlpha = 0.6;
+        ctx.strokeStyle = '#e6ffff';
+        ctx.lineWidth = 2.5;
+        for (let k = 0; k < 2; k++) {
+          const a0 = now * 0.003 + k * Math.PI + fx.seed;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, rx * (0.45 + k * 0.28), ry * (0.45 + k * 0.28), 0, a0, a0 + Math.PI * 1.25);
+          ctx.stroke();
+        }
+      } else if (fx.kind === 'arrow_rain') {
+        ctx.globalAlpha = 0.7;
+        ctx.strokeStyle = '#ffe28a';
+        ctx.lineWidth = 1.6;
+        for (let k = 0; k < 5; k++) {
+          const a = now * 0.002 + k * 1.37 + fx.seed;
+          const rr = 0.25 + (k % 3) * 0.25;
+          const ax = Math.cos(a) * rx * rr;
+          const ay = Math.sin(a) * ry * rr;
+          ctx.beginPath();
+          ctx.moveTo(ax, ay - 14);
+          ctx.lineTo(ax, ay + 4);
+          ctx.stroke();
+        }
+      }
+      if (left > 0 && fx.dur > 0.4) {
+        const k = Math.min(1, left / fx.dur);
+        ctx.globalAlpha = 0.5;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, rx * 0.9, ry * 0.9, 0, -Math.PI / 2, -Math.PI / 2 + TAU * k);
         ctx.stroke();
       }
       ctx.restore();
@@ -5117,6 +5410,7 @@
       drawTerrain(ctx, now);
       drawDeployZone(ctx, now);
       drawSpellZones(ctx, now);
+      drawHeroAbilityZones(ctx, now);
       drawSpellTarget(ctx, now);
 
       // травяной след под 3D-зданиями противника
@@ -5207,6 +5501,7 @@
       }
       if (!S.over) {
         updateSpells(dt);
+        updateHeroAbilities(dt);
         updateUnits(dt);
         updateTraps(dt);
         updateDefenses(dt);
@@ -5513,6 +5808,8 @@
       S.traps.length = 0;
       S.activeSpells.length = 0;
       S.lightningFx.length = 0;
+      S.heroFx.length = 0;
+      S.heroAbility = {};
       const fx = fxModule();
       if (fx && typeof fx.clear === 'function') {
         try { fx.clear(); } catch (e) { /* ignore */ }
@@ -5580,7 +5877,13 @@
     resetCombat: resetCombat,
     INFERNO: INFERNO,
     BOMB_DEATH: BOMB_DEATH,
-    BOMB_DEATH_ON_SPELL: BOMB_DEATH_ON_SPELL
+    BOMB_DEATH_ON_SPELL: BOMB_DEATH_ON_SPELL,
+    heroAbilityOf: heroAbilityOf,
+    activateHeroAbility: activateHeroAbility,
+    updateHeroAbilities: updateHeroAbilities,
+    heroAbilityUsed: heroAbilityUsed,
+    heroUnitOf: heroUnitOf,
+    cryMult: cryMult
   };
   Sky.Battle.start = function (params) {
     register();

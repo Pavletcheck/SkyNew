@@ -62,7 +62,11 @@
         buildings: [],
         army: {},
         training: [],
-        heroes: { king: { level: 0 }, queen: { level: 0 } },
+        heroes: {
+          king: { level: 0, restUntil: 0 },
+          queen: { level: 0, restUntil: 0 },
+          prince: { level: 0, restUntil: 0 }
+        },
         spells: {},
         spellQueue: [],
         research: { levels: {}, job: null },
@@ -174,7 +178,8 @@
           g.training = g.training || [];
           g.spells = g.spells || {};
           g.spellQueue = g.spellQueue || [];
-          g.heroes = g.heroes || { king: { level: 0 }, queen: { level: 0 } };
+          g.heroes = g.heroes || {};
+          this.migrateHeroes();
           // Исследования появились позже: старым сейвам переносим прежний
           // уровень войск (по лаборатории и Цитадели), чтобы прогресс не пропал.
           if (!g.research || typeof g.research !== 'object') {
@@ -1310,6 +1315,13 @@
     // стоил 80), теперь стоимость поднята в 30 раз от старой базы и растёт
     // с уровнем: 1→2 у рыцаря ≈ 2 400, у дракона ≈ 240 000.
     // Это в разы дешевле таблицы CoC, но без гринда на десятки миллионов.
+    // Валюта исследования: тёмные войска качаются за мрак, светлые — за эфир.
+    researchCurrency(id) {
+      const u = Sky.Data && Sky.Data.units && Sky.Data.units[id];
+      const ld = u && u.levels && u.levels[0];
+      return (ld && ld.currency === 'dark') ? 'dark' : 'elixir';
+    },
+
     researchCost(id) {
       const next = this.nextResearchDef(id);
       if (!next || next.lvl <= 1) return 0;
@@ -1354,7 +1366,8 @@
       const next = u.levels[cur];
       if (!next) return 'Максимальный уровень';
       if ((next.th || 1) > this.thLevel()) return 'Нужна Цитадель ' + (next.th || 1);
-      if (this.amount('elixir') < this.researchCost(id)) return 'Не хватает эфира';
+      const payCur = this.researchCurrency(id);
+      if (this.amount(payCur) < this.researchCost(id)) return 'Не хватает ' + this.currencyName(payCur);
       return '';
     },
 
@@ -1368,7 +1381,8 @@
       const next = this.nextResearchDef(id);
       if (!next) return { ok: false, error: 'Максимальный уровень' };
       const cost = this.researchCost(id);
-      if (!this.spend(cost, 'elixir')) return { ok: false, error: 'Не хватает эфира' };
+      const cur = this.researchCurrency(id);
+      if (!this.spend(cost, cur)) return { ok: false, error: 'Не хватает ' + this.currencyName(cur) };
       const now = this.now();
       const secs = this.researchSeconds(id);
       const r = this._researchState();
@@ -1693,13 +1707,86 @@
     },
 
     /* ================= герои ================= */
+    heroIds() {
+      const units = (Sky.Data && Sky.Data.units) || {};
+      const out = [];
+      for (const id in units) if (units[id] && units[id].kind === 'hero') out.push(id);
+      return out;
+    },
+
+    // Состояние героя всегда объект: старые сейвы не знают об отдыхе,
+    // поэтому дозаполняем поля и чиним битые значения.
+    _heroState(id) {
+      const g = this.game;
+      if (!g || !id) return null;
+      if (!g.heroes || typeof g.heroes !== 'object') g.heroes = {};
+      let h = g.heroes[id];
+      if (!h || typeof h !== 'object') h = g.heroes[id] = { level: 0, restUntil: 0 };
+      if (typeof h.level !== 'number' || !isFinite(h.level) || h.level < 0) h.level = 0;
+      h.level = Math.floor(h.level);
+      if (typeof h.restUntil !== 'number' || !isFinite(h.restUntil) || h.restUntil < 0) h.restUntil = 0;
+      if (h.upgrading === undefined) h.upgrading = false;
+      return h;
+    },
+
+    // Миграция сейвов: у всех героев из данных должны быть level/restUntil.
+    migrateHeroes() {
+      const g = this.game;
+      if (!g) return;
+      const ids = this.heroIds();
+      if (!ids.length) ids.push('king', 'queen', 'prince');
+      for (const id of ids) this._heroState(id);
+    },
+
     heroAltarLevel() {
       const b = this.game.buildings.find(b => b.type === 'hero_altar' && b.level > 0);
       return b ? b.level : 0;
     },
 
     heroLevel(id) {
-      return (this.game.heroes[id] && this.game.heroes[id].level) || 0;
+      const h = this._heroState(id);
+      return (h && h.level) || 0;
+    },
+
+    // Минуты отдыха после боя: у каждого героя своё значение из данных.
+    heroRestMinutes(id) {
+      const u = Sky.Data && Sky.Data.units && Sky.Data.units[id];
+      const m = Number(u && u.restMinutes);
+      if (!isFinite(m) || m <= 0) return 15;
+      return Math.max(1, Math.min(60, Math.round(m)));
+    },
+
+    heroRestLeft(id) {
+      if (this.heroLevel(id) <= 0) return 0;
+      const h = this._heroState(id);
+      if (!h) return 0;
+      return Math.max(0, (h.restUntil - this.now()) / 1000);
+    },
+
+    heroIsResting(id) {
+      return this.heroRestLeft(id) > 0;
+    },
+
+    canBattleHero(id) {
+      return this.heroLevel(id) > 0 && !this.heroIsResting(id);
+    },
+
+    // После боя герои уходят на отдых. Возвращает список, чтобы UI/тесты
+    // могли показать, кто и на сколько выбыл.
+    restHeroes(ids) {
+      const now = this.now();
+      const rested = [];
+      if (!Array.isArray(ids)) return { rested: rested };
+      for (const id of ids) {
+        if (!id || this.heroLevel(id) <= 0) continue;
+        const minutes = this.heroRestMinutes(id);
+        const h = this._heroState(id);
+        const until = now + minutes * 60000;
+        if (!(h.restUntil > until)) h.restUntil = until;
+        rested.push({ id: id, until: until, minutes: minutes });
+      }
+      if (rested.length) this.changed();
+      return { rested: rested };
     },
 
     upgradeHero(id) {
@@ -1714,7 +1801,9 @@
       // герой улучшается мгновенно: бригада не требуется и не занимается
       if (!this.canAfford(ld.cost || 0, ld.currency || 'dark')) return { ok: false, error: 'Не хватает ресурсов' };
       this.spend(ld.cost || 0, ld.currency || 'dark');
-      this.game.heroes[id] = { level: next, upgrading: false };
+      const h = this._heroState(id);
+      h.level = next;
+      h.upgrading = false;
       this.changed();
       return { ok: true };
     },
@@ -2037,7 +2126,18 @@
       return Math.max(1000, ms || DEFENSE_PERIOD);
     },
 
-    // Рейтинг обороны: пушки/башни (вес типа × уровень), стены, ловушки и сама Цитадель.
+    // Рейтинг обороны: пушки/башни (вес типа × уровень), стены, ловушки,
+    // прокачанные герои и сама Цитадель. Герои усиливают «Журнал бурь».
+    heroDefenseBonus() {
+      if (!this.game) return 0;
+      let bonus = 0;
+      for (const id of this.heroIds()) {
+        const lvl = this.heroLevel(id);
+        if (lvl > 0) bonus += 6 + lvl * 2;
+      }
+      return bonus;
+    },
+
     defenseRating() {
       const g = this.game;
       if (!g) return 0;
@@ -2055,12 +2155,16 @@
         }
       }
       rating += this.thLevel() * 8;
+      rating += this.heroDefenseBonus();
       return Math.round(rating * 10) / 10;
     },
 
     defenseSummary() {
       const g = this.game;
-      const out = { rating: this.defenseRating(), defenses: 0, walls: 0, traps: 0, th: this.thLevel() };
+      const out = {
+        rating: this.defenseRating(), defenses: 0, walls: 0, traps: 0,
+        heroes: 0, heroBonus: this.heroDefenseBonus(), th: this.thLevel()
+      };
       if (!g) return out;
       for (const b of g.buildings || []) {
         const d = this.def(b.type);
@@ -2069,6 +2173,7 @@
         else if (b.type === 'wall' || d.category === 'wall') out.walls++;
         else if (d.category === 'trap' || d.isTrap) out.traps++;
       }
+      out.heroes = this.heroIds().filter(id => this.heroLevel(id) > 0).length;
       return out;
     },
 

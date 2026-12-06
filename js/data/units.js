@@ -1378,6 +1378,16 @@
     "range": 1.0,
     "projectile": "none",
     "color": "#e0a030",
+    "restMinutes": 15,
+    "ability": {
+      "id": "cry",
+      "name": "Клич",
+      "desc": "Боевой клич: союзники рядом бьют сильнее и двигаются быстрее.",
+      "duration": 8,
+      "radius": 7,
+      "factor": 1.45,
+      "color": "#ffcf57"
+    },
     "desc": "Король — танковый герой ближнего боя. Держит удар и разбрасывает врагов вокруг себя.",
     "levels": [
       {
@@ -1836,6 +1846,16 @@
     "range": 5.0,
     "projectile": "arrow",
     "color": "#c060a0",
+    "restMinutes": 20,
+    "ability": {
+      "id": "arrow_rain",
+      "name": "Ливень стрел",
+      "desc": "Залп по области: осыпает стрелами скопление обороны.",
+      "duration": 2.5,
+      "radius": 5,
+      "factor": 4,
+      "color": "#c060a0"
+    },
     "desc": "Королева — дальний герой: наносит огромный урон с безопасной дистанции.",
     "levels": [
       {
@@ -2275,6 +2295,146 @@
         "cost": 55000,
         "currency": "dark",
         "time": 25920,
+        "trainTime": 0,
+        "labLevel": 0
+      }
+    ]
+  },
+  "prince": {
+    "id": "prince",
+    "name": "Ветряной принц",
+    "kind": "hero",
+    "role": "hero",
+    "housing": 0,
+    "unlockTH": 9,
+    "unlockBarracks": 0,
+    "targets": "ground",
+    "flying": true,
+    "speed": 22,
+    "attackSpeed": 1.0,
+    "range": 1.2,
+    "projectile": "none",
+    "color": "#6fd6e6",
+    "restMinutes": 10,
+    "ability": {
+      "id": "vortex",
+      "name": "Вихрь",
+      "desc": "Вихрь: замедляет оборону в зоне и сбивает ей прицел.",
+      "duration": 6,
+      "radius": 5,
+      "factor": 1.6,
+      "missChance": 0.35,
+      "color": "#6fd6e6"
+    },
+    "desc": "Ветряной принц — воздушный герой: летает над стенами и обрушивает на оборону вихрь.",
+    "levels": [
+      {
+        "lvl": 1,
+        "th": 9,
+        "dps": 118,
+        "hp": 700,
+        "cost": 0,
+        "currency": "dark",
+        "time": 0,
+        "trainTime": 0,
+        "labLevel": 0
+      },
+      {
+        "lvl": 2,
+        "th": 9,
+        "dps": 122,
+        "hp": 730,
+        "cost": 5000,
+        "currency": "dark",
+        "time": 864,
+        "trainTime": 0,
+        "labLevel": 0
+      },
+      {
+        "lvl": 3,
+        "th": 9,
+        "dps": 126,
+        "hp": 760,
+        "cost": 5500,
+        "currency": "dark",
+        "time": 1728,
+        "trainTime": 0,
+        "labLevel": 0
+      },
+      {
+        "lvl": 4,
+        "th": 9,
+        "dps": 130,
+        "hp": 795,
+        "cost": 6000,
+        "currency": "dark",
+        "time": 3456,
+        "trainTime": 0,
+        "labLevel": 0
+      },
+      {
+        "lvl": 5,
+        "th": 9,
+        "dps": 135,
+        "hp": 825,
+        "cost": 6500,
+        "currency": "dark",
+        "time": 4320,
+        "trainTime": 0,
+        "labLevel": 0
+      },
+      {
+        "lvl": 6,
+        "th": 9,
+        "dps": 140,
+        "hp": 860,
+        "cost": 7000,
+        "currency": "dark",
+        "time": 5184,
+        "trainTime": 0,
+        "labLevel": 0
+      },
+      {
+        "lvl": 7,
+        "th": 9,
+        "dps": 145,
+        "hp": 895,
+        "cost": 7500,
+        "currency": "dark",
+        "time": 6048,
+        "trainTime": 0,
+        "labLevel": 0
+      },
+      {
+        "lvl": 8,
+        "th": 9,
+        "dps": 150,
+        "hp": 930,
+        "cost": 8000,
+        "currency": "dark",
+        "time": 6912,
+        "trainTime": 0,
+        "labLevel": 0
+      },
+      {
+        "lvl": 9,
+        "th": 9,
+        "dps": 156,
+        "hp": 965,
+        "cost": 8500,
+        "currency": "dark",
+        "time": 7776,
+        "trainTime": 0,
+        "labLevel": 0
+      },
+      {
+        "lvl": 10,
+        "th": 9,
+        "dps": 162,
+        "hp": 1000,
+        "cost": 10000,
+        "currency": "dark",
+        "time": 8640,
         "trainTime": 0,
         "labLevel": 0
       }

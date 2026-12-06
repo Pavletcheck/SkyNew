@@ -720,12 +720,35 @@ UNIT_SPECS = [
 
 HERO_SPECS = [
     dict(id="king", name="Король", src="Король варваров", unlock=7, range=1.0, attackSpeed=1.2,
-         speed=16, color="#e0a030", projectile="none",
+         speed=16, color="#e0a030", projectile="none", rest_minutes=15,
+         ability=dict(id="cry", name="Клич", duration=8, radius=7, factor=1.45,
+                      color="#ffcf57",
+                      desc="Боевой клич: союзники рядом бьют сильнее и двигаются быстрее."),
          lvl1_override={"dps": 102, "hp": 1445},
          desc="Король — танковый герой ближнего боя. Держит удар и разбрасывает врагов вокруг себя."),
     dict(id="queen", name="Королева", src="Королева лучниц", unlock=9, range=5.0, attackSpeed=0.75,
-         speed=24, color="#c060a0", projectile="arrow",
+         speed=24, color="#c060a0", projectile="arrow", rest_minutes=20,
+         ability=dict(id="arrow_rain", name="Ливень стрел", duration=2.5, radius=5, factor=4,
+                      color="#c060a0",
+                      desc="Залп по области: осыпает стрелами скопление обороны."),
          desc="Королева — дальний герой: наносит огромный урон с безопасной дистанции."),
+    # Третий герой не из CSV: уровни задаются здесь, чтобы генератор работал без
+    # правок таблиц. 10 уровней, TH9, цена в мраке.
+    dict(id="prince", name="Ветряной принц", src="Ветряной принц", unlock=9, range=1.2,
+         attackSpeed=1.0, speed=22, color="#6fd6e6", projectile="none", flying=True,
+         rest_minutes=10,
+         ability=dict(id="vortex", name="Вихрь", duration=6, radius=5, factor=1.6,
+                      missChance=0.35, color="#6fd6e6",
+                      desc="Вихрь: замедляет оборону в зоне и сбивает ей прицел."),
+         synthetic_levels=[
+             dict(lvl=i, th=9,
+                  dps=[118, 122, 126, 130, 135, 140, 145, 150, 156, 162][i - 1],
+                  hp=[700, 730, 760, 795, 825, 860, 895, 930, 965, 1000][i - 1],
+                  cost=[0, 5000, 5500, 6000, 6500, 7000, 7500, 8000, 8500, 10000][i - 1],
+                  time=[0, 864, 1728, 3456, 4320, 5184, 6048, 6912, 7776, 8640][i - 1])
+             for i in range(1, 11)
+         ],
+         desc="Ветряной принц — воздушный герой: летает над стенами и обрушивает на оборону вихрь."),
 ]
 
 
@@ -787,7 +810,11 @@ def build_units() -> dict:
 
     for spec in HERO_SPECS:
         levels = []
-        for row in HERO_BY_NAME[spec["src"]]:
+        hero_rows = HERO_BY_NAME.get(spec["src"], [])
+        if spec.get("synthetic_levels"):
+            levels = [dict(l, currency="dark", trainTime=0, labLevel=0)
+                      for l in spec["synthetic_levels"]]
+        for row in ([] if spec.get("synthetic_levels") else hero_rows):
             th = to_int(row["Мин. TH"])
             if th is None or th > MAX_TH:
                 continue
@@ -822,9 +849,13 @@ def build_units() -> dict:
             "range": spec["range"],
             "projectile": spec["projectile"],
             "color": spec["color"],
+            "restMinutes": spec.get("rest_minutes", 15),
+            "ability": spec.get("ability"),
             "desc": spec["desc"],
             "levels": levels,
         }
+        if spec.get("flying"):
+            units[spec["id"]]["flying"] = True
     return units
 
 

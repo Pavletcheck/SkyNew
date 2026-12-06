@@ -56,7 +56,7 @@
     } catch (e) { return 0; }
   }
   function heroBest() {
-    return Math.max(heroLevelOf('king'), heroLevelOf('queen'));
+    return Math.max(heroLevelOf('king'), heroLevelOf('queen'), heroLevelOf('prince'));
   }
   function thOf(g) {
     try { return Sky.State.thLevel ? Sky.State.thLevel() : 1; } catch (e) { return 1; }
