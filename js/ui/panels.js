@@ -308,7 +308,7 @@
     '.hero-locked canvas{width:100%;height:100%;display:block;filter:brightness(0) opacity(.34);}',
     '.hero-locked b{font-size:14px;}',
     '.hero-locked span{font-size:12px;color:var(--dim);}',
-    '.heroes-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:8px 0 2px;}',
+    '.heroes-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:10px;margin:8px 0 2px;}',
     '.heroes-grid .unit-card{margin:0;}',
     '.heroes-grid .hero-card .uc-art{height:92px;}',
     '.hero-card .uc-btns .btn{font-size:16px;white-space:normal;line-height:1.05;padding:0 4px;}',
@@ -319,6 +319,7 @@
     '.uc-hero-note{display:flex;align-items:center;justify-content:center;gap:4px;',
     '  font-size:11.5px;line-height:1.1;color:#ffcf9a;text-align:center;}',
     '.uc-hero-note svg{width:14px;height:14px;flex:none;}',
+    '.uc-ability{font-size:11px;line-height:1.15;color:#ffe28a;text-align:center;margin-top:2px;}',
     '@media (max-width:370px){.heroes-grid{gap:6px;}.heroes-grid .hero-card .uc-art{height:78px;}}',
 
     /* --- шаблоны армии --- */
@@ -1242,6 +1243,7 @@
     const thNeed = Math.max((u.unlockTH || 1), next ? (next.th || 1) : 0);
     const altarLocked = altar <= 0;
     const thLocked = thNeed > th;
+    const restLeft = (Sky.State.heroRestLeft && Sky.State.heroRestLeft(u.id)) || 0;
     let label = 'Максимум';
     let costHTML = '';
     let note = '';
@@ -1266,11 +1268,21 @@
         if (!afford) cls += ' poor';
       }
     }
+    const restHTML = restLeft > 0
+      ? '<div class="uc-hero-note uc-rest" data-rest="' + esc(u.id) + '">' + icon('clock') +
+        '<span>' + esc(restLabel(restLeft)) + '</span></div>'
+      : '';
+    const abHTML = u.ability
+      ? '<div class="uc-ability" title="' + esc(u.ability.desc || '') + '">⚡ ' +
+        esc(u.ability.name || 'Способность') + '</div>'
+      : '';
     return [
-      '<div class="unit-card hero-card' + (lvl > 0 ? ' owned' : '') + '" data-hero="' + esc(u.id) + '">',
+      '<div class="unit-card hero-card' + (lvl > 0 ? ' owned' : '') + (restLeft > 0 ? ' resting' : '') + '" data-hero="' + esc(u.id) + '">',
       '  <div class="uc-art"><canvas></canvas></div>',
       '  <div class="uc-name">' + esc(u.name || u.id) + '</div>',
       '  <div class="uc-lvl">' + (lvl > 0 ? 'Уровень ' + lvl : 'Не нанят') + '</div>',
+      abHTML,
+      restHTML,
       costHTML,
       note ? '  <div class="uc-hero-note">' + icon('lock') + '<span>' + esc(note) + '</span></div>' : '',
       '  <div class="uc-btns">',
@@ -1278,6 +1290,11 @@
       '  </div>',
       '</div>'
     ].join('');
+  }
+
+  function restLabel(sec) {
+    const t = (Sky.State && Sky.State.formatTime) ? Sky.State.formatTime(sec) : (Math.ceil(sec) + 'с');
+    return 'Отдых ' + t;
   }
 
   function train(id, n) {
@@ -1757,6 +1774,7 @@
     const th = thLevel();
     const king = unitOf('king') || { id: 'king', name: 'Король', unlockTH: 7 };
     const queen = unitOf('queen') || { id: 'queen', name: 'Королева', unlockTH: 9 };
+    const prince = unitOf('prince') || { id: 'prince', name: 'Ветряной принц', unlockTH: 9 };
     const note = !altar
       ? '<div class="heroes-note">' + icon('lock') +
         '<span>Сначала построй <b>Зал героев</b>.</span></div>'
@@ -1764,11 +1782,33 @@
     return [
       '<div class="heroes-panel">',
       note,
-      '  <div class="heroes-grid">' + [king, queen].map(function (u) {
+      '  <div class="heroes-grid">' + [king, queen, prince].map(function (u) {
         return heroCardHTML(u, { altar: altar, th: th });
       }).join('') + '</div>',
       '</div>'
     ].join('');
+  }
+
+  // Таймер отдыха обновляется раз в секунду, пока зал открыт.
+  function startRestTimer(panel) {
+    if (!panel) return;
+    if (panel._restTimer) clearInterval(panel._restTimer);
+    panel._restTimer = setInterval(function () {
+      if (!panel.isConnected && !document.body.contains(panel)) {
+        clearInterval(panel._restTimer);
+        panel._restTimer = null;
+        return;
+      }
+      let expired = false;
+      panel.querySelectorAll('[data-rest]').forEach(function (el) {
+        const id = el.getAttribute('data-rest');
+        const left = (Sky.State.heroRestLeft && Sky.State.heroRestLeft(id)) || 0;
+        if (left <= 0) { expired = true; return; }
+        const span = el.querySelector('span');
+        if (span) span.textContent = restLabel(left);
+      });
+      if (expired) refreshHeroesPanel(panel);
+    }, 1000);
   }
 
   function refreshHeroesPanel(panel) {
@@ -1786,6 +1826,7 @@
       drawUnit(card.querySelector('canvas'), id);
       bindHeroCard(card, function () { refreshHeroesPanel(panel); });
     });
+    startRestTimer(panel);
   }
 
   UI.openHeroes = function () {

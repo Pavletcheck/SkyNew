@@ -10,7 +10,7 @@
   const capsule = U.capsule, line = U.line, star = U.star, glow = U.glow, coin = U.coin;
   const prism = U.prism;
 
-  const FLY = { balloon: 1, dragon: 1, baby_dragon: 1, minion: 1, lava_hound: 1, healer: 1 };
+  const FLY = { balloon: 1, dragon: 1, baby_dragon: 1, minion: 1, lava_hound: 1, healer: 1, prince: 1 };
 
   const SPEC = {
     knight: {
@@ -84,6 +84,12 @@
       skin: '#ffd2a8', cloth: '#8a5ab8', cloth2: '#6a3f96', pants: '#8a5ab8',
       belt: '#f6c945', boots: '#5a3f7a', hat: 'queencrown', weapon: 'bow', hair: '#e8823a',
       dress: '#9a6ac9', scale: 1.12
+    },
+    prince: {
+      skin: '#ffe0bb', cloth: '#5fc8d8', cloth2: '#3f9fb4', pants: '#4fb2c4',
+      belt: '#f6c945', boots: '#2f6f80', hat: 'none', weapon: 'none', hair: '#eaf6ff',
+      cape: '#a8ecf7', wings: 'feather', wingsCol1: '#bfefff', wingsCol2: '#7fd0e8',
+      dress: '#8fe0ec', scale: 1.1
     }
   };
 
@@ -998,8 +1004,8 @@
     const c = Object.assign({}, spec, {
       t, anim, teamCol,
       wings: spec.wings,
-      wingsCol1: type === 'minion' ? '#8a5fd0' : '#ffffff',
-      wingsCol2: type === 'minion' ? '#5b3f8f' : '#dfe6f2',
+      wingsCol1: spec.wingsCol1 || (type === 'minion' ? '#8a5fd0' : '#ffffff'),
+      wingsCol2: spec.wingsCol2 || (type === 'minion' ? '#5b3f8f' : '#dfe6f2'),
       orbCol: type === 'witch' ? '#b06fff' : '#7ee8ff',
       orbGlow: type === 'witch' ? 'rgba(180,110,255,0.6)' : 'rgba(120,230,255,0.6)'
     });
@@ -1090,6 +1096,24 @@
     if (type === 'queen') {
       // диадема в волосах
       for (let i = 0; i < 3; i++) star(ctx, -8 + i * 8, -51, 2.2, 'rgba(255,240,170,0.9)', false);
+    }
+    if (type === 'prince') {
+      // воздушный вихрь у ног
+      const spin = t * 0.004;
+      for (let i = 0; i < 3; i++) {
+        ctx.save();
+        ctx.translate(0, -4 + h.y);
+        ctx.rotate(spin + i * 2.1);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 17 + i * 4, 5.5 + i * 1.6, 0, 0, Math.PI * 1.45);
+        ctx.strokeStyle = 'rgba(150,240,255,' + (0.55 - i * 0.13).toFixed(2) + ')';
+        ctx.lineWidth = 2.2 - i * 0.45;
+        ctx.stroke();
+        ctx.restore();
+      }
+      // лёгкий ободок-диадема
+      poly(ctx, [[-8, -50], [-7, -55], [-2, -52], [3, -56], [8, -51]], '#bfefff', '#5fb6cc', 1.3);
+      star(ctx, 0, -57, 2, 'rgba(220,250,255,0.95)', false);
     }
     if (type === 'witch') {
       // зелье в руке
