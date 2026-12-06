@@ -12,6 +12,9 @@
   // «Журнал бурь»: асинхронные набеги ботов без реального боя
   const DEFENSE_PERIOD = 8 * 3600 * 1000;
   const DEFENSE_LOG_MAX = 20;
+  // журнал боёв: только итоги, без реплеев
+  const ATTACK_LOG_MAX = 30;
+  const SHIELD_HOURS = 4;
   const DEFENSE_WEIGHT = {
     cannon: 10, archer_tower: 11, mortar: 12, air_defense: 12,
     wizard_tower: 14, air_sweeper: 10, hidden_tesla: 14,
@@ -72,6 +75,7 @@
         research: { levels: {}, job: null },
         trophies: 0,
         attackLog: [],
+        shieldUntil: 0,
         // журнал бурь (асинхронная оборона)
         defenseLog: [],
         lastRaid: now,
@@ -207,7 +211,15 @@
             sound: true, music: true, quality: 'auto',
             sfxVolume: 0.8, musicVolume: 0.6, ambientVolume: 0.7
           }, g.settings || {});
-          g.attackLog = g.attackLog || [];
+          g.attackLog = Array.isArray(g.attackLog) ? g.attackLog.slice(0, ATTACK_LOG_MAX) : [];
+          for (const e of g.attackLog) {
+            if (!e || typeof e !== 'object') continue;
+            if (e.type !== 'pvp' && e.type !== 'pve') e.type = (e.trophies || 0) !== 0 ? 'pvp' : 'pve';
+            if (!e.loot || typeof e.loot !== 'object') e.loot = { gold: 0, elixir: 0, dark: 0 };
+          }
+          if (typeof g.shieldUntil !== 'number' || !isFinite(g.shieldUntil) || g.shieldUntil < 0) {
+            g.shieldUntil = 0;
+          }
           // миграция журнала бурь: старые сейвы не должны сразу получать набеги
           if (!Array.isArray(g.defenseLog)) g.defenseLog = [];
           g.defenseLog = g.defenseLog.slice(0, 20);
@@ -2084,9 +2096,13 @@
 
     applyBattleResult(res) {
       const g = this.game;
+      const stars = Math.max(0, Math.min(3, res.stars || 0));
+      const trophies = res.trophies || 0;
+      // ПвЕ приходит с trophies === 0; ПвП всегда меняет кубки (±).
+      const isPve = res.pvp === false || (res.pvp !== true && trophies === 0);
       g.stats.attacks += 1;
-      if (res.stars > 0) g.stats.wins += 1;
-      g.stats.stars += res.stars;
+      if (stars > 0) g.stats.wins += 1;
+      g.stats.stars += stars;
       if (res.loot) {
         const gAdd = this.gain('gold', res.loot.gold || 0);
         const eAdd = this.gain('elixir', res.loot.elixir || 0);
@@ -2095,25 +2111,70 @@
         g.stats.lootElixir += eAdd;
         res.loot = { gold: gAdd, elixir: eAdd, dark: dAdd };
       }
-      g.trophies = Math.max(0, g.trophies + (res.trophies || 0));
-      res.gems = (res.stars || 0) * 2;
+      const trophiesBefore = g.trophies;
+      g.trophies = Math.max(0, g.trophies + trophies);
+      const actualTrophies = g.trophies - trophiesBefore;
+      res.gems = stars * 2;
       if (res.gems) g.resources.gems = (g.resources.gems || 0) + res.gems;
-      g.attackLog.unshift({
+
+      const loot = res.loot || { gold: 0, elixir: 0, dark: 0 };
+      const entry = {
         at: this.now(),
-        stars: res.stars,
-        percent: res.percent,
-        trophies: res.trophies,
-        th: res.th
-      });
-      g.attackLog = g.attackLog.slice(0, 30);
+        stars,
+        percent: Math.max(0, Math.min(100, Math.round(res.percent || 0))),
+        trophies: actualTrophies,
+        th: res.th || 1,
+        type: isPve ? 'pve' : 'pvp',
+        loot: {
+          gold: Math.max(0, Math.round(loot.gold || 0)),
+          elixir: Math.max(0, Math.round(loot.elixir || 0)),
+          dark: Math.max(0, Math.round(loot.dark || 0))
+        }
+      };
+      // Неудачная ПвП-атака (0 звёзд) даёт щит на 4 часа:
+      // новые «бури» не приходят, кубки за них всё равно не отбираются.
+      if (!isPve && stars === 0) {
+        const until = this.grantShield(SHIELD_HOURS, this.now(), true);
+        if (until > this.now()) {
+          entry.shield = SHIELD_HOURS;
+          res.shieldUntil = until;
+        }
+      }
+      g.attackLog.unshift(entry);
+      g.attackLog = g.attackLog.slice(0, ATTACK_LOG_MAX);
       if (!res._xpAwarded) {
         res._xpAwarded = true;
-        const stars = Math.max(0, Math.min(3, res.stars || 0));
-        const isPve = res.trophies === 0; // в ПвП кубки всегда ±, в ПвЕ — 0
-        const gain = 10 + 5 * stars + (isPve ? 15 : 0);
+        const isPveXp = trophies === 0; // в ПвП кубки всегда ±, в ПвЕ — 0
+        const gain = 10 + 5 * stars + (isPveXp ? 15 : 0);
         this.awardXp(gain, 'battle:' + (g.stats.attacks + 1), true);
       }
       this.changed();
+    },
+
+    /* ================= щит после неудачной атаки ================= */
+    shieldLeft(now) {
+      const g = this.game;
+      if (!g) return 0;
+      const until = (typeof g.shieldUntil === 'number' && isFinite(g.shieldUntil)) ? g.shieldUntil : 0;
+      const at = (typeof now === 'number' && isFinite(now)) ? now : Date.now();
+      return Math.max(0, until - at);
+    },
+
+    hasShield(now) {
+      return this.shieldLeft(now) > 0;
+    },
+
+    // Продлевает щит, но никогда не сокращает уже действующий.
+    grantShield(hours, now, silent) {
+      const g = this.game;
+      if (!g) return 0;
+      const h = Math.max(0, Number(hours) || 0);
+      if (!h) return g.shieldUntil || 0;
+      const at = (typeof now === 'number' && isFinite(now)) ? now : Date.now();
+      const until = at + h * 3600 * 1000;
+      g.shieldUntil = Math.max(g.shieldUntil || 0, until);
+      if (!silent) this.changed();
+      return g.shieldUntil;
     },
 
     /* ================= журнал бурь (асинхронная оборона) ================= */
@@ -2182,6 +2243,7 @@
       const g = this.game;
       if (!g) return 0;
       now = now == null ? Date.now() : now;
+      if (this.shieldLeft(now) > 0) return 0;
       const last = (typeof g.lastRaid === 'number' && g.lastRaid > 0) ? g.lastRaid : now;
       const elapsed = Math.max(0, now - last);
       return elapsed >= this.defenseInterval() ? 1 : 0;
@@ -2196,6 +2258,14 @@
       if (typeof g.raidSeq !== 'number' || !isFinite(g.raidSeq)) g.raidSeq = 0;
 
       const now = (typeof opts.now === 'number' && isFinite(opts.now)) ? opts.now : Date.now();
+      // Щит блокирует новые бури, даже если набег «накопился».
+      const shieldLeft = this.shieldLeft(now);
+      if (shieldLeft > 0 && !opts.ignoreShield) {
+        return {
+          generated: 0, reports: [], rating: this.defenseRating(),
+          blocked: true, shieldLeft
+        };
+      }
       const interval = this.defenseInterval();
       const last = (typeof g.lastRaid === 'number' && g.lastRaid > 0) ? g.lastRaid : now;
       const elapsed = Math.max(0, now - last);
@@ -2216,6 +2286,7 @@
       // «Средний» набег для Цитадели: слабая база пробивается, сильная — держится.
       const baseline = 12 * Math.pow(th, 1.75);
       const reports = [];
+      let worstStars = 0;
 
       g.lastRaid = now;
 
@@ -2261,16 +2332,21 @@
         };
         reports.push(report);
         g.defenseLog.unshift(report);
+        if (stars > worstStars) worstStars = stars;
         g.defenseStars = Math.max(0, (g.defenseStars || 0) + stars);
         if (report.repelled) g.raidsRepelled = Math.max(0, (g.raidsRepelled || 0) + 1);
       }
 
       g.defenseLog = g.defenseLog.slice(0, DEFENSE_LOG_MAX);
+      // Разгром базы (3★) тоже даёт щит: набеги не идут стеной.
+      // force — ручной вызов/тесты, щит по нему не выдаём.
+      const shielded = worstStars >= 3 && !opts.force;
+      if (shielded) this.grantShield(SHIELD_HOURS, now, true);
       if (reports.length) {
         g.raidPending = true;
         this.changed();
       }
-      return { generated: reports.length, reports, rating };
+      return { generated: reports.length, reports, rating, shield: shielded ? SHIELD_HOURS : 0 };
     },
 
     unseenRaids() {

@@ -24,6 +24,52 @@
     const d = Sky.Data && Sky.Data.buildings && Sky.Data.buildings.townhall;
     return (d && d.name) || 'Цитадель';
   }
+
+  function leagueInfo(trophies) {
+    if (Sky.Leagues) return Sky.Leagues.progress(trophies);
+    return {
+      league: { name: 'Зелёные луга', color: '#7bd389' },
+      next: { name: 'Ветряные скалы', min: 400 },
+      trophies: trophies || 0, left: Math.max(0, 400 - (trophies || 0)),
+      pct: 0, max: false
+    };
+  }
+
+  function shieldText(ms) {
+    if (Sky.Pvp && typeof Sky.Pvp.formatLeft === 'function') return Sky.Pvp.formatLeft(ms);
+    const sec = Math.max(0, Math.ceil((ms || 0) / 1000));
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    return h > 0 ? h + 'ч ' + m + 'м' : m + 'м';
+  }
+
+  function shieldLeft() {
+    return (Sky.State && Sky.State.shieldLeft) ? Sky.State.shieldLeft() : 0;
+  }
+
+  function leagueBlock(trophies) {
+    const prog = leagueInfo(trophies);
+    const sub = prog.max
+      ? 'Высшая лига — выше только звёзды'
+      : 'До «' + prog.next.name + '»: ' + fmt(prog.left) + ' кубков';
+    return [
+      '<div class="prof-league" style="--lg:' + (prog.league.color || '#7bd389') + '">',
+      '  <div class="prof-league-top"><span class="prof-league-dot"></span>',
+      '    <b>' + esc(prog.league.name) + '</b><span>' + fmt(prog.trophies) + ' ★</span></div>',
+      '  <span class="prof-league-bar"><i style="width:' + prog.pct + '%"></i></span>',
+      '  <div class="prof-league-sub">' + esc(sub) + '</div>',
+      '</div>'
+    ].join('');
+  }
+
+  function shieldBlock(ms) {
+    if (!(ms > 0)) return '';
+    return [
+      '<div class="prof-shield">' + icon('shield'),
+      '<div><b>Щит предков</b><br>Бури не придут ещё ',
+      '<span data-shield-left>' + shieldText(ms) + '</span></div></div>'
+    ].join('');
+  }
   UI._style('profile', [
     '.sky-profile{position:absolute;left:0;right:0;bottom:0;top:calc(64px + var(--safe-t));',
     '  z-index:37;display:flex;flex-direction:column;padding:0;border-radius:24px 24px 0 0;overflow:hidden;}',
@@ -60,6 +106,25 @@
     '  border:2px solid rgba(0,0,0,.35);overflow:hidden;margin-top:5px;}',
     '.prof-xp-bar i{display:block;height:100%;border-radius:999px;',
     '  background:linear-gradient(90deg,#ffe28a,#e9a51b);transition:width .25s ease;}',
+
+    '.prof-league{background:rgba(0,0,0,.2);border:2px solid rgba(255,255,255,.08);',
+    '  border-left:5px solid var(--lg,#7bd389);border-radius:16px;padding:9px 11px;margin-bottom:10px;}',
+    '.prof-league-top{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:900;line-height:1.1;}',
+    '.prof-league-dot{width:12px;height:12px;border-radius:50%;flex:none;background:var(--lg,#7bd389);',
+    '  box-shadow:0 0 0 3px rgba(255,255,255,.07);}',
+    '.prof-league-top b{flex:1;min-width:0;color:var(--lg,#7bd389);white-space:nowrap;overflow:hidden;',
+    '  text-overflow:ellipsis;}',
+    '.prof-league-top span{font-size:14px;color:#ffe9a8;flex:none;}',
+    '.prof-league-bar{display:block;height:11px;border-radius:999px;background:rgba(0,0,0,.42);',
+    '  border:2px solid rgba(0,0,0,.35);overflow:hidden;margin:6px 0 4px;}',
+    '.prof-league-bar i{display:block;height:100%;border-radius:999px;',
+    '  background:linear-gradient(90deg,#9ef0aa,#54c96b);}',
+    '.prof-league-sub{font-size:12px;color:var(--dim);line-height:1.2;}',
+    '.prof-shield{display:flex;align-items:center;gap:9px;background:rgba(127,183,255,.14);',
+    '  border:2px solid rgba(127,183,255,.4);border-radius:14px;padding:8px 10px;margin-bottom:10px;',
+    '  font-size:14px;line-height:1.2;color:#dcecff;}',
+    '.prof-shield svg{width:30px;height:30px;flex:none;}',
+    '.prof-shield b{color:#bfe0ff;}',
 
     '.prof-chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:10px;}',
     '.prof-chip{display:flex;align-items:center;gap:7px;min-width:0;background:rgba(0,0,0,.22);',
@@ -118,6 +183,8 @@
       citadel: S.thLevel ? S.thLevel() : 1,
       citadelName: thName(),
       trophies: g.trophies || 0,
+      league: leagueInfo(g.trophies || 0),
+      shield: shieldLeft(),
       stats: {
         attacks: st.attacks || 0,
         wins: st.wins || 0,
@@ -158,6 +225,8 @@
       '      <span class="prof-xp-bar"><i style="width:' + (xi.pct || 0) + '%"></i></span>',
       '    </div>',
       '  </div>',
+      leagueBlock(m.trophies),
+      shieldBlock(m.shield),
       '  <div class="prof-chips">',
       '    <div class="prof-chip">' + icon('home') + '<span>' + esc(m.citadelName) + '</span><b>' + m.citadel + '</b></div>',
       '    <div class="prof-chip">' + icon('star') + '<span>Кубки</span><b>' + fmt(m.trophies) + '</b></div>',
@@ -172,6 +241,7 @@
       '  <div class="prof-actions">',
       '    <button type="button" class="btn btn-green prof-action" data-act="ach">' + icon('star') + '<span>Достижения</span></button>',
       '    <button type="button" class="btn btn-dark prof-action" data-act="defense">' + icon('shield') + '<span>Журнал бурь</span></button>',
+      '    <button type="button" class="btn btn-green prof-action" data-act="battles">' + icon('swords') + '<span>Журнал боёв</span></button>',
       '    <button type="button" class="btn btn-dark prof-action" data-act="settings">' + icon('gear') + '<span>Настройки</span></button>',
       '    <button type="button" class="btn btn-dark prof-action" data-act="how">' + icon('check') + '<span>Как играть</span></button>',
       '  </div>',
@@ -182,6 +252,7 @@
 
     const closeBtn = el.querySelector('[data-close]');
     if (closeBtn) closeBtn.addEventListener('click', function () { closeProfile(); });
+    startShieldTimer();
 
     el.querySelectorAll('[data-act]').forEach(function (btn) {
       btn.addEventListener('click', function (ev) {
@@ -191,6 +262,14 @@
           sfx('click');
           if (Sky.openAchievements) Sky.openAchievements();
           else UI.toast('Достижения загружаются…', 'bad', '#i-star');
+          return;
+        }
+        if (act === 'battles') {
+          sfx('click');
+          if (Sky.Pvp && typeof Sky.Pvp.openJournal === 'function') {
+            try { closeProfile(true); Sky.Pvp.openJournal(); return; } catch (e) { /* заглушка */ }
+          }
+          UI.toast('Журнал боёв загружается…', 'bad', '#i-swords');
           return;
         }
         if (act === 'defense') {
@@ -243,8 +322,35 @@
   }
 
   let el = null;
+  let shieldTimer = null;
   let hadDock = false;
   let dockWasHidden = false;
+
+  function startShieldTimer() {
+    if (shieldTimer) { clearInterval(shieldTimer); shieldTimer = null; }
+    if (!el || !el.querySelector('[data-shield-left]')) return;
+    shieldTimer = setInterval(function () {
+      if (!el || !el.parentNode) {
+        clearInterval(shieldTimer);
+        shieldTimer = null;
+        return;
+      }
+      const node = el.querySelector('[data-shield-left]');
+      if (!node) {
+        clearInterval(shieldTimer);
+        shieldTimer = null;
+        return;
+      }
+      const left = shieldLeft();
+      if (left <= 0) {
+        node.textContent = 'истёк';
+        clearInterval(shieldTimer);
+        shieldTimer = null;
+        return;
+      }
+      node.textContent = shieldText(left);
+    }, 1000);
+  }
 
   function sceneUI() {
     return document.getElementById('scene-ui') || document.getElementById('ui') || document.body;
@@ -278,6 +384,7 @@
 
   function closeProfile(silent) {
     if (!el) return;
+    if (shieldTimer) { clearInterval(shieldTimer); shieldTimer = null; }
     if (el.parentNode) el.parentNode.removeChild(el);
     el = null;
     document.body.classList.remove('sky-profile-open');

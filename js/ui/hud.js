@@ -154,6 +154,23 @@
     '#hud .hud-chip.storms .hud-dot{position:absolute;right:-3px;top:-4px;width:10px;height:10px;',
     '  border-radius:50%;background:#e5533d;border:2px solid #2a1612;}',
     '#hud .hud-chip.storms .hud-dot[hidden]{display:none;}',
+    '#hud .hud-chip.storms.shielded{color:#9ecbff;}',
+    '#hud .hud-chip.storms.shielded::after{content:"";position:absolute;right:-2px;bottom:-2px;width:11px;height:11px;',
+    '  border-radius:50%;background:#7fb7ff;border:2px solid #0f1729;}',
+    '.sky-league{background:rgba(0,0,0,.22);border:2px solid rgba(255,255,255,.08);',
+    '  border-left:5px solid var(--lg,#7bd389);border-radius:14px;padding:9px 10px;margin:0 0 10px;',
+    '  font-size:12.5px;color:var(--dim);line-height:1.2;}',
+    '.sky-league-top{display:flex;align-items:center;gap:7px;font-size:15px;font-weight:900;',
+    '  color:var(--lg,#7bd389);margin-bottom:5px;}',
+    '.sky-league-top span{margin-left:auto;color:#ffe9a8;font-size:14px;}',
+    '.sky-league-bar{display:block;height:11px;border-radius:999px;background:rgba(0,0,0,.42);',
+    '  border:2px solid rgba(0,0,0,.35);overflow:hidden;margin:4px 0 3px;}',
+    '.sky-league-bar i{display:block;height:100%;border-radius:999px;',
+    '  background:linear-gradient(90deg,#9ef0aa,#54c96b);}',
+    '.sky-shield-note{display:flex;align-items:center;gap:8px;background:rgba(127,183,255,.14);',
+    '  border:2px solid rgba(127,183,255,.4);border-radius:13px;padding:8px 10px;margin:0 0 10px;',
+    '  font-size:13px;line-height:1.2;color:#dcecff;}',
+    '.sky-shield-note svg{width:26px;height:26px;flex:none;}',
     '#hud .hud-chip:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.3);}',
     '#ui.hud-d-active .sky-quests,#ui.hud-d-active .sky-defense-fab{display:none!important;}',
     '#hud .hud-bar{position:relative;display:flex;align-items:center;justify-content:flex-start;gap:6px;',
@@ -354,10 +371,21 @@
 
     const dBadge = document.querySelector('.sky-defense-fab .d-badge');
     const storms = !!(dBadge && !dBadge.hidden && (parseInt(dBadge.textContent, 10) || 0) > 0);
-    if (refs.stormDot) refs.stormDot.hidden = !storms;
+    const shieldMs = (Sky.State && Sky.State.shieldLeft) ? Sky.State.shieldLeft() : 0;
+    const shielded = shieldMs > 0;
+    if (refs.stormDot) refs.stormDot.hidden = !storms || shielded;
     if (refs.stormPill) {
-      refs.stormPill.title = storms ? 'Бури: есть новые события' : 'Бури';
-      refs.stormPill.setAttribute('aria-label', storms ? 'Бури: есть новые события' : 'Бури');
+      refs.stormPill.classList.toggle('shielded', shielded);
+      let stormTitle;
+      if (shielded) {
+        const left = (Sky.Pvp && Sky.Pvp.formatLeft) ? Sky.Pvp.formatLeft(shieldMs)
+          : Math.ceil(shieldMs / 60000) + 'м';
+        stormTitle = 'Щит: бури не придут ещё ' + left;
+      } else {
+        stormTitle = storms ? 'Бури: есть новые события' : 'Бури';
+      }
+      refs.stormPill.title = stormTitle;
+      refs.stormPill.setAttribute('aria-label', stormTitle);
     }
     if (refs.gemsPill) {
       refs.gemsPill.title = 'Алмазы: ' + fmtFull(r.gems || 0) + ' · магазин';
@@ -561,8 +589,27 @@
     const g = Sky.State && Sky.State.game;
     if (!g) return;
     const st = g.stats || {};
+    const prog = Sky.Leagues ? Sky.Leagues.progress(g.trophies || 0) : null;
+    const leagueBlock = prog ? [
+      '<div class="sky-league" style="--lg:' + prog.league.color + '">',
+      '  <div class="sky-league-top"><b>' + esc(prog.league.name) + '</b>',
+      '    <span>' + fmt(g.trophies || 0) + ' ★</span></div>',
+      '  <span class="sky-league-bar"><i style="width:' + prog.pct + '%"></i></span>',
+      '  <div>' + (prog.max ? 'Высшая лига — выше только звёзды'
+        : 'До «' + esc(prog.next.name) + '»: ' + fmt(prog.left) + ' кубков') + '</div>',
+      '</div>'
+    ].join('') : '';
+    const shieldMs = (Sky.State && Sky.State.shieldLeft) ? Sky.State.shieldLeft() : 0;
+    const shield = shieldMs > 0 ? [
+      '<div class="sky-shield-note">' + ICON('shield'),
+      '<div><b>Щит предков</b><br>Бури не придут ещё ' +
+      ((Sky.Pvp && Sky.Pvp.formatLeft) ? Sky.Pvp.formatLeft(shieldMs)
+        : Math.ceil(shieldMs / 60000) + 'м') + '</div></div>'
+    ].join('') : '';
     const body = [
       '<div class="sky-trophy-big">' + ICON('star') + '<b>' + fmt(g.trophies || 0) + '</b></div>',
+      leagueBlock,
+      shield,
       '<div class="stat-row">',
       '  <div class="stat">Атаки<b>' + fmt(st.attacks || 0) + '</b></div>',
       '  <div class="stat">Победы<b>' + fmt(st.wins || 0) + '</b></div>',
