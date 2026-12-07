@@ -39,10 +39,6 @@
       return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c];
     });
   }
-  function thName() {
-    const d = Sky.Data && Sky.Data.buildings && Sky.Data.buildings.townhall;
-    return (d && d.name) || 'Цитадель';
-  }
 
   let root = null;
   let refs = {};
@@ -66,6 +62,11 @@
     '.res-free{text-align:center;font-size:14px;color:var(--dim);margin:8px 0 4px;}',
     '.res-free.full{color:#ffb3a8;font-weight:800;}',
     '.res-sec{font-size:13px;color:var(--dim);font-weight:800;letter-spacing:.3px;margin:14px 0 6px;}',
+    '.res-cap{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 10px;',
+    '  background:rgba(0,0,0,.2);border-radius:12px;padding:8px 10px;margin-bottom:6px;',
+    '  font-size:13px;font-weight:700;color:var(--dim);}',
+    '.res-cap span{white-space:nowrap;}',
+    '.res-cap b{font-size:15px;color:var(--text);font-variant-numeric:tabular-nums;margin-left:2px;}',
     '.res-src{display:flex;align-items:center;gap:9px;background:rgba(0,0,0,.2);border-radius:12px;',
     '  padding:8px 10px;margin-bottom:6px;}',
     '.res-src svg{width:24px;height:24px;flex:none;}',
@@ -481,11 +482,11 @@
   function resourceSources(cur) {
     const S = Sky.State;
     const g = S && S.game;
-    const out = { collectors: [], storages: [], thCap: 0 };
+    const out = { collectors: [], storages: [], thMax: 0 };
     if (!g) return out;
 
     const thDef = S.townHallDef ? S.townHallDef() : null;
-    if (thDef && thDef.storageCap) out.thCap = thDef.storageCap[cur] || 0;
+    if (thDef && thDef.storageCap) out.thMax = thDef.storageCap[cur] || 0;
 
     for (const b of g.buildings) {
       if (!b || b.level <= 0) continue;
@@ -494,8 +495,8 @@
       if (S.resourceOf && S.resourceOf(b.type) !== cur) continue;
 
       if (d.category === 'storage') {
-        const ld = S.levelDef(b.type, b.level);
-        if (ld && ld.capacity) out.storages.push({ name: d.name, cap: ld.capacity });
+        const eff = S.storageEffective ? S.storageEffective(b) : 0;
+        out.storages.push({ name: d.name, level: b.level, cap: eff });
       }
       const info = S.collectorInfo ? S.collectorInfo(b) : null;
       if (info && info.currency === cur && info.perHour > 0) {
@@ -536,12 +537,15 @@
         (full ? 'Склад полон' : 'Свободно: ' + fmtFull(Math.max(0, cap - amount))) + '</div>'
     ];
 
-    if (src.thCap > 0 || src.storages.length) {
-      parts.push('<div class="res-sec">Хранят</div>');
-      if (src.thCap > 0) parts.push(row(thName(), 'вместимость', '+' + fmtCompact(src.thCap)));
+    parts.push('<div class="res-sec">Хранение</div>');
+    parts.push('<div class="res-cap"><span>Сейчас <b>' + fmtFull(cap) + '</b></span>' +
+      '<span>макс. по TH <b>' + fmtFull(src.thMax) + '</b></span></div>');
+    if (src.storages.length) {
       src.storages.forEach(function (s) {
-        parts.push(row(s.name, 'вместимость', '+' + fmtCompact(s.cap)));
+        parts.push(row(s.name, 'ур. ' + s.level + ' · вклад в потолок', '+' + fmtFull(s.cap)));
       });
+    } else {
+      parts.push('<div class="res-empty">Построй склад — без него ресурсы не хранятся</div>');
     }
 
     if (src.collectors.length) {
@@ -552,12 +556,12 @@
       });
     }
 
-    if (!src.collectors.length && !src.storages.length && !src.thCap) {
-      parts.push('<div class="res-empty">Пока нет построек для этого ресурса</div>');
+    if (!src.collectors.length) {
+      parts.push('<div class="res-empty">Пока нет построек, которые добывают этот ресурс</div>');
     }
 
     parts.push('<div class="res-hint">' + ICON('hammer') +
-      '<span>Построй склад или улучши ' + esc(thName()) + ', чтобы хранить больше.</span></div>');
+      '<span>Построй или улучши склад, чтобы хранить больше.</span></div>');
 
     UI.modal({
       title: R.name,

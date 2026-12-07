@@ -1,4 +1,4 @@
-/* SkyNew вЂ” РїР°РЅРµР»Рё: РјР°РіР°Р·РёРЅ, Р°СЂРјРёСЏ, РєР°СЂС‚РѕС‡РєР° Р·РґР°РЅРёСЏ, РЅР°СЃС‚СЂРѕР№РєРё, РјРѕРґР°Р»РєРё, РґРѕРє */
+/* SkyNew — панели: магазин, армия, карточка здания, настройки, модалки, док */
 (function () {
   window.Sky = window.Sky || {};
   Sky.UI = Sky.UI || {};
@@ -6,7 +6,7 @@
   const C = Sky.Config || {};
 
   /* ================================================================
-     РЈС‚РёР»РёС‚С‹
+     Утилиты
      ================================================================ */
   const icon = function (id, cls) { return UI._icon ? UI._icon(id, cls) : ''; };
 
@@ -23,14 +23,14 @@
   }
   function timeStr(sec) {
     sec = Math.max(0, Math.ceil(sec));
-    if (sec < 60) return sec + 'СЃ';
+    if (sec < 60) return sec + 'с';
     const d = Math.floor(sec / 86400);
     const h = Math.floor((sec % 86400) / 3600);
     const m = Math.floor((sec % 3600) / 60);
     const s = sec % 60;
-    if (d > 0) return d + 'Рґ' + (h > 0 ? ' ' + h + 'С‡' : '');
-    if (h > 0) return h + 'С‡' + (m > 0 ? ' ' + m + 'Рј' : '');
-    return m + 'Рј' + (s > 0 ? ' ' + s + 'СЃ' : '');
+    if (d > 0) return d + 'д' + (h > 0 ? ' ' + h + 'ч' : '');
+    if (h > 0) return h + 'ч' + (m > 0 ? ' ' + m + 'м' : '');
+    return m + 'м' + (s > 0 ? ' ' + s + 'с' : '');
   }
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
@@ -48,31 +48,31 @@
     return 'gold';
   }
   function curName(cur) {
-    const map = { gold: 'Р·РѕР»РѕС‚Рѕ', elixir: 'СЌС„РёСЂ', dark: 'РјСЂР°Рє', gems: 'Р°Р»РјР°Р·С‹' };
+    const map = { gold: 'золото', elixir: 'эфир', dark: 'мрак', gems: 'алмазы' };
     if (map[cur]) return map[cur];
-    return (Sky.State && Sky.State.currencyName) ? Sky.State.currencyName(cur) : 'СЂРµСЃСѓСЂСЃС‹';
+    return (Sky.State && Sky.State.currencyName) ? Sky.State.currencyName(cur) : 'ресурсы';
   }
   function curNameGen(cur) {
-    const map = { gold: 'Р·РѕР»РѕС‚Р°', elixir: 'СЌС„РёСЂР°', dark: 'РјСЂР°РєР°', gems: 'Р°Р»РјР°Р·РѕРІ' };
-    return map[cur] || 'СЂРµСЃСѓСЂСЃРѕРІ';
+    const map = { gold: 'золота', elixir: 'эфира', dark: 'мрака', gems: 'алмазов' };
+    return map[cur] || 'ресурсов';
   }
   function defOf(type) {
     return (Sky.Data && Sky.Data.buildings && Sky.Data.buildings[type]) || null;
   }
   function buildingName(type, d) {
-    // В«РњР°СЃС‚РµСЂСЃРєР°СЏ РІРѕР№СЃРєВ» вЂ” СЃРІРѕС‘ РЅР°Р·РІР°РЅРёРµ РІРјРµСЃС‚Рѕ CoC-Р»Р°Р±РѕСЂР°С‚РѕСЂРёРё.
-    if (type === 'laboratory') return 'РњР°СЃС‚РµСЂСЃРєР°СЏ РІРѕР№СЃРє';
+    // «Мастерская войск» — своё название вместо CoC-лаборатории.
+    if (type === 'laboratory') return 'Мастерская войск';
     return (d && d.name) || type;
   }
   function thName() {
     const d = defOf('townhall');
-    return (d && d.name) || 'Р Р°С‚СѓС€Р°';
+    return (d && d.name) || 'Ратуша';
   }
   function thWhere() {
     const n = thName();
-    if (n === 'Р¦РёС‚Р°РґРµР»СЊ') return 'Р¦РёС‚Р°РґРµР»Рё';
-    if (/[Р°СЏ]$/i.test(n)) return n.slice(0, -1) + 'Рµ';
-    if (/[Р±РІРіРґР¶Р·РєР»РјРЅРїСЂСЃС‚С„С…С†С‡С€С‰]$/i.test(n)) return n + 'Рµ';
+    if (n === 'Цитадель') return 'Цитадели';
+    if (/[ая]$/i.test(n)) return n.slice(0, -1) + 'е';
+    if (/[бвгджзклмнпрстфхцчшщ]$/i.test(n)) return n + 'е';
     return n;
   }
   function unitOf(id) {
@@ -87,7 +87,7 @@
     document.body.classList.toggle('sky-panel-open', any);
   }
   function sfx(name) {
-    try { if (Sky.Audio && Sky.Audio.play) Sky.Audio.play(name || 'click'); } catch (e) { /* Р±РµР· Р·РІСѓРєР° */ }
+    try { if (Sky.Audio && Sky.Audio.play) Sky.Audio.play(name || 'click'); } catch (e) { /* без звука */ }
   }
   function byLvl(type, lvl) {
     const d = defOf(type);
@@ -119,10 +119,10 @@
   }
 
   /* ================================================================
-     РЎС‚РёР»Рё
+     Стили
      ================================================================ */
   UI._style('panels', [
-    /* --- РѕР±С‰Р°СЏ РєСЂСѓРіР»Р°СЏ РєРЅРѕРїРєР° Р·Р°РєСЂС‹С‚РёСЏ --- */
+    /* --- общая круглая кнопка закрытия --- */
     '.sky-close{flex:none;width:56px;height:56px;min-width:56px;padding:0;border-radius:50%;',
     '  border:3px solid var(--line,#0f1729);background:linear-gradient(180deg,#ff9a88,#d8442f);',
     '  color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;',
@@ -147,7 +147,7 @@
     '  padding:30px 12px;color:var(--dim);font-size:16px;text-align:center;}',
     '.sky-empty svg{width:48px;height:48px;opacity:.8;}',
 
-    /* --- РјР°РіР°Р·РёРЅ --- */
+    /* --- магазин --- */
     '.shop{z-index:34;padding:10px;}',
     '@media (max-width:520px){.shop{top:calc(158px + var(--safe-t));}}',
     '.shop-head{display:flex;align-items:center;gap:8px;margin-bottom:8px;flex:none;}',
@@ -161,7 +161,7 @@
     '@media (max-width:430px){.shop-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}}',
     '@media (max-width:520px){',
     '  .shop-grid{padding-bottom:40px;}',
-    '  .shop::after{content:"Р›РёСЃС‚Р°Р№ в–ј";position:absolute;left:0;right:0;bottom:0;height:36px;',
+    '  .shop::after{content:"Листай ▼";position:absolute;left:0;right:0;bottom:0;height:36px;',
     '    display:flex;align-items:flex-end;justify-content:center;padding-bottom:2px;',
     '    background:linear-gradient(180deg,rgba(30,41,66,0),rgba(30,41,66,.96));',
     '    font-size:12px;color:var(--dim);opacity:.95;pointer-events:none;z-index:2;',
@@ -196,7 +196,7 @@
     '  .sky-tabs .tab svg{width:23px;height:23px;}',
     '}',
 
-    /* --- Р°СЂРјРёСЏ --- */
+    /* --- армия --- */
     '.sky-army{position:absolute;left:0;right:0;bottom:0;top:calc(64px + var(--safe-t));',
     '  z-index:35;display:flex;flex-direction:column;padding:10px 10px calc(8px + var(--safe-b));',
     '  border-radius:24px 24px 0 0;}',
@@ -322,7 +322,7 @@
     '.uc-ability{font-size:11px;line-height:1.15;color:#ffe28a;text-align:center;margin-top:2px;}',
     '@media (max-width:370px){.heroes-grid{gap:6px;}.heroes-grid .hero-card .uc-art{height:78px;}}',
 
-    /* --- С€Р°Р±Р»РѕРЅС‹ Р°СЂРјРёРё --- */
+    /* --- шаблоны армии --- */
     '.army-presets-wrap{flex:none;margin:0 auto 7px;width:100%;max-width:980px;}',
     '.army-presets{background:rgba(0,0,0,.18);border:2px solid rgba(255,255,255,.07);',
     '  border-radius:16px;padding:6px 8px 7px;}',
@@ -373,7 +373,7 @@
     '  .preset-hint{display:none;}',
     '}',
 
-    /* --- РєР°СЂС‚РѕС‡РєР° Р·РґР°РЅРёСЏ --- */
+    /* --- карточка здания --- */
     '.sky-sheet{z-index:36;padding:12px 12px 14px;}',
     '.sky-sheet .sheet-head{gap:10px;align-items:flex-start;}',
     '.sky-sheet .sheet-art{width:64px;height:64px;}',
@@ -430,7 +430,7 @@
     '  .sheet-main .sheet-timer{font-size:14px;}',
     '}',
 
-    /* --- РЅР°СЃС‚СЂРѕР№РєРё --- */
+    /* --- настройки --- */
     '.set-row{display:flex;align-items:center;gap:10px;background:rgba(0,0,0,.2);border-radius:16px;padding:8px 10px;margin-bottom:8px;}',
     '.set-ico{width:38px;height:38px;flex:none;display:flex;align-items:center;justify-content:center;}',
     '.set-ico svg{width:32px;height:32px;}',
@@ -478,7 +478,7 @@
     '.soon-item .dot{width:9px;height:9px;border-radius:50%;background:var(--accent);flex:none;}',
     '.soon-more{grid-column:1/-1;text-align:center;color:var(--dim);font-size:15px;padding:4px 0 0;}',
 
-    /* --- РґРѕРє --- */
+    /* --- док --- */
     '.dock-btn .lbl{font-size:14px;line-height:1;letter-spacing:-.4px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
     '.dock-btn.big .lbl{font-size:15px;}',
     '@media (max-width:520px){',
@@ -500,7 +500,7 @@
   ].join('\n'));
 
   /* ================================================================
-     РњРѕРґР°Р»РєРё
+     Модалки
      ================================================================ */
   let modalBG = null;
   let modalPanel = null;
@@ -528,10 +528,10 @@
     panel.className = 'modal panel';
 
     let actions = Array.isArray(opts.actions) ? opts.actions.slice() : [];
-    if (!actions.length) actions = [{ label: 'РџРѕРЅСЏС‚РЅРѕ', kind: 'primary' }];
+    if (!actions.length) actions = [{ label: 'Понятно', kind: 'primary' }];
 
     panel.innerHTML = [
-      '<button type="button" class="sky-close sky-modal-x" data-close aria-label="Р—Р°РєСЂС‹С‚СЊ">' + icon('x') + '</button>',
+      '<button type="button" class="sky-close sky-modal-x" data-close aria-label="Закрыть">' + icon('x') + '</button>',
       opts.icon ? '<div class="modal-icon">' + icon(opts.icon) + '</div>' : '',
       opts.title ? '<div class="modal-title">' + esc(opts.title) + '</div>' : '',
       opts.text ? '<div class="modal-text">' + esc(opts.text) + '</div>' : '',
@@ -583,18 +583,18 @@
   UI.confirm = function (o) {
     o = o || {};
     UI.modal({
-      title: o.title || 'РўРѕС‡РЅРѕ?',
+      title: o.title || 'Точно?',
       icon: o.icon || '#i-check',
       text: o.text || '',
       dismissible: o.dismissible !== false,
       actions: [
         {
-          label: o.noLabel || 'РћС‚РјРµРЅР°',
+          label: o.noLabel || 'Отмена',
           kind: 'dark',
           onClick: function () { if (typeof o.onNo === 'function') o.onNo(); }
         },
         {
-          label: o.yesLabel || 'Р”Р°',
+          label: o.yesLabel || 'Да',
           kind: o.kind || 'primary',
           onClick: function () { if (typeof o.onYes === 'function') o.onYes(); }
         }
@@ -603,14 +603,14 @@
   };
 
   /* ================================================================
-     Р РёСЃРѕРІР°Р»РєРё-РїСЂРµРІСЊСЋ (СЃ Р·Р°РїР°СЃРЅС‹Рј РІР°СЂРёР°РЅС‚РѕРј, РµСЃР»Рё Sky.Art РЅРµ РіРѕС‚РѕРІ)
+     Рисовалки-превью (с запасным вариантом, если Sky.Art не готов)
      ================================================================ */
   function prep(canvas, w, h) {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.max(1, Math.round(w * dpr));
     canvas.height = Math.max(1, Math.round(h * dpr));
     const ctx = canvas.getContext('2d');
-    // Р°СЂС‚ СЂРёСЃСѓРµС‚ РІ РєРѕРѕСЂРґРёРЅР°С‚Р°С… СЃР°РјРѕРіРѕ РєР°РЅРІР°СЃР° (canvas.width / canvas.height)
+    // арт рисует в координатах самого канваса (canvas.width / canvas.height)
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     return ctx;
   }
@@ -645,7 +645,7 @@
     const ht = bw * 0.36;
 
     ctx.save();
-    // Р·РµРјР»СЏ
+    // земля
     ctx.globalAlpha = 0.22;
     ctx.fillStyle = '#000';
     ctx.beginPath();
@@ -664,7 +664,7 @@
     ctx.strokeStyle = 'rgba(0,0,0,.4)';
     ctx.lineWidth = 2;
 
-    // Р»РµРІР°СЏ РіСЂР°РЅСЊ
+    // левая грань
     ctx.beginPath();
     ctx.moveTo(baseL.x, baseL.y);
     ctx.lineTo(baseB.x, baseB.y);
@@ -675,7 +675,7 @@
     ctx.fill();
     ctx.stroke();
 
-    // РїСЂР°РІР°СЏ РіСЂР°РЅСЊ
+    // правая грань
     ctx.beginPath();
     ctx.moveTo(baseR.x, baseR.y);
     ctx.lineTo(baseB.x, baseB.y);
@@ -686,7 +686,7 @@
     ctx.fill();
     ctx.stroke();
 
-    // РІРµСЂС…
+    // верх
     ctx.beginPath();
     ctx.moveTo(top.x, top.y);
     ctx.lineTo(right.x, right.y);
@@ -697,7 +697,7 @@
     ctx.fill();
     ctx.stroke();
 
-    // РґРІРµСЂСЊ
+    // дверь
     ctx.fillStyle = 'rgba(40,25,10,.55)';
     ctx.beginPath();
     ctx.ellipse(cx - bw * 0.13, cy + bh * 0.06, bw * 0.075, bh * 0.2, 0, 0, Math.PI * 2);
@@ -719,7 +719,7 @@
     ctx.fill();
     ctx.globalAlpha = 1;
 
-    // С‚РµР»Рѕ
+    // тело
     ctx.beginPath();
     ctx.ellipse(cx, cy + r * 0.55, r * 0.85, r * 1.15, 0, 0, Math.PI * 2);
     ctx.fillStyle = tint(col, -20);
@@ -728,14 +728,14 @@
     ctx.strokeStyle = 'rgba(0,0,0,.4)';
     ctx.stroke();
 
-    // РіРѕР»РѕРІР°
+    // голова
     ctx.beginPath();
     ctx.arc(cx, cy - r * 0.65, r * 0.72, 0, Math.PI * 2);
     ctx.fillStyle = '#ffd9a8';
     ctx.fill();
     ctx.stroke();
 
-    // С€Р»РµРј
+    // шлем
     ctx.beginPath();
     ctx.arc(cx, cy - r * 0.72, r * 0.78, Math.PI * 1.02, Math.PI * 1.98);
     ctx.closePath();
@@ -743,7 +743,7 @@
     ctx.fill();
     ctx.stroke();
 
-    // РіР»Р°Р·Р°
+    // глаза
     ctx.fillStyle = '#26324a';
     ctx.beginPath();
     ctx.arc(cx - r * 0.26, cy - r * 0.55, r * 0.1, 0, Math.PI * 2);
@@ -763,7 +763,7 @@
       try {
         Sky.Art.trapThumb(canvas, type, level || 1);
         if (hasInk(canvas)) return;
-      } catch (e) { /* СЂРёСЃСѓРµРј Р·Р°РїР°СЃРЅРѕР№ РІР°СЂРёР°РЅС‚ */ }
+      } catch (e) { /* рисуем запасной вариант */ }
       prep(canvas, w, h);
     }
 
@@ -771,7 +771,7 @@
       try {
         Sky.Art.buildingThumb(canvas, type, level || 1);
         if (hasInk(canvas)) return;
-      } catch (e) { /* СЂРёСЃСѓРµРј Р·Р°РїР°СЃРЅРѕР№ РІР°СЂРёР°РЅС‚ */ }
+      } catch (e) { /* рисуем запасной вариант */ }
       prep(canvas, w, h);
     }
     const ctx = canvas.getContext('2d');
@@ -788,15 +788,15 @@
       try {
         Sky.Art.unitThumb(canvas, id);
         if (hasInk(canvas)) return;
-      } catch (e) { /* Р·Р°РїР°СЃРЅРѕР№ РІР°СЂРёР°РЅС‚ */ }
+      } catch (e) { /* запасной вариант */ }
       prep(canvas, w, h);
     }
     const ctx = canvas.getContext('2d');
     fallbackUnit(ctx, canvas.width, canvas.height, unitOf(id));
   }
 
-  // 3D-СЃРїСЂР°Р№С‚С‹ РіСЂСѓР·СЏС‚СЃСЏ Р»РµРЅРёРІРѕ: РєРѕРіРґР° РєР°РґСЂ РїРѕСЏРІРёР»СЃСЏ, РїРµСЂРµСЂРёСЃРѕРІС‹РІР°РµРј РѕС‚РєСЂС‹С‚С‹Рµ
-  // РїСЂРµРІСЊСЋ, РёРЅР°С‡Рµ РјР°РіР°Р·РёРЅ/Р°СЂРјРёСЏ/РєР°СЂС‚РѕС‡РєР° РѕСЃС‚Р°СЋС‚СЃСЏ СЃ РїСѓСЃС‚С‹РјРё РєСЂСѓР¶РєР°РјРё РґРѕ РїРµСЂРµРѕС‚РєСЂС‹С‚РёСЏ.
+  // 3D-спрайты грузятся лениво: когда кадр появился, перерисовываем открытые
+  // превью, иначе магазин/армия/карточка остаются с пустыми кружками до переоткрытия.
   let artRefreshTimer = 0;
   function refreshArtPreviews() {
     clearTimeout(artRefreshTimer);
@@ -823,11 +823,11 @@
   }
 
   const OBSTACLE_NAMES = {
-    bush: 'РљСѓСЃС‚',
-    rock: 'РљР°РјРµРЅСЊ',
-    stump: 'РџРµРЅСЊ',
-    mushroom: 'Р“СЂРёР±С‹',
-    flower: 'Р¦РІРµС‚С‹'
+    bush: 'Куст',
+    rock: 'Камень',
+    stump: 'Пень',
+    mushroom: 'Грибы',
+    flower: 'Цветы'
   };
 
   function drawObstacle(canvas, kind) {
@@ -927,7 +927,7 @@
       ctx.arc(cx, cy - s * 0.28, s * 0.055, 0, Math.PI * 2);
       ctx.fill();
     } else {
-      // РєСѓСЃС‚
+      // куст
       ctx.fillStyle = '#4f8a3b';
       [[-0.15, 0.02, 0.15], [0.12, 0.02, 0.14], [0, -0.12, 0.18]].forEach(function (p) {
         ctx.beginPath();
@@ -948,7 +948,7 @@
   }
 
   /* ================================================================
-     Р”РѕРє
+     Док
      ================================================================ */
   let dockItems = [];
 
@@ -983,14 +983,14 @@
   };
 
   /* ================================================================
-     РњР°РіР°Р·РёРЅ
+     Магазин
      ================================================================ */
   const SHOP_CATS = [
-    { id: 'defense', label: 'РћР±РѕСЂРѕРЅР°', icon: '#i-shield', match: ['defense'] },
-    { id: 'resource', label: 'Р РµСЃСѓСЂСЃС‹', icon: '#i-gold', match: ['resource', 'storage'] },
-    { id: 'army', label: 'РђСЂРјРёСЏ', icon: '#i-people', match: ['army'] },
-    { id: 'trap', label: 'Р›РѕРІСѓС€РєРё', icon: '#i-bomb', match: ['trap'] },
-    { id: 'other', label: 'РџСЂРѕС‡РµРµ', icon: '#i-gear', match: ['other', 'wall'] }
+    { id: 'defense', label: 'Оборона', icon: '#i-shield', match: ['defense'] },
+    { id: 'resource', label: 'Ресурсы', icon: '#i-gold', match: ['resource', 'storage'] },
+    { id: 'army', label: 'Армия', icon: '#i-people', match: ['army'] },
+    { id: 'trap', label: 'Ловушки', icon: '#i-bomb', match: ['trap'] },
+    { id: 'other', label: 'Прочее', icon: '#i-gear', match: ['other', 'wall'] }
   ];
 
   let shopEl = null;
@@ -1005,7 +1005,7 @@
       const d = all[type];
       if (!d || d.hidden || type === 'townhall' || type === 'builder_hut') return;
       const c = d.category || 'other';
-      // РЅРµРёР·РІРµСЃС‚РЅСѓСЋ РєР°С‚РµРіРѕСЂРёСЋ РїРѕРєР°Р·С‹РІР°РµРј РІ В«РџСЂРѕС‡РµРµВ»
+      // неизвестную категорию показываем в «Прочее»
       const known = SHOP_CATS.some(function (x) { return x.match.indexOf(c) >= 0; });
       const inCat = cat.match.indexOf(c) >= 0 || (cat.id === 'other' && !known);
       if (!inCat) return;
@@ -1041,7 +1041,7 @@
     const unlockTH = d.unlockTH || 1;
     const locked = unlockTH > thLevel();
     const isTrap = d.category === 'trap';
-    // РЈ Р»РѕРІСѓС€РµРє РѕРґРёРЅ РѕР±С‰РёР№ РїСѓР» РЅР° РІСЃСЋ Р±Р°Р·Сѓ вЂ” СЃС‡С‘С‚С‡РёРє РѕР±С‰РёР№, РЅРµ РїРѕ С‚РёРїСѓ.
+    // У ловушек один общий пул на всю базу — счётчик общий, не по типу.
     const limit = isTrap ? trapLimit() : limitOf(type);
     const have = isTrap ? trapCount() : countOf(type);
     const maxed = limit > 0 && have >= limit;
@@ -1052,7 +1052,7 @@
     if (locked) {
       status = '<div class="status-badge">' + icon('lock') + '<span>' + esc(thName()) + ' ' + unlockTH + '</span></div>';
     } else if (maxed) {
-      status = '<div class="status-badge maxed"><span>Р’СЃРµ РїРѕСЃС‚СЂРѕРµРЅС‹</span></div>';
+      status = '<div class="status-badge maxed"><span>Все построены</span></div>';
     }
 
     return [
@@ -1060,7 +1060,7 @@
       '  <div class="card-name">' + esc(buildingName(type, d)) + '</div>',
       '  <div class="card-art"><canvas></canvas>' +
         (limit > 0 ? '<span class="cnt-badge">' + have + '/' + limit + '</span>' : '') +
-        (myLvl > 0 ? '<span class="lvl-badge" title="РўРІРѕР№ РјР°РєСЃРёРјР°Р»СЊРЅС‹Р№ СѓСЂРѕРІРµРЅСЊ">РЈСЂ. ' + myLvl + '</span>' : '') +
+        (myLvl > 0 ? '<span class="lvl-badge" title="Твой максимальный уровень">Ур. ' + myLvl + '</span>' : '') +
         status +
         '</div>',
       maxed ? '' : '<div class="card-cost ' + curClass(cur) + '">' + icon(curIcon(cur)) + '<span>' + fmt(cost) + '</span></div>',
@@ -1080,7 +1080,7 @@
 
     const list = shopList(shopCat);
     if (!list.length) {
-      grid.innerHTML = '<div class="sky-empty">' + icon('lock') + '<div>РџРѕРєР° РїСѓСЃС‚Рѕ</div></div>';
+      grid.innerHTML = '<div class="sky-empty">' + icon('lock') + '<div>Пока пусто</div></div>';
       return;
     }
     grid.innerHTML = list.map(shopCardHTML).join('');
@@ -1097,11 +1097,11 @@
       const maxed = limit > 0 && (isTrap ? trapCount() : countOf(type)) >= limit;
       card.addEventListener('click', function () {
         if (unlockTH > thLevel()) {
-          UI.toast('РќСѓР¶РЅР° ' + thName() + ' ' + unlockTH, 'bad', '#i-lock');
+          UI.toast('Нужна ' + thName() + ' ' + unlockTH, 'bad', '#i-lock');
           return;
         }
         if (maxed) {
-          UI.toast('Р’СЃРµ РїРѕСЃС‚СЂРѕРµРЅС‹', 'bad', '#i-lock');
+          UI.toast('Все построены', 'bad', '#i-lock');
           return;
         }
         sfx('click');
@@ -1123,8 +1123,8 @@
       shopEl.className = 'shop panel';
       shopEl.innerHTML = [
         '<div class="shop-head">',
-        '  <div class="shop-title">РњР°РіР°Р·РёРЅ</div>',
-        '  <button type="button" class="sky-close" data-close aria-label="Р—Р°РєСЂС‹С‚СЊ">' + icon('x') + '</button>',
+        '  <div class="shop-title">Магазин</div>',
+        '  <button type="button" class="sky-close" data-close aria-label="Закрыть">' + icon('x') + '</button>',
         '</div>',
         '<div class="tabs sky-tabs">' + SHOP_CATS.map(function (c) {
           return '<button type="button" class="tab" data-cat="' + c.id + '">' + icon(c.icon) + '<span>' + c.label + '</span></button>';
@@ -1161,7 +1161,7 @@
   };
 
   /* ================================================================
-     РђСЂРјРёСЏ
+     Армия
      ================================================================ */
   let armyEl = null;
   let armyTimer = null;
@@ -1212,15 +1212,15 @@
     return [
       '<div class="unit-card' + (locked ? ' locked-barracks' : '') + '" data-unit="' + esc(u.id) + '">',
       '  <div class="uc-art"><canvas></canvas>' +
-        (have > 0 ? '<span class="uc-count">Г—' + have + '</span>' : '') +
-        (locked ? '<div class="uc-lock">' + icon('lock') + '<b>РљР°Р·Р°СЂРјР° ' + need + '</b></div>' : '') +
+        (have > 0 ? '<span class="uc-count">×' + have + '</span>' : '') +
+        (locked ? '<div class="uc-lock">' + icon('lock') + '<b>Казарма ' + need + '</b></div>' : '') +
         '</div>',
       '  <div class="uc-name">' + esc(u.name || u.id) + '</div>',
-      '  <div class="uc-lvl">РЈСЂ. ' + lvl + (nextLvl ? ' <span class="uc-next">в†’ ' + nextLvl + '</span>' : '') + '</div>',
+      '  <div class="uc-lvl">Ур. ' + lvl + (nextLvl ? ' <span class="uc-next">→ ' + nextLvl + '</span>' : '') + '</div>',
       '  <div class="uc-cost ' + curClass(cur) + '">' + icon(curIcon(cur)) + '<span>' + fmt(stats.cost || 0) + '</span></div>',
       '  <div class="uc-btns">',
       '    <button type="button" class="btn btn-green uc-add"' + (locked ? ' disabled' : '') + '>+1</button>',
-      '    <button type="button" class="btn uc-x5"' + (locked ? ' disabled' : '') + '>Г—5</button>',
+      '    <button type="button" class="btn uc-x5"' + (locked ? ' disabled' : '') + '>×5</button>',
       '  </div>',
       '</div>'
     ].join('');
@@ -1244,7 +1244,7 @@
     const altarLocked = altar <= 0;
     const thLocked = thNeed > th;
     const restLeft = (Sky.State.heroRestLeft && Sky.State.heroRestLeft(u.id)) || 0;
-    let label = 'РњР°РєСЃРёРјСѓРј';
+    let label = 'Максимум';
     let costHTML = '';
     let note = '';
     let cls = 'btn btn-primary uc-add';
@@ -1254,16 +1254,16 @@
     } else {
       costHTML = '<div class="uc-cost dark">' + icon('#i-dark') + '<span>' + fmt(next.cost || 0) + '</span></div>';
       if (altarLocked) {
-        label = 'РќСѓР¶РµРЅ Р—Р°Р»';
+        label = 'Нужен Зал';
         dis = ' disabled';
         cls += ' poor';
-        note = 'РџРѕСЃС‚СЂРѕР№ Р—Р°Р» РіРµСЂРѕРµРІ';
+        note = 'Построй Зал героев';
       } else if (thLocked) {
-        label = 'РќСѓР¶РЅР° ' + thName() + ' ' + thNeed;
+        label = 'Нужна ' + thName() + ' ' + thNeed;
         dis = ' disabled';
         cls += ' poor';
       } else {
-        label = lvl > 0 ? 'РЈР»СѓС‡С€РёС‚СЊ' : 'РќР°РЅСЏС‚СЊ';
+        label = lvl > 0 ? 'Улучшить' : 'Нанять';
         const afford = !!(Sky.State.canAfford && Sky.State.canAfford(next.cost || 0, next.currency || 'dark'));
         if (!afford) cls += ' poor';
       }
@@ -1273,14 +1273,14 @@
         '<span>' + esc(restLabel(restLeft)) + '</span></div>'
       : '';
     const abHTML = u.ability
-      ? '<div class="uc-ability" title="' + esc(u.ability.desc || '') + '">вљЎ ' +
-        esc(u.ability.name || 'РЎРїРѕСЃРѕР±РЅРѕСЃС‚СЊ') + '</div>'
+      ? '<div class="uc-ability" title="' + esc(u.ability.desc || '') + '">⚡ ' +
+        esc(u.ability.name || 'Способность') + '</div>'
       : '';
     return [
       '<div class="unit-card hero-card' + (lvl > 0 ? ' owned' : '') + (restLeft > 0 ? ' resting' : '') + '" data-hero="' + esc(u.id) + '">',
       '  <div class="uc-art"><canvas></canvas></div>',
       '  <div class="uc-name">' + esc(u.name || u.id) + '</div>',
-      '  <div class="uc-lvl">' + (lvl > 0 ? 'РЈСЂРѕРІРµРЅСЊ ' + lvl : 'РќРµ РЅР°РЅСЏС‚') + '</div>',
+      '  <div class="uc-lvl">' + (lvl > 0 ? 'Уровень ' + lvl : 'Не нанят') + '</div>',
       abHTML,
       restHTML,
       costHTML,
@@ -1293,8 +1293,8 @@
   }
 
   function restLabel(sec) {
-    const t = (Sky.State && Sky.State.formatTime) ? Sky.State.formatTime(sec) : (Math.ceil(sec) + 'СЃ');
-    return 'РћС‚РґС‹С… ' + t;
+    const t = (Sky.State && Sky.State.formatTime) ? Sky.State.formatTime(sec) : (Math.ceil(sec) + 'с');
+    return 'Отдых ' + t;
   }
 
   function train(id, n) {
@@ -1303,12 +1303,12 @@
     const need = barracksNeed(u);
     const bLvl = (Sky.State.barracksLevel && Sky.State.barracksLevel()) || 0;
     if (bLvl < need) {
-      UI.toast('РќСѓР¶РЅР° РєР°Р·Р°СЂРјР° ' + need, 'bad', '#i-lock');
+      UI.toast('Нужна казарма ' + need, 'bad', '#i-lock');
       return;
     }
     const r = Sky.State.train(id, n);
     if (!r || !r.ok) {
-      UI.toast((r && r.error) || 'РќРµ РїРѕР»СѓС‡РёР»РѕСЃСЊ', 'bad', '#i-x');
+      UI.toast((r && r.error) || 'Не получилось', 'bad', '#i-x');
     }
   }
 
@@ -1356,10 +1356,10 @@
     btn.addEventListener('click', function (ev) {
       ev.stopPropagation();
       const r = Sky.State.upgradeHero(id);
-      if (!r || !r.ok) UI.toast((r && r.error) || 'РќРµ РїРѕР»СѓС‡РёР»РѕСЃСЊ', 'bad', '#i-x');
+      if (!r || !r.ok) UI.toast((r && r.error) || 'Не получилось', 'bad', '#i-x');
       else {
         sfx('build');
-        UI.toast('Р“РµСЂРѕР№ СЃС‚Р°Р» СЃРёР»СЊРЅРµРµ!', 'good', '#i-up');
+        UI.toast('Герой стал сильнее!', 'good', '#i-up');
         if (typeof onDone === 'function') onDone();
       }
     });
@@ -1380,8 +1380,8 @@
       });
       grid.innerHTML = '<div class="army-empty">' + icon('shield') +
         '<div class="empty-title">' + (gate
-          ? 'Р’РѕР№СЃРєР° РѕС‚РєСЂРѕСЋС‚СЃСЏ РЅР° ' + esc(thWhere()) + ' ' + gate
-          : 'РљР°Р·Р°СЂРјР° РїРѕРєР° РїСѓСЃС‚Р°') + '</div></div>';
+          ? 'Войска откроются на ' + esc(thWhere()) + ' ' + gate
+          : 'Казарма пока пуста') + '</div></div>';
       return;
     }
     grid.innerHTML = list.map(troopCardHTML).join('');
@@ -1393,7 +1393,7 @@
       if (bLvl < barracksNeed(u)) {
         card.addEventListener('click', function (ev) {
           if (ev.target.closest('button')) return;
-          UI.toast('РќСѓР¶РЅР° РєР°Р·Р°СЂРјР° ' + barracksNeed(u), 'bad', '#i-lock');
+          UI.toast('Нужна казарма ' + barracksNeed(u), 'bad', '#i-lock');
         });
         return;
       }
@@ -1422,15 +1422,15 @@
         '  <div class="q-row">',
         '    <div class="q-art"><canvas></canvas></div>',
         '    <div class="q-mid">',
-        '      <div class="q-name">' + esc(u.name || t.unitId) + ' Г—' + (t.count || 1) + '</div>',
-        '      <div class="q-sub"><span class="q-lvl">РЈСЂ. ' + lvl + '</span><span class="q-time">вЂ¦</span></div>',
+        '      <div class="q-name">' + esc(u.name || t.unitId) + ' ×' + (t.count || 1) + '</div>',
+        '      <div class="q-sub"><span class="q-lvl">Ур. ' + lvl + '</span><span class="q-time">…</span></div>',
         '      <div class="bar slim q-bar"><i></i></div>',
         '    </div>',
-        '    <button type="button" class="q-cancel" aria-label="РћС‚РјРµРЅРёС‚СЊ">' + icon('x') + '</button>',
+        '    <button type="button" class="q-cancel" aria-label="Отменить">' + icon('x') + '</button>',
         '  </div>',
         '  <button type="button" class="q-boost' + (poor ? ' poor' : '') + '" data-boost="' + i + '"' +
-          ' aria-label="РЈСЃРєРѕСЂРёС‚СЊ Р·Р° ' + boost + ' Р°Р»РјР°Р·РѕРІ">' +
-          icon('gem') + '<span>РЈСЃРєРѕСЂРёС‚СЊ В· ' + fmt(boost) + '</span></button>',
+          ' aria-label="Ускорить за ' + boost + ' алмазов">' +
+          icon('gem') + '<span>Ускорить · ' + fmt(boost) + '</span></button>',
         '</div>'
       ].join('');
     }).join('');
@@ -1442,7 +1442,7 @@
       card.querySelector('.q-cancel').addEventListener('click', function (ev) {
         ev.stopPropagation();
         const r = Sky.State.cancelTrain(i);
-        if (!r || !r.ok) UI.toast('РќРµ РїРѕР»СѓС‡РёР»РѕСЃСЊ РѕС‚РјРµРЅРёС‚СЊ', 'bad', '#i-x');
+        if (!r || !r.ok) UI.toast('Не получилось отменить', 'bad', '#i-x');
       });
       const boostBtn = card.querySelector('.q-boost');
       if (boostBtn) boostBtn.addEventListener('click', function (ev) {
@@ -1450,11 +1450,11 @@
         const r = Sky.State.boostTrain(i);
         if (!r || !r.ok) {
           sfx('error');
-          UI.toast((r && r.error) || 'РќРµ РїРѕР»СѓС‡РёР»РѕСЃСЊ СѓСЃРєРѕСЂРёС‚СЊ', 'bad', '#i-gem');
+          UI.toast((r && r.error) || 'Не получилось ускорить', 'bad', '#i-gem');
           return;
         }
         sfx('gem');
-        UI.toast('Р“РѕС‚РѕРІРѕ!', 'good', '#i-check');
+        UI.toast('Готово!', 'good', '#i-check');
       });
     });
     updateQueueTimers();
@@ -1476,7 +1476,7 @@
       const p = Math.max(0, Math.min(1, (now - start) / total));
       if (bar) bar.style.width = Math.round(p * 100) + '%';
       if (label) {
-        if (start > now + 60) label.textContent = 'Р–РґС‘С‚';
+        if (start > now + 60) label.textContent = 'Ждёт';
         else label.textContent = timeStr(Math.max(0, (t.endAt - now) / 1000));
       }
       card.classList.toggle('active', start <= now && t.endAt > now);
@@ -1502,7 +1502,7 @@
       const warn = capEl.querySelector('.cap-warn');
       if (warn) warn.classList.toggle('hidden', !overflow);
       capEl.classList.toggle('overflow', overflow);
-      capEl.setAttribute('aria-label', 'Р—Р°РЅСЏС‚Рѕ ' + used + ' РёР· ' + cap + ' РјРµСЃС‚; РґРёСЂРёР¶Р°Р±Р»РµР№: ' + ships);
+      capEl.setAttribute('aria-label', 'Занято ' + used + ' из ' + cap + ' мест; дирижаблей: ' + ships);
     }
     if (fill) fill.style.width = (cap > 0 ? Math.min(100, Math.round(used / cap * 100)) : 0) + '%';
     const bar = armyEl.querySelector('.army-bar');
@@ -1535,9 +1535,9 @@
     if (!p) {
       return [
         '<div class="preset-card empty" data-slot="' + i + '">',
-        '  <div class="preset-empty-txt">РЁР°Р±Р»РѕРЅ ' + (i + 1) + ' В· РїСѓСЃС‚Рѕ</div>',
+        '  <div class="preset-empty-txt">Шаблон ' + (i + 1) + ' · пусто</div>',
         '  <button type="button" class="btn btn-green" data-preset-save="' + i + '">' +
-          icon('plus') + '<span>РЎРѕС…СЂР°РЅРёС‚СЊ</span></button>',
+          icon('plus') + '<span>Сохранить</span></button>',
         '</div>'
       ].join('');
     }
@@ -1551,22 +1551,22 @@
       queuedN += queued[id] || 0;
     });
     const status = missing <= 0
-      ? (queuedN > 0 ? 'Р“РѕС‚РѕРІРёС‚СЃСЏ' : 'Р“РѕС‚РѕРІРѕ')
-      : 'РќСѓР¶РЅРѕ: ' + missing;
+      ? (queuedN > 0 ? 'Готовится' : 'Готово')
+      : 'Нужно: ' + missing;
     return [
       '<div class="preset-card" data-slot="' + i + '">',
       '  <div class="preset-top"><span class="preset-name">' + esc(p.name) + '</span>' +
-        '<button type="button" class="preset-tool" data-preset-save="' + i + '" aria-label="Р—Р°РїРёСЃР°С‚СЊ С‚РµРєСѓС‰РёР№ РѕС‚СЂСЏРґ">' +
+        '<button type="button" class="preset-tool" data-preset-save="' + i + '" aria-label="Записать текущий отряд">' +
         icon('plus') + '</button>' +
-        '<button type="button" class="preset-tool" data-preset-rename="' + i + '" aria-label="РџРµСЂРµРёРјРµРЅРѕРІР°С‚СЊ">РРјСЏ</button>' +
-        '<button type="button" class="preset-tool del" data-preset-del="' + i + '" aria-label="РЈРґР°Р»РёС‚СЊ С€Р°Р±Р»РѕРЅ">' +
+        '<button type="button" class="preset-tool" data-preset-rename="' + i + '" aria-label="Переименовать">Имя</button>' +
+        '<button type="button" class="preset-tool del" data-preset-del="' + i + '" aria-label="Удалить шаблон">' +
         icon('trash') + '</button></div>',
       '  <div class="preset-units">' + presetChipsHTML(p.army, queued) + '</div>',
       '  <div class="preset-foot">',
       '    <span class="preset-status' + (missing <= 0 ? ' ok' : '') + '">' + status + '</span>',
       '    <button type="button" class="btn btn-green preset-apply" data-preset-apply="' + i + '"' +
         (missing <= 0 ? ' disabled' : '') + '>' +
-        (missing <= 0 ? (queuedN > 0 ? 'Р–РґС‘Рј' : 'Р“РѕС‚РѕРІРѕ') : 'РќР°Р±СЂР°С‚СЊ') + '</button>',
+        (missing <= 0 ? (queuedN > 0 ? 'Ждём' : 'Готово') : 'Набрать') + '</button>',
       '  </div>',
       '</div>'
     ].join('');
@@ -1586,8 +1586,8 @@
     const queued = presetQueued();
     wrap.innerHTML = [
       '<div class="army-presets">',
-      '  <div class="preset-head">' + icon('star') + '<span>РЁР°Р±Р»РѕРЅС‹</span>',
-      '    <span class="preset-hint">СЃРѕС…СЂР°РЅРё РѕС‚СЂСЏРґ</span></div>',
+      '  <div class="preset-head">' + icon('star') + '<span>Шаблоны</span>',
+      '    <span class="preset-hint">сохрани отряд</span></div>',
       '  <div class="preset-row">' + list.map(function (p, i) {
         return presetCardHTML(p, i, queued);
       }).join('') + '</div>',
@@ -1606,20 +1606,20 @@
         const doSave = function (overwrite) {
           const r = Sky.State.savePreset(i, { overwrite: overwrite });
           if (!r.ok) {
-            UI.toast(r.error || 'РќРµ РїРѕР»СѓС‡РёР»РѕСЃСЊ', 'bad', '#i-x');
+            UI.toast(r.error || 'Не получилось', 'bad', '#i-x');
             return;
           }
           sfx('build');
-          UI.toast('РЁР°Р±Р»РѕРЅ СЃРѕС…СЂР°РЅС‘РЅ', 'good', '#i-check');
+          UI.toast('Шаблон сохранён', 'good', '#i-check');
           renderPresets();
         };
         if (existing) {
           UI.confirm({
-            title: 'Р—Р°РїРёСЃР°С‚СЊ РѕС‚СЂСЏРґ?',
-            text: 'Р’ С€Р°Р±Р»РѕРЅРµ СѓР¶Рµ РµСЃС‚СЊ СЃРѕСЃС‚Р°РІ. Р—Р°РјРµРЅРёРј РµРіРѕ?',
+            title: 'Записать отряд?',
+            text: 'В шаблоне уже есть состав. Заменим его?',
             icon: '#i-star',
-            yesLabel: 'Р—Р°РїРёСЃР°С‚СЊ',
-            noLabel: 'РћС‚РјРµРЅР°',
+            yesLabel: 'Записать',
+            noLabel: 'Отмена',
             onYes: function () { doSave(true); }
           });
         } else {
@@ -1634,18 +1634,18 @@
         const i = Number(btn.getAttribute('data-preset-apply'));
         const r = Sky.State.applyPreset(i);
         if (!r || !r.ok) {
-          UI.toast((r && r.error) || 'РќРµ РїРѕР»СѓС‡РёР»РѕСЃСЊ', 'bad', '#i-x');
+          UI.toast((r && r.error) || 'Не получилось', 'bad', '#i-x');
           return;
         }
         if (r.total > 0) {
           sfx('click');
-          UI.toast('Р’ РѕС‡РµСЂРµРґСЊ: ' + r.total, 'good', '#i-shield');
+          UI.toast('В очередь: ' + r.total, 'good', '#i-shield');
         }
         const skipIds = Object.keys(r.skipped || {});
         if (skipIds.length) {
-          UI.toast(r.skipped[skipIds[0]].reason || 'Р§Р°СЃС‚СЊ РЅРµ РІР»РµР·Р»Р°', 'bad', '#i-lock');
+          UI.toast(r.skipped[skipIds[0]].reason || 'Часть не влезла', 'bad', '#i-lock');
         }
-        if (!r.total && !skipIds.length) UI.toast('РћС‚СЂСЏРґ СѓР¶Рµ РіРѕС‚РѕРІ', 'good', '#i-check');
+        if (!r.total && !skipIds.length) UI.toast('Отряд уже готов', 'good', '#i-check');
         renderPresets();
       });
     });
@@ -1655,7 +1655,7 @@
         ev.stopPropagation();
         const i = Number(btn.getAttribute('data-preset-rename'));
         const r = Sky.State.renamePreset(i);
-        if (!r.ok) UI.toast(r.error || 'РќРµ РїРѕР»СѓС‡РёР»РѕСЃСЊ', 'bad', '#i-x');
+        if (!r.ok) UI.toast(r.error || 'Не получилось', 'bad', '#i-x');
         else { sfx('click'); renderPresets(); }
       });
     });
@@ -1665,15 +1665,15 @@
         ev.stopPropagation();
         const i = Number(btn.getAttribute('data-preset-del'));
         UI.confirm({
-          title: 'РЈРґР°Р»РёС‚СЊ С€Р°Р±Р»РѕРЅ?',
-          text: 'РЎРѕСЃС‚Р°РІ РјРѕР¶РЅРѕ Р±СѓРґРµС‚ СЃРѕС…СЂР°РЅРёС‚СЊ Р·Р°РЅРѕРІРѕ.',
+          title: 'Удалить шаблон?',
+          text: 'Состав можно будет сохранить заново.',
           icon: '#i-trash',
-          yesLabel: 'РЈРґР°Р»РёС‚СЊ',
-          noLabel: 'РћС‚РјРµРЅР°',
+          yesLabel: 'Удалить',
+          noLabel: 'Отмена',
           kind: 'red',
           onYes: function () {
             const r = Sky.State.deletePreset(i);
-            if (!r.ok) UI.toast(r.error || 'РќРµ РїРѕР»СѓС‡РёР»РѕСЃСЊ', 'bad', '#i-x');
+            if (!r.ok) UI.toast(r.error || 'Не получилось', 'bad', '#i-x');
             else { sfx('click'); renderPresets(); }
           }
         });
@@ -1690,7 +1690,7 @@
   }
 
   UI.openArmy = function (opts) {
-    const armyTitle = (opts && opts.title) || 'РђСЂРјРёСЏ';
+    const armyTitle = (opts && opts.title) || 'Армия';
     if (armyEl) {
       if (document.body.contains(armyEl)) {
         const t = armyEl.querySelector('.army-h-title span');
@@ -1698,7 +1698,7 @@
         renderArmy();
         return;
       }
-      // РїР°РЅРµР»СЊ РѕСЃС‚Р°Р»Р°СЃСЊ РѕС‚ РїСЂРѕС€Р»РѕР№ СЃС†РµРЅС‹ Рё СѓР¶Рµ detached вЂ” РїРµСЂРµСЃРѕР·РґР°С‘Рј
+      // панель осталась от прошлой сцены и уже detached — пересоздаём
       clearInterval(armyTimer);
       armyTimer = null;
       armyEl = null;
@@ -1707,7 +1707,7 @@
     if (sheetEl) UI.closeSheet();
     if (shopEl) UI.closeShop();
 
-    // РїСЂСЏС‡РµРј РґРѕРє, С‡С‚РѕР±С‹ РєРЅРѕРїРєРё РїР°РЅРµР»Рё Р°СЂРјРёРё Р±С‹Р»Рё РґРѕСЃС‚СѓРїРЅС‹
+    // прячем док, чтобы кнопки панели армии были доступны
     const dock = document.getElementById('dock');
     armyHadDock = !!dock;
     armyDockWasHidden = dock ? dock.classList.contains('hidden') : true;
@@ -1718,11 +1718,11 @@
     armyEl.innerHTML = [
       '<div class="army-head">',
       '  <div class="army-h-title">' + icon('shield') + '<span>' + esc(armyTitle) + '</span></div>',
-      '  <div class="army-cap" role="status" aria-label="Р—Р°РЅСЏС‚Рѕ 0 РёР· 0 РјРµСЃС‚">',
-      '    <div class="army-ships">' + airshipIcon() + '<span>Р”РёСЂРёР¶Р°Р±Р»Рё: <b class="cap-ships">0</b></span></div>',
-      '    <div class="army-troops">Р’РѕР№СЃРєР°: <b>0</b><span class="cap-all">/0</span> <span class="cap-warn hidden">РџРµСЂРµРїРѕР»РЅРµРЅРѕ</span></div>',
+      '  <div class="army-cap" role="status" aria-label="Занято 0 из 0 мест">',
+      '    <div class="army-ships">' + airshipIcon() + '<span>Дирижабли: <b class="cap-ships">0</b></span></div>',
+      '    <div class="army-troops">Войска: <b>0</b><span class="cap-all">/0</span> <span class="cap-warn hidden">Переполнено</span></div>',
       '  </div>',
-      '  <button type="button" class="sky-close" data-close aria-label="Р—Р°РєСЂС‹С‚СЊ">' + icon('x') + '</button>',
+      '  <button type="button" class="sky-close" data-close aria-label="Закрыть">' + icon('x') + '</button>',
       '</div>',
       '<div class="bar army-bar"><i style="width:0%"></i></div>',
       '<div class="army-queue hidden"></div>',
@@ -1739,7 +1739,7 @@
     armyTimer = setInterval(function () {
       if (!armyEl) { clearInterval(armyTimer); armyTimer = null; return; }
       if (!document.body.contains(armyEl)) {
-        // РїР°РЅРµР»СЊ РѕСЃС‚Р°Р»Р°СЃСЊ РѕС‚ РїСЂРѕС€Р»РѕР№ СЃС†РµРЅС‹ вЂ” Р±РѕР»СЊС€Рµ РЅРµ С‚РёРєР°РµРј
+        // панель осталась от прошлой сцены — больше не тикаем
         clearInterval(armyTimer);
         armyTimer = null;
         armyEl = null;
@@ -1767,17 +1767,17 @@
   };
 
   /* ================================================================
-     Р—Р°Р» РіРµСЂРѕРµРІ
+     Зал героев
      ================================================================ */
   function heroPanelBodyHTML() {
     const altar = heroAltarLvl();
     const th = thLevel();
-    const king = unitOf('king') || { id: 'king', name: 'РљРѕСЂРѕР»СЊ', unlockTH: 7 };
-    const queen = unitOf('queen') || { id: 'queen', name: 'РљРѕСЂРѕР»РµРІР°', unlockTH: 9 };
-    const prince = unitOf('prince') || { id: 'prince', name: 'Р’РµС‚СЂСЏРЅРѕР№ РїСЂРёРЅС†', unlockTH: 9 };
+    const king = unitOf('king') || { id: 'king', name: 'Король', unlockTH: 7 };
+    const queen = unitOf('queen') || { id: 'queen', name: 'Королева', unlockTH: 9 };
+    const prince = unitOf('prince') || { id: 'prince', name: 'Ветряной принц', unlockTH: 9 };
     const note = !altar
       ? '<div class="heroes-note">' + icon('lock') +
-        '<span>РЎРЅР°С‡Р°Р»Р° РїРѕСЃС‚СЂРѕР№ <b>Р—Р°Р» РіРµСЂРѕРµРІ</b>.</span></div>'
+        '<span>Сначала построй <b>Зал героев</b>.</span></div>'
       : '';
     return [
       '<div class="heroes-panel">',
@@ -1789,7 +1789,7 @@
     ].join('');
   }
 
-  // РўР°Р№РјРµСЂ РѕС‚РґС‹С…Р° РѕР±РЅРѕРІР»СЏРµС‚СЃСЏ СЂР°Р· РІ СЃРµРєСѓРЅРґСѓ, РїРѕРєР° Р·Р°Р» РѕС‚РєСЂС‹С‚.
+  // Таймер отдыха обновляется раз в секунду, пока зал открыт.
   function startRestTimer(panel) {
     if (!panel) return;
     if (panel._restTimer) clearInterval(panel._restTimer);
@@ -1835,10 +1835,10 @@
     if (sheetEl) UI.closeSheet();
 
     const panel = UI.modal({
-      title: 'Р—Р°Р» РіРµСЂРѕРµРІ',
+      title: 'Зал героев',
       icon: '#i-people',
       bodyHTML: heroPanelBodyHTML(),
-      actions: [{ label: 'Р—Р°РєСЂС‹С‚СЊ', kind: 'dark' }]
+      actions: [{ label: 'Закрыть', kind: 'dark' }]
     });
     bindHeroesPanel(panel);
     sfx('click');
@@ -1846,7 +1846,7 @@
   };
 
   /* ================================================================
-     РљР°СЂС‚РѕС‡РєР° Р·РґР°РЅРёСЏ
+     Карточка здания
      ================================================================ */
   let sheetEl = null;
   let sheetB = null;
@@ -1870,39 +1870,46 @@
     function pair(cur, nxt) {
       cur = cur == null ? 0 : cur;
       if (showNext && nxt != null && nxt > cur) {
-        return fmt(cur) + ' <span class="up">в†’ ' + fmt(nxt) + '</span>';
+        return fmt(cur) + ' <span class="up">→ ' + fmt(nxt) + '</span>';
       }
       return fmt(cur);
     }
 
-    if (ld.hp) items.push(['Р—РґРѕСЂРѕРІСЊРµ', pair(ld.hp, next && next.hp)]);
-    if (ld.dps) items.push([ld.splashRadius ? 'РЈСЂРѕРЅ РїРѕ РїР»РѕС‰Р°РґРё' : 'РЈСЂРѕРЅ', pair(ld.dps, next && next.dps)]);
+    if (ld.hp) items.push(['Здоровье', pair(ld.hp, next && next.hp)]);
+    if (ld.dps) items.push([ld.splashRadius ? 'Урон по площади' : 'Урон', pair(ld.dps, next && next.dps)]);
     if (d.category === 'trap' && ld.damage) {
-      items.push([ld.splashRadius ? 'РЈСЂРѕРЅ РїРѕ РїР»РѕС‰Р°РґРё' : 'РЈСЂРѕРЅ', pair(ld.damage, next && next.damage)]);
+      items.push([ld.splashRadius ? 'Урон по площади' : 'Урон', pair(ld.damage, next && next.damage)]);
     }
     if (d.category === 'trap' && ld.splashRadius && !ld.slowFactor) {
-      items.push(['Р Р°РґРёСѓСЃ', pair(ld.splashRadius, next && next.splashRadius)]);
+      items.push(['Радиус', pair(ld.splashRadius, next && next.splashRadius)]);
     }
     if (d.category === 'trap' && ld.slowFactor) {
       const pct = Math.round((1 - ld.slowFactor) * 100);
       const nextPct = next && next.slowFactor ? Math.round((1 - next.slowFactor) * 100) : null;
-      const cur = pct + '% В· ' + (ld.duration || 3) + 'СЃ';
+      const cur = pct + '% · ' + (ld.duration || 3) + 'с';
       const nxt = showNext && nextPct != null && nextPct > pct
-        ? pct + '% В· ' + (ld.duration || 3) + 'СЃ <span class="up">в†’ ' + nextPct + '% В· ' + (next.duration || 3) + 'СЃ</span>'
+        ? pct + '% · ' + (ld.duration || 3) + 'с <span class="up">→ ' + nextPct + '% · ' + (next.duration || 3) + 'с</span>'
         : cur;
-      items.push(['Р—Р°РјРµРґР»РµРЅРёРµ', nxt]);
+      items.push(['Замедление', nxt]);
     }
-    if (d.category === 'trap' && d.targets === 'air') items.push(['Р¦РµР»СЊ', 'Р’РѕР·РґСѓС…']);
+    if (d.category === 'trap' && d.targets === 'air') items.push(['Цель', 'Воздух']);
     if (ld.production) {
       const mult = C.PRODUCTION_MULT || 1;
       const perHour = Math.round(ld.production * mult);
       const nextHour = next && next.production ? Math.round(next.production * mult) : null;
-      items.push(['Р”РѕР±С‹С‡Р°/С‡', '+' + pair(perHour, nextHour)]);
+      items.push(['Добыча/ч', '+' + pair(perHour, nextHour)]);
     }
     if (ld.capacity) {
-      items.push([d.category === 'army' ? 'РњРµСЃС‚Р°' : 'Р’РјРµСЃС‚РёРјРѕСЃС‚СЊ', pair(ld.capacity, next && next.capacity)]);
+      if (d.category === 'storage' && Sky.State.storageEffective) {
+        const eff = Sky.State.storageEffective(b);
+        const cur = Sky.State.resourceOf ? Sky.State.resourceOf(b.type) : null;
+        const total = cur && Sky.State.capacity ? Sky.State.capacity(cur) : 0;
+        items.push(['Вместимость', '<span style="font-size:14px">' + fmt(eff) + (total > 0 ? ' / ' + fmt(total) : '') + '</span>']);
+      } else {
+        items.push([d.category === 'army' ? 'Места' : 'Вместимость', pair(ld.capacity, next && next.capacity)]);
+      }
     }
-    if (ld.healPerSec) items.push(['Р›РµС‡РµРЅРёРµ/СЃ', pair(ld.healPerSec, next && next.healPerSec)]);
+    if (ld.healPerSec) items.push(['Лечение/с', pair(ld.healPerSec, next && next.healPerSec)]);
 
     return '<div class="stat-row">' + items.slice(0, 3).map(function (it) {
       return '<div class="stat">' + it[0] + '<b>' + it[1] + '</b></div>';
@@ -1917,18 +1924,18 @@
     const starRow = [
       '<div class="cg-row' + (gate.stars >= gate.starsNeed ? ' ok' : '') + '">',
       '  <span class="cg-check">' + icon(gate.stars >= gate.starsNeed ? 'check' : 'lock') + '</span>',
-      '  <span class="cg-txt">Р‘РѕСЃСЃ СЂРµРіРёРѕРЅР°: <b>' + gate.stars + '/' + gate.starsNeed + 'в…</b></span>',
+      '  <span class="cg-txt">Босс региона: <b>' + gate.stars + '/' + gate.starsNeed + '★</b></span>',
       '</div>'
     ].join('');
     const buildRow = [
       '<div class="cg-row' + (gate.maxed >= gate.maxedNeed ? ' ok' : '') + '">',
       '  <span class="cg-check">' + icon(gate.maxed >= gate.maxedNeed ? 'check' : 'lock') + '</span>',
-      '  <span class="cg-txt">Р—РґР°РЅРёСЏ РЅР° РјР°РєСЃРёРјСѓРјРµ: <b>' + gate.maxed + '/' + gate.maxedNeed + '</b></span>',
+      '  <span class="cg-txt">Здания на максимуме: <b>' + gate.maxed + '/' + gate.maxedNeed + '</b></span>',
       '</div>'
     ].join('');
     return [
       '<div class="citadel-gate' + (gate.ok ? ' done' : '') + '">',
-      '  <div class="cg-title">' + icon('star') + '<span>РСЃРїС‹С‚Р°РЅРёРµ Р¦РёС‚Р°РґРµР»Рё</span></div>',
+      '  <div class="cg-title">' + icon('star') + '<span>Испытание Цитадели</span></div>',
       starRow,
       buildRow,
       '</div>'
@@ -1946,32 +1953,32 @@
       return [
         '<button type="button" class="btn btn-primary sheet-timer" disabled>',
         '  <span class="sheet-timer-row">' + icon('clock') +
-        '<span class="js-left">Р“РѕС‚РѕРІРѕ С‡РµСЂРµР· ' + timeStr(out.left) + '</span></span>',
+        '<span class="js-left">Готово через ' + timeStr(out.left) + '</span></span>',
         '  <span class="bar sheet-bar js-bar"><i style="width:' + Math.round(out.progress * 100) + '%"></i></span>',
         '</button>',
         '<button type="button" class="btn btn-green sheet-boost' + (canBoost ? '' : ' poor') + '"' +
         ' data-act="boost" data-poor="' + (canBoost ? '0' : '1') + '"' +
-        ' aria-label="РЈСЃРєРѕСЂРёС‚СЊ Р·Р° ' + boost + ' Р°Р»РјР°Р·РѕРІ">' +
-        icon('gem') + '<span>РЈСЃРєРѕСЂРёС‚СЊ В· <span data-js-boost>' + fmt(boost) + '</span></span></button>'
+        ' aria-label="Ускорить за ' + boost + ' алмазов">' +
+        icon('gem') + '<span>Ускорить · <span data-js-boost>' + fmt(boost) + '</span></span></button>'
       ].join('');
     }
 
     const parts = [];
     if (!out.upgrading && typeof sheetOpts.onBrew === 'function') {
       parts.push('<button type="button" class="btn btn-green sheet-brew" data-act="brew">' +
-        icon('star') + '<span>Р’Р°СЂРёС‚СЊ</span></button>');
+        icon('star') + '<span>Варить</span></button>');
     }
     if (!out.upgrading && typeof sheetOpts.onLab === 'function') {
       parts.push('<button type="button" class="btn btn-green sheet-train" data-act="lab">' +
-        icon('hammer') + '<span>РСЃСЃР»РµРґРѕРІР°С‚СЊ</span></button>');
+        icon('hammer') + '<span>Исследовать</span></button>');
     }
     if (!out.upgrading && typeof sheetOpts.onTrain === 'function') {
       parts.push('<button type="button" class="btn btn-green sheet-train" data-act="train">' +
-        icon('swords') + '<span>РўСЂРµРЅРёСЂРѕРІР°С‚СЊ</span></button>');
+        icon('swords') + '<span>Тренировать</span></button>');
     }
     if (!out.upgrading && b.type === 'hero_altar' && (b.level || 0) > 0) {
       parts.push('<button type="button" class="btn btn-green sheet-train" data-act="heroes">' +
-        icon('people') + '<span>Р“РµСЂРѕРё</span></button>');
+        icon('people') + '<span>Герои</span></button>');
     }
     const isCollector = !!(ld.production && ld.capacity);
     const pending = pendingOf(b);
@@ -1979,7 +1986,7 @@
       const resCur = (Sky.State.resourceOf && Sky.State.resourceOf(b.type)) || ld.currency || d.currency || 'gold';
       parts.push('<button type="button" class="btn btn-green" data-act="collect">' +
         icon(curIcon(resCur)) +
-        '<span>РЎРѕР±СЂР°С‚СЊ +<span data-js-collect>' + fmt(pending) + '</span></span></button>');
+        '<span>Собрать +<span data-js-collect>' + fmt(pending) + '</span></span></button>');
     }
 
     const lvl = b.level || 0;
@@ -1987,7 +1994,7 @@
     const next = byLvl(b.type, lvl + 1);
 
     if (!next || lvl >= maxLvl) {
-      parts.push('<button type="button" class="btn" disabled>' + icon('up') + '<span>РњР°РєСЃРёРјСѓРј</span></button>');
+      parts.push('<button type="button" class="btn" disabled>' + icon('up') + '<span>Максимум</span></button>');
     } else if (b.type !== 'townhall' && (next.th || 1) > thLevel()) {
       parts.push('<button type="button" class="btn" disabled>' + icon('lock') +
         '<span>' + esc(thName()) + ' ' + (next.th || 1) + '</span></button>');
@@ -1996,12 +2003,12 @@
       return gate.enforced !== false && !gate.ok;
     })()) {
       parts.push('<button type="button" class="btn btn-primary poor" data-act="gate" data-gate="1">' +
-        icon('lock') + '<span>РСЃРїС‹С‚Р°РЅРёРµ Р¦РёС‚Р°РґРµР»Рё</span></button>');
+        icon('lock') + '<span>Испытание Цитадели</span></button>');
     } else {
       const cur = next.currency || 'gold';
       const afford = !!(Sky.State.canAfford && Sky.State.canAfford(next.cost || 0, cur));
       parts.push('<button type="button" class="btn btn-primary' + (afford ? '' : ' poor') + '" data-act="upgrade" data-poor="' +
-        (afford ? '0' : '1') + '">' + icon('up') + '<span>РЈР»СѓС‡С€РёС‚СЊ</span>' +
+        (afford ? '0' : '1') + '">' + icon('up') + '<span>Улучшить</span>' +
         '<span class="btn-cost ' + curClass(cur) + '">' + icon(curIcon(cur)) + '<span>' + fmt(next.cost || 0) + '</span></span></button>');
     }
 
@@ -2039,14 +2046,14 @@
     const tools = [];
     if (upgrading) {
       tools.push('<button type="button" class="btn btn-icon btn-red sheet-cancel" data-act="cancel"' +
-        ' aria-label="РћС‚РјРµРЅРёС‚СЊ" title="РћС‚РјРµРЅРёС‚СЊ">' + icon('x') + '</button>');
+        ' aria-label="Отменить" title="Отменить">' + icon('x') + '</button>');
     }
     if (typeof sheetOpts.onMove === 'function') {
-      tools.push('<button type="button" class="btn btn-icon" data-act="move" aria-label="РџРµСЂРµРЅРµСЃС‚Рё" title="РџРµСЂРµРЅРµСЃС‚Рё">' +
+      tools.push('<button type="button" class="btn btn-icon" data-act="move" aria-label="Перенести" title="Перенести">' +
         icon('move') + '</button>');
     }
     if (!upgrading && typeof sheetOpts.onSell === 'function' && b.type !== 'townhall') {
-      tools.push('<button type="button" class="btn btn-icon" data-act="sell" aria-label="РџСЂРѕРґР°С‚СЊ" title="РџСЂРѕРґР°С‚СЊ">' +
+      tools.push('<button type="button" class="btn btn-icon" data-act="sell" aria-label="Продать" title="Продать">' +
         icon('trash') + '</button>');
     }
 
@@ -2054,10 +2061,10 @@
       '<div class="sheet-head">',
       '  <div class="sheet-art"><canvas></canvas></div>',
       '  <div class="sheet-title-wrap">',
-      '    <div class="sheet-title">' + esc(buildingName(b.type, d)) + (building ? ' В· РЎС‚СЂРѕРёС‚СЃСЏ' : '') + '</div>',
-      '    <div class="sheet-sub">' + (building ? 'РќРѕРІРѕРµ Р·РґР°РЅРёРµ' : 'РЈСЂРѕРІРµРЅСЊ ' + b.level) + '</div>',
+      '    <div class="sheet-title">' + esc(buildingName(b.type, d)) + (building ? ' · Строится' : '') + '</div>',
+      '    <div class="sheet-sub">' + (building ? 'Новое здание' : 'Уровень ' + b.level) + '</div>',
       '  </div>',
-      '  <button type="button" class="sky-close" data-close aria-label="Р—Р°РєСЂС‹С‚СЊ">' + icon('x') + '</button>',
+      '  <button type="button" class="sky-close" data-close aria-label="Закрыть">' + icon('x') + '</button>',
       '</div>',
       sheetStatsHTML(b),
       citadelGateHTML(b),
@@ -2076,20 +2083,20 @@
         if (act === 'cancel') {
           const isNew = !b.level || b.level <= 0;
           UI.confirm({
-            title: isNew ? 'РћС‚РјРµРЅРёС‚СЊ СЃС‚СЂРѕР№РєСѓ?' : 'РћС‚РјРµРЅРёС‚СЊ СѓР»СѓС‡С€РµРЅРёРµ?',
-            text: isNew ? 'Р’РµСЂРЅС‘Рј РІСЃСЋ С†РµРЅСѓ' : 'Р’РµСЂРЅС‘Рј РїРѕР»РѕРІРёРЅСѓ С†РµРЅС‹',
+            title: isNew ? 'Отменить стройку?' : 'Отменить улучшение?',
+            text: isNew ? 'Вернём всю цену' : 'Вернём половину цены',
             icon: '#i-clock',
-            yesLabel: 'РћС‚РјРµРЅРёС‚СЊ',
-            noLabel: 'РћСЃС‚Р°РІРёС‚СЊ',
+            yesLabel: 'Отменить',
+            noLabel: 'Оставить',
             kind: 'red',
             onYes: function () {
               const r = Sky.State.cancelUpgrade(b.uid);
               if (!r || !r.ok) {
-                UI.toast('РќРµ РїРѕР»СѓС‡РёР»РѕСЃСЊ РѕС‚РјРµРЅРёС‚СЊ', 'bad', '#i-x');
+                UI.toast('Не получилось отменить', 'bad', '#i-x');
                 return;
               }
               sfx('click');
-              UI.toast(isNew ? 'РЎС‚СЂРѕР№РєР° РѕС‚РјРµРЅРµРЅР°' : 'РЈР»СѓС‡С€РµРЅРёРµ РѕС‚РјРµРЅРµРЅРѕ', 'good', '#i-check');
+              UI.toast(isNew ? 'Стройка отменена' : 'Улучшение отменено', 'good', '#i-check');
               if (UI.refresh) UI.refresh();
               if (isNew) UI.closeSheet(true);
             }
@@ -2133,11 +2140,11 @@
           if (typeof sheetOpts.onSell !== 'function') return;
           const cb = sheetOpts.onSell;
           UI.confirm({
-            title: 'РџСЂРѕРґР°С‚СЊ?',
-            text: 'Р’РµСЂРЅС‘Рј РїРѕР»РѕРІРёРЅСѓ С†РµРЅС‹',
+            title: 'Продать?',
+            text: 'Вернём половину цены',
             icon: '#i-trash',
-            yesLabel: 'РџСЂРѕРґР°С‚СЊ',
-            noLabel: 'РћС‚РјРµРЅР°',
+            yesLabel: 'Продать',
+            noLabel: 'Отмена',
             kind: 'red',
             onYes: function () {
               UI.closeSheet(true);
@@ -2158,18 +2165,18 @@
         }
         if (act === 'boost') {
           if (actEl.getAttribute('data-poor') === '1') {
-            UI.toast('РќРµ С…РІР°С‚Р°РµС‚ Р°Р»РјР°Р·РѕРІ', 'bad', '#i-gem');
+            UI.toast('Не хватает алмазов', 'bad', '#i-gem');
             return;
           }
           const r = Sky.State.finishNow(b.uid);
           if (!r || !r.ok) {
-            // СЃС‚СЂРѕР№РєР° РјРѕРіР»Р° Р·Р°РєРѕРЅС‡РёС‚СЊСЃСЏ СЃР°РјР° РІ СЌС‚Сѓ Р¶Рµ СЃРµРєСѓРЅРґСѓ
+            // стройка могла закончиться сама в эту же секунду
             if (!b.upEnd) { renderSheet(); return; }
-            UI.toast('РќРµ С…РІР°С‚Р°РµС‚ Р°Р»РјР°Р·РѕРІ', 'bad', '#i-gem');
+            UI.toast('Не хватает алмазов', 'bad', '#i-gem');
             return;
           }
           sfx('upgrade');
-          UI.toast('Р“РѕС‚РѕРІРѕ!', 'good', '#i-check');
+          UI.toast('Готово!', 'good', '#i-check');
           Sky.Bus.emit('fx:build', b);
           if (UI.refresh) UI.refresh();
           return;
@@ -2177,18 +2184,18 @@
         if (act === 'gate') {
           const gate = Sky.State.citadelGate((b.level || 0) + 1);
           sfx('error');
-          UI.toast(gate ? gate.error : 'РСЃРїС‹С‚Р°РЅРёРµ РЅРµ РїСЂРѕР№РґРµРЅРѕ', 'bad', '#i-lock');
+          UI.toast(gate ? gate.error : 'Испытание не пройдено', 'bad', '#i-lock');
           return;
         }
         if (act === 'upgrade') {
           if (actEl.getAttribute('data-poor') === '1') {
             const next = byLvl(b.type, (b.level || 0) + 1) || {};
-            UI.toast('РќРµ С…РІР°С‚Р°РµС‚ ' + curNameGen(next.currency || 'gold'), 'bad', curIcon(next.currency || 'gold'));
+            UI.toast('Не хватает ' + curNameGen(next.currency || 'gold'), 'bad', curIcon(next.currency || 'gold'));
             return;
           }
           const r = Sky.State.upgrade(b.uid);
           if (!r || !r.ok) {
-            UI.toast((r && r.error) || 'РќРµ РїРѕР»СѓС‡РёР»РѕСЃСЊ', 'bad', '#i-x');
+            UI.toast((r && r.error) || 'Не получилось', 'bad', '#i-x');
           } else {
             sfx('build');
             Sky.Bus.emit('fx:build', b);
@@ -2218,9 +2225,9 @@
     const bar = sheetEl.querySelector('.js-bar i');
     const lbl = sheetEl.querySelector('.js-left');
     if (bar) bar.style.width = Math.round(p * 100) + '%';
-    if (lbl) lbl.textContent = 'Р“РѕС‚РѕРІРѕ С‡РµСЂРµР· ' + timeStr(left);
+    if (lbl) lbl.textContent = 'Готово через ' + timeStr(left);
 
-    // С†РµРЅР° СѓСЃРєРѕСЂРµРЅРёСЏ РїРµСЂРµСЃС‡РёС‚С‹РІР°РµС‚СЃСЏ РєР°Р¶РґСѓСЋ СЃРµРєСѓРЅРґСѓ
+    // цена ускорения пересчитывается каждую секунду
     const boost = Math.max(1, Math.ceil(left / 60));
     const boostVal = sheetEl.querySelector('[data-js-boost]');
     if (boostVal) boostVal.textContent = fmt(boost);
@@ -2230,7 +2237,7 @@
       const poor = gems < boost;
       boostBtn.classList.toggle('poor', poor);
       boostBtn.setAttribute('data-poor', poor ? '1' : '0');
-      boostBtn.setAttribute('aria-label', 'РЈСЃРєРѕСЂРёС‚СЊ Р·Р° ' + boost + ' Р°Р»РјР°Р·РѕРІ');
+      boostBtn.setAttribute('aria-label', 'Ускорить за ' + boost + ' алмазов');
     }
   }
 
@@ -2241,18 +2248,18 @@
     const secs = (Sky.State.obstacleSeconds && Sky.State.obstacleSeconds(o.kind)) || 6;
     const free = (Sky.State.freeBuilders && Sky.State.freeBuilders()) || 0;
     const removing = !!(o.end && o.end > now);
-    const name = OBSTACLE_NAMES[o.kind] || 'РџСЂРµРїСЏС‚СЃС‚РІРёРµ';
+    const name = OBSTACLE_NAMES[o.kind] || 'Препятствие';
 
     let button;
     if (removing) {
       button = '<button type="button" class="btn" disabled>' + icon('clock') +
-        '<span>РЈР±РёСЂР°РµС‚СЃСЏвЂ¦</span></button>';
+        '<span>Убирается…</span></button>';
     } else if (free <= 0) {
       button = '<button type="button" class="btn btn-green poor" data-act="remove" data-poor="1">' +
-        icon('hammer') + '<span>Р’СЃРµ Р±СЂРёРіР°РґС‹ Р·Р°РЅСЏС‚С‹</span></button>';
+        icon('hammer') + '<span>Все бригады заняты</span></button>';
     } else {
       button = '<button type="button" class="btn btn-green" data-act="remove">' +
-        icon('trash') + '<span>РЈР±СЂР°С‚СЊ В· ' + secs + 'СЃ</span></button>';
+        icon('trash') + '<span>Убрать · ' + secs + 'с</span></button>';
     }
 
     sheetEl.innerHTML = [
@@ -2260,13 +2267,13 @@
       '  <div class="sheet-art"><canvas></canvas></div>',
       '  <div class="sheet-title-wrap">',
       '    <div class="sheet-title">' + esc(name) + '</div>',
-      '    <div class="sheet-sub">РџСЂРµРїСЏС‚СЃС‚РІРёРµ</div>',
+      '    <div class="sheet-sub">Препятствие</div>',
       '  </div>',
-      '  <button type="button" class="sky-close" data-close aria-label="Р—Р°РєСЂС‹С‚СЊ">' + icon('x') + '</button>',
+      '  <button type="button" class="sky-close" data-close aria-label="Закрыть">' + icon('x') + '</button>',
       '</div>',
       '<div class="stat-row">',
-      '  <div class="stat">РќР°РіСЂР°РґР°<b>+1 Р°Р»РјР°Р·</b></div>',
-      '  <div class="stat">Р’СЂРµРјСЏ<b>' + secs + 'СЃ</b></div>',
+      '  <div class="stat">Награда<b>+1 алмаз</b></div>',
+      '  <div class="stat">Время<b>' + secs + 'с</b></div>',
       '</div>',
       '<div class="sheet-actions"><div class="sheet-main">' + button + '</div></div>'
     ].join('');
@@ -2281,16 +2288,16 @@
     if (btn) {
       btn.addEventListener('click', function () {
         if (btn.getAttribute('data-poor') === '1') {
-          UI.toast('Р’СЃРµ Р±СЂРёРіР°РґС‹ Р·Р°РЅСЏС‚С‹', 'bad', '#i-hammer');
+          UI.toast('Все бригады заняты', 'bad', '#i-hammer');
           return;
         }
         const r = Sky.State.removeObstacle(o.uid);
         if (!r || !r.ok) {
-          UI.toast((r && r.error) || 'РќРµ РїРѕР»СѓС‡РёР»РѕСЃСЊ', 'bad', '#i-x');
+          UI.toast((r && r.error) || 'Не получилось', 'bad', '#i-x');
           return;
         }
         sfx('click');
-        UI.toast('РЈР±РёСЂР°РµРјвЂ¦', 'good', '#i-clock');
+        UI.toast('Убираем…', 'good', '#i-clock');
         UI.closeSheet(true);
       });
     }
@@ -2347,9 +2354,9 @@
   };
 
   /* ================================================================
-     РќР°СЃС‚СЂРѕР№РєРё
+     Настройки
      ================================================================ */
-  const PLATFORM_NAME = { yandex: 'РЇРЅРґРµРєСЃ РРіСЂС‹', vk: 'Р’РљРѕРЅС‚Р°РєС‚Рµ', local: 'Р›РѕРєР°Р»СЊРЅРѕ' };
+  const PLATFORM_NAME = { yandex: 'Яндекс Игры', vk: 'ВКонтакте', local: 'Локально' };
 
   function toggleRowHTML(key, label, ico) {
     const g = (Sky.State && Sky.State.game) || {};
@@ -2359,15 +2366,15 @@
       '  <div class="set-ico">' + icon(ico) + '</div>',
       '  <div class="set-label">' + label + '</div>',
       '  <button type="button" class="sky-toggle' + (on ? ' on' : '') + '" data-set="' + key + '">' +
-        icon(on ? 'check' : 'x') + '<span>' + (on ? 'Р’РєР»' : 'Р’С‹РєР»') + '</span></button>',
+        icon(on ? 'check' : 'x') + '<span>' + (on ? 'Вкл' : 'Выкл') + '</span></button>',
       '</div>'
     ].join('');
   }
 
   const VOL_ROWS = [
-    { key: 'sfxVolume', bus: 'sfx', flag: 'sound', label: 'Р­С„С„РµРєС‚С‹', ico: '#i-hammer', def: 0.8 },
-    { key: 'musicVolume', bus: 'music', flag: 'music', label: 'РњСѓР·С‹РєР°', ico: '#i-star', def: 0.6 },
-    { key: 'ambientVolume', bus: 'ambient', flag: null, label: 'РђРјР±РёРµРЅС‚', ico: '#i-elixir', def: 0.7 }
+    { key: 'sfxVolume', bus: 'sfx', flag: 'sound', label: 'Эффекты', ico: '#i-hammer', def: 0.8 },
+    { key: 'musicVolume', bus: 'music', flag: 'music', label: 'Музыка', ico: '#i-star', def: 0.6 },
+    { key: 'ambientVolume', bus: 'ambient', flag: null, label: 'Амбиент', ico: '#i-elixir', def: 0.7 }
   ];
 
   function volGet(row) {
@@ -2405,7 +2412,7 @@
       '    <span class="set-vol-label">' + row.label + '</span>',
       '    <span class="set-vol-val" data-vol-val>' + s.pct + '%</span>',
       '    <button type="button" class="set-vol-mute" data-vol-mute aria-pressed="' + (s.pct > 0) + '">' +
-          (s.pct > 0 ? 'Р’РєР»' : 'Р’С‹РєР»') + '</button>',
+          (s.pct > 0 ? 'Вкл' : 'Выкл') + '</button>',
       '  </div>',
       '  <input type="range" class="vol-range" min="0" max="100" step="1" value="' + s.pct + '"' +
         ' data-vol="' + row.key + '" aria-label="' + row.label + '" style="--v:' + s.pct + '%">',
@@ -2426,7 +2433,7 @@
     if (val) val.textContent = s.pct + '%';
     rowEl.classList.toggle('muted', s.pct <= 0);
     if (mute) {
-      mute.textContent = s.pct > 0 ? 'Р’РєР»' : 'Р’С‹РєР»';
+      mute.textContent = s.pct > 0 ? 'Вкл' : 'Выкл';
       mute.setAttribute('aria-pressed', s.pct > 0 ? 'true' : 'false');
     }
   }
@@ -2462,14 +2469,14 @@
     const raw = meta.comingSoon;
     if (!raw || !raw.length) return '';
     const MAP = {
-      'TH11+': 'Р¦РёС‚Р°РґРµР»СЊ 11+',
-      'РЎРєР°С‚С‚РµСЂС€РѕС‚': 'РљР°РјРµРЅРЅР°СЏ РєР°С‚Р°РїСѓР»СЊС‚Р°',
-      'РћСЂС‘Р»-Р°СЂС‚РёР»Р»РµСЂРёСЏ': 'РќРµР±РµСЃРЅР°СЏ Р°СЂС‚РёР»Р»РµСЂРёСЏ',
-      'РњСѓР»СЊС‚Рё-Р±Р°С€РЅСЏ Р»СѓС‡РЅРёРєРѕРІ': 'РњСѓР»СЊС‚Рё-Р±Р°С€РЅСЏ Р°СЂР±Р°Р»РµС‚С‡РёРєРѕРІ',
-      'РњСѓР»СЊС‚Рё-РіРёСЂ-Р±Р°С€РЅСЏ': 'РњСѓР»СЊС‚Рё-С€РµСЃС‚РµСЂС‘РЅРЅР°СЏ Р±Р°С€РЅСЏ',
-      'Р РёРєРѕС€РµС‚-РїСѓС€РєР°': 'Р РёРєРѕС€РµС‚РЅР°СЏ РїСѓС€РєР°',
-      'РЎСѓРїРµСЂ-Р±Р°С€РЅСЏ РјР°РіРѕРІ': 'Р‘РѕР»СЊС€Р°СЏ Р±Р°С€РЅСЏ РјР°РіРѕРІ',
-      'Р“РµСЂРѕРё TH11+': 'Р“РµСЂРѕРё Р¦РёС‚Р°РґРµР»Рё 11+'
+      'TH11+': 'Цитадель 11+',
+      'Скаттершот': 'Каменная катапульта',
+      'Орёл-артиллерия': 'Небесная артиллерия',
+      'Мульти-башня лучников': 'Мульти-башня арбалетчиков',
+      'Мульти-гир-башня': 'Мульти-шестерённая башня',
+      'Рикошет-пушка': 'Рикошетная пушка',
+      'Супер-башня магов': 'Большая башня магов',
+      'Герои TH11+': 'Герои Цитадели 11+'
     };
     const names = [];
     for (let i = 0; i < raw.length; i++) {
@@ -2482,12 +2489,12 @@
     if (!names.length) return '';
     const first = names.slice(0, 6);
     return [
-      '<div class="set-section">' + icon('star') + '<span>Р§С‚Рѕ РґР°Р»СЊС€Рµ?</span></div>',
+      '<div class="set-section">' + icon('star') + '<span>Что дальше?</span></div>',
       '<div class="soon-list">',
       first.map(function (n) {
         return '<div class="soon-item"><span class="dot"></span><span>' + esc(n) + '</span></div>';
       }).join(''),
-      names.length > 6 ? '<div class="soon-more">Рё РґСЂСѓРіРѕРµ</div>' : '',
+      names.length > 6 ? '<div class="soon-more">и другое</div>' : '',
       '</div>'
     ].join('');
   }
@@ -2495,19 +2502,19 @@
   UI.openHowTo = function () {
     if (!UI.modal) return;
     UI.modal({
-      title: 'РљР°Рє РёРіСЂР°С‚СЊ',
+      title: 'Как играть',
       icon: '#i-star',
       bodyHTML: [
         '<div class="how-list">',
-        '<div class="how-row">' + icon('gold') + '<span>РЎРѕР±РµСЂРё Р·РѕР»РѕС‚Рѕ СЃ С€Р°С…С‚С‹</span></div>',
-        '<div class="how-row">' + icon('hammer') + '<span>РџРѕСЃС‚СЂРѕР№ Рё СѓР»СѓС‡С€Р°Р№ ' + esc(thName()) + '</span></div>',
-        '<div class="how-row">' + icon('shield') + '<span>РўСЂРµРЅРёСЂСѓР№ РІРѕР№СЃРєР° РІ РєР°Р·Р°СЂРјРµ</span></div>',
-        '<div class="how-row">' + airshipIcon() + '<span>РЎС‚СЂРѕР№ РґРёСЂРёР¶Р°Р±Р»Рё Рё Р·Р°С‰РёС‰Р°Р№ Р±Р°Р·Сѓ</span></div>',
-        '<div class="how-row">' + icon('swords') + '<span>Р’С‹Р±РµСЂРё Р±РѕР№: РџРІРџ РёР»Рё РџРІР•</span></div>',
-        '<div class="how-row hero-how">' + icon('star') + '<span>РџРѕР»СѓС‡Р°Р№ Р·РІС‘Р·РґС‹ Рё РєСѓР±РєРё</span></div>',
+        '<div class="how-row">' + icon('gold') + '<span>Собери золото с шахты</span></div>',
+        '<div class="how-row">' + icon('hammer') + '<span>Построй и улучшай ' + esc(thName()) + '</span></div>',
+        '<div class="how-row">' + icon('shield') + '<span>Тренируй войска в казарме</span></div>',
+        '<div class="how-row">' + airshipIcon() + '<span>Строй дирижабли и защищай базу</span></div>',
+        '<div class="how-row">' + icon('swords') + '<span>Выбери бой: ПвП или ПвЕ</span></div>',
+        '<div class="how-row hero-how">' + icon('star') + '<span>Получай звёзды и кубки</span></div>',
         '</div>'
       ].join(''),
-      actions: [{ label: 'РџРѕРЅСЏС‚РЅРѕ', kind: 'primary', icon: '#i-check' }],
+      actions: [{ label: 'Понятно', kind: 'primary', icon: '#i-check' }],
       dismissible: true
     });
   };
@@ -2524,18 +2531,18 @@
 
     const body = [
       '<div class="set-vols">' + VOL_ROWS.map(volumeRowHTML).join('') + '</div>',
-      '<button type="button" class="btn btn-dark set-wide" data-act="how">' + icon('star') + '<span>РљР°Рє РёРіСЂР°С‚СЊ</span></button>',
+      '<button type="button" class="btn btn-dark set-wide" data-act="how">' + icon('star') + '<span>Как играть</span></button>',
       comingSoonHTML(),
       '<div class="set-sep"></div>',
-      '<button type="button" class="btn btn-dark set-wide set-reset" data-act="reset">' + icon('trash') + '<span>РЎР±СЂРѕСЃРёС‚СЊ РїСЂРѕРіСЂРµСЃСЃ</span></button>',
-      '<div class="set-meta">Р’РµСЂСЃРёСЏ ' + ver + ' В· ' + esc(pname) + '</div>'
+      '<button type="button" class="btn btn-dark set-wide set-reset" data-act="reset">' + icon('trash') + '<span>Сбросить прогресс</span></button>',
+      '<div class="set-meta">Версия ' + ver + ' · ' + esc(pname) + '</div>'
     ].join('');
 
     const m = UI.modal({
-      title: 'РќР°СЃС‚СЂРѕР№РєРё',
+      title: 'Настройки',
       icon: '#i-gear',
       bodyHTML: body,
-      actions: [{ label: 'Р“РѕС‚РѕРІРѕ', kind: 'primary', icon: '#i-check' }]
+      actions: [{ label: 'Готово', kind: 'primary', icon: '#i-check' }]
     });
     m.classList.add('settings-modal');
 
@@ -2583,7 +2590,7 @@
         const val = !cur;
         Sky.State.setSetting(key, val);
         btn.classList.toggle('on', val);
-        btn.innerHTML = icon(val ? 'check' : 'x') + '<span>' + (val ? 'Р’РєР»' : 'Р’С‹РєР»') + '</span>';
+        btn.innerHTML = icon(val ? 'check' : 'x') + '<span>' + (val ? 'Вкл' : 'Выкл') + '</span>';
         sfx(val ? 'click' : 'click');
         try {
           if (Sky.Audio) {
@@ -2602,22 +2609,22 @@
     const reset = m.querySelector('[data-act="reset"]');
     if (reset) reset.addEventListener('click', function () {
       UI.confirm({
-        title: 'РќР°С‡Р°С‚СЊ Р·Р°РЅРѕРІРѕ?',
-        text: 'Р’РµСЃСЊ РїСЂРѕРіСЂРµСЃСЃ РїСЂРѕРїР°РґС‘С‚. Р­С‚Рѕ РЅРµР»СЊР·СЏ РѕС‚РјРµРЅРёС‚СЊ.',
+        title: 'Начать заново?',
+        text: 'Весь прогресс пропадёт. Это нельзя отменить.',
         icon: '#i-trash',
-        yesLabel: 'РЎР±СЂРѕСЃРёС‚СЊ',
-        noLabel: 'РћС‚РјРµРЅР°',
+        yesLabel: 'Сбросить',
+        noLabel: 'Отмена',
         kind: 'red',
         onYes: function () {
           Sky.State.reset();
-          UI.toast('РќРѕРІР°СЏ РёРіСЂР°!', 'good', '#i-star');
+          UI.toast('Новая игра!', 'good', '#i-star');
         }
       });
     });
   };
 
   /* ================================================================
-     РљР»Р°РІРёР°С‚СѓСЂР°, РїРѕРґРїРёСЃРєРё
+     Клавиатура, подписки
      ================================================================ */
   function closeTop() {
     if (modalBG) { UI.closeModal(); return true; }
@@ -2640,14 +2647,14 @@
       }
     });
 
-    // РєР»РёРє РїРѕ С„РѕРЅСѓ РІРѕРєСЂСѓРі РєР°СЂС‚РѕС‡РєРё Р·РґР°РЅРёСЏ РЅРµ РјРµС€Р°РµС‚ РєР°РЅРІР°СЃСѓ вЂ” РїР°РЅРµР»СЊ Р·Р°РєСЂС‹С‚Р° = РµС‘ РЅРµС‚
+    // клик по фону вокруг карточки здания не мешает канвасу — панель закрыта = её нет
 
     if (!Sky.Bus) return;
 
     Sky.Bus.on('scene:changed', function () {
-      // РїСЂРёРјРµРЅСЏРµРј СЃРѕС…СЂР°РЅС‘РЅРЅС‹Рµ РіСЂРѕРјРєРѕСЃС‚Рё РїРѕСЃР»Рµ Р·Р°РіСЂСѓР·РєРё СЃС†РµРЅС‹/СЃРµР№РІР°
+      // применяем сохранённые громкости после загрузки сцены/сейва
       applyAudioVolumes();
-      // РїР°РЅРµР»СЊ Р°СЂРјРёРё РјРѕРіР»Р° РѕСЃС‚Р°С‚СЊСЃСЏ detached РїРѕСЃР»Рµ РѕС‡РёСЃС‚РєРё #scene-ui
+      // панель армии могла остаться detached после очистки #scene-ui
       if (armyEl && !document.body.contains(armyEl)) {
         clearInterval(armyTimer);
         armyTimer = null;
@@ -2672,7 +2679,7 @@
 
     Sky.Bus.on('obstacle:done', function (e) {
       const n = (e && e.gems) || 1;
-      UI.toast('+' + n + ' Р°Р»РјР°Р·' + (n === 1 ? '' : (n < 5 ? 'Р°' : 'РѕРІ')), 'gem', '#i-gem');
+      UI.toast('+' + n + ' алмаз' + (n === 1 ? '' : (n < 5 ? 'а' : 'ов')), 'gem', '#i-gem');
     });
 
     Sky.Bus.on('game:reset', function () {

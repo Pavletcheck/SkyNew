@@ -228,33 +228,60 @@
     return 'Загружаем графику… ' + pct + '%';
   }
 
-  /* Стартовый предзагруз: только текущая деревня (+следующий уровень),
-     текущая армия, герои и превью UI. ~5–20 МБ вместо 247 МБ. */
+  /* Одна загрузка на весь старт: манифест уже тянется сам (assets.js),
+     здесь догружаем только текущую деревню (+следующий уровень), армию,
+     героев и превью UI. Один бар — от 8% до 98%. */
+  const PRELOAD_TIMEOUT = 18000;  // дольше не держим игрока на экране загрузки
+  const STALL_TIMEOUT = 8000;     // если ни один кадр не пришёл за это время — стартуем
+  const MANIFEST_TIMEOUT = 7000;  // столько ждём индекс ассетов
+
   async function preloadStartArt() {
     const A = Sky.Assets;
     if (!A || typeof A.preloadEssential !== 'function') return;
-    await A.whenReady(8000);
-    if (!A.ready || !A.manifest || A.error) return;
+    setProgress(0.08, statusText(0));
+
+    try { await A.whenReady(MANIFEST_TIMEOUT); } catch (e) { /* ignore */ }
+    // Нет манифеста (file://, 404, офлайн) — сразу играем на процедурном арте.
+    if (!A.ready || !A.manifest || A.error) {
+      setProgress(0.08, 'Играем на процедурной графике');
+      return;
+    }
 
     const game = Sky.State && Sky.State.game;
     let lastPaint = 0;
+    let lastTick = Date.now();
     const job = A.preloadEssential(game, {
       onProgress(done, total) {
         const p = total > 0 ? done / total : 1;
         const now = (window.performance && performance.now) ? performance.now() : Date.now();
+        lastTick = Date.now();
         // не дёргаем DOM чаще ~10 раз в секунду
         if (done >= total || now - lastPaint > 90) {
           lastPaint = now;
-          setProgress(0.02 + 0.96 * p, statusText(Math.round(p * 100)));
+          setProgress(0.08 + 0.9 * p, statusText(Math.round(p * 100)));
         }
       }
     });
-    // Ни один битый файл не должен держать ребёнка на экране загрузки.
-    const timeout = new Promise((resolve) => setTimeout(() => resolve('timeout'), 20000));
+    // Ни один битый файл или зависшая сеть не должны держать игрока
+    // на экране загрузки: по таймауту (или если прогресс встал) просто
+    // идём дальше, догрузка продолжится лениво/в фоне.
+    let timeoutTimer = 0;
+    const timeout = new Promise((resolve) => {
+      timeoutTimer = setTimeout(() => resolve('timeout'), PRELOAD_TIMEOUT);
+    });
+    let stallTimer = 0;
+    const stall = new Promise((resolve) => {
+      stallTimer = setInterval(() => {
+        if (Date.now() - lastTick > STALL_TIMEOUT) resolve('stall');
+      }, 500);
+    });
     try {
-      await Promise.race([job, timeout]);
+      await Promise.race([job, timeout, stall]);
     } catch (e) {
       console.warn('[assets] предзагрузка', e);
+    } finally {
+      if (stallTimer) clearInterval(stallTimer);
+      if (timeoutTimer) clearTimeout(timeoutTimer);
     }
   }
 
@@ -282,15 +309,14 @@
     }, 2200);
   }
 
-  async function startGame() {
+  /* Клик по «Играть»: никакой повторной загрузки — сразу деревня.
+     Недостающие кадры подтянутся лениво, остальное — в фоне. */
+  function startGame() {
     const play = document.getElementById('btn-play');
     if (play) {
       play.disabled = true;
       play.classList.add('hidden');
     }
-    setProgress(0, statusText(0));
-    try { await preloadStartArt(); } catch (e) { console.warn('[assets] старт без 3D', e); }
-    setProgress(1, 'Готово');
 
     const loader = document.getElementById('loader');
     if (loader) loader.classList.add('hidden');
@@ -306,28 +332,20 @@
     Sky.Iso.init(canvas);
     Input.attach(canvas);
 
-    setProgress(0.15, 'Загрузка ресурсов…');
-    await new Promise(r => setTimeout(r, 120));
+    setProgress(0.03, 'Загрузка ресурсов…');
+    await new Promise(r => setTimeout(r, 80));
 
     Sky.State.init();
 
-    setProgress(0.4, 'Подключение…');
+    setProgress(0.05, 'Подключение…');
     try { await Sky.Platform.init(); } catch (e) { console.warn(e); }
 
-    setProgress(0.6, 'Строим деревню…');
-    if (Sky.UI && Sky.UI.init) {
-      try { Sky.UI.init(); } catch (e) { console.error(e); }
-    }
-    if (Sky.Audio) {
-      Sky.Audio.enabled = Sky.State.game.settings.sound !== false;
-    }
-
-    setProgress(0.8, 'Почти готово…');
-    await new Promise(r => setTimeout(r, 150));
-
-    // подтянуть облачное сохранение (Яндекс)
+    // Облачное сохранение — до предзагрузки, чтобы грузить актуальную деревню.
     try {
-      const cloud = await Sky.Platform.load();
+      const cloud = await Promise.race([
+        Sky.Platform.load(),
+        new Promise(resolve => setTimeout(() => resolve(null), 6000))
+      ]);
       if (cloud) {
         const localExists = !!localStorage.getItem(C.SAVE_KEY);
         if (!localExists) {
@@ -340,7 +358,19 @@
       }
     } catch (e) { /* ignore */ }
 
-    setProgress(1, '');
+    setProgress(0.07, 'Строим деревню…');
+    if (Sky.UI && Sky.UI.init) {
+      try { Sky.UI.init(); } catch (e) { console.error(e); }
+    }
+    if (Sky.Audio) {
+      Sky.Audio.enabled = Sky.State.game.settings.sound !== false;
+    }
+
+    // Единственная полоса: прогресс деревни/армии. По таймауту или ошибке
+    // всё равно идём дальше — игра стартует с процедурным fallback.
+    try { await preloadStartArt(); } catch (e) { console.warn('[assets] старт без части графики', e); }
+
+    setProgress(1, 'Готово');
     const play = document.getElementById('btn-play');
     if (play) {
       play.classList.remove('hidden');
@@ -348,7 +378,7 @@
       play.addEventListener('click', () => {
         if (starting) return;
         starting = true;
-        Sky.Audio.play('click');
+        try { if (Sky.Audio && Sky.Audio.play) Sky.Audio.play('click'); } catch (e) { /* mute */ }
         startGame();
       });
     }

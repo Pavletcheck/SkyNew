@@ -65,13 +65,26 @@ function raiseTH(level) {
   }
 }
 
+// Ставит/убирает склады напрямую: нужен точный комплект для проверки ёмкости.
+function setStorages(type, count, level, x0) {
+  S.game.buildings = S.game.buildings.filter(b => b.type !== type);
+  const lvl = level == null ? S.maxLevelFor(type) : level;
+  const start = x0 == null ? 0 : x0;
+  for (let i = 0; i < count; i++) {
+    S.game.buildings.push({
+      uid: S.game.nextUid++, type, x: start + i * 4, y: 40, level: lvl,
+      upTo: null, upEnd: null, lastCollect: Date.now(), stored: 0
+    });
+  }
+}
+
 S.newGame();
 const g = S.game;
 // остальные сценарии проверяют постройки в фиксированных точках — убираем заросли
 g.obstacles = [];
 g.lastObstacle = Date.now();
 
-ok('стартовых зданий 8', g.buildings.length === 8, g.buildings.length);
+ok('стартовых зданий 10', g.buildings.length === 10, g.buildings.length);
 ok('TH = 1', S.thLevel() === 1);
 ok('ёмкость золота 2500', S.capacity('gold') === 2500, S.capacity('gold'));
 ok('армия 20', S.armyCap() === 20, S.armyCap());
@@ -288,7 +301,7 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   S.game = null;
   S.load();
   const backups = Object.keys(store).filter(k => k.indexOf('skyname_save_backup_') === 0);
-  ok('№3 битый сейв → новая игра', !!S.game && S.game.buildings.length === 8 && S.thLevel() === 1 && !!S.th(), { n: S.game && S.game.buildings.length, th: S.thLevel() });
+  ok('№3 битый сейв → новая игра', !!S.game && S.game.buildings.length === 10 && S.thLevel() === 1 && !!S.th(), { n: S.game && S.game.buildings.length, th: S.thLevel() });
   ok('№3 ресурсы новой игры заданы числами', ['gold', 'elixir', 'dark', 'gems'].every(c => typeof S.game.resources[c] === 'number' && Number.isFinite(S.game.resources[c])), S.game.resources);
   ok('№3 битый сейв забэкаплен', backups.length === before + 1 && backups.some(k => store[k] === bad), { before, after: backups.length });
 }
@@ -1416,52 +1429,151 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
 
 /* ================= ёмкость складов: Цитадель задаёт общий потолок ================= */
 {
+  // --- старт: по складу 1 ур., 1000/1000 помещаются ---
   S.newGame();
   S.game.obstacles = [];
   S.game.lastObstacle = Date.now();
 
-  ok('склады: TH1 — 2 500 золота/эфира, мрака ещё нет',
+  ok('старт: по одному складу золота и эфира 1 ур.',
+    S.countOf('gold_storage') === 1 && S.countOf('elixir_storage') === 1 &&
+    S.game.buildings.filter(b => b.type === 'gold_storage' || b.type === 'elixir_storage')
+      .every(b => b.level === 1),
+    S.game.buildings.filter(b => /storage/.test(b.type)).map(b => [b.type, b.level]));
+
+  ok('склады: TH1 — 2 500 золота/эфира, мрака ещё нет, стартовые 1000 помещаются',
     S.capacity('gold') === 2500 && S.capacity('elixir') === 2500 &&
-    S.capacity('dark') === 0,
-    { gold: S.capacity('gold'), elixir: S.capacity('elixir'), dark: S.capacity('dark') });
+    S.capacity('dark') === 0 && S.amount('gold') === 1000 &&
+    S.amount('elixir') === 1000,
+    { gold: S.capacity('gold'), elixir: S.capacity('elixir'),
+      dark: S.capacity('dark'), amount: S.amount('gold') });
 
+  ok('склады: gain добирает до потолка и не переполняет',
+    S.gain('gold', 5000) === 1500 && S.amount('gold') === 2500 &&
+    S.gain('gold', 5000) === 0 && S.amount('gold') === 2500,
+    { gold: S.amount('gold'), cap: S.capacity('gold') });
+
+  S.game.buildings = S.game.buildings.filter(b => b.type !== 'gold_storage');
+  ok('склады: Цитадель без склада не хранит золото (0)',
+    S.capacity('gold') === 0 && S.gain('gold', 100) === 0,
+    { cap: S.capacity('gold') });
+
+  // --- TH3: 2×45К = 90К → коэффициент 100/90 ---
+  S.newGame();
+  S.game.obstacles = [];
+  S.game.lastObstacle = Date.now();
+  raiseTH(3);
+  setStorages('gold_storage', 2, 6);
+  setStorages('elixir_storage', 2, 6);
+  ok('склады: TH3 — максимум складов 2×45К даёт ровно 100 000',
+    S.capacity('gold') === 100000 && S.capacity('elixir') === 100000 &&
+    S.storageMaxForTH('gold') === 90000 && S.capacity('dark') === 0,
+    { gold: S.capacity('gold'), max: S.storageMaxForTH('gold') });
+
+  setStorages('gold_storage', 1, 6);
+  ok('склады: TH3 — половина комплекта даёт пропорционально 50 000',
+    S.capacity('gold') === 50000, S.capacity('gold'));
+
+  setStorages('gold_storage', 1, 4);
+  const weakTH3 = S.capacity('gold');
+  setStorages('gold_storage', 1, 6);
+  ok('склады: TH3 — апгрейд склада 12К → 45К увеличивает ёмкость 13 333 → 50 000',
+    weakTH3 === 13333 && S.capacity('gold') === 50000,
+    { weak: weakTH3, strong: S.capacity('gold') });
+
+  setStorages('gold_storage', 0);
+  const noStoreGain = S.gain('gold', 1000);
+  ok('склады: TH3 без складов ёмкость 0, gain молчит, запас не удаляется',
+    S.capacity('gold') === 0 && noStoreGain === 0 && S.amount('gold') > 0,
+    { cap: S.capacity('gold'), gold: S.amount('gold') });
+
+  // --- TH4: 2×225К = 450К → коэффициент 500/450 ---
+  S.newGame();
+  S.game.obstacles = [];
+  S.game.lastObstacle = Date.now();
+  raiseTH(4);
+  setStorages('gold_storage', 2, 8);
+  setStorages('elixir_storage', 2, 8);
+  ok('склады: TH4 — максимум складов 2×225К даёт ровно 500 000',
+    S.capacity('gold') === 500000 && S.capacity('elixir') === 500000,
+    { gold: S.capacity('gold') });
+  setStorages('gold_storage', 1, 8);
+  ok('склады: TH4 — один склад даёт 250 000',
+    S.capacity('gold') === 250000, S.capacity('gold'));
+
+  // --- TH5/TH8: промежуточные Цитадели ---
+  S.newGame();
+  S.game.obstacles = [];
+  S.game.lastObstacle = Date.now();
   raiseTH(5);
-  ok('склады: TH5 — 1 000 000 золота/эфира без двойного сложения',
-    S.capacity('gold') === 1000000 && S.capacity('elixir') === 1000000 &&
-    S.capacity('dark') === 0,
-    { gold: S.capacity('gold'), elixir: S.capacity('elixir'), dark: S.capacity('dark') });
+  setStorages('gold_storage', 2, 9);
+  setStorages('elixir_storage', 2, 9);
+  ok('склады: TH5 — 2×450К даёт 1 000 000',
+    S.capacity('gold') === 1000000 && S.capacity('elixir') === 1000000,
+    { gold: S.capacity('gold') });
 
+  S.newGame();
+  S.game.obstacles = [];
+  S.game.lastObstacle = Date.now();
   raiseTH(8);
-  ok('склады: TH8 — 6 000 000 золота/эфира и 80 000 мрака',
+  setStorages('gold_storage', 3, 11);
+  setStorages('elixir_storage', 3, 11);
+  setStorages('dark_storage', 1, 4);
+  ok('склады: TH8 — 3×1,75М даёт 6 000 000, тёмный склад 75К → 80 000',
     S.capacity('gold') === 6000000 && S.capacity('elixir') === 6000000 &&
     S.capacity('dark') === 80000,
-    { gold: S.capacity('gold'), elixir: S.capacity('elixir'), dark: S.capacity('dark') });
+    { gold: S.capacity('gold'), dark: S.capacity('dark') });
 
+  // --- TH7: золото 2×1,75М → 4М, мрак 17,5К → 20К ---
+  S.newGame();
+  S.game.obstacles = [];
+  S.game.lastObstacle = Date.now();
+  raiseTH(7);
+  setStorages('gold_storage', 2, 11);
+  setStorages('elixir_storage', 2, 11);
+  setStorages('dark_storage', 1, 2);
+  ok('склады: TH7 — 2×1,75М даёт 4 000 000, тёмный 17,5К → 20 000',
+    S.capacity('gold') === 4000000 && S.capacity('elixir') === 4000000 &&
+    S.capacity('dark') === 20000,
+    { gold: S.capacity('gold'), dark: S.capacity('dark') });
+  setStorages('gold_storage', 1, 11);
+  setStorages('dark_storage', 1, 1);
+  ok('склады: TH7 — половина золотых складов 2М, мрак 1 ур. 10К → 11 429',
+    S.capacity('gold') === 2000000 && S.capacity('dark') === 11429,
+    { gold: S.capacity('gold'), dark: S.capacity('dark') });
+  setStorages('dark_storage', 0);
+  ok('склады: TH7 без тёмного склада мрак не хранится',
+    S.capacity('dark') === 0, S.capacity('dark'));
+
+  // --- TH10: 4×1,75М = 7М → коэффициент 8,5/7 ---
+  S.newGame();
+  S.game.obstacles = [];
+  S.game.lastObstacle = Date.now();
   raiseTH(10);
-  // Достраиваем полный комплект складов максимального уровня.
-  for (let i = 1; i <= 3; i++) {
-    S.game.buildings.push({
-      uid: S.game.nextUid++, type: 'gold_storage', x: i * 4, y: 40,
-      level: S.maxLevelFor('gold_storage'), upTo: null, upEnd: null,
-      lastCollect: Date.now(), stored: 0
-    });
-    S.game.buildings.push({
-      uid: S.game.nextUid++, type: 'elixir_storage', x: i * 4, y: 40,
-      level: S.maxLevelFor('elixir_storage'), upTo: null, upEnd: null,
-      lastCollect: Date.now(), stored: 0
-    });
-  }
-  S.game.buildings.push({
-    uid: S.game.nextUid++, type: 'dark_storage', x: 20, y: 40,
-    level: S.maxLevelFor('dark_storage'), upTo: null, upEnd: null,
-    lastCollect: Date.now(), stored: 0
-  });
-  const goldSum = S.capacity('gold');
-  const darkSum = S.capacity('dark');
-  ok('склады: TH10 с 4 складами — 8 500 000 золота/эфира и 200 000 мрака (не 15,5 млн/380 тыс.)',
-    goldSum === 8500000 && S.capacity('elixir') === 8500000 && darkSum === 200000 &&
-    S.townHallDef().storageCap.gold === 8500000 && S.townHallDef().storageCap.dark === 200000,
-    { gold: goldSum, elixir: S.capacity('elixir'), dark: darkSum });
+  setStorages('gold_storage', 4, 11, 0);
+  setStorages('elixir_storage', 4, 11, 16);
+  setStorages('dark_storage', 1, 6, 32);
+  ok('склады: TH10 — 4×1,75М даёт ровно 8 500 000, мрак 180К → 200 000',
+    S.capacity('gold') === 8500000 && S.capacity('elixir') === 8500000 &&
+    S.capacity('dark') === 200000 &&
+    S.storageMaxForTH('gold') === 7000000 &&
+    S.townHallDef().storageCap.gold === 8500000,
+    { gold: S.capacity('gold'), dark: S.capacity('dark'),
+      max: S.storageMaxForTH('gold') });
+
+  setStorages('gold_storage', 2, 11, 0);
+  ok('склады: TH10 — половина комплекта даёт 4 250 000',
+    S.capacity('gold') === 4250000, S.capacity('gold'));
+  setStorages('gold_storage', 0);
+  ok('склады: TH10 без складов — 0, хотя у Цитадели storageCap 8,5М',
+    S.capacity('gold') === 0, S.capacity('gold'));
+
+  setStorages('gold_storage', 4, 11, 0);
+  S.game.resources.gold = 0;
+  const addedToFull = S.gain('gold', 20000000);
+  ok('склады: gain на TH10 заполняет ровно до 8 500 000 и остаток не добавляет',
+    addedToFull === 8500000 && S.amount('gold') === 8500000,
+    { added: addedToFull, gold: S.amount('gold') });
+
   ok('ловушки: на TH10 общий лимит 30, но на один тип только 8',
     S.trapLimit() === 30 && S.trapLimitOf('trap_mushroom') === 8 &&
     S.trapLimitOf('trap_spring') === 8 && S.limitOf('trap_tar') === 8,
@@ -1474,23 +1586,9 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   S.game.obstacles = [];
   S.game.lastObstacle = Date.now();
   raiseTH(10);
-  for (let i = 1; i <= 3; i++) {
-    S.game.buildings.push({
-      uid: S.game.nextUid++, type: 'gold_storage', x: i * 4, y: 40,
-      level: S.maxLevelFor('gold_storage'), upTo: null, upEnd: null,
-      lastCollect: Date.now(), stored: 0
-    });
-    S.game.buildings.push({
-      uid: S.game.nextUid++, type: 'elixir_storage', x: i * 4, y: 40,
-      level: S.maxLevelFor('elixir_storage'), upTo: null, upEnd: null,
-      lastCollect: Date.now(), stored: 0
-    });
-  }
-  S.game.buildings.push({
-    uid: S.game.nextUid++, type: 'dark_storage', x: 20, y: 40,
-    level: S.maxLevelFor('dark_storage'), upTo: null, upEnd: null,
-    lastCollect: Date.now(), stored: 0
-  });
+  setStorages('gold_storage', 4, 11, 0);
+  setStorages('elixir_storage', 4, 11, 16);
+  setStorages('dark_storage', 1, 6, 32);
   // «Старый» сейв с багом: ресурсов больше нового потолка, 30 одинаковых грибов.
   S.game.resources.gold = 15500000;
   S.game.resources.elixir = 15500000;
@@ -1510,6 +1608,29 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
     S.trapCount() === 30 && S.trapCountOf('trap_mushroom') === 30,
     { cap: S.game && S.capacity('gold'), darkCap: S.game && S.capacity('dark'),
       gold: S.game && S.amount('gold'), traps: S.game && S.trapCount() });
+  S.game.obstacles = [];
+  S.tick(true);
+  S.tick(true);
+  ok('миграция: запасы сверх лимита не удаляются ни загрузкой, ни тиками',
+    S.amount('gold') === 15500000 && S.amount('elixir') === 15500000 &&
+    S.amount('dark') === 380000 && S.gain('gold', 1) === 0 &&
+    S.amount('gold') === 15500000,
+    { gold: S.amount('gold'), elixir: S.amount('elixir'), dark: S.amount('dark') });
+
+  // Старый сейв мог вообще не иметь стартовых складов: не падаем, запасы целы.
+  const oldNoStorage = JSON.parse(JSON.stringify(S.game));
+  oldNoStorage.buildings = oldNoStorage.buildings.filter(b => {
+    const d = Sky.Data.buildings[b.type];
+    return !(d && d.category === 'storage');
+  });
+  store[Sky.Config.SAVE_KEY] = JSON.stringify(oldNoStorage);
+  S.game = null;
+  S.load();
+  ok('миграция: старый сейв без складов грузится, ёмкость 0, ресурсы целы',
+    !!S.game && S.capacity('gold') === 0 && S.capacity('dark') === 0 &&
+    S.amount('gold') === 15500000 && S.amount('dark') === 380000,
+    { cap: S.game && S.capacity('gold'), gold: S.game && S.amount('gold') });
+
   const trapsBefore = S.trapCount();
   S.game.obstacles = [];
   S.game.resources.gold = 1000000;

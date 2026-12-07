@@ -105,7 +105,10 @@
         ['barracks', 17, 24, 1],
         ['army_camp', 20, 24, 1],
         ['builder_hut', 24, 21, 1],
-        ['builder_hut', 17, 21, 1]
+        ['builder_hut', 17, 21, 1],
+        // Склады — единственный источник ёмкости: без них на старте было бы 0.
+        ['gold_storage', 17, 27, 1],
+        ['elixir_storage', 24, 27, 1]
       ];
       for (const [type, x, y, lvl] of start) {
         if (!Sky.Data.buildings[type]) continue;
@@ -564,26 +567,97 @@
 
     amount(cur) { return this.game.resources[cur] || 0; },
 
+    // Типы складов для ресурса (золото/эфир/мрак).
+    storageTypes(cur) {
+      const out = [];
+      const all = (Sky.Data && Sky.Data.buildings) || {};
+      for (const type in all) {
+        const d = all[type];
+        if (!d || d.category !== 'storage') continue;
+        if (this.resourceOf(type) === cur) out.push(type);
+      }
+      return out;
+    },
+
+    // Потолок ёмкости складов конкретной Цитадели:
+    // лимит складов × лучшая ёмкость уровня, доступного на этом TH.
+    // Нужен как знаменатель, чтобы полный комплект складов давал ровно
+    // табличный максимум (TH3 2×45К → 100К, TH10 4×1,75М → 8,5М).
+    storageMaxForTH(cur, thLevel) {
+      const levels = Sky.Data && Sky.Data.townHall && Sky.Data.townHall.levels;
+      if (!levels || !levels.length) return 0;
+      const th = Math.max(1, Math.min(thLevel == null ? this.thLevel() : thLevel, levels.length));
+      const thDef = levels[th - 1];
+      if (!thDef) return 0;
+      let total = 0;
+      for (const type of this.storageTypes(cur)) {
+        const limit = (thDef.limits && thDef.limits[type]) || 0;
+        if (limit <= 0) continue;
+        const d = this.def(type);
+        if (!d || !d.levels) continue;
+        let best = 0;
+        for (const ld of d.levels) {
+          if ((ld.th || 1) <= th && (ld.capacity || 0) > best) best = ld.capacity || 0;
+        }
+        total += limit * best;
+      }
+      return total;
+    },
+
     capacity(cur) {
-      // В данных Цитадели storageCap — это уже ОБЩИЙ потолок ресурса
-      // (Цитадель + все разрешённые склады). Поэтому склады не прибавляем
-      // к нему, а берём максимум: раньше двойное сложение давало на TH10
-      // 15,5 млн золота вместо 8,5 млн и 380 тыс. мрака вместо 200 тыс.
+      // Цитадель НЕ хранит ресурсы: её storageCap — только максимум по
+      // таблице. Реальную ёмкость дают построенные склады, а сумма
+      // масштабируется так, чтобы полный комплект складов этого TH давал
+      // ровно табличный максимум. Частичный комплект — пропорционально.
+      if (!this.game) return 0;
       const th = this.townHallDef();
-      const thCap = (th && th.storageCap) ? (th.storageCap[cur] || 0) : 0;
-      let stored = 0;
+      const thMax = (th && th.storageCap) ? (th.storageCap[cur] || 0) : 0;
+      if (thMax <= 0) return 0;
+
+      let built = 0;
       for (const b of this.game.buildings) {
+        if (!b || b.level <= 0) continue;
         const d = this.def(b.type);
         if (!d || d.category !== 'storage') continue;
-        if (b.level <= 0) continue;
         if (this.resourceOf(b.type) !== cur) continue;
         const ld = this.levelDef(b.type, b.level);
-        if (ld && ld.capacity) stored += ld.capacity;
+        if (ld && ld.capacity) built += ld.capacity;
       }
-      // Паспорт Цитадели уже включает склады, поэтому при наличии
-      // storageCap возвращаем ровно его. Сумма складов — только запасной
-      // вариант для неполных/тестовых данных, а не добавка.
-      return thCap > 0 ? thCap : stored;
+      if (built <= 0) return 0;
+
+      const maxPossible = this.storageMaxForTH(cur, this.thLevel());
+      if (maxPossible <= 0) return 0;
+      // min защищает от старых сейвов со складами сверх лимита Цитадели:
+      // табличный максимум не превышаем, но и запасы не трогаем.
+      return Math.min(thMax, Math.round(built * thMax / maxPossible));
+    },
+
+    // Эффективная ёмкость одного склада: его доля в общем потолке с учётом
+    // масштабирования складов под табличный максимум текущей Цитадели.
+    storageEffective(b) {
+      if (!b || !b.level || b.level <= 0 || !this.game) return 0;
+      const d = this.def(b.type);
+      if (!d || d.category !== 'storage') return 0;
+      const cur = this.resourceOf(b.type);
+      if (!cur) return 0;
+      const ld = this.levelDef(b.type, b.level);
+      const raw = Math.max(0, (ld && ld.capacity) || 0);
+      if (!raw) return 0;
+
+      let rawSum = 0;
+      for (const other of this.game.buildings) {
+        if (!other || other.level <= 0) continue;
+        const od = this.def(other.type);
+        if (!od || od.category !== 'storage') continue;
+        if (this.resourceOf(other.type) !== cur) continue;
+        const old = this.levelDef(other.type, other.level);
+        if (old && old.capacity) rawSum += old.capacity;
+      }
+      if (rawSum <= 0) return 0;
+
+      const cap = this.capacity(cur);
+      if (!cap) return 0;
+      return Math.round(raw * cap / rawSum);
     },
 
     canAfford(cost, cur) {
