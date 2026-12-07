@@ -107,7 +107,8 @@
     Sky.Data.buildings.clan_castle.hidden = true;
   }
 
-  // Уровень казармы, с которого доступен каждый юнит
+  // Уровень казармы, с которого доступен каждый светлый юнит.
+  // Тёмные войска сюда не входят: у них своя шкала Логова (см. ниже).
   const BARRACKS_UNLOCK = {
     knight: 1, archer: 2, goblin: 2, giant: 3, wall_breaker: 3, balloon: 4,
     wizard: 5, healer: 6, dragon: 7, minion: 7, hog: 7, lancer: 8,
@@ -116,7 +117,12 @@
   };
   for (const id in BARRACKS_UNLOCK) {
     const def = Sky.Data.units && Sky.Data.units[id];
-    if (def) def.unlockBarracks = BARRACKS_UNLOCK[id];
+    if (!def) continue;
+    // Тёмные войска привязаны к Логову, у него своя шкала уровней.
+    // Не перезаписываем их требования казарменными (иначе миньон требовал бы
+    // Логово 7, а валькирия и голем были бы недостижимы при максимуме 7).
+    if (def.levels && def.levels[0] && def.levels[0].currency === 'dark') continue;
+    def.unlockBarracks = BARRACKS_UNLOCK[id];
   }
 
   Sky.Data.economy = { costScale: SCALE, productionMultiplier: 1 };
