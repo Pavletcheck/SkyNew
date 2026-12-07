@@ -34,7 +34,7 @@
         "hp": 800,
         "cost": 1000,
         "currency": "gold",
-        "time": 5
+        "time": 10
       },
       {
         "lvl": 3,
@@ -42,7 +42,7 @@
         "hp": 1600,
         "cost": 4000,
         "currency": "gold",
-        "time": 216
+        "time": 1800
       },
       {
         "lvl": 4,
@@ -50,7 +50,7 @@
         "hp": 2000,
         "cost": 25000,
         "currency": "gold",
-        "time": 1296
+        "time": 10800
       },
       {
         "lvl": 5,
@@ -58,7 +58,7 @@
         "hp": 2400,
         "cost": 150000,
         "currency": "gold",
-        "time": 2592
+        "time": 21600
       },
       {
         "lvl": 6,
@@ -66,7 +66,7 @@
         "hp": 2800,
         "cost": 500000,
         "currency": "gold",
-        "time": 5184
+        "time": 43200
       },
       {
         "lvl": 7,
@@ -74,7 +74,7 @@
         "hp": 3300,
         "cost": 1000000,
         "currency": "gold",
-        "time": 7776
+        "time": 64800
       },
       {
         "lvl": 8,
@@ -82,7 +82,7 @@
         "hp": 3900,
         "cost": 2000000,
         "currency": "gold",
-        "time": 10368
+        "time": 86400
       },
       {
         "lvl": 9,
@@ -90,7 +90,7 @@
         "hp": 4600,
         "cost": 2500000,
         "currency": "gold",
-        "time": 20736
+        "time": 172800
       },
       {
         "lvl": 10,
@@ -98,7 +98,7 @@
         "hp": 5500,
         "cost": 3500000,
         "currency": "gold",
-        "time": 31104
+        "time": 259200
       }
     ]
   },
@@ -234,7 +234,7 @@
         "dps": 11,
         "cost": 1000,
         "currency": "gold",
-        "time": 5
+        "time": 30
       },
       {
         "lvl": 3,
@@ -243,7 +243,7 @@
         "dps": 14,
         "cost": 4000,
         "currency": "gold",
-        "time": 14
+        "time": 120
       },
       {
         "lvl": 4,
@@ -252,7 +252,7 @@
         "dps": 19,
         "cost": 15000,
         "currency": "gold",
-        "time": 144
+        "time": 1200
       },
       {
         "lvl": 5,
@@ -261,7 +261,7 @@
         "dps": 25,
         "cost": 50000,
         "currency": "gold",
-        "time": 216
+        "time": 1800
       },
       {
         "lvl": 6,
@@ -270,7 +270,7 @@
         "dps": 33,
         "cost": 60000,
         "currency": "gold",
-        "time": 432
+        "time": 3600
       },
       {
         "lvl": 7,
@@ -279,7 +279,7 @@
         "dps": 44,
         "cost": 100000,
         "currency": "gold",
-        "time": 864
+        "time": 7200
       },
       {
         "lvl": 8,
@@ -288,7 +288,7 @@
         "dps": 53,
         "cost": 150000,
         "currency": "gold",
-        "time": 1296
+        "time": 10800
       },
       {
         "lvl": 9,
@@ -297,7 +297,7 @@
         "dps": 62,
         "cost": 250000,
         "currency": "gold",
-        "time": 1512
+        "time": 12600
       },
       {
         "lvl": 10,
@@ -306,7 +306,7 @@
         "dps": 70,
         "cost": 350000,
         "currency": "gold",
-        "time": 1728
+        "time": 14400
       },
       {
         "lvl": 11,
@@ -315,7 +315,7 @@
         "dps": 81,
         "cost": 500000,
         "currency": "gold",
-        "time": 1944
+        "time": 16200
       },
       {
         "lvl": 12,
@@ -324,7 +324,7 @@
         "dps": 94,
         "cost": 600000,
         "currency": "gold",
-        "time": 2160
+        "time": 18000
       },
       {
         "lvl": 13,
@@ -333,7 +333,7 @@
         "dps": 105,
         "cost": 650000,
         "currency": "gold",
-        "time": 2592
+        "time": 21600
       }
     ]
   },
@@ -361,7 +361,7 @@
         "dps": 12,
         "cost": 1000,
         "currency": "gold",
-        "time": 5
+        "time": 15
       },
       {
         "lvl": 2,
@@ -370,7 +370,7 @@
         "dps": 16,
         "cost": 2000,
         "currency": "gold",
-        "time": 14
+        "time": 120
       },
       {
         "lvl": 3,
@@ -379,7 +379,7 @@
         "dps": 21,
         "cost": 5000,
         "currency": "gold",
-        "time": 144
+        "time": 1200
       },
       {
         "lvl": 4,
@@ -388,7 +388,7 @@
         "dps": 28,
         "cost": 20000,
         "currency": "gold",
-        "time": 432
+        "time": 3600
       },
       {
         "lvl": 5,
@@ -397,7 +397,7 @@
         "dps": 33,
         "cost": 70000,
         "currency": "gold",
-        "time": 648
+        "time": 5400
       },
       {
         "lvl": 6,
@@ -406,7 +406,7 @@
         "dps": 38,
         "cost": 80000,
         "currency": "gold",
-        "time": 864
+        "time": 7200
       },
       {
         "lvl": 7,
@@ -415,7 +415,7 @@
         "dps": 46,
         "cost": 150000,
         "currency": "gold",
-        "time": 1296
+        "time": 10800
       },
       {
         "lvl": 8,
@@ -424,7 +424,7 @@
         "dps": 53,
         "cost": 200000,
         "currency": "gold",
-        "time": 1728
+        "time": 14400
       },
       {
         "lvl": 9,
@@ -433,7 +433,7 @@
         "dps": 62,
         "cost": 400000,
         "currency": "gold",
-        "time": 2160
+        "time": 18000
       },
       {
         "lvl": 10,
@@ -442,7 +442,7 @@
         "dps": 69,
         "cost": 450000,
         "currency": "gold",
-        "time": 2592
+        "time": 21600
       },
       {
         "lvl": 11,
@@ -451,7 +451,7 @@
         "dps": 77,
         "cost": 600000,
         "currency": "gold",
-        "time": 3024
+        "time": 25200
       },
       {
         "lvl": 12,
@@ -460,7 +460,7 @@
         "dps": 81,
         "cost": 700000,
         "currency": "gold",
-        "time": 3456
+        "time": 28800
       },
       {
         "lvl": 13,
@@ -469,7 +469,7 @@
         "dps": 86,
         "cost": 1000000,
         "currency": "gold",
-        "time": 4320
+        "time": 36000
       }
     ]
   },
@@ -497,7 +497,7 @@
         "dps": 4,
         "cost": 5000,
         "currency": "gold",
-        "time": 216
+        "time": 1800
       },
       {
         "lvl": 2,
@@ -506,7 +506,7 @@
         "dps": 6,
         "cost": 25000,
         "currency": "gold",
-        "time": 432
+        "time": 3600
       },
       {
         "lvl": 3,
@@ -515,7 +515,7 @@
         "dps": 7,
         "cost": 90000,
         "currency": "gold",
-        "time": 864
+        "time": 7200
       },
       {
         "lvl": 4,
@@ -524,7 +524,7 @@
         "dps": 8,
         "cost": 200000,
         "currency": "gold",
-        "time": 1296
+        "time": 10800
       },
       {
         "lvl": 5,
@@ -533,7 +533,7 @@
         "dps": 10,
         "cost": 300000,
         "currency": "gold",
-        "time": 2592
+        "time": 21600
       },
       {
         "lvl": 6,
@@ -542,7 +542,7 @@
         "dps": 12,
         "cost": 500000,
         "currency": "gold",
-        "time": 3456
+        "time": 28800
       },
       {
         "lvl": 7,
@@ -551,7 +551,7 @@
         "dps": 16,
         "cost": 900000,
         "currency": "gold",
-        "time": 5184
+        "time": 43200
       },
       {
         "lvl": 8,
@@ -560,7 +560,7 @@
         "dps": 22,
         "cost": 1250000,
         "currency": "gold",
-        "time": 7776
+        "time": 64800
       }
     ]
   },
@@ -588,7 +588,7 @@
         "dps": 88,
         "cost": 20000,
         "currency": "gold",
-        "time": 432
+        "time": 3600
       },
       {
         "lvl": 2,
@@ -597,7 +597,7 @@
         "dps": 121,
         "cost": 90000,
         "currency": "gold",
-        "time": 864
+        "time": 7200
       },
       {
         "lvl": 3,
@@ -606,7 +606,7 @@
         "dps": 154,
         "cost": 200000,
         "currency": "gold",
-        "time": 2592
+        "time": 21600
       },
       {
         "lvl": 4,
@@ -615,7 +615,7 @@
         "dps": 176,
         "cost": 500000,
         "currency": "gold",
-        "time": 5184
+        "time": 43200
       },
       {
         "lvl": 5,
@@ -624,7 +624,7 @@
         "dps": 209,
         "cost": 800000,
         "currency": "gold",
-        "time": 7776
+        "time": 64800
       },
       {
         "lvl": 6,
@@ -633,7 +633,7 @@
         "dps": 253,
         "cost": 1000000,
         "currency": "gold",
-        "time": 10368
+        "time": 86400
       },
       {
         "lvl": 7,
@@ -642,7 +642,7 @@
         "dps": 308,
         "cost": 1500000,
         "currency": "gold",
-        "time": 20736
+        "time": 172800
       },
       {
         "lvl": 8,
@@ -651,7 +651,7 @@
         "dps": 352,
         "cost": 2500000,
         "currency": "gold",
-        "time": 25920
+        "time": 216000
       }
     ]
   },
@@ -679,7 +679,7 @@
         "dps": 12,
         "cost": 100000,
         "currency": "gold",
-        "time": 432
+        "time": 3600
       },
       {
         "lvl": 2,
@@ -688,7 +688,7 @@
         "dps": 14,
         "cost": 150000,
         "currency": "gold",
-        "time": 648
+        "time": 5400
       },
       {
         "lvl": 3,
@@ -697,7 +697,7 @@
         "dps": 18,
         "cost": 250000,
         "currency": "gold",
-        "time": 1728
+        "time": 14400
       },
       {
         "lvl": 4,
@@ -706,7 +706,7 @@
         "dps": 22,
         "cost": 400000,
         "currency": "gold",
-        "time": 3456
+        "time": 28800
       },
       {
         "lvl": 5,
@@ -715,7 +715,7 @@
         "dps": 26,
         "cost": 550000,
         "currency": "gold",
-        "time": 4320
+        "time": 36000
       },
       {
         "lvl": 6,
@@ -724,7 +724,7 @@
         "dps": 35,
         "cost": 650000,
         "currency": "gold",
-        "time": 5184
+        "time": 43200
       },
       {
         "lvl": 7,
@@ -733,7 +733,7 @@
         "dps": 44,
         "cost": 1000000,
         "currency": "gold",
-        "time": 7776
+        "time": 64800
       },
       {
         "lvl": 8,
@@ -742,7 +742,7 @@
         "dps": 50,
         "cost": 1000000,
         "currency": "gold",
-        "time": 8640
+        "time": 72000
       },
       {
         "lvl": 9,
@@ -751,7 +751,7 @@
         "dps": 55,
         "cost": 1250000,
         "currency": "gold",
-        "time": 10368
+        "time": 86400
       }
     ]
   },
@@ -780,7 +780,7 @@
         "pushStrength": 1.6,
         "cost": 200000,
         "currency": "gold",
-        "time": 1728
+        "time": 14400
       },
       {
         "lvl": 2,
@@ -790,7 +790,7 @@
         "pushStrength": 2.0,
         "cost": 300000,
         "currency": "gold",
-        "time": 2592
+        "time": 21600
       },
       {
         "lvl": 3,
@@ -800,7 +800,7 @@
         "pushStrength": 2.4,
         "cost": 450000,
         "currency": "gold",
-        "time": 3456
+        "time": 28800
       },
       {
         "lvl": 4,
@@ -810,7 +810,7 @@
         "pushStrength": 2.8,
         "cost": 800000,
         "currency": "gold",
-        "time": 5184
+        "time": 43200
       },
       {
         "lvl": 5,
@@ -820,7 +820,7 @@
         "pushStrength": 3.2,
         "cost": 1250000,
         "currency": "gold",
-        "time": 10368
+        "time": 86400
       },
       {
         "lvl": 6,
@@ -830,7 +830,7 @@
         "pushStrength": 3.6,
         "cost": 2000000,
         "currency": "gold",
-        "time": 20736
+        "time": 172800
       }
     ]
   },
@@ -858,7 +858,7 @@
         "dps": 37,
         "cost": 250000,
         "currency": "gold",
-        "time": 864
+        "time": 7200
       },
       {
         "lvl": 2,
@@ -867,7 +867,7 @@
         "dps": 44,
         "cost": 350000,
         "currency": "gold",
-        "time": 1296
+        "time": 10800
       },
       {
         "lvl": 3,
@@ -876,7 +876,7 @@
         "dps": 53,
         "cost": 500000,
         "currency": "gold",
-        "time": 1728
+        "time": 14400
       },
       {
         "lvl": 4,
@@ -885,7 +885,7 @@
         "dps": 61,
         "cost": 600000,
         "currency": "gold",
-        "time": 2592
+        "time": 21600
       },
       {
         "lvl": 5,
@@ -894,7 +894,7 @@
         "dps": 70,
         "cost": 800000,
         "currency": "gold",
-        "time": 5184
+        "time": 43200
       },
       {
         "lvl": 6,
@@ -903,7 +903,7 @@
         "dps": 82,
         "cost": 1250000,
         "currency": "gold",
-        "time": 10368
+        "time": 86400
       },
       {
         "lvl": 7,
@@ -912,7 +912,7 @@
         "dps": 96,
         "cost": 1500000,
         "currency": "gold",
-        "time": 12960
+        "time": 108000
       },
       {
         "lvl": 8,
@@ -921,7 +921,7 @@
         "dps": 109,
         "cost": 1500000,
         "currency": "gold",
-        "time": 15552
+        "time": 129600
       }
     ]
   },
@@ -949,7 +949,7 @@
         "dps": 26,
         "cost": 700000,
         "currency": "gold",
-        "time": 5184
+        "time": 43200
       },
       {
         "lvl": 2,
@@ -958,7 +958,7 @@
         "dps": 31,
         "cost": 1000000,
         "currency": "gold",
-        "time": 7776
+        "time": 64800
       },
       {
         "lvl": 3,
@@ -967,7 +967,7 @@
         "dps": 35,
         "cost": 1250000,
         "currency": "gold",
-        "time": 10368
+        "time": 86400
       },
       {
         "lvl": 4,
@@ -976,7 +976,7 @@
         "dps": 44,
         "cost": 2000000,
         "currency": "gold",
-        "time": 15552
+        "time": 129600
       }
     ]
   },
@@ -1004,7 +1004,7 @@
         "dps": 66,
         "cost": 1000000,
         "currency": "gold",
-        "time": 5184
+        "time": 43200
       },
       {
         "lvl": 2,
@@ -1013,7 +1013,7 @@
         "dps": 77,
         "cost": 1250000,
         "currency": "gold",
-        "time": 10368
+        "time": 86400
       },
       {
         "lvl": 3,
@@ -1022,7 +1022,7 @@
         "dps": 88,
         "cost": 2500000,
         "currency": "gold",
-        "time": 20736
+        "time": 172800
       },
       {
         "lvl": 4,
@@ -1031,7 +1031,7 @@
         "dps": 94,
         "cost": 2500000,
         "currency": "gold",
-        "time": 25920
+        "time": 216000
       }
     ]
   },
@@ -1059,7 +1059,7 @@
         "dps": 33,
         "cost": 1000000,
         "currency": "gold",
-        "time": 5184
+        "time": 43200
       },
       {
         "lvl": 2,
@@ -1068,7 +1068,7 @@
         "dps": 38,
         "cost": 1250000,
         "currency": "gold",
-        "time": 10368
+        "time": 86400
       },
       {
         "lvl": 3,
@@ -1077,7 +1077,7 @@
         "dps": 44,
         "cost": 2500000,
         "currency": "gold",
-        "time": 20736
+        "time": 172800
       }
     ]
   },
@@ -1117,7 +1117,7 @@
         "capacity": 2000,
         "cost": 300,
         "currency": "elixir",
-        "time": 5
+        "time": 15
       },
       {
         "lvl": 3,
@@ -1127,7 +1127,7 @@
         "capacity": 3000,
         "cost": 700,
         "currency": "elixir",
-        "time": 7
+        "time": 60
       },
       {
         "lvl": 4,
@@ -1137,7 +1137,7 @@
         "capacity": 5000,
         "cost": 1500,
         "currency": "elixir",
-        "time": 14
+        "time": 120
       },
       {
         "lvl": 5,
@@ -1147,7 +1147,7 @@
         "capacity": 10000,
         "cost": 3000,
         "currency": "elixir",
-        "time": 36
+        "time": 300
       },
       {
         "lvl": 6,
@@ -1157,7 +1157,7 @@
         "capacity": 20000,
         "cost": 7000,
         "currency": "elixir",
-        "time": 108
+        "time": 900
       },
       {
         "lvl": 7,
@@ -1167,7 +1167,7 @@
         "capacity": 30000,
         "cost": 15000,
         "currency": "elixir",
-        "time": 216
+        "time": 1800
       },
       {
         "lvl": 8,
@@ -1177,7 +1177,7 @@
         "capacity": 50000,
         "cost": 30000,
         "currency": "elixir",
-        "time": 432
+        "time": 3600
       },
       {
         "lvl": 9,
@@ -1187,7 +1187,7 @@
         "capacity": 75000,
         "cost": 55000,
         "currency": "elixir",
-        "time": 648
+        "time": 5400
       },
       {
         "lvl": 10,
@@ -1197,7 +1197,7 @@
         "capacity": 100000,
         "cost": 75000,
         "currency": "elixir",
-        "time": 864
+        "time": 7200
       },
       {
         "lvl": 11,
@@ -1207,7 +1207,7 @@
         "capacity": 150000,
         "cost": 80000,
         "currency": "elixir",
-        "time": 1296
+        "time": 10800
       },
       {
         "lvl": 12,
@@ -1217,7 +1217,7 @@
         "capacity": 200000,
         "cost": 150000,
         "currency": "elixir",
-        "time": 1728
+        "time": 14400
       },
       {
         "lvl": 13,
@@ -1227,7 +1227,7 @@
         "capacity": 250000,
         "cost": 400000,
         "currency": "elixir",
-        "time": 2160
+        "time": 18000
       }
     ]
   },
@@ -1267,7 +1267,7 @@
         "capacity": 2000,
         "cost": 300,
         "currency": "gold",
-        "time": 5
+        "time": 15
       },
       {
         "lvl": 3,
@@ -1277,7 +1277,7 @@
         "capacity": 3000,
         "cost": 700,
         "currency": "gold",
-        "time": 7
+        "time": 60
       },
       {
         "lvl": 4,
@@ -1287,7 +1287,7 @@
         "capacity": 5000,
         "cost": 1500,
         "currency": "gold",
-        "time": 14
+        "time": 120
       },
       {
         "lvl": 5,
@@ -1297,7 +1297,7 @@
         "capacity": 10000,
         "cost": 3000,
         "currency": "gold",
-        "time": 36
+        "time": 300
       },
       {
         "lvl": 6,
@@ -1307,7 +1307,7 @@
         "capacity": 20000,
         "cost": 7000,
         "currency": "gold",
-        "time": 108
+        "time": 900
       },
       {
         "lvl": 7,
@@ -1317,7 +1317,7 @@
         "capacity": 30000,
         "cost": 15000,
         "currency": "gold",
-        "time": 216
+        "time": 1800
       },
       {
         "lvl": 8,
@@ -1327,7 +1327,7 @@
         "capacity": 50000,
         "cost": 30000,
         "currency": "gold",
-        "time": 432
+        "time": 3600
       },
       {
         "lvl": 9,
@@ -1337,7 +1337,7 @@
         "capacity": 75000,
         "cost": 55000,
         "currency": "gold",
-        "time": 648
+        "time": 5400
       },
       {
         "lvl": 10,
@@ -1347,7 +1347,7 @@
         "capacity": 100000,
         "cost": 75000,
         "currency": "gold",
-        "time": 864
+        "time": 7200
       },
       {
         "lvl": 11,
@@ -1357,7 +1357,7 @@
         "capacity": 150000,
         "cost": 80000,
         "currency": "gold",
-        "time": 1296
+        "time": 10800
       },
       {
         "lvl": 12,
@@ -1367,7 +1367,7 @@
         "capacity": 200000,
         "cost": 150000,
         "currency": "gold",
-        "time": 1728
+        "time": 14400
       },
       {
         "lvl": 13,
@@ -1377,7 +1377,7 @@
         "capacity": 250000,
         "cost": 400000,
         "currency": "gold",
-        "time": 2160
+        "time": 18000
       }
     ]
   },
@@ -1407,7 +1407,7 @@
         "capacity": 160,
         "cost": 200000,
         "currency": "elixir",
-        "time": 1728
+        "time": 14400
       },
       {
         "lvl": 2,
@@ -1417,7 +1417,7 @@
         "capacity": 300,
         "cost": 250000,
         "currency": "elixir",
-        "time": 2592
+        "time": 21600
       },
       {
         "lvl": 3,
@@ -1427,7 +1427,7 @@
         "capacity": 540,
         "cost": 550000,
         "currency": "elixir",
-        "time": 5184
+        "time": 43200
       },
       {
         "lvl": 4,
@@ -1437,7 +1437,7 @@
         "capacity": 840,
         "cost": 900000,
         "currency": "elixir",
-        "time": 7776
+        "time": 64800
       },
       {
         "lvl": 5,
@@ -1447,7 +1447,7 @@
         "capacity": 1280,
         "cost": 1250000,
         "currency": "elixir",
-        "time": 10368
+        "time": 86400
       },
       {
         "lvl": 6,
@@ -1457,7 +1457,7 @@
         "capacity": 1800,
         "cost": 2000000,
         "currency": "elixir",
-        "time": 15552
+        "time": 129600
       },
       {
         "lvl": 7,
@@ -1467,7 +1467,7 @@
         "capacity": 2400,
         "cost": 2000000,
         "currency": "elixir",
-        "time": 18144
+        "time": 151200
       }
     ]
   },
@@ -1496,7 +1496,7 @@
         "capacity": 1500,
         "cost": 300,
         "currency": "elixir",
-        "time": 5
+        "time": 10
       },
       {
         "lvl": 2,
@@ -1505,7 +1505,7 @@
         "capacity": 3000,
         "cost": 750,
         "currency": "elixir",
-        "time": 14
+        "time": 120
       },
       {
         "lvl": 3,
@@ -1514,7 +1514,7 @@
         "capacity": 6000,
         "cost": 1500,
         "currency": "elixir",
-        "time": 36
+        "time": 300
       },
       {
         "lvl": 4,
@@ -1523,7 +1523,7 @@
         "capacity": 12000,
         "cost": 3000,
         "currency": "elixir",
-        "time": 108
+        "time": 900
       },
       {
         "lvl": 5,
@@ -1532,7 +1532,7 @@
         "capacity": 25000,
         "cost": 6000,
         "currency": "elixir",
-        "time": 216
+        "time": 1800
       },
       {
         "lvl": 6,
@@ -1541,7 +1541,7 @@
         "capacity": 45000,
         "cost": 12500,
         "currency": "elixir",
-        "time": 432
+        "time": 3600
       },
       {
         "lvl": 7,
@@ -1550,7 +1550,7 @@
         "capacity": 100000,
         "cost": 25000,
         "currency": "elixir",
-        "time": 864
+        "time": 7200
       },
       {
         "lvl": 8,
@@ -1559,7 +1559,7 @@
         "capacity": 225000,
         "cost": 50000,
         "currency": "elixir",
-        "time": 1296
+        "time": 10800
       },
       {
         "lvl": 9,
@@ -1568,7 +1568,7 @@
         "capacity": 450000,
         "cost": 100000,
         "currency": "elixir",
-        "time": 1728
+        "time": 14400
       },
       {
         "lvl": 10,
@@ -1577,7 +1577,7 @@
         "capacity": 850000,
         "cost": 250000,
         "currency": "elixir",
-        "time": 2160
+        "time": 18000
       },
       {
         "lvl": 11,
@@ -1586,7 +1586,7 @@
         "capacity": 1750000,
         "cost": 500000,
         "currency": "elixir",
-        "time": 2592
+        "time": 21600
       }
     ]
   },
@@ -1615,7 +1615,7 @@
         "capacity": 1500,
         "cost": 300,
         "currency": "gold",
-        "time": 5
+        "time": 10
       },
       {
         "lvl": 2,
@@ -1624,7 +1624,7 @@
         "capacity": 3000,
         "cost": 750,
         "currency": "gold",
-        "time": 14
+        "time": 120
       },
       {
         "lvl": 3,
@@ -1633,7 +1633,7 @@
         "capacity": 6000,
         "cost": 1500,
         "currency": "gold",
-        "time": 36
+        "time": 300
       },
       {
         "lvl": 4,
@@ -1642,7 +1642,7 @@
         "capacity": 12000,
         "cost": 3000,
         "currency": "gold",
-        "time": 108
+        "time": 900
       },
       {
         "lvl": 5,
@@ -1651,7 +1651,7 @@
         "capacity": 25000,
         "cost": 6000,
         "currency": "gold",
-        "time": 216
+        "time": 1800
       },
       {
         "lvl": 6,
@@ -1660,7 +1660,7 @@
         "capacity": 45000,
         "cost": 12500,
         "currency": "gold",
-        "time": 432
+        "time": 3600
       },
       {
         "lvl": 7,
@@ -1669,7 +1669,7 @@
         "capacity": 100000,
         "cost": 25000,
         "currency": "gold",
-        "time": 864
+        "time": 7200
       },
       {
         "lvl": 8,
@@ -1678,7 +1678,7 @@
         "capacity": 225000,
         "cost": 50000,
         "currency": "gold",
-        "time": 1296
+        "time": 10800
       },
       {
         "lvl": 9,
@@ -1687,7 +1687,7 @@
         "capacity": 450000,
         "cost": 100000,
         "currency": "gold",
-        "time": 1728
+        "time": 14400
       },
       {
         "lvl": 10,
@@ -1696,7 +1696,7 @@
         "capacity": 850000,
         "cost": 250000,
         "currency": "gold",
-        "time": 2160
+        "time": 18000
       },
       {
         "lvl": 11,
@@ -1705,7 +1705,7 @@
         "capacity": 1750000,
         "cost": 500000,
         "currency": "gold",
-        "time": 2592
+        "time": 21600
       }
     ]
   },
@@ -1734,7 +1734,7 @@
         "capacity": 10000,
         "cost": 250000,
         "currency": "elixir",
-        "time": 3456
+        "time": 28800
       },
       {
         "lvl": 2,
@@ -1743,7 +1743,7 @@
         "capacity": 17500,
         "cost": 500000,
         "currency": "elixir",
-        "time": 6912
+        "time": 57600
       },
       {
         "lvl": 3,
@@ -1752,7 +1752,7 @@
         "capacity": 40000,
         "cost": 1000000,
         "currency": "elixir",
-        "time": 10368
+        "time": 86400
       },
       {
         "lvl": 4,
@@ -1761,7 +1761,7 @@
         "capacity": 75000,
         "cost": 1500000,
         "currency": "elixir",
-        "time": 15552
+        "time": 129600
       },
       {
         "lvl": 5,
@@ -1770,7 +1770,7 @@
         "capacity": 140000,
         "cost": 2000000,
         "currency": "elixir",
-        "time": 17280
+        "time": 144000
       },
       {
         "lvl": 6,
@@ -1779,7 +1779,7 @@
         "capacity": 180000,
         "cost": 2500000,
         "currency": "elixir",
-        "time": 20736
+        "time": 172800
       }
     ]
   },
@@ -1807,7 +1807,7 @@
         "capacity": 20,
         "cost": 200,
         "currency": "elixir",
-        "time": 7
+        "time": 60
       },
       {
         "lvl": 2,
@@ -1816,7 +1816,7 @@
         "capacity": 30,
         "cost": 2000,
         "currency": "elixir",
-        "time": 36
+        "time": 300
       },
       {
         "lvl": 3,
@@ -1825,7 +1825,7 @@
         "capacity": 35,
         "cost": 10000,
         "currency": "elixir",
-        "time": 216
+        "time": 1800
       },
       {
         "lvl": 4,
@@ -1834,7 +1834,7 @@
         "capacity": 40,
         "cost": 100000,
         "currency": "elixir",
-        "time": 864
+        "time": 7200
       },
       {
         "lvl": 5,
@@ -1843,7 +1843,7 @@
         "capacity": 45,
         "cost": 250000,
         "currency": "elixir",
-        "time": 2592
+        "time": 21600
       },
       {
         "lvl": 6,
@@ -1852,7 +1852,7 @@
         "capacity": 50,
         "cost": 500000,
         "currency": "elixir",
-        "time": 5184
+        "time": 43200
       },
       {
         "lvl": 7,
@@ -1861,7 +1861,7 @@
         "capacity": 55,
         "cost": 1500000,
         "currency": "elixir",
-        "time": 20736
+        "time": 172800
       },
       {
         "lvl": 8,
@@ -1870,7 +1870,7 @@
         "capacity": 60,
         "cost": 2500000,
         "currency": "elixir",
-        "time": 31104
+        "time": 259200
       }
     ]
   },
@@ -1898,7 +1898,7 @@
         "trainTime": 1.0,
         "cost": 100,
         "currency": "elixir",
-        "time": 5
+        "time": 10
       },
       {
         "lvl": 2,
@@ -1907,7 +1907,7 @@
         "trainTime": 0.97,
         "cost": 500,
         "currency": "elixir",
-        "time": 5
+        "time": 15
       },
       {
         "lvl": 3,
@@ -1916,7 +1916,7 @@
         "trainTime": 0.95,
         "cost": 2500,
         "currency": "elixir",
-        "time": 14
+        "time": 120
       },
       {
         "lvl": 4,
@@ -1925,7 +1925,7 @@
         "trainTime": 0.93,
         "cost": 5000,
         "currency": "elixir",
-        "time": 216
+        "time": 1800
       },
       {
         "lvl": 5,
@@ -1934,7 +1934,7 @@
         "trainTime": 0.9,
         "cost": 20000,
         "currency": "elixir",
-        "time": 864
+        "time": 7200
       },
       {
         "lvl": 6,
@@ -1943,7 +1943,7 @@
         "trainTime": 0.88,
         "cost": 125000,
         "currency": "elixir",
-        "time": 1728
+        "time": 14400
       },
       {
         "lvl": 7,
@@ -1952,7 +1952,7 @@
         "trainTime": 0.85,
         "cost": 250000,
         "currency": "elixir",
-        "time": 2592
+        "time": 21600
       },
       {
         "lvl": 8,
@@ -1961,7 +1961,7 @@
         "trainTime": 0.82,
         "cost": 600000,
         "currency": "elixir",
-        "time": 5184
+        "time": 43200
       },
       {
         "lvl": 9,
@@ -1970,7 +1970,7 @@
         "trainTime": 0.8,
         "cost": 1000000,
         "currency": "elixir",
-        "time": 10368
+        "time": 86400
       },
       {
         "lvl": 10,
@@ -1979,7 +1979,7 @@
         "trainTime": 0.78,
         "cost": 1500000,
         "currency": "elixir",
-        "time": 15552
+        "time": 129600
       },
       {
         "lvl": 11,
@@ -1988,7 +1988,7 @@
         "trainTime": 0.75,
         "cost": 2500000,
         "currency": "elixir",
-        "time": 20736
+        "time": 172800
       },
       {
         "lvl": 12,
@@ -1997,7 +1997,7 @@
         "trainTime": 0.72,
         "cost": 3500000,
         "currency": "elixir",
-        "time": 32400
+        "time": 345600
       }
     ]
   },
@@ -2025,7 +2025,7 @@
         "trainTime": 1.0,
         "cost": 200000,
         "currency": "elixir",
-        "time": 3456
+        "time": 28800
       },
       {
         "lvl": 2,
@@ -2034,7 +2034,7 @@
         "trainTime": 0.97,
         "cost": 600000,
         "currency": "elixir",
-        "time": 10368
+        "time": 86400
       },
       {
         "lvl": 3,
@@ -2043,7 +2043,7 @@
         "trainTime": 0.95,
         "cost": 1000000,
         "currency": "elixir",
-        "time": 15552
+        "time": 129600
       },
       {
         "lvl": 4,
@@ -2052,7 +2052,7 @@
         "trainTime": 0.93,
         "cost": 1500000,
         "currency": "elixir",
-        "time": 20736
+        "time": 172800
       },
       {
         "lvl": 5,
@@ -2061,7 +2061,7 @@
         "trainTime": 0.9,
         "cost": 2000000,
         "currency": "elixir",
-        "time": 25920
+        "time": 216000
       },
       {
         "lvl": 6,
@@ -2070,7 +2070,7 @@
         "trainTime": 0.88,
         "cost": 3000000,
         "currency": "elixir",
-        "time": 31104
+        "time": 259200
       },
       {
         "lvl": 7,
@@ -2079,7 +2079,7 @@
         "trainTime": 0.85,
         "cost": 4000000,
         "currency": "elixir",
-        "time": 32400
+        "time": 432000
       }
     ]
   },
@@ -2107,7 +2107,7 @@
         "capacity": 2,
         "cost": 150000,
         "currency": "elixir",
-        "time": 2592
+        "time": 21600
       },
       {
         "lvl": 2,
@@ -2116,7 +2116,7 @@
         "capacity": 4,
         "cost": 300000,
         "currency": "elixir",
-        "time": 5184
+        "time": 43200
       },
       {
         "lvl": 3,
@@ -2125,7 +2125,7 @@
         "capacity": 6,
         "cost": 600000,
         "currency": "elixir",
-        "time": 10368
+        "time": 86400
       },
       {
         "lvl": 4,
@@ -2134,7 +2134,7 @@
         "capacity": 8,
         "cost": 1250000,
         "currency": "elixir",
-        "time": 20736
+        "time": 172800
       },
       {
         "lvl": 5,
@@ -2143,7 +2143,7 @@
         "capacity": 10,
         "cost": 2000000,
         "currency": "elixir",
-        "time": 31104
+        "time": 259200
       }
     ]
   },
@@ -2171,7 +2171,7 @@
         "capacity": 1,
         "cost": 125000,
         "currency": "elixir",
-        "time": 2592
+        "time": 21600
       },
       {
         "lvl": 2,
@@ -2180,7 +2180,7 @@
         "capacity": 2,
         "cost": 250000,
         "currency": "elixir",
-        "time": 5184
+        "time": 43200
       },
       {
         "lvl": 3,
@@ -2189,7 +2189,7 @@
         "capacity": 3,
         "cost": 600000,
         "currency": "elixir",
-        "time": 20736
+        "time": 172800
       },
       {
         "lvl": 4,
@@ -2198,7 +2198,7 @@
         "capacity": 4,
         "cost": 1250000,
         "currency": "elixir",
-        "time": 31104
+        "time": 259200
       },
       {
         "lvl": 5,
@@ -2207,7 +2207,7 @@
         "capacity": 5,
         "cost": 2500000,
         "currency": "elixir",
-        "time": 32400
+        "time": 432000
       }
     ]
   },
@@ -2237,7 +2237,7 @@
         "labLevel": 1,
         "cost": 5000,
         "currency": "elixir",
-        "time": 7
+        "time": 60
       },
       {
         "lvl": 2,
@@ -2247,7 +2247,7 @@
         "labLevel": 2,
         "cost": 25000,
         "currency": "elixir",
-        "time": 216
+        "time": 1800
       },
       {
         "lvl": 3,
@@ -2257,7 +2257,7 @@
         "labLevel": 3,
         "cost": 50000,
         "currency": "elixir",
-        "time": 864
+        "time": 7200
       },
       {
         "lvl": 4,
@@ -2267,7 +2267,7 @@
         "labLevel": 4,
         "cost": 100000,
         "currency": "elixir",
-        "time": 1728
+        "time": 14400
       },
       {
         "lvl": 5,
@@ -2277,7 +2277,7 @@
         "labLevel": 5,
         "cost": 200000,
         "currency": "elixir",
-        "time": 3456
+        "time": 28800
       },
       {
         "lvl": 6,
@@ -2287,7 +2287,7 @@
         "labLevel": 6,
         "cost": 400000,
         "currency": "elixir",
-        "time": 6912
+        "time": 57600
       },
       {
         "lvl": 7,
@@ -2297,7 +2297,7 @@
         "labLevel": 7,
         "cost": 800000,
         "currency": "elixir",
-        "time": 10368
+        "time": 86400
       },
       {
         "lvl": 8,
@@ -2307,7 +2307,7 @@
         "labLevel": 8,
         "cost": 1250000,
         "currency": "elixir",
-        "time": 18144
+        "time": 151200
       }
     ]
   },
@@ -2344,7 +2344,7 @@
         "capacity": 15,
         "cost": 50000,
         "currency": "gold",
-        "time": 864
+        "time": 7200
       },
       {
         "lvl": 3,
@@ -2353,7 +2353,7 @@
         "capacity": 20,
         "cost": 600000,
         "currency": "gold",
-        "time": 5184
+        "time": 43200
       },
       {
         "lvl": 4,
@@ -2363,7 +2363,7 @@
         "spellCapacity": 1,
         "cost": 1250000,
         "currency": "gold",
-        "time": 10368
+        "time": 86400
       },
       {
         "lvl": 5,
@@ -2373,7 +2373,7 @@
         "spellCapacity": 1,
         "cost": 2000000,
         "currency": "gold",
-        "time": 15552
+        "time": 129600
       },
       {
         "lvl": 6,
@@ -2383,7 +2383,7 @@
         "spellCapacity": 1,
         "cost": 3000000,
         "currency": "gold",
-        "time": 20736
+        "time": 172800
       }
     ]
   },
@@ -2438,7 +2438,7 @@
         "capacity": 1,
         "cost": 30000,
         "currency": "elixir",
-        "time": 432
+        "time": 3600
       },
       {
         "lvl": 2,
@@ -2447,7 +2447,7 @@
         "capacity": 1,
         "cost": 1500000,
         "currency": "elixir",
-        "time": 20736
+        "time": 172800
       },
       {
         "lvl": 3,
@@ -2456,7 +2456,7 @@
         "capacity": 2,
         "cost": 2500000,
         "currency": "elixir",
-        "time": 31104
+        "time": 259200
       },
       {
         "lvl": 4,
@@ -2465,7 +2465,7 @@
         "capacity": 2,
         "cost": 2500000,
         "currency": "elixir",
-        "time": 32400
+        "time": 345600
       }
     ]
   }

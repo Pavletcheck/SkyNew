@@ -17,9 +17,11 @@
   function timeStr(sec) {
     sec = Math.max(0, Math.ceil(sec));
     if (sec < 60) return sec + 'с';
-    const h = Math.floor(sec / 3600);
+    const d = Math.floor(sec / 86400);
+    const h = Math.floor((sec % 86400) / 3600);
     const m = Math.floor((sec % 3600) / 60);
     const s = sec % 60;
+    if (d > 0) return d + 'д' + (h > 0 ? ' ' + h + 'ч' : '');
     if (h > 0) return h + 'ч ' + m + 'м';
     return m + 'м' + (s > 0 ? ' ' + s + 'с' : '');
   }

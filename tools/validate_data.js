@@ -152,7 +152,7 @@ for (const [key, b] of Object.entries(buildings)) {
         ok(CURRENCIES.includes(lv.currency), `${ltag}: неизвестная валюта "${lv.currency}"`);
         ok(isNum(lv.time) && lv.time >= 0, `${ltag}: time должен быть >= 0`);
         if (key !== 'wall' && key !== 'builder_hut') {
-            ok(lv.time <= 9 * 3600, `${ltag}: time ${lv.time}с больше 9 часов`);
+            ok(lv.time <= 30 * 86400, `${ltag}: time ${lv.time}с больше 30 дней`);
         }
 
         if (b.category === 'defense') {
@@ -278,9 +278,12 @@ for (const [key, u] of Object.entries(units)) {
         if (u.kind === 'troop') {
             ok(lv.trainTime === 3 + u.housing * 2,
                 `${ltag}: trainTime ${lv.trainTime} != 3 + housing*2 = ${3 + u.housing * 2}`);
+            ok(isInt(lv.researchTime) && lv.researchTime >= 0,
+                `${ltag}: researchTime должен быть целым >= 0`);
         }
         if (u.kind === 'hero') {
             ok(lv.currency === 'dark', `${ltag}: герой должен качаться за тёмный эликсир (currency "dark")`);
+            ok(isNum(lv.time) && lv.time >= 0, `${ltag}: time героя должен быть >= 0`);
         }
     });
 
@@ -346,7 +349,7 @@ if (Array.isArray(townHall.levels)) {
         ok(isNum(th.time) && th.time >= 0, `${tag}: time должен быть >= 0`);
         if (expectedLvl > 1) {
             ok(th.time > 0, `${tag}: время постройки должно быть > 0`);
-            ok(th.time <= 9 * 3600, `${tag}: время ${th.time}с больше 9 часов`);
+            ok(th.time <= 30 * 86400, `${tag}: время ${th.time}с больше 30 дней`);
             ok(th.cost > 0, `${tag}: цена постройки должна быть > 0`);
             ok(th.wallHp > 0, `${tag}: wallHp должен быть > 0`);
             ok(th.wallCost > 0, `${tag}: wallCost должен быть > 0`);
@@ -482,10 +485,63 @@ if (knight && Array.isArray(knight.levels)) {
         `knight: DPS 2 ур. должен быть 13, получено ${knight.levels[1] && knight.levels[1].dps}`);
 }
 
-// TH10 должен качаться меньше 9 часов
+// TH10 должен качаться 3 дня, как в таблице (без сжатия ×0.12)
 const th10 = townHall.levels && townHall.levels[9];
 if (th10) {
-    ok(th10.time < 9 * 3600, `TH10: время ${th10.time}с должно быть < 9 часов`);
+    ok(th10.time === 259200, `TH10: время ${th10.time}с должно быть 259200 (3 дня)`);
+}
+
+// --- реальные времена из таблицы (TH1–10, без сжатия) -----------------------
+const TH_TIME_EXPECTED = [0, 10, 1800, 10800, 21600, 43200, 64800, 86400, 172800, 259200];
+townHall.levels.forEach((th, i) => {
+    ok(th.time === TH_TIME_EXPECTED[i],
+        `townHall.levels[${i}]: time ${th.time} != ${TH_TIME_EXPECTED[i]} (таблица)`);
+});
+
+const TIME_SAMPLES = {
+    cannon: [5, 30, 120, 1200, 1800, 3600, 7200, 10800, 12600, 14400, 16200, 18000, 21600],
+    archer_tower: [15, 120, 1200, 3600, 5400, 7200, 10800, 14400, 18000, 21600, 25200, 28800, 36000],
+    mortar: [1800, 3600, 7200, 10800, 21600, 28800, 43200, 64800],
+    gold_mine: [5, 15, 60, 120, 300, 900, 1800, 3600, 5400, 7200, 10800, 14400, 18000],
+    gold_storage: [10, 120, 300, 900, 1800, 3600, 7200, 10800, 14400, 18000, 21600],
+    army_camp: [60, 300, 1800, 7200, 21600, 43200, 172800, 259200],
+    barracks: [10, 15, 120, 1800, 7200, 14400, 21600, 43200, 86400, 129600, 172800, 345600],
+    laboratory: [60, 1800, 7200, 14400, 28800, 57600, 86400, 151200],
+};
+for (const [id, expected] of Object.entries(TIME_SAMPLES)) {
+    const b = buildings[id];
+    if (!b) continue;
+    b.levels.slice(0, expected.length).forEach((lv, i) => {
+        ok(lv.time === expected[i],
+            `buildings.${id}.levels[${i}]: time ${lv.time} != ${expected[i]} (таблица)`);
+    });
+}
+
+// Стены остаются мгновенными: в CSV времени улучшения стен нет.
+buildings.wall.levels.forEach((lv, i) => {
+    ok(lv.time === 0, `buildings.wall.levels[${i}]: стена должна быть мгновенной`);
+});
+
+// Герои: время улучшения из таблицы, 1 уровень (найм) — мгновенно.
+const king = units.king;
+if (king) {
+    ok(king.levels[0].time === 0, 'units.king.levels[0]: найм героя должен быть мгновенным');
+    ok(king.levels[1] && king.levels[1].time === 7200,
+        `units.king.levels[1]: время ${king.levels[1] && king.levels[1].time} != 7200 (2ч)`);
+}
+
+// Исследования: время из «Research Time» таблицы.
+const knightUnit = units.knight;
+if (knightUnit) {
+    ok(knightUnit.levels[1] && knightUnit.levels[1].researchTime === 1800,
+        `units.knight.levels[1]: researchTime ${knightUnit.levels[1] && knightUnit.levels[1].researchTime} != 1800`);
+    ok(knightUnit.levels[6] && knightUnit.levels[6].researchTime === 43200,
+        `units.knight.levels[6]: researchTime != 43200 (12ч)`);
+}
+const dragonUnit = units.dragon;
+if (dragonUnit) {
+    ok(dragonUnit.levels[4] && dragonUnit.levels[4].researchTime === 259200,
+        `units.dragon.levels[4]: researchTime != 259200 (3д)`);
 }
 
 // ничего из TH11+ не просочилось

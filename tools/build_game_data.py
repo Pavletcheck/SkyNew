@@ -3,7 +3,7 @@
 """
 Генератор игровых данных SkyNew из локальных CSV-таблиц (TH1-TH10).
 
-Читает data-tables/csv/*.csv и пишет:
+Читает coc-th-tables/csv/*.csv (или data-tables/csv/) и пишет:
   js/data/buildings.js   -> Sky.Data.buildings
   js/data/units.js       -> Sky.Data.units
   js/data/townhall.js    -> Sky.Data.townHall
@@ -18,7 +18,7 @@
   * HP  -> кратно 5 (для значений >= 100; мелкие юниты не теряют гранулярность)
   * цена -> "красивое" число (250, 500, 1000, 2500, 5000, 10000, 25000, ...)
   * DPS -> x1.1, округление до целого
-  * время -> max(5, round(base_seconds * 0.12)) секунд
+  * время -> реальные секунды из колонки «Время (сек)» таблицы (без сжатия)
   * всё, что открывается на TH > 10, отбрасывается.
 """
 
@@ -30,11 +30,12 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-CSV_DIR = ROOT / "data-tables" / "csv"
+CSV_DIR = ROOT / "coc-th-tables" / "csv"
+if not CSV_DIR.exists():
+    CSV_DIR = ROOT / "data-tables" / "csv"
 OUT_DIR = ROOT / "js" / "data"
 
 MAX_TH = 10
-TIME_SCALE = 0.12
 DPS_SCALE = 1.1
 HERO_ALTAR_UNLOCK = 7  # алтарь открывается вместе с Королём
 
@@ -113,13 +114,36 @@ def snap(value, step: int) -> int:
     return int(round(value / step)) * step
 
 
-def compress_time(seconds) -> int:
-    seconds = int(round(seconds or 0))
-    if seconds <= 0:
+def table_time(seconds) -> int:
+    """Реальное время из таблицы, в секундах. Без сжатия и без потолка."""
+    return max(0, int(round(seconds or 0)))
+
+
+def parse_time_text(text) -> int:
+    """'30m', '2h', '1d 12h' -> секунды. Пустое/N/A -> 0."""
+    text = (text or "").strip()
+    if not text or text in ("—", "-", "–", "N/A"):
         return 0
-    # 0.12 от базового времени, но не дольше 9 часов: даже 5-дневные апгрейды
-    # в браузерной игре не должны занимать больше игрового вечера.
-    return min(9 * 3600, max(5, int(round(seconds * TIME_SCALE))))
+    total = 0
+    for part in text.split():
+        unit = part[-1].lower()
+        value = to_float(part[:-1], 0) or 0
+        total += value * {"s": 1, "с": 1, "m": 60, "м": 60,
+                          "h": 3600, "ч": 3600, "d": 86400, "д": 86400}.get(unit, 0)
+    return int(round(total))
+
+
+def research_time_from_extra(text) -> int:
+    """Достаёт 'Research Time: 2h' из «Доп. параметры»."""
+    if not text:
+        return 0
+    for chunk in str(text).split(";"):
+        if ":" not in chunk:
+            continue
+        name, raw = chunk.split(":", 1)
+        if "research time" in name.strip().lower():
+            return parse_time_text(raw.strip())
+    return 0
 
 
 def parse_attack_speed(text) -> float:
@@ -299,10 +323,10 @@ BUILDING_SPECS = [
          size=(4, 4), color="#9aa3ad", targets="ground", range=0,
          attackSpeed=0, damageType="none", splashRadius=0, projectile="none",
          desc="Хранит подкрепления соклановцев и защищает базу в бою. Уровень повышает вместимость."),
-    dict(id="builder_hut", name="Хижина строителя", table="none", src="", category="other",
+    dict(id="builder_hut", name="Хижина бригады", table="none", src="", category="other",
          size=(2, 2), color="#c0873f", targets="ground", range=0,
          attackSpeed=0, damageType="none", splashRadius=0, projectile="none",
-         desc="Даёт одного строителя: чем больше хижин, тем больше улучшений идёт параллельно."),
+         desc="Даёт одну бригаду: чем больше хижин, тем больше улучшений идёт параллельно."),
     dict(id="hero_altar", name="Алтарь героя", table="army", src="Зал героев", category="army",
          size=(3, 3), color="#c9b037", targets="ground", range=0,
          attackSpeed=0, damageType="none", splashRadius=0, projectile="none",
@@ -406,7 +430,7 @@ def build_defense(spec) -> dict:
                 entry["pushStrength"] = round(push, 1)
         entry["cost"] = nice(to_float(row["Стоимость"]))
         entry["currency"] = CURRENCY.get((row["Валюта"] or "").strip(), "gold")
-        entry["time"] = compress_time(to_float(row["Время (сек)"]))
+        entry["time"] = table_time(to_float(row["Время (сек)"]))
         levels.append(entry)
     return levels
 
@@ -430,7 +454,7 @@ def build_resource(spec) -> dict:
             entry["capacity"] = to_int(row["Вместимость"], 0)
         entry["cost"] = nice(to_float(row["Стоимость"]))
         entry["currency"] = CURRENCY.get((row["Валюта"] or "").strip(), "gold")
-        entry["time"] = compress_time(to_float(row["Время (сек)"]))
+        entry["time"] = table_time(to_float(row["Время (сек)"]))
         levels.append(entry)
     return levels
 
@@ -471,7 +495,7 @@ def build_army(spec) -> dict:
             entry["trainTime"] = round(max(0.6, 1.0 - 0.025 * (lvl - 1)), 2)
         entry["cost"] = nice(to_float(row["Стоимость"]))
         entry["currency"] = CURRENCY.get((row["Валюта"] or "").strip(), "elixir")
-        entry["time"] = compress_time(to_float(row["Время (сек)"]))
+        entry["time"] = table_time(to_float(row["Время (сек)"]))
         levels.append(entry)
     return levels
 
@@ -502,7 +526,7 @@ def build_townhall() -> dict:
             unit = part[-1]
             value = to_float(part[:-1], 0) or 0
             total += value * {"с": 1, "м": 60, "ч": 3600, "д": 86400}.get(unit, 0)
-        return compress_time(total)
+        return table_time(total)
 
     for item, th in zip(levels, range(1, MAX_TH + 1)):
         item["time"] = th_time(TH_ROWS[th]["Время"])
@@ -774,6 +798,7 @@ def build_unit_levels(spec) -> list[dict]:
         entry["currency"] = CURRENCY.get((row["Валюта"] or "").strip(), "dark" if spec.get("dark") else "elixir")
         entry["trainTime"] = 3 + to_int(row["Место"], 1) * 2
         entry["labLevel"] = to_int(row["Лаб. ур."], 0) or 0
+        entry["researchTime"] = research_time_from_extra(row.get("Доп. параметры"))
         levels.append(entry)
     return levels
 
@@ -831,7 +856,7 @@ def build_units() -> dict:
                 "hp": round_hp(hp),
                 "cost": snap(to_float(row["Стоимость"]), 500),
                 "currency": "dark",
-                "time": compress_time(to_float(row["Время (сек)"])),
+                "time": table_time(to_float(row["Время (сек)"])),
                 "trainTime": 0,
                 "labLevel": 0,
             })
@@ -894,12 +919,20 @@ SPELL_SPECS = [
          costs=[2000, 2200, 2500, 2700, 3000],
          times=[45, 55, 65, 75, 90], duration=lambda lvl: [2.5, 3.0, 3.5, 4.0, 4.5][lvl - 1],
          desc="Замораживает оборону в зоне: она не стреляет, пока действует лёд."),
-    dict(id="poison", name="Яд", csv="Яд", unlockTH=9, housing=1, radius=4,
+    dict(id="poison", name="Яд", csv="Яд", unlockTH=8, housing=1, radius=4,
          effect="dps", projectile="poison", color="#7fbf3f",
-         values=[90, 115, 145, 180], ths=[9, 9, 9, 10],
+         values=[90, 115, 145, 180], ths=[8, 9, 9, 10],
          costs=[300, 400, 500, 700],
          times=[60, 70, 80, 90], duration=lambda lvl: 8,
-         desc="Травит войска в зоне и замедляет их. Лучшее средство против роёв и скелетов."),
+         desc="Травит оборону и защитников в зоне, замедляет их стрельбу. Лучшее средство против плотной защиты."),
+    dict(id="curse", name="Проклятие", csv="Проклятие", unlockTH=8, housing=1, radius=4,
+         radiuses=[4, 4.5, 4.5, 5],
+         effect="curse", projectile="curse", color="#9b6cff",
+         values=[0, 0, 0, 0], ths=[8, 8, 9, 10],
+         costs=[350, 450, 600, 900],
+         times=[60, 70, 80, 90], duration=lambda lvl: [8, 9, 10, 12][lvl - 1],
+         attackSlow=0.7, damageFactor=0.8,
+         desc="Накрывает оборону фиолетовым проклятием: она стреляет на 30% медленнее и наносит на 20% меньше урона."),
 ]
 
 
@@ -913,9 +946,9 @@ def build_spells() -> dict:
                 "lvl": idx,
                 "th": th,
                 "cost": cost,
-                "currency": "dark" if spec["id"] == "poison" else "elixir",
+                "currency": "dark" if spec["id"] in ("poison", "curse") else "elixir",
                 "time": time,
-                "radius": spec["radius"],
+                "radius": (spec["radiuses"][idx - 1] if "radiuses" in spec else spec["radius"]),
                 "duration": spec["duration"](idx),
             }
             if spec["effect"] == "damage":
@@ -926,6 +959,9 @@ def build_spells() -> dict:
                 entry["factor"] = value
             elif spec["effect"] == "dps":
                 entry["dps"] = scaled_dps(value)
+            elif spec["effect"] == "curse":
+                entry["attackSlow"] = spec["attackSlow"]
+                entry["damageFactor"] = spec["damageFactor"]
             levels.append(entry)
         spells[spec["id"]] = {
             "id": spec["id"],
@@ -1058,7 +1094,7 @@ def build_balance_md(buildings, units, spells, townhall, warnings) -> str:
 
     add("# SkyNew — баланс TH1–TH10")
     add("")
-    add("Файл сгенерирован `tools/build_game_data.py` из `data-tables/csv/`. "
+    add("Файл сгенерирован `tools/build_game_data.py` из `coc-th-tables/csv/`. "
         "Не редактируйте вручную — правьте CSV или скрипт и перезапускайте.")
     add("")
     add("## Правила пересчёта")
@@ -1066,8 +1102,8 @@ def build_balance_md(buildings, units, spells, townhall, warnings) -> str:
     add("- HP: кратно 5 для значений ≥ 100; мелкие юниты (< 100 HP) оставлены как есть, чтобы не терять гранулярность.")
     add("- Стоимость: округление до «красивого» числа (250, 500, 1000, 2500, 5000, 10 000, 25 000…).")
     add("- DPS: базовый DPS × 1.1, округление до целого.")
-    add("- Время: `max(5, round(базовые_секунды × 0.12))` с потолком 9 часов — даже 5-дневные апгрейды "
-        "превращаются в ~14 часов по формуле, поэтому упираются в 9-часовой потолок.")
+    add("- Время: реальные секунды из колонки «Время (сек)» таблицы, без сжатия и потолка. "
+        "Цитадель TH10 строится 3 дня, поэтому в UI таймеры показываются в днях и часах.")
     add("- Всё, что открывается на TH11+, в игру не попало (см. `Sky.Data.meta.comingSoon`).")
     add("")
 
@@ -1220,8 +1256,8 @@ def build_balance_md(buildings, units, spells, townhall, warnings) -> str:
         "Их список лежит в `Sky.Data.meta.comingSoon`.")
     add("2. **Королева открывается на TH9** (по ТЗ). В исходных данных она появляется на TH8; "
         "из-за этого её уровни 1–30 доступны на TH9 (уровни 1–10 из таблицы «подтянуты» до TH9).")
-    add("3. **Заклинания открываются раньше, чем в исходных данных:** лечение на TH5 (там TH6), ярость на TH6 (TH7), "
-        "яд на TH9 (TH8). Значения урона/лечения — из таблицы, цены и время готовки — дизайнерские.")
+    add("3. **Заклинания открываются раньше, чем в исходных данных:** лечение на TH5 (там TH6), ярость на TH6 (TH7). "
+        "Яд и Проклятие — с TH8, как в таблице. Значения урона/лечения — из таблицы, цены и время готовки — дизайнерские.")
     add("4. **Ледяной голем** в исходных данных открывается на TH11. Оставлен в игре как «предпросмотр» на TH10 "
         "с одним уровнем и помечен в таблице; при желании можно убрать.")
     add("5. **Король, уровень 1**: в исходной таблице у него три варианта (TH4/TH5/TH6), CSV взял самый слабый. "
@@ -1239,6 +1275,8 @@ def build_balance_md(buildings, units, spells, townhall, warnings) -> str:
         "а не игровой. Он убран, уровни перенумерованы 1–10: 200 HP / 1000 … 5000 HP / 500 000. "
         "Стены строятся и улучшаются мгновенно (`time: 0`).")
     add("12. **Валюты**: в данных только `gold`, `elixir`, `dark`, `gems`. Тёмный эликсир везде — `dark`.")
+    add("13. **Время**: у зданий, Цитадели и героев — реальные секунды из таблицы, без сжатия ×0.12. "
+        "У войск добавлено `researchTime` из «Research Time» таблицы; UI показывает дни/часы.")
     add("")
 
     if warnings:

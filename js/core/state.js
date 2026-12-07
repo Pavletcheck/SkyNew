@@ -1418,11 +1418,12 @@
       return Math.max(10, Math.round(raw / step) * step);
     },
 
-    // 45 минут на 2-й уровень, +40 минут за уровень, потолок 6 часов.
-    // Ранние уровни — 45–85 мин, поздние (6–7) — 3,5–4 ч.
+    // Время исследования берём из таблицы (Research Time, реальные секунды).
+    // Если у уровня нет данных — старая формула как безопасный фолбэк.
     researchSeconds(id) {
       const next = this.nextResearchDef(id);
       if (!next) return 0;
+      if (next.researchTime > 0) return next.researchTime;
       const minutes = Math.min(360, 45 + Math.max(0, next.lvl - 2) * 40);
       return minutes * 60;
     },

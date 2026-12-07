@@ -444,6 +444,50 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   ok('лимит пушек на TH1 не сломан', S.limitOf('cannon') === 1, S.limitOf('cannon'));
 }
 
+// реальные времена строительства/улучшений из таблицы (без сжатия ×0.12)
+{
+  const B = Sky.Data.buildings;
+  const TH_TIMES = [0, 10, 1800, 10800, 21600, 43200, 64800, 86400, 172800, 259200];
+  ok('время Цитадели TH1–10 совпадает с таблицей',
+    B.townhall.levels.every(function (l, i) { return l.time === TH_TIMES[i]; }),
+    B.townhall.levels.map(function (l) { return l.time; }));
+  ok('Пушка: 5с / 30с / 2м / 20м / 30м',
+    B.cannon.levels.slice(0, 5).map(function (l) { return l.time; }).join(',') === '5,30,120,1200,1800',
+    B.cannon.levels.slice(0, 5).map(function (l) { return l.time; }));
+  ok('Золотая жила: 5с / 15с / 1м', B.gold_mine.levels[0].time === 5 &&
+    B.gold_mine.levels[1].time === 15 && B.gold_mine.levels[2].time === 60,
+    B.gold_mine.levels.slice(0, 3).map(function (l) { return l.time; }));
+  ok('Тренировочный двор: последний уровень TH10 = 4 дня',
+    B.barracks.levels[B.barracks.levels.length - 1].time === 345600,
+    B.barracks.levels[B.barracks.levels.length - 1].time);
+  ok('Цитадель TH10 строится 3 дня', TH_TIMES[9] === 3 * 86400 && B.townhall.levels[9].time === 3 * 86400,
+    B.townhall.levels[9].time);
+  ok('Стены остаются мгновенными (в CSV времени нет)',
+    B.wall.levels.every(function (l) { return l.time === 0; }),
+    B.wall.levels.map(function (l) { return l.time; }));
+  ok('Герой: найм мгновенный, 2-й уровень Короля — 2 часа',
+    Sky.Data.units.king.levels[0].time === 0 && Sky.Data.units.king.levels[1].time === 7200,
+    { l1: Sky.Data.units.king.levels[0].time, l2: Sky.Data.units.king.levels[1].time });
+  ok('Исследования: время из таблицы (рыцарь 2 ур. — 30 мин, дракон 5 ур. — 3 дня)',
+    Sky.Data.units.knight.levels[1].researchTime === 1800 &&
+    Sky.Data.units.dragon.levels[4].researchTime === 259200,
+    { knight: Sky.Data.units.knight.levels[1].researchTime, dragon: Sky.Data.units.dragon.levels[4].researchTime });
+  ok('formatTime показывает дни и часы', S.formatTime(2 * 86400 + 4 * 3600) === '2д 4ч',
+    S.formatTime(2 * 86400 + 4 * 3600));
+  ok('formatTime показывает часы и минуты', S.formatTime(3 * 3600 + 30 * 60) === '3ч 30м',
+    S.formatTime(3 * 3600 + 30 * 60));
+  ok('buildCost Пушки берёт время из данных', S.buildCost('cannon').time === 5,
+    S.buildCost('cannon'));
+
+  S.newGame();
+  S.game.obstacles = [];
+  const cannon = S.place('cannon', 0, 0, true);
+  const upCannon = S.upgrade(cannon.building.uid);
+  ok('улучшение Пушки 2 ур. занимает 30 с из таблицы',
+    upCannon.ok && cannon.building.upTime === 30 * 1000,
+    { upCannon, upTime: cannon.building.upTime });
+}
+
 // миграция сейва: старые позиции с шагом 2 после роста зданий до 3×3
 {
   S.newGame();
@@ -956,18 +1000,18 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   const knightCost = S.researchCost('knight');
   const knightSec = S.researchSeconds('knight');
   const dragonCost = S.researchCost('dragon');
-  ok('исследования: рыцарь 2 ур. стоит 2 400 и пишется 45 мин, дракон дороже в разы',
-    knightCost === 2400 && knightSec === 45 * 60 && dragonCost >= knightCost * 20 &&
+  ok('исследования: рыцарь 2 ур. стоит 2 400 и пишется 30 мин (таблица), дракон дороже в разы',
+    knightCost === 2400 && knightSec === 30 * 60 && dragonCost >= knightCost * 20 &&
     dragonCost >= 100000,
     { cost: knightCost, sec: knightSec, dragon: dragonCost });
 
-  // 3б. поздние уровни дороже и дольше, но не превращаются в гринд
+  // 3б. поздние уровни дороже и дольше по таблице
   S.game.research.levels.knight = 6;
   const lateCost = S.researchCost('knight');
   const lateSec = S.researchSeconds('knight');
   delete S.game.research.levels.knight;
-  ok('исследования: поздний уровень дороже и идёт 2–6 часов',
-    lateCost > knightCost * 3 && lateSec >= 2 * 3600 && lateSec <= 6 * 3600,
+  ok('исследования: поздний уровень дороже и идёт 12 часов (таблица)',
+    lateCost > knightCost * 3 && lateSec === 12 * 3600,
     { lateCost, hours: lateSec / 3600 });
 
   // 4. старт списывает эфир и ставит один свиток в работу

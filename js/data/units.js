@@ -27,7 +27,8 @@
         "cost": 25,
         "currency": "elixir",
         "trainTime": 5,
-        "labLevel": 0
+        "labLevel": 0,
+        "researchTime": 0
       },
       {
         "lvl": 2,
@@ -37,7 +38,8 @@
         "cost": 25,
         "currency": "elixir",
         "trainTime": 5,
-        "labLevel": 1
+        "labLevel": 1,
+        "researchTime": 1800
       },
       {
         "lvl": 3,
@@ -47,7 +49,8 @@
         "cost": 25,
         "currency": "elixir",
         "trainTime": 5,
-        "labLevel": 3
+        "labLevel": 3,
+        "researchTime": 3600
       },
       {
         "lvl": 4,
@@ -57,7 +60,8 @@
         "cost": 25,
         "currency": "elixir",
         "trainTime": 5,
-        "labLevel": 5
+        "labLevel": 5,
+        "researchTime": 7200
       },
       {
         "lvl": 5,
@@ -67,7 +71,8 @@
         "cost": 25,
         "currency": "elixir",
         "trainTime": 5,
-        "labLevel": 6
+        "labLevel": 6,
+        "researchTime": 14400
       },
       {
         "lvl": 6,
@@ -77,7 +82,8 @@
         "cost": 25,
         "currency": "elixir",
         "trainTime": 5,
-        "labLevel": 7
+        "labLevel": 7,
+        "researchTime": 28800
       },
       {
         "lvl": 7,
@@ -87,7 +93,8 @@
         "cost": 25,
         "currency": "elixir",
         "trainTime": 5,
-        "labLevel": 8
+        "labLevel": 8,
+        "researchTime": 43200
       }
     ]
   },
@@ -115,7 +122,8 @@
         "cost": 50,
         "currency": "elixir",
         "trainTime": 5,
-        "labLevel": 0
+        "labLevel": 0,
+        "researchTime": 0
       },
       {
         "lvl": 2,
@@ -125,7 +133,8 @@
         "cost": 50,
         "currency": "elixir",
         "trainTime": 5,
-        "labLevel": 1
+        "labLevel": 1,
+        "researchTime": 3600
       },
       {
         "lvl": 3,
@@ -135,7 +144,8 @@
         "cost": 50,
         "currency": "elixir",
         "trainTime": 5,
-        "labLevel": 3
+        "labLevel": 3,
+        "researchTime": 7200
       },
       {
         "lvl": 4,
@@ -145,7 +155,8 @@
         "cost": 50,
         "currency": "elixir",
         "trainTime": 5,
-        "labLevel": 5
+        "labLevel": 5,
+        "researchTime": 10800
       },
       {
         "lvl": 5,
@@ -155,7 +166,8 @@
         "cost": 50,
         "currency": "elixir",
         "trainTime": 5,
-        "labLevel": 6
+        "labLevel": 6,
+        "researchTime": 28800
       },
       {
         "lvl": 6,
@@ -165,7 +177,8 @@
         "cost": 50,
         "currency": "elixir",
         "trainTime": 5,
-        "labLevel": 7
+        "labLevel": 7,
+        "researchTime": 43200
       },
       {
         "lvl": 7,
@@ -175,7 +188,8 @@
         "cost": 50,
         "currency": "elixir",
         "trainTime": 5,
-        "labLevel": 8
+        "labLevel": 8,
+        "researchTime": 86400
       }
     ]
   },
@@ -203,7 +217,8 @@
         "cost": 250,
         "currency": "elixir",
         "trainTime": 13,
-        "labLevel": 0
+        "labLevel": 0,
+        "researchTime": 0
       },
       {
         "lvl": 2,
@@ -213,7 +228,8 @@
         "cost": 250,
         "currency": "elixir",
         "trainTime": 13,
-        "labLevel": 2
+        "labLevel": 2,
+        "researchTime": 7200
       },
       {
         "lvl": 3,
@@ -223,7 +239,8 @@
         "cost": 250,
         "currency": "elixir",
         "trainTime": 13,
-        "labLevel": 4
+        "labLevel": 4,
+        "researchTime": 14400
       },
       {
         "lvl": 4,
@@ -233,7 +250,8 @@
         "cost": 250,
         "currency": "elixir",
         "trainTime": 13,
-        "labLevel": 5
+        "labLevel": 5,
+        "researchTime": 21600
       },
       {
         "lvl": 5,
@@ -243,7 +261,8 @@
         "cost": 250,
         "currency": "elixir",
         "trainTime": 13,
-        "labLevel": 6
+        "labLevel": 6,
+        "researchTime": 43200
       },
       {
         "lvl": 6,
@@ -253,7 +272,8 @@
         "cost": 250,
         "currency": "elixir",
         "trainTime": 13,
-        "labLevel": 7
+        "labLevel": 7,
+        "researchTime": 86400
       },
       {
         "lvl": 7,
@@ -263,7 +283,8 @@
         "cost": 250,
         "currency": "elixir",
         "trainTime": 13,
-        "labLevel": 8
+        "labLevel": 8,
+        "researchTime": 129600
       }
     ]
   },
@@ -291,7 +312,8 @@
         "cost": 50,
         "currency": "elixir",
         "trainTime": 5,
-        "labLevel": 0
+        "labLevel": 0,
+        "researchTime": 0
       },
       {
         "lvl": 2,
@@ -301,7 +323,8 @@
         "cost": 50,
         "currency": "elixir",
         "trainTime": 5,
-        "labLevel": 1
+        "labLevel": 1,
+        "researchTime": 7200
       },
       {
         "lvl": 3,
@@ -311,7 +334,8 @@
         "cost": 50,
         "currency": "elixir",
         "trainTime": 5,
-        "labLevel": 3
+        "labLevel": 3,
+        "researchTime": 10800
       },
       {
         "lvl": 4,
@@ -321,7 +345,8 @@
         "cost": 50,
         "currency": "elixir",
         "trainTime": 5,
-        "labLevel": 5
+        "labLevel": 5,
+        "researchTime": 21600
       },
       {
         "lvl": 5,
@@ -331,7 +356,8 @@
         "cost": 50,
         "currency": "elixir",
         "trainTime": 5,
-        "labLevel": 6
+        "labLevel": 6,
+        "researchTime": 43200
       },
       {
         "lvl": 6,
@@ -341,7 +367,8 @@
         "cost": 50,
         "currency": "elixir",
         "trainTime": 5,
-        "labLevel": 7
+        "labLevel": 7,
+        "researchTime": 86400
       },
       {
         "lvl": 7,
@@ -351,7 +378,8 @@
         "cost": 50,
         "currency": "elixir",
         "trainTime": 5,
-        "labLevel": 8
+        "labLevel": 8,
+        "researchTime": 129600
       }
     ]
   },
@@ -379,7 +407,8 @@
         "cost": 100,
         "currency": "elixir",
         "trainTime": 7,
-        "labLevel": 0
+        "labLevel": 0,
+        "researchTime": 0
       },
       {
         "lvl": 2,
@@ -389,7 +418,8 @@
         "cost": 100,
         "currency": "elixir",
         "trainTime": 7,
-        "labLevel": 2
+        "labLevel": 2,
+        "researchTime": 10800
       },
       {
         "lvl": 3,
@@ -399,7 +429,8 @@
         "cost": 100,
         "currency": "elixir",
         "trainTime": 7,
-        "labLevel": 4
+        "labLevel": 4,
+        "researchTime": 14400
       },
       {
         "lvl": 4,
@@ -409,7 +440,8 @@
         "cost": 100,
         "currency": "elixir",
         "trainTime": 7,
-        "labLevel": 5
+        "labLevel": 5,
+        "researchTime": 43200
       },
       {
         "lvl": 5,
@@ -419,7 +451,8 @@
         "cost": 100,
         "currency": "elixir",
         "trainTime": 7,
-        "labLevel": 6
+        "labLevel": 6,
+        "researchTime": 57600
       },
       {
         "lvl": 6,
@@ -429,7 +462,8 @@
         "cost": 100,
         "currency": "elixir",
         "trainTime": 7,
-        "labLevel": 8
+        "labLevel": 8,
+        "researchTime": 86400
       }
     ]
   },
@@ -457,7 +491,8 @@
         "cost": 250,
         "currency": "elixir",
         "trainTime": 13,
-        "labLevel": 0
+        "labLevel": 0,
+        "researchTime": 0
       },
       {
         "lvl": 2,
@@ -467,7 +502,8 @@
         "cost": 250,
         "currency": "elixir",
         "trainTime": 13,
-        "labLevel": 2
+        "labLevel": 2,
+        "researchTime": 14400
       },
       {
         "lvl": 3,
@@ -477,7 +513,8 @@
         "cost": 250,
         "currency": "elixir",
         "trainTime": 13,
-        "labLevel": 4
+        "labLevel": 4,
+        "researchTime": 21600
       },
       {
         "lvl": 4,
@@ -487,7 +524,8 @@
         "cost": 250,
         "currency": "elixir",
         "trainTime": 13,
-        "labLevel": 5
+        "labLevel": 5,
+        "researchTime": 64800
       },
       {
         "lvl": 5,
@@ -497,7 +535,8 @@
         "cost": 250,
         "currency": "elixir",
         "trainTime": 13,
-        "labLevel": 6
+        "labLevel": 6,
+        "researchTime": 86400
       },
       {
         "lvl": 6,
@@ -507,7 +546,8 @@
         "cost": 250,
         "currency": "elixir",
         "trainTime": 13,
-        "labLevel": 7
+        "labLevel": 7,
+        "researchTime": 259200
       }
     ]
   },
@@ -535,7 +575,8 @@
         "cost": 400,
         "currency": "elixir",
         "trainTime": 11,
-        "labLevel": 0
+        "labLevel": 0,
+        "researchTime": 0
       },
       {
         "lvl": 2,
@@ -545,7 +586,8 @@
         "cost": 400,
         "currency": "elixir",
         "trainTime": 11,
-        "labLevel": 3
+        "labLevel": 3,
+        "researchTime": 14400
       },
       {
         "lvl": 3,
@@ -555,7 +597,8 @@
         "cost": 400,
         "currency": "elixir",
         "trainTime": 11,
-        "labLevel": 4
+        "labLevel": 4,
+        "researchTime": 18000
       },
       {
         "lvl": 4,
@@ -565,7 +608,8 @@
         "cost": 400,
         "currency": "elixir",
         "trainTime": 11,
-        "labLevel": 5
+        "labLevel": 5,
+        "researchTime": 43200
       },
       {
         "lvl": 5,
@@ -575,7 +619,8 @@
         "cost": 400,
         "currency": "elixir",
         "trainTime": 11,
-        "labLevel": 6
+        "labLevel": 6,
+        "researchTime": 64800
       },
       {
         "lvl": 6,
@@ -585,7 +630,8 @@
         "cost": 400,
         "currency": "elixir",
         "trainTime": 11,
-        "labLevel": 7
+        "labLevel": 7,
+        "researchTime": 129600
       },
       {
         "lvl": 7,
@@ -595,7 +641,8 @@
         "cost": 400,
         "currency": "elixir",
         "trainTime": 11,
-        "labLevel": 8
+        "labLevel": 8,
+        "researchTime": 172800
       }
     ]
   },
@@ -623,7 +670,8 @@
         "cost": 500,
         "currency": "elixir",
         "trainTime": 31,
-        "labLevel": 0
+        "labLevel": 0,
+        "researchTime": 0
       },
       {
         "lvl": 2,
@@ -633,7 +681,8 @@
         "cost": 500,
         "currency": "elixir",
         "trainTime": 31,
-        "labLevel": 5
+        "labLevel": 5,
+        "researchTime": 43200
       },
       {
         "lvl": 3,
@@ -643,7 +692,8 @@
         "cost": 500,
         "currency": "elixir",
         "trainTime": 31,
-        "labLevel": 6
+        "labLevel": 6,
+        "researchTime": 86400
       },
       {
         "lvl": 4,
@@ -653,7 +703,8 @@
         "cost": 500,
         "currency": "elixir",
         "trainTime": 31,
-        "labLevel": 7
+        "labLevel": 7,
+        "researchTime": 172800
       }
     ]
   },
@@ -681,7 +732,8 @@
         "cost": 2500,
         "currency": "elixir",
         "trainTime": 43,
-        "labLevel": 0
+        "labLevel": 0,
+        "researchTime": 0
       },
       {
         "lvl": 2,
@@ -691,7 +743,8 @@
         "cost": 2500,
         "currency": "elixir",
         "trainTime": 43,
-        "labLevel": 5
+        "labLevel": 5,
+        "researchTime": 64800
       },
       {
         "lvl": 3,
@@ -701,7 +754,8 @@
         "cost": 2500,
         "currency": "elixir",
         "trainTime": 43,
-        "labLevel": 6
+        "labLevel": 6,
+        "researchTime": 129600
       },
       {
         "lvl": 4,
@@ -711,7 +765,8 @@
         "cost": 2500,
         "currency": "elixir",
         "trainTime": 43,
-        "labLevel": 7
+        "labLevel": 7,
+        "researchTime": 172800
       },
       {
         "lvl": 5,
@@ -721,7 +776,8 @@
         "cost": 2500,
         "currency": "elixir",
         "trainTime": 43,
-        "labLevel": 8
+        "labLevel": 8,
+        "researchTime": 259200
       }
     ]
   },
@@ -749,7 +805,8 @@
         "cost": 3000,
         "currency": "elixir",
         "trainTime": 53,
-        "labLevel": 0
+        "labLevel": 0,
+        "researchTime": 0
       },
       {
         "lvl": 2,
@@ -759,7 +816,8 @@
         "cost": 3000,
         "currency": "elixir",
         "trainTime": 53,
-        "labLevel": 6
+        "labLevel": 6,
+        "researchTime": 43200
       },
       {
         "lvl": 3,
@@ -769,7 +827,8 @@
         "cost": 3000,
         "currency": "elixir",
         "trainTime": 53,
-        "labLevel": 6
+        "labLevel": 6,
+        "researchTime": 64800
       },
       {
         "lvl": 4,
@@ -779,7 +838,8 @@
         "cost": 3000,
         "currency": "elixir",
         "trainTime": 53,
-        "labLevel": 7
+        "labLevel": 7,
+        "researchTime": 86400
       },
       {
         "lvl": 5,
@@ -789,7 +849,8 @@
         "cost": 3000,
         "currency": "elixir",
         "trainTime": 53,
-        "labLevel": 8
+        "labLevel": 8,
+        "researchTime": 129600
       },
       {
         "lvl": 6,
@@ -799,7 +860,8 @@
         "cost": 3000,
         "currency": "elixir",
         "trainTime": 53,
-        "labLevel": 8
+        "labLevel": 8,
+        "researchTime": 172800
       }
     ]
   },
@@ -827,7 +889,8 @@
         "cost": 2000,
         "currency": "elixir",
         "trainTime": 23,
-        "labLevel": 0
+        "labLevel": 0,
+        "researchTime": 0
       },
       {
         "lvl": 2,
@@ -837,7 +900,8 @@
         "cost": 2000,
         "currency": "elixir",
         "trainTime": 23,
-        "labLevel": 7
+        "labLevel": 7,
+        "researchTime": 86400
       },
       {
         "lvl": 3,
@@ -847,7 +911,8 @@
         "cost": 2000,
         "currency": "elixir",
         "trainTime": 23,
-        "labLevel": 8
+        "labLevel": 8,
+        "researchTime": 129600
       },
       {
         "lvl": 4,
@@ -857,7 +922,8 @@
         "cost": 2000,
         "currency": "elixir",
         "trainTime": 23,
-        "labLevel": 8
+        "labLevel": 8,
+        "researchTime": 172800
       }
     ]
   },
@@ -885,7 +951,8 @@
         "cost": 1500,
         "currency": "elixir",
         "trainTime": 15,
-        "labLevel": 0
+        "labLevel": 0,
+        "researchTime": 0
       },
       {
         "lvl": 2,
@@ -895,7 +962,8 @@
         "cost": 1500,
         "currency": "elixir",
         "trainTime": 15,
-        "labLevel": 8
+        "labLevel": 8,
+        "researchTime": 86400
       },
       {
         "lvl": 3,
@@ -905,7 +973,8 @@
         "cost": 1500,
         "currency": "elixir",
         "trainTime": 15,
-        "labLevel": 8
+        "labLevel": 8,
+        "researchTime": 172800
       }
     ]
   },
@@ -933,7 +1002,8 @@
         "cost": 20,
         "currency": "dark",
         "trainTime": 7,
-        "labLevel": 0
+        "labLevel": 0,
+        "researchTime": 0
       },
       {
         "lvl": 2,
@@ -943,7 +1013,8 @@
         "cost": 20,
         "currency": "dark",
         "trainTime": 7,
-        "labLevel": 5
+        "labLevel": 5,
+        "researchTime": 21600
       },
       {
         "lvl": 3,
@@ -953,7 +1024,8 @@
         "cost": 20,
         "currency": "dark",
         "trainTime": 7,
-        "labLevel": 6
+        "labLevel": 6,
+        "researchTime": 28800
       },
       {
         "lvl": 4,
@@ -963,7 +1035,8 @@
         "cost": 20,
         "currency": "dark",
         "trainTime": 7,
-        "labLevel": 6
+        "labLevel": 6,
+        "researchTime": 43200
       },
       {
         "lvl": 5,
@@ -973,7 +1046,8 @@
         "cost": 20,
         "currency": "dark",
         "trainTime": 7,
-        "labLevel": 7
+        "labLevel": 7,
+        "researchTime": 86400
       },
       {
         "lvl": 6,
@@ -983,7 +1057,8 @@
         "cost": 20,
         "currency": "dark",
         "trainTime": 7,
-        "labLevel": 8
+        "labLevel": 8,
+        "researchTime": 129600
       }
     ]
   },
@@ -1000,7 +1075,6 @@
     "attackSpeed": 1.0,
     "range": 0.6,
     "projectile": "none",
-    "jumpWalls": true,
     "color": "#b06a3a",
     "desc": "Быстрый всадник: перепрыгивает частокол и стены, не ломая их, и сразу атакует постройки внутри.",
     "levels": [
@@ -1012,7 +1086,8 @@
         "cost": 60,
         "currency": "dark",
         "trainTime": 13,
-        "labLevel": 0
+        "labLevel": 0,
+        "researchTime": 0
       },
       {
         "lvl": 2,
@@ -1022,7 +1097,8 @@
         "cost": 60,
         "currency": "dark",
         "trainTime": 13,
-        "labLevel": 5
+        "labLevel": 5,
+        "researchTime": 36000
       },
       {
         "lvl": 3,
@@ -1032,7 +1108,8 @@
         "cost": 60,
         "currency": "dark",
         "trainTime": 13,
-        "labLevel": 6
+        "labLevel": 6,
+        "researchTime": 64800
       },
       {
         "lvl": 4,
@@ -1042,7 +1119,8 @@
         "cost": 60,
         "currency": "dark",
         "trainTime": 13,
-        "labLevel": 6
+        "labLevel": 6,
+        "researchTime": 86400
       },
       {
         "lvl": 5,
@@ -1052,7 +1130,8 @@
         "cost": 60,
         "currency": "dark",
         "trainTime": 13,
-        "labLevel": 7
+        "labLevel": 7,
+        "researchTime": 172800
       },
       {
         "lvl": 6,
@@ -1062,9 +1141,11 @@
         "cost": 60,
         "currency": "dark",
         "trainTime": 13,
-        "labLevel": 8
+        "labLevel": 8,
+        "researchTime": 194400
       }
-    ]
+    ],
+    "jumpWalls": true
   },
   "valkyrie": {
     "id": "valkyrie",
@@ -1090,7 +1171,8 @@
         "cost": 90,
         "currency": "dark",
         "trainTime": 19,
-        "labLevel": 0
+        "labLevel": 0,
+        "researchTime": 0
       },
       {
         "lvl": 2,
@@ -1100,7 +1182,8 @@
         "cost": 90,
         "currency": "dark",
         "trainTime": 19,
-        "labLevel": 6
+        "labLevel": 6,
+        "researchTime": 28800
       },
       {
         "lvl": 3,
@@ -1110,7 +1193,8 @@
         "cost": 90,
         "currency": "dark",
         "trainTime": 19,
-        "labLevel": 7
+        "labLevel": 7,
+        "researchTime": 86400
       },
       {
         "lvl": 4,
@@ -1120,7 +1204,8 @@
         "cost": 90,
         "currency": "dark",
         "trainTime": 19,
-        "labLevel": 7
+        "labLevel": 7,
+        "researchTime": 129600
       },
       {
         "lvl": 5,
@@ -1130,7 +1215,8 @@
         "cost": 90,
         "currency": "dark",
         "trainTime": 19,
-        "labLevel": 8
+        "labLevel": 8,
+        "researchTime": 151200
       }
     ]
   },
@@ -1158,7 +1244,8 @@
         "cost": 250,
         "currency": "dark",
         "trainTime": 63,
-        "labLevel": 0
+        "labLevel": 0,
+        "researchTime": 0
       },
       {
         "lvl": 2,
@@ -1168,7 +1255,8 @@
         "cost": 250,
         "currency": "dark",
         "trainTime": 63,
-        "labLevel": 6
+        "labLevel": 6,
+        "researchTime": 57600
       },
       {
         "lvl": 3,
@@ -1178,7 +1266,8 @@
         "cost": 250,
         "currency": "dark",
         "trainTime": 63,
-        "labLevel": 7
+        "labLevel": 7,
+        "researchTime": 129600
       },
       {
         "lvl": 4,
@@ -1188,7 +1277,8 @@
         "cost": 250,
         "currency": "dark",
         "trainTime": 63,
-        "labLevel": 7
+        "labLevel": 7,
+        "researchTime": 172800
       },
       {
         "lvl": 5,
@@ -1198,7 +1288,8 @@
         "cost": 250,
         "currency": "dark",
         "trainTime": 63,
-        "labLevel": 8
+        "labLevel": 8,
+        "researchTime": 194400
       }
     ]
   },
@@ -1226,7 +1317,8 @@
         "cost": 150,
         "currency": "dark",
         "trainTime": 27,
-        "labLevel": 0
+        "labLevel": 0,
+        "researchTime": 0
       },
       {
         "lvl": 2,
@@ -1236,7 +1328,8 @@
         "cost": 150,
         "currency": "dark",
         "trainTime": 27,
-        "labLevel": 7
+        "labLevel": 7,
+        "researchTime": 172800
       },
       {
         "lvl": 3,
@@ -1246,7 +1339,8 @@
         "cost": 150,
         "currency": "dark",
         "trainTime": 27,
-        "labLevel": 8
+        "labLevel": 8,
+        "researchTime": 259200
       }
     ]
   },
@@ -1274,7 +1368,8 @@
         "cost": 300,
         "currency": "dark",
         "trainTime": 63,
-        "labLevel": 0
+        "labLevel": 0,
+        "researchTime": 0
       },
       {
         "lvl": 2,
@@ -1284,7 +1379,8 @@
         "cost": 300,
         "currency": "dark",
         "trainTime": 63,
-        "labLevel": 7
+        "labLevel": 7,
+        "researchTime": 172800
       },
       {
         "lvl": 3,
@@ -1294,7 +1390,8 @@
         "cost": 300,
         "currency": "dark",
         "trainTime": 63,
-        "labLevel": 8
+        "labLevel": 8,
+        "researchTime": 216000
       }
     ]
   },
@@ -1322,7 +1419,8 @@
         "cost": 200,
         "currency": "dark",
         "trainTime": 15,
-        "labLevel": 0
+        "labLevel": 0,
+        "researchTime": 0
       },
       {
         "lvl": 2,
@@ -1332,7 +1430,8 @@
         "cost": 200,
         "currency": "dark",
         "trainTime": 15,
-        "labLevel": 8
+        "labLevel": 8,
+        "researchTime": 172800
       }
     ]
   },
@@ -1360,7 +1459,8 @@
         "cost": 350,
         "currency": "dark",
         "trainTime": 33,
-        "labLevel": 0
+        "labLevel": 0,
+        "researchTime": 0
       }
     ]
   },
@@ -1382,11 +1482,11 @@
     "ability": {
       "id": "cry",
       "name": "Клич",
-      "desc": "Боевой клич: союзники рядом бьют сильнее и двигаются быстрее.",
       "duration": 8,
       "radius": 7,
       "factor": 1.45,
-      "color": "#ffcf57"
+      "color": "#ffcf57",
+      "desc": "Боевой клич: союзники рядом бьют сильнее и двигаются быстрее."
     },
     "desc": "Король — танковый герой ближнего боя. Держит удар и разбрасывает врагов вокруг себя.",
     "levels": [
@@ -1408,7 +1508,7 @@
         "hp": 1480,
         "cost": 5000,
         "currency": "dark",
-        "time": 864,
+        "time": 7200,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -1419,7 +1519,7 @@
         "hp": 1520,
         "cost": 5500,
         "currency": "dark",
-        "time": 1728,
+        "time": 14400,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -1430,7 +1530,7 @@
         "hp": 1555,
         "cost": 6000,
         "currency": "dark",
-        "time": 3456,
+        "time": 28800,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -1441,7 +1541,7 @@
         "hp": 1595,
         "cost": 6500,
         "currency": "dark",
-        "time": 4320,
+        "time": 36000,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -1452,7 +1552,7 @@
         "hp": 1635,
         "cost": 7000,
         "currency": "dark",
-        "time": 5184,
+        "time": 43200,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -1463,7 +1563,7 @@
         "hp": 1675,
         "cost": 7500,
         "currency": "dark",
-        "time": 6048,
+        "time": 50400,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -1474,7 +1574,7 @@
         "hp": 1715,
         "cost": 8000,
         "currency": "dark",
-        "time": 6912,
+        "time": 57600,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -1485,7 +1585,7 @@
         "hp": 1760,
         "cost": 8500,
         "currency": "dark",
-        "time": 7776,
+        "time": 64800,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -1496,7 +1596,7 @@
         "hp": 1805,
         "cost": 10000,
         "currency": "dark",
-        "time": 8640,
+        "time": 72000,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -1507,7 +1607,7 @@
         "hp": 1850,
         "cost": 10500,
         "currency": "dark",
-        "time": 9504,
+        "time": 79200,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -1518,7 +1618,7 @@
         "hp": 1895,
         "cost": 11000,
         "currency": "dark",
-        "time": 10368,
+        "time": 86400,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -1529,7 +1629,7 @@
         "hp": 1945,
         "cost": 11500,
         "currency": "dark",
-        "time": 10368,
+        "time": 86400,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -1540,7 +1640,7 @@
         "hp": 1990,
         "cost": 12000,
         "currency": "dark",
-        "time": 10368,
+        "time": 86400,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -1551,7 +1651,7 @@
         "hp": 2040,
         "cost": 12500,
         "currency": "dark",
-        "time": 10368,
+        "time": 86400,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -1562,7 +1662,7 @@
         "hp": 2095,
         "cost": 13000,
         "currency": "dark",
-        "time": 10368,
+        "time": 86400,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -1573,7 +1673,7 @@
         "hp": 2145,
         "cost": 13500,
         "currency": "dark",
-        "time": 10368,
+        "time": 86400,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -1584,7 +1684,7 @@
         "hp": 2200,
         "cost": 14000,
         "currency": "dark",
-        "time": 10368,
+        "time": 86400,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -1595,7 +1695,7 @@
         "hp": 2255,
         "cost": 14500,
         "currency": "dark",
-        "time": 10368,
+        "time": 86400,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -1606,7 +1706,7 @@
         "hp": 2310,
         "cost": 15000,
         "currency": "dark",
-        "time": 10368,
+        "time": 86400,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -1617,7 +1717,7 @@
         "hp": 2365,
         "cost": 17000,
         "currency": "dark",
-        "time": 10368,
+        "time": 86400,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -1628,7 +1728,7 @@
         "hp": 2425,
         "cost": 19000,
         "currency": "dark",
-        "time": 10368,
+        "time": 86400,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -1639,7 +1739,7 @@
         "hp": 2485,
         "cost": 21000,
         "currency": "dark",
-        "time": 10368,
+        "time": 86400,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -1650,7 +1750,7 @@
         "hp": 2550,
         "cost": 23000,
         "currency": "dark",
-        "time": 10368,
+        "time": 86400,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -1661,7 +1761,7 @@
         "hp": 2615,
         "cost": 25000,
         "currency": "dark",
-        "time": 10368,
+        "time": 86400,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -1672,7 +1772,7 @@
         "hp": 2680,
         "cost": 27000,
         "currency": "dark",
-        "time": 20736,
+        "time": 172800,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -1683,7 +1783,7 @@
         "hp": 2745,
         "cost": 29000,
         "currency": "dark",
-        "time": 20736,
+        "time": 172800,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -1694,7 +1794,7 @@
         "hp": 2815,
         "cost": 31000,
         "currency": "dark",
-        "time": 20736,
+        "time": 172800,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -1705,7 +1805,7 @@
         "hp": 2885,
         "cost": 33000,
         "currency": "dark",
-        "time": 20736,
+        "time": 172800,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -1716,7 +1816,7 @@
         "hp": 2955,
         "cost": 35000,
         "currency": "dark",
-        "time": 20736,
+        "time": 172800,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -1727,7 +1827,7 @@
         "hp": 3030,
         "cost": 37000,
         "currency": "dark",
-        "time": 23328,
+        "time": 194400,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -1738,7 +1838,7 @@
         "hp": 3105,
         "cost": 39000,
         "currency": "dark",
-        "time": 23328,
+        "time": 194400,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -1749,7 +1849,7 @@
         "hp": 3185,
         "cost": 41000,
         "currency": "dark",
-        "time": 23328,
+        "time": 194400,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -1760,7 +1860,7 @@
         "hp": 3265,
         "cost": 43000,
         "currency": "dark",
-        "time": 23328,
+        "time": 194400,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -1771,7 +1871,7 @@
         "hp": 3345,
         "cost": 45000,
         "currency": "dark",
-        "time": 23328,
+        "time": 194400,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -1782,7 +1882,7 @@
         "hp": 3430,
         "cost": 47000,
         "currency": "dark",
-        "time": 25920,
+        "time": 216000,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -1793,7 +1893,7 @@
         "hp": 3515,
         "cost": 49000,
         "currency": "dark",
-        "time": 25920,
+        "time": 216000,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -1804,7 +1904,7 @@
         "hp": 3600,
         "cost": 51000,
         "currency": "dark",
-        "time": 25920,
+        "time": 216000,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -1815,7 +1915,7 @@
         "hp": 3690,
         "cost": 53000,
         "currency": "dark",
-        "time": 25920,
+        "time": 216000,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -1826,7 +1926,7 @@
         "hp": 3785,
         "cost": 55000,
         "currency": "dark",
-        "time": 25920,
+        "time": 216000,
         "trainTime": 0,
         "labLevel": 0
       }
@@ -1850,11 +1950,11 @@
     "ability": {
       "id": "arrow_rain",
       "name": "Ливень стрел",
-      "desc": "Залп по области: осыпает стрелами скопление обороны.",
       "duration": 2.5,
       "radius": 5,
       "factor": 4,
-      "color": "#c060a0"
+      "color": "#c060a0",
+      "desc": "Залп по области: осыпает стрелами скопление обороны."
     },
     "desc": "Королева — дальний герой: наносит огромный урон с безопасной дистанции.",
     "levels": [
@@ -1876,7 +1976,7 @@
         "hp": 590,
         "cost": 5000,
         "currency": "dark",
-        "time": 864,
+        "time": 7200,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -1887,7 +1987,7 @@
         "hp": 605,
         "cost": 5500,
         "currency": "dark",
-        "time": 1728,
+        "time": 14400,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -1898,7 +1998,7 @@
         "hp": 615,
         "cost": 6000,
         "currency": "dark",
-        "time": 3456,
+        "time": 28800,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -1909,7 +2009,7 @@
         "hp": 630,
         "cost": 6500,
         "currency": "dark",
-        "time": 4320,
+        "time": 36000,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -1920,7 +2020,7 @@
         "hp": 645,
         "cost": 7000,
         "currency": "dark",
-        "time": 5184,
+        "time": 43200,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -1931,7 +2031,7 @@
         "hp": 655,
         "cost": 7500,
         "currency": "dark",
-        "time": 6048,
+        "time": 50400,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -1942,7 +2042,7 @@
         "hp": 670,
         "cost": 8000,
         "currency": "dark",
-        "time": 6912,
+        "time": 57600,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -1953,7 +2053,7 @@
         "hp": 685,
         "cost": 8500,
         "currency": "dark",
-        "time": 7776,
+        "time": 64800,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -1964,7 +2064,7 @@
         "hp": 700,
         "cost": 10000,
         "currency": "dark",
-        "time": 8640,
+        "time": 72000,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -1975,7 +2075,7 @@
         "hp": 715,
         "cost": 10500,
         "currency": "dark",
-        "time": 9504,
+        "time": 79200,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -1986,7 +2086,7 @@
         "hp": 730,
         "cost": 11000,
         "currency": "dark",
-        "time": 10368,
+        "time": 86400,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -1997,7 +2097,7 @@
         "hp": 745,
         "cost": 11500,
         "currency": "dark",
-        "time": 10368,
+        "time": 86400,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -2008,7 +2108,7 @@
         "hp": 760,
         "cost": 12000,
         "currency": "dark",
-        "time": 10368,
+        "time": 86400,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -2019,7 +2119,7 @@
         "hp": 775,
         "cost": 12500,
         "currency": "dark",
-        "time": 10368,
+        "time": 86400,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -2030,7 +2130,7 @@
         "hp": 790,
         "cost": 13000,
         "currency": "dark",
-        "time": 10368,
+        "time": 86400,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -2041,7 +2141,7 @@
         "hp": 810,
         "cost": 13500,
         "currency": "dark",
-        "time": 10368,
+        "time": 86400,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -2052,7 +2152,7 @@
         "hp": 825,
         "cost": 14000,
         "currency": "dark",
-        "time": 10368,
+        "time": 86400,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -2063,7 +2163,7 @@
         "hp": 840,
         "cost": 14500,
         "currency": "dark",
-        "time": 10368,
+        "time": 86400,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -2074,7 +2174,7 @@
         "hp": 860,
         "cost": 15000,
         "currency": "dark",
-        "time": 10368,
+        "time": 86400,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -2085,7 +2185,7 @@
         "hp": 880,
         "cost": 17000,
         "currency": "dark",
-        "time": 10368,
+        "time": 86400,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -2096,7 +2196,7 @@
         "hp": 895,
         "cost": 19000,
         "currency": "dark",
-        "time": 10368,
+        "time": 86400,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -2107,7 +2207,7 @@
         "hp": 915,
         "cost": 21000,
         "currency": "dark",
-        "time": 10368,
+        "time": 86400,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -2118,7 +2218,7 @@
         "hp": 935,
         "cost": 23000,
         "currency": "dark",
-        "time": 10368,
+        "time": 86400,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -2129,7 +2229,7 @@
         "hp": 955,
         "cost": 25000,
         "currency": "dark",
-        "time": 10368,
+        "time": 86400,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -2140,7 +2240,7 @@
         "hp": 975,
         "cost": 27000,
         "currency": "dark",
-        "time": 20736,
+        "time": 172800,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -2151,7 +2251,7 @@
         "hp": 995,
         "cost": 29000,
         "currency": "dark",
-        "time": 20736,
+        "time": 172800,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -2162,7 +2262,7 @@
         "hp": 1015,
         "cost": 31000,
         "currency": "dark",
-        "time": 20736,
+        "time": 172800,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -2173,7 +2273,7 @@
         "hp": 1040,
         "cost": 33000,
         "currency": "dark",
-        "time": 20736,
+        "time": 172800,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -2184,7 +2284,7 @@
         "hp": 1060,
         "cost": 35000,
         "currency": "dark",
-        "time": 20736,
+        "time": 172800,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -2195,7 +2295,7 @@
         "hp": 1080,
         "cost": 37000,
         "currency": "dark",
-        "time": 23328,
+        "time": 194400,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -2206,7 +2306,7 @@
         "hp": 1105,
         "cost": 39000,
         "currency": "dark",
-        "time": 23328,
+        "time": 194400,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -2217,7 +2317,7 @@
         "hp": 1125,
         "cost": 41000,
         "currency": "dark",
-        "time": 23328,
+        "time": 194400,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -2228,7 +2328,7 @@
         "hp": 1150,
         "cost": 43000,
         "currency": "dark",
-        "time": 23328,
+        "time": 194400,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -2239,7 +2339,7 @@
         "hp": 1175,
         "cost": 45000,
         "currency": "dark",
-        "time": 23328,
+        "time": 194400,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -2250,7 +2350,7 @@
         "hp": 1200,
         "cost": 47000,
         "currency": "dark",
-        "time": 25920,
+        "time": 216000,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -2261,7 +2361,7 @@
         "hp": 1225,
         "cost": 49000,
         "currency": "dark",
-        "time": 25920,
+        "time": 216000,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -2272,7 +2372,7 @@
         "hp": 1250,
         "cost": 51000,
         "currency": "dark",
-        "time": 25920,
+        "time": 216000,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -2283,7 +2383,7 @@
         "hp": 1280,
         "cost": 53000,
         "currency": "dark",
-        "time": 25920,
+        "time": 216000,
         "trainTime": 0,
         "labLevel": 0
       },
@@ -2294,7 +2394,7 @@
         "hp": 1305,
         "cost": 55000,
         "currency": "dark",
-        "time": 25920,
+        "time": 216000,
         "trainTime": 0,
         "labLevel": 0
       }
@@ -2309,7 +2409,6 @@
     "unlockTH": 9,
     "unlockBarracks": 0,
     "targets": "ground",
-    "flying": true,
     "speed": 22,
     "attackSpeed": 1.0,
     "range": 1.2,
@@ -2319,12 +2418,12 @@
     "ability": {
       "id": "vortex",
       "name": "Вихрь",
-      "desc": "Вихрь: замедляет оборону в зоне и сбивает ей прицел.",
       "duration": 6,
       "radius": 5,
       "factor": 1.6,
       "missChance": 0.35,
-      "color": "#6fd6e6"
+      "color": "#6fd6e6",
+      "desc": "Вихрь: замедляет оборону в зоне и сбивает ей прицел."
     },
     "desc": "Ветряной принц — воздушный герой: летает над стенами и обрушивает на оборону вихрь.",
     "levels": [
@@ -2334,8 +2433,8 @@
         "dps": 118,
         "hp": 700,
         "cost": 0,
-        "currency": "dark",
         "time": 0,
+        "currency": "dark",
         "trainTime": 0,
         "labLevel": 0
       },
@@ -2345,8 +2444,8 @@
         "dps": 122,
         "hp": 730,
         "cost": 5000,
-        "currency": "dark",
         "time": 864,
+        "currency": "dark",
         "trainTime": 0,
         "labLevel": 0
       },
@@ -2356,8 +2455,8 @@
         "dps": 126,
         "hp": 760,
         "cost": 5500,
-        "currency": "dark",
         "time": 1728,
+        "currency": "dark",
         "trainTime": 0,
         "labLevel": 0
       },
@@ -2367,8 +2466,8 @@
         "dps": 130,
         "hp": 795,
         "cost": 6000,
-        "currency": "dark",
         "time": 3456,
+        "currency": "dark",
         "trainTime": 0,
         "labLevel": 0
       },
@@ -2378,8 +2477,8 @@
         "dps": 135,
         "hp": 825,
         "cost": 6500,
-        "currency": "dark",
         "time": 4320,
+        "currency": "dark",
         "trainTime": 0,
         "labLevel": 0
       },
@@ -2389,8 +2488,8 @@
         "dps": 140,
         "hp": 860,
         "cost": 7000,
-        "currency": "dark",
         "time": 5184,
+        "currency": "dark",
         "trainTime": 0,
         "labLevel": 0
       },
@@ -2400,8 +2499,8 @@
         "dps": 145,
         "hp": 895,
         "cost": 7500,
-        "currency": "dark",
         "time": 6048,
+        "currency": "dark",
         "trainTime": 0,
         "labLevel": 0
       },
@@ -2411,8 +2510,8 @@
         "dps": 150,
         "hp": 930,
         "cost": 8000,
-        "currency": "dark",
         "time": 6912,
+        "currency": "dark",
         "trainTime": 0,
         "labLevel": 0
       },
@@ -2422,8 +2521,8 @@
         "dps": 156,
         "hp": 965,
         "cost": 8500,
-        "currency": "dark",
         "time": 7776,
+        "currency": "dark",
         "trainTime": 0,
         "labLevel": 0
       },
@@ -2433,12 +2532,13 @@
         "dps": 162,
         "hp": 1000,
         "cost": 10000,
-        "currency": "dark",
         "time": 8640,
+        "currency": "dark",
         "trainTime": 0,
         "labLevel": 0
       }
-    ]
+    ],
+    "flying": true
   }
 };
 })();

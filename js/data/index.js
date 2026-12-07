@@ -31,10 +31,10 @@
   "counts": {
     "buildings": 27,
     "buildingLevels": 213,
-    "units": 22,
-    "unitLevels": 180,
-    "spells": 6,
-    "spellLevels": 31,
+    "units": 23,
+    "unitLevels": 190,
+    "spells": 7,
+    "spellLevels": 35,
     "townHallLevels": 10
   }
 };
