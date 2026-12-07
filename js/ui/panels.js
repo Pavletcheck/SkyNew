@@ -1167,8 +1167,10 @@
   let armyTimer = null;
   let armyDockWasHidden = false;
   let armyHadDock = false;
+  let armyFilter = null; // true — только тёмные, false — только светлые, null — все
 
-  function armyUnits() {
+  function armyUnits(dark) {
+    if (Sky.State && Sky.State.unitsForBarracks) return Sky.State.unitsForBarracks(dark);
     const all = (Sky.Data && Sky.Data.units) || {};
     const th = thLevel();
     const out = [];
@@ -1178,23 +1180,12 @@
       if ((u.unlockTH || 1) > th) return;
       out.push(u);
     });
-    out.sort(function (a, b) {
-      const ua = a.unlockTH || 1;
-      const ub = b.unlockTH || 1;
-      if (ua !== ub) return ua - ub;
-      const ha = a.housing || 1;
-      const hb = b.housing || 1;
-      if (ha !== hb) return ha - hb;
-      const sa = (Sky.State.unitStats && Sky.State.unitStats(a.id)) || {};
-      const sb = (Sky.State.unitStats && Sky.State.unitStats(b.id)) || {};
-      if ((sa.cost || 0) !== (sb.cost || 0)) return (sa.cost || 0) - (sb.cost || 0);
-      return String(a.name || a.id).localeCompare(String(b.name || b.id), 'ru');
-    });
     return out;
   }
 
   function barracksNeed(u) {
     if (!u) return 1;
+    if (Sky.State && Sky.State.barracksNeedFor) return Sky.State.barracksNeedFor(u.id);
     return u.unlockBarracks != null ? u.unlockBarracks : (u.unlockTH || 1);
   }
 
@@ -1207,13 +1198,15 @@
     const nextDef = lvl < maxResearch && Sky.State.nextResearchDef ? Sky.State.nextResearchDef(u.id) : null;
     const nextLvl = nextDef ? nextDef.lvl : 0;
     const need = barracksNeed(u);
-    const bLvl = (Sky.State.barracksLevel && Sky.State.barracksLevel()) || 0;
+    const dark = !!(Sky.State.unitIsDark && Sky.State.unitIsDark(u.id));
+    const bLvl = (Sky.State.barracksLevelFor && Sky.State.barracksLevelFor(u.id)) || 0;
     const locked = bLvl < need;
+    const lockName = dark ? 'Логово ' : 'Казарма ';
     return [
       '<div class="unit-card' + (locked ? ' locked-barracks' : '') + '" data-unit="' + esc(u.id) + '">',
       '  <div class="uc-art"><canvas></canvas>' +
         (have > 0 ? '<span class="uc-count">×' + have + '</span>' : '') +
-        (locked ? '<div class="uc-lock">' + icon('lock') + '<b>Казарма ' + need + '</b></div>' : '') +
+        (locked ? '<div class="uc-lock">' + icon('lock') + '<b>' + lockName + need + '</b></div>' : '') +
         '</div>',
       '  <div class="uc-name">' + esc(u.name || u.id) + '</div>',
       '  <div class="uc-lvl">Ур. ' + lvl + (nextLvl ? ' <span class="uc-next">→ ' + nextLvl + '</span>' : '') + '</div>',
@@ -1301,9 +1294,10 @@
     if (!Sky.State || !Sky.State.train) return;
     const u = unitOf(id);
     const need = barracksNeed(u);
-    const bLvl = (Sky.State.barracksLevel && Sky.State.barracksLevel()) || 0;
+    const bLvl = (Sky.State.barracksLevelFor && Sky.State.barracksLevelFor(id)) || 0;
     if (bLvl < need) {
-      UI.toast('Нужна казарма ' + need, 'bad', '#i-lock');
+      const dark = !!(Sky.State.unitIsDark && Sky.State.unitIsDark(id));
+      UI.toast((dark ? 'Нужно Логово ' : 'Нужна казарма ') + need, 'bad', '#i-lock');
       return;
     }
     const r = Sky.State.train(id, n);
@@ -1367,7 +1361,7 @@
 
   function renderTroops() {
     const grid = armyEl.querySelector('.army-grid');
-    const list = armyUnits();
+    const list = armyUnits(armyFilter);
     if (!list.length) {
       const th = thLevel();
       const all = (Sky.Data && Sky.Data.units) || {};
@@ -1375,25 +1369,28 @@
       Object.keys(all).forEach(function (id) {
         const u = all[id];
         if (!u || u.kind !== 'troop') return;
+        if (armyFilter !== null && !!Sky.State.unitIsDark(id) !== armyFilter) return;
         const need = u.unlockTH || 1;
         if (need > th && (gate == null || need < gate)) gate = need;
       });
+      const emptyName = armyFilter === true ? 'Логово' : 'Казарма';
       grid.innerHTML = '<div class="army-empty">' + icon('shield') +
         '<div class="empty-title">' + (gate
-          ? 'Войска откроются на ' + esc(thWhere()) + ' ' + gate
-          : 'Казарма пока пуста') + '</div></div>';
+          ? (armyFilter === true ? 'Тёмные войска' : 'Войска') + ' откроются на ' + esc(thWhere()) + ' ' + gate
+          : emptyName + ' пока пуст' + (armyFilter === true ? 'о' : 'а')) + '</div></div>';
       return;
     }
     grid.innerHTML = list.map(troopCardHTML).join('');
-    const bLvl = (Sky.State.barracksLevel && Sky.State.barracksLevel()) || 0;
     list.forEach(function (u) {
       const card = grid.querySelector('[data-unit="' + u.id + '"]');
       if (!card) return;
       drawUnit(card.querySelector('canvas'), u.id);
+      const bLvl = (Sky.State.barracksLevelFor && Sky.State.barracksLevelFor(u.id)) || 0;
       if (bLvl < barracksNeed(u)) {
         card.addEventListener('click', function (ev) {
           if (ev.target.closest('button')) return;
-          UI.toast('Нужна казарма ' + barracksNeed(u), 'bad', '#i-lock');
+          const dark = !!(Sky.State.unitIsDark && Sky.State.unitIsDark(u.id));
+          UI.toast((dark ? 'Нужно Логово ' : 'Нужна казарма ') + barracksNeed(u), 'bad', '#i-lock');
         });
         return;
       }
@@ -1404,7 +1401,12 @@
   function renderQueue() {
     if (!armyEl) return;
     const box = armyEl.querySelector('.army-queue');
-    const q = (Sky.State.game && Sky.State.game.training) || [];
+    const all = (Sky.State.game && Sky.State.game.training) || [];
+    const q = all.map(function (t, i) { return { t: t, i: i }; })
+      .filter(function (e) {
+        if (armyFilter === null) return true;
+        return !!(Sky.State.unitIsDark && Sky.State.unitIsDark(e.t.unitId)) === armyFilter;
+      });
     if (!q.length) {
       box.classList.add('hidden');
       box.innerHTML = '';
@@ -1412,7 +1414,9 @@
     }
     box.classList.remove('hidden');
     const gems = (Sky.State.amount && Sky.State.amount('gems')) || 0;
-    box.innerHTML = q.map(function (t, i) {
+    box.innerHTML = q.map(function (e) {
+      const t = e.t;
+      const i = e.i;
       const u = unitOf(t.unitId) || {};
       const lvl = (Sky.State.unitLevel && Sky.State.unitLevel(t.unitId)) || 1;
       const boost = (Sky.State.trainBoostCost && Sky.State.trainBoostCost(i)) || 1;
@@ -1435,7 +1439,9 @@
       ].join('');
     }).join('');
 
-    q.forEach(function (t, i) {
+    q.forEach(function (e) {
+      const t = e.t;
+      const i = e.i;
       const card = box.querySelector('[data-i="' + i + '"]');
       if (!card) return;
       drawUnit(card.querySelector('canvas'), t.unitId);
@@ -1576,6 +1582,13 @@
     if (!armyEl) return;
     const wrap = armyEl.querySelector('.army-presets-wrap');
     if (!wrap) return;
+    // В карточке конкретной казармы шаблоны отряда не показываем: они общие
+    // для армии и могут тянуть войска другого типа.
+    if (armyFilter !== null) {
+      wrap.classList.add('hidden');
+      wrap.innerHTML = '';
+      return;
+    }
     if (!Sky.State || !Sky.State.presets) {
       wrap.classList.add('hidden');
       wrap.innerHTML = '';
@@ -1691,6 +1704,9 @@
 
   UI.openArmy = function (opts) {
     const armyTitle = (opts && opts.title) || 'Армия';
+    // dark: true — только тёмные войска (Логово), false — только светлые
+    // (Тренировочный двор), null/undefined — вся армия.
+    armyFilter = (opts && typeof opts.dark === 'boolean') ? opts.dark : null;
     if (armyEl) {
       if (document.body.contains(armyEl)) {
         const t = armyEl.querySelector('.army-h-title span');
@@ -1763,6 +1779,7 @@
     armyEl = null;
     if (wasOpen && wasAttached && armyHadDock) UI.setDockVisible(!armyDockWasHidden);
     armyHadDock = false;
+    armyFilter = null;
     syncPanelOpen();
   };
 

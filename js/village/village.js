@@ -210,11 +210,11 @@
       }
     },
 
-    openArmy() {
+    openArmy(opts) {
       this.selected = null;
       if (Sky.UI && Sky.UI.closeSheet) Sky.UI.closeSheet();
       Sky.Audio.play('open');
-      if (Sky.UI && Sky.UI.openArmy) Sky.UI.openArmy();
+      if (Sky.UI && Sky.UI.openArmy) Sky.UI.openArmy(opts);
       else toast('Армия загружается…', 'bad');
     },
 
@@ -2729,10 +2729,10 @@
         if (this._plaqueRects) {
           for (const r of this._plaqueRects) {
             if (ev.x >= r.x && ev.x <= r.x + r.w && ev.y >= r.y && ev.y <= r.y + r.h) {
-              this.openArmy();
               if (r.label === 'Нанять') {
-                const t = document.querySelector('.army-h-title span');
-                if (t) t.textContent = 'Тренировочный двор';
+                this.openArmy({ title: 'Тренировочный двор', dark: false });
+              } else {
+                this.openArmy();
               }
               return;
             }
@@ -2916,7 +2916,9 @@
         Sky.UI.buildingSheet(b, {
           onClose: () => { this.selected = null; },
           onTrain: b.type === 'barracks'
-            ? () => { this.selected = null; Sky.UI.openArmy({ title: 'Тренировочный двор' }); }
+            ? () => { this.selected = null; Sky.UI.openArmy({ title: 'Тренировочный двор', dark: false }); }
+            : b.type === 'dark_barracks'
+            ? () => { this.selected = null; Sky.UI.openArmy({ title: 'Логово', dark: true }); }
             : undefined,
           onLab: b.type === 'laboratory'
             ? () => { this.selected = null; this.openLab(); }

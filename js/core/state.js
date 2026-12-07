@@ -1537,12 +1537,75 @@
       return lvl;
     },
 
+    darkBarracksLevel() {
+      let lvl = 0;
+      for (const b of this.game.buildings) {
+        if (b.type === 'dark_barracks' && b.level > lvl) lvl = b.level;
+      }
+      return lvl;
+    },
+
+    // Тёмные войска — те, что обучаются за тёмный эликсир (minion, hog, ...).
+    unitIsDark(id) {
+      const u = Sky.Data.units[id];
+      return !!(u && u.levels && u.levels[0] && u.levels[0].currency === 'dark');
+    },
+
+    // Уровень нужной казармы: Логова для тёмных, Тренировочного двора для светлых.
+    barracksLevelFor(id) {
+      return this.unitIsDark(id) ? this.darkBarracksLevel() : this.barracksLevel();
+    },
+
+    // Требуемый уровень казармы. Для тёмных не требуем больше, чем есть
+    // уровней у Логова (иначе ice_golem с unlockBarracks 8 недостижим при
+    // максимальном уровне Логова 7).
+    barracksNeedFor(id) {
+      const u = Sky.Data.units[id];
+      if (!u) return 1;
+      let need = Math.max(1, u.unlockBarracks || 1);
+      if (this.unitIsDark(id)) {
+        const db = Sky.Data.buildings && Sky.Data.buildings.dark_barracks;
+        const max = (db && db.maxLevel) || 0;
+        if (max > 0 && need > max) need = max;
+      }
+      return need;
+    },
+
+    // Список войск для панели найма: true — только тёмные, false — только светлые,
+    // null/undefined — все. Используется UI и тестами.
+    unitsForBarracks(dark) {
+      const all = (Sky.Data && Sky.Data.units) || {};
+      const th = this.thLevel();
+      const filter = (dark === true || dark === false) ? dark : null;
+      const out = [];
+      for (const id in all) {
+        const u = all[id];
+        if (!u || u.kind !== 'troop') continue;
+        if ((u.unlockTH || 1) > th) continue;
+        if (filter !== null && this.unitIsDark(id) !== filter) continue;
+        out.push(u);
+      }
+      out.sort((a, b) => {
+        const ua = a.unlockTH || 1;
+        const ub = b.unlockTH || 1;
+        if (ua !== ub) return ua - ub;
+        const ha = a.housing || 1;
+        const hb = b.housing || 1;
+        if (ha !== hb) return ha - hb;
+        const sa = this.unitStats(a.id) || {};
+        const sb = this.unitStats(b.id) || {};
+        if ((sa.cost || 0) !== (sb.cost || 0)) return (sa.cost || 0) - (sb.cost || 0);
+        return String(a.name || a.id).localeCompare(String(b.name || b.id), 'ru');
+      });
+      return out;
+    },
+
     canTrain(id, n) {
       n = n || 1;
       const u = Sky.Data.units[id];
       if (!u || u.kind === 'hero') return false;
-      const needBarracks = Math.max(1, u.unlockBarracks || 1);
-      if (this.barracksLevel() < needBarracks) return false;
+      const needBarracks = this.barracksNeedFor(id);
+      if (this.barracksLevelFor(id) < needBarracks) return false;
       if ((u.unlockTH || 1) > this.thLevel()) return false;
       const ld = u.levels[Math.min(this.unitLevel(id), u.levels.length) - 1];
       if (!ld) return false;
@@ -1555,8 +1618,13 @@
       n = n || 1;
       const unit = Sky.Data.units[id];
       if (unit && unit.kind !== 'hero') {
-        const need = Math.max(1, unit.unlockBarracks || 1);
-        if (this.barracksLevel() < need) return { ok: false, error: 'Нужна казарма ' + need };
+        const need = this.barracksNeedFor(id);
+        if (this.barracksLevelFor(id) < need) {
+          return {
+            ok: false,
+            error: (this.unitIsDark(id) ? 'Нужно Логово ' : 'Нужна казарма ') + need
+          };
+        }
       }
       if (!this.canTrain(id, n)) return { ok: false, error: 'Недостаточно места или ресурсов' };
       const u = Sky.Data.units[id];
@@ -1753,9 +1821,12 @@
         let missing = want - have;
         if (missing <= 0) return;
 
-        const needBar = Math.max(1, u.unlockBarracks || 1);
-        if (this.barracksLevel() < needBar) {
-          skipped[id] = { count: missing, reason: 'Нужна казарма ' + needBar };
+        const needBar = this.barracksNeedFor(id);
+        if (this.barracksLevelFor(id) < needBar) {
+          skipped[id] = {
+            count: missing,
+            reason: (this.unitIsDark(id) ? 'Нужно Логово ' : 'Нужна казарма ') + needBar
+          };
           return;
         }
 

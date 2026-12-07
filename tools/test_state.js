@@ -618,6 +618,67 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   ok('казарма 5: целитель закрыт', S.canTrain('healer', 1) === false);
 }
 
+// тёмные войска нанимаются только в Логове, светлые — только в казарме
+{
+  S.newGame();
+  S.game.obstacles = [];
+  S.game.lastObstacle = Date.now();
+  S.game.resources.elixir = 1e6;
+  S.game.resources.dark = 1e6;
+
+  const darkIds = ['minion', 'hog', 'valkyrie', 'golem', 'witch', 'lava_hound', 'bowler', 'ice_golem'];
+  ok('unitIsDark: все 8 тёмных и не knight/archer',
+    darkIds.every(id => S.unitIsDark(id) === true) &&
+    !S.unitIsDark('knight') && !S.unitIsDark('archer') &&
+    S.barracksNeedFor('ice_golem') === 7 && S.barracksNeedFor('knight') === 1);
+
+  raiseTH(7);
+  S.game.resources.elixir = 1e6;
+  S.game.resources.dark = 1e6;
+
+  const darkList = S.unitsForBarracks(true);
+  const lightList = S.unitsForBarracks(false);
+  const darkSet = new Set(darkList.map(u => u.id));
+  const lightSet = new Set(lightList.map(u => u.id));
+  ok('фильтр: в списке Логова только тёмные', darkList.length > 0 && darkList.every(u => S.unitIsDark(u.id)));
+  ok('фильтр: казарма только светлые и списки не пересекаются',
+    lightList.length > 0 && lightList.every(u => !S.unitIsDark(u.id)) &&
+    [...darkSet].every(id => !lightSet.has(id)));
+
+  const barracks = S.game.buildings.find(b => b.type === 'barracks');
+  ok('без Логова: миньон закрыт, уровень 0', S.canTrain('minion', 1) === false && S.barracksLevelFor('minion') === 0);
+  ok('без Логова: понятная ошибка', S.train('minion', 1).error === 'Нужно Логово 1', S.train('minion', 1));
+
+  const darkBar = S.place('dark_barracks', 0, 0, true);
+  ok('Логово 1: поставлено, миньон доступен, хог закрыт',
+    darkBar.ok && S.darkBarracksLevel() === 1 &&
+    S.canTrain('minion', 1) === true && S.canTrain('hog', 1) === false);
+  ok('Логово 1: хог требует Логово 2', S.train('hog', 1).error === 'Нужно Логово 2', S.train('hog', 1));
+
+  const dark0 = S.amount('dark');
+  const beforeQ = S.game.training.length;
+  const tr = S.train('minion', 1);
+  const minionCost = S.unitStats('minion').cost;
+  ok('найм миньона: списан мрак и добавлена очередь',
+    tr.ok && S.game.training.length === beforeQ + 1 && S.amount('dark') === dark0 - minionCost,
+    { tr, before: dark0, after: S.amount('dark'), cost: minionCost, q: S.game.training });
+  const cancel = S.cancelTrain(S.game.training.length - 1);
+  ok('отмена найма: мрак возвращён, очередь пуста',
+    cancel.ok && S.game.training.length === beforeQ && S.amount('dark') === dark0,
+    { cancel, q: S.game.training, dark: S.amount('dark') });
+
+  // высокий Тренировочный двор не открывает тёмных, высокое Логово — светлых
+  const darkBarRec = S.game.buildings.find(b => b.type === 'dark_barracks');
+  darkBarRec.level = 0;
+  barracks.level = 12;
+  ok('казарма 12 не открывает миньона', S.canTrain('minion', 1) === false);
+  barracks.level = 1;
+  darkBarRec.level = 7;
+  ok('Логово 7: светлый арчер всё ещё закрыт',
+    S.canTrain('archer', 1) === false && S.train('archer', 1).error === 'Нужна казарма 2',
+    { can: S.canTrain('archer', 1), err: S.train('archer', 1) });
+}
+
 // миграция старого сейва: obstacles есть, но пустой
 {
   const oldSave = JSON.parse(JSON.stringify(S.game));
