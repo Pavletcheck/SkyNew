@@ -2075,7 +2075,7 @@
       // Плашка всегда одного размера и висит на фиксированном отступе от
       // верхушки здания — не «дышит» при зуме и не отлипает при панораме.
       const fs = 12;
-      const gap = 4;
+      const gap = 2;
       ctx.save();
       ctx.font = '700 ' + fs + "px -apple-system, 'Segoe UI', sans-serif";
       const tw = ctx.measureText(o.label).width;
