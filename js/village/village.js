@@ -2072,42 +2072,22 @@
       // Верхушка спрайта и его реальный центр с учётом ax.
       const spriteTop = p.y - rec.ay * zoom;
       const cx = p.x + (rec.w * 0.5 - rec.ax) * zoom;
-      const fs = Math.max(11, Math.min(16, Math.round(13 * zoom + 2)));
-      const gap = Math.max(4, Math.min(10, 7 * zoom));
+      // Плашка всегда одного размера и висит на фиксированном отступе от
+      // верхушки здания — не «дышит» при зуме и не отлипает при панораме.
+      const fs = 12;
+      const gap = 4;
       ctx.save();
       ctx.font = '700 ' + fs + "px -apple-system, 'Segoe UI', sans-serif";
       const tw = ctx.measureText(o.label).width;
-      const w = Math.ceil(tw + 14 + 8 * zoom);
-      const h = Math.ceil(fs + 8);
-      let x = Math.max(o.left, Math.min(o.right - w, cx - w / 2));
-      let y = spriteTop - gap - h;
-      // Под верхний HUD не уходим — чуть опускаем метку к зданию.
-      y = Math.max(o.top, Math.min(o.bottom - h, y));
-      // «Задания»/«Бури» в правом верхнем углу: если пересекаемся, опускаем
-      // метку под них, оставаясь над зданием.
-      for (const r of this.uiSideRects()) {
-        if (x < r.x + r.w && x + w > r.x && y < r.y + r.h && y + h > r.y) {
-          y = Math.min(r.y + r.h + 6, o.bottom - h);
-        }
-      }
-      // Не наезжаем на другие плашки (Нанять / Исследовать / Варить).
-      for (let guard = 0; guard < 4; guard++) {
-        let hit = false;
-        for (const r of this._plaqueRects) {
-          if (x < r.x + r.w && x + w > r.x && y < r.y + r.h && y + h > r.y) {
-            hit = true;
-            break;
-          }
-        }
-        if (!hit) break;
-        y -= h + 4;
-        if (y < o.top) y = Math.min(o.bottom - h, o.top + (guard + 1) * (h + 4));
-      }
+      const w = Math.ceil(tw + 16);
+      const h = Math.ceil(fs + 9);
+      const x = cx - w / 2;
+      const y = spriteTop - gap - h;
 
       const rr = h / 2;
       ctx.shadowColor = 'rgba(0,0,0,.35)';
-      ctx.shadowBlur = 6 * zoom;
-      ctx.shadowOffsetY = 2 * zoom;
+      ctx.shadowBlur = 5;
+      ctx.shadowOffsetY = 2;
       ctx.fillStyle = o.fill;
       ctx.beginPath();
       if (ctx.roundRect) ctx.roundRect(x, y, w, h, rr);
@@ -2117,7 +2097,7 @@
       ctx.shadowBlur = 0;
       ctx.shadowOffsetY = 0;
       ctx.strokeStyle = o.border;
-      ctx.lineWidth = Math.max(1, 1.3 * zoom);
+      ctx.lineWidth = 1.2;
       ctx.stroke();
       ctx.fillStyle = o.color;
       ctx.textAlign = 'center';
@@ -2126,6 +2106,7 @@
       ctx.restore();
       this._plaqueRects.push({
         x, y, w, h, label: o.label,
+        type: o.type, level: o.level, bx: o.bx, by: o.by,
         kind: o.label === 'Нанять' ? 'train' : 'army'
       });
     },
