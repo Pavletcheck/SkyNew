@@ -66,13 +66,13 @@
         army: {},
         training: [],
         heroes: {
-          king: { level: 0, restUntil: 0 },
-          queen: { level: 0, restUntil: 0 },
-          prince: { level: 0, restUntil: 0 }
+          king: { level: 0, restUntil: 0, upgrading: false, upTo: 0, upEnd: 0, upTime: 0 },
+          queen: { level: 0, restUntil: 0, upgrading: false, upTo: 0, upEnd: 0, upTime: 0 },
+          prince: { level: 0, restUntil: 0, upgrading: false, upTo: 0, upEnd: 0, upTime: 0 }
         },
         spells: {},
         spellQueue: [],
-        research: { levels: {}, job: null },
+        research: { levels: {}, spells: { levels: {}, migrated: true }, job: null },
         trophies: 0,
         attackLog: [],
         shieldUntil: 0,
@@ -190,7 +190,7 @@
           // Исследования появились позже: старым сейвам переносим прежний
           // уровень войск (по лаборатории и Цитадели), чтобы прогресс не пропал.
           if (!g.research || typeof g.research !== 'object') {
-            g.research = { levels: {}, job: null };
+            g.research = { levels: {}, spells: { levels: {}, migrated: false }, job: null };
             const units = (Sky.Data && Sky.Data.units) || {};
             for (const id in units) {
               const u = units[id];
@@ -200,7 +200,21 @@
           } else {
             if (!g.research.levels || typeof g.research.levels !== 'object') g.research.levels = {};
             if (g.research.job === undefined) g.research.job = null;
+            // Заклинания стали отдельной веткой исследований: старым сейвам
+            // добавляем пустой контейнер, уровни по умолчанию считаются 1-ми.
+            if (!g.research.spells || typeof g.research.spells !== 'object') {
+              g.research.spells = { levels: {}, migrated: false };
+            }
+            if (!g.research.spells.levels || typeof g.research.spells.levels !== 'object') {
+              g.research.spells.levels = {};
+            }
+            // Старые задания не знали kind — это исследование войска.
+            if (g.research.job && g.research.job.kind === undefined) g.research.job.kind = 'unit';
           }
+          // Заклинания раньше росли автоматически от фабрики и Цитадели.
+          // Переносим этот уровень в новую ветку исследований, чтобы у
+          // старых сейвов не откатился прогресс.
+          this.migrateSpellResearch();
           const statDefaults = {
             attacks: 0, wins: 0, stars: 0, lootGold: 0, lootElixir: 0,
             collected: 0, spellsUsed: 0, troopsTrained: 0, obstacles: 0,
@@ -683,9 +697,22 @@
     },
 
     /* ================= постройки ================= */
+    // Единая цена ускорения: 1 алмаз за 10 минут (минимум 1).
+    // Используется для построек, исследований, тренировки, варки и героев.
+    boostCost(seconds) {
+      const sec = Math.max(0, Number(seconds) || 0);
+      return Math.max(1, Math.ceil(sec / 600));
+    },
+
     activeJobs() {
       const now = this.now();
-      return this.game.buildings.filter(b => b.upEnd && b.upEnd > now).length;
+      let n = this.game.buildings.filter(b => b.upEnd && b.upEnd > now).length;
+      // Улучшение героя занимает бригаду, как и стройка.
+      for (const id of this.heroIds()) {
+        const h = this._heroState(id);
+        if (h && h.upgrading && h.upEnd > now) n++;
+      }
+      return n;
     },
 
     buildersForTH() {
@@ -1137,7 +1164,7 @@
       const b = this.byUid(uid);
       if (!b || !b.upEnd) return { ok: false };
       const left = Math.max(0, (b.upEnd - this.now()) / 1000);
-      const cost = Math.max(1, Math.ceil(left / 60)); // 1 алмаз за минуту
+      const cost = this.boostCost(left);
       if (this.amount('gems') < cost) return { ok: false, error: 'Не хватает алмазов' };
       this.spend(cost, 'gems');
       b.upEnd = this.now();
@@ -1356,10 +1383,18 @@
     // исследований (сейчас формулы работают без множителей).
     _researchState() {
       const g = this.game;
-      if (!g) return { levels: {}, job: null };
-      if (!g.research || typeof g.research !== 'object') g.research = { levels: {}, job: null };
+      if (!g) return { levels: {}, spells: { levels: {} }, job: null };
+      if (!g.research || typeof g.research !== 'object') {
+        g.research = { levels: {}, spells: { levels: {} }, job: null };
+      }
       if (!g.research.levels || typeof g.research.levels !== 'object') g.research.levels = {};
       if (g.research.job === undefined) g.research.job = null;
+      if (!g.research.spells || typeof g.research.spells !== 'object') {
+        g.research.spells = { levels: {} };
+      }
+      if (!g.research.spells.levels || typeof g.research.spells.levels !== 'object') {
+        g.research.spells.levels = {};
+      }
       return g.research;
     },
 
@@ -1371,6 +1406,52 @@
       let best = 1;
       for (const l of u.levels) if ((l.labLevel || 0) <= lab && (l.th || 1) <= this.thLevel()) best = l.lvl;
       return best;
+    },
+
+    // До появления ветки исследований уровень заклинания зависел только
+    // от фабрики и Цитадели. Формула оставлена для миграции сейвов.
+    _legacySpellLevel(id) {
+      const d = this.spellDef(id);
+      if (!d || !d.levels || !d.levels.length) return 0;
+      const fac = this.spellFactoryFor(id);
+      if (fac <= 0) return 0;
+      const caps = { 1: 1, 2: 2, 3: 3, 4: 5, 5: 7 };
+      const cap = caps[fac] || fac;
+      const th = this.thLevel();
+      let best = 0;
+      for (const l of d.levels) {
+        const lvl = l.lvl || 0;
+        if ((l.th || 1) > th) continue;
+        if (lvl > cap) continue;
+        if (lvl > best) best = lvl;
+      }
+      return best;
+    },
+
+    // Дозаполняем ветку заклинаний у старых сейвов. Уже изученные уровни
+    // не трогаем: новая система могла успеть их изменить.
+    migrateSpellResearch() {
+      const g = this.game;
+      if (!g) return;
+      if (!g.research || typeof g.research !== 'object') {
+        g.research = { levels: {}, spells: { levels: {} }, job: null };
+      }
+      if (!g.research.spells || typeof g.research.spells !== 'object') {
+        g.research.spells = { levels: {} };
+      }
+      if (!g.research.spells.levels || typeof g.research.spells.levels !== 'object') {
+        g.research.spells.levels = {};
+      }
+      // Новые игры и уже мигрированные сейвы не получают бесплатных
+      // уровней за одну лишь постройку фабрики.
+      if (g.research.spells.migrated) return;
+      const spells = (Sky.Data && Sky.Data.spells) || {};
+      for (const id in spells) {
+        if (g.research.spells.levels[id] != null) continue;
+        const lvl = this._legacySpellLevel(id);
+        if (lvl > 0) g.research.spells.levels[id] = lvl;
+      }
+      g.research.spells.migrated = true;
     },
 
     // исследованный уровень войска (1 — базовый, даже без Мастерской)
@@ -1436,7 +1517,7 @@
 
     researchBoostCost() {
       if (!this._researchState().job) return 0;
-      return Math.max(1, Math.ceil(this.researchTimeLeft() / 60));
+      return this.boostCost(this.researchTimeLeft());
     },
 
     researchError(id) {
@@ -1445,7 +1526,11 @@
       if (u.kind === 'hero') return 'Герои не исследуются';
       if (this.labLevel() <= 0) return 'Нужна Мастерская';
       const r = this._researchState();
-      if (r.job) return r.job.unitId === id ? 'Уже исследуется' : 'Мастерская занята';
+      if (r.job) {
+        // Мастерская одна: заклинание и войско не могут исследоваться сразу.
+        const mine = r.job.kind !== 'spell' && r.job.unitId === id;
+        return mine ? 'Уже исследуется' : 'Мастерская занята';
+      }
       const cur = this.unitLevel(id);
       if (cur >= u.levels.length) return 'Максимальный уровень';
       const max = this.maxResearchLevel(id);
@@ -1473,7 +1558,7 @@
       const now = this.now();
       const secs = this.researchSeconds(id);
       const r = this._researchState();
-      r.job = { unitId: id, to: next.lvl, startAt: now, endAt: now + secs * 1000 };
+      r.job = { kind: 'unit', unitId: id, to: next.lvl, startAt: now, endAt: now + secs * 1000 };
       this.changed();
       return { ok: true, job: r.job, cost: cost, seconds: secs };
     },
@@ -1482,14 +1567,28 @@
       const r = this._researchState();
       const job = r.job;
       if (!job) return null;
+      const isSpell = job.kind === 'spell' || !!job.spellId;
+      if (isSpell) {
+        const id = job.spellId;
+        const d = this.spellDef(id);
+        const maxLvl = d && d.levels ? d.levels.length : job.to;
+        const level = Math.max(1, Math.min(maxLvl, job.to | 0));
+        const learned = r.spells.levels[id] | 0;
+        r.spells.levels[id] = Math.max(Math.max(1, learned), level);
+        r.job = null;
+        if (Sky.Bus) {
+          Sky.Bus.emit('research:done', { kind: 'spell', id: id, level: r.spells.levels[id] });
+        }
+        return { kind: 'spell', id: id, level: r.spells.levels[id] };
+      }
       const u = Sky.Data.units[job.unitId];
       const maxLvl = u ? u.levels.length : job.to;
       const level = Math.max(1, Math.min(maxLvl, job.to | 0));
       const id = job.unitId;
       r.levels[id] = Math.max(this.researchLevel(id), level);
       r.job = null;
-      if (Sky.Bus) Sky.Bus.emit('research:done', { id: id, level: r.levels[id] });
-      return { id: id, level: r.levels[id] };
+      if (Sky.Bus) Sky.Bus.emit('research:done', { kind: 'unit', id: id, level: r.levels[id] });
+      return { kind: 'unit', id: id, level: r.levels[id] };
     },
 
     researchFinishNow() {
@@ -1674,7 +1773,7 @@
       const q = (this.game && this.game.training) || [];
       const t = q[idx];
       if (!t) return 0;
-      return Math.max(1, Math.ceil(Math.max(0, (t.endAt || 0) - this.now()) / 60000));
+      return this.boostCost(Math.max(0, (t.endAt || 0) - this.now()) / 1000);
     },
 
     boostTrain(idx) {
@@ -1872,18 +1971,33 @@
       return out;
     },
 
-    // Состояние героя всегда объект: старые сейвы не знают об отдыхе,
-    // поэтому дозаполняем поля и чиним битые значения.
+    // Состояние героя всегда объект: старые сейвы не знают об отдыхе
+    // и таймерах улучшения, поэтому дозаполняем поля и чиним битые значения.
     _heroState(id) {
       const g = this.game;
       if (!g || !id) return null;
       if (!g.heroes || typeof g.heroes !== 'object') g.heroes = {};
       let h = g.heroes[id];
-      if (!h || typeof h !== 'object') h = g.heroes[id] = { level: 0, restUntil: 0 };
+      if (!h || typeof h !== 'object') {
+        h = g.heroes[id] = {
+          level: 0, restUntil: 0, upgrading: false, upTo: 0, upEnd: 0, upTime: 0
+        };
+      }
       if (typeof h.level !== 'number' || !isFinite(h.level) || h.level < 0) h.level = 0;
       h.level = Math.floor(h.level);
       if (typeof h.restUntil !== 'number' || !isFinite(h.restUntil) || h.restUntil < 0) h.restUntil = 0;
-      if (h.upgrading === undefined) h.upgrading = false;
+      if (typeof h.upgrading !== 'boolean') h.upgrading = !!h.upgrading;
+      if (typeof h.upTo !== 'number' || !isFinite(h.upTo) || h.upTo < 0) h.upTo = 0;
+      h.upTo = Math.floor(h.upTo);
+      if (typeof h.upEnd !== 'number' || !isFinite(h.upEnd) || h.upEnd < 0) h.upEnd = 0;
+      if (typeof h.upTime !== 'number' || !isFinite(h.upTime) || h.upTime < 0) h.upTime = 0;
+      // Битый таймер не должен навсегда занимать бригаду.
+      if (h.upgrading && (!h.upTo || !h.upEnd)) {
+        h.upgrading = false;
+        h.upTo = 0;
+        h.upEnd = 0;
+        h.upTime = 0;
+      }
       return h;
     },
 
@@ -1925,8 +2039,13 @@
       return this.heroRestLeft(id) > 0;
     },
 
+    heroIsUpgrading(id) {
+      const h = this._heroState(id);
+      return !!(h && h.upgrading && h.upEnd > 0);
+    },
+
     canBattleHero(id) {
-      return this.heroLevel(id) > 0 && !this.heroIsResting(id);
+      return this.heroLevel(id) > 0 && !this.heroIsResting(id) && !this.heroIsUpgrading(id);
     },
 
     // После боя герои уходят на отдых. Возвращает список, чтобы UI/тесты
@@ -1937,6 +2056,8 @@
       if (!Array.isArray(ids)) return { rested: rested };
       for (const id of ids) {
         if (!id || this.heroLevel(id) <= 0) continue;
+        // Герой на улучшении не может уйти на отдых: бригада уже занята.
+        if (this.heroIsUpgrading(id)) continue;
         const minutes = this.heroRestMinutes(id);
         const h = this._heroState(id);
         const until = now + minutes * 60000;
@@ -1947,23 +2068,76 @@
       return { rested: rested };
     },
 
+    heroUpgradeLeft(id) {
+      const h = this._heroState(id);
+      if (!h || !h.upgrading || !h.upEnd) return 0;
+      return Math.max(0, (h.upEnd - this.now()) / 1000);
+    },
+
+    heroBoostCost(id) {
+      const h = this._heroState(id);
+      if (!h || !h.upgrading) return 0;
+      return this.boostCost(this.heroUpgradeLeft(id));
+    },
+
+    heroFinishNow(id) {
+      const h = this._heroState(id);
+      if (!h || !h.upgrading || !h.upEnd) return { ok: false, error: 'Герой не улучшается' };
+      const cost = this.heroBoostCost(id);
+      if (this.amount('gems') < cost) {
+        return { ok: false, error: 'Не хватает алмазов', cost: cost };
+      }
+      this.spend(cost, 'gems');
+      h.upEnd = this.now();
+      this.tick(true);
+      this.changed();
+      return { ok: true, cost: cost, level: this.heroLevel(id) };
+    },
+
+    heroBoost(id) {
+      return this.heroFinishNow(id);
+    },
+
     upgradeHero(id) {
       const u = Sky.Data.units[id];
       if (!u || u.kind !== 'hero') return { ok: false, error: 'Нет героя' };
       if (!this.heroAltarLevel()) return { ok: false, error: 'Нужен алтарь героев' };
+      const h = this._heroState(id);
+      if (h.upgrading) return { ok: false, error: 'Герой уже улучшается' };
+      if (this.heroIsResting(id)) return { ok: false, error: 'Герой отдыхает' };
       const lvl = this.heroLevel(id);
       const next = lvl + 1;
       const ld = u.levels[next - 1];
       if (!ld) return { ok: false, error: 'Максимальный уровень' };
       if ((ld.th || 1) > this.thLevel()) return { ok: false, error: 'Нужна ратуша выше' };
-      // герой улучшается мгновенно: бригада не требуется и не занимается
       if (!this.canAfford(ld.cost || 0, ld.currency || 'dark')) return { ok: false, error: 'Не хватает ресурсов' };
+      if (this.freeBuilders() <= 0) return { ok: false, error: 'Нет свободных бригад' };
       this.spend(ld.cost || 0, ld.currency || 'dark');
-      const h = this._heroState(id);
-      h.level = next;
-      h.upgrading = false;
+      const secs = Math.max(0, Math.round(ld.time || 0));
+      // Найм 1-го уровня в данных без времени остаётся мгновенным:
+      // это открытие героя, а не улучшение.
+      if (secs <= 0) {
+        h.level = next;
+        h.upgrading = false;
+        h.upTo = 0;
+        h.upEnd = 0;
+        h.upTime = 0;
+        this.changed();
+        return { ok: true, job: { id: id, to: next, instant: true } };
+      }
+      const now = this.now();
+      h.upgrading = true;
+      h.upTo = next;
+      h.upTime = secs * 1000;
+      h.upEnd = now + h.upTime;
       this.changed();
-      return { ok: true };
+      return {
+        ok: true,
+        job: {
+          id: id, to: next, startAt: now, endAt: h.upEnd,
+          seconds: secs, time: h.upTime
+        }
+      };
     },
 
     /* ================= заклинания ================= */
@@ -2015,24 +2189,37 @@
       return this.spellCurrency(id) === 'dark' ? this.darkSpellCap() : this.spellCap();
     },
 
-    // уровень заклинания: открыт по цитадели и не выше потолка фабрики.
-    // Поздние уровни фабрики дают больше: 1→1, 2→2, 3→3, 4→5, 5→7.
-    spellLevel(id) {
-      const d = this.spellDef(id);
-      if (!d || !d.levels || !d.levels.length) return 0;
+    // Потолок уровня заклинания от фабрики: 1→1, 2→2, 3→3, 4→5, 5→7.
+    spellFactoryCap(id) {
       const fac = this.spellFactoryFor(id);
       if (fac <= 0) return 0;
       const caps = { 1: 1, 2: 2, 3: 3, 4: 5, 5: 7 };
-      const facCap = caps[fac] || fac;
+      return caps[fac] || fac;
+    },
+
+    // Уровень заклинания — это исследованный уровень (ветка «Заклинания»
+    // в Мастерской), а не автоматический подарок за фабрику/Цитадель.
+    // Открытое заклинание начинает с 1 ур.; потолок задают фабрика, Цитадель
+    // и данные. 0 — заклинание ещё не открыто.
+    spellLevel(id) {
+      const d = this.spellDef(id);
+      if (!d || !d.levels || !d.levels.length) return 0;
       const th = this.thLevel();
-      let best = 0;
+      const unlock = d.unlockTH || (d.levels[0] && d.levels[0].th) || 1;
+      if (unlock > th) return 0;
+      const facCap = this.spellFactoryCap(id);
+      if (facCap <= 0) return 0;
+      const r = this._researchState();
+      let learned = r.spells.levels[id] | 0;
+      if (learned < 1) learned = 1;
+      let thCap = 0;
       for (const l of d.levels) {
         const lvl = l.lvl || 0;
         if ((l.th || 1) > th) continue;
-        if (lvl > facCap) continue;
-        if (lvl > best) best = lvl;
+        if (lvl > thCap) thCap = lvl;
       }
-      return best;
+      if (thCap <= 0) return 0;
+      return Math.max(0, Math.min(learned, facCap, thCap, d.levels.length));
     },
 
     spellLevelDef(id) {
@@ -2040,6 +2227,120 @@
       if (!d || !d.levels || !d.levels.length) return null;
       const lvl = this.spellLevel(id);
       return d.levels[Math.max(0, Math.min(d.levels.length - 1, lvl - 1))] || d.levels[0];
+    },
+
+    // ===== исследования заклинаний (общая очередь Мастерской) =====
+    spellResearchNextDef(id) {
+      const d = this.spellDef(id);
+      if (!d || !d.levels) return null;
+      const cur = this.spellLevel(id);
+      if (cur <= 0) return null;
+      return d.levels[cur] || null;
+    },
+
+    spellResearchCurrency(id) {
+      return this.spellCurrency(id);
+    },
+
+    spellResearchLab(id) {
+      const next = this.spellResearchNextDef(id);
+      return next ? Math.max(0, next.researchLab | 0) : 0;
+    },
+
+    spellResearchCost(id) {
+      const next = this.spellResearchNextDef(id);
+      if (!next) return 0;
+      if (next.researchCost > 0) return Math.round(next.researchCost);
+      // Фолбэк для данных без таблицы: заметно дороже варки.
+      return Math.max(100, Math.round((next.cost || 100) * 12));
+    },
+
+    spellResearchSeconds(id) {
+      const next = this.spellResearchNextDef(id);
+      if (!next) return 0;
+      if (next.researchTime > 0) return Math.round(next.researchTime);
+      return Math.max(300, Math.round((next.time || 10) * 120));
+    },
+
+    spellResearchTimeLeft() {
+      const job = this._researchState().job;
+      if (!job || job.kind !== 'spell') return 0;
+      return Math.max(0, (job.endAt - this.now()) / 1000);
+    },
+
+    spellResearchBoostCost() {
+      const job = this._researchState().job;
+      if (!job || job.kind !== 'spell') return 0;
+      return this.boostCost(this.spellResearchTimeLeft());
+    },
+
+    spellResearchError(id) {
+      const d = this.spellDef(id);
+      if (!d || !d.levels || !d.levels.length) return 'Неизвестное заклинание';
+      const isDark = this.spellCurrency(id) === 'dark';
+      if (this.spellFactoryFor(id) <= 0) {
+        return isDark ? 'Нужна тёмная фабрика' : 'Нужна фабрика заклинаний';
+      }
+      const cur = this.spellLevel(id);
+      if (cur <= 0) {
+        return 'Цитадель ' + (d.unlockTH || (d.levels[0] && d.levels[0].th) || 1);
+      }
+      const r = this._researchState();
+      if (r.job) {
+        const mine = r.job.kind === 'spell' && r.job.spellId === id;
+        return mine ? 'Уже исследуется' : 'Мастерская занята';
+      }
+      const next = d.levels[cur];
+      if (!next) return 'Максимальный уровень';
+      if ((next.th || 1) > this.thLevel()) return 'Нужна Цитадель ' + (next.th || 1);
+      const facCap = this.spellFactoryCap(id);
+      if ((next.lvl || 0) > facCap) return 'Нужна фабрика выше';
+      const needLab = this.spellResearchLab(id);
+      if (this.labLevel() < needLab) return 'Нужна Мастерская ' + needLab;
+      const payCur = this.spellResearchCurrency(id);
+      if (this.amount(payCur) < this.spellResearchCost(id)) {
+        return 'Не хватает ' + this.currencyName(payCur);
+      }
+      return '';
+    },
+
+    canSpellResearch(id) {
+      return this.spellResearchError(id) === '';
+    },
+
+    spellResearchStart(id) {
+      const err = this.spellResearchError(id);
+      if (err) return { ok: false, error: err };
+      const next = this.spellResearchNextDef(id);
+      if (!next) return { ok: false, error: 'Максимальный уровень' };
+      const cost = this.spellResearchCost(id);
+      const cur = this.spellResearchCurrency(id);
+      if (!this.spend(cost, cur)) return { ok: false, error: 'Не хватает ' + this.currencyName(cur) };
+      const now = this.now();
+      const secs = this.spellResearchSeconds(id);
+      const r = this._researchState();
+      r.job = {
+        kind: 'spell', spellId: id, to: next.lvl,
+        startAt: now, endAt: now + secs * 1000
+      };
+      this.changed();
+      return { ok: true, job: r.job, cost: cost, seconds: secs };
+    },
+
+    spellResearchFinishNow() {
+      const r = this._researchState();
+      if (!r.job || r.job.kind !== 'spell') {
+        return { ok: false, error: 'Нет исследования заклинания' };
+      }
+      const cost = this.spellResearchBoostCost();
+      if (this.amount('gems') < cost) {
+        return { ok: false, error: 'Не хватает алмазов', cost: cost };
+      }
+      this.spend(cost, 'gems');
+      r.job.endAt = this.now();
+      const done = this._finishResearch();
+      this.changed();
+      return { ok: true, cost: cost, done: done };
     },
 
     spellStats(id) {
@@ -2173,7 +2474,7 @@
       const q = (this.game && this.game.spellQueue) || [];
       const item = q[idx];
       if (!item) return 0;
-      return Math.max(1, Math.ceil(Math.max(0, (item.endAt || 0) - this.now()) / 60000));
+      return this.boostCost(Math.max(0, (item.endAt || 0) - this.now()) / 1000);
     },
 
     boostBrew(idx) {
@@ -2352,6 +2653,9 @@
       for (const b of g.buildings || []) {
         const d = this.def(b.type);
         if (!d || !(b.level > 0)) continue;
+        // Улучшающееся здание временно не держит оборону: старая сила
+        // уже разобрана, новая ещё не построена.
+        if (b.upEnd && b.upEnd > this.now()) continue;
         if (d.category === 'defense') {
           const w = DEFENSE_WEIGHT[b.type] || 10;
           rating += (5 + b.level * 3) * (w / 10);
@@ -2541,6 +2845,21 @@
 
       // хижины бригад могли достроиться/исчезнуть — пересчитываем бригады
       if (this.syncBuilders()) dirty = true;
+
+      // завершение улучшения героев
+      for (const id of this.heroIds()) {
+        const h = this._heroState(id);
+        if (!h || !h.upgrading || !h.upEnd || h.upEnd > now) continue;
+        const to = Math.max(1, h.upTo | 0);
+        h.level = to;
+        h.upgrading = false;
+        h.upTo = 0;
+        h.upEnd = 0;
+        h.upTime = 0;
+        this.awardXp(15 + 5 * to, 'hero:' + id + ':' + to, true);
+        dirty = true;
+        if (Sky.Bus) Sky.Bus.emit('hero:upgraded', { id: id, level: to });
+      }
 
       // завершение уборки препятствий: +1 алмаз
       g.obstacles = g.obstacles || [];

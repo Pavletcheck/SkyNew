@@ -739,70 +739,132 @@
   }
 
   function drawBalloon(ctx, o) {
-    const t = o.time, atk = o.anim === 'attack';
-    const bob = Math.sin(t * 0.0028) * 2.5;
-    const sway = Math.sin(t * 0.0022) * 1.5;
-    const by = -74 + bob;
-    // верёвки
-    line(ctx, -14, by + 30, -8, -14, 'rgba(90,70,50,0.75)', 1.6);
-    line(ctx, 14, by + 30, 8, -14, 'rgba(90,70,50,0.75)', 1.6);
-    line(ctx, -4, by + 36, -3, -14, 'rgba(90,70,50,0.6)', 1.2);
-    // корзина
-    prism(ctx, 0, 0, 0.2, 0.2, 18, { top: '#c9874a', left: '#7a4a24', right: '#a8703a' }, 0);
-    // пилот
-    ell(ctx, 0, -24, 6, 6, '#ffd2a8', OL, 1.8);
-    rrect(ctx, -7, -32, 14, 6, 3, '#7a4a24', OL, 1.5);
-    ell(ctx, -2, -24, 1.2, 1.4, '#2a2530', false);
-    ell(ctx, 3, -24, 1.2, 1.4, '#2a2530', false);
-    // купол
-    const cols = ['#e4674e', '#f6c945', '#e4674e', '#f6c945', '#e4674e'];
+    const t = o.time, anim = o.anim, atk = anim === 'attack';
+    const bob = Math.sin(t * 0.0026) * 2.2;
+    const spin = t * 0.028;
+    const atkP = atk ? 0.5 + 0.5 * Math.sin(t * 0.018) : 0;
+    const cy = -64 + bob;
+    const tilt = anim === 'walk' ? 0.06 : (atk ? -0.10 - 0.08 * atkP : 0);
+
     ctx.save();
-    ctx.translate(0, by);
-    // оболочка
+    ctx.translate(0, cy);
+    ctx.rotate(tilt);
+
+    // --- tail fins / rudder (behind the hull) ---
     ctx.beginPath();
-    ctx.ellipse(0, 0, 31, 35, 0, 0, Math.PI * 2);
-    ctx.fillStyle = '#e4674e';
+    ctx.moveTo(-26, -4); ctx.lineTo(-44, -24); ctx.lineTo(-31, -26); ctx.lineTo(-16, -8);
+    ctx.closePath(); ctx.fillStyle = '#8f2a1f'; ctx.fill();
+    darkOutline(ctx); ctx.lineWidth = 2; ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-27, 2); ctx.lineTo(-44, 16); ctx.lineTo(-31, 18); ctx.lineTo(-16, 8);
+    ctx.closePath(); ctx.fillStyle = '#c0392b'; ctx.fill();
+    darkOutline(ctx); ctx.lineWidth = 2; ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-34, 8); ctx.lineTo(-46, 4); ctx.lineTo(-47, 12); ctx.lineTo(-36, 15);
+    ctx.closePath(); ctx.fillStyle = '#f6c945'; ctx.fill();
+    darkOutline(ctx); ctx.lineWidth = 1.8; ctx.stroke();
+
+    // --- hull (elongated rounded airship body) ---
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 34, 14, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#d4503c';
     ctx.fill();
-    darkOutline(ctx);
-    ctx.lineWidth = 2.6;
-    ctx.stroke();
+    darkOutline(ctx); ctx.lineWidth = 2.4; ctx.stroke();
+    // nose cap
+    ctx.beginPath();
+    ctx.ellipse(29, 0, 10, 12, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#e4674e'; ctx.fill();
+    darkOutline(ctx); ctx.lineWidth = 1.6; ctx.stroke();
+
+    // cream / gold bands + portholes (clipped to the hull)
     ctx.save();
     ctx.beginPath();
-    ctx.ellipse(0, 0, 30, 34, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 0, 33, 13, 0, 0, Math.PI * 2);
     ctx.clip();
-    // дольки
-    const cx = sway;
-    ctx.beginPath();
-    ctx.moveTo(-31, 2);
-    ctx.quadraticCurveTo(0, 8 + cx, 31, 2);
-    ctx.lineTo(31, 40);
-    ctx.lineTo(-31, 40);
-    ctx.closePath();
-    ctx.fillStyle = '#f6c945';
-    ctx.fill();
-    for (let i = -2; i <= 2; i++) {
+    for (const bx of [-20, 0, 20]) {
       ctx.beginPath();
-      ctx.moveTo(i * 13, -35);
-      ctx.quadraticCurveTo(i * 13 + 6 + cx, 0, i * 13, 35);
-      ctx.strokeStyle = 'rgba(120,50,20,0.28)';
-      ctx.lineWidth = 1.6;
-      ctx.stroke();
+      ctx.ellipse(bx, 0, 3.4, 14, 0, 0, Math.PI * 2);
+      ctx.fillStyle = bx === 0 ? '#f6c945' : '#f2e3c4';
+      ctx.fill();
     }
-    // блик
-    ell(ctx, -12, -14, 8, 12, 'rgba(255,255,255,0.22)', false);
+    ctx.fillStyle = 'rgba(255,255,255,0.18)';
+    ctx.beginPath();
+    ctx.ellipse(-6, -6, 22, 4.5, 0, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
-    // горловина
-    ell(ctx, 0, 33, 9, 3.5, '#b54836', OL, 1.8);
-    ctx.restore();
-    // бомба снизу
-    if (atk) {
-      const f = 0.55 + Math.abs(Math.sin(t * 0.02)) * 0.45;
+    // portholes
+    for (const px of [-9, 11]) {
+      ell(ctx, px, -1, 2.6, 2.6, '#bfe8ff', false);
+      ell(ctx, px + 0.7, -1.7, 0.8, 0.8, 'rgba(255,255,255,0.8)', false);
+    }
+    // gold trim ring behind the nose
+    ctx.beginPath();
+    ctx.ellipse(21, 0, 2.2, 12.4, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffe48f'; ctx.fill();
+    darkOutline(ctx); ctx.lineWidth = 1.2; ctx.stroke();
+
+    // --- side propeller on a pylon ---
+    ctx.save();
+    ctx.translate(-4, 5);
+    rrect(ctx, -3, -9, 6, 18, 2, '#565f72', OL, 1.4);
+    ctx.translate(0, 0);
+    ctx.rotate(spin);
+    for (let i = 0; i < 3; i++) {
       ctx.save();
-      ctx.globalAlpha *= f;
-      star(ctx, 0, -4, 7, '#ffd25a', false);
-      ell(ctx, 0, -1, 4, 4, '#ff8a2b', false);
+      ctx.rotate((i * Math.PI * 2) / 3);
+      ctx.beginPath();
+      ctx.ellipse(0, -12, 3.2, 11, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#e9edf7'; ctx.fill();
+      darkOutline(ctx); ctx.lineWidth = 1.5; ctx.stroke();
       ctx.restore();
     }
+    ell(ctx, 0, 0, 3.4, 3.4, '#f6c945', OL, 1.4);
+    ctx.restore();
+
+    // --- gondola + struts ---
+    line(ctx, -13, 8, -10, 15, 'rgba(60,48,40,0.8)', 1.6);
+    line(ctx, 12, 9, 9, 15, 'rgba(60,48,40,0.8)', 1.6);
+    rrect(ctx, -14, 13, 28, 12, 3, '#a8703a', OL, 1.8);
+    ctx.fillStyle = '#7a4a24';
+    ctx.fillRect(-14, 21.5, 28, 3.5);
+    ctx.fillStyle = '#f6c945';
+    ctx.fillRect(-14, 13.4, 28, 1.8);
+    // cabin windows + nose glass
+    for (const wx of [-8, 1]) {
+      rrect(ctx, wx, 16.5, 5, 4, 1.4, '#bfe8ff', OL, 1.1);
+    }
+    rrect(ctx, 9, 16.5, 4.4, 4, 1.4, '#bfe8ff', OL, 1.1);
+
+    // --- bomb rack + bombs ---
+    ctx.fillStyle = '#2e2740';
+    ctx.fillRect(-11, 25, 22, 3);
+    darkOutline(ctx); ctx.lineWidth = 1.2; ctx.strokeRect(-11, 25, 22, 3);
+    const drop = atk ? 8 + atkP * 26 : 0;
+    for (let b = 0; b < 3; b++) {
+      const bx = -8 + b * 8;
+      const by = 27 + (atk ? drop + b * 5 : 0);
+      const fade = atk ? Math.max(0.25, 1 - atkP * 0.55 - b * 0.12) : 1;
+      ctx.save();
+      ctx.globalAlpha *= fade;
+      ell(ctx, bx, by + 3, 4.2, 5.4, '#3b4352', OL, 1.4);
+      // tail fins
+      ctx.beginPath();
+      ctx.moveTo(bx - 3, by - 2); ctx.lineTo(bx - 1, by + 1); ctx.lineTo(bx + 1, by - 2);
+      ctx.closePath(); ctx.fillStyle = '#8e97a8'; ctx.fill();
+      // fuse
+      ell(ctx, bx, by - 3.4, 1.1, 1.1, '#ffd25a', false);
+      ctx.restore();
+    }
+    if (atk) {
+      // impact flash / falling streak
+      const f = 0.45 + atkP * 0.4;
+      ctx.save();
+      ctx.globalAlpha *= f;
+      star(ctx, 0, 43 + atkP * 6, 7, '#ffd25a', false);
+      ell(ctx, 0, 46 + atkP * 6, 5, 5, '#ff8a2b', false);
+      ctx.restore();
+    }
+    ctx.restore();
   }
 
   function drawLavaHound(ctx, o) {

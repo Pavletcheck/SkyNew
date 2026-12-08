@@ -131,7 +131,7 @@
     '#hud .hud-res-col{display:flex;flex-direction:column;gap:6px;width:min(33.3vw,168px);min-width:0;}',
     '#hud .hud-bonus-col{display:flex;flex-direction:column;gap:6px;width:min(22.56vw,96px);min-width:0;}',
     '#hud .hud-res-col > *,#hud .hud-bonus-col > *{pointer-events:auto;}',
-    '#hud .hud-right{align-items:flex-end;margin-left:auto;gap:6px;width:148px;}',
+    '#hud .hud-right{align-items:flex-end;margin-left:auto;gap:6px;width:142px;}',
     '#hud .hud-medal{position:relative;flex:none;width:58px;height:58px;padding:3px;border-radius:50%;',
     '  border:2px solid #0f1729;overflow:visible;',
     '  background:conic-gradient(#ffd257 var(--xp,0%),rgba(3,8,18,.62) 0);',
@@ -142,9 +142,9 @@
     '  color:#c9d6ee;font-size:9px;line-height:1;letter-spacing:.3px;text-transform:uppercase;}',
     '#hud .hud-medal .lvl-top b{font-size:20px;line-height:1;color:#fff;font-weight:900;}',
     '#hud .hud-medal .lvl-bar{display:none;}',
-    '#hud .hud-dchips{display:flex;gap:3px;justify-content:flex-end;width:100%;}',
-    '#hud .hud-chip{height:34px;min-height:0;padding:0 5px;border-radius:11px;border:2px solid #0f1729;',
-    '  background:linear-gradient(180deg,#3b4f74,#1b2540);color:#fff;display:flex;align-items:center;gap:4px;',
+    '#hud .hud-dchips{display:flex;flex-wrap:wrap;gap:3px;justify-content:flex-end;width:100%;}',
+    '#hud .hud-chip{height:44px;min-width:44px;min-height:44px;padding:0 5px;border-radius:11px;border:2px solid #0f1729;',
+    '  background:linear-gradient(180deg,#3b4f74,#1b2540);color:#fff;display:flex;align-items:center;justify-content:center;gap:4px;',
     '  font-size:14px;font-weight:900;flex:none;',
     '  box-shadow:0 3px 0 rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.07);}',
     '#hud .hud-chip svg{width:19px;height:19px;flex:none;}',
@@ -189,7 +189,7 @@
     '#hud .hud-bar .hbar-txt{position:absolute;left:0;right:0;top:0;bottom:3px;display:flex;',
     '  align-items:center;justify-content:center;gap:3px;padding:0 30px;pointer-events:none;',
     '  white-space:nowrap;overflow:hidden;}',
-    '#hud .hud-res .hbar-txt{bottom:5px;}',
+    '#hud .hud-res .hbar-txt{bottom:5px;padding:0 7px 0 30px;}',
     '#hud .hud-bar .hbar-val{font-size:17px;font-weight:900;letter-spacing:.2px;color:#fff;',
     '  text-shadow:0 2px 0 rgba(0,0,0,.4);overflow:hidden;text-overflow:ellipsis;}',
     '#hud .hud-res .hbar-val{font-size:18px;letter-spacing:.1px;}',
@@ -207,7 +207,7 @@
     '#hud .hud-bar.full{border-color:#8fe0a0;box-shadow:0 0 0 2px rgba(84,201,107,.22),0 4px 0 rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.07);}',
     '#hud .hud-bar.full .hbar-cap{color:#b8f7c4;}',
     '#hud .hud-bar.full .hbar-ic{box-shadow:0 0 0 2px rgba(84,201,107,.55);}',
-    '#hud .hud-gem{height:34px;border-color:#0d3b1e;background:linear-gradient(180deg,#3a7d4f,#1d4a2c);color:#57d36b;}',
+    '#hud .hud-gem{height:44px;border-color:#0d3b1e;background:linear-gradient(180deg,#3a7d4f,#1d4a2c);color:#57d36b;}',
     '#hud .hud-gem .hbar-ic{order:1;width:20px;height:20px;flex:none;border-radius:50%;display:flex;',
     '  align-items:center;justify-content:center;border:2px solid rgba(0,0,0,.32);background:rgba(0,0,0,.22);}',
     '#hud .hud-gem .hbar-ic svg{width:15px;height:15px;background:none;padding:0;border-radius:0;}',
@@ -215,7 +215,7 @@
     '#hud .hud-gem .hbar-val{color:#b8f7c4;font-size:14px;}',
     '#hud .hud-gem .hbar-bar{left:5px;right:5px;bottom:3px;height:2px;}',
     '#hud .hud-gem .hbar-bar i{width:100%;opacity:.6;}',
-    '#hud .hud-builder{height:30px;border-color:#3a2a00;background:linear-gradient(180deg,#8a6a2c,#5c451a);color:#ffcf57;}',
+    '#hud .hud-builder{height:44px;border-color:#3a2a00;background:linear-gradient(180deg,#8a6a2c,#5c451a);color:#ffcf57;}',
     '#hud .hud-builder .hbar-ic{order:1;width:18px;height:18px;flex:none;border-radius:0;display:flex;',
     '  align-items:center;justify-content:center;background:none;border:0;padding:0;}',
     '#hud .hud-builder .hbar-ic svg{width:15px;height:15px;background:none;padding:0;border-radius:0;}',
@@ -223,7 +223,23 @@
     '#hud .hud-builder .hbar-val{color:#ffe9a8;font-size:14px;}',
     '#hud .hud-builder .hbar-cap{color:#e8c97a;font-size:12px;}',
     '#hud .hud-builder .hbar-bar{left:5px;right:5px;bottom:3px;height:2px;}',
-    '@media (max-width:520px){#hud{gap:4px;}}'
+    '@media (max-width:520px){#hud{gap:4px;}}',
+    /* узкие телефоны: оставляем запас между ресурсами и правой колонкой */
+    '@media (max-width:380px){',
+    '  #hud .hud-res-col{width:31.5vw;}',
+    '  #hud .hud-bonus-col{width:21vw;}',
+    '  #hud .hud-right{width:140px;}',
+    /* на узком экране алмазы показываем строкой: иконка + число без обрезки */
+    '  #hud .hud-gem{justify-content:flex-start;gap:3px;padding-right:4px;}',
+    '  #hud .hud-gem .hbar-ic{order:0;}',
+    '  #hud .hud-gem .hbar-txt{position:static;padding:0;flex:1;justify-content:flex-start;}',
+    '  #hud .hud-gem .hbar-val{font-size:13px;}',
+    '}',
+    '@media (max-width:340px){',
+    '  #hud .hud-res-col{width:30vw;}',
+    '  #hud .hud-bonus-col{width:20vw;}',
+    '  #hud .hud-right{width:128px;}',
+    '}'
   ].join('\n'));
 
   function build() {
@@ -339,7 +355,7 @@
 
       const shown = fmtFull(amount);
       setText(cur, shown);
-      if (refs[cur]) refs[cur].classList.toggle('tight', shown.length >= 8);
+      if (refs[cur]) refs[cur].classList.toggle('tight', shown.length >= 6);
       if (refs.caps[cur]) refs.caps[cur].textContent = '';
       if (refs.bars[cur]) refs.bars[cur].style.width = pct + '%';
 

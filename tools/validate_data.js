@@ -32,7 +32,7 @@ const UNIT_IDS = [
     'valkyrie', 'golem', 'witch', 'lava_hound', 'bowler', 'ice_golem',
 ];
 const HERO_IDS = ['king', 'queen', 'prince'];
-const SPELL_IDS = ['lightning', 'heal', 'rage', 'jump', 'freeze', 'poison', 'curse'];
+const SPELL_IDS = ['lightning', 'heal', 'rage', 'jump', 'freeze', 'poison', 'curse', 'quake', 'tailwind', 'bones', 'double', 'bats'];
 
 const SIZES = {
     townhall: [4, 4], clan_castle: [4, 4], army_camp: [4, 4], hero_altar: [3, 3],
@@ -327,8 +327,22 @@ for (const [key, s] of Object.entries(spells)) {
         ok(isNum(lv.time) && lv.time > 0, `${ltag}: time должен быть > 0`);
         ok(isNum(lv.duration) && lv.duration >= 0, `${ltag}: duration должен быть >= 0`);
         const hasEffect = isNum(lv.damage) || isNum(lv.heal) || isNum(lv.factor) ||
-            isNum(lv.dps) || lv.duration > 0;
-        ok(hasEffect, `${ltag}: нет эффекта (damage|heal|factor|dps|duration)`);
+            isNum(lv.dps) || isNum(lv.speedFactor) || isNum(lv.count) || lv.duration > 0;
+        ok(hasEffect, `${ltag}: нет эффекта (damage|heal|factor|dps|speedFactor|count|duration)`);
+        if (index > 0) {
+            ok(isNum(lv.researchCost) && lv.researchCost > 0, `${ltag}: researchCost должен быть > 0`);
+            ok(isNum(lv.researchTime) && lv.researchTime > 0, `${ltag}: researchTime должен быть > 0`);
+            ok(isInt(lv.researchLab) && lv.researchLab > 0, `${ltag}: researchLab должен быть > 0`);
+            const lab = buildings.laboratory;
+            if (lab && isInt(lv.researchLab)) {
+                const labMax = Math.max(0, ...lab.levels.filter((l) => l.th <= lv.th).map((l) => l.lvl));
+                ok(lv.researchLab <= labMax,
+                    `${ltag}: researchLab ${lv.researchLab} > доступной Мастерской ${labMax} на TH${lv.th}`);
+            }
+        } else {
+            ok(lv.researchCost == null && lv.researchTime == null && lv.researchLab == null,
+                `${ltag}: 1-й уровень не должен требовать исследования`);
+        }
     });
 }
 

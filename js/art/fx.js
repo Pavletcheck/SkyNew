@@ -20,7 +20,7 @@
   function add(kind, x, y, opts) {
     opts = opts || {};
     const life = opts.life || 0.5;
-    if (kind === 'puff' || kind === 'smoke' || kind === 'fire' || kind === 'spark' ||
+    if (kind === 'puff' || kind === 'smoke' || kind === 'dust' || kind === 'fire' || kind === 'spark' ||
         kind === 'star' || kind === 'coin' || kind === 'heal' || kind === 'debris' || kind === 'ring') {
       const sp = opts.speed == null ? 30 : opts.speed;
       const ang = opts.angle == null ? Math.random() * Math.PI * 2 : opts.angle;
@@ -192,6 +192,40 @@
       ctx.lineWidth = 1.6;
       ctx.stroke();
       ell(ctx, 0, 0, 4.5, 4.5, '#e8fbff', false);
+    } else if (it.p === 'bones') {
+      // Костяной снаряд: маленький череп.
+      ctx.rotate(Math.sin(it.spin) * 0.25);
+      ell(ctx, 0, 0, 7, 6.5, '#f2edde', '#3c3428', 1.5);
+      ell(ctx, -2.4, -1, 1.5, 1.5, '#2b303b', false);
+      ell(ctx, 2.4, -1, 1.5, 1.5, '#2b303b', false);
+      poly(ctx, [[-2, 3], [0, 5], [2, 3]], '#2b303b', false);
+    } else if (it.p === 'bats') {
+      // Ночные крылья: тёмный силуэт с машущими крыльями.
+      const flap = Math.sin(it.spin * 3) * 3;
+      poly(ctx, [[0, 0], [-13, -5 - flap], [-9, 2], [-15, 4], [-3, 4]], '#3b2f52', '#1f1830', 1.2);
+      poly(ctx, [[0, 0], [13, -5 - flap], [9, 2], [15, 4], [3, 4]], '#3b2f52', '#1f1830', 1.2);
+      ell(ctx, 0, 1, 3.2, 4.2, '#5a4a72', '#1f1830', 1);
+      ell(ctx, -1, -0.5, 0.8, 0.8, '#ff6b6b', false);
+      ell(ctx, 1, -0.5, 0.8, 0.8, '#ff6b6b', false);
+    } else if (it.p === 'double') {
+      // Двойник: полупрозрачный силуэт-искра.
+      ctx.globalAlpha *= 0.72;
+      ell(ctx, 0, 0, 8, 8, '#d9c4ff', '#5b3f8a', 1.6);
+      ell(ctx, 0, -7, 4, 4, '#f2eaff', '#5b3f8a', 1.2);
+      ctx.globalAlpha *= 0.5;
+      ell(ctx, -6, 2, 5, 7, '#c9a6ff', false);
+    } else if (it.p === 'tailwind') {
+      // Попутный ветер: белый серп-поток.
+      ctx.strokeStyle = '#e8fbff';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(-2, 0, 10, -1.1, 1.1);
+      ctx.stroke();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(2, 0, 13, -0.8, 0.8);
+      ctx.stroke();
     } else {
       ell(ctx, 0, 0, 5, 5, '#f6c945', false);
     }
@@ -328,10 +362,10 @@
       ctx.arc(0, s * 0.2, s * 0.35, 0, Math.PI * 2);
       ctx.fillStyle = '#ffd25a';
       ctx.fill();
-    } else if (it.p === 'puff' || it.p === 'smoke') {
+    } else if (it.p === 'puff' || it.p === 'smoke' || it.p === 'dust') {
       const grow = it.p === 'puff' ? (0.6 + p * 1.1) : (0.7 + p * 1.4);
-      ctx.globalAlpha = alpha * (it.p === 'smoke' ? 0.35 : 0.55);
-      ctx.fillStyle = it.color || '#e8e2d8';
+      ctx.globalAlpha = alpha * (it.p === 'smoke' ? 0.35 : it.p === 'dust' ? 0.5 : 0.55);
+      ctx.fillStyle = it.color || (it.p === 'dust' ? '#b39068' : '#e8e2d8');
       ctx.beginPath();
       ctx.arc(0, 0, sz * grow, 0, Math.PI * 2);
       ctx.fill();

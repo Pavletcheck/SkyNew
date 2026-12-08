@@ -33,8 +33,8 @@
     "buildingLevels": 213,
     "units": 23,
     "unitLevels": 190,
-    "spells": 7,
-    "spellLevels": 35,
+    "spells": 12,
+    "spellLevels": 52,
     "townHallLevels": 10
   }
 };

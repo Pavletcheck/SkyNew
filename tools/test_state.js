@@ -254,15 +254,16 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
 
 /* ================= регрессии по BUG_AUDIT ================= */
 
-// №20: апгрейд героя мгновенный и не требует бригады
+// №20: улучшение героя идёт по таймеру и занимает бригаду
 {
+  S.game.resources.dark = 1e6;
   const altar = S.place('hero_altar', 10, 4);
   ok('№20 алтарь героев ставится', altar.ok, altar);
   if (altar.ok) { altar.building.upEnd = Date.now() - 1; S.tick(true); }
   ok('№20 алтарь достроен', S.heroAltarLevel() > 0, S.heroAltarLevel());
 
   const hire = S.upgradeHero('king');
-  ok('№20 герой нанят', hire.ok && S.heroLevel('king') === 1, hire);
+  ok('№20 герой нанят (1 ур. мгновенно)', hire.ok && S.heroLevel('king') === 1, hire);
 
   const cannon10 = S.game.buildings.find(b => b.type === 'cannon');
   const mine10 = S.game.buildings.find(b => b.type === 'gold_mine');
@@ -270,9 +271,59 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   const j2 = S.upgrade(mine10.uid);
   ok('№20 все бригады заняты', j1.ok && j2.ok && S.freeBuilders() === 0, { j1, j2, free: S.freeBuilders() });
 
+  const noBrigade = S.upgradeHero('king');
+  ok('№20 без свободной бригады улучшение запрещено', !noBrigade.ok && /бригад/.test(noBrigade.error), noBrigade);
+
+  // освобождаем бригаду и запускаем таймер
+  cannon10.upEnd = Date.now() - 1;
+  S.tick(true);
   const upHero = S.upgradeHero('king');
-  ok('№20 апгрейд героя без бригад', upHero.ok && S.heroLevel('king') === 2, { upHero, lvl: S.heroLevel('king') });
-  ok('№20 герой не занимает бригады', S.freeBuilders() === 0 && S.activeJobs() === 2, { free: S.freeBuilders(), jobs: S.activeJobs() });
+  const h = S.game.heroes.king;
+  ok('№20 улучшение героя запускает таймер и занимает бригаду',
+    upHero.ok && S.heroLevel('king') === 1 && h.upgrading === true &&
+    h.upTo === 2 && h.upEnd > Date.now() && S.freeBuilders() === 0 &&
+    S.activeJobs() === 2 && S.heroUpgradeLeft('king') > 0,
+    { upHero, h, free: S.freeBuilders(), jobs: S.activeJobs() });
+
+  // герой на улучшении не может в бой и на отдых
+  S.restHeroes(['king']);
+  ok('№20 улучшаемого героя нельзя в бой и на отдых',
+    !S.canBattleHero('king') && S.heroRestLeft('king') === 0,
+    { battle: S.canBattleHero('king'), rest: S.heroRestLeft('king') });
+
+  let heroEvent = null;
+  const offHero = Sky.Bus.on('hero:upgraded', p => { heroEvent = p; });
+  h.upEnd = Date.now() - 1;
+  S.tick(true);
+  offHero();
+  ok('№20 таймер завершает улучшение, освобождает бригаду и шлёт событие',
+    S.heroLevel('king') === 2 && !h.upgrading && h.upTo === 0 && h.upEnd === 0 &&
+    S.freeBuilders() === 1 && !!heroEvent && heroEvent.level === 2,
+    { lvl: S.heroLevel('king'), h, free: S.freeBuilders(), heroEvent });
+
+  // отдыхающего героя нельзя отправить на улучшение
+  S.restHeroes(['king']);
+  const restingUp = S.upgradeHero('king');
+  ok('№20 отдыхающего героя нельзя улучшать',
+    !restingUp.ok && restingUp.error === 'Герой отдыхает',
+    { restingUp, rest: S.heroRestLeft('king') });
+  h.restUntil = 0;
+}
+
+// №20б: ускорение героя считается по общей формуле (1 алмаз / 10 минут)
+{
+  S.game.resources.dark = 1e6;
+  S.game.resources.gems = 10000;
+  const up = S.upgradeHero('king');
+  const left = S.heroUpgradeLeft('king');
+  const cost = S.heroBoostCost('king');
+  const gems0 = S.amount('gems');
+  const boost = S.heroBoost('king');
+  ok('№20б герой: цена ускорения = boostCost, уровень выдаётся сразу',
+    up.ok && cost === S.boostCost(left) && boost.ok && boost.cost === cost &&
+    S.amount('gems') === gems0 - cost && S.heroLevel('king') === 3 &&
+    !S.game.heroes.king.upgrading,
+    { up, left, cost, boost, gems0, gems: S.amount('gems'), lvl: S.heroLevel('king') });
 }
 
 // №1: «Собрать всё» не уничтожает остаток при полном складе
@@ -750,14 +801,17 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   const poisonBrew = S.brew('poison', 1);
   ok('заклинания: яд варится за мрак', poisonBrew.ok && S.amount('dark') === darkBefore - poisonCost, { poisonBrew, before: darkBefore, after: S.amount('dark'), cost: poisonCost });
 
-  // уровень заклинания не выше уровня фабрики
+  // уровень заклинания не растёт сам от фабрики: нужен свиток исследования
   spellFac.building.level = 2;
-  ok('заклинания: уровень ограничен фабрикой', S.spellLevel('lightning') === 2, S.spellLevel('lightning'));
+  ok('заклинания: фабрика 2 без исследования не поднимает уровень',
+    S.spellLevel('lightning') === 1, S.spellLevel('lightning'));
 
-  // поздняя фабрика даёт ёмкость из данных и уровни 6–7
+  // поздняя фабрика даёт ёмкость из данных, но уровень — только из исследований
   raiseTH(10);
   spellFac.building.level = 5;
-  ok('заклинания: TH10 — 10 мест и молния 7 ур.', S.spellCap() === 10 && S.spellLevel('lightning') === 7, { cap: S.spellCap(), lvl: S.spellLevel('lightning') });
+  ok('заклинания: TH10 — 10 мест, молния остаётся 1 ур. без свитка',
+    S.spellCap() === 10 && S.spellLevel('lightning') === 1,
+    { cap: S.spellCap(), lvl: S.spellLevel('lightning') });
 
   // бригады: 5-й открывается на TH9
   S.game.builders = 4;
@@ -806,6 +860,165 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
     !!rest && rest.startAt >= t0 && rest.startAt - t0 < 1000 &&
     !poor.ok && poor.error === 'Не хватает алмазов' && S.game.spellQueue.length === 1,
     { rest, poor });
+}
+
+/* ================= исследования заклинаний ================= */
+{
+  S.newGame();
+  S.game.obstacles = [];
+  S.game.lastObstacle = Date.now();
+  raiseTH(8);
+  S.game.resources.elixir = 1e9;
+  S.game.resources.dark = 1e9;
+  S.game.resources.gems = 10000;
+
+  const lab = S.place('laboratory', 0, 0, true);
+  const fac = S.place('spell_factory', 4, 0, true);
+  const dfac = S.place('dark_spell_factory', 8, 0, true);
+  lab.building.level = 1;
+  fac.building.level = 2;
+  dfac.building.level = 2;
+
+  ok('исследование заклинаний: новая ветка в g.research.spells',
+    !!S.game.research.spells && typeof S.game.research.spells.levels === 'object' &&
+    S.spellLevel('lightning') === 1 && S.spellLevel('quake') === 1,
+    S.game.research);
+
+  ok('исследование заклинаний: табличные цена/время/лаборатория',
+    S.spellResearchCost('lightning') > 0 &&
+    S.spellResearchSeconds('lightning') > 0 &&
+    S.spellResearchLab('lightning') >= 1 &&
+    Sky.Data.spells.lightning.levels[1].researchCost > 0 &&
+    Sky.Data.spells.lightning.levels[1].researchTime > 0,
+    { cost: S.spellResearchCost('lightning'), sec: S.spellResearchSeconds('lightning'),
+      lab: S.spellResearchLab('lightning') });
+
+  const elixir0 = S.amount('elixir');
+  const cost2 = S.spellResearchCost('lightning');
+  const rs = S.spellResearchStart('lightning');
+  const job = S.game.research.job;
+  ok('исследование заклинаний: старт списывает эфир и ставит kind=spell',
+    rs.ok && !!job && job.kind === 'spell' && job.spellId === 'lightning' && job.to === 2 &&
+    elixir0 - S.amount('elixir') === cost2 && S.spellResearchTimeLeft() > 0,
+    { rs, job, spent: elixir0 - S.amount('elixir'), cost: cost2 });
+
+  const unitBusy = S.researchStart('knight');
+  ok('исследование заклинаний: общая очередь не пускает войско',
+    !unitBusy.ok && unitBusy.error === 'Мастерская занята', unitBusy);
+
+  let spellEvent = null;
+  const offSpell = Sky.Bus.on('research:done', p => { if (p && p.kind === 'spell') spellEvent = p; });
+  job.endAt = Date.now() - 1;
+  S.tick(true);
+  offSpell();
+  ok('исследование заклинаний: тик завершает и шлёт kind=spell',
+    S.spellLevel('lightning') === 2 && !S.game.research.job &&
+    !!spellEvent && spellEvent.id === 'lightning' && spellEvent.level === 2 &&
+    S.spellStats('lightning').damage === 180,
+    { lvl: S.spellLevel('lightning'), event: spellEvent, stats: S.spellStats('lightning') });
+
+  // фабрика ограничивает следующий уровень
+  fac.building.level = 2;
+  const noFac = S.spellResearchError('lightning');
+  fac.building.level = 3;
+  lab.building.level = 1;
+  const noLab = S.spellResearchError('lightning');
+  lab.building.level = 2;
+  const ready = S.spellResearchError('lightning');
+  ok('исследование заклинаний: гейты фабрики и Мастерской',
+    noFac === 'Нужна фабрика выше' && noLab === 'Нужна Мастерская 2' && ready === '',
+    { noFac, noLab, ready, lab: S.labLevel(), fac: S.spellFactoryFor('lightning') });
+
+  // тёмное заклинание платит мраком и использует общую очередь
+  raiseTH(9);
+  lab.building.level = 7;
+  dfac.building.level = 2;
+  const dark0 = S.amount('dark');
+  const bonesCost = S.spellResearchCost('bones');
+  const bs = S.spellResearchStart('bones');
+  ok('исследование заклинаний: тёмное платит мраком',
+    bs.ok && bonesCost > 0 && dark0 - S.amount('dark') === bonesCost,
+    { bs, bonesCost, dark0, dark: S.amount('dark') });
+
+  const gems0 = S.amount('gems');
+  const boost = S.spellResearchBoostCost();
+  const expectedBoost = S.boostCost(S.spellResearchTimeLeft());
+  const fin = S.spellResearchFinishNow();
+  ok('исследование заклинаний: ускорение по общей формуле',
+    fin.ok && fin.cost === boost && boost === expectedBoost &&
+    gems0 - S.amount('gems') === boost && S.spellLevel('bones') === 2,
+    { fin, boost, expectedBoost, gems0, gems: S.amount('gems'), lvl: S.spellLevel('bones') });
+}
+
+/* ================= пять новых заклинаний ================= */
+{
+  const D = Sky.Data.spells;
+  const ids = ['quake', 'tailwind', 'bones', 'double', 'bats'];
+  ok('новые заклинания: все пять в данных', ids.every(id => !!D[id]), ids.map(id => !!D[id]));
+
+  const q = D.quake;
+  ok('Обвал: TH8, 4 уровня, урон и множитель стен',
+    q && q.name === 'Обвал' && q.effect === 'quake' && q.projectile === 'quake' &&
+    q.unlockTH === 8 && q.housing === 1 && q.radius === 4 && q.wallFactor === 3 &&
+    q.levels.length === 4 && q.levels.map(l => l.damage).join(',') === '420,560,700,840' &&
+    q.levels.map(l => l.th).join(',') === '8,8,9,10',
+    q && { name: q.name, dmg: q.levels.map(l => l.damage), th: q.levels.map(l => l.th) });
+
+  const t = D.tailwind;
+  ok('Попутный ветер: скорость и длительность по уровням',
+    t && t.name === 'Попутный ветер' && t.effect === 'haste' && t.projectile === 'tailwind' &&
+    t.unlockTH === 8 && t.levels.length === 4 &&
+    t.levels.map(l => l.speedFactor).join(',') === '1.5,1.7,1.9,2.1' &&
+    t.levels.map(l => l.duration).join(',') === '8,10,12,14',
+    t && t.levels.map(l => [l.speedFactor, l.duration]));
+
+  const b = D.bones;
+  ok('Костяной отряд: призыв 8/11/14 скелетов на 20/24/28 с',
+    b && b.name === 'Костяной отряд' && b.effect === 'summon' && b.unit === 'skeleton' &&
+    b.levels.length === 3 && b.levels.map(l => l.count).join(',') === '8,11,14' &&
+    b.levels.map(l => l.duration).join(',') === '20,24,28' && b.levels[0].currency === 'dark',
+    b && b.levels.map(l => [l.count, l.duration]));
+
+  const d = D.double;
+  ok('Двойники: клоны 10/15/20 на 20/25/30 с, TH9',
+    d && d.name === 'Двойники' && d.effect === 'clone' && d.unlockTH === 9 &&
+    d.housing === 2 && d.levels.length === 3 &&
+    d.levels.map(l => l.count).join(',') === '10,15,20' &&
+    d.levels.map(l => l.duration).join(',') === '20,25,30',
+    d && d.levels.map(l => [l.count, l.duration]));
+
+  const bat = D.bats;
+  ok('Ночные крылья: призыв 8/11/14 мышей, TH10',
+    bat && bat.name === 'Ночные крылья' && bat.effect === 'summon' && bat.unit === 'bat' &&
+    bat.unlockTH === 10 && bat.levels.length === 3 &&
+    bat.levels.map(l => l.count).join(',') === '8,11,14' &&
+    bat.levels.map(l => l.duration).join(',') === '20,24,28',
+    bat && bat.levels.map(l => [l.count, l.duration]));
+
+  const unlocks = Sky.Data.townHall.levels;
+  ok('новые заклинания: открываются в данных Цитадели',
+    unlocks[7].unlocks.includes('quake') && unlocks[7].unlocks.includes('tailwind') &&
+    unlocks[7].unlocks.includes('bones') && unlocks[8].unlocks.includes('double') &&
+    unlocks[9].unlocks.includes('bats'),
+    { th8: unlocks[7].unlocks.filter(id => ids.includes(id)),
+      th9: unlocks[8].unlocks.filter(id => ids.includes(id)),
+      th10: unlocks[9].unlocks.filter(id => ids.includes(id)) });
+
+  ok('новые заклинания: research-поля со 2-го уровня',
+    ids.every(id => D[id].levels.every((l, i) => i === 0
+      ? l.researchCost == null
+      : (l.researchCost > 0 && l.researchTime > 0 && l.researchLab > 0))),
+    ids.map(id => [id, D[id].levels.map(l => l.researchLab)]));
+}
+
+/* ================= единая формула ускорения ================= */
+{
+  ok('баланс: 1 алмаз за 10 минут, минимум 1',
+    S.boostCost(0) === 1 && S.boostCost(1) === 1 && S.boostCost(600) === 1 &&
+    S.boostCost(601) === 2 && S.boostCost(1800) === 3,
+    [0, 1, 600, 601, 1800].map(s => S.boostCost(s)));
+  ok('баланс: 3 дня улучшения = 432 алмаза', S.boostCost(3 * 86400) === 432,
+    S.boostCost(3 * 86400));
 }
 
 /* ================= ловушки ================= */
@@ -1119,7 +1332,7 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   const train3 = S.train('knight', 1);
   if (S.game.training[0]) S.game.training[0].endAt = Date.now() - 1;
   S.tick(true);
-  ok('исследования: ускорение списывает 1 кристалл/минуту, армия видит 3 ур.',
+  ok('исследования: ускорение по формуле 1 алмаз/10 мин, армия видит 3 ур.',
     rs3.ok && fin.ok && fin.cost === boost && gems0 - S.amount('gems') === boost &&
     S.unitLevel('knight') === 3 && stats3 && stats3.dps === 16 &&
     train3.ok && (S.game.army.knight || 0) === 1,
@@ -1154,6 +1367,26 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
     legacyKnight === 2 && S.researchLevel('knight') === 2 && S.unitLevel('knight') === 2 &&
     !!S.game.research && !S.game.research.job,
     { legacyKnight, lvl: S.researchLevel('knight') });
+
+  // 10b. миграция старого сейва без research.spells: уровень заклинаний
+  // раньше рос от фабрики, поэтому он не должен откатиться к 1-му.
+  S.newGame();
+  S.game.obstacles = [];
+  S.game.lastObstacle = Date.now();
+  raiseTH(5);
+  const oldSpellFac = S.place('spell_factory', 0, 0, true);
+  oldSpellFac.building.level = 3;
+  const legacyLightning = S._legacySpellLevel('lightning');
+  const oldSpellSave = JSON.parse(JSON.stringify(S.game));
+  delete oldSpellSave.research;
+  store[Sky.Config.SAVE_KEY] = JSON.stringify(oldSpellSave);
+  S.game = null;
+  S.load();
+  ok('исследования: миграция сохраняет уровни заклинаний от фабрики',
+    legacyLightning === 3 && S.spellLevel('lightning') === 3 &&
+    S.spellLevel('heal') === 1 && !!S.game.research.spells &&
+    !S.game.research.job,
+    { legacyLightning, lightning: S.spellLevel('lightning'), heal: S.spellLevel('heal') });
 
   // 11. Испытание Цитадели: с TH5 без 3★ на боссе региона апгрейд запрещён
   S.newGame();
@@ -1323,10 +1556,11 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   S.newGame();
   const g = S.game;
   const r0 = S.defenseRating();
-  g.buildings.push({
+  const cannonTest = {
     uid: g.nextUid++, type: 'cannon', x: 0, y: 0, level: 3,
     upTo: null, upEnd: null, lastCollect: Date.now(), stored: 0
-  });
+  };
+  g.buildings.push(cannonTest);
   const r1 = S.defenseRating();
   g.buildings.push({
     uid: g.nextUid++, type: 'wall', x: 2, y: 0, level: 3,
@@ -1334,6 +1568,17 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   });
   const r2 = S.defenseRating();
   ok('бури: рейтинг растёт от обороны и стен', r0 > 0 && r1 > r0 && r2 > r1, { r0, r1, r2 });
+
+  // улучшающаяся пушка временно не приносит старой силы
+  cannonTest.upTo = 4;
+  cannonTest.upEnd = Date.now() + 60000;
+  cannonTest.upTime = 120000;
+  const rUp = S.defenseRating();
+  ok('бури: улучшающееся здание не даёт старый рейтинг обороны',
+    S.isUpgrading(cannonTest) && rUp < r1 && rUp >= r0,
+    { rUp, r1, r2, r0 });
+  cannonTest.upTo = null;
+  cannonTest.upEnd = null;
 }
 
 // ================= ПвП-матчмейкинг =================
@@ -1920,8 +2165,9 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   S.game = null;
   S.load();
   const h = S.game.heroes;
-  ok('миграция: старый сейв получает Принца и поле restUntil',
+  ok('миграция: старый сейв получает Принца и поля таймеров героя',
     !!h.prince && h.prince.level === 0 && h.prince.restUntil === 0 &&
+    h.prince.upgrading === false && h.prince.upTo === 0 && h.prince.upEnd === 0 &&
     h.king.level === 2 && h.king.restUntil === 0 && h.queen.restUntil === 0,
     h);
 }

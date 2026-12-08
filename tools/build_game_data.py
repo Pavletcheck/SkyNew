@@ -146,6 +146,36 @@ def research_time_from_extra(text) -> int:
     return 0
 
 
+def research_cost_from_extra(text) -> int:
+    """Достаёт 'Research Cost: 50,000' из «Доп. параметры»."""
+    if not text:
+        return 0
+    for chunk in str(text).split(";"):
+        if ":" not in chunk:
+            continue
+        name, raw = chunk.split(":", 1)
+        if "research cost" in name.strip().lower():
+            raw = raw.strip()
+            if raw in ("", "-", "—", "–", "N/A"):
+                return 0
+            return to_int(raw, 0) or 0
+    return 0
+
+
+def research_lab_from_extra(text) -> int:
+    """Достаёт 'Laboratory Level Required: 8' из «Доп. параметры»."""
+    if not text:
+        return 0
+    for chunk in str(text).split(";"):
+        if ":" not in chunk:
+            continue
+        name, raw = chunk.split(":", 1)
+        key = name.strip().lower()
+        if "laboratory level" in key or "lab level" in key:
+            return to_int(raw.strip(), 0) or 0
+    return 0
+
+
 def parse_attack_speed(text) -> float:
     text = (text or "").strip()
     if not text:
@@ -215,6 +245,7 @@ RESOURCE_BY_NAME = group_by(RESOURCE_ROWS, "Здание")
 ARMY_BY_NAME = group_by(ARMY_ROWS, "Здание")
 TROOP_BY_NAME = group_by(TROOP_ROWS, "Юнит")
 HERO_BY_NAME = group_by(HERO_ROWS, "Юнит")
+SPELL_BY_NAME = group_by(SPELL_ROWS, "Юнит")
 
 # ---------------------------------------------------------------------------
 # описания зданий (id -> метаданные)
@@ -933,20 +964,62 @@ SPELL_SPECS = [
          times=[60, 70, 80, 90], duration=lambda lvl: [8, 9, 10, 12][lvl - 1],
          attackSlow=0.7, damageFactor=0.8,
          desc="Накрывает оборону фиолетовым проклятием: она стреляет на 30% медленнее и наносит на 20% меньше урона."),
+    dict(id="quake", name="Обвал", csv="Землетрясение", unlockTH=8, housing=1, radius=4,
+         effect="quake", projectile="quake", color="#c98a4b",
+         values=[420, 560, 700, 840], ths=[8, 8, 9, 10],
+         costs=[800, 1000, 1200, 1500],
+         times=[30, 40, 50, 60], duration=lambda lvl: 0,
+         wallFactor=3,
+         desc="Обвал бьёт по площади и втрое сильнее разрушает стены. Помогает вскрыть плотное кольцо обороны."),
+    dict(id="tailwind", name="Попутный ветер", csv="Ускорение", unlockTH=8, housing=1, radius=4,
+         effect="haste", projectile="tailwind", color="#ffb347",
+         values=[1.5, 1.7, 1.9, 2.1], ths=[8, 8, 9, 10],
+         costs=[600, 750, 900, 1100],
+         times=[25, 30, 35, 40], duration=lambda lvl: [8, 10, 12, 14][lvl - 1],
+         desc="Попутный ветер разгоняет войска в зоне: они быстрее бегут и чаще атакуют."),
+    dict(id="bones", name="Костяной отряд", csv="Скелеты", unlockTH=8, housing=1, radius=3,
+         effect="summon", projectile="bones", color="#e8e2d0", unit="skeleton", currency="dark",
+         values=[8, 11, 14], ths=[8, 9, 10],
+         costs=[350, 450, 600],
+         times=[60, 70, 80], duration=lambda lvl: [20, 24, 28][lvl - 1],
+         desc="Поднимает из земли отряд скелетов. Они отвлекают оборону и выигрывают время для основных войск."),
+    dict(id="double", name="Двойники", csv="Клон", unlockTH=9, housing=2, radius=4,
+         effect="clone", projectile="double", color="#7fd0f0", currency="dark",
+         values=[10, 15, 20], ths=[9, 9, 10],
+         costs=[500, 700, 900],
+         times=[70, 80, 90], duration=lambda lvl: [20, 25, 30][lvl - 1],
+         desc="Создаёт призрачные копии войск в зоне. Копии живут недолго, зато принимают удар на себя."),
+    dict(id="bats", name="Ночные крылья", csv="Летучие мыши", unlockTH=10, housing=1, radius=4,
+         effect="summon", projectile="bats", color="#8a6bd1", unit="bat", currency="dark",
+         values=[8, 11, 14], ths=[10, 10, 10],
+         costs=[400, 550, 700],
+         times=[60, 70, 80], duration=lambda lvl: [20, 24, 28][lvl - 1],
+         desc="Призывает стаю ночных крыльев. Стая кружит над обороной и выклёвывает одиночные цели."),
 ]
 
 
-def build_spells() -> dict:
+def build_spells(buildings=None, warnings=None) -> dict:
     spells = {}
+    warnings = warnings if warnings is not None else []
+    lab_levels = ((buildings or {}).get("laboratory") or {}).get("levels", [])
+
+    def lab_cap(th: int) -> int:
+        best = 0
+        for lv in lab_levels:
+            if (lv.get("th") or 1) <= th:
+                best = max(best, lv.get("lvl") or 0)
+        return best
+
     for spec in SPELL_SPECS:
         levels = []
+        rows = SPELL_BY_NAME.get(spec.get("csv", ""), [])
         for idx, (value, th, cost, time) in enumerate(
                 zip(spec["values"], spec["ths"], spec["costs"], spec["times"]), start=1):
             entry = {
                 "lvl": idx,
                 "th": th,
                 "cost": cost,
-                "currency": "dark" if spec["id"] in ("poison", "curse") else "elixir",
+                "currency": spec.get("currency") or ("dark" if spec["id"] in ("poison", "curse") else "elixir"),
                 "time": time,
                 "radius": (spec["radiuses"][idx - 1] if "radiuses" in spec else spec["radius"]),
                 "duration": spec["duration"](idx),
@@ -959,9 +1032,48 @@ def build_spells() -> dict:
                 entry["factor"] = value
             elif spec["effect"] == "dps":
                 entry["dps"] = scaled_dps(value)
+            elif spec["effect"] == "quake":
+                entry["damage"] = int(round(value / 10.0) * 10)
+            elif spec["effect"] == "haste":
+                entry["speedFactor"] = value
+            elif spec["effect"] == "summon" or spec["effect"] == "clone":
+                entry["count"] = int(round(value))
             elif spec["effect"] == "curse":
                 entry["attackSlow"] = spec["attackSlow"]
                 entry["damageFactor"] = spec["damageFactor"]
+
+            # Исследование заклинаний: реальные значения из CSV.
+            # 1-й уровень открывается вместе с заклинанием и не исследуется.
+            if idx > 1:
+                row = None
+                for candidate in rows:
+                    if to_int(candidate.get("Уровень")) == idx:
+                        row = candidate
+                        break
+                extra = row.get("Доп. параметры") if row else ""
+                rcost = research_cost_from_extra(extra)
+                rtime = research_time_from_extra(extra)
+                rlab = research_lab_from_extra(extra)
+                missing = not row or not rcost or not rtime or not rlab
+                if not rcost:
+                    rcost = nice(max(1000, cost * 20))
+                if not rtime:
+                    rtime = max(1800, time * 180)
+                if not rlab:
+                    rlab = min(8, max(1, idx))
+                # Не требуем лабораторию выше доступной на этой Цитадели:
+                # иначе уровень «открыт на TH8», но недостижим.
+                cap = lab_cap(th)
+                if cap > 0 and rlab > cap:
+                    rlab = cap
+                entry["researchCost"] = rcost
+                entry["researchTime"] = rtime
+                entry["researchLab"] = rlab
+                if missing:
+                    warnings.append(
+                        f'заклинание {spec["name"]} ур.{idx}: неполные данные CSV, '
+                        f'research-поля оценены ({rcost}/{rtime}с/лаб.{rlab})')
+
             levels.append(entry)
         spells[spec["id"]] = {
             "id": spec["id"],
@@ -972,9 +1084,14 @@ def build_spells() -> dict:
             "radius": spec["radius"],
             "color": spec["color"],
             "projectile": spec["projectile"],
+            "effect": spec["effect"],
             "desc": spec["desc"],
             "levels": levels,
         }
+        if spec.get("unit"):
+            spells[spec["id"]]["unit"] = spec["unit"]
+        if spec.get("wallFactor"):
+            spells[spec["id"]]["wallFactor"] = spec["wallFactor"]
     return spells
 
 
@@ -1296,7 +1413,7 @@ def build_balance_md(buildings, units, spells, townhall, warnings) -> str:
 def main() -> None:
     buildings, warnings = build_buildings()
     units = build_units()
-    spells = build_spells()
+    spells = build_spells(buildings, warnings)
     townhall = build_townhall_table(buildings, units, spells)
 
     total_levels = sum(len(b["levels"]) for b in buildings.values())

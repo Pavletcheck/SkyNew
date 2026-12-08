@@ -250,8 +250,12 @@
     const game = Sky.State && Sky.State.game;
     let lastPaint = 0;
     let lastTick = Date.now();
+    // После таймаута/срыва прогресс из фоновой догрузки не должен
+    // откатывать уже показанное «Готово» обратно в «Загружаем…».
+    let uiLive = true;
     const job = A.preloadEssential(game, {
       onProgress(done, total) {
+        if (!uiLive) return;
         const p = total > 0 ? done / total : 1;
         const now = (window.performance && performance.now) ? performance.now() : Date.now();
         lastTick = Date.now();
@@ -280,6 +284,7 @@
     } catch (e) {
       console.warn('[assets] предзагрузка', e);
     } finally {
+      uiLive = false;
       if (stallTimer) clearInterval(stallTimer);
       if (timeoutTimer) clearTimeout(timeoutTimer);
     }

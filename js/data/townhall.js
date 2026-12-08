@@ -447,7 +447,10 @@
         "valkyrie",
         "golem",
         "poison",
-        "curse"
+        "curse",
+        "quake",
+        "tailwind",
+        "bones"
       ]
     },
     {
@@ -505,7 +508,8 @@
         "queen",
         "prince",
         "jump",
-        "freeze"
+        "freeze",
+        "double"
       ]
     },
     {
@@ -559,7 +563,8 @@
         "inferno_tower",
         "miner",
         "bowler",
-        "ice_golem"
+        "ice_golem",
+        "bats"
       ]
     }
   ]

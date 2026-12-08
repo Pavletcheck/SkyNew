@@ -16,6 +16,11 @@
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   const lerp = (a, b, t) => a + (b - a) * t;
 
+  // Число из данных с запасным значением (0 и мусор считаем отсутствием).
+  function numOr(v, fallback) {
+    return typeof v === 'number' && isFinite(v) && v > 0 ? v : fallback;
+  }
+
   /* --- Инферно: разгон одиночного луча и «перегрев» в мультицель ---
      Одиночный режим как раньше: 1× → 3× DPS за 3 с.
      После 4 с непрерывного огня (или с 5 уровня) башня греется и бьёт
@@ -42,6 +47,19 @@
 
   // Разрушена ли башня заклинанием: магия гасит запал, взрыва нет.
   const BOMB_DEATH_ON_SPELL = false;
+
+  /* --- Заклинания-призывы и клоны ---
+     Временные войска живут в общем S.units (бьются, умирают, выбирают цели),
+     но не входят в S.army и не влияют на звёзды. Жёсткие лимиты не дают
+     заклинаниям раздувать сцену на слабых устройствах. */
+  const TEMP_CAPS = {
+    maxUnits: 40,        // максимум одновременно призванных/клонов
+    maxClones: 20,       // максимум клонов за одно применение
+    maxCloneHousing: 32  // максимум «домов» клонов за одно применение
+  };
+  // Эти заклинания срабатывают мгновенно, даже если у них есть duration
+  // (duration задаёт время жизни призванных войск, а не ауру на земле).
+  const INSTANT_SPELLS = { quake: 1, bones: 1, bats: 1, double: 1 };
 
   /* ================= состояние ================= */
   const S = {
@@ -105,6 +123,7 @@
     spellHintSeen: false,
     activeSpells: [],
     lightningFx: [],
+    shake: null,
     /* --- способности героев --- */
     heroAbility: {},
     heroFx: [],
@@ -159,7 +178,8 @@
       const map = {
         arrow: 'arrow', cannonball: 'cannonball', stone: 'stone', bomb: 'stone',
         boulder: 'stone', fire: 'fireball', magic: 'fireball', dark_bolt: 'bolt',
-        bolt: 'bolt', rocket: 'rocket', ice: 'ice', heal: 'spark'
+        bolt: 'bolt', rocket: 'rocket', ice: 'ice', heal: 'spark',
+        quake: 'stone', bones: 'bones', bats: 'bats', double: 'double', tailwind: 'tailwind'
       };
       f.projectile(map[kind] || 'stone', { x: a.x, y: a.y - 16 }, { x: b.x, y: b.y - 12 }, 520, {});
       return true;
@@ -956,6 +976,7 @@
     S.spellHintSeen = false;
     S.activeSpells = [];
     S.lightningFx = [];
+    S.shake = null;
     S.heroAbility = {};
     S.heroFx = [];
     S.clock = 0;
@@ -1542,6 +1563,253 @@
     return u;
   }
 
+  /* ================= временные войска (призывы и клоны) ================= */
+  function tempUnitCount() {
+    let n = 0;
+    for (let i = 0; i < S.units.length; i++) {
+      if (S.units[i].temporary) n++;
+    }
+    return n;
+  }
+
+  function tempUnitDef(kind) {
+    if (kind === 'skeleton') {
+      return {
+        id: 'spell_skeleton', name: 'Скелет', kind: 'troop', role: 'melee',
+        housing: 0, targets: 'ground', speed: 22, attackSpeed: 1.1, range: 0.45,
+        projectile: 'none', color: '#e8e4d4', flying: false, temporary: true
+      };
+    }
+    return {
+      id: 'spell_bat', name: 'Нетопырь', kind: 'troop', role: 'melee',
+      housing: 0, targets: 'ground', speed: 34, attackSpeed: 1.0, range: 0.5,
+      projectile: 'none', color: '#5a4a72', flying: true, temporary: true
+    };
+  }
+
+  function tempUnitStats(kind, st) {
+    st = st || {};
+    const lvl = Math.max(1, (st.lvl | 0) || 1);
+    const scale = 1 + (lvl - 1) * 0.16;
+    const common = {
+      attackSpeed: numOr(st.attackSpeed, kind === 'skeleton' ? 1.1 : 1.0),
+      speed: numOr(st.speed, kind === 'skeleton' ? 22 : 34),
+      range: numOr(st.range, kind === 'skeleton' ? 0.45 : 0.5),
+      healPerSec: 0
+    };
+    if (kind === 'skeleton') {
+      common.hp = numOr(st.summonHp, numOr(st.unitHp, numOr(st.hp, Math.round(58 * scale))));
+      common.dps = numOr(st.summonDps, numOr(st.unitDps, numOr(st.dps, Math.round(15 * scale))));
+    } else {
+      common.hp = numOr(st.summonHp, numOr(st.unitHp, numOr(st.hp, Math.round(38 * scale))));
+      common.dps = numOr(st.summonDps, numOr(st.unitDps, numOr(st.dps, Math.round(13 * scale))));
+    }
+    return common;
+  }
+
+  function tempSpreadPoint(cx, cy, radius) {
+    const a = Math.random() * TAU;
+    const rr = Math.random() * radius;
+    return {
+      x: clamp(cx + Math.cos(a) * rr, 0.3, N - 0.3),
+      y: clamp(cy + Math.sin(a) * rr, 0.3, N - 0.3)
+    };
+  }
+
+  function spawnTempUnit(kind, cx, cy, st, expiresAt, spread) {
+    if (tempUnitCount() >= TEMP_CAPS.maxUnits) return null;
+    const def = tempUnitDef(kind);
+    const stats = tempUnitStats(kind, st);
+    const pos = tempSpreadPoint(cx, cy, spread == null ? 1.1 : spread);
+    const hp = Math.max(1, Math.round(stats.hp));
+    const u = {
+      id: def.id,
+      def,
+      level: Math.max(1, (st && st.lvl | 0) || 1),
+      x: pos.x,
+      y: pos.y,
+      hp,
+      maxHp: hp,
+      dps: stats.dps,
+      heal: 0,
+      attackSpeed: stats.attackSpeed > 0 ? stats.attackSpeed : 1,
+      range: Math.max(0.8, stats.range || 0.5),
+      speed: Math.max(0.35, (stats.speed || 20) / 16),
+      flying: kind === 'bat',
+      jumpWalls: false,
+      jumpT: 0,
+      jumpDur: 0,
+      jumpCell: -1,
+      role: roleOf(def.id, def),
+      housing: 0,
+      target: null,
+      path: null,
+      pathT: 0,
+      retargetT: 0,
+      atkCd: 0.2 + Math.random() * 0.3,
+      anim: 0,
+      animTime: 0,
+      hitT: 0,
+      bob: Math.random() * 6,
+      dead: false,
+      face: 1,
+      moveDir: 0,
+      attackDir: 0,
+      deathT: null,
+      deathDir: 0,
+      temporary: true,
+      tempKind: kind,
+      expiresAt: expiresAt
+    };
+    S.units.push(u);
+    addEffect('puff', u.x, u.y, 0.55, 13);
+    addEffect('spark', u.x, u.y, 0.45, 9);
+    return u;
+  }
+
+  function summonBones(x, y, st) {
+    st = st || {};
+    const duration = Math.max(2, numOr(st.duration, 20));
+    const want = Math.max(1, (st.count | 0) || 5);
+    const room = Math.max(0, TEMP_CAPS.maxUnits - tempUnitCount());
+    const count = Math.min(want, room);
+    const expiresAt = S.clock + duration;
+    const made = [];
+    for (let i = 0; i < count; i++) {
+      const u = spawnTempUnit('skeleton', x, y, st, expiresAt, 1.25);
+      if (u) made.push(u);
+    }
+    if (made.length) sfx('magic');
+    return made;
+  }
+
+  function summonBats(x, y, st) {
+    st = st || {};
+    const duration = Math.max(2, numOr(st.duration, 20));
+    const want = Math.max(1, (st.count | 0) || 6);
+    const room = Math.max(0, TEMP_CAPS.maxUnits - tempUnitCount());
+    const count = Math.min(want, room);
+    const expiresAt = S.clock + duration;
+    const made = [];
+    for (let i = 0; i < count; i++) {
+      const u = spawnTempUnit('bat', x, y, st, expiresAt, 1.7);
+      if (u) made.push(u);
+    }
+    if (made.length) sfx('magic');
+    return made;
+  }
+
+  function cloneableUnit(u) {
+    if (!u || u.dead || u.temporary || u.clone) return false;
+    if (u.role === 'healer') return false;
+    if (S.heroSet && S.heroSet[u.id]) return false;
+    if (u.def && (u.def.kind === 'hero' || u.def.kind === 'support')) return false;
+    return true;
+  }
+
+  function cloneUnitFrom(src, st, expiresAt) {
+    if (!src || src.dead) return null;
+    if (tempUnitCount() >= TEMP_CAPS.maxUnits) return null;
+    // Клонируем текущую долю HP — раненый отряд даёт раненых двойников.
+    const maxHp = src.maxHp > 0 ? src.maxHp : Math.max(1, src.hp || 1);
+    const ratio = maxHp > 0 ? clamp((src.hp || 0) / maxHp, 0.15, 1) : 1;
+    const hp = Math.max(1, Math.round(maxHp * ratio));
+    const u = {
+      id: src.id,
+      def: src.def,
+      level: src.level || 1,
+      x: clamp(src.x + (Math.random() - 0.5) * 0.7, 0.3, N - 0.3),
+      y: clamp(src.y + (Math.random() - 0.5) * 0.7, 0.3, N - 0.3),
+      hp,
+      maxHp,
+      dps: src.dps || 0,
+      heal: src.heal || 0,
+      attackSpeed: src.attackSpeed > 0 ? src.attackSpeed : 1,
+      range: Math.max(0.8, src.range || 0.5),
+      speed: Math.max(0.35, src.speed || 1),
+      flying: !!src.flying,
+      jumpWalls: !!src.jumpWalls,
+      jumpT: 0,
+      jumpDur: 0,
+      jumpCell: -1,
+      role: src.role,
+      housing: 0,
+      target: null,
+      path: null,
+      pathT: 0,
+      retargetT: 0,
+      atkCd: 0.2 + Math.random() * 0.35,
+      anim: 0,
+      animTime: 0,
+      hitT: 0,
+      bob: Math.random() * 6,
+      dead: false,
+      face: src.face || 1,
+      moveDir: 0,
+      attackDir: 0,
+      deathT: null,
+      deathDir: 0,
+      temporary: true,
+      clone: true,
+      sourceId: src.id,
+      expiresAt: expiresAt,
+      stats: st || null
+    };
+    S.units.push(u);
+    addEffect('puff', u.x, u.y, 0.6, 14);
+    addEffect('spark', u.x, u.y, 0.5, 11);
+    return u;
+  }
+
+  function cloneFriendlyTroops(x, y, st) {
+    st = st || {};
+    const radius = numOr(st.radius, 3);
+    const budget = Math.min(TEMP_CAPS.maxCloneHousing,
+      Math.max(1, (st.count | 0) || 6));
+    const duration = Math.max(2, numOr(st.duration, 20));
+    const expiresAt = S.clock + duration;
+    const list = [];
+    for (let i = 0; i < S.units.length; i++) {
+      const u = S.units[i];
+      if (!cloneableUnit(u)) continue;
+      if (!inSpellRadius({ x, y, r: radius }, u.x, u.y, 0.1)) continue;
+      list.push({ u, d: Math.hypot(u.x - x, u.y - y) });
+    }
+    list.sort((a, b) => a.d - b.d);
+
+    let spentHousing = 0;
+    let made = 0;
+    for (let i = 0; i < list.length; i++) {
+      if (made >= TEMP_CAPS.maxClones) break;
+      if (tempUnitCount() >= TEMP_CAPS.maxUnits) break;
+      const src = list[i].u;
+      const house = Math.max(1, src.housing || (src.def && src.def.housing) || 1);
+      if (spentHousing + house > budget) continue;
+      const c = cloneUnitFrom(src, st, expiresAt);
+      if (!c) break;
+      spentHousing += house;
+      made++;
+    }
+    if (made) sfx('magic');
+    return made;
+  }
+
+  // Временные войска исчезают без death-анимации и без влияния на счёт.
+  function expireTemporaryUnits() {
+    let n = 0;
+    for (let i = S.units.length - 1; i >= 0; i--) {
+      const u = S.units[i];
+      if (!u.temporary || u.dead) continue;
+      if (u.expiresAt == null || S.clock < u.expiresAt) continue;
+      addEffect('puff', u.x, u.y, 0.5, 12);
+      if (u.tempKind === 'bat' || u.flying) addEffect('wind', u.x, u.y, 0.45, 22);
+      else addEffect('spark', u.x, u.y, 0.4, 8);
+      S.units.splice(i, 1);
+      n++;
+    }
+    return n;
+  }
+
   function armyLeft() {
     let n = 0;
     for (const k in S.army) n += S.army[k] || 0;
@@ -1649,6 +1917,18 @@
     return u && u.rageFactor > 1 ? u.rageFactor : 1;
   }
 
+  // Попутный ветер: отдельный множитель скорости движения и темпа атак.
+  // Не трогает урон — чтобы не складываться с яростью в двойной бонус урона.
+  function windMult(u) {
+    return u && u.windFactor > 1 ? u.windFactor : 1;
+  }
+
+  // Кулдаун атаки с учётом ветра (база / factor — быстрее бьёт).
+  function attackCooldownFor(u, base) {
+    const cd = base > 0 ? base : 1;
+    return cd / windMult(u);
+  }
+
   // Замедление от смоляной лужи и паутины: множитель скорости, пока идёт slowUntil.
   function slowMult(u) {
     if (!u) return 1;
@@ -1664,7 +1944,7 @@
   }
 
   function moveMult(u) {
-    return rageMult(u) * slowMult(u) * cryMult(u);
+    return rageMult(u) * windMult(u) * slowMult(u) * cryMult(u);
   }
 
   // Длительность дуги прыжка подбираем по скорости, чтобы всадник
@@ -1892,7 +2172,7 @@
   /* ================= атака юнитов ================= */
   function unitAttack(u, b) {
     if (u.atkCd > 0 || !b || b.destroyed) return;
-    u.atkCd = u.attackSpeed;
+    u.atkCd = attackCooldownFor(u, u.attackSpeed);
     u.anim = 0.42;
     const tp = targetPoint(u, b);
     u.attackDir = Math.atan2(tp.y - u.y, tp.x - u.x);
@@ -1972,7 +2252,7 @@
       u.wasMoving = true;
     }
     if (u.atkCd <= 0) {
-      u.atkCd = 0.5;
+      u.atkCd = attackCooldownFor(u, 0.5);
       const heal = (u.heal || 30) * 0.5;
       let did = false;
       for (let i = 0; i < S.units.length; i++) {
@@ -2496,8 +2776,8 @@
       dur: dur || 0.5,
       size: size || 16,
       rot: Math.random() * TAU,
-      vx: kind === 'puff' ? (Math.random() - 0.5) * 0.4 : 0,
-      vy: kind === 'puff' ? -0.3 - Math.random() * 0.5 : 0
+      vx: (kind === 'puff' || kind === 'dust') ? (Math.random() - 0.5) * 0.45 : 0,
+      vy: (kind === 'puff' || kind === 'dust') ? -0.25 - Math.random() * 0.5 : 0
     });
   }
 
@@ -2505,7 +2785,7 @@
     for (let i = S.effects.length - 1; i >= 0; i--) {
       const e = S.effects[i];
       e.t += dt;
-      if (e.kind === 'puff') { e.x += e.vx * dt; e.y += e.vy * dt; }
+      if (e.kind === 'puff' || e.kind === 'dust') { e.x += e.vx * dt; e.y += e.vy * dt; }
       if (e.t >= e.dur) S.effects.splice(i, 1);
     }
     // дым разрушенных зданий
@@ -2633,6 +2913,69 @@
     }
   }
 
+  function triggerShake(mag, dur) {
+    S.shake = {
+      t: 0,
+      dur: Math.max(0.15, dur || 0.45),
+      mag: Math.max(2, mag || 8),
+      seed: Math.random() * 10
+    };
+  }
+
+  function updateShake(dt) {
+    if (!S.shake) return;
+    S.shake.t += dt;
+    if (S.shake.t >= S.shake.dur) S.shake = null;
+  }
+
+  // Тряска доски: сдвигаем уже открытую изометрическую камеру.
+  function applyShake(ctx) {
+    if (!S.shake) return;
+    const k = 1 - clamp(S.shake.t / S.shake.dur, 0, 1);
+    const z = Math.max(0.35, (Sky.Iso && Sky.Iso.cam && Sky.Iso.cam.zoom) || 1);
+    const mag = S.shake.mag * k * k / z;
+    const t = S.shake.t;
+    const s = S.shake.seed;
+    ctx.translate(Math.sin(t * 47 + s) * mag, Math.cos(t * 61 + s) * mag * 0.6);
+  }
+
+  // «Обвал»: рвёт здания и стены в радиусе. Свои войска не задевает.
+  function applyQuake(sp, st) {
+    st = st || {};
+    const x = sp.x, y = sp.y;
+    const r = numOr(sp.r, numOr(st.radius, 3));
+    const dmg = Math.max(20, numOr(st.damage, 240));
+    const wallFactor = Math.max(1, numOr(st.wallFactor, 3));
+    let buildings = 0, walls = 0;
+
+    for (let i = 0; i < S.buildings.length; i++) {
+      const b = S.buildings[i];
+      if (b.destroyed) continue;
+      if (rectDist(x, y, b) > r) continue;
+      damageBuilding(b, dmg, 'spell');
+      buildings++;
+    }
+    for (let i = 0; i < S.walls.length; i++) {
+      const w = S.walls[i];
+      if (w.destroyed) continue;
+      if (rectDist(x, y, w) > r) continue;
+      damageBuilding(w, dmg * wallFactor, 'spell');
+      walls++;
+    }
+
+    addEffect('explosion', x, y, 0.75, Math.max(34, r * 13));
+    const dust = Math.min(18, 8 + Math.round(r * 2));
+    for (let i = 0; i < dust; i++) {
+      const a = Math.random() * TAU;
+      const rr = Math.sqrt(Math.random()) * r;
+      addEffect('dust', x + Math.cos(a) * rr, y + Math.sin(a) * rr,
+        0.75 + Math.random() * 0.5, 12 + Math.random() * 14);
+    }
+    triggerShake(7 + r * 1.6, 0.5);
+    sfx('boom');
+    return { buildings, walls, damage: dmg, wallFactor, radius: r };
+  }
+
   function castSpellAt(tx, ty) {
     if (!S.selectedSpell || S.over) return;
     if (tx < 0 || ty < 0 || tx >= N || ty >= N) return;
@@ -2671,15 +3014,17 @@
     const r = st.radius || 3;
     const dur = st.duration || 0;
     const x = tx + 0.5, y = ty + 0.5;
+    const instant = dur <= 0 || !!INSTANT_SPELLS[id];
     const sp = {
       id, x, y, r,
       color: st.color || '#ffcf57',
       dur,
-      until: S.clock + Math.max(dur, 0.55),
-      instant: dur <= 0,
+      until: S.clock + (instant ? 0.55 : Math.max(dur, 0.55)),
+      instant,
       stats: st,
       seed: Math.random() * 1000
     };
+    let castNote = '';
 
     if (id === 'lightning') {
       const dmg = Math.max(20, st.damage || 200);
@@ -2692,6 +3037,15 @@
       S.lightningFx.push({ x, y, t: 0, dur: 0.55, seed: Math.random() * 1000 });
       addEffect('explosion', x, y, 0.5, 30 + r * 8);
       sfx('tesla');
+    } else if (id === 'quake') {
+      applyQuake(sp, st);
+    } else if (id === 'bones') {
+      summonBones(x, y, st);
+    } else if (id === 'bats') {
+      summonBats(x, y, st);
+    } else if (id === 'double') {
+      const n = cloneFriendlyTroops(x, y, st);
+      if (!n) castNote = 'Нет войск в зоне';
     } else {
       if (id === 'jump') jumpApply(sp);
       sfx('magic');
@@ -2703,15 +3057,18 @@
       clearSpellSelection();
       flashHint('Заклинания закончились');
     } else {
-      flashHint(spellLabel(id) + '!');
+      flashHint(castNote || (spellLabel(id) + '!'));
     }
     updateHint();
   }
 
   function updateSpells(dt) {
     const now = S.clock;
-    // ярость действует только пока юнит стоит в зоне
-    for (let i = 0; i < S.units.length; i++) S.units[i].rageFactor = 0;
+    // ярость и ветер действуют только пока юнит стоит в зоне
+    for (let i = 0; i < S.units.length; i++) {
+      S.units[i].rageFactor = 0;
+      S.units[i].windFactor = 0;
+    }
 
     const keep = [];
     for (let i = 0; i < S.activeSpells.length; i++) {
@@ -2744,6 +3101,20 @@
           const u = S.units[k];
           if (u.dead || !inSpellRadius(sp, u.x, u.y, 0.2)) continue;
           u.rageFactor = Math.max(u.rageFactor || 0, factor);
+        }
+      } else if (sp.id === 'tailwind') {
+        const st = sp.stats || {};
+        const factor = Math.max(1.05, numOr(st.speedFactor, numOr(st.factor, 1.6)));
+        for (let k = 0; k < S.units.length; k++) {
+          const u = S.units[k];
+          if (u.dead || !inSpellRadius(sp, u.x, u.y, 0.2)) continue;
+          u.windFactor = Math.max(u.windFactor || 0, factor);
+        }
+        if (dt > 0 && Math.random() < dt * 3.5) {
+          const a = Math.random() * TAU;
+          const rr = Math.sqrt(Math.random()) * (sp.r || 3);
+          addEffect('wind', sp.x + Math.cos(a) * rr, sp.y + Math.sin(a) * rr,
+            0.65, 24 + Math.random() * 18);
         }
       } else if (sp.id === 'jump') {
         jumpApply(sp);
@@ -2778,6 +3149,9 @@
       }
     }
     S.activeSpells = keep;
+
+    // Призывы и клоны живут ограниченное время и тихо исчезают.
+    expireTemporaryUnits();
 
     for (let i = S.lightningFx.length - 1; i >= 0; i--) {
       const f = S.lightningFx[i];
@@ -2848,7 +3222,11 @@
     S.activeSpells.length = 0;
     S.lightningFx.length = 0;
     S.heroFx.length = 0;
-    for (let i = 0; i < S.units.length; i++) S.units[i].rageFactor = 0;
+    S.shake = null;
+    for (let i = 0; i < S.units.length; i++) {
+      S.units[i].rageFactor = 0;
+      S.units[i].windFactor = 0;
+    }
     // Герои, побывавшие в бою, уходят на отдых (Принц — быстрее всех).
     const usedHeroes = [];
     for (const id in S.heroUsed) if (S.heroUsed[id]) usedHeroes.push(id);
@@ -4269,6 +4647,20 @@
           ctx.restore();
         }
       }
+      if (sp.id === 'tailwind') {
+        // Попутный ветер: светлые дуги-потоки, бегущие по зоне.
+        ctx.globalAlpha = 0.35 + pulse * 0.2;
+        ctx.strokeStyle = '#e8fbff';
+        ctx.lineWidth = 2.2;
+        for (let k = 0; k < 4; k++) {
+          const a0 = now * 0.0018 + k * TAU / 4 + sp.seed;
+          const rx = rr.rx * (0.45 + (k % 2) * 0.24);
+          const ry = rr.ry * (0.45 + (k % 2) * 0.24);
+          ctx.beginPath();
+          ctx.ellipse(0, 0, rx, ry, 0, a0, a0 + 1.35);
+          ctx.stroke();
+        }
+      }
       // таймер-дуга по краю зоны
       if (left > 0 && sp.dur > 0.4) {
         const k = Math.min(1, left / sp.dur);
@@ -4474,9 +4866,183 @@
     }
   }
 
+  // Костяной отряд: маленький скелет с мечом, в стиле остальных войск.
+  function drawSkeletonUnit(ctx, u, now, p, jumpLift) {
+    const bob = Math.sin(now * 0.007 + u.bob) * 1.4;
+    const moving = u.wasMoving ? 1 : 0;
+    const step = moving ? Math.sin(now * 0.013 + u.bob) * 2.2 : 0;
+    const r = 9;
+    const y = p.y - r * 1.1 - jumpLift + bob;
+
+    ctx.save();
+    ctx.globalAlpha = u.dead ? 0.25 : 0.2;
+    ctx.fillStyle = '#000';
+    ctx.beginPath();
+    ctx.ellipse(p.x, p.y, r * 0.8, r * 0.35, 0, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+
+    if (u.hitT > 0) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(0.6, u.hitT * 3);
+      ctx.beginPath();
+      ctx.arc(p.x, y, r * 1.15, 0, TAU);
+      ctx.fillStyle = '#fff';
+      ctx.fill();
+      ctx.restore();
+    }
+
+    ctx.save();
+    ctx.translate(p.x + (u.face < 0 ? -1 : 1) * step * 0.25, y);
+    ctx.scale(u.face < 0 ? -1 : 1, 1);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    // Ноги-кости
+    ctx.strokeStyle = '#d9d4c3';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(-3, r * 0.5);
+    ctx.lineTo(-5 + step, r * 1.25);
+    ctx.moveTo(3, r * 0.5);
+    ctx.lineTo(5 - step, r * 1.25);
+    ctx.stroke();
+
+    // Рёбра и позвоночник
+    ctx.strokeStyle = '#efeadb';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(0, -r * 0.45);
+    ctx.lineTo(0, r * 0.55);
+    ctx.stroke();
+    ctx.lineWidth = 1.7;
+    for (let i = 0; i < 3; i++) {
+      const yy = -r * 0.1 + i * r * 0.22;
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.42, yy);
+      ctx.quadraticCurveTo(0, yy + 3, r * 0.42, yy);
+      ctx.stroke();
+    }
+
+    // Череп
+    ctx.beginPath();
+    ctx.arc(0, -r * 0.72, r * 0.52, 0, TAU);
+    ctx.fillStyle = '#f2edde';
+    ctx.fill();
+    ctx.strokeStyle = '#4a4438';
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+    ctx.fillStyle = '#2b303b';
+    ctx.beginPath();
+    ctx.arc(-r * 0.2, -r * 0.78, r * 0.13, 0, TAU);
+    ctx.arc(r * 0.2, -r * 0.78, r * 0.13, 0, TAU);
+    ctx.fill();
+    ctx.strokeStyle = '#4a4438';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.18, -r * 0.48);
+    ctx.lineTo(r * 0.18, -r * 0.48);
+    ctx.stroke();
+
+    // Ржавый меч
+    ctx.strokeStyle = '#c7c2b4';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(r * 0.72, -r * 0.6);
+    ctx.lineTo(r * 1.12, -r * 0.95);
+    ctx.stroke();
+    ctx.strokeStyle = '#8a6a3a';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(r * 0.58, -r * 0.42);
+    ctx.lineTo(r * 0.86, -r * 0.7);
+    ctx.stroke();
+    ctx.restore();
+
+    if (u.atkCd > 0.5) {
+      ctx.save();
+      ctx.globalAlpha = 0.5;
+      ctx.strokeStyle = '#f2edde';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(p.x, y, r * 1.7, 0, TAU);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  // Ночные крылья: летучая мышь с машущими крыльями.
+  function drawBatUnit(ctx, u, now, p, jumpLift) {
+    const bob = Math.sin(now * 0.008 + u.bob) * 2;
+    const lift = 24 + jumpLift;
+    const y = p.y - lift + bob;
+    const flap = Math.sin(now * 0.022 + u.bob) * 0.65;
+    const r = 8;
+
+    ctx.save();
+    ctx.globalAlpha = 0.16;
+    ctx.fillStyle = '#000';
+    ctx.beginPath();
+    ctx.ellipse(p.x, p.y, r * 1.1, r * 0.4, 0, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+
+    if (u.hitT > 0) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(0.6, u.hitT * 3);
+      ctx.beginPath();
+      ctx.arc(p.x, y, r * 1.2, 0, TAU);
+      ctx.fillStyle = '#fff';
+      ctx.fill();
+      ctx.restore();
+    }
+
+    ctx.save();
+    ctx.translate(p.x, y);
+    ctx.scale(u.face < 0 ? -1 : 1, 1);
+
+    // Крылья: два зубчатых силуэта
+    ctx.fillStyle = '#3b2f52';
+    ctx.strokeStyle = '#1f1830';
+    ctx.lineWidth = 1.4;
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(side * 2, -1);
+      ctx.quadraticCurveTo(side * (10 + flap * 5), -9 - flap * 4, side * (15 + flap * 4), -3);
+      ctx.lineTo(side * (12 + flap * 3), 2);
+      ctx.lineTo(side * (9 + flap * 2), -1);
+      ctx.lineTo(side * (6 + flap), 3);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Тело и уши
+    ctx.beginPath();
+    ctx.ellipse(0, 1.5, r * 0.5, r * 0.68, 0, 0, TAU);
+    ctx.fillStyle = '#5a4a72';
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#3b2f52';
+    ctx.beginPath();
+    ctx.moveTo(-4, -4); ctx.lineTo(-1.5, -8.5); ctx.lineTo(0, -4.5);
+    ctx.moveTo(1.5, -4); ctx.lineTo(3.5, -8.5); ctx.lineTo(5, -4);
+    ctx.fill();
+    ctx.fillStyle = '#ff6b6b';
+    ctx.beginPath();
+    ctx.arc(-2, -1, 1.2, 0, TAU);
+    ctx.arc(2.4, -1, 1.2, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+  }
+
   function drawUnit(ctx, u, now) {
     const p = Sky.Iso.project(u.x, u.y);
     const jumpLift = jumpLiftPx(u);
+
+    // Временные призывы рисуем сами: у них нет спрайтов/SPEC в units.js.
+    if (u.tempKind === 'skeleton') { drawSkeletonUnit(ctx, u, now, p, jumpLift); return; }
+    if (u.tempKind === 'bat') { drawBatUnit(ctx, u, now, p, jumpLift); return; }
 
     if (Sky.Assets && Sky.Assets.unitFrame && Sky.Assets.hasUnit && Sky.Assets.hasUnit(u.id)) {
       let anim = 'idle';
@@ -4761,6 +5327,17 @@
         ctx.arc(p.x, p.y, e.size * (0.4 + k * 0.6), 0, TAU);
         ctx.fillStyle = '#f2f2f2';
         ctx.fill();
+      } else if (e.kind === 'dust') {
+        ctx.globalAlpha = (1 - k) * 0.55;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, e.size * (0.35 + k * 0.95), 0, TAU);
+        ctx.fillStyle = '#b39068';
+        ctx.fill();
+        ctx.globalAlpha = (1 - k) * 0.25;
+        ctx.beginPath();
+        ctx.arc(p.x - e.size * 0.18, p.y - e.size * 0.15, e.size * (0.2 + k * 0.5), 0, TAU);
+        ctx.fillStyle = '#e3c9a4';
+        ctx.fill();
       } else if (e.kind === 'slash') {
         ctx.globalAlpha = (1 - k) * 0.9;
         ctx.strokeStyle = '#ffffff';
@@ -4893,7 +5470,14 @@
   }
 
   function drawSpellOverlay(ctx, now) {
-    if (!S.activeSpells.length && !S.lightningFx.length) return;
+    if (!S.activeSpells.length && !S.lightningFx.length) {
+      let needsUnits = false;
+      for (let i = 0; i < S.units.length; i++) {
+        const u = S.units[i];
+        if (!u.dead && (u.windFactor > 1 || u.clone)) { needsUnits = true; break; }
+      }
+      if (!needsUnits) return;
+    }
     // ярость: аура вокруг юнитов в зоне
     for (let i = 0; i < S.units.length; i++) {
       const u = S.units[i];
@@ -4912,6 +5496,50 @@
       ctx.beginPath();
       ctx.arc(p.x + (pulse - 0.5) * 24, p.y - 24 - pulse * 8, 2.5, 0, TAU);
       ctx.fill();
+      ctx.restore();
+    }
+
+    // Попутный ветер: белые штрихи-потоки за спиной юнита.
+    for (let i = 0; i < S.units.length; i++) {
+      const u = S.units[i];
+      if (u.dead || !(u.windFactor > 1)) continue;
+      const p = Sky.Iso.project(u.x, u.y);
+      const dir = u.wasMoving ? (u.moveDir || 0) : (u.face < 0 ? Math.PI : 0);
+      const dx = Math.cos(dir), dy = Math.sin(dir);
+      const lift = (u.flying ? 24 : 0) + 14;
+      const speed = (u.windFactor - 1);
+      ctx.save();
+      ctx.strokeStyle = '#e8fbff';
+      ctx.lineWidth = 1.8;
+      ctx.lineCap = 'round';
+      for (let k = 0; k < 3; k++) {
+        const ph = ((now * 0.012 + k * 0.31 + u.bob) % 1 + 1) % 1;
+        const back = 12 + ph * (22 + speed * 10);
+        const x = p.x - dx * back + (k - 1) * 5;
+        const y = p.y - lift - dy * back + (k - 1) * 2;
+        ctx.globalAlpha = 0.55 * (1 - ph);
+        ctx.beginPath();
+        ctx.moveTo(x - dx * 8, y - dy * 8);
+        ctx.quadraticCurveTo(x + 6, y - 4, x + 16, y - 1);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Клоны: лёгкое фиолетовое кольцо, чтобы их отличать от настоящих войск.
+    for (let i = 0; i < S.units.length; i++) {
+      const u = S.units[i];
+      if (u.dead || !u.clone) continue;
+      const p = Sky.Iso.project(u.x, u.y);
+      const pulse = 0.5 + 0.5 * Math.sin(now * 0.009 + u.bob);
+      ctx.save();
+      ctx.globalAlpha = 0.35 + pulse * 0.25;
+      ctx.strokeStyle = '#c9a6ff';
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y, 12 + pulse * 2, 6 + pulse, 0, 0, TAU);
+      ctx.stroke();
       ctx.restore();
     }
 
@@ -5407,6 +6035,7 @@
     try {
       drawSky(ctx, now);
       Sky.Iso.begin(ctx);
+      applyShake(ctx);
       drawTerrain(ctx, now);
       drawDeployZone(ctx, now);
       drawSpellZones(ctx, now);
@@ -5494,6 +6123,7 @@
   function update(dt) {
     if (!S.active) return;
     S.clock += dt;
+    updateShake(dt);
     if (!S.over) {
       if (S.started) {
         S.timeLeft = Math.max(0, S.timeLeft - dt);
@@ -5808,6 +6438,7 @@
       S.traps.length = 0;
       S.activeSpells.length = 0;
       S.lightningFx.length = 0;
+      S.shake = null;
       S.heroFx.length = 0;
       S.heroAbility = {};
       const fx = fxModule();
@@ -5868,7 +6499,19 @@
     trapMatches: trapMatches,
     inSpellRadius: inSpellRadius,
     slowMult: slowMult,
+    windMult: windMult,
+    moveMult: moveMult,
+    attackCooldownFor: attackCooldownFor,
     unitDamageMult: unitDamageMult,
+    applyQuake: applyQuake,
+    castSpellAt: castSpellAt,
+    summonBones: summonBones,
+    summonBats: summonBats,
+    cloneFriendlyTroops: cloneFriendlyTroops,
+    expireTemporaryUnits: expireTemporaryUnits,
+    tempUnitCount: tempUnitCount,
+    TEMP_CAPS: TEMP_CAPS,
+    INSTANT_SPELLS: INSTANT_SPELLS,
     deathBombDamage: deathBombDamage,
     deathBombRadius: deathBombRadius,
     bombTowerBlast: bombTowerBlast,

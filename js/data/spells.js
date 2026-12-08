@@ -12,6 +12,7 @@
     "radius": 2,
     "color": "#f2d24b",
     "projectile": "lightning",
+    "effect": "damage",
     "desc": "Бьёт молнией по небольшой площади. Хорошо добивает раненую оборону.",
     "levels": [
       {
@@ -32,7 +33,10 @@
         "time": 25,
         "radius": 2,
         "duration": 0,
-        "damage": 180
+        "damage": 180,
+        "researchCost": 50000,
+        "researchTime": 7200,
+        "researchLab": 1
       },
       {
         "lvl": 3,
@@ -42,7 +46,10 @@
         "time": 30,
         "radius": 2,
         "duration": 0,
-        "damage": 210
+        "damage": 210,
+        "researchCost": 100000,
+        "researchTime": 14400,
+        "researchLab": 2
       },
       {
         "lvl": 4,
@@ -52,7 +59,10 @@
         "time": 35,
         "radius": 2,
         "duration": 0,
-        "damage": 240
+        "damage": 240,
+        "researchCost": 200000,
+        "researchTime": 21600,
+        "researchLab": 3
       },
       {
         "lvl": 5,
@@ -62,7 +72,10 @@
         "time": 45,
         "radius": 2,
         "duration": 0,
-        "damage": 270
+        "damage": 270,
+        "researchCost": 600000,
+        "researchTime": 86400,
+        "researchLab": 6
       },
       {
         "lvl": 6,
@@ -72,7 +85,10 @@
         "time": 60,
         "radius": 2,
         "duration": 0,
-        "damage": 320
+        "damage": 320,
+        "researchCost": 1500000,
+        "researchTime": 129600,
+        "researchLab": 7
       },
       {
         "lvl": 7,
@@ -82,7 +98,10 @@
         "time": 75,
         "radius": 2,
         "duration": 0,
-        "damage": 400
+        "damage": 400,
+        "researchCost": 2500000,
+        "researchTime": 259200,
+        "researchLab": 8
       }
     ]
   },
@@ -95,6 +114,7 @@
     "radius": 5,
     "color": "#6fe0a0",
     "projectile": "heal",
+    "effect": "heal",
     "desc": "Накрывает зону и постепенно лечит войска внутри. Держит армию живой под обстрелом.",
     "levels": [
       {
@@ -115,7 +135,10 @@
         "time": 35,
         "radius": 5,
         "duration": 12,
-        "heal": 820
+        "heal": 820,
+        "researchCost": 75000,
+        "researchTime": 10800,
+        "researchLab": 2
       },
       {
         "lvl": 3,
@@ -125,7 +148,10 @@
         "time": 40,
         "radius": 5,
         "duration": 12,
-        "heal": 1025
+        "heal": 1025,
+        "researchCost": 150000,
+        "researchTime": 21600,
+        "researchLab": 4
       },
       {
         "lvl": 4,
@@ -135,7 +161,10 @@
         "time": 45,
         "radius": 5,
         "duration": 12,
-        "heal": 1230
+        "heal": 1230,
+        "researchCost": 300000,
+        "researchTime": 43200,
+        "researchLab": 5
       },
       {
         "lvl": 5,
@@ -145,7 +174,10 @@
         "time": 50,
         "radius": 5,
         "duration": 12,
-        "heal": 1435
+        "heal": 1435,
+        "researchCost": 900000,
+        "researchTime": 86400,
+        "researchLab": 6
       },
       {
         "lvl": 6,
@@ -155,7 +187,10 @@
         "time": 55,
         "radius": 5,
         "duration": 12,
-        "heal": 1640
+        "heal": 1640,
+        "researchCost": 1800000,
+        "researchTime": 129600,
+        "researchLab": 7
       },
       {
         "lvl": 7,
@@ -165,7 +200,10 @@
         "time": 60,
         "radius": 5,
         "duration": 12,
-        "heal": 1845
+        "heal": 1845,
+        "researchCost": 3000000,
+        "researchTime": 259200,
+        "researchLab": 8
       }
     ]
   },
@@ -178,6 +216,7 @@
     "radius": 5,
     "color": "#e05a2a",
     "projectile": "rage",
+    "effect": "factor",
     "desc": "Ускоряет и усиливает войска в зоне: больше урона, больше скорости.",
     "levels": [
       {
@@ -198,7 +237,10 @@
         "time": 45,
         "radius": 5,
         "duration": 18,
-        "factor": 1.4
+        "factor": 1.4,
+        "researchCost": 400000,
+        "researchTime": 21600,
+        "researchLab": 3
       },
       {
         "lvl": 3,
@@ -208,7 +250,10 @@
         "time": 50,
         "radius": 5,
         "duration": 18,
-        "factor": 1.5
+        "factor": 1.5,
+        "researchCost": 800000,
+        "researchTime": 43200,
+        "researchLab": 4
       },
       {
         "lvl": 4,
@@ -218,7 +263,10 @@
         "time": 55,
         "radius": 5,
         "duration": 18,
-        "factor": 1.6
+        "factor": 1.6,
+        "researchCost": 1000000,
+        "researchTime": 86400,
+        "researchLab": 5
       },
       {
         "lvl": 5,
@@ -228,7 +276,10 @@
         "time": 60,
         "radius": 5,
         "duration": 18,
-        "factor": 1.7
+        "factor": 1.7,
+        "researchCost": 2000000,
+        "researchTime": 172800,
+        "researchLab": 6
       }
     ]
   },
@@ -241,6 +292,7 @@
     "radius": 4,
     "color": "#c07ad0",
     "projectile": "jump",
+    "effect": "none",
     "desc": "Открывает проход в стенах: войска проходят сквозь них, пока действует заклинание.",
     "levels": [
       {
@@ -259,7 +311,10 @@
         "currency": "elixir",
         "time": 60,
         "radius": 4,
-        "duration": 40
+        "duration": 40,
+        "researchCost": 1000000,
+        "researchTime": 86400,
+        "researchLab": 5
       },
       {
         "lvl": 3,
@@ -268,7 +323,10 @@
         "currency": "elixir",
         "time": 75,
         "radius": 4,
-        "duration": 60
+        "duration": 60,
+        "researchCost": 2000000,
+        "researchTime": 172800,
+        "researchLab": 8
       }
     ]
   },
@@ -281,6 +339,7 @@
     "radius": 4,
     "color": "#7fd0f0",
     "projectile": "freeze",
+    "effect": "none",
     "desc": "Замораживает оборону в зоне: она не стреляет, пока действует лёд.",
     "levels": [
       {
@@ -299,7 +358,10 @@
         "currency": "elixir",
         "time": 55,
         "radius": 4,
-        "duration": 3.0
+        "duration": 3.0,
+        "researchCost": 1200000,
+        "researchTime": 86400,
+        "researchLab": 7
       },
       {
         "lvl": 3,
@@ -308,7 +370,10 @@
         "currency": "elixir",
         "time": 65,
         "radius": 4,
-        "duration": 3.5
+        "duration": 3.5,
+        "researchCost": 1700000,
+        "researchTime": 129600,
+        "researchLab": 8
       },
       {
         "lvl": 4,
@@ -317,7 +382,10 @@
         "currency": "elixir",
         "time": 75,
         "radius": 4,
-        "duration": 4.0
+        "duration": 4.0,
+        "researchCost": 3000000,
+        "researchTime": 172800,
+        "researchLab": 8
       },
       {
         "lvl": 5,
@@ -326,7 +394,10 @@
         "currency": "elixir",
         "time": 90,
         "radius": 4,
-        "duration": 4.5
+        "duration": 4.5,
+        "researchCost": 4200000,
+        "researchTime": 216000,
+        "researchLab": 8
       }
     ]
   },
@@ -339,6 +410,7 @@
     "radius": 4,
     "color": "#7fbf3f",
     "projectile": "poison",
+    "effect": "dps",
     "desc": "Травит оборону и защитников в зоне, замедляет их стрельбу. Лучшее средство против плотной защиты.",
     "levels": [
       {
@@ -359,7 +431,10 @@
         "time": 70,
         "radius": 4,
         "duration": 8,
-        "dps": 127
+        "dps": 127,
+        "researchCost": 5000,
+        "researchTime": 21600,
+        "researchLab": 6
       },
       {
         "lvl": 3,
@@ -369,7 +444,10 @@
         "time": 80,
         "radius": 4,
         "duration": 8,
-        "dps": 160
+        "dps": 160,
+        "researchCost": 10000,
+        "researchTime": 64800,
+        "researchLab": 7
       },
       {
         "lvl": 4,
@@ -379,7 +457,10 @@
         "time": 90,
         "radius": 4,
         "duration": 8,
-        "dps": 198
+        "dps": 198,
+        "researchCost": 21500,
+        "researchTime": 172800,
+        "researchLab": 8
       }
     ]
   },
@@ -392,6 +473,7 @@
     "radius": 4,
     "color": "#9b6cff",
     "projectile": "curse",
+    "effect": "curse",
     "desc": "Накрывает оборону фиолетовым проклятием: она стреляет на 30% медленнее и наносит на 20% меньше урона.",
     "levels": [
       {
@@ -414,7 +496,10 @@
         "radius": 4.5,
         "duration": 9,
         "attackSlow": 0.7,
-        "damageFactor": 0.8
+        "damageFactor": 0.8,
+        "researchCost": 9000,
+        "researchTime": 12600,
+        "researchLab": 2
       },
       {
         "lvl": 3,
@@ -425,7 +510,10 @@
         "radius": 4.5,
         "duration": 10,
         "attackSlow": 0.7,
-        "damageFactor": 0.8
+        "damageFactor": 0.8,
+        "researchCost": 12500,
+        "researchTime": 14400,
+        "researchLab": 3
       },
       {
         "lvl": 4,
@@ -436,9 +524,291 @@
         "radius": 5,
         "duration": 12,
         "attackSlow": 0.7,
-        "damageFactor": 0.8
+        "damageFactor": 0.8,
+        "researchCost": 20000,
+        "researchTime": 16200,
+        "researchLab": 4
       }
     ]
+  },
+  "quake": {
+    "id": "quake",
+    "name": "Обвал",
+    "kind": "spell",
+    "unlockTH": 8,
+    "housing": 1,
+    "radius": 4,
+    "color": "#c98a4b",
+    "projectile": "quake",
+    "effect": "quake",
+    "desc": "Обвал бьёт по площади и втрое сильнее разрушает стены. Помогает вскрыть плотное кольцо обороны.",
+    "levels": [
+      {
+        "lvl": 1,
+        "th": 8,
+        "cost": 800,
+        "currency": "elixir",
+        "time": 30,
+        "radius": 4,
+        "duration": 0,
+        "damage": 420
+      },
+      {
+        "lvl": 2,
+        "th": 8,
+        "cost": 1000,
+        "currency": "elixir",
+        "time": 40,
+        "radius": 4,
+        "duration": 0,
+        "damage": 560,
+        "researchCost": 6000,
+        "researchTime": 43200,
+        "researchLab": 6
+      },
+      {
+        "lvl": 3,
+        "th": 9,
+        "cost": 1200,
+        "currency": "elixir",
+        "time": 50,
+        "radius": 4,
+        "duration": 0,
+        "damage": 700,
+        "researchCost": 12000,
+        "researchTime": 86400,
+        "researchLab": 7
+      },
+      {
+        "lvl": 4,
+        "th": 10,
+        "cost": 1500,
+        "currency": "elixir",
+        "time": 60,
+        "radius": 4,
+        "duration": 0,
+        "damage": 840,
+        "researchCost": 25500,
+        "researchTime": 259200,
+        "researchLab": 8
+      }
+    ],
+    "wallFactor": 3
+  },
+  "tailwind": {
+    "id": "tailwind",
+    "name": "Попутный ветер",
+    "kind": "spell",
+    "unlockTH": 8,
+    "housing": 1,
+    "radius": 4,
+    "color": "#ffb347",
+    "projectile": "tailwind",
+    "effect": "haste",
+    "desc": "Попутный ветер разгоняет войска в зоне: они быстрее бегут и чаще атакуют.",
+    "levels": [
+      {
+        "lvl": 1,
+        "th": 8,
+        "cost": 600,
+        "currency": "elixir",
+        "time": 25,
+        "radius": 4,
+        "duration": 8,
+        "speedFactor": 1.5
+      },
+      {
+        "lvl": 2,
+        "th": 8,
+        "cost": 750,
+        "currency": "elixir",
+        "time": 30,
+        "radius": 4,
+        "duration": 10,
+        "speedFactor": 1.7,
+        "researchCost": 8000,
+        "researchTime": 86400,
+        "researchLab": 6
+      },
+      {
+        "lvl": 3,
+        "th": 9,
+        "cost": 900,
+        "currency": "elixir",
+        "time": 35,
+        "radius": 4,
+        "duration": 12,
+        "speedFactor": 1.9,
+        "researchCost": 17000,
+        "researchTime": 172800,
+        "researchLab": 7
+      },
+      {
+        "lvl": 4,
+        "th": 10,
+        "cost": 1100,
+        "currency": "elixir",
+        "time": 40,
+        "radius": 4,
+        "duration": 14,
+        "speedFactor": 2.1,
+        "researchCost": 30000,
+        "researchTime": 259200,
+        "researchLab": 8
+      }
+    ]
+  },
+  "bones": {
+    "id": "bones",
+    "name": "Костяной отряд",
+    "kind": "spell",
+    "unlockTH": 8,
+    "housing": 1,
+    "radius": 3,
+    "color": "#e8e2d0",
+    "projectile": "bones",
+    "effect": "summon",
+    "desc": "Поднимает из земли отряд скелетов. Они отвлекают оборону и выигрывают время для основных войск.",
+    "levels": [
+      {
+        "lvl": 1,
+        "th": 8,
+        "cost": 350,
+        "currency": "dark",
+        "time": 60,
+        "radius": 3,
+        "duration": 20,
+        "count": 8
+      },
+      {
+        "lvl": 2,
+        "th": 9,
+        "cost": 450,
+        "currency": "dark",
+        "time": 70,
+        "radius": 3,
+        "duration": 24,
+        "count": 11,
+        "researchCost": 11000,
+        "researchTime": 43200,
+        "researchLab": 7
+      },
+      {
+        "lvl": 3,
+        "th": 10,
+        "cost": 600,
+        "currency": "dark",
+        "time": 80,
+        "radius": 3,
+        "duration": 28,
+        "count": 14,
+        "researchCost": 17000,
+        "researchTime": 86400,
+        "researchLab": 8
+      }
+    ],
+    "unit": "skeleton"
+  },
+  "double": {
+    "id": "double",
+    "name": "Двойники",
+    "kind": "spell",
+    "unlockTH": 9,
+    "housing": 2,
+    "radius": 4,
+    "color": "#7fd0f0",
+    "projectile": "double",
+    "effect": "clone",
+    "desc": "Создаёт призрачные копии войск в зоне. Копии живут недолго, зато принимают удар на себя.",
+    "levels": [
+      {
+        "lvl": 1,
+        "th": 9,
+        "cost": 500,
+        "currency": "dark",
+        "time": 70,
+        "radius": 4,
+        "duration": 20,
+        "count": 10
+      },
+      {
+        "lvl": 2,
+        "th": 9,
+        "cost": 700,
+        "currency": "dark",
+        "time": 80,
+        "radius": 4,
+        "duration": 25,
+        "count": 15,
+        "researchCost": 1500000,
+        "researchTime": 86400,
+        "researchLab": 7
+      },
+      {
+        "lvl": 3,
+        "th": 10,
+        "cost": 900,
+        "currency": "dark",
+        "time": 90,
+        "radius": 4,
+        "duration": 30,
+        "count": 20,
+        "researchCost": 2500000,
+        "researchTime": 172800,
+        "researchLab": 8
+      }
+    ]
+  },
+  "bats": {
+    "id": "bats",
+    "name": "Ночные крылья",
+    "kind": "spell",
+    "unlockTH": 10,
+    "housing": 1,
+    "radius": 4,
+    "color": "#8a6bd1",
+    "projectile": "bats",
+    "effect": "summon",
+    "desc": "Призывает стаю ночных крыльев. Стая кружит над обороной и выклёвывает одиночные цели.",
+    "levels": [
+      {
+        "lvl": 1,
+        "th": 10,
+        "cost": 400,
+        "currency": "dark",
+        "time": 60,
+        "radius": 4,
+        "duration": 20,
+        "count": 8
+      },
+      {
+        "lvl": 2,
+        "th": 10,
+        "cost": 550,
+        "currency": "dark",
+        "time": 70,
+        "radius": 4,
+        "duration": 24,
+        "count": 11,
+        "researchCost": 13000,
+        "researchTime": 64800,
+        "researchLab": 8
+      },
+      {
+        "lvl": 3,
+        "th": 10,
+        "cost": 700,
+        "currency": "dark",
+        "time": 80,
+        "radius": 4,
+        "duration": 28,
+        "count": 14,
+        "researchCost": 25500,
+        "researchTime": 129600,
+        "researchLab": 8
+      }
+    ],
+    "unit": "bat"
   }
 };
 })();

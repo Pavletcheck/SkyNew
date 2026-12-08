@@ -31,6 +31,18 @@
   function defOf(id) {
     return (Sky.Data && Sky.Data.units && Sky.Data.units[id]) || null;
   }
+  function spellDefOf(id) {
+    return (Sky.Data && Sky.Data.spells && Sky.Data.spells[id]) || null;
+  }
+  function researchJob() {
+    return (Sky.State && Sky.State.game && Sky.State.game.research && Sky.State.game.research.job) || null;
+  }
+  function researchName(p) {
+    if (!p) return '';
+    const isSpell = p.kind === 'spell';
+    const d = isSpell ? spellDefOf(p.id) : defOf(p.id);
+    return (d && d.name) || p.id || '';
+  }
   function researchableUnits() {
     const all = (Sky.Data && Sky.Data.units) || {};
     const th = Sky.State ? Sky.State.thLevel() : 1;
@@ -40,6 +52,24 @@
       if (!u || u.kind !== 'troop' || !u.levels || u.levels.length < 2) continue;
       if ((u.unlockTH || 1) > th) continue;
       out.push(u);
+    }
+    out.sort(function (a, b) {
+      const ua = a.unlockTH || 1;
+      const ub = b.unlockTH || 1;
+      if (ua !== ub) return ua - ub;
+      return (a.name || a.id).localeCompare(b.name || b.id, 'ru');
+    });
+    return out;
+  }
+  function researchableSpells() {
+    const all = (Sky.Data && Sky.Data.spells) || {};
+    const th = Sky.State ? Sky.State.thLevel() : 1;
+    const out = [];
+    for (const id in all) {
+      const d = all[id];
+      if (!d || !d.levels || !d.levels.length) continue;
+      if ((d.unlockTH || 1) > th) continue;
+      out.push(d);
     }
     out.sort(function (a, b) {
       const ua = a.unlockTH || 1;
@@ -69,6 +99,14 @@
     '.lab-info{display:flex;align-items:center;gap:6px;background:rgba(0,0,0,.2);border-radius:14px;',
     '  padding:7px 10px;margin:6px 0 4px;font-size:13px;color:var(--dim);line-height:1.25;flex:none;}',
     '.lab-info svg{width:22px;height:22px;flex:none;}',
+    '.lab-tabs{display:flex;gap:8px;flex:none;margin:6px 0 2px;max-width:520px;}',
+    '.lab-tab{flex:1;min-height:52px;border-radius:14px;border:3px solid var(--line);background:#22304d;',
+    '  color:var(--dim);font:inherit;font-size:15px;font-weight:800;display:flex;align-items:center;',
+    '  justify-content:center;gap:6px;cursor:pointer;}',
+    '.lab-tab svg{width:22px;height:22px;}',
+    '.lab-tab.active{background:linear-gradient(180deg,#ffe28a,var(--accent-2));color:#3a2a00;}',
+    '@media (max-width:430px){.lab-tab{font-size:13px;min-height:50px;gap:4px;}.lab-tab svg{width:19px;height:19px;}}',
+    '.lab-effect{font-size:12.5px;color:#c3cee4;line-height:1.2;}',
     '.lab-job{flex:none;}',
     '.lab-job:empty{display:none;}',
     '.lab-job-card{display:flex;align-items:center;gap:9px;padding:8px;margin:2px 0 8px;',
@@ -196,11 +234,50 @@
     fallbackUnit(canvas.getContext('2d'), canvas.width, canvas.height, defOf(id));
   }
 
+  function drawSpell(canvas, id) {
+    if (!canvas) return;
+    const w = canvas.clientWidth || (canvas.parentElement && canvas.parentElement.clientWidth) || 86;
+    const h = canvas.clientHeight || (canvas.parentElement && canvas.parentElement.clientHeight) || 86;
+    prep(canvas, w, h);
+    if (Sky.SpellArt && typeof Sky.SpellArt.drawIcon === 'function') {
+      try {
+        Sky.SpellArt.drawIcon(canvas, id);
+        if (hasInk(canvas)) return;
+      } catch (e) { /* запасной вариант */ }
+      prep(canvas, w, h);
+    }
+    // Простая цветная сфера, если арт заклинаний ещё не загрузился.
+    const ctx = canvas.getContext('2d');
+    const d = spellDefOf(id) || {};
+    const col = d.color || '#ffcf57';
+    const cx = canvas.width / 2, cy = canvas.height / 2, rad = Math.min(canvas.width, canvas.height) * 0.3;
+    ctx.save();
+    ctx.globalAlpha = 0.25;
+    ctx.fillStyle = '#000';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + rad, rad, rad * 0.35, 0, 0, TAU);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    const grad = ctx.createRadialGradient(cx - rad * 0.3, cy - rad * 0.35, rad * 0.15, cx, cy, rad);
+    grad.addColorStop(0, '#fff');
+    grad.addColorStop(0.45, col);
+    grad.addColorStop(1, 'rgba(0,0,0,.45)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(cx, cy, rad, 0, TAU);
+    ctx.fill();
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = 'rgba(0,0,0,.4)';
+    ctx.stroke();
+    ctx.restore();
+  }
+
   /* ================= панель ================= */
   let labEl = null;
   let gridEl = null;
   let jobEl = null;
   let labTimer = null;
+  let labTab = 'units';
   let busOff = [];
   let dockWasHidden = true;
   let hadDock = false;
@@ -248,7 +325,7 @@
     if (!st.next) {
       btn = '<button type="button" class="btn lab-btn" disabled>' + icon('check') + '<span>Максимум</span></button>';
     } else if (st.job) {
-      const mine = st.job.unitId === u.id;
+      const mine = st.job.kind !== 'spell' && st.job.unitId === u.id;
       btn = '<button type="button" class="btn lab-btn" disabled>' + icon('clock') +
         '<span>' + (mine ? 'Идёт исследование' : 'Мастерская занята') + '</span></button>';
     } else if (st.err) {
@@ -265,7 +342,8 @@
       : '';
 
     const why = st.err && st.job == null && st.next ? st.err : '';
-    const cls = 'lab-card' + (isMax && !st.next ? ' maxed' : '') + (st.job && st.job.unitId !== u.id ? ' busy' : '');
+    const cls = 'lab-card' + (isMax && !st.next ? ' maxed' : '') +
+      (st.job && !(st.job.kind !== 'spell' && st.job.unitId === u.id) ? ' busy' : '');
 
     return [
       '<div class="' + cls + '" data-unit="' + esc(u.id) + '">',
@@ -284,8 +362,81 @@
     ].join('');
   }
 
+  function spellEffectText(d, ld) {
+    if (!ld) return '';
+    const parts = [];
+    if (ld.damage != null) parts.push('Урон ' + fmt(ld.damage));
+    if (ld.heal != null) parts.push('Лечение ' + fmt(ld.heal));
+    if (ld.factor != null) parts.push('Усиление ×' + ld.factor);
+    if (ld.dps != null) parts.push('Урон ' + fmt(ld.dps) + '/с');
+    if (ld.speedFactor != null) parts.push('Скорость ×' + ld.speedFactor);
+    if (ld.count != null) parts.push((d && d.effect === 'clone' ? 'Копии ' : 'Призыв ') + ld.count);
+    if (ld.attackSlow != null) parts.push('Стрельба ×' + ld.attackSlow);
+    if (ld.duration > 0) parts.push(ld.duration + ' с');
+    if (ld.radius) parts.push('R ' + ld.radius);
+    if (d && d.effect === 'quake' && d.wallFactor) parts.push('Стены ×' + d.wallFactor);
+    return parts.join(' · ');
+  }
+
+  function spellCardHTML(d) {
+    const S = Sky.State;
+    const cur = S.spellLevel(d.id);
+    const next = S.spellResearchNextDef(d.id);
+    const err = S.spellResearchError(d.id);
+    const job = researchJob();
+    const mine = !!(job && job.kind === 'spell' && job.spellId === d.id);
+    const isMax = cur > 0 && !next;
+    const curDef = cur > 0 ? S.spellLevelDef(d.id) : d.levels[0];
+    const cost = next ? S.spellResearchCost(d.id) : 0;
+    const secs = next ? S.spellResearchSeconds(d.id) : 0;
+    const curCur = S.spellResearchCurrency ? S.spellResearchCurrency(d.id) : 'elixir';
+
+    let btn;
+    if (isMax) {
+      btn = '<button type="button" class="btn lab-btn" disabled>' + icon('check') + '<span>Максимум</span></button>';
+    } else if (job) {
+      btn = '<button type="button" class="btn lab-btn" disabled>' + icon('clock') +
+        '<span>' + (mine ? 'Идёт исследование' : 'Мастерская занята') + '</span></button>';
+    } else if (cur <= 0) {
+      btn = '<button type="button" class="btn lab-btn poor" disabled>' + icon('lock') +
+        '<span>' + esc(err || ('Цитадель ' + (d.unlockTH || 1))) + '</span></button>';
+    } else if (err) {
+      btn = '<button type="button" class="btn lab-btn poor" disabled>' + icon('lock') +
+        '<span>' + esc(err) + '</span></button>';
+    } else {
+      btn = '<button type="button" class="btn btn-green lab-btn" data-spell-research="' + esc(d.id) + '">' +
+        icon('up') + '<span>Исследовать</span></button>';
+    }
+
+    const costHTML = next
+      ? '<div class="lab-cost' + (curCur === 'dark' ? ' dark' : '') + '">' + icon(curCur) +
+        '<span>' + fmt(cost) + '</span><span class="sep">·</span>' + icon('clock') +
+        '<span>' + timeStr(secs) + '</span></div>'
+      : '';
+
+    const why = (err && !job && next) ? err : '';
+    const cls = 'lab-card spell-card' + (isMax ? ' maxed' : '') + (job && !mine ? ' busy' : '');
+
+    return [
+      '<div class="' + cls + '" data-spell="' + esc(d.id) + '">',
+      '  <div class="lab-top">',
+      '    <div class="lab-art"><canvas></canvas><span class="lab-lvl-badge">' + cur + '</span></div>',
+      '    <div class="lab-mid">',
+      '      <div class="lab-name">' + esc(d.name || d.id) + '</div>',
+      '      <div class="lab-level">' + (cur > 0 ? levelLine(cur, next) : 'Закрыто') + '</div>',
+      '      <div class="lab-effect">' + esc(spellEffectText(d, curDef || (next || d.levels[0]))) + '</div>',
+      costHTML,
+      '    </div>',
+      '  </div>',
+      btn,
+      '  <div class="lab-why">' + esc(why) + '</div>',
+      '</div>'
+    ].join('');
+  }
+
   function renderGrid() {
     if (!gridEl || !Sky.State) return;
+    if (labTab === 'spells') { renderSpellGrid(); return; }
     const list = researchableUnits();
     if (!list.length) {
       gridEl.innerHTML = '<div class="lab-empty">' + icon('shield') +
@@ -305,20 +456,43 @@
     });
   }
 
+  function renderSpellGrid() {
+    if (!gridEl || !Sky.State) return;
+    const list = researchableSpells();
+    if (!list.length) {
+      gridEl.innerHTML = '<div class="lab-empty">' + icon('star') +
+        '<div>Заклинания откроются с новой Цитаделью и фабрикой</div></div>';
+      return;
+    }
+    gridEl.innerHTML = list.map(spellCardHTML).join('');
+    gridEl.querySelectorAll('.lab-card[data-spell]').forEach(function (card) {
+      drawSpell(card.querySelector('canvas'), card.getAttribute('data-spell'));
+    });
+    gridEl.querySelectorAll('[data-spell-research]').forEach(function (btn) {
+      btn.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        startSpellResearch(btn.getAttribute('data-spell-research'));
+      });
+    });
+  }
+
   function renderJob() {
     if (!jobEl || !Sky.State) return;
     const S = Sky.State;
-    const job = S.game.research && S.game.research.job;
+    const job = researchJob();
     if (!job) { jobEl.innerHTML = ''; return; }
-    const u = defOf(job.unitId) || {};
+    const isSpell = job.kind === 'spell';
+    const id = isSpell ? job.spellId : job.unitId;
+    const d = isSpell ? spellDefOf(id) : defOf(id);
     const boost = S.researchBoostCost();
     const poor = S.amount('gems') < boost;
     jobEl.innerHTML = [
       '<div class="lab-job-card">',
       '  <div class="lab-job-art"><canvas></canvas></div>',
       '  <div class="lab-job-mid">',
-      '    <div class="lab-job-name">' + esc(u.name || job.unitId) + ' · Ур. ' + (job.to - 1) + ' → ' + job.to + '</div>',
-      '    <div class="lab-job-sub"><span>Свиток пишется…</span><span data-lab-time>' + timeStr(S.researchTimeLeft()) + '</span></div>',
+      '    <div class="lab-job-name">' + esc((d && d.name) || id) + ' · Ур. ' + (job.to - 1) + ' → ' + job.to + '</div>',
+      '    <div class="lab-job-sub"><span>' + (isSpell ? 'Заклинание изучается…' : 'Свиток пишется…') +
+        '</span><span data-lab-time>' + timeStr(S.researchTimeLeft()) + '</span></div>',
       '    <div class="bar lab-job-bar"><i data-lab-bar style="width:0%"></i></div>',
       '  </div>',
       '  <button type="button" class="lab-boost' + (poor ? ' poor' : '') + '" data-boost="' + (poor ? '1' : '0') + '"' +
@@ -326,7 +500,8 @@
         '<span data-lab-boost>' + boost + '</span></button>',
       '</div>'
     ].join('');
-    drawUnit(jobEl.querySelector('canvas'), job.unitId);
+    if (isSpell) drawSpell(jobEl.querySelector('canvas'), id);
+    else drawUnit(jobEl.querySelector('canvas'), job.unitId);
     const btn = jobEl.querySelector('[data-boost]');
     if (btn) btn.addEventListener('click', function () {
       if (btn.getAttribute('data-boost') === '1') {
@@ -342,7 +517,8 @@
       }
       sfx('build_done');
       const done = r.done || {};
-      UI.toast('Свиток готов: ур. ' + (done.level || '?'), 'good', '#i-check');
+      UI.toast((done.kind === 'spell' ? 'Заклинание изучено: ' : 'Свиток готов: ') +
+        ((done.level || '?') + ' ур.'), 'good', '#i-check');
     });
     updateJobTimers();
   }
@@ -373,15 +549,26 @@
   function renderCap() {
     if (!labEl || !Sky.State) return;
     const S = Sky.State;
-    const all = (Sky.Data && Sky.Data.units) || {};
     const th = S.thLevel();
     let done = 0, total = 0;
-    for (const id in all) {
-      const u = all[id];
-      if (!u || u.kind !== 'troop' || !u.levels || u.levels.length < 2) continue;
-      if ((u.unlockTH || 1) > th) continue;
-      total++;
-      if (S.unitLevel(id) > 1) done++;
+    if (labTab === 'spells') {
+      const all = (Sky.Data && Sky.Data.spells) || {};
+      for (const id in all) {
+        const d = all[id];
+        if (!d || !d.levels || d.levels.length < 2) continue;
+        if ((d.unlockTH || 1) > th) continue;
+        total++;
+        if (S.spellLevel(id) > 1) done++;
+      }
+    } else {
+      const all = (Sky.Data && Sky.Data.units) || {};
+      for (const id in all) {
+        const u = all[id];
+        if (!u || u.kind !== 'troop' || !u.levels || u.levels.length < 2) continue;
+        if ((u.unlockTH || 1) > th) continue;
+        total++;
+        if (S.unitLevel(id) > 1) done++;
+      }
     }
     const el = labEl.querySelector('[data-lab-progress]');
     if (el) el.textContent = done + '/' + total;
@@ -389,8 +576,22 @@
     if (lab) lab.textContent = String(S.labLevel());
   }
 
+  function updateTabs() {
+    if (!labEl) return;
+    labEl.querySelectorAll('[data-lab-tab]').forEach(function (btn) {
+      btn.classList.toggle('active', btn.getAttribute('data-lab-tab') === labTab);
+    });
+    const info = labEl.querySelector('[data-lab-info] span');
+    if (info) {
+      info.textContent = labTab === 'spells'
+        ? 'Заклинания изучаются свитками в Мастерской. Одна работа за раз: либо войско, либо заклинание.'
+        : 'Свитки Мастерской делают войска сильнее. Один свиток пишется за раз, готовый уровень остаётся навсегда.';
+    }
+  }
+
   function renderAll() {
     if (!labEl) return;
+    updateTabs();
     renderCap();
     renderJob();
     renderGrid();
@@ -410,13 +611,27 @@
     UI.toast('Свиток: ' + (u.name || id), 'good', '#i-check');
   }
 
+  function startSpellResearch(id) {
+    const S = Sky.State;
+    if (!S || !S.spellResearchStart) return;
+    const r = S.spellResearchStart(id);
+    if (!r || !r.ok) {
+      sfx('error');
+      UI.toast((r && r.error) || 'Не получилось', 'bad', '#i-x');
+      return;
+    }
+    sfx('build_start');
+    const d = spellDefOf(id) || {};
+    UI.toast('Изучаем: ' + (d.name || id), 'good', '#i-check');
+  }
+
   // Готовый свиток видно и с закрытой Мастерской (в том числе после оффлайна).
   if (Sky.Bus && Sky.Bus.on) {
     Sky.Bus.on('research:done', function (p) {
       if (!p || (labEl && document.body.contains(labEl))) return;
-      const u = defOf(p.id) || {};
       if (Sky.Audio && Sky.Audio.play) { try { Sky.Audio.play('build_done'); } catch (e) { /* ignore */ } }
-      UI.toast('Свиток готов: ' + (u.name || p.id) + ' · ур. ' + p.level, 'good', '#i-check');
+      UI.toast((p.kind === 'spell' ? 'Заклинание изучено: ' : 'Свиток готов: ') +
+        researchName(p) + ' · ур. ' + p.level, 'good', '#i-check');
     });
   }
 
@@ -448,8 +663,12 @@
         '<b data-lab-level>0</b><span>·</span>' + icon('star') + '<b data-lab-progress>0/0</b></div>',
       '  <button type="button" class="sky-close" data-close aria-label="Закрыть">' + icon('x') + '</button>',
       '</div>',
-      '<div class="lab-info">' + icon('up') +
+      '<div class="lab-info" data-lab-info>' + icon('up') +
         '<span>Свитки Мастерской делают войска сильнее. Один свиток пишется за раз, готовый уровень остаётся навсегда.</span></div>',
+      '<div class="lab-tabs">',
+      '  <button type="button" class="lab-tab" data-lab-tab="units">' + icon('shield') + '<span>Войска</span></button>',
+      '  <button type="button" class="lab-tab" data-lab-tab="spells">' + icon('star') + '<span>Заклинания</span></button>',
+      '</div>',
       '<div class="lab-job"></div>',
       '<div class="lab-body"><div class="lab-grid"></div></div>'
     ].join('');
@@ -459,6 +678,16 @@
 
     labEl.querySelector('[data-close]').addEventListener('click', function () {
       UI.closeLab();
+    });
+
+    labEl.querySelectorAll('[data-lab-tab]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const tab = btn.getAttribute('data-lab-tab');
+        if (!tab || tab === labTab) return;
+        labTab = tab;
+        sfx('click');
+        renderAll();
+      });
     });
 
     document.body.classList.add('sky-panel-open');
@@ -483,9 +712,9 @@
       }));
       busOff.push(Sky.Bus.on('research:done', function (p) {
         if (!labEl || !document.body.contains(labEl)) return;
-        const u = defOf(p.id) || {};
         sfx('build_done');
-        UI.toast('Готово: ' + (u.name || p.id) + ' · ур. ' + p.level, 'good', '#i-check');
+        UI.toast((p.kind === 'spell' ? 'Заклинание изучено: ' : 'Готово: ') +
+          researchName(p) + ' · ур. ' + p.level, 'good', '#i-check');
         renderAll();
       }));
       const redraw = function () {
@@ -493,8 +722,14 @@
         labEl.querySelectorAll('.lab-card[data-unit]').forEach(function (card) {
           drawUnit(card.querySelector('canvas'), card.getAttribute('data-unit'));
         });
-        const job = Sky.State && Sky.State.game && Sky.State.game.research && Sky.State.game.research.job;
-        if (job && jobEl) drawUnit(jobEl.querySelector('canvas'), job.unitId);
+        labEl.querySelectorAll('.lab-card[data-spell]').forEach(function (card) {
+          drawSpell(card.querySelector('canvas'), card.getAttribute('data-spell'));
+        });
+        const job = researchJob();
+        if (job && jobEl) {
+          if (job.kind === 'spell') drawSpell(jobEl.querySelector('canvas'), job.spellId);
+          else drawUnit(jobEl.querySelector('canvas'), job.unitId);
+        }
       };
       busOff.push(Sky.Bus.on('assets:item', redraw));
       busOff.push(Sky.Bus.on('assets:ready', redraw));

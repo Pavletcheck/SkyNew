@@ -214,6 +214,207 @@
       ctx.fillStyle = '#c7f59a';
       ctx.fill();
       ctx.stroke();
+    } else if (id === 'quake') {
+      // Обвал: трещины по земле и каменные обломки.
+      ctx.strokeStyle = 'rgba(45,28,14,.72)';
+      ctx.lineWidth = 7;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(50, 72);
+      ctx.lineTo(45, 61);
+      ctx.lineTo(52, 53);
+      ctx.lineTo(42, 45);
+      ctx.lineTo(46, 38);
+      ctx.moveTo(52, 53);
+      ctx.lineTo(64, 47);
+      ctx.lineTo(71, 51);
+      ctx.moveTo(45, 61);
+      ctx.lineTo(31, 58);
+      ctx.lineTo(24, 62);
+      ctx.stroke();
+      ctx.strokeStyle = '#f2d7b0';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(50, 72);
+      ctx.lineTo(45, 61);
+      ctx.lineTo(52, 53);
+      ctx.lineTo(42, 45);
+      ctx.lineTo(46, 38);
+      ctx.moveTo(52, 53);
+      ctx.lineTo(64, 47);
+      ctx.lineTo(71, 51);
+      ctx.moveTo(45, 61);
+      ctx.lineTo(31, 58);
+      ctx.lineTo(24, 62);
+      ctx.stroke();
+      ctx.fillStyle = '#9a7350';
+      ctx.strokeStyle = 'rgba(45,28,14,.85)';
+      ctx.lineWidth = 2.4;
+      const rocks = [[62, 65, 9], [37, 73, 7], [70, 37, 6]];
+      for (let i = 0; i < rocks.length; i++) {
+        const rx = rocks[i][0], ry = rocks[i][1], rs = rocks[i][2];
+        ctx.beginPath();
+        ctx.moveTo(rx - rs, ry);
+        ctx.lineTo(rx - rs * 0.35, ry - rs * 0.8);
+        ctx.lineTo(rx + rs * 0.55, ry - rs * 0.45);
+        ctx.lineTo(rx + rs, ry + rs * 0.3);
+        ctx.lineTo(rx, ry + rs * 0.75);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+    } else if (id === 'tailwind') {
+      // Попутный ветер: завихрения и линии потока.
+      ctx.strokeStyle = 'rgba(15,50,80,.55)';
+      ctx.lineWidth = 9;
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 3; i++) {
+        const rr = 29 - i * 7;
+        const a0 = -0.7 + i * 0.35;
+        ctx.beginPath();
+        ctx.arc(50, 51, rr, a0, a0 + 2.2);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = '#e8fbff';
+      ctx.lineWidth = 5;
+      for (let i = 0; i < 3; i++) {
+        const rr = 29 - i * 7;
+        const a0 = -0.7 + i * 0.35;
+        ctx.beginPath();
+        ctx.arc(50, 51, rr, a0, a0 + 2.2);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(22, 68);
+      ctx.quadraticCurveTo(40, 62, 57, 67);
+      ctx.quadraticCurveTo(68, 70, 78, 65);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(80, 64, 2.2, 0, TAU);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+    } else if (id === 'bones') {
+      // Костяной отряд: череп и скрещённые кости.
+      ctx.strokeStyle = 'rgba(58,46,28,.7)';
+      ctx.lineWidth = 10;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(29, 74);
+      ctx.lineTo(71, 34);
+      ctx.moveTo(29, 34);
+      ctx.lineTo(71, 74);
+      ctx.stroke();
+      ctx.strokeStyle = '#f4efdf';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(29, 74);
+      ctx.lineTo(71, 34);
+      ctx.moveTo(29, 34);
+      ctx.lineTo(71, 74);
+      ctx.stroke();
+      // череп
+      ctx.beginPath();
+      ctx.arc(50, 45, 19, 0, TAU);
+      ctx.fillStyle = '#f4efdf';
+      ctx.fill();
+      ctx.strokeStyle = '#3c3428';
+      ctx.lineWidth = 2.8;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.roundRect ? ctx.roundRect(41, 56, 18, 11, 4) : ctx.rect(41, 56, 18, 11);
+      ctx.fillStyle = '#f4efdf';
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#2b303b';
+      ctx.beginPath();
+      ctx.arc(43, 43, 4.3, 0, TAU);
+      ctx.arc(57, 43, 4.3, 0, TAU);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(50, 48);
+      ctx.lineTo(46, 54);
+      ctx.lineTo(54, 54);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#3c3428';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      for (let i = 0; i < 3; i++) {
+        ctx.moveTo(44 + i * 6, 58);
+        ctx.lineTo(44 + i * 6, 65);
+      }
+      ctx.stroke();
+    } else if (id === 'double') {
+      // Двойники: два силуэта, второй — полупрозрачный.
+      for (let s = 0; s < 2; s++) {
+        const ox = 40 + s * 15;
+        ctx.save();
+        ctx.globalAlpha = s ? 0.55 : 0.92;
+        ctx.translate(ox, 52);
+        ctx.fillStyle = s ? '#e8dcff' : '#ffffff';
+        ctx.strokeStyle = 'rgba(45,28,70,.75)';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(0, -15, 8.5, 0, TAU);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(-10, -3);
+        ctx.quadraticCurveTo(-13, 13, -8, 24);
+        ctx.lineTo(8, 24);
+        ctx.quadraticCurveTo(13, 13, 10, -3);
+        ctx.quadraticCurveTo(0, -9, -10, -3);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.strokeStyle = '#c9a6ff';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.arc(50, 52, 31, 0, TAU);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    } else if (id === 'bats') {
+      // Ночные крылья: силуэт летучей мыши.
+      ctx.fillStyle = '#3b2f52';
+      ctx.strokeStyle = '#1f1830';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(50, 52);
+      ctx.quadraticCurveTo(38, 33, 23, 39);
+      ctx.lineTo(29, 49);
+      ctx.lineTo(22, 51);
+      ctx.lineTo(33, 57);
+      ctx.lineTo(28, 62);
+      ctx.quadraticCurveTo(41, 62, 50, 56);
+      ctx.quadraticCurveTo(59, 62, 72, 62);
+      ctx.lineTo(67, 57);
+      ctx.lineTo(78, 51);
+      ctx.lineTo(71, 49);
+      ctx.lineTo(77, 39);
+      ctx.quadraticCurveTo(62, 33, 50, 52);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(50, 55, 6.5, 9, 0, 0, TAU);
+      ctx.fillStyle = '#5a4a72';
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#3b2f52';
+      ctx.beginPath();
+      ctx.moveTo(44, 50); ctx.lineTo(46, 41); ctx.lineTo(49, 49);
+      ctx.moveTo(56, 50); ctx.lineTo(54, 41); ctx.lineTo(51, 49);
+      ctx.fill();
+      ctx.fillStyle = '#ff6b6b';
+      ctx.beginPath();
+      ctx.arc(47, 54, 1.8, 0, TAU);
+      ctx.arc(53, 54, 1.8, 0, TAU);
+      ctx.fill();
     } else {
       ctx.fillStyle = '#ffffff';
       ctx.font = 'bold 48px -apple-system, Segoe UI, sans-serif';

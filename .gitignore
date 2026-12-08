@@ -11,6 +11,8 @@ reference/
 assets3d/_destroyed/_raw/
 assets3d/_raw_hog_backup/
 assets3d/_raw/units/hog/
+# Сырые PNG-кадры пересобираются Blender-скриптами; в репозиторий идут WebP и manifest.
+assets3d/_raw/units/**/*.png
 *.jfif
 .DS_Store
 Thumbs.db
