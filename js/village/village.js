@@ -982,7 +982,7 @@
       const hud = document.getElementById('hud');
       if (hud) {
         const r = hud.getBoundingClientRect();
-        if (r.height > 20) top = Math.min(180, Math.max(64, r.bottom + 10));
+        if (r.height > 20) top = Math.min(240, Math.max(64, r.bottom + 10));
       }
       const dock = document.getElementById('dock');
       if (dock) {
@@ -1978,33 +1978,85 @@
         }
       }
 
-      // «Нанять» над Тренировочным двором (выбранным или лучшим) — только
-      // когда в армии есть свободное место.
-      if (free > 0 && !this.uiBusy() && !this.placing && !this.moving) {
-        const bar = this.hireBarracks();
-        const bdef = bar ? S.def(bar.type) : null;
-        if (bar && bdef) {
+      const canPlaque = !this.uiBusy() && !this.placing && !this.moving;
+
+      // «Нанять» над Тренировочным двором и Логовом — только когда в армии
+      // есть свободное место.
+      if (canPlaque && free > 0) {
+        ['barracks', 'dark_barracks'].forEach((type) => {
+          const b = this.bestBuilding(type);
+          const bdef = b ? S.def(b.type) : null;
+          if (!b || !bdef) return;
           this.drawSpritePlaque(ctx, {
-            type: bar.type, level: bar.level || 1, angle: 0, def: bdef,
-            bx: bar.x, by: bar.y, label: 'Нанять',
+            type: b.type, level: b.level || 1, angle: 0, def: bdef,
+            bx: b.x, by: b.y, label: 'Нанять',
             fill: 'rgba(20,34,52,.88)', border: 'rgba(122,226,255,.7)', color: '#f4f8ff',
+            left, right, top, bottom
+          });
+        });
+      }
+
+      // «Исследовать» над Мастерской, если она не занята.
+      if (canPlaque) {
+        const lab = this.bestBuilding('laboratory');
+        const ldef = lab ? S.def(lab.type) : null;
+        const job = S.game.research && S.game.research.job;
+        if (lab && ldef && !job) {
+          this.drawSpritePlaque(ctx, {
+            type: lab.type, level: lab.level || 1, angle: 0, def: ldef,
+            bx: lab.x, by: lab.y, label: 'Исследовать',
+            fill: 'rgba(30,40,66,.9)', border: 'rgba(255,207,87,.78)', color: '#ffe9a8',
             left, right, top, bottom
           });
         }
       }
+
+      // «Варить» над Котлами, если есть свободное место и очередь не полна.
+      if (canPlaque) {
+        ['spell_factory', 'dark_spell_factory'].forEach((type) => {
+          if (!this.spellFactoryHasRoom(type)) return;
+          const b = this.bestBuilding(type);
+          const bdef = b ? S.def(b.type) : null;
+          if (!b || !bdef) return;
+          this.drawSpritePlaque(ctx, {
+            type: b.type, level: b.level || 1, angle: 0, def: bdef,
+            bx: b.x, by: b.y, label: 'Варить',
+            fill: 'rgba(42,28,66,.9)', border: 'rgba(188,154,255,.8)', color: '#eadfff',
+            left, right, top, bottom
+          });
+        });
+      }
+    },
+
+    // Лучшее построенное здание типа (или выбранное игроком).
+    bestBuilding(type) {
+      if (!S.game) return null;
+      const sel = this.selected != null && S.byUid ? S.byUid(this.selected) : null;
+      if (sel && sel.type === type && sel.level > 0) return sel;
+      let best = null;
+      for (const b of S.game.buildings || []) {
+        if (b.type !== type || b.level <= 0) continue;
+        if (!best || b.level > best.level) best = b;
+      }
+      return best;
     },
 
     // Казарма для метки «Нанять»: выбранная игроком, иначе лучшая по уровню.
     hireBarracks() {
-      if (!S.game) return null;
-      const sel = this.selected != null && S.byUid ? S.byUid(this.selected) : null;
-      if (sel && sel.type === 'barracks' && sel.level > 0) return sel;
-      let best = null;
-      for (const b of S.game.buildings || []) {
-        if (b.type !== 'barracks' || b.level <= 0) continue;
-        if (!best || b.level > best.level) best = b;
-      }
-      return best;
+      return this.bestBuilding('barracks');
+    },
+
+    // Есть ли у Котла свободное место под заклинания и очередь.
+    spellFactoryHasRoom(type) {
+      if (!S.game) return false;
+      const dark = type === 'dark_spell_factory';
+      const lvl = dark ? S.darkSpellFactoryLevel() : S.spellFactoryLevel();
+      if (!(lvl > 0)) return false;
+      if (((S.game.spellQueue || []).length) >= 2) return false;
+      const cap = dark ? S.darkSpellCap() : S.spellCap();
+      const cur = dark ? 'dark' : 'elixir';
+      const used = S.spellUsedTotal ? S.spellUsedTotal(cur) : 0;
+      return cap > used;
     },
 
     // Метка над верхушкой спрайта здания. Спрайт берём из записи Assets
@@ -2037,6 +2089,19 @@
         if (x < r.x + r.w && x + w > r.x && y < r.y + r.h && y + h > r.y) {
           y = Math.min(r.y + r.h + 6, o.bottom - h);
         }
+      }
+      // Не наезжаем на другие плашки (Нанять / Исследовать / Варить).
+      for (let guard = 0; guard < 4; guard++) {
+        let hit = false;
+        for (const r of this._plaqueRects) {
+          if (x < r.x + r.w && x + w > r.x && y < r.y + r.h && y + h > r.y) {
+            hit = true;
+            break;
+          }
+        }
+        if (!hit) break;
+        y -= h + 4;
+        if (y < o.top) y = Math.min(o.bottom - h, o.top + (guard + 1) * (h + 4));
       }
 
       const rr = h / 2;
@@ -2404,7 +2469,7 @@
       if (Sky.Art && Sky.Art.FX) {
         const p = Iso.project(pick.x + 0.5, pick.y + 0.5);
         Sky.Art.FX.explosion(p.x, p.y - 6, 22, '#8dff9e');
-        Sky.Art.FX.text(p.x, p.y - 22, '+' + ((e && e.gems) || 1), '#57d36b');
+        Sky.Art.FX.text(p.x, p.y - 22, '+' + ((e && e.gems) || 1), '#5fd6ff');
       }
     },
 

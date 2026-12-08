@@ -10,7 +10,7 @@
   --elixir: #3FB8FF;
   --elixir-light: #9FE6FF;
   --dark: #7a52c7;
-  --gem: #57d36b;
+  --gem: #5fd6ff;
   --accent: #ffcf57;
   --accent-2: #ffb01f;
   --ok: #54c96b;
@@ -143,7 +143,7 @@ body { touch-action: none; }
 .pill.gold { color: #ffe9a8; }
 .pill.elixir { color: var(--elixir-light); }
 .pill.dark { color: #cbb6ff; }
-.pill.gem { color: #b8f7c4; }
+.pill.gem { color: #bff2ff; }
 .pill.trophy { color: #ffe9a8; }
 
 .hud-right { margin-left: auto; display: flex; gap: 6px; align-items: center; }
@@ -246,7 +246,7 @@ body { touch-action: none; }
 .res-card.gold { --res: #f6c945; --res-line: rgba(246, 201, 69, .6); --res-soft: rgba(246, 201, 69, .17); --res-glow: rgba(255, 220, 114, .32); }
 .res-card.elixir { --res: #3FB8FF; --res-line: rgba(63, 184, 255, .6); --res-soft: rgba(63, 184, 255, .17); --res-glow: rgba(120, 220, 255, .3); }
 .res-card.dark { --res: #9b7bff; --res-line: rgba(155, 123, 255, .65); --res-soft: rgba(155, 123, 255, .18); --res-glow: rgba(160, 130, 255, .3); }
-.res-card.gem { --res: #57d36b; --res-line: rgba(87, 211, 107, .6); --res-soft: rgba(87, 211, 107, .17); --res-glow: rgba(120, 240, 140, .32); }
+.res-card.gem { --res: #5fd6ff; --res-line: rgba(95, 214, 255, .6); --res-soft: rgba(95, 214, 255, .17); --res-glow: rgba(140, 238, 255, .32); }
 
 .res-ic {
   position: relative;

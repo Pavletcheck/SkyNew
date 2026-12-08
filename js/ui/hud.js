@@ -131,7 +131,14 @@
     '#hud .hud-res-col{display:flex;flex-direction:column;gap:6px;width:min(33.3vw,168px);min-width:0;}',
     '#hud .hud-bonus-col{display:flex;flex-direction:column;gap:6px;width:min(22.56vw,96px);min-width:0;}',
     '#hud .hud-res-col > *,#hud .hud-bonus-col > *{pointer-events:auto;}',
-    '#hud .hud-right{align-items:flex-end;margin-left:auto;gap:6px;width:142px;}',
+    '#hud .hud-right{align-items:stretch;margin-left:auto;gap:6px;width:148px;}',
+    '#hud .hud-right-card{display:flex;flex-direction:column;align-items:center;gap:5px;padding:5px;',
+    '  border-radius:18px;border:2px solid rgba(255,255,255,.09);',
+    '  background:linear-gradient(180deg,rgba(43,61,96,.95),rgba(17,26,45,.95));',
+    '  box-shadow:0 5px 0 rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.08);}',
+    '#hud .hud-right-card .hud-medal{width:54px;height:54px;}',
+    '#hud .hud-right-card .hud-dchips{display:flex;flex-wrap:nowrap;gap:3px;justify-content:center;width:100%;}',
+    '#hud .hud-right-card .hud-chip{width:44px;min-width:44px;height:44px;min-height:44px;padding:0;}',
     '#hud .hud-medal{position:relative;flex:none;width:58px;height:58px;padding:3px;border-radius:50%;',
     '  border:2px solid #0f1729;overflow:visible;',
     '  background:conic-gradient(#ffd257 var(--xp,0%),rgba(3,8,18,.62) 0);',
@@ -207,19 +214,27 @@
     '#hud .hud-bar.full{border-color:#8fe0a0;box-shadow:0 0 0 2px rgba(84,201,107,.22),0 4px 0 rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.07);}',
     '#hud .hud-bar.full .hbar-cap{color:#b8f7c4;}',
     '#hud .hud-bar.full .hbar-ic{box-shadow:0 0 0 2px rgba(84,201,107,.55);}',
-    '#hud .hud-gem{height:44px;border-color:#0d3b1e;background:linear-gradient(180deg,#3a7d4f,#1d4a2c);color:#57d36b;}',
-    '#hud .hud-gem .hbar-ic{order:1;width:20px;height:20px;flex:none;border-radius:50%;display:flex;',
-    '  align-items:center;justify-content:center;border:2px solid rgba(0,0,0,.32);background:rgba(0,0,0,.22);}',
-    '#hud .hud-gem .hbar-ic svg{width:15px;height:15px;background:none;padding:0;border-radius:0;}',
-    '#hud .hud-gem .hbar-txt{padding:0 24px;bottom:3px;}',
-    '#hud .hud-gem .hbar-val{color:#b8f7c4;font-size:14px;}',
+    '#hud .hud-gem{height:44px;border-color:#1d5a72;color:#8fe8ff;',
+    '  background:linear-gradient(180deg,#2f86a8,#17465f);',
+    '  box-shadow:0 4px 0 rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.18);}',
+    '#hud .hud-gem .hbar-ic{order:0;width:22px;height:22px;flex:none;border-radius:50%;display:flex;',
+    '  align-items:center;justify-content:center;border:2px solid rgba(0,0,0,.28);',
+    '  background:radial-gradient(circle at 35% 30%,#e8fdff,#5fd6ff 55%,#1d6f8f);',
+    '  box-shadow:0 0 7px rgba(95,214,255,.5);}',
+    '#hud .hud-gem .hbar-ic svg{width:14px;height:14px;background:none;padding:0;border-radius:0;}',
+    '#hud .hud-gem .hbar-txt{padding:0 6px 0 26px;bottom:3px;}',
+    '#hud .hud-gem .hbar-val{color:#e8fdff;font-size:14px;text-shadow:0 1px 0 rgba(0,0,0,.35);}',
     '#hud .hud-gem .hbar-bar{left:5px;right:5px;bottom:3px;height:2px;}',
     '#hud .hud-gem .hbar-bar i{width:100%;opacity:.6;}',
-    '#hud .hud-builder{height:44px;border-color:#3a2a00;background:linear-gradient(180deg,#8a6a2c,#5c451a);color:#ffcf57;}',
-    '#hud .hud-builder .hbar-ic{order:1;width:18px;height:18px;flex:none;border-radius:0;display:flex;',
-    '  align-items:center;justify-content:center;background:none;border:0;padding:0;}',
+    '#hud .hud-builder{height:44px;border-color:#4a2f0d;color:#ffd36a;',
+    '  background:linear-gradient(180deg,#9a6a2c,#5c3a16);',
+    '  box-shadow:0 4px 0 rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.18);}',
+    '#hud .hud-builder .hbar-ic{order:0;width:22px;height:22px;flex:none;border-radius:50%;display:flex;',
+    '  align-items:center;justify-content:center;border:2px solid rgba(0,0,0,.28);padding:2px;',
+    '  background:radial-gradient(circle at 35% 30%,#ffe9b0,#d99a3a 60%,#7a4a16);',
+    '  box-shadow:0 0 6px rgba(255,207,87,.35);}',
     '#hud .hud-builder .hbar-ic svg{width:15px;height:15px;background:none;padding:0;border-radius:0;}',
-    '#hud .hud-builder .hbar-txt{gap:1px;padding:0 24px;bottom:3px;}',
+    '#hud .hud-builder .hbar-txt{gap:1px;padding:0 4px 0 27px;bottom:3px;}',
     '#hud .hud-builder .hbar-val{color:#ffe9a8;font-size:14px;}',
     '#hud .hud-builder .hbar-cap{color:#e8c97a;font-size:12px;}',
     '#hud .hud-builder .hbar-bar{left:5px;right:5px;bottom:3px;height:2px;}',
@@ -228,17 +243,16 @@
     '@media (max-width:380px){',
     '  #hud .hud-res-col{width:31.5vw;}',
     '  #hud .hud-bonus-col{width:21vw;}',
-    '  #hud .hud-right{width:140px;}',
-    /* на узком экране алмазы показываем строкой: иконка + число без обрезки */
-    '  #hud .hud-gem{justify-content:flex-start;gap:3px;padding-right:4px;}',
-    '  #hud .hud-gem .hbar-ic{order:0;}',
-    '  #hud .hud-gem .hbar-txt{position:static;padding:0;flex:1;justify-content:flex-start;}',
-    '  #hud .hud-gem .hbar-val{font-size:13px;}',
+    '  #hud .hud-right{width:147px;}',
+    '  #hud .hud-right-card .hud-dchips{gap:2px;}',
     '}',
     '@media (max-width:340px){',
     '  #hud .hud-res-col{width:30vw;}',
     '  #hud .hud-bonus-col{width:20vw;}',
     '  #hud .hud-right{width:128px;}',
+    '  #hud .hud-right-card{padding:4px;}',
+    '  #hud .hud-right-card .hud-dchips{gap:2px;}',
+    '  #hud .hud-right-card .hud-chip{width:38px;min-width:38px;height:38px;min-height:38px;}',
     '}'
   ].join('\n'));
 
@@ -266,17 +280,19 @@
       '  </div>',
       '</div>',
       '<div class="hud-col hud-right">',
-      '  <button type="button" class="hud-level hud-medal sky-pill-btn" data-level-btn title="Уровень" aria-label="Уровень">',
-      '    <span class="lvl-top">Ур. <b data-level>1</b></span>',
-      '    <span class="lvl-bar" aria-hidden="true"><i data-xpbar></i></span>',
-      '  </button>',
-      '  <div class="hud-dchips">',
-      '    <button type="button" class="hud-chip trophy sky-pill-btn" data-pill="trophies" aria-label="Кубки">' +
+      '  <div class="hud-right-card">',
+      '    <button type="button" class="hud-level hud-medal sky-pill-btn" data-level-btn title="Уровень" aria-label="Уровень">',
+      '      <span class="lvl-top">Ур. <b data-level>1</b></span>',
+      '      <span class="lvl-bar" aria-hidden="true"><i data-xpbar></i></span>',
+      '    </button>',
+      '    <div class="hud-dchips">',
+      '      <button type="button" class="hud-chip trophy sky-pill-btn" data-pill="trophies" aria-label="Кубки">' +
         ICON('star') + '<span class="val" data-val="trophies">0</span></button>',
-      '    <button type="button" class="hud-chip quests sky-pill-btn" data-hud-quests title="Задания" aria-label="Задания">' +
+      '      <button type="button" class="hud-chip quests sky-pill-btn" data-hud-quests title="Задания" aria-label="Задания">' +
         ICON('swords') + '<span class="val" data-val="quests">0</span></button>',
-      '    <button type="button" class="hud-chip storms sky-pill-btn" data-hud-storms title="Бури" aria-label="Бури">' +
+      '      <button type="button" class="hud-chip storms sky-pill-btn" data-hud-storms title="Бури" aria-label="Бури">' +
         ICON('shield') + '<em class="hud-dot" data-storm-dot hidden></em></button>',
+      '    </div>',
       '  </div>',
       '</div>'
     ].join('');
@@ -554,8 +570,7 @@
     ];
 
     parts.push('<div class="res-sec">Хранение</div>');
-    parts.push('<div class="res-cap"><span>Сейчас <b>' + fmtFull(cap) + '</b></span>' +
-      '<span>макс. по TH <b>' + fmtFull(src.thMax) + '</b></span></div>');
+    parts.push('<div class="res-cap"><span>Ёмкость <b>' + fmtFull(cap) + '</b></span></div>');
     if (src.storages.length) {
       src.storages.forEach(function (s) {
         parts.push(row(s.name, 'ур. ' + s.level + ' · вклад в потолок', '+' + fmtFull(s.cap)));

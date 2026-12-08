@@ -219,6 +219,14 @@
         if (e !== A.enabled || m !== A.musicOn) changed = true;
         A.enabled = e;
         A.musicOn = m;
+        const vols = { sfxVolume: 'sfx', musicVolume: 'music', ambientVolume: 'ambient' };
+        Object.keys(vols).forEach(function (key) {
+          const v = Number(st[key]);
+          if (!isFinite(v)) return;
+          const bus = vols[key];
+          const nv = Math.max(0, Math.min(1, v));
+          if (A._vol[bus] !== nv) { A._vol[bus] = nv; changed = true; }
+        });
       }
     } catch (e) { /* ignore */ }
     if (changed) A._applyBuses(0.2);

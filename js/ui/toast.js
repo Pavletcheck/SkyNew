@@ -83,7 +83,7 @@
     '#toast-root{top:calc(132px + var(--safe-t));width:max-content;max-width:94vw;}',
     '.toast{font-size:16px;line-height:1.2;text-align:left;border-radius:18px;}',
     '.toast.dark{color:#cbb6ff;}',
-    '.toast.gem{color:#b8f7c4;}',
+    '.toast.gem{color:#bff2ff;}',
     '@media (max-width:520px){#toast-root{top:calc(192px + var(--safe-t));}}'
   ].join('\n'));
 

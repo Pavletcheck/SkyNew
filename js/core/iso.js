@@ -109,8 +109,9 @@
     },
 
     clamp() {
-      const z = Math.min(1, this.cam.zoom || 1);
-      const m = 6 + (1 - z) * 95;
+      // Не даём камере уйти в пустой фон: центр камеры остаётся у острова,
+      // максимум — небольшой запас за краем для удобной панорамы.
+      const m = 2.5;
       this.cam.x = Math.max(-m, Math.min(C.GRID + m, this.cam.x));
       this.cam.y = Math.max(-m, Math.min(C.GRID + m, this.cam.y));
     },

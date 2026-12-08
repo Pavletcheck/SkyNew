@@ -2607,5 +2607,22 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
     !dsfUp.ok && /Цитадель 9/.test(dsfUp.error || ''), dsfUp);
 }
 
+/* ================= первый запуск: звук и лимиты камеры ================= */
+{
+  S.newGame();
+  const st = S.game.settings || {};
+  ok('Первый запуск: эффекты 55%, музыка 30%, амбиент 15%',
+    st.sfxVolume === 0.55 && st.musicVolume === 0.30 && st.ambientVolume === 0.15,
+    { sfx: st.sfxVolume, music: st.musicVolume, ambient: st.ambientVolume });
+
+  Sky.Iso.cam.x = -999;
+  Sky.Iso.cam.y = 999;
+  Sky.Iso.clamp();
+  ok('Камера: не уходит в пустой фон',
+    Sky.Iso.cam.x >= -2.5 && Sky.Iso.cam.x <= Sky.Config.GRID + 2.5 &&
+    Sky.Iso.cam.y >= -2.5 && Sky.Iso.cam.y <= Sky.Config.GRID + 2.5,
+    { x: Sky.Iso.cam.x, y: Sky.Iso.cam.y });
+}
+
 console.log('\n' + (fail === 0 ? 'ВСЁ ОК' : 'ЕСТЬ ОШИБКИ') + ': ' + pass + ' ок, ' + fail + ' ошибок');
 process.exit(fail ? 1 : 0);

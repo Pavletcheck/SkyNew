@@ -91,7 +91,7 @@
         achievements: {},
         presets: [null, null, null],
         daily: null,
-        settings: { sound: true, music: true, quality: 'auto', sfxVolume: 0.8, musicVolume: 0.6, ambientVolume: 0.7 },
+        settings: { sound: true, music: true, quality: 'auto', sfxVolume: 0.55, musicVolume: 0.30, ambientVolume: 0.15 },
         tutorial: 0
       };
       this.game = g;
@@ -226,7 +226,7 @@
           this.ensureDaily(true);
           g.settings = Object.assign({
             sound: true, music: true, quality: 'auto',
-            sfxVolume: 0.8, musicVolume: 0.6, ambientVolume: 0.7
+            sfxVolume: 0.55, musicVolume: 0.30, ambientVolume: 0.15
           }, g.settings || {});
           g.attackLog = Array.isArray(g.attackLog) ? g.attackLog.slice(0, ATTACK_LOG_MAX) : [];
           for (const e of g.attackLog) {

@@ -36,7 +36,7 @@
       elixir: '#3FB8FF',
       elixirLight: '#9FE6FF',
       dark: '#5b3f8f',
-      gems: '#57d36b',
+      gems: '#5fd6ff',
       ui: '#1b2333',
       ui2: '#232e45',
       ui3: '#2e3b57',

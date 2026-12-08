@@ -266,7 +266,7 @@
 .pve-rw svg { width: 24px; height: 24px; }
 .pve-rw.gold { color: #ffe9a8; }
 .pve-rw.elixir { color: var(--elixir-light, #9FE6FF); }
-.pve-rw.gem { color: #b8f7c4; }
+.pve-rw.gem { color: #bff2ff; }
 .pve-note {
   display: flex;
   align-items: center;
