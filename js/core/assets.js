@@ -480,6 +480,10 @@
           const rawAnchor = Array.isArray(L.anchor) ? L.anchor : [cell / 2, cell];
           const ax = num(rawAnchor[0], cell / 2);
           const ay = num(rawAnchor[1], cell);
+          // Верх прозрачного кадра: нужен, чтобы плашки висели над
+          // видимой крышей, а не над пустым полем спрайта.
+          const bbox = Array.isArray(L.content_bbox) ? L.content_bbox : null;
+          const contentTop = bbox ? num(bbox[1], 0) * scale : 0;
           const base = {
             level,
             cell,
@@ -487,6 +491,7 @@
             scale,
             w: cell * scale,
             h: cell * scale,
+            contentTop,
             anchor: { x: ax * scale, y: ay * scale },
             rawAnchor: { x: ax, y: ay }
           };
@@ -1397,6 +1402,7 @@
           ay: L.anchor.y,
           w: L.w,
           h: L.h,
+          contentTop: L.contentTop || 0,
           scale: L.scale,
           level: L.level,
           cell: L.cell,
@@ -1419,6 +1425,7 @@
           ay: L.anchor.y,
           w: L.w,
           h: L.h,
+          contentTop: L.contentTop || 0,
           scale: L.scale,
           level: L.level,
           cell: L.cell,
@@ -1440,6 +1447,7 @@
           ay: L.anchor.y,
           w: L.w,
           h: L.h,
+          contentTop: L.contentTop || 0,
           scale: L.scale,
           level: L.level,
           cell: L.cell,
@@ -1554,6 +1562,7 @@
         ay: L.anchor.y,
         w: L.w,
         h: L.h,
+        contentTop: L.contentTop || 0,
         scale: L.scale,
         level: L.level,
         cell: L.cell,
