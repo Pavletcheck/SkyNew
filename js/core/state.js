@@ -1134,7 +1134,15 @@
       const ld = this.levelDef(b.type, nextLevel);
       if (!ld) return { ok: false, error: 'Максимальный уровень' };
       const maxLvl = this.maxLevelFor(b.type);
-      if (nextLevel > maxLvl) return { ok: false, error: 'Нужна ратуша выше' };
+      if (nextLevel > maxLvl) {
+        const thDef = this.townHallDef();
+        const thLabel = (thDef && thDef.name) || 'Цитадель';
+        const needTH = (ld && (ld.th || 1)) || 0;
+        if (needTH > this.thLevel()) {
+          return { ok: false, error: 'Нужна ' + thLabel + ' ' + needTH };
+        }
+        return { ok: false, error: 'Максимальный уровень' };
+      }
       if (b.type === 'townhall') {
         const gate = this.citadelGate(nextLevel);
         if (!gate.ok) return { ok: false, error: gate.error, gate: gate };

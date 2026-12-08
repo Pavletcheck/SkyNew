@@ -431,6 +431,10 @@
     '.cg-title{display:flex;align-items:center;gap:6px;font-size:16px;font-weight:900;color:#ffe28a;}',
     '.citadel-gate.done .cg-title{color:#b8f7c4;}',
     '.cg-title svg{width:24px;height:24px;flex:none;}',
+    '.dep-note{display:flex;align-items:flex-start;gap:6px;background:rgba(127,183,255,.12);',
+    '  border:2px solid rgba(127,183,255,.28);border-radius:12px;padding:7px 9px;',
+    '  font-size:13px;line-height:1.25;color:#cfe4ff;}',
+    '.dep-note svg{width:20px;height:20px;flex:none;margin-top:1px;}',
     '.cg-row{display:flex;align-items:center;gap:8px;font-size:16px;line-height:1.15;',
     '  padding:5px 7px;border-radius:12px;background:rgba(0,0,0,.18);}',
     '.cg-row.ok{background:rgba(84,201,107,.18);}',
@@ -2074,6 +2078,51 @@
     ].join('');
   }
 
+  // Короткая строка зависимостей: что открывает следующий уровень двора/котла
+  // и какая Цитадель нужна для апгрейда.
+  function buildingDepsHTML(b) {
+    const type = b.type;
+    const lvl = b.level || 0;
+    const next = byLvl(type, lvl + 1);
+    const th = thLevel();
+    const parts = [];
+    const isBarracks = type === 'barracks' || type === 'dark_barracks';
+    const isSpellFactory = type === 'spell_factory' || type === 'dark_spell_factory';
+
+    if (isBarracks) {
+      const dark = type === 'dark_barracks';
+      const all = (Sky.Data && Sky.Data.units) || {};
+      const current = [];
+      const upcoming = [];
+      for (const id in all) {
+        const u = all[id];
+        if (!u || u.kind !== 'troop') continue;
+        const uDark = !!(u.levels && u.levels[0] && u.levels[0].currency === 'dark');
+        if (uDark !== dark || u.unlockBarracks == null) continue;
+        if (u.unlockBarracks === lvl) current.push(u.name || id);
+        if (next && u.unlockBarracks === next.lvl && (u.unlockTH || 1) <= th) {
+          upcoming.push(u.name || id);
+        }
+      }
+      if (current.length) parts.push('Сейчас: ' + current.join(', '));
+      if (upcoming.length) parts.push('Двор ' + next.lvl + ': ' + upcoming.join(', '));
+    }
+
+    if (isSpellFactory && next) {
+      const curLd = (Sky.State.levelDef && Sky.State.levelDef(type, lvl)) || {};
+      const nextLd = (Sky.State.levelDef && Sky.State.levelDef(type, next.lvl)) || {};
+      if (nextLd.capacity && nextLd.capacity !== curLd.capacity) {
+        parts.push('Слотов заклинаний: ' + (curLd.capacity || 0) + ' → ' + nextLd.capacity);
+      }
+    }
+
+    if (next && (next.th || 1) > th) {
+      parts.push('Нужна ' + thName() + ' ' + (next.th || 1));
+    }
+    if (!parts.length) return '';
+    return '<div class="dep-note">' + icon('up') + '<span>' + esc(parts.join(' · ')) + '</span></div>';
+  }
+
   function sheetMainHTML(b, out) {
     const d = defOf(b.type) || {};
     const ld = (Sky.State.levelDef && Sky.State.levelDef(b.type, b.level)) || {};
@@ -2200,6 +2249,7 @@
       '</div>',
       sheetStatsHTML(b),
       citadelGateHTML(b),
+      buildingDepsHTML(b),
       '<div class="sheet-actions">' + tools.join('') + '<div class="sheet-main">' + sheetMainHTML(b, out) + '</div></div>'
     ].join('');
 

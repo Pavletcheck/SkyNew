@@ -2467,5 +2467,135 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
     { shieldUntil: g.shieldUntil, entry: g.attackLog[0] });
 }
 
+/* ================= зависимости Тренировочного двора, Логова и Котлов ================= */
+{
+  const B = Sky.Data.buildings;
+  const thData = Sky.Data.townHall.levels;
+  function maxAt(type, th) {
+    const d = B[type];
+    if (!d) return 0;
+    let best = 0;
+    for (const l of d.levels || []) {
+      if ((l.th || 1) <= th && (l.lvl || 0) > best) best = l.lvl;
+    }
+    return best;
+  }
+
+  const expectedLevels = {
+    barracks: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+    dark_barracks: [0, 0, 0, 0, 0, 0, 2, 4, 6, 7],
+    spell_factory: [0, 0, 0, 0, 1, 2, 3, 3, 4, 5],
+    dark_spell_factory: [0, 0, 0, 0, 0, 0, 0, 2, 4, 5]
+  };
+  const badLevels = [];
+  for (const type in expectedLevels) {
+    for (let th = 1; th <= 10; th++) {
+      const got = maxAt(type, th);
+      if (got !== expectedLevels[type][th - 1]) {
+        badLevels.push(type + ' TH' + th + ': ' + got + '≠' + expectedLevels[type][th - 1]);
+      }
+    }
+  }
+  ok('Зависимости: максимум дворов/котлов/логова совпадает с таблицей TH1-10',
+    !badLevels.length, badLevels);
+
+  const expectedCounts = {
+    barracks: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+    dark_barracks: [0, 0, 0, 0, 0, 0, 1, 1, 1, 1],
+    spell_factory: [0, 0, 0, 0, 1, 1, 1, 1, 1, 1],
+    dark_spell_factory: [0, 0, 0, 0, 0, 0, 0, 1, 1, 1]
+  };
+  const badCounts = [];
+  for (const type in expectedCounts) {
+    for (let th = 1; th <= 10; th++) {
+      const lim = (thData[th - 1].limits && thData[th - 1].limits[type]) || 0;
+      if (lim !== expectedCounts[type][th - 1]) {
+        badCounts.push(type + ' TH' + th + ': ' + lim + '≠' + expectedCounts[type][th - 1]);
+      }
+    }
+  }
+  ok('Зависимости: количество дворов/котлов/логова совпадает с таблицей',
+    !badCounts.length, badCounts);
+
+  const expectedUnlock = {
+    knight: 1, archer: 2, giant: 3, goblin: 2, wall_breaker: 3, balloon: 4,
+    wizard: 5, healer: 6, dragon: 7, lancer: 8, baby_dragon: 9, miner: 10,
+    minion: 1, hog: 2, valkyrie: 3, golem: 4, witch: 5, lava_hound: 6,
+    bowler: 7, ice_golem: 7
+  };
+  const badUnlock = [];
+  const badReach = [];
+  for (const id in expectedUnlock) {
+    const u = Sky.Data.units[id];
+    if (!u) { badUnlock.push(id + ': нет данных'); continue; }
+    if (u.unlockBarracks !== expectedUnlock[id]) {
+      badUnlock.push(id + ': ' + u.unlockBarracks + '≠' + expectedUnlock[id]);
+    }
+    const dark = !!(u.levels && u.levels[0] && u.levels[0].currency === 'dark');
+    const type = dark ? 'dark_barracks' : 'barracks';
+    const need = S.barracksNeedFor(id);
+    const max = maxAt(type, u.unlockTH || 1);
+    if (need > max) {
+      badReach.push(id + ': нужен ' + type + ' ' + need + ', максимум на TH' + u.unlockTH + ' = ' + max);
+    }
+  }
+  ok('Зависимости: каждое войско открывается на своём уровне двора/логова',
+    !badUnlock.length, badUnlock);
+  ok('Зависимости: все войска достижимы на своём TH', !badReach.length, badReach);
+
+  // Апгрейд двора должен реально открывать новый вид войск.
+  S.newGame();
+  S.game.resources.elixir = 1e6;
+  const bar2 = S.game.buildings.find(b => b.type === 'barracks');
+  bar2.level = 1;
+  bar2.upTo = null; bar2.upEnd = null; bar2.upTime = 0;
+  const archerBefore = S.canTrain('archer', 1);
+  const bar2Up = S.upgrade(bar2.uid);
+  if (bar2Up.ok) {
+    bar2.upEnd = Date.now() - 1;
+    S.tick(true);
+  }
+  const archerAfter = S.canTrain('archer', 1);
+  ok('Зависимости: апгрейд двора открывает Арбалетчика',
+    !archerBefore && bar2Up.ok && S.barracksLevel() === 2 && archerAfter,
+    { archerBefore, bar2Up, level: S.barracksLevel(), archerAfter });
+
+  // Апгрейд на максимуме текущей Цитадели должен прямо говорить, какая
+  // Цитадель нужна, а не показывать «максимум».
+  S.newGame();
+  const bar = S.game.buildings.find(b => b.type === 'barracks');
+  bar.level = 3; bar.upTo = null; bar.upEnd = null; bar.upTime = 0;
+  const barUp = S.upgrade(bar.uid);
+  ok('Зависимости: двор 3 на TH1 требует Цитадель 2',
+    !barUp.ok && /Цитадель 2/.test(barUp.error || ''), barUp);
+
+  S.newGame();
+  raiseTH(7);
+  const dbSpot = S.nearestFreeSpot('dark_barracks', 20, 20);
+  const db = S.place('dark_barracks', dbSpot.x, dbSpot.y, true);
+  if (db && db.building) db.building.level = 2;
+  const dbUp = S.upgrade(db.building.uid);
+  ok('Зависимости: Логово 2 на TH7 требует Цитадель 8',
+    !dbUp.ok && /Цитадель 8/.test(dbUp.error || ''), dbUp);
+
+  S.newGame();
+  raiseTH(5);
+  const sfSpot = S.nearestFreeSpot('spell_factory', 20, 20);
+  const sf = S.place('spell_factory', sfSpot.x, sfSpot.y, true);
+  if (sf && sf.building) sf.building.level = 1;
+  const sfUp = S.upgrade(sf.building.uid);
+  ok('Зависимости: Котёл чар 1 на TH5 требует Цитадель 6',
+    !sfUp.ok && /Цитадель 6/.test(sfUp.error || ''), sfUp);
+
+  S.newGame();
+  raiseTH(8);
+  const dsfSpot = S.nearestFreeSpot('dark_spell_factory', 20, 20);
+  const dsf = S.place('dark_spell_factory', dsfSpot.x, dsfSpot.y, true);
+  if (dsf && dsf.building) dsf.building.level = 2;
+  const dsfUp = S.upgrade(dsf.building.uid);
+  ok('Зависимости: Тёмный котёл 2 на TH8 требует Цитадель 9',
+    !dsfUp.ok && /Цитадель 9/.test(dsfUp.error || ''), dsfUp);
+}
+
 console.log('\n' + (fail === 0 ? 'ВСЁ ОК' : 'ЕСТЬ ОШИБКИ') + ': ' + pass + ' ок, ' + fail + ' ошибок');
 process.exit(fail ? 1 : 0);
