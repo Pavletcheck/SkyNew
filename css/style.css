@@ -140,6 +140,47 @@ body.sky-panel-open #dock {
   z-index: 12;
 }
 
+/* «Ещё» — отдельная панель профиля, а не .sky-panel-open. */
+body.sky-profile-open #hud {
+  z-index: 12;
+  pointer-events: none !important;
+}
+body.sky-profile-open #hud * {
+  pointer-events: none !important;
+}
+body.sky-profile-open #dock {
+  z-index: 12;
+}
+
+/* Единый аккуратный скроллбар вместо виндовского. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #7f95c4 rgba(6, 12, 24, .35);
+}
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+*::-webkit-scrollbar-track {
+  background: rgba(6, 12, 24, .35);
+  border-radius: 8px;
+}
+*::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #7f95c4, #4b5f8a);
+  background-clip: padding-box;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, #9db4e0, #5d74a3);
+  background-clip: padding-box;
+}
+/* Скроллбар не должен сдвигать содержимое влево: место резервируем с двух сторон. */
+.modal-body, .prof-body, .lab-body, .spells-body, .army-body,
+.shop-body, .sheet-body, .gs-body {
+  scrollbar-gutter: stable both-edges;
+}
+
 .res-row { display: flex; gap: 6px; flex-wrap: wrap; max-width: 62vw; }
 .pill {
   display: inline-flex;

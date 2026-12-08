@@ -9,13 +9,13 @@
     return Sky.State && Sky.State.formatNumber ? Sky.State.formatNumber(n) : String(Math.floor(n || 0));
   };
 
-  /* Превью вариантов правого HUD: ?hudVariant=1..5.
-     Без параметра остаётся текущий вариант (0) — живой HUD не меняется. */
+  /* Варианты правого HUD: ?hudVariant=1..5.
+     Без параметра — вариант 5 (компактная вертикальная карточка). */
   const HUD_VARIANT = (function () {
     try {
       const v = parseInt(new URLSearchParams(window.location.search).get('hudVariant'), 10);
-      return v >= 1 && v <= 5 ? v : 0;
-    } catch (e) { return 0; }
+      return v >= 1 && v <= 5 ? v : 5;
+    } catch (e) { return 5; }
   })();
 
   const RES = {
@@ -349,20 +349,26 @@
     '#hud .hud-card-v4 .v4-trophy .v4-val{color:#ffe9a8;}',
     '#hud .hud-card-v4 .v4-storms .v4-val{color:#7fb7ff;font-size:9px;text-transform:uppercase;}',
 
-    /* V5 — минимальная строка: маленькая медаль, кубки и один счётчик */
+    /* V5 — вертикальная карточка: Ур+Кубки, Задания, Бури.
+       Первая строка на ~15% крупнее стандартной. */
     '#hud.hud-v5 .hud-right{width:156px;}',
-    '#hud .hud-card-v5{flex-direction:row;align-items:center;gap:2px;padding:3px;border-radius:16px;}',
-    '#hud .hud-card-v5 .hud-medal{width:44px;height:44px;padding:2px;}',
-    '#hud .hud-card-v5 .hud-medal .lvl-top{inset:3px;font-size:6px;}',
-    '#hud .hud-card-v5 .hud-medal .lvl-top b{font-size:15px;}',
-    '#hud .hud-card-v5 .hud-chip{height:44px;min-height:44px;padding:0 4px;gap:2px;border-radius:10px;}',
-    '#hud .hud-card-v5 .hud-chip.trophy{flex:1 1 auto;min-width:54px;}',
-    '#hud .hud-card-v5 .hud-chip svg{width:15px;height:15px;}',
-    '#hud .hud-card-v5 .hud-chip .val{font-size:11.5px;}',
-    '#hud .hud-card-v5 .hud-chip.more{flex:0 0 44px;width:44px;flex-direction:column;gap:0;padding:0;}',
-    '#hud .hud-card-v5 .v5-num{font-size:12.5px;line-height:1;font-weight:900;color:#dfe7f5;}',
-    '#hud .hud-card-v5 .v5-lbl{font-size:6.5px;line-height:1;color:#a9b6cf;text-transform:uppercase;',
-    '  letter-spacing:.1px;}',
+    '#hud .hud-card-v5{flex-direction:column;align-items:stretch;gap:4px;padding:4px;border-radius:16px;}',
+    '#hud .hud-card-v5 .v5-top{display:flex;align-items:stretch;gap:4px;width:100%;}',
+    '#hud .hud-card-v5 .v5-top .hud-medal{width:50px;height:50px;padding:2px;flex:none;}',
+    '#hud .hud-card-v5 .v5-top .hud-medal .lvl-top{inset:3px;font-size:8px;}',
+    '#hud .hud-card-v5 .v5-top .hud-medal .lvl-top b{font-size:19px;}',
+    '#hud .hud-card-v5 .v5-top .hud-chip.trophy{flex:1;height:50px;min-height:50px;padding:0 6px;gap:4px;}',
+    '#hud .hud-card-v5 .v5-top .hud-chip.trophy svg{width:18px;height:18px;}',
+    '#hud .hud-card-v5 .v5-top .hud-chip.trophy .val{font-size:14px;}',
+    '#hud .hud-card-v5 .v5-line{width:100%;height:44px;min-height:44px;display:flex;align-items:center;',
+    '  justify-content:flex-start;gap:6px;padding:0 8px;border-radius:10px;font-size:13px;font-weight:900;',
+    '  text-align:left;color:#dfe7f5;}',
+    '#hud .hud-card-v5 .v5-line svg{width:17px;height:17px;flex:none;}',
+    '#hud .hud-card-v5 .v5-line .v5-line-val{margin-left:auto;font-size:14px;color:#fff;}',
+    '#hud .hud-card-v5 .v5-quest .v5-line-val{color:#dfe7f5;}',
+    '#hud .hud-card-v5 .v5-storm .v5-line-val{color:#7fb7ff;font-size:11px;text-transform:uppercase;}',
+    '#hud .hud-chip[hidden]{display:none!important;}',
+    '#hud [hidden]{display:none!important;}',
 
     /* Освобождаем место справа на телефонах: ресурсы чуть уже, правый блок не наезжает. */
     '@media (max-width:430px){',
@@ -511,11 +517,15 @@
     return [
       '<div class="hud-col hud-right">',
       ' <div class="hud-right-card hud-card-v5">',
-      '  ' + medal,
-      '  <button type="button" class="hud-chip trophy sky-pill-btn" data-pill="trophies" aria-label="Кубки">' +
+      '  <div class="v5-top">',
+      '   ' + medal,
+      '   <button type="button" class="hud-chip trophy sky-pill-btn" data-pill="trophies" aria-label="Кубки">' +
         ICON('star') + '<span class="val" data-val="trophies">0</span></button>',
-      '  <button type="button" class="hud-chip more sky-pill-btn" data-hud-quests title="Задания и бури" aria-label="Задания и бури">' +
-        '<span class="v5-num" data-val="quests">0</span><span class="v5-lbl">заданий</span>' +
+      '  </div>',
+      '  <button type="button" class="hud-chip v5-line v5-quest sky-pill-btn" data-hud-quests title="Задания" aria-label="Задания">' +
+        ICON('swords') + '<span>Задания</span><span class="v5-line-val" data-val="quests">0</span></button>',
+      '  <button type="button" class="hud-chip v5-line v5-storm sky-pill-btn" data-hud-storms title="Бури" aria-label="Бури">' +
+        ICON('shield') + '<span>Бури</span><span class="v5-line-val" data-storm-text>нет</span>' +
         '<em class="v-dot" data-storm-dot hidden></em></button>',
       ' </div>',
       '</div>'
@@ -631,9 +641,13 @@
       if (m) quests = parseInt(m[1], 10) || 0;
     }
     setText('quests', String(quests));
+    const tutorialDone = !!(Sky.Quests && Sky.Quests.tutorialDone && Sky.Quests.tutorialDone());
     if (refs.questPill) {
-      refs.questPill.title = 'Задания: доступно ' + quests;
-      refs.questPill.setAttribute('aria-label', 'Задания: доступно ' + quests);
+      refs.questPill.hidden = tutorialDone;
+      if (!tutorialDone) {
+        refs.questPill.title = 'Задания: доступно ' + quests;
+        refs.questPill.setAttribute('aria-label', 'Задания: доступно ' + quests);
+      }
     }
 
     const dBadge = document.querySelector('.sky-defense-fab .d-badge');

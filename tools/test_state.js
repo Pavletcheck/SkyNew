@@ -2603,7 +2603,7 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   const dsf = S.place('dark_spell_factory', dsfSpot.x, dsfSpot.y, true);
   if (dsf && dsf.building) dsf.building.level = 2;
   const dsfUp = S.upgrade(dsf.building.uid);
-  ok('Зависимости: Тёмный котёл 2 на TH8 требует Цитадель 9',
+  ok('Зависимости: Котёл Мрака 2 на TH8 требует Цитадель 9',
     !dsfUp.ok && /Цитадель 9/.test(dsfUp.error || ''), dsfUp);
 }
 

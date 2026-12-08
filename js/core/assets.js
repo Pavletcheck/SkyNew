@@ -16,7 +16,7 @@
   const BG_BUDGET_MOBILE = 20 * 1024 * 1024;
   const BG_BUDGET_MOBILE_LOW = 12 * 1024 * 1024;
   const VILLAGE_ANGLED = {
-    cannon: 1, mortar: 1, air_defense: 1, xbow: 1, inferno_tower: 1
+    air_defense: 1, xbow: 1, inferno_tower: 1
   };
 
   function num(v, def) {

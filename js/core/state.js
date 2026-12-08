@@ -2287,7 +2287,7 @@
       if (!d || !d.levels || !d.levels.length) return 'Неизвестное заклинание';
       const isDark = this.spellCurrency(id) === 'dark';
       if (this.spellFactoryFor(id) <= 0) {
-        return isDark ? 'Нужна тёмная фабрика' : 'Нужна фабрика заклинаний';
+        return isDark ? 'Нужен Котёл Мрака' : 'Нужен Котёл чар';
       }
       const cur = this.spellLevel(id);
       if (cur <= 0) {
@@ -2400,7 +2400,7 @@
       if (!d) return 'Неизвестное заклинание';
       const isDark = this.spellCurrency(id) === 'dark';
       if (this.spellFactoryFor(id) <= 0) {
-        return isDark ? 'Нужна тёмная фабрика' : 'Нужна фабрика заклинаний';
+        return isDark ? 'Нужен Котёл Мрака' : 'Нужен Котёл чар';
       }
       if (this.spellLevel(id) <= 0) {
         return 'Цитадель ' + ((d.levels[0] && d.levels[0].th) || d.unlockTH || 1);

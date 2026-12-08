@@ -543,6 +543,23 @@
     setTimeout(function () { check(); placeFab(); }, 500);
   }
 
+  // Для HUD: после первых пяти обучающих заданий кнопка «Задания»
+  // убирается, чтобы не занимать место в правом верхнем углу.
+  Sky.Quests = Sky.Quests || {};
+  Sky.Quests.tutorialDone = function () {
+    const g = game();
+    if (!g) return false;
+    ensureState(g);
+    return QUESTS.every(function (q) { return isDone(q, g); });
+  };
+  Sky.Quests.doneCount = function () {
+    const g = game();
+    if (!g) return 0;
+    ensureState(g);
+    return QUESTS.filter(function (q) { return isDone(q, g); }).length;
+  };
+  Sky.Quests.total = QUESTS.length;
+
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init);
   } else {

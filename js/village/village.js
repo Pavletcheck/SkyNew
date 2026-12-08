@@ -961,8 +961,8 @@
         const level = b.level || 1;
         const mask = b.type === 'wall' ? wallMaskAt(b.x, b.y) : null;
         const shape = mask != null ? wallShapeFromMask(mask) : null;
-        const angle = (b.type === 'cannon' || b.type === 'mortar' ||
-          b.type === 'air_defense' || b.type === 'xbow' || b.type === 'inferno_tower') ? 135 : 0;
+        const angle = (b.type === 'air_defense' || b.type === 'xbow' ||
+          b.type === 'inferno_tower') ? 135 : 0;
         const finfo = this.resourceFill(b);
         const fill = finfo ? finfo.fill : null;
         A.get(b.type, level, angle, shape, mask, fill);
@@ -1927,7 +1927,7 @@
         ctx.translate(p.x, p.y);
         ctx.globalAlpha = 0.75;
         this.drawBuildingArt(ctx, ghostItem.type, ghostItem.level || 1, ghostItem.def, null,
-          ghostItem.type === 'cannon' || ghostItem.type === 'mortar' || ghostItem.type === 'air_defense' || ghostItem.type === 'xbow' || ghostItem.type === 'inferno_tower' ? 135 : 0,
+          ghostItem.type === 'air_defense' || ghostItem.type === 'xbow' || ghostItem.type === 'inferno_tower' ? 135 : 0,
           ghostItem.type === 'wall' ? 'single' : null,
           ghostItem.type === 'wall' ? 0 : null);
         ctx.restore();
@@ -2335,7 +2335,7 @@
       const finfo = this.resourceFill(b);
       const mask = b.type === 'wall' ? wallMaskAt(b.x, b.y) : null;
       const shape = mask != null ? wallShapeFromMask(mask) : null;
-      const angle = (b.type === 'cannon' || b.type === 'mortar' || b.type === 'air_defense' || b.type === 'xbow' || b.type === 'inferno_tower') ? 135 : 0;
+      const angle = (b.type === 'air_defense' || b.type === 'xbow' || b.type === 'inferno_tower') ? 135 : 0;
       const spin = !!(Sky.Assets && Sky.Assets.hasSpin && Sky.Assets.hasSpin(b.type));
       const spinFrame = spin ? Math.floor(performance.now() / 1000 * 9) : null;
       const sprite = spin ? null : (b.type === 'wall'
@@ -2973,7 +2973,9 @@
           onBrew: (b.type === 'spell_factory' || b.type === 'dark_spell_factory')
             ? () => {
               this.selected = null;
-              if (Sky.UI && typeof Sky.UI.openSpells === 'function') Sky.UI.openSpells();
+              if (Sky.UI && typeof Sky.UI.openSpells === 'function') {
+                Sky.UI.openSpells({ dark: b.type === 'dark_spell_factory' });
+              }
             }
             : undefined,
           onMove: () => { Sky.UI.closeSheet(); this.startMove(b); },
