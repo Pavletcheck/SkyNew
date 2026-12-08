@@ -2099,8 +2099,11 @@
         if (!u || u.kind !== 'troop') continue;
         const uDark = !!(u.levels && u.levels[0] && u.levels[0].currency === 'dark');
         if (uDark !== dark || u.unlockBarracks == null) continue;
-        if (u.unlockBarracks === lvl) current.push(u.name || id);
-        if (next && u.unlockBarracks === next.lvl && (u.unlockTH || 1) <= th) {
+        // Для Ледяного голема источник требует Логово 8, но в SkyNew он
+        // бонусный TH10-боец и barracksNeedFor ограничивает требование до 7.
+        const need = (Sky.State.barracksNeedFor ? Sky.State.barracksNeedFor(id) : u.unlockBarracks);
+        if (need === lvl) current.push(u.name || id);
+        if (next && need === next.lvl && (u.unlockTH || 1) <= th) {
           upcoming.push(u.name || id);
         }
       }

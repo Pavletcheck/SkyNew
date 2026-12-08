@@ -664,9 +664,19 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
 
   raiseTH(5);
   barracks.level = 5;
-  ok('казарма 5: маг доступен', S.canTrain('wizard', 1) === true, { lvl: barracks.level, th: S.thLevel() });
-  ok('казарма 5: дракон закрыт', S.canTrain('dragon', 1) === false);
-  ok('казарма 5: целитель закрыт', S.canTrain('healer', 1) === false);
+  ok('казарма 5: маг ещё закрыт', S.canTrain('wizard', 1) === false,
+    { lvl: barracks.level, th: S.thLevel() });
+  ok('казарма 5: громобой доступен', S.canTrain('wall_breaker', 1) === true);
+
+  raiseTH(9);
+  barracks.level = 7;
+  ok('казарма 7: маг доступен', S.canTrain('wizard', 1) === true);
+  ok('казарма 7: целитель закрыт', S.canTrain('healer', 1) === false);
+  barracks.level = 8;
+  ok('казарма 8: целитель доступен', S.canTrain('healer', 1) === true);
+  ok('казарма 8: дракон закрыт', S.canTrain('dragon', 1) === false);
+  barracks.level = 9;
+  ok('казарма 9: дракон доступен', S.canTrain('dragon', 1) === true);
 }
 
 // тёмные войска нанимаются только в Логове, светлые — только в казарме
@@ -2518,10 +2528,10 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
     !badCounts.length, badCounts);
 
   const expectedUnlock = {
-    knight: 1, archer: 2, giant: 3, goblin: 2, wall_breaker: 3, balloon: 4,
-    wizard: 5, healer: 6, dragon: 7, lancer: 8, baby_dragon: 9, miner: 10,
+    knight: 1, archer: 2, giant: 3, goblin: 4, wall_breaker: 5, balloon: 6,
+    wizard: 7, healer: 8, dragon: 9, lancer: 10, baby_dragon: 11, miner: 12,
     minion: 1, hog: 2, valkyrie: 3, golem: 4, witch: 5, lava_hound: 6,
-    bowler: 7, ice_golem: 7
+    bowler: 7, ice_golem: 8
   };
   const badUnlock = [];
   const badReach = [];
