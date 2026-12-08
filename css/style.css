@@ -124,6 +124,22 @@ body { touch-action: none; }
 }
 #hud > * { pointer-events: auto; }
 
+/* Открытая панель сцены (армия, лаборатория, магазин, карточка, заклинания)
+   всегда выше HUD. #hud опускаем ниже #scene-ui (15) и полностью выключаем
+   перехват кликов, иначе панель оказывается под HUD и не нажимается. */
+body.sky-panel-open #hud {
+  z-index: 12;
+  pointer-events: none !important;
+}
+body.sky-panel-open #hud * {
+  pointer-events: none !important;
+}
+/* Док тоже уходит под открытую панель: village.buildDock() на game:changed
+   снова показывает его, и иначе он перекрывает низ армии/лаборатории. */
+body.sky-panel-open #dock {
+  z-index: 12;
+}
+
 .res-row { display: flex; gap: 6px; flex-wrap: wrap; max-width: 62vw; }
 .pill {
   display: inline-flex;

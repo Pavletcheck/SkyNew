@@ -9,6 +9,15 @@
     return Sky.State && Sky.State.formatNumber ? Sky.State.formatNumber(n) : String(Math.floor(n || 0));
   };
 
+  /* Превью вариантов правого HUD: ?hudVariant=1..5.
+     Без параметра остаётся текущий вариант (0) — живой HUD не меняется. */
+  const HUD_VARIANT = (function () {
+    try {
+      const v = parseInt(new URLSearchParams(window.location.search).get('hudVariant'), 10);
+      return v >= 1 && v <= 5 ? v : 0;
+    } catch (e) { return 0; }
+  })();
+
   const RES = {
     gold: { name: 'Золото', icon: '#i-gold' },
     elixir: { name: 'Эфир', icon: '#i-elixir' },
@@ -256,10 +265,125 @@
     '}'
   ].join('\n'));
 
-  function build() {
-    root = document.getElementById('hud');
-    if (!root) return;
-    root.innerHTML = [
+  /* ================================================================
+     Варианты правого HUD (превью: ?hudVariant=1..5).
+     Общий принцип: карточка фиксированной ширины, числа сжимаются
+     до 54К/123К, все нажимаемые элементы не меньше 44×44.
+     ================================================================ */
+  UI._style('hud-variants', [
+    '#hud .v-dot{position:absolute;right:-3px;top:-4px;width:10px;height:10px;border-radius:50%;',
+    '  background:#e5533d;border:2px solid #2a1612;pointer-events:none;}',
+    '#hud .v-dot[hidden]{display:none;}',
+    '#hud .v2-seg,#hud .v3-trophy,#hud .v3-cell,#hud .v4-row{position:relative;appearance:none;',
+    '  -webkit-appearance:none;font:inherit;color:#fff;cursor:pointer;border:2px solid #0f1729;',
+    '  background:linear-gradient(180deg,#3b4f74,#1b2540);box-shadow:0 3px 0 rgba(0,0,0,.3),',
+    '  inset 0 1px 0 rgba(255,255,255,.07);}',
+    '#hud .v2-seg:active,#hud .v3-trophy:active,#hud .v3-cell:active,#hud .v4-row:active{',
+    '  transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.3);}',
+
+    /* V1 — компактная карточка: медаль сверху, 3 чипа в ряд */
+    '#hud.hud-v1 .hud-right{width:152px;}',
+    '#hud .hud-card-v1{padding:4px;gap:4px;border-radius:16px;}',
+    '#hud .hud-card-v1 .hud-medal{width:50px;height:50px;padding:2px;}',
+    '#hud .hud-card-v1 .hud-medal .lvl-top{inset:3px;font-size:7.5px;gap:0;}',
+    '#hud .hud-card-v1 .hud-medal .lvl-top b{font-size:18px;}',
+    '#hud .hud-card-v1 .hud-dchips{gap:2px;}',
+    '#hud .hud-card-v1 .hud-chip{flex:1 1 0;min-width:44px;height:44px;min-height:44px;',
+    '  padding:0 3px;gap:2px;border-radius:10px;}',
+    '#hud .hud-card-v1 .hud-chip.trophy{flex-grow:1.25;min-width:54px;}',
+    '#hud .hud-card-v1 .hud-chip svg{width:14px;height:14px;}',
+    '#hud .hud-card-v1 .hud-chip .val{font-size:11px;max-width:100%;overflow:hidden;',
+    '  text-overflow:ellipsis;white-space:nowrap;line-height:1;}',
+
+    /* V2 — горизонтальная полоса: медаль слева, 3 подписанных сегмента */
+    '#hud.hud-v2 .hud-right{width:186px;}',
+    '#hud .hud-card-v2{flex-direction:row;align-items:center;gap:1px;padding:2px;border-radius:16px;}',
+    '#hud .hud-card-v2 .hud-medal{width:44px;height:44px;padding:2px;align-self:center;}',
+    '#hud .hud-card-v2 .hud-medal .lvl-top{inset:3px;font-size:6.5px;}',
+    '#hud .hud-card-v2 .hud-medal .lvl-top b{font-size:16px;}',
+    '#hud .hud-card-v2 .v2-seg{flex:1 1 0;min-width:44px;height:52px;border-radius:10px;',
+    '  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:0 1px;}',
+    '#hud .hud-card-v2 .v2-seg svg{width:15px;height:15px;flex:none;}',
+    '#hud .hud-card-v2 .v2-lbl{font-size:7px;line-height:1;color:#a9b6cf;letter-spacing:.2px;',
+    '  text-transform:uppercase;white-space:nowrap;}',
+    '#hud .hud-card-v2 .v2-val{font-size:10.5px;line-height:1.05;font-weight:900;white-space:nowrap;}',
+    '#hud .hud-card-v2 .v2-trophy .v2-val{color:#ffe9a8;}',
+    '#hud .hud-card-v2 .v2-storms .v2-val{color:#7fb7ff;}',
+
+    /* V3 — сетка 2×2: медаль + кубки сверху, задания + бури снизу */
+    '#hud.hud-v3 .hud-right{width:156px;}',
+    '#hud .hud-card-v3{padding:4px;gap:4px;border-radius:16px;}',
+    '#hud .hud-card-v3 .v3-top{display:flex;gap:4px;width:100%;height:44px;}',
+    '#hud .hud-card-v3 .hud-medal{width:44px;height:44px;padding:2px;}',
+    '#hud .hud-card-v3 .hud-medal .lvl-top{inset:3px;font-size:6.5px;}',
+    '#hud .hud-card-v3 .hud-medal .lvl-top b{font-size:16px;}',
+    '#hud .hud-card-v3 .v3-trophy{flex:1 1 auto;min-width:0;display:flex;align-items:center;',
+    '  gap:5px;padding:0 6px;border-radius:10px;}',
+    '#hud .hud-card-v3 .v3-trophy svg{width:18px;height:18px;flex:none;}',
+    '#hud .hud-card-v3 .v3-bottom{display:flex;gap:4px;width:100%;height:44px;}',
+    '#hud .hud-card-v3 .v3-cell{flex:1 1 0;min-width:0;display:flex;align-items:center;',
+    '  gap:4px;padding:0 5px;border-radius:10px;}',
+    '#hud .hud-card-v3 .v3-cell svg{width:16px;height:16px;flex:none;}',
+    '#hud .hud-card-v3 .v3-col{display:flex;flex-direction:column;gap:1px;min-width:0;text-align:left;}',
+    '#hud .hud-card-v3 .v3-nm{font-size:7.5px;line-height:1;color:#a9b6cf;text-transform:uppercase;',
+    '  letter-spacing:.2px;white-space:nowrap;}',
+    '#hud .hud-card-v3 .v3-val{font-size:13px;line-height:1;font-weight:900;color:#fff;',
+    '  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
+    '#hud .hud-card-v3 .v3-trophy .v3-val{color:#ffe9a8;}',
+    '#hud .hud-card-v3 .v3-quests .v3-val{color:#dfe7f5;}',
+    '#hud .hud-card-v3 .v3-storms .v3-val{color:#7fb7ff;font-size:9.5px;text-transform:uppercase;}',
+
+    /* V4 — профиль-карточка: медаль слева, 3 строки со значениями */
+    '#hud.hud-v4 .hud-right{width:154px;}',
+    '#hud .hud-card-v4{flex-direction:row;align-items:center;gap:4px;padding:3px;border-radius:16px;}',
+    '#hud .hud-card-v4 .hud-medal{width:48px;height:48px;padding:2px;align-self:center;}',
+    '#hud .hud-card-v4 .hud-medal .lvl-top{inset:3px;font-size:6.5px;}',
+    '#hud .hud-card-v4 .hud-medal .lvl-top b{font-size:17px;}',
+    '#hud .hud-card-v4 .v4-rows{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;}',
+    '#hud .hud-card-v4 .v4-row{height:44px;min-height:44px;display:flex;align-items:center;',
+    '  gap:3px;padding:0 4px;border-radius:9px;}',
+    '#hud .hud-card-v4 .v4-row svg{width:15px;height:15px;flex:none;}',
+    '#hud .hud-card-v4 .v4-nm{flex:1;min-width:0;font-size:8.5px;line-height:1;color:#a9b6cf;',
+    '  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;}',
+    '#hud .hud-card-v4 .v4-val{font-size:11px;line-height:1;font-weight:900;color:#fff;white-space:nowrap;}',
+    '#hud .hud-card-v4 .v4-trophy .v4-val{color:#ffe9a8;}',
+    '#hud .hud-card-v4 .v4-storms .v4-val{color:#7fb7ff;font-size:9px;text-transform:uppercase;}',
+
+    /* V5 — минимальная строка: маленькая медаль, кубки и один счётчик */
+    '#hud.hud-v5 .hud-right{width:156px;}',
+    '#hud .hud-card-v5{flex-direction:row;align-items:center;gap:2px;padding:3px;border-radius:16px;}',
+    '#hud .hud-card-v5 .hud-medal{width:44px;height:44px;padding:2px;}',
+    '#hud .hud-card-v5 .hud-medal .lvl-top{inset:3px;font-size:6px;}',
+    '#hud .hud-card-v5 .hud-medal .lvl-top b{font-size:15px;}',
+    '#hud .hud-card-v5 .hud-chip{height:44px;min-height:44px;padding:0 4px;gap:2px;border-radius:10px;}',
+    '#hud .hud-card-v5 .hud-chip.trophy{flex:1 1 auto;min-width:54px;}',
+    '#hud .hud-card-v5 .hud-chip svg{width:15px;height:15px;}',
+    '#hud .hud-card-v5 .hud-chip .val{font-size:11.5px;}',
+    '#hud .hud-card-v5 .hud-chip.more{flex:0 0 44px;width:44px;flex-direction:column;gap:0;padding:0;}',
+    '#hud .hud-card-v5 .v5-num{font-size:12.5px;line-height:1;font-weight:900;color:#dfe7f5;}',
+    '#hud .hud-card-v5 .v5-lbl{font-size:6.5px;line-height:1;color:#a9b6cf;text-transform:uppercase;',
+    '  letter-spacing:.1px;}',
+
+    /* Освобождаем место справа на телефонах: ресурсы чуть уже, правый блок не наезжает. */
+    '@media (max-width:430px){',
+    '  #hud.hud-v1 .hud-res-col,#hud.hud-v3 .hud-res-col,#hud.hud-v4 .hud-res-col,#hud.hud-v5 .hud-res-col{width:30vw;}',
+    '  #hud.hud-v1 .hud-bonus-col,#hud.hud-v3 .hud-bonus-col,#hud.hud-v4 .hud-bonus-col,#hud.hud-v5 .hud-bonus-col{width:19vw;}',
+    '  #hud.hud-v2 .hud-res-col{width:28vw;}',
+    '  #hud.hud-v2 .hud-bonus-col{width:17vw;}',
+    '}',
+    /* На 360 V2 не влезает в одну строку — переносим правый блок, без horizontal overflow. */
+    '@media (max-width:380px){',
+    '  #hud.hud-v2{flex-wrap:wrap;}',
+    '  #hud.hud-v2 .hud-right{margin-top:4px;}',
+    '}',
+    '@media (max-width:340px){',
+    '  #hud.hud-v1,#hud.hud-v3,#hud.hud-v4,#hud.hud-v5{flex-wrap:wrap;}',
+    '  #hud.hud-v1 .hud-right,#hud.hud-v3 .hud-right,#hud.hud-v4 .hud-right,#hud.hud-v5 .hud-right{margin-top:4px;}',
+    '}'
+  ].join('\n'));
+
+  function leftHTML() {
+    return [
       '<div class="hud-col hud-left">',
       '  <div class="hud-res-col">',
       '    ' + resBarHTML('gold'),
@@ -278,13 +402,24 @@
       '      <span class="hbar-bar" aria-hidden="true"><i data-bar="builders"></i></span>',
       '    </button>',
       '  </div>',
-      '</div>',
+      '</div>'
+    ].join('');
+  }
+
+  function medalHTML() {
+    return [
+      '<button type="button" class="hud-level hud-medal sky-pill-btn" data-level-btn title="Уровень" aria-label="Уровень">',
+      '  <span class="lvl-top">Ур. <b data-level>1</b></span>',
+      '  <span class="lvl-bar" aria-hidden="true"><i data-xpbar></i></span>',
+      '</button>'
+    ].join('');
+  }
+
+  function defaultRightHTML() {
+    return [
       '<div class="hud-col hud-right">',
       '  <div class="hud-right-card">',
-      '    <button type="button" class="hud-level hud-medal sky-pill-btn" data-level-btn title="Уровень" aria-label="Уровень">',
-      '      <span class="lvl-top">Ур. <b data-level>1</b></span>',
-      '      <span class="lvl-bar" aria-hidden="true"><i data-xpbar></i></span>',
-      '    </button>',
+      '    ' + medalHTML(),
       '    <div class="hud-dchips">',
       '      <button type="button" class="hud-chip trophy sky-pill-btn" data-pill="trophies" aria-label="Кубки">' +
         ICON('star') + '<span class="val" data-val="trophies">0</span></button>',
@@ -296,6 +431,104 @@
       '  </div>',
       '</div>'
     ].join('');
+  }
+
+  function variantRightHTML(v) {
+    const medal = medalHTML();
+    if (v === 1) {
+      return [
+        '<div class="hud-col hud-right">',
+        ' <div class="hud-right-card hud-card-v1">',
+        '  ' + medal,
+        '  <div class="hud-dchips">',
+        '   <button type="button" class="hud-chip trophy sky-pill-btn" data-pill="trophies" aria-label="Кубки">' +
+          ICON('star') + '<span class="val" data-val="trophies">0</span></button>',
+        '   <button type="button" class="hud-chip quests sky-pill-btn" data-hud-quests title="Задания" aria-label="Задания">' +
+          ICON('swords') + '<span class="val" data-val="quests">0</span></button>',
+        '   <button type="button" class="hud-chip storms sky-pill-btn" data-hud-storms title="Бури" aria-label="Бури">' +
+          ICON('shield') + '<em class="hud-dot" data-storm-dot hidden></em></button>',
+        '  </div>',
+        ' </div>',
+        '</div>'
+      ].join('');
+    }
+    if (v === 2) {
+      return [
+        '<div class="hud-col hud-right">',
+        ' <div class="hud-right-card hud-card-v2">',
+        '  ' + medal,
+        '  <button type="button" class="v2-seg v2-trophy sky-pill-btn" data-pill="trophies" aria-label="Кубки">' +
+          ICON('star') + '<span class="v2-lbl">Кубки</span><span class="v2-val" data-val="trophies">0</span></button>',
+        '  <button type="button" class="v2-seg v2-quests sky-pill-btn" data-hud-quests title="Задания" aria-label="Задания">' +
+          ICON('swords') + '<span class="v2-lbl">Задания</span><span class="v2-val" data-val="quests">0</span></button>',
+        '  <button type="button" class="v2-seg v2-storms sky-pill-btn" data-hud-storms title="Бури" aria-label="Бури">' +
+          ICON('shield') + '<span class="v2-lbl">Бури</span><span class="v2-val" data-storm-text>тихо</span>' +
+          '<em class="v-dot" data-storm-dot hidden></em></button>',
+        ' </div>',
+        '</div>'
+      ].join('');
+    }
+    if (v === 3) {
+      return [
+        '<div class="hud-col hud-right">',
+        ' <div class="hud-right-card hud-card-v3">',
+        '  <div class="v3-top">',
+        '   ' + medal,
+        '   <button type="button" class="v3-trophy sky-pill-btn" data-pill="trophies" aria-label="Кубки">' +
+          ICON('star') + '<span class="v3-col"><span class="v3-nm">Кубки</span>' +
+          '<span class="v3-val" data-val="trophies">0</span></span></button>',
+        '  </div>',
+        '  <div class="v3-bottom">',
+        '   <button type="button" class="v3-cell v3-quests sky-pill-btn" data-hud-quests title="Задания" aria-label="Задания">' +
+          ICON('swords') + '<span class="v3-col"><span class="v3-nm">Задания</span>' +
+          '<span class="v3-val" data-val="quests">0</span></span></button>',
+        '   <button type="button" class="v3-cell v3-storms sky-pill-btn" data-hud-storms title="Бури" aria-label="Бури">' +
+          ICON('shield') + '<span class="v3-col"><span class="v3-nm">Бури</span>' +
+          '<span class="v3-val" data-storm-text>тихо</span></span><em class="v-dot" data-storm-dot hidden></em></button>',
+        '  </div>',
+        ' </div>',
+        '</div>'
+      ].join('');
+    }
+    if (v === 4) {
+      return [
+        '<div class="hud-col hud-right">',
+        ' <div class="hud-right-card hud-card-v4">',
+        '  ' + medal,
+        '  <div class="v4-rows">',
+        '   <button type="button" class="v4-row v4-trophy sky-pill-btn" data-pill="trophies" aria-label="Кубки">' +
+          ICON('star') + '<span class="v4-nm">Кубки</span><b class="v4-val" data-val="trophies">0</b></button>',
+        '   <button type="button" class="v4-row v4-quests sky-pill-btn" data-hud-quests title="Задания" aria-label="Задания">' +
+          ICON('swords') + '<span class="v4-nm">Задания</span><b class="v4-val" data-val="quests">0</b></button>',
+        '   <button type="button" class="v4-row v4-storms sky-pill-btn" data-hud-storms title="Бури" aria-label="Бури">' +
+          ICON('shield') + '<span class="v4-nm">Бури</span><b class="v4-val" data-storm-text>тихо</b>' +
+          '<em class="v-dot" data-storm-dot hidden></em></button>',
+        '  </div>',
+        ' </div>',
+        '</div>'
+      ].join('');
+    }
+    return [
+      '<div class="hud-col hud-right">',
+      ' <div class="hud-right-card hud-card-v5">',
+      '  ' + medal,
+      '  <button type="button" class="hud-chip trophy sky-pill-btn" data-pill="trophies" aria-label="Кубки">' +
+        ICON('star') + '<span class="val" data-val="trophies">0</span></button>',
+      '  <button type="button" class="hud-chip more sky-pill-btn" data-hud-quests title="Задания и бури" aria-label="Задания и бури">' +
+        '<span class="v5-num" data-val="quests">0</span><span class="v5-lbl">заданий</span>' +
+        '<em class="v-dot" data-storm-dot hidden></em></button>',
+      ' </div>',
+      '</div>'
+    ].join('');
+  }
+
+  function build() {
+    root = document.getElementById('hud');
+    if (!root) return;
+    ['1', '2', '3', '4', '5'].forEach(function (n) { root.classList.remove('hud-v' + n); });
+    if (HUD_VARIANT) root.classList.add('hud-v' + HUD_VARIANT);
+    root.setAttribute('data-hud-variant', String(HUD_VARIANT));
+    root.innerHTML = leftHTML() + (HUD_VARIANT ? variantRightHTML(HUD_VARIANT) : defaultRightHTML());
 
     refs = {};
     refs.caps = {};
@@ -314,6 +547,7 @@
     refs.questPill = root.querySelector('[data-hud-quests]');
     refs.stormPill = root.querySelector('[data-hud-storms]');
     refs.stormDot = root.querySelector('[data-storm-dot]');
+    refs.stormTexts = root.querySelectorAll('[data-storm-text]');
 
     const uiRoot = document.getElementById('ui');
     if (uiRoot) uiRoot.classList.add('hud-d-active');
@@ -407,6 +641,10 @@
     const shieldMs = (Sky.State && Sky.State.shieldLeft) ? Sky.State.shieldLeft() : 0;
     const shielded = shieldMs > 0;
     if (refs.stormDot) refs.stormDot.hidden = !storms || shielded;
+    if (refs.stormTexts) {
+      const stormLabel = shielded ? 'щит' : storms ? 'есть' : 'тихо';
+      refs.stormTexts.forEach(function (n) { n.textContent = stormLabel; });
+    }
     if (refs.stormPill) {
       refs.stormPill.classList.toggle('shielded', shielded);
       let stormTitle;
@@ -884,4 +1122,8 @@
 
   UI.refresh = refresh;
   UI.openBuilders = openBuilders;
+  /* Для reference/hud_variants: отдаём настоящую разметку HUD, чтобы превью
+     использовало те же классы/стили, что и живая игра. */
+  UI._hudLeftHTML = leftHTML;
+  UI._hudRightHTML = function (v) { return v ? variantRightHTML(v) : defaultRightHTML(); };
 })();
