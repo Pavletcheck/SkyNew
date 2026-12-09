@@ -86,28 +86,28 @@ assets3d/_destroyed/…     разрушенные состояния
 
 ### GitHub Pages
 
-Источник сайта — **GitHub Actions** (workflow `.github/workflows/pages.yml`).
-При push в `main` workflow:
+**Статус: включено и проверено 09.12.2026.** Источник сайта — **GitHub Actions**
+(workflow `.github/workflows/pages.yml`). При push в `main` workflow:
 
 1. прогоняет `tools/validate_data.js`;
 2. собирает `dist/` через `tools/build_release.js`;
 3. загружает `dist/` как Pages-артефакт;
 4. публикует сайт.
 
-Разовая настройка (владелец репозитория):
+Разовая настройка уже выполнена:
 
 ```bash
 gh api -X PUT repos/Pavletcheck/SkyNew/pages -f build_type=workflow
 ```
 
-или в GitHub: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
-
-Проверка после деплоя:
+Проверка после деплоя (09.12.2026):
 
 - `https://pavletcheck.github.io/SkyNew/` открывается;
 - `/tools/test_state.js`, `/assets3d/build.py`, `/assets3d/_raw/...`,
-  `/reference/...`, `/YanVK.md` отдают 404;
-- в консоли нет ошибок, манифест и спрайты грузятся.
+  `/assets3d/atlas/...`, `/reference/...`, `/YanVK.md`, `/RELEASE.md`,
+  `/DESIGN.md` отдают 404;
+- `js/main.js`, `assets3d/manifest.json` и кадры войск отдают 200;
+- в консоли нет ошибок, манифест загружается, спрайты грузятся.
 
 ### Яндекс Игры
 
@@ -223,8 +223,7 @@ TH11+ · Орёл-артиллерия · Скаттершот · Монолит
 
 ## Ручные шаги владельца
 
-1. Переключить GitHub Pages на **GitHub Actions** (команда выше).
-2. Проверить, что workflow `Deploy SkyNew to GitHub Pages` зелёный.
-3. Создать/проверить приложения в консолях Яндекс Игр и VK.
-4. Подготовить юридические документы, иконки, обложки, скриншоты, трейлер.
-5. Решить судьбу размера арта до загрузки в Яндекс Игры.
+1. ✅ GitHub Pages переключён на **GitHub Actions**; workflow зелёный.
+2. Создать/проверить приложения в консолях Яндекс Игр и VK.
+3. Подготовить юридические документы, иконки, обложки, скриншоты, трейлер.
+4. Решить судьбу размера арта до загрузки в Яндекс Игры (264 МБ > 100 МБ).
