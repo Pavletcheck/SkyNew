@@ -60,7 +60,7 @@
     return (Sky.Data && Sky.Data.buildings && Sky.Data.buildings[type]) || null;
   }
   function buildingName(type, d) {
-    // «Мастерская войск» — своё название вместо CoC-лаборатории.
+    // «Мастерская войск» — своё название вместо лаборатории из классики.
     if (type === 'laboratory') return 'Мастерская войск';
     return (d && d.name) || type;
   }

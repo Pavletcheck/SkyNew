@@ -132,7 +132,7 @@
       '</button>';
   }
 
-  UI._style('hud-coc', [
+  UI._style('hud-cards', [
     '#hud{flex-wrap:nowrap;justify-content:space-between;align-items:flex-start;gap:8px;}',
     '#hud .hud-col{display:flex;flex-direction:column;gap:6px;pointer-events:none;min-width:0;}',
     '#hud .hud-col > *{pointer-events:auto;}',

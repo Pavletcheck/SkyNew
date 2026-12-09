@@ -3,7 +3,7 @@
 """
 Генератор игровых данных SkyNew из локальных CSV-таблиц (TH1-TH10).
 
-Читает coc-th-tables/csv/*.csv (или data-tables/csv/) и пишет:
+Читает data-tables/csv/*.csv (локальные таблицы, вне публичного репозитория) и пишет:
   js/data/buildings.js   -> Sky.Data.buildings
   js/data/units.js       -> Sky.Data.units
   js/data/townhall.js    -> Sky.Data.townHall
@@ -30,9 +30,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-CSV_DIR = ROOT / "coc-th-tables" / "csv"
-if not CSV_DIR.exists():
-    CSV_DIR = ROOT / "data-tables" / "csv"
+CSV_DIR = ROOT / "data-tables" / "csv"
 OUT_DIR = ROOT / "js" / "data"
 
 MAX_TH = 10
@@ -1214,7 +1212,7 @@ def build_balance_md(buildings, units, spells, townhall, warnings) -> str:
 
     add("# SkyNew — баланс TH1–TH10")
     add("")
-    add("Файл сгенерирован `tools/build_game_data.py` из `coc-th-tables/csv/`. "
+    add("Файл сгенерирован `tools/build_game_data.py` из `data-tables/csv/`. "
         "Не редактируйте вручную — правьте CSV или скрипт и перезапускайте.")
     add("")
     add("## Правила пересчёта")
