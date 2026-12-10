@@ -1,0 +1,49 @@
+# SkyNew — reverse proxy для сервера платежей ВКонтакте.
+#
+# Шаблон. Не копируйте вручную: server/deploy/install.sh подставит домен
+# (и e-mail, если он передан) и положит файл в /etc/caddy/Caddyfile
+# с бэкапом предыдущего.
+#
+# Снаружи доступен только Caddy (80/443, HTTPS с сертификатом Let's Encrypt).
+# Сам сервер платежей слушает loopback 127.0.0.1:8787 и из интернета не виден.
+
+{
+	# Контактный адрес ACME-аккаунта (Let's Encrypt / ZeroSSL).
+	# Если install.sh запущен без второго аргумента, строка удаляется.
+	email __EMAIL__
+}
+
+# Публичный адрес сервера платежей. Тот же адрес указывается в кабинете ВК
+# как URL платёжных уведомлений с путём /vk/payments.
+__DOMAIN__ {
+	# Сжатие ответов (JSON с заказами тоже сжимается).
+	encode gzip
+
+	# Базовые заголовки безопасности. API отдаёт только JSON и PNG,
+	# встраивать его в iframe незачем.
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		Permissions-Policy "geolocation=(), microphone=(), camera=()"
+		Content-Security-Policy "default-src 'none'; frame-ancestors 'none'"
+		-Server
+	}
+
+	# Прокси на локальный Node.js. Лимит тела (256 КБ) проверяет приложение.
+	reverse_proxy 127.0.0.1:8787 {
+		header_up X-Real-IP {remote_host}
+	}
+
+	# Доступ-лог в файл с ротацией; ошибки Caddy по-прежнему в journald.
+	log {
+		output file /var/log/caddy/skynew-pay.log {
+			roll_size 20MiB
+			roll_keep 5
+			roll_keep_for 720h
+		}
+		format json
+		level INFO
+	}
+}

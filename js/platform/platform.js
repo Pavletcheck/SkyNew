@@ -7,10 +7,28 @@
     sdk: null,
     player: null,
     launchParams: null,
-    /* Покупки включаются только после сервера (get_item / order_status_change)
-       и модерации VK. До этого окно оплаты всё равно не работает. */
-    paymentsEnabled: false,
     _saveQueued: null,
+
+    /* Покупки включаются только после сервера (get_item / order_status_change)
+       и модерации VK. До этого окно оплаты всё равно не работает.
+       Источник истины — Sky.Config.PAYMENTS, читается динамически;
+       paymentsEnabled можно переопределить вручную (для отладки/тестов). */
+    _paymentsOverride: null,
+
+    get paymentsEnabled() {
+      if (this._paymentsOverride != null) return this._paymentsOverride === true;
+      const cfg = (Sky.Config && Sky.Config.PAYMENTS) || {};
+      return cfg.enabled === true;
+    },
+
+    set paymentsEnabled(v) {
+      this._paymentsOverride = (v == null) ? null : (v === true);
+    },
+
+    get paymentsUrl() {
+      const cfg = (Sky.Config && Sky.Config.PAYMENTS) || {};
+      return String(cfg.url || '').replace(/\/+$/, '');
+    },
 
     async init() {
       await this.loadSdk();
@@ -59,6 +77,18 @@
       return out;
     },
 
+    /* Внутри VK Mini App игра открывается в iframe на нашем домене
+       (pavletcheck.github.io), поэтому hostname никогда не равен vk.com.
+       Контекст VK определяем ещё и по launch-параметрам. */
+    _vkContext() {
+      const host = location.hostname || '';
+      if (/(^|\.)vk\.(com|ru)$/.test(host)) return true;
+      try {
+        const q = new URLSearchParams(location.search || '');
+        return q.has('vk_app_id') || q.has('vk_user_id') || q.has('vk_platform');
+      } catch (e) { return false; }
+    },
+
     loadSdk() {
       const host = location.hostname || '';
       const add = (src) => new Promise(resolve => {
@@ -72,7 +102,8 @@
       if (!window.YaGames && /(^|\.)yandex\.(ru|com|net)$/.test(host)) {
         return add('https://yandex.ru/games/sdk/v2');
       }
-      if (!window.vkBridge && /(^|\.)vk\.(com|ru)$/.test(host)) {
+      // Вне VK bridge не грузим: не нужен лишний запрос и warning в консоли.
+      if (!window.vkBridge && this._vkContext()) {
         return add('https://unpkg.com/@vkontakte/vk-bridge/dist/browser.min.js');
       }
       return Promise.resolve(false);
@@ -105,11 +136,10 @@
     },
 
     gameReady() {
+      // Только Яндекс: сигнал «игра загрузилась». На VK никаких вызовов —
+      // реклама не должна показываться автоматически без действия игрока.
       if (this.id === 'yandex' && this.sdk && this.sdk.features && this.sdk.features.LoadingAPI) {
         try { this.sdk.features.LoadingAPI.ready(); } catch (e) { /* ignore */ }
-      }
-      if (this.id === 'vk') {
-        try { window.vkBridge.send('VKWebAppShowNativeAds', {}); } catch (e) { /* ignore */ }
       }
     },
 
@@ -124,7 +154,7 @@
               this.sdk.adv.showRewardedVideo({
                 callbacks: {
                   onRewarded: () => finish(true),
-                  onClose: () => finish(true),
+                  onClose: () => finish(false),
                   onError: () => finish(false)
                 }
               });
@@ -143,9 +173,11 @@
       return this.id === 'yandex' || this.id === 'vk';
     },
 
-    /* Покупки за голоса доступны только в VK и только при включённых платежах. */
+    /* Покупки за голоса доступны только в VK, только с сервером и только
+       при включённых платежах (Sky.Config.PAYMENTS.enabled). */
     canPurchase() {
-      return this.id === 'vk' && this.paymentsEnabled === true && !!window.vkBridge;
+      return this.id === 'vk' && this.paymentsEnabled === true &&
+        !!this.paymentsUrl && !!window.vkBridge;
     },
 
     /* ready — можно платить; soon — VK, но сервер/модерация ещё не готовы;
@@ -156,8 +188,35 @@
       return 'unavailable';
     },
 
+    /* Заказы с сервера: сервер проверяет подпись launch-параметров (sign,
+       vk_app_id) и отдаёт список покупок. Клиент по нему только начисляет
+       chargeable-заказы, которых ещё нет в сейве.
+       null — не VK / нет сервера / оффлайн; ошибки не шумят в консоль. */
+    async syncPurchases() {
+      if (this.id !== 'vk' || !this.paymentsUrl || !window.vkBridge) return null;
+      let params = this.launchParams;
+      if (!params) params = this._parseLaunch();
+      params = params || {};
+
+      const q = new URLSearchParams();
+      for (const key in params) {
+        if (params[key] == null) continue;
+        q.set(key, String(params[key]));
+      }
+      const url = this.paymentsUrl + '/vk/purchases?' + q.toString();
+
+      try {
+        const res = await fetch(url, { credentials: 'omit' });
+        if (!res || !res.ok) return null;
+        return await res.json();
+      } catch (e) {
+        if (Sky.Config && Sky.Config.DEBUG) console.warn('[platform] syncPurchases', e);
+        return null;
+      }
+    },
+
     /* Показывает окно оплаты VK. Алмазы НЕ начисляет: выдачу делает сервер
-       по order_status_change (chargeable) с проверкой подписи. */
+       по заказам со статусом chargeable (syncPurchases + applyGemOrders). */
     async buyItem(itemId) {
       if (!this.canPurchase()) return { ok: false, reason: 'unavailable' };
       if (itemId == null || itemId === '') return { ok: false, reason: 'error' };

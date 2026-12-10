@@ -27,6 +27,7 @@ node tools/validate_data.js
 node tools/test_state.js
 node tools/test_battle_spells.js
 node tools/test_pve_layouts.js
+node tools/test_payments.js
 
 # 2. Чистая сборка (внутри проекта)
 node tools/build_release.js --out dist
@@ -131,13 +132,15 @@ gh api -X PUT repos/Pavletcheck/SkyNew/pages -f build_type=workflow
 - [ ] `node tools/test_state.js` — 0 ошибок.
 - [ ] `node tools/test_battle_spells.js` — 0 ошибок.
 - [ ] `node tools/test_pve_layouts.js` — 0 ошибок.
+- [ ] `node tools/test_payments.js` — 0 ошибок (21 проверка).
 - [ ] `node tools/build_release.js --out dist` — сборка и проверки ОК.
 - [ ] В `dist/` нет `_raw`, `*.py`, `atlas`, `tools`, превью и внутренних документов.
 - [ ] Локальная приёмка `dist/` на 390×844 и 1280×800: загрузка → деревня → бой → результат.
 - [ ] Консоль чистая, `Sky.Assets.ready === true`, `Sky.Assets._failed` пуст.
 - [ ] Нет горизонтального скролла, кнопки ≥ 48 px, safe-area учтён.
 - [ ] Проверены сохранение/загрузка, оффлайн-накопление, возврат после сворачивания.
-- [ ] Магазин алмазов: вход с HUD, 4 набора, кнопки disabled, `paymentsEnabled === false` (до сервера ВК).
+- [ ] Магазин алмазов: вход с HUD, 4 набора, кнопки disabled, `PAYMENTS.enabled === false` (до деплоя сервера).
+- [ ] Сервер платежей задеплоен, `https://<server>/health` отвечает `{"ok":true}`.
 - [ ] На площадке проверены реклама, облачный сейв, `LoadingAPI.ready`.
 - [ ] Обновлены `README.md` / `YanVK.md`, если изменились цифры или процесс.
 
@@ -145,7 +148,7 @@ gh api -X PUT repos/Pavletcheck/SkyNew/pages -f build_type=workflow
 
 ## Известные дефекты
 
-Статусы перепроверены по коду на 09.12.2026. Старый аудит `BUG_AUDIT.md`
+Статусы перепроверены по коду на 10.12.2026. Старый аудит `BUG_AUDIT.md`
 описывает состояние до ряда исправлений.
 
 ### Блокеры релиза
@@ -154,7 +157,7 @@ gh api -X PUT repos/Pavletcheck/SkyNew/pages -f build_type=workflow
 |---|---|---|---|
 | 1 | `platform.js`: реклама вызывается в `gameReady()`, награда засчитывается по `onClose` без `onRewarded`, VK-сейв пишется только в `localStorage`, нет паузы звука при сворачивании | `js/platform/platform.js` | Переписать по Этапу 1 `YanVK.md`; проверять в песочницах |
 | 2 | Размер релиза 264 МБ > 100 МБ Яндекс Игр | `assets3d/units`, WebP | Атласы/тиры/сжатие; замерить после оптимизации |
-| 3 | Магазин алмазов работает как витрина: кнопки disabled, `paymentsEnabled: false` | `js/ui/gems.js`, `js/platform/platform.js` | Реальная покупка только после сервера ВК: `get_item`, `order_status_change`, `sig`, идемпотентность |
+| 3 | Платежи выключены: `PAYMENTS.enabled: false`, сервер не задеплоен, кабинет ВК не настроен | `js/config.js`, `server/` | Клиент и сервер готовы (21/21); нужен VPS, домен, Caddy, callback `/vk/payments`, тестировщики и модерация |
 
 ### Средние / мелкие
 
@@ -182,12 +185,36 @@ gh api -X PUT repos/Pavletcheck/SkyNew/pages -f build_type=workflow
   достижения 122.
 - **Журнал бурь** показывает максимум 5 последних записей.
 - **Магазин алмазов** готов как витрина: вход по клику на HUD, 4 набора
-  (`gems_80` 15 голосов, `gems_240` 39, `gems_600` 89, `gems_1500` 199),
-  кнопки disabled. В `platform.js` есть `canPurchase()`, `purchaseState()`,
-  `buyItem()`, `paymentsEnabled: false`. Реальные платежи — после сервера ВК
-  (`get_item`, `order_status_change`, `sig`, идемпотентность).
-- Тесты после изменений: `467/467`, `31/31`, `648/648`, `8009` — зелёные.
+  (`gems_80` 15 голосов, `gems_240` 39, `gems_600` 89, `gems_1500` 199).
+- **Сервер платежей** добавлен: `server/payments.js` (`POST /vk/payments` —
+  `get_item`, `order_status_change`, `sig` MD5; `GET /vk/purchases` —
+  `sign` HMAC-SHA256; `/health`, `/static/gem.png`, CORS, JSON-хранилище,
+  идемпотентность, возвраты), `server/.env.example`, `server/README.md`,
+  `tools/test_payments.js` — 21/21.
+- **Клиентская синхронизация** готова: `Sky.Config.PAYMENTS` (по умолчанию
+  `url: ''`, `enabled: false`), `platform.syncPurchases()`,
+  `State.applyGemOrders()`, синхронизация в `main.js` и `gems.js`.
+  Алмазы начисляются только по `chargeable`-заказам сервера.
+- **VK Bridge внутри iframe:** `loadSdk()` определяет VK по `vk_app_id` /
+  `vk_user_id` / `vk_platform`, а не только по hostname.
+- **Известный эффект:** реальные покупки выключены до деплоя сервера и
+  настройки кабинета ВК; кнопки магазина остаются disabled.
+- Тесты после изменений: `467/467`, `31/31`, `648/648`, `8009` и
+  `test_payments` 21/21 — зелёные.
   Сборка `dist` ~264 МБ, лимит Яндекс Игр 100 МБ.
+
+### Ограничения платежей
+
+- Начисление купленных алмазов сейчас клиентское по заказам сервера:
+  `State.applyGemOrders()` помечает `order_id` в локальном сейве. Пока нет
+  облачных сейвов (Этап 1), при переносе сейва на другое устройство старые
+  `chargeable`-заказы могут зачесться повторно. После облачных сейвов и
+  journal-синхронизации это закрывается.
+- `server/data/` (`orders.json` / `players.json`) — единственный источник
+  истины по покупкам. Нужен бэкап; на free-PaaS с эфемерным диском данные
+  могут потеряться.
+- Реальные платежи выключены до деплоя сервера, настройки ВК и успешной
+  тестовой покупки.
 
 ### Исправлено после аудита (можно не перепроверять)
 
@@ -251,4 +278,4 @@ TH11+ · Орёл-артиллерия · Скаттершот · Монолит
 2. Создать/проверить приложения в консолях Яндекс Игр и VK.
 3. Подготовить юридические документы, иконки, обложки, скриншоты, трейлер.
 4. Решить судьбу размера арта до загрузки в Яндекс Игры (264 МБ > 100 МБ).
-5. Поднять сервер платежей ВК для магазина алмазов (`get_item`, `order_status_change`, `sig`) и зарегистрироваться в кабинете выплат.
+5. Задеплоить готовый `server/` на VPS (reg.ru), настроить домен, Caddy, callback ВК и тестировщиков; после модерации включить `PAYMENTS.enabled`.

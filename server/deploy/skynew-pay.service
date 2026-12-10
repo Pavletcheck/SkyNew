@@ -1,0 +1,41 @@
+[Unit]
+Description=SkyNew VK payments server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=skynew
+Group=skynew
+
+# Код лежит в /opt/skynew-pay (только чтение), данные — в /var/lib/skynew-pay.
+WorkingDirectory=/opt/skynew-pay
+EnvironmentFile=/etc/skynew-pay.env
+Environment=NODE_ENV=production
+Environment=HOST=127.0.0.1
+ExecStart=/usr/bin/node /opt/skynew-pay/payments.js
+
+Restart=always
+RestartSec=3
+TimeoutStopSec=15
+SyslogIdentifier=skynew-pay
+
+# Защита сервиса: без root-прав, без домашнего каталога, файловая система
+# только для чтения кроме каталога данных.
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/skynew-pay
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+LockPersonality=true
+CapabilityBoundingSet=
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target

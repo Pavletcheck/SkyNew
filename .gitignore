@@ -11,3 +11,6 @@ Thumbs.db
 *.log
 # Собранный релиз (tools/build_release.js)
 dist/
+# Сервер платежей ВК: заказы/балансы и секреты не коммитим
+server/data/
+server/.env

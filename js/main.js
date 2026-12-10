@@ -363,6 +363,14 @@
       }
     } catch (e) { /* ignore */ }
 
+    // Синхронизация покупок ВК: сервер — единственный источник начисления.
+    // Не ждём ответ (оффлайн/без сервера не должны тормозить запуск).
+    if (Sky.Platform && Sky.Platform.syncPurchases && Sky.State.applyGemOrders) {
+      Promise.resolve(Sky.Platform.syncPurchases()).then(function (res) {
+        if (res && res.ok && res.orders) Sky.State.applyGemOrders(res.orders);
+      }).catch(function () { /* оффлайн — тихо пропускаем */ });
+    }
+
     setProgress(0.07, 'Строим деревню…');
     if (Sky.UI && Sky.UI.init) {
       try { Sky.UI.init(); } catch (e) { console.error(e); }

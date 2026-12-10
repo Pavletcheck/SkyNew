@@ -89,6 +89,8 @@
           defenses: 0, buildersBought: 0
         },
         achievements: {},
+        // купленные заказы ВК: order_id → время начисления (анти-дубль)
+        gemOrders: {},
         presets: [null, null, null],
         daily: null,
         settings: { sound: true, music: true, quality: 'auto', sfxVolume: 0.55, musicVolume: 0.30, ambientVolume: 0.15 },
@@ -222,6 +224,8 @@
           };
           g.stats = Object.assign(statDefaults, g.stats || {});
           if (!g.achievements || typeof g.achievements !== 'object') g.achievements = {};
+          // заказы ВК появились позже: старым сейвам добавляем пустой журнал
+          g.gemOrders = (g.gemOrders && typeof g.gemOrders === 'object') ? g.gemOrders : {};
           g.presets = this.normalizePresets(g.presets);
           this.ensureDaily(true);
           g.settings = Object.assign({
@@ -828,6 +832,31 @@
       this.game.resources.gems = (this.game.resources.gems || 0) + 2;
       this.changed();
       return { ok: true, gems: 2 };
+    },
+
+    /* Начисление по заказам сервера ВК. Берём только chargeable и только те
+       order_id, которых ещё нет в журнале: повторный sync не дублирует гемы.
+       refunded пока не обрабатываем — балансом распоряжается сервер.
+       Возвращает сумму начисленных алмазов (0 — новых заказов нет). */
+    applyGemOrders(orders) {
+      const g = this.game;
+      if (!g || !Array.isArray(orders)) return 0;
+      if (!g.gemOrders || typeof g.gemOrders !== 'object') g.gemOrders = {};
+      if (!g.resources || typeof g.resources !== 'object') g.resources = {};
+      let added = 0;
+      for (const o of orders) {
+        if (!o || typeof o !== 'object') continue;
+        if (o.status !== 'chargeable') continue;
+        const id = (o.order_id == null) ? '' : String(o.order_id);
+        if (!id || g.gemOrders[id] != null) continue;
+        const gems = Math.max(0, Math.floor(Number(o.gems) || 0));
+        g.gemOrders[id] = Date.now();
+        if (!gems) continue;
+        g.resources.gems = (g.resources.gems || 0) + gems;
+        added += gems;
+      }
+      if (added > 0) this.changed();
+      return added;
     },
 
     /* ================= совет острова ================= */

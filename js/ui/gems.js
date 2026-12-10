@@ -207,7 +207,7 @@
 
   let buying = false;
 
-  function buy(item) {
+  function buy(item, panel) {
     const P = Sky.Platform;
     if (!P || !P.canPurchase || !P.canPurchase()) {
       const state = purchaseState();
@@ -228,8 +228,11 @@
       buying = false;
       r = r || {};
       if (r.ok) {
-        /* Алмазы начисляет только сервер после order_status_change (chargeable). */
+        /* Алмазы начисляет только сервер после order_status_change (chargeable).
+           VK подтверждает заказ не мгновенно: через 1.5 с пробуем синхронизироваться.
+           Если подтверждения ещё нет — это не ошибка, оставляем сообщение. */
         toast('Платёж принят. Алмазы придут после подтверждения', 'gem', '#i-gem');
+        setTimeout(function () { syncGems(panel); }, 1500);
       } else if (r.reason === 'cancel') {
         toast('Покупка отменена', 'bad', '#i-x');
       } else if (r.reason === 'offline') {
@@ -248,6 +251,27 @@
 
   function rerender(panel) {
     if (panel && panel.isConnected) UI.openGems();
+  }
+
+  /* Синхронизация покупок с сервером. Не блокирует UI и не показывает ошибок:
+     без сервера/оффлайн просто ничего не делает. Возвращает Promise<added>. */
+  function syncGems(panel) {
+    const P = Sky.Platform;
+    const S = Sky.State;
+    if (!P || typeof P.syncPurchases !== 'function' || !S || typeof S.applyGemOrders !== 'function') {
+      return Promise.resolve(0);
+    }
+    return Promise.resolve(P.syncPurchases()).then(function (res) {
+      if (!res || !res.ok || !Array.isArray(res.orders)) return 0;
+      const added = S.applyGemOrders(res.orders);
+      if (added > 0) {
+        sfx('gem');
+        toast('+' + fmt(added) + ' ' + gemWord(added) + '!', 'gem', '#i-gem');
+        if (UI.refresh) { try { UI.refresh(); } catch (e) { /* ignore */ } }
+        rerender(panel);
+      }
+      return added;
+    }).catch(function () { return 0; });
   }
 
   function watchAd(kind, reward, panel) {
@@ -457,7 +481,7 @@
           else toast(r.error || 'Не сейчас', 'bad');
           rerender(panel);
         } else if (act === 'buy') {
-          buy(t.getAttribute('data-item') || '');
+          buy(t.getAttribute('data-item') || '', panel);
         } else if (act === 'ad') {
           watchAd('ad', 2, panel);
         } else if (act === 'small') {
@@ -478,5 +502,7 @@
       });
     }
     startTimers(panel);
+    // Догоняем покупки, оформленные вне игры (или до перезагрузки).
+    syncGems(panel);
   };
 })();
