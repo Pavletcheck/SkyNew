@@ -702,6 +702,20 @@ def build_buildings() -> tuple[dict, list[str]]:
 # войска
 # ---------------------------------------------------------------------------
 
+# Множители цены тренировки по уровню войска: прогрессия классики.
+# Уровни выше таблицы продолжаются шагом +2.0 (защита от расширения таблиц).
+COST_MULT = [1.0, 1.6, 2.4, 4.0, 6.0, 8.0, 10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 24.0]
+
+
+def mult_for_level(lvl: int) -> float:
+    """Множитель цены для уровня войска (1 -> COST_MULT[0])."""
+    if lvl <= 1:
+        return COST_MULT[0]
+    if lvl <= len(COST_MULT):
+        return COST_MULT[lvl - 1]
+    return COST_MULT[-1] + 2.0 * (lvl - len(COST_MULT))
+
+
 UNIT_ORDER = [
     "knight", "archer", "giant", "goblin", "wall_breaker", "balloon", "wizard",
     "healer", "dragon", "lancer", "baby_dragon", "miner", "minion", "hog",
@@ -826,7 +840,7 @@ def build_unit_levels(spec) -> list[dict]:
         else:
             entry["dps"] = scaled_dps(dps)
         entry["hp"] = round_hp(to_float(row["HP"]))
-        entry["cost"] = nice(spec["cost"])
+        entry["cost"] = nice(spec["cost"] * mult_for_level(lvl))
         entry["currency"] = CURRENCY.get((row["Валюта"] or "").strip(), "dark" if spec.get("dark") else "elixir")
         entry["trainTime"] = 3 + to_int(row["Место"], 1) * 2
         entry["labLevel"] = to_int(row["Лаб. ур."], 0) or 0

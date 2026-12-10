@@ -54,7 +54,7 @@
         createdAt: now,
         lastSeen: now,
         nextUid: 1,
-        resources: { gold: 1000, elixir: 1000, dark: 0, gems: 300 },
+        resources: { gold: 1000, elixir: 1000, dark: 0, gems: 100 },
         xp: 0,
         xpAwards: {},
         builders: 2,
@@ -813,9 +813,9 @@
     claimDaily() {
       if (!this.dailyAvailable()) return { ok: false, error: 'Подарок уже получен' };
       this.game.lastDaily = Date.now();
-      this.game.resources.gems = (this.game.resources.gems || 0) + 5;
+      this.game.resources.gems = (this.game.resources.gems || 0) + 2;
       this.changed();
-      return { ok: true, gems: 5 };
+      return { ok: true, gems: 2 };
     },
 
     adAvailable() {
@@ -825,9 +825,9 @@
     claimAd() {
       if (!this.adAvailable()) return { ok: false, error: 'Приходи через час' };
       this.game.lastAd = Date.now();
-      this.game.resources.gems = (this.game.resources.gems || 0) + 5;
+      this.game.resources.gems = (this.game.resources.gems || 0) + 2;
       this.changed();
-      return { ok: true, gems: 5 };
+      return { ok: true, gems: 2 };
     },
 
     /* ================= совет острова ================= */
@@ -850,21 +850,21 @@
       if (weekly) {
         return [{
           id: 'battles', title: 'Проведи 5 боёв', icon: 'swords',
-          goal: 5, reward: 25, currency: 'gems', stat: 'attacks'
+          goal: 5, reward: 8, currency: 'gems', stat: 'attacks'
         }];
       }
       return [
         {
           id: 'collect', title: 'Собери 300 ресурсов', icon: 'gold',
-          goal: 300, reward: 5, currency: 'gems', stat: 'collected'
+          goal: 300, reward: 2, currency: 'gems', stat: 'collected'
         },
         {
           id: 'train', title: 'Обучи 5 войск', icon: 'shield',
-          goal: 5, reward: 5, currency: 'gems', stat: 'troopsTrained'
+          goal: 5, reward: 2, currency: 'gems', stat: 'troopsTrained'
         },
         {
           id: 'win', title: 'Победи в 1 бою', icon: 'swords',
-          goal: 1, reward: 10, currency: 'gems', stat: 'wins'
+          goal: 1, reward: 3, currency: 'gems', stat: 'wins'
         }
       ];
     },
@@ -2569,7 +2569,7 @@
       const trophiesBefore = g.trophies;
       g.trophies = Math.max(0, g.trophies + trophies);
       const actualTrophies = g.trophies - trophiesBefore;
-      res.gems = stars * 2;
+      res.gems = stars;
       if (res.gems) g.resources.gems = (g.resources.gems || 0) + res.gems;
 
       const loot = res.loot || { gold: 0, elixir: 0, dark: 0 };

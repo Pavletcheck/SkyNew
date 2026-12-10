@@ -71,123 +71,127 @@
     { id: 'army', name: 'Армия', icon: 'shield' },
     { id: 'village', name: 'Деревня', icon: 'hammer' }
   ];
-  /* ---------- список достижений (27, всего 370 алмазов) ---------- */
+  /* ---------- награды ---------- */
+  // Нерф экономики: все награды достижений урезаны примерно втрое.
+  function gemReward(n) { return Math.max(1, Math.round(n / 3)); }
+
+  /* ---------- список достижений (27, всего 122 алмаза) ---------- */
   const LIST = [
     /* Цитадель */
     {
       id: 'th2', group: 'citadel', title: 'Цитадель 2', icon: 'star',
-      desc: 'Улучши цитадель до 2 уровня', goal: 2, reward: 10,
+      desc: 'Улучши цитадель до 2 уровня', goal: 2, reward: gemReward(10),
       progress: function (g) { return thOf(g); }
     },
     {
       id: 'th5', group: 'citadel', title: 'Цитадель 5', icon: 'home',
-      desc: 'Улучши цитадель до 5 уровня', goal: 5, reward: 20,
+      desc: 'Улучши цитадель до 5 уровня', goal: 5, reward: gemReward(20),
       progress: function (g) { return thOf(g); }
     },
     {
       id: 'th8', group: 'citadel', title: 'Цитадель 8', icon: 'up',
-      desc: 'Улучши цитадель до 8 уровня', goal: 8, reward: 30,
+      desc: 'Улучши цитадель до 8 уровня', goal: 8, reward: gemReward(30),
       progress: function (g) { return thOf(g); }
     },
     {
       id: 'th10', group: 'citadel', title: 'Цитадель 10', icon: 'star',
-      desc: 'Прокачай цитадель до максимума', goal: 10, reward: 40,
+      desc: 'Прокачай цитадель до максимума', goal: 10, reward: gemReward(40),
       progress: function (g) { return thOf(g); }
     },
 
     /* Бои */
     {
       id: 'first_battle', group: 'battles', title: 'Первый бой', icon: 'swords',
-      desc: 'Проведи первый бой', goal: 1, reward: 5,
+      desc: 'Проведи первый бой', goal: 1, reward: gemReward(5),
       progress: function (g) { return num(stats(g).attacks); }
     },
     {
       id: 'battles10', group: 'battles', title: '10 боёв', icon: 'swords',
-      desc: 'Проведи 10 боёв', goal: 10, reward: 10,
+      desc: 'Проведи 10 боёв', goal: 10, reward: gemReward(10),
       progress: function (g) { return num(stats(g).attacks); }
     },
     {
       id: 'wins10', group: 'battles', title: '10 побед', icon: 'star',
-      desc: 'Победи в 10 боях', goal: 10, reward: 10,
+      desc: 'Победи в 10 боях', goal: 10, reward: gemReward(10),
       progress: function (g) { return num(stats(g).wins); }
     },
     {
       id: 'wins30', group: 'battles', title: '30 побед', icon: 'shield',
-      desc: 'Победи в 30 боях', goal: 30, reward: 20,
+      desc: 'Победи в 30 боях', goal: 30, reward: gemReward(20),
       progress: function (g) { return num(stats(g).wins); }
     },
     {
       id: 'stars100', group: 'battles', title: '100 звёзд', icon: 'star',
-      desc: 'Собери 100 звёзд в боях', goal: 100, reward: 20,
+      desc: 'Собери 100 звёзд в боях', goal: 100, reward: gemReward(20),
       progress: function (g) { return num(stats(g).stars); }
     },
     {
       id: 'perfect', group: 'battles', title: 'Три звезды', icon: 'star',
-      desc: 'Собери 3 звезды за один бой', goal: 3, reward: 10,
+      desc: 'Собери 3 звезды за один бой', goal: 3, reward: gemReward(10),
       progress: function (g) { return bestStars(g); }
     },
     {
       id: 'repel1', group: 'battles', title: 'Первая буря', icon: 'shield',
-      desc: 'Отбей первую бурю', goal: 1, reward: 5,
+      desc: 'Отбей первую бурю', goal: 1, reward: gemReward(5),
       progress: function (g) { return num(g && g.raidsRepelled); }
     },
     {
       id: 'repel10', group: 'battles', title: '10 бурь', icon: 'shield',
-      desc: 'Отбей 10 бурь', goal: 10, reward: 15,
+      desc: 'Отбей 10 бурь', goal: 10, reward: gemReward(15),
       progress: function (g) { return num(g && g.raidsRepelled); }
     },
     {
       id: 'repel50', group: 'battles', title: '50 бурь', icon: 'home',
-      desc: 'Отбей 50 бурь', goal: 50, reward: 25,
+      desc: 'Отбей 50 бурь', goal: 50, reward: gemReward(25),
       progress: function (g) { return num(g && g.raidsRepelled); }
     },
     {
       id: 'cups100', group: 'battles', title: '100 кубков', icon: 'star',
-      desc: 'Набери 100 кубков', goal: 100, reward: 15,
+      desc: 'Набери 100 кубков', goal: 100, reward: gemReward(15),
       progress: function (g) { return num(g && g.trophies); }
     },
 
     /* Богатство */
     {
       id: 'gold10k', group: 'wealth', title: '10К золота', icon: 'gold',
-      desc: 'Собери 10 000 золота в боях', goal: 10000, reward: 5,
+      desc: 'Собери 10 000 золота в боях', goal: 10000, reward: gemReward(5),
       progress: function (g) { return num(stats(g).lootGold); }
     },
     {
       id: 'gold100k', group: 'wealth', title: '100К золота', icon: 'gold',
-      desc: 'Собери 100 000 золота в боях', goal: 100000, reward: 10,
+      desc: 'Собери 100 000 золота в боях', goal: 100000, reward: gemReward(10),
       progress: function (g) { return num(stats(g).lootGold); }
     },
     {
       id: 'gold1m', group: 'wealth', title: 'Миллион золота', icon: 'gold',
-      desc: 'Собери 1 000 000 золота в боях', goal: 1000000, reward: 20,
+      desc: 'Собери 1 000 000 золота в боях', goal: 1000000, reward: gemReward(20),
       progress: function (g) { return num(stats(g).lootGold); }
     },
     {
       id: 'elix100k', group: 'wealth', title: '100К эфира', icon: 'elixir',
-      desc: 'Собери 100 000 эфира в боях', goal: 100000, reward: 10,
+      desc: 'Собери 100 000 эфира в боях', goal: 100000, reward: gemReward(10),
       progress: function (g) { return num(stats(g).lootElixir); }
     },
 
     /* Армия */
     {
       id: 'troops50', group: 'army', title: '50 воинов', icon: 'shield',
-      desc: 'Обучи 50 воинов', goal: 50, reward: 5,
+      desc: 'Обучи 50 воинов', goal: 50, reward: gemReward(5),
       progress: function (g) { return num(stats(g).troopsTrained); }
     },
     {
       id: 'troops250', group: 'army', title: '250 воинов', icon: 'people',
-      desc: 'Обучи 250 воинов', goal: 250, reward: 10,
+      desc: 'Обучи 250 воинов', goal: 250, reward: gemReward(10),
       progress: function (g) { return num(stats(g).troopsTrained); }
     },
     {
       id: 'army_full', group: 'army', title: 'Полная армия', icon: 'people',
-      desc: 'Заполни все места в лагере', goal: 1, reward: 15,
+      desc: 'Заполни все места в лагере', goal: 1, reward: gemReward(15),
       progress: armyFull
     },
     {
       id: 'spell_factory', group: 'army', title: 'Фабрика чар', icon: 'elixir',
-      desc: 'Построй фабрику заклинаний', goal: 1, reward: 10,
+      desc: 'Построй фабрику заклинаний', goal: 1, reward: gemReward(10),
       progress: function (g) {
         try { return Sky.State.spellFactoryLevel ? Sky.State.spellFactoryLevel() : 0; }
         catch (e) { return 0; }
@@ -195,29 +199,29 @@
     },
     {
       id: 'hero1', group: 'army', title: 'Первый герой', icon: 'star',
-      desc: 'Прокачай героя на алтаре', goal: 1, reward: 10,
+      desc: 'Прокачай героя на алтаре', goal: 1, reward: gemReward(10),
       progress: heroBest
     },
 
     /* Деревня */
     {
       id: 'obst10', group: 'village', title: '10 зарослей', icon: 'trash',
-      desc: 'Убери 10 препятствий', goal: 10, reward: 5,
+      desc: 'Убери 10 препятствий', goal: 10, reward: gemReward(5),
       progress: function (g) { return num(stats(g).obstacles); }
     },
     {
       id: 'obst50', group: 'village', title: '50 зарослей', icon: 'trash',
-      desc: 'Убери 50 препятствий', goal: 50, reward: 10,
+      desc: 'Убери 50 препятствий', goal: 50, reward: gemReward(10),
       progress: function (g) { return num(stats(g).obstacles); }
     },
     {
       id: 'build25', group: 'village', title: '25 построек', icon: 'hammer',
-      desc: 'Построй 25 зданий', goal: 25, reward: 10,
+      desc: 'Построй 25 зданий', goal: 25, reward: gemReward(10),
       progress: builtCount
     },
     {
       id: 'builder1', group: 'village', title: 'Новая бригада', icon: 'people',
-      desc: 'Найми третью бригаду', goal: 1, reward: 15,
+      desc: 'Найми третью бригаду', goal: 1, reward: gemReward(15),
       progress: function (g) { return Math.max(0, (num(g && g.builders) - 2)); }
     }
   ];

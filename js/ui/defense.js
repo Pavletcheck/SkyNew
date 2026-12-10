@@ -210,10 +210,11 @@
         '<div class="df-note">После каждой бури потеряется не больше 5 % складов.</div>';
     }
 
-    const cards = list.slice(0, 20).map(cardHTML).join('');
+    const cards = list.slice(0, 5).map(cardHTML).join('');
     return top +
       '<div class="df-note">Ты отбил <b style="color:#b8f7c4">' + fmt(g.raidsRepelled || 0) + '</b> бурь. Кубки не отнимаются.</div>' +
-      '<div class="df-list">' + cards + '</div>';
+      '<div class="df-list">' + cards + '</div>' +
+      (list.length > 5 ? '<div class="df-note">Показаны 5 последних бурь.</div>' : '');
   }
 
   function openFortify() {

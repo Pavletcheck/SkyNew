@@ -241,10 +241,12 @@ ok('TH после загрузки 10', S.thLevel() === 10, S.thLevel());
 // бой
 const res = { stars: 2, percent: 64, trophies: 25, th: 10, loot: { gold: 5000, elixir: 5000, dark: 100 } };
 const goldBefore = S.amount('gold');
+const gemsBeforeBattle = S.amount('gems');
 S.applyBattleResult(res);
 ok('лут начислен', S.amount('gold') >= goldBefore, { goldBefore, after: S.amount('gold') });
 ok('кубки начислены', S.game.trophies === 25, S.game.trophies);
-ok('гемы за звёзды', S.amount('gems') >= 4, S.amount('gems'));
+ok('гемы за звёзды (1 за звезду)', S.amount('gems') === gemsBeforeBattle + 2 && res.gems === 2,
+  { before: gemsBeforeBattle, after: S.amount('gems'), res: res.gems });
 
 // все здания имеют уровни и лимиты
 for (const [id, def] of Object.entries(Sky.Data.buildings)) {
@@ -1284,8 +1286,8 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   const knightCost = S.researchCost('knight');
   const knightSec = S.researchSeconds('knight');
   const dragonCost = S.researchCost('dragon');
-  ok('исследования: рыцарь 2 ур. стоит 2 400 и пишется 30 мин (таблица), дракон дороже в разы',
-    knightCost === 2400 && knightSec === 30 * 60 && dragonCost >= knightCost * 20 &&
+  ok('исследования: рыцарь 2 ур. стоит 9 600 и пишется 30 мин (таблица), дракон дороже в разы',
+    knightCost === 9600 && knightSec === 30 * 60 && dragonCost >= knightCost * 20 &&
     dragonCost >= 100000,
     { cost: knightCost, sec: knightSec, dragon: dragonCost });
 
@@ -1703,7 +1705,7 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   const gems1 = S.amount('gems');
   const claim2 = S.dailyClaim('collect', false);
   ok('совет: награду нельзя забрать дважды',
-    claim1.ok && !claim2.ok && gems1 === gems0 + 5 && S.amount('gems') === gems1,
+    claim1.ok && !claim2.ok && gems1 === gems0 + 2 && S.amount('gems') === gems1,
   { claim1, claim2, gems0, gems1, gems2: S.amount('gems') });
 }
 

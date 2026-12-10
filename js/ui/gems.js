@@ -8,9 +8,35 @@
   const SMALL_COOLDOWN = 1 * HOUR;
   const BIG_COOLDOWN = 4 * HOUR;
 
+  /* Наборы за голоса ВКонтакте. Цены дублируются на сервере (get_item);
+     клиентские значения — только для подписи на кнопке. */
+  const GEM_PACKS = [
+    { id: 'gems_80', gems: 80, votes: 15 },
+    { id: 'gems_240', gems: 240, votes: 39 },
+    { id: 'gems_600', gems: 600, votes: 89 },
+    { id: 'gems_1500', gems: 1500, votes: 199 }
+  ];
+
   function game() { return Sky.State && Sky.State.game; }
   function fmt(n) {
     return (Sky.State && Sky.State.formatNumber) ? Sky.State.formatNumber(n) : String(Math.floor(n || 0));
+  }
+  /* Склонение: 1 алмаз, 2–4 алмаза, 5+ алмазов. */
+  function gemWord(n) {
+    n = Math.abs(Math.floor(Number(n) || 0)) % 100;
+    if (n >= 11 && n <= 14) return 'алмазов';
+    const d = n % 10;
+    if (d === 1) return 'алмаз';
+    if (d >= 2 && d <= 4) return 'алмаза';
+    return 'алмазов';
+  }
+  function voteWord(n) {
+    n = Math.abs(Math.floor(Number(n) || 0)) % 100;
+    if (n >= 11 && n <= 14) return 'голосов';
+    const d = n % 10;
+    if (d === 1) return 'голос';
+    if (d >= 2 && d <= 4) return 'голоса';
+    return 'голосов';
   }
   function icon(id) {
     id = String(id || '').replace(/^#+/, '');
@@ -29,6 +55,12 @@
     try {
       return !!(Sky.Platform && Sky.Platform.canShowAd && Sky.Platform.canShowAd());
     } catch (e) { return false; }
+  }
+  function purchaseState() {
+    try {
+      if (Sky.Platform && Sky.Platform.purchaseState) return Sky.Platform.purchaseState();
+    } catch (e) { /* ignore */ }
+    return 'unavailable';
   }
   function shop(g, create) {
     if (!g) return { adAt: { small: 0, big: 0 } };
@@ -88,6 +120,8 @@
     '.gs-side{flex:none;}',
     '.gs-btn{min-height:56px;font-size:15px;padding:0 12px;border-radius:14px;max-width:150px;}',
     '.gs-btn:disabled{filter:grayscale(.55) brightness(.92);opacity:.7;box-shadow:none;cursor:default;}',
+    '.gs-btn.buy-on{font-size:14px;line-height:1.15;white-space:normal;max-width:162px;}',
+    '.gs-btn.buy-off{font-size:13px;line-height:1.15;white-space:normal;max-width:158px;}',
     '.gs-note{display:flex;align-items:center;gap:8px;background:rgba(0,0,0,.2);border-radius:14px;',
     '  padding:8px 10px;margin:0 0 14px;font-size:14px;line-height:1.25;color:#c9d6ee;}',
     '.gs-note svg{width:26px;height:26px;flex:none;}',
@@ -112,8 +146,9 @@
       inner = esc(o.label || 'Забрать');
     }
     if (o.icon) inner = icon(o.icon) + inner;
-    return '<button type="button" class="btn gs-btn ' + kind + '"' +
+    return '<button type="button" class="btn gs-btn ' + kind + (o.cls ? ' ' + o.cls : '') + '"' +
       (o.act ? ' data-act="' + o.act + '"' : '') +
+      (o.item ? ' data-item="' + esc(o.item) + '"' : '') +
       (o.enabled ? '' : ' disabled') + '>' + inner + '</button>';
   }
 
@@ -129,6 +164,83 @@
       '  <div class="gs-side">' + o.btn + '</div>',
       '</div>'
     ].join('');
+  }
+
+  /* ---------- покупка за голоса ---------- */
+
+  function packCards() {
+    const state = purchaseState();
+    return GEM_PACKS.map(function (p) {
+      const ready = state === 'ready';
+      let label, sub, kind, cls = '';
+      if (ready) {
+        label = 'Купить · ' + p.votes + ' ' + voteWord(p.votes);
+        sub = p.votes + ' ' + voteWord(p.votes) + ' ВКонтакте';
+        kind = 'btn-green';
+        cls = 'buy-on';
+      } else if (state === 'soon') {
+        label = 'Скоро';
+        sub = p.votes + ' ' + voteWord(p.votes) + ' · платежи подключаются';
+        kind = 'btn-dark';
+        cls = 'buy-off';
+      } else {
+        label = 'Только во ВКонтакте';
+        sub = p.votes + ' ' + voteWord(p.votes) + ' · покупки за голоса ВК';
+        kind = 'btn-dark';
+        cls = 'buy-off';
+      }
+      return cardHTML({
+        icon: '#i-gem',
+        tone: p.gems >= 600 ? 'gold' : 'blue',
+        name: fmt(p.gems) + ' ' + gemWord(p.gems),
+        reward: icon('#i-gem') + '<b>+' + fmt(p.gems) + '</b>',
+        sub: sub,
+        off: !ready,
+        btn: buttonHTML({
+          label: label, act: 'buy', item: p.id,
+          enabled: ready, kind: kind, cls: cls,
+          icon: ready ? '#i-gem' : '#i-lock'
+        })
+      });
+    }).join('');
+  }
+
+  let buying = false;
+
+  function buy(item) {
+    const P = Sky.Platform;
+    if (!P || !P.canPurchase || !P.canPurchase()) {
+      const state = purchaseState();
+      if (state === 'soon') toast('Покупки скоро появятся', 'bad', '#i-lock');
+      else toast('Покупки только во ВКонтакте', 'bad', '#i-lock');
+      return;
+    }
+    if (buying) return;
+    if (!item) { toast('Товар не найден', 'bad', '#i-x'); return; }
+    if (typeof P.buyItem !== 'function') {
+      toast('Покупки пока недоступны', 'bad', '#i-x');
+      return;
+    }
+
+    buying = true;
+    sfx('click');
+    Promise.resolve(P.buyItem(item)).then(function (r) {
+      buying = false;
+      r = r || {};
+      if (r.ok) {
+        /* Алмазы начисляет только сервер после order_status_change (chargeable). */
+        toast('Платёж принят. Алмазы придут после подтверждения', 'gem', '#i-gem');
+      } else if (r.reason === 'cancel') {
+        toast('Покупка отменена', 'bad', '#i-x');
+      } else if (r.reason === 'offline') {
+        toast('Нет соединения', 'bad', '#i-x');
+      } else {
+        toast('Покупки пока недоступны', 'bad', '#i-x');
+      }
+    }).catch(function () {
+      buying = false;
+      toast('Покупки пока недоступны', 'bad', '#i-x');
+    });
   }
 
   /* ---------- начисление ---------- */
@@ -160,7 +272,7 @@
         if (S.changed) S.changed();
       }
       sfx(kind === 'ad' ? 'gem' : 'levelup');
-      toast('+' + reward + ' алмазов!', 'gem', '#i-gem');
+      toast('+' + reward + ' ' + gemWord(reward) + '!', 'gem', '#i-gem');
       if (UI.refresh) { try { UI.refresh(); } catch (e) { /* ignore */ } }
       rerender(panel);
     };
@@ -222,12 +334,12 @@
       : buttonHTML({ until: dailyUntil, enabled: false, kind: 'btn-dark', icon: '#i-clock' });
     const dailyCard = cardHTML({
       icon: '#i-star', tone: 'green', name: 'Подарок дня',
-      reward: icon('#i-gem') + '<b>+5</b>',
+      reward: icon('#i-gem') + '<b>+2</b>',
       sub: dailyReady ? 'Заходи каждый день' : 'Уже получен сегодня',
       btn: dailyBtn
     });
 
-    /* реклама +5 (кулдаун claimAd — час) */
+    /* реклама +2 (кулдаун claimAd — час) */
     const adReady = ads && (S.adAvailable ? S.adAvailable() : false);
     const adUntil = (g.lastAd || 0) + HOUR;
     let adBtn;
@@ -236,7 +348,7 @@
     else adBtn = buttonHTML({ until: adUntil, enabled: false, kind: 'btn-dark', icon: '#i-clock' });
     const adCard = cardHTML({
       icon: '#i-people', tone: 'blue', name: 'Реклама', off: !ads,
-      reward: icon('#i-gem') + '<b>+5</b>',
+      reward: icon('#i-gem') + '<b>+2</b>',
       sub: ads ? 'Короткое видео' : 'Нет на этом устройстве',
       btn: adBtn
     });
@@ -260,13 +372,13 @@
 
     const smallCard = cardHTML({
       icon: '#i-gold', tone: 'gold', name: 'Сундук', off: !ads,
-      reward: icon('#i-gem') + '<b>+12</b>',
+      reward: icon('#i-gem') + '<b>+4</b>',
       sub: ads ? 'Перезарядка 1 час' : 'Нет на этом устройстве',
       btn: smallBtn
     });
     const bigCard = cardHTML({
       icon: '#i-dark', tone: 'purple', name: 'Большой сундук', off: !ads,
-      reward: icon('#i-gem') + '<b>+25</b>',
+      reward: icon('#i-gem') + '<b>+8</b>',
       sub: ads ? 'Перезарядка 4 часа' : 'Нет на этом устройстве',
       btn: bigBtn
     });
@@ -300,7 +412,11 @@
 
     const body = [
       '<div class="gs-body">',
-      '  <div class="gs-balance">' + icon('#i-gem') + '<b>' + fmt(gems) + '</b><span>алмазов</span></div>',
+      '  <div class="gs-balance">' + icon('#i-gem') + '<b>' + fmt(gems) + '</b><span>' + gemWord(gems) + '</span></div>',
+      '  <div class="gs-sec">' + icon('#i-gem') + '<span>Пополнить</span></div>',
+      '  <div class="gs-cards">' + packCards() + '</div>',
+      '  <div class="gs-note">' + icon('#i-gem') +
+        '<span>Покупка за голоса ВКонтакте. Алмазы — виртуальная ценность, обмену и возврату не подлежат. Нужно согласие родителей.</span></div>',
       '  <div class="gs-sec">' + icon('#i-star') + '<span>Подарки</span></div>',
       '  <div class="gs-cards">' + dailyCard + adCard + smallCard + bigCard + '</div>',
       ads ? '' : '<div class="gs-note">' + icon('#i-gem') +
@@ -313,7 +429,7 @@
     ].join('');
 
     const panel = UI.modal({
-      title: 'Алмазы',
+      title: 'Магазин алмазов',
       icon: '#i-gem',
       bodyHTML: body,
       actions: [
@@ -337,15 +453,17 @@
         const act = t.getAttribute('data-act');
         if (act === 'daily') {
           const r = S.claimDaily();
-          if (r.ok) { sfx('coin'); toast('+5 алмазов!', 'gem', '#i-gem'); }
+          if (r.ok) { sfx('coin'); toast('+2 ' + gemWord(2) + '!', 'gem', '#i-gem'); }
           else toast(r.error || 'Не сейчас', 'bad');
           rerender(panel);
+        } else if (act === 'buy') {
+          buy(t.getAttribute('data-item') || '');
         } else if (act === 'ad') {
-          watchAd('ad', 5, panel);
+          watchAd('ad', 2, panel);
         } else if (act === 'small') {
-          watchAd('small', 12, panel);
+          watchAd('small', 4, panel);
         } else if (act === 'big') {
-          watchAd('big', 25, panel);
+          watchAd('big', 8, panel);
         } else if (act === 'builder') {
           const r = S.buyBuilder();
           if (r.ok) {
