@@ -16,7 +16,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const { createPaymentsServer, CATALOG, launchSignature, notificationSignature: serverNotificationSignature } = require('../server/payments.js');
+const { createPaymentsServer, normalizeConfig, CATALOG, launchSignature, notificationSignature: serverNotificationSignature } = require('../server/payments.js');
 
 const APP_ID = '51234567';
 const SECRET = 'test-secret-key-0123456789';
@@ -174,6 +174,62 @@ test('sig уведомления: эталонный MD5 без разделит
     serverNotificationSignature(params, 's3cret'),
     '8e2b6b40cbddf46a728a03e2965c8ea9'
   );
+});
+
+test('createPaymentsServer принимает уже нормализованный конфиг (регрессия)', async () => {
+  /* Баг: start() нормализовал env, а createPaymentsServer() нормализовал
+     результат ещё раз — appSecret/appId становились пустыми. */
+  const normalized = normalizeConfig({
+    VK_APP_ID: '123',
+    VK_APP_SECRET: 'secret',
+    PUBLIC_URL: 'https://norm.example.test/',
+    DATA_DIR: path.join(dataDir, 'normalized'),
+    ALLOWED_ORIGINS: 'https://game.example.test'
+  });
+
+  assert.equal(normalized.appSecret, 'secret');
+  assert.equal(normalized.appId, '123');
+
+  const srv = createPaymentsServer(normalized);
+  try {
+    assert.equal(srv.config.appSecret, 'secret');
+    assert.equal(srv.config.appId, '123');
+    assert.equal(srv.config.allowedOrigins, 'https://game.example.test');
+    assert.equal(srv.config.publicUrl, 'https://norm.example.test');
+
+    await new Promise((resolve, reject) => {
+      srv.once('error', reject);
+      srv.listen(0, '127.0.0.1', resolve);
+    });
+    const port = srv.address().port;
+
+    /* Реальный запрос должен пройти проверку подписи, а не получить 500
+       «отсутствует VK_APP_SECRET». */
+    const params = {
+      app_id: '123',
+      item: 'gems_80',
+      notification_type: 'get_item',
+      order_id: '1',
+      receiver_id: '42',
+      user_id: '42',
+      version: '5.132',
+      site: 'VK'
+    };
+    const body = new URLSearchParams(params);
+    body.set('sig', notificationSignature(params, 'secret'));
+
+    const res = await fetch('http://127.0.0.1:' + port + '/vk/payments', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: body.toString()
+    });
+    assert.equal(res.status, 200);
+    const json = await res.json();
+    assert.equal(json.response.price, 15);
+    assert.equal(json.response.photo_url, 'https://norm.example.test/static/gem.png');
+  } finally {
+    await new Promise((resolve) => srv.close(resolve));
+  }
 });
 
 test('get_item: все 4 набора, цены в голосах, title <= 48', async () => {

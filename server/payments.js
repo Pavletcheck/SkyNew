@@ -69,6 +69,12 @@ const BODY_LIMIT = 256 * 1024;
 
 function normalizeConfig(source) {
   const env = source || process.env;
+
+  /* Идемпотентность: start()/SDK-клиенты могут передать уже нормализованный
+     объект (appSecret, appId, dataDir, ...). Повторная нормализация такого
+     объекта потеряла бы секрет и app_id, поэтому возвращаем его как есть. */
+  if (isNormalizedConfig(env)) return env;
+
   const dataDir = env.DATA_DIR
     ? path.resolve(process.cwd(), String(env.DATA_DIR))
     : path.join(__dirname, 'data');
@@ -84,6 +90,14 @@ function normalizeConfig(source) {
       ? '*'
       : String(env.ALLOWED_ORIGINS).trim()
   };
+}
+
+/* Признак результата normalizeConfig(), а не сырого env: в env таких
+   camelCase-полей нет. */
+function isNormalizedConfig(value) {
+  return !!value && typeof value === 'object' &&
+    Object.prototype.hasOwnProperty.call(value, 'appSecret') &&
+    Object.prototype.hasOwnProperty.call(value, 'allowedOrigins');
 }
 
 function toInt(value, fallback) {
@@ -747,7 +761,12 @@ function createPaymentsServer(options) {
 }
 
 function start() {
-  const config = normalizeConfig(process.env);
+  /* Единственная нормализация — внутри createPaymentsServer. Передаём сырой
+     process.env и дальше берём уже готовый config у сервера: иначе повторная
+     нормализация потеряла бы appSecret/appId/dataDir. */
+  const server = createPaymentsServer(process.env);
+  const config = server.config;
+
   if (!config.appSecret) {
     log('[payments] WARNING: VK_APP_SECRET не задан — платёжные уведомления будут отклоняться');
   }
@@ -755,7 +774,6 @@ function start() {
     log('[payments] WARNING: VK_APP_ID не задан — проверка app_id отключена');
   }
 
-  const server = createPaymentsServer(config);
   server.listen(config.port, config.host, () => {
     const address = server.address();
     const port = address && typeof address === 'object' ? address.port : config.port;
