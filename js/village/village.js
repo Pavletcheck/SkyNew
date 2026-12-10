@@ -143,7 +143,7 @@
       if (!S.game.tutorial || S.game.tutorial < 1) {
         S.game.tutorial = 1;
         S.changed();
-        setTimeout(() => toast('Нажми на шахту — собери золото!', 'gold', 'i-gold'), 700);
+        Sky.Bus.emit('tutorial:step', 1);
       }
       if ((S.game.tutorial || 0) >= 3 && S.armyUsed() > 0) {
         this.advanceTutorial(4, 'Теперь можно в бой!', 'i-swords');
@@ -192,7 +192,10 @@
       if ((S.game.tutorial || 0) >= step) return;
       S.game.tutorial = step;
       S.scheduleSave();
-      if (text) setTimeout(() => toast(text, kind || 'good', icon), 350);
+      Sky.Bus.emit('tutorial:step', step);
+      // Текст подсказки теперь живёт в оверлее (js/ui/tutorial.js).
+      // Тост — только аварийный fallback, если оверлей не загрузился.
+      if (text && !Sky.Tutorial) setTimeout(() => toast(text, kind || 'good', icon), 350);
     },
 
     openShop() {
@@ -258,6 +261,8 @@
         return;
       }
       Sky.Audio.play('click');
+      // Обучение завершается началом первого боя.
+      if ((S.game.tutorial || 0) >= 4) this.advanceTutorial(5);
       // Выбор режима: ПвП (случайная база) или ПвЕ (карта кампании)
       if (Sky.AttackUI && Sky.AttackUI.open) {
         Sky.AttackUI.open();
@@ -1526,6 +1531,10 @@
       // Не «докидываем» юнитов по одному — пересобираем патруль по составу
       // game.army. Повторные события не создают дублей (см. syncPatrol).
       this.syncPatrol();
+      // Первое обученное войско завершает шаг казармы без перезахода в деревню.
+      if ((S.game.tutorial || 0) >= 3) {
+        this.advanceTutorial(4, 'Теперь можно в бой!', 'i-swords');
+      }
     },
 
     /* ================= патруль по составу армии ================= */

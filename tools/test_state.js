@@ -2746,5 +2746,88 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
     { x: Sky.Iso.cam.x, y: Sky.Iso.cam.y });
 }
 
+/* ================= имя и аватар игрока ================= */
+{
+  S.newGame();
+  ok('имя: новая игра — «Вождь», не задано, смен 0, аватар пуст',
+    S.game.name === 'Вождь' && S.game.nameSet === false && S.game.nameEdits === 0 &&
+    S.game.avatar === '' && S.canChangeName() === true,
+    { name: S.game.name, set: S.game.nameSet, edits: S.game.nameEdits, avatar: S.game.avatar });
+
+  ok('имя: пустое и слишком короткое отклоняется',
+    !S.setName('').ok && !S.setName(' А ').ok);
+  ok('имя: HTML и эмодзи запрещены',
+    !S.setName('<b>Вождь</b>').ok && !S.setName('Вождь 😀').ok);
+  ok('имя: длиннее 16 символов отклоняется', !S.setName('А'.repeat(17)).ok);
+  ok('имя: неудачные попытки не тратят смену и не меняют имя',
+    S.game.nameSet === false && S.game.nameEdits === 0 && S.game.name === 'Вождь');
+
+  const firstName = S.setName('  Атлант  ');
+  ok('имя: первая установка обрезает пробелы и ставит nameSet',
+    firstName.ok && firstName.initial === true && S.game.name === 'Атлант' &&
+    S.game.nameSet === true && S.game.nameEdits === 0 && S.canChangeName() === true,
+    { r: firstName, name: S.game.name, set: S.game.nameSet, edits: S.game.nameEdits });
+
+  const same = S.setName('Атлант');
+  ok('имя: повтор текущего имени не тратит попытку',
+    !same.ok && same.error === 'Это уже твоё имя' && S.game.nameEdits === 0, same);
+
+  const secondName = S.setName('Атлант-2');
+  ok('имя: одно изменение разрешено',
+    secondName.ok && secondName.changed === true && S.game.name === 'Атлант-2' &&
+    S.game.nameEdits === 1 && S.canChangeName() === false,
+    { r: secondName, name: S.game.name, edits: S.game.nameEdits });
+
+  const thirdName = S.setName('Третье');
+  ok('имя: вторая смена отклоняется и ничего не меняет',
+    !thirdName.ok && thirdName.error === 'Имя можно изменить только один раз' &&
+    S.game.name === 'Атлант-2' && S.game.nameEdits === 1, thirdName);
+
+  // миграция: старый сейв без полей имени/аватара
+  const withName = JSON.parse(JSON.stringify(S.game));
+  delete withName.nameSet;
+  delete withName.nameEdits;
+  delete withName.avatar;
+  store[Sky.Config.SAVE_KEY] = JSON.stringify(withName);
+  S.game = null;
+  S.load();
+  ok('имя: старый сейв с именем получает nameSet=true, смены 0 и пустой аватар',
+    S.game.name === 'Атлант-2' && S.game.nameSet === true && S.game.nameEdits === 0 &&
+    S.game.avatar === '' && S.canChangeName() === true,
+    { name: S.game.name, set: S.game.nameSet, edits: S.game.nameEdits });
+
+  const noName = JSON.parse(JSON.stringify(S.game));
+  delete noName.name;
+  delete noName.nameSet;
+  delete noName.nameEdits;
+  delete noName.avatar;
+  store[Sky.Config.SAVE_KEY] = JSON.stringify(noName);
+  S.game = null;
+  S.load();
+  ok('имя: старый сейв без имени получает «Вождь» и nameSet=false',
+    S.game.name === 'Вождь' && S.game.nameSet === false && S.game.nameEdits === 0 &&
+    S.game.avatar === '', { name: S.game.name, set: S.game.nameSet });
+
+  const aKnight = S.setAvatar('unit:knight');
+  ok('аватар: unit:knight сохраняется', aKnight.ok && S.game.avatar === 'unit:knight', aKnight);
+
+  const aUnknown = S.setAvatar('unit:unknown');
+  ok('аватар: unit:unknown отклоняется и не затирает текущий',
+    !aUnknown.ok && S.game.avatar === 'unit:knight', { aUnknown, avatar: S.game.avatar });
+
+  const aData = S.setAvatar('data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ==');
+  ok('аватар: dataURL jpeg сохраняется',
+    aData.ok && /^data:image\/jpeg;base64,/.test(S.game.avatar), aData);
+
+  const aSvg = S.setAvatar('data:image/svg+xml;base64,PHN2Zy8+');
+  const aEmptyData = S.setAvatar('data:image/png;base64,');
+  ok('аватар: svg и пустой dataURL отклоняются',
+    !aSvg.ok && !aEmptyData.ok && /^data:image\/jpeg;base64,/.test(S.game.avatar),
+    { aSvg, aEmptyData });
+
+  const aRemoved = S.setAvatar('');
+  ok('аватар: пустая строка сбрасывает аватар', aRemoved.ok && S.game.avatar === '', aRemoved);
+}
+
 console.log('\n' + (fail === 0 ? 'ВСЁ ОК' : 'ЕСТЬ ОШИБКИ') + ': ' + pass + ' ок, ' + fail + ' ошибок');
 process.exit(fail ? 1 : 0);

@@ -51,6 +51,9 @@
       const g = {
         v: C.VERSION,
         name: 'Вождь',
+        avatar: '',
+        nameSet: false,
+        nameEdits: 0,
         createdAt: now,
         lastSeen: now,
         nextUid: 1,
@@ -232,6 +235,15 @@
             sound: true, music: true, quality: 'auto',
             sfxVolume: 0.55, musicVolume: 0.30, ambientVolume: 0.15
           }, g.settings || {});
+          // Имя и аватар игрока. В старых сейвах флага «имя задано» нет:
+          // считаем имя заданным, если игрок уже сменил стандартное «Вождь».
+          if (typeof g.name !== 'string' || !g.name.trim()) g.name = 'Вождь';
+          if (typeof g.nameSet !== 'boolean') g.nameSet = g.name !== 'Вождь';
+          if (typeof g.nameEdits !== 'number' || !isFinite(g.nameEdits) || g.nameEdits < 0) {
+            g.nameEdits = 0;
+          }
+          g.nameEdits = Math.floor(g.nameEdits);
+          if (typeof g.avatar !== 'string') g.avatar = '';
           g.attackLog = Array.isArray(g.attackLog) ? g.attackLog.slice(0, ATTACK_LOG_MAX) : [];
           for (const e of g.attackLog) {
             if (!e || typeof e !== 'object') continue;
@@ -2605,6 +2617,72 @@
     setSetting(k, v) {
       this.game.settings[k] = v;
       this.changed();
+    },
+
+    /* ================= имя и аватар игрока ================= */
+    // Имя задаётся один раз при знакомстве, затем его можно сменить ещё
+    // ровно один раз. Флаг nameSet отличает «имя ещё не выбрано» от
+    // «смен не осталось».
+    canChangeName() {
+      const g = this.game;
+      if (!g) return false;
+      return !g.nameSet || (g.nameEdits | 0) < 1;
+    },
+
+    setName(name) {
+      const g = this.game;
+      if (!g) return { ok: false, error: 'Нет игры' };
+      const value = String(name == null ? '' : name).trim();
+      if (value === (g.name || '')) {
+        return { ok: false, error: 'Это уже твоё имя' };
+      }
+      if (value.length < 2 || value.length > 16) {
+        return { ok: false, error: 'Имя: от 2 до 16 символов' };
+      }
+      // Только буквы (русские/латинские), цифры, пробел и дефис:
+      // HTML, эмодзи и прочие символы отсекаются.
+      if (!/^[А-Яа-яЁёA-Za-z0-9 -]+$/.test(value)) {
+        return { ok: false, error: 'Только буквы, цифры, пробел и дефис' };
+      }
+      if (g.nameSet && (g.nameEdits | 0) >= 1) {
+        return { ok: false, error: 'Имя можно изменить только один раз' };
+      }
+      g.name = value;
+      if (!g.nameSet) {
+        g.nameSet = true;
+        this.changed();
+        return { ok: true, initial: true };
+      }
+      g.nameEdits = (g.nameEdits | 0) + 1;
+      this.changed();
+      return { ok: true, changed: true };
+    },
+
+    // Аватар: '' (иконка по умолчанию), 'unit:<id>' (портрет героя/войска)
+    // или фото из canvas — data:image/(png|jpeg|webp);base64,…
+    setAvatar(value) {
+      const g = this.game;
+      if (!g) return { ok: false, error: 'Нет игры' };
+      const v = String(value == null ? '' : value).trim();
+      if (!v) {
+        g.avatar = '';
+        this.changed();
+        return { ok: true, avatar: '' };
+      }
+      if (v.indexOf('unit:') === 0) {
+        const id = v.slice(5);
+        const units = (Sky.Data && Sky.Data.units) || {};
+        if (!units[id]) return { ok: false, error: 'Такого героя нет' };
+        g.avatar = 'unit:' + id;
+        this.changed();
+        return { ok: true, avatar: g.avatar };
+      }
+      const m = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/.exec(v);
+      if (!m || !m[2]) return { ok: false, error: 'Нужен файл PNG, JPEG или WebP' };
+      if (v.length > 200 * 1024) return { ok: false, error: 'Фото слишком большое' };
+      g.avatar = v;
+      this.changed();
+      return { ok: true, avatar: v };
     },
 
     /* ================= бой ================= */

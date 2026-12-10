@@ -497,7 +497,6 @@
     '  background:radial-gradient(circle at 35% 30%,#fff,#ffd257 60%,#d99a1b);box-shadow:0 3px 0 rgba(0,0,0,.35);}',
     '.vol-range:focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:12px;}',
     '.set-wide{width:100%;margin-top:8px;}',
-    '.set-meta{text-align:center;color:var(--dim);font-size:14px;margin-top:12px;}',
     '.how-list{display:flex;flex-direction:column;gap:10px;margin:4px 0 8px;}',
     '.how-row{display:flex;align-items:center;gap:10px;background:rgba(0,0,0,.2);border-radius:14px;padding:8px 10px;font-size:16px;}',
     '.how-row svg{width:34px;height:34px;flex:none;}',
@@ -525,8 +524,6 @@
     '  .dock-btn.big{width:96px;height:96px;}',
     '}',
     'body.sky-panel-open #collect-all{visibility:hidden !important;pointer-events:none !important;}',
-    '.set-sep{height:2px;background:rgba(255,255,255,.1);border-radius:2px;margin:14px 0 2px;}',
-    '.set-reset{background:rgba(229,83,61,.16);color:#ffb3a8;border-color:rgba(0,0,0,.5);box-shadow:none;}',
     '.how-row.hero-how{background:rgba(255,207,87,.12);}'
   ].join('\n'));
 
@@ -2621,7 +2618,6 @@
   /* ================================================================
      Настройки
      ================================================================ */
-  const PLATFORM_NAME = { yandex: 'Яндекс Игры', vk: 'ВКонтакте', local: 'Локально' };
 
   function toggleRowHTML(key, label, ico) {
     const g = (Sky.State && Sky.State.game) || {};
@@ -2789,18 +2785,10 @@
     if (sheetEl) UI.closeSheet();
     if (armyEl) UI.closeArmy();
 
-    const g = (Sky.State && Sky.State.game) || {};
-    const ver = (C.VERSION != null ? C.VERSION : 1);
-    const pid = (Sky.Platform && Sky.Platform.id) || 'local';
-    const pname = PLATFORM_NAME[pid] || pid;
-
     const body = [
       '<div class="set-vols">' + VOL_ROWS.map(volumeRowHTML).join('') + '</div>',
       '<button type="button" class="btn btn-dark set-wide" data-act="how">' + icon('star') + '<span>Как играть</span></button>',
-      comingSoonHTML(),
-      '<div class="set-sep"></div>',
-      '<button type="button" class="btn btn-dark set-wide set-reset" data-act="reset">' + icon('trash') + '<span>Сбросить прогресс</span></button>',
-      '<div class="set-meta">Версия ' + ver + ' · ' + esc(pname) + '</div>'
+      comingSoonHTML()
     ].join('');
 
     const m = UI.modal({
@@ -2869,22 +2857,6 @@
     const how = m.querySelector('[data-act="how"]');
     if (how) how.addEventListener('click', function () {
       UI.openHowTo();
-    });
-
-    const reset = m.querySelector('[data-act="reset"]');
-    if (reset) reset.addEventListener('click', function () {
-      UI.confirm({
-        title: 'Начать заново?',
-        text: 'Весь прогресс пропадёт. Это нельзя отменить.',
-        icon: '#i-trash',
-        yesLabel: 'Сбросить',
-        noLabel: 'Отмена',
-        kind: 'red',
-        onYes: function () {
-          Sky.State.reset();
-          UI.toast('Новая игра!', 'good', '#i-star');
-        }
-      });
     });
   };
 

@@ -1,17 +1,20 @@
-/* SkyNew — профиль игрока: уровень, награды, настройки и сброс */
+/* SkyNew — профиль игрока: имя, аватар, уровень и награды */
 (function () {
   window.Sky = window.Sky || {};
   Sky.UI = Sky.UI || {};
   const UI = Sky.UI;
-  const C = Sky.Config || {};
-
-  const PLATFORM_NAME = { yandex: 'Яндекс Игры', vk: 'ВКонтакте', local: 'Локально' };
 
   function icon(id) { return UI._icon ? UI._icon(id) : ''; }
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
       return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c];
     });
+  }
+  // Карандаш рисуем сами: в спрайте иконки нет.
+  function pencilSVG(cls) {
+    return '<svg class="' + (cls || '') + '" viewBox="0 0 24 24" aria-hidden="true">' +
+      '<path d="M4 20l1-4L16 5l3 3L8 19z" fill="#ffd257" stroke="#2b3a5b" stroke-width="1.8" stroke-linejoin="round"/>' +
+      '<path d="M14 7l3 3" stroke="#2b3a5b" stroke-width="1.8"/></svg>';
   }
   function fmt(n) {
     return (Sky.State && Sky.State.formatNumber)
@@ -89,15 +92,27 @@
     '.prof-avatar{position:relative;width:88px;height:88px;border-radius:50%;flex:none;',
     '  display:flex;align-items:center;justify-content:center;',
     '  background:radial-gradient(circle at 35% 28%,#7fb7ff,#3f5f9e 62%,#2b3a5b);',
-    '  border:3px solid #0f1729;box-shadow:0 4px 0 rgba(0,0,0,.3);}',
+    '  border:3px solid #0f1729;box-shadow:0 4px 0 rgba(0,0,0,.3);cursor:pointer;}',
     '.prof-avatar > svg{width:56px;height:56px;}',
+    '.prof-avatar > img{width:100%;height:100%;object-fit:contain;display:block;border-radius:50%;}',
+    '.prof-avatar-badge{position:absolute;left:-2px;top:-2px;width:30px;height:30px;border-radius:50%;',
+    '  display:flex;align-items:center;justify-content:center;background:#2b3a5b;',
+    '  border:2px solid #0f1729;box-shadow:0 2px 0 rgba(0,0,0,.3);pointer-events:none;}',
+    '.prof-avatar-badge svg{width:18px;height:18px;}',
     '.prof-lvl{position:absolute;right:-4px;bottom:-4px;min-width:34px;height:28px;padding:0 7px;',
     '  border-radius:999px;background:linear-gradient(180deg,#ffe28a,#e9a51b);color:#3a2a00;',
     '  border:2px solid #0f1729;font-size:13px;font-weight:900;display:flex;align-items:center;',
-    '  justify-content:center;white-space:nowrap;}',
+    '  justify-content:center;white-space:nowrap;pointer-events:none;}',
     '.prof-id{min-width:0;}',
+    '.prof-name-row{display:flex;align-items:center;gap:7px;min-width:0;}',
     '.prof-name{font-size:25px;font-weight:900;line-height:1.1;overflow:hidden;text-overflow:ellipsis;',
-    '  white-space:nowrap;}',
+    '  white-space:nowrap;min-width:0;}',
+    '.prof-name-btn{width:36px;height:36px;min-width:36px;padding:0;border-radius:50%;',
+    '  border:2px solid #0f1729;background:linear-gradient(180deg,#46588a,#2b3a5b);',
+    '  display:flex;align-items:center;justify-content:center;cursor:pointer;',
+    '  box-shadow:0 3px 0 rgba(0,0,0,.3);}',
+    '.prof-name-btn svg{width:20px;height:20px;}',
+    '.prof-name-btn.is-disabled{opacity:.4;cursor:not-allowed;}',
     '.prof-xp-line{display:flex;align-items:center;justify-content:space-between;gap:8px;',
     '  font-size:13px;color:var(--dim);font-weight:800;margin-top:6px;line-height:1.1;}',
     '.prof-xp-line b{color:var(--text);font-size:14px;flex:none;}',
@@ -149,12 +164,28 @@
     '.prof-action{min-height:64px;padding:4px 8px;font-size:15px;line-height:1.1;gap:6px;white-space:normal;}',
     '.prof-action svg{width:26px;height:26px;flex:none;}',
     '.prof-action span{min-width:0;overflow-wrap:anywhere;}',
-    '.prof-reset{background:rgba(229,83,61,.16);color:#ffb3a8;border-color:rgba(0,0,0,.5);',
-    '  box-shadow:none;min-height:60px;margin:12px auto 0;width:100%;}',
-    '.prof-meta{text-align:center;color:var(--dim);font-size:13px;margin-top:12px;margin-bottom:2px;line-height:1.3;}',
     '.prof-note{display:flex;align-items:center;gap:9px;background:rgba(0,0,0,.2);',
     '  border-radius:14px;padding:9px 10px;margin:0 0 10px;font-size:14px;line-height:1.3;color:#c9d6ee;}',
     '.prof-note svg{width:28px;height:28px;flex:none;}',
+
+    /* редактор имени */
+    '.name-edit{display:flex;flex-direction:column;gap:8px;}',
+    '.name-input{width:100%;height:56px;padding:0 14px;border-radius:14px;border:3px solid var(--line);',
+    '  background:rgba(0,0,0,.3);color:var(--text);font:inherit;font-size:20px;font-weight:900;}',
+    '.name-input:focus{outline:3px solid var(--accent);outline-offset:0;}',
+    '.name-hint{font-size:13px;color:var(--dim);line-height:1.25;}',
+
+    /* выбор аватара */
+    '.avatar-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;}',
+    '.avatar-cell{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 4px;',
+    '  border-radius:14px;border:2px solid rgba(255,255,255,.1);background:rgba(0,0,0,.22);',
+    '  cursor:pointer;font:inherit;color:var(--text);}',
+    '.avatar-cell img{width:100%;height:56px;object-fit:contain;display:block;}',
+    '.avatar-cell span{font-size:11px;font-weight:800;color:var(--dim);line-height:1.1;',
+    '  max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
+    '.avatar-cell.on{border-color:#ffd257;background:rgba(255,207,87,.14);}',
+    '.avatar-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;}',
+    '.avatar-actions .btn{min-height:56px;font-size:15px;}',
 
     '@media (max-width:390px){',
     '  .prof-title{font-size:20px;}',
@@ -164,9 +195,11 @@
     '  .prof-name{font-size:21px;}',
     '  .prof-action{font-size:14px;min-height:62px;}',
     '  .prof-action svg{width:23px;height:23px;}',
+    '  .avatar-cell img{height:48px;}',
     '}',
     '@media (max-width:340px){',
     '  .prof-actions{grid-template-columns:1fr;}',
+    '  .avatar-grid{grid-template-columns:repeat(3,minmax(0,1fr));}',
     '}'
   ].join('\n'));
 
@@ -178,6 +211,10 @@
     const st = g.stats || {};
     return {
       name: g.name || 'Вождь',
+      avatar: g.avatar || '',
+      canName: S.canChangeName ? S.canChangeName() : true,
+      nameSet: !!g.nameSet,
+      nameEdits: g.nameEdits | 0,
       level: xi.level,
       xp: xi,
       citadel: S.thLevel ? S.thLevel() : 1,
@@ -199,6 +236,177 @@
       '<div class="prof-stat-txt"><span>' + label + '</span><b>' + value + '</b></div></div>';
   }
 
+  const AVATAR_PRESETS = [
+    'king', 'queen', 'prince', 'knight', 'archer', 'wizard',
+    'dragon', 'goblin', 'giant', 'valkyrie', 'witch', 'baby_dragon'
+  ];
+
+  function avatarSrc(a) {
+    a = String(a || '');
+    if (a.indexOf('unit:') === 0) {
+      const id = a.slice(5);
+      if (!Sky.Data || !Sky.Data.units || !Sky.Data.units[id]) return '';
+      return 'assets3d/units/' + id + '/t01/idle/ang000_0.webp';
+    }
+    if (/^data:image\/(png|jpeg|webp);base64,/.test(a)) return a;
+    return '';
+  }
+
+  function openNameEditor(prefill) {
+    if (!UI.modal) return;
+    const S = Sky.State;
+    const g = S && S.game;
+    if (!g) return;
+    const initial = !g.nameSet;
+    const value = prefill == null ? (g.name || '') : prefill;
+    const bodyHTML = [
+      '<div class="name-edit">',
+      '  <input type="text" class="name-input" maxlength="16" autocomplete="off" spellcheck="false"',
+      '    data-name-input value="' + esc(value) + '" aria-label="Имя игрока">',
+      '  <div class="name-hint">' + (initial
+        ? 'Задай имя — потом его можно будет изменить ровно один раз.'
+        : 'Останется 1 изменение.') + '</div>',
+      '</div>'
+    ].join('');
+    const panel = UI.modal({
+      title: initial ? 'Как тебя зовут?' : 'Изменить имя',
+      icon: '#i-people',
+      bodyHTML: bodyHTML,
+      actions: [
+        { label: 'Отмена', kind: 'dark' },
+        {
+          label: 'Сохранить', kind: 'green', icon: '#i-check',
+          onClick: function () { submitName(panel); }
+        }
+      ]
+    });
+    const input = panel.querySelector('[data-name-input]');
+    if (!input) return;
+    setTimeout(function () { try { input.focus(); input.select(); } catch (e) { /* ignore */ } }, 40);
+    input.addEventListener('keydown', function (ev) {
+      if (ev.key !== 'Enter') return;
+      ev.preventDefault();
+      const btns = panel.querySelectorAll('.modal-actions .btn');
+      const save = btns[btns.length - 1];
+      if (save) save.click();
+    });
+  }
+
+  function submitName(panel) {
+    const input = panel && panel.querySelector('[data-name-input]');
+    const r = Sky.State.setName(input ? input.value : '');
+    if (!r.ok) {
+      UI.toast(r.error || 'Не получилось', 'bad', '#i-x');
+      openNameEditor(input ? input.value : '');
+      return;
+    }
+    sfx('click');
+    UI.toast(r.initial ? 'Имя сохранено!' : 'Имя изменено!', 'good', '#i-people');
+  }
+
+  // 128×128 cover-обрезка и JPEG 0.82: файл с телефона весит немного.
+  function resizePhoto(dataUrl, cb) {
+    const img = new Image();
+    img.onload = function () {
+      const size = 128;
+      const c = document.createElement('canvas');
+      c.width = size;
+      c.height = size;
+      const ctx = c.getContext('2d');
+      if (!ctx || !img.width || !img.height) {
+        UI.toast('Не удалось обработать фото', 'bad', '#i-x');
+        return;
+      }
+      ctx.fillStyle = '#0f1729';
+      ctx.fillRect(0, 0, size, size);
+      const scale = Math.max(size / img.width, size / img.height);
+      const w = img.width * scale;
+      const h = img.height * scale;
+      ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
+      cb(c.toDataURL('image/jpeg', 0.82));
+    };
+    img.onerror = function () { UI.toast('Не удалось открыть фото', 'bad', '#i-x'); };
+    img.src = dataUrl;
+  }
+
+  function openAvatarPicker() {
+    if (!UI.modal) return;
+    const S = Sky.State;
+    const g = S && S.game;
+    if (!g) return;
+    const cur = g.avatar || '';
+    const grid = AVATAR_PRESETS.map(function (id) {
+      const u = (Sky.Data && Sky.Data.units && Sky.Data.units[id]) || {};
+      const src = 'assets3d/units/' + id + '/t01/idle/ang000_0.webp';
+      return '<button type="button" class="avatar-cell' + (cur === 'unit:' + id ? ' on' : '') +
+        '" data-avatar="' + esc(id) + '">' +
+        '<img src="' + esc(src) + '" alt="" loading="lazy">' +
+        '<span>' + esc(u.name || id) + '</span></button>';
+    }).join('');
+    const bodyHTML = [
+      '<div class="avatar-grid">' + grid + '</div>',
+      '<div class="avatar-actions">',
+      '  <button type="button" class="btn btn-green" data-avatar-upload>' + icon('plus') + '<span>Загрузить фото</span></button>',
+      '  <button type="button" class="btn btn-dark" data-avatar-remove>' + icon('trash') + '<span>Убрать</span></button>',
+      '</div>',
+      '<input type="file" class="avatar-file" accept="image/png,image/jpeg,image/webp" data-avatar-file hidden>'
+    ].join('');
+    const panel = UI.modal({
+      title: 'Аватар',
+      icon: '#i-people',
+      bodyHTML: bodyHTML,
+      actions: [{ label: 'Готово', kind: 'primary', icon: '#i-check' }]
+    });
+
+    panel.querySelectorAll('[data-avatar]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const id = btn.getAttribute('data-avatar');
+        const r = S.setAvatar('unit:' + id);
+        if (!r.ok) { UI.toast(r.error || 'Не получилось', 'bad', '#i-x'); return; }
+        sfx('click');
+        UI.closeModal();
+        UI.toast('Аватар обновлён', 'good', '#i-people');
+      });
+    });
+
+    const fileInput = panel.querySelector('[data-avatar-file]');
+    const upload = panel.querySelector('[data-avatar-upload]');
+    if (upload && fileInput) {
+      upload.addEventListener('click', function () { fileInput.click(); });
+      fileInput.addEventListener('change', function () {
+        const file = fileInput.files && fileInput.files[0];
+        if (!file) return;
+        if (!/^image\/(png|jpeg|webp)$/i.test(file.type)) {
+          UI.toast('Нужен файл PNG, JPEG или WebP', 'bad', '#i-x');
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = function () {
+          resizePhoto(String(reader.result || ''), function (dataUrl) {
+            const r = S.setAvatar(dataUrl);
+            if (!r.ok) { UI.toast(r.error || 'Не получилось', 'bad', '#i-x'); return; }
+            sfx('click');
+            UI.closeModal();
+            UI.toast('Фото установлено', 'good', '#i-people');
+          });
+        };
+        reader.onerror = function () { UI.toast('Не удалось прочитать файл', 'bad', '#i-x'); };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    const remove = panel.querySelector('[data-avatar-remove]');
+    if (remove) {
+      remove.addEventListener('click', function () {
+        const r = S.setAvatar('');
+        if (!r.ok) { UI.toast(r.error || 'Не получилось', 'bad', '#i-x'); return; }
+        sfx('click');
+        UI.closeModal();
+        UI.toast('Аватар убран', 'good', '#i-people');
+      });
+    }
+  }
+
   function render() {
     if (!el) return;
     const m = model();
@@ -207,9 +415,7 @@
     const xpLine = xi.max
       ? 'Максимальный уровень'
       : 'До ур. ' + (m.level + 1) + ': ' + fmt(Math.max(0, xi.need - xi.into)) + ' XP';
-    const pid = (Sky.Platform && Sky.Platform.id) || 'local';
-    const pname = PLATFORM_NAME[pid] || pid;
-    const ver = (C.VERSION != null ? C.VERSION : 1);
+    const avSrc = avatarSrc(m.avatar);
 
     el.innerHTML = [
       '<div class="prof-head">',
@@ -218,9 +424,15 @@
       '</div>',
       '<div class="prof-body">',
       '  <div class="prof-hero">',
-      '    <div class="prof-avatar">' + icon('people') + '<span class="prof-lvl">Ур. ' + m.level + '</span></div>',
+      '    <div class="prof-avatar" role="button" tabindex="0" data-act="avatar" aria-label="Сменить аватар">' +
+        (avSrc ? '<img src="' + esc(avSrc) + '" alt="Аватар">' : icon('people')) +
+        '<span class="prof-avatar-badge">' + pencilSVG('') + '</span>' +
+        '<span class="prof-lvl">Ур. ' + m.level + '</span></div>',
       '    <div class="prof-id">',
-      '      <div class="prof-name">' + esc(m.name) + '</div>',
+      '      <div class="prof-name-row"><span class="prof-name">' + esc(m.name) + '</span>' +
+        '<button type="button" class="prof-name-btn' + (m.canName ? '' : ' is-disabled') +
+        '" data-act="name" aria-label="Изменить имя"' + (m.canName ? '' : ' aria-disabled="true"') +
+        '>' + pencilSVG('') + '</button></div>',
       '      <div class="prof-xp-line"><b>' + fmt(xi.xp || 0) + ' XP</b><span>' + xpLine + '</span></div>',
       '      <span class="prof-xp-bar"><i style="width:' + (xi.pct || 0) + '%"></i></span>',
       '    </div>',
@@ -245,14 +457,22 @@
       '    <button type="button" class="btn btn-dark prof-action" data-act="settings">' + icon('gear') + '<span>Настройки</span></button>',
       '    <button type="button" class="btn btn-dark prof-action" data-act="how">' + icon('check') + '<span>Как играть</span></button>',
       '  </div>',
-      '  <button type="button" class="btn btn-dark prof-reset" data-act="reset">' + icon('trash') + '<span>Сбросить прогресс</span></button>',
-      '  <div class="prof-meta">Версия ' + esc(ver) + ' · ' + esc(pname) + '</div>',
       '</div>'
     ].join('');
 
     const closeBtn = el.querySelector('[data-close]');
     if (closeBtn) closeBtn.addEventListener('click', function () { closeProfile(); });
     startShieldTimer();
+
+    const av = el.querySelector('[data-act="avatar"]');
+    if (av) {
+      av.addEventListener('keydown', function (ev) {
+        if (ev.key !== 'Enter' && ev.key !== ' ') return;
+        ev.preventDefault();
+        sfx('click');
+        openAvatarPicker();
+      });
+    }
 
     el.querySelectorAll('[data-act]').forEach(function (btn) {
       btn.addEventListener('click', function (ev) {
@@ -301,21 +521,19 @@
           else UI.toast('Подсказки загружаются…', 'bad', '#i-star');
           return;
         }
-        if (act === 'reset') {
+        if (act === 'avatar') {
           sfx('click');
-          UI.confirm({
-            title: 'Начать заново?',
-            text: 'Весь прогресс пропадёт. Это нельзя отменить.',
-            icon: '#i-trash',
-            yesLabel: 'Сбросить',
-            noLabel: 'Отмена',
-            kind: 'red',
-            onYes: function () {
-              Sky.State.reset();
-              UI.toast('Новая игра!', 'good', '#i-star');
-              closeProfile(true);
-            }
-          });
+          openAvatarPicker();
+          return;
+        }
+        if (act === 'name') {
+          const cur = model();
+          if (!cur || !cur.canName) {
+            UI.toast('Имя можно изменить только один раз', 'bad', '#i-x');
+            return;
+          }
+          sfx('click');
+          openNameEditor();
         }
       });
     });
