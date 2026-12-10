@@ -87,9 +87,10 @@ assets3d/_destroyed/…     разрушенные состояния
 
 ### VPS reg.ru (основной хостинг)
 
-**Статус: целевая схема; деплой — по [`server/deploy/README.md`](server/deploy/README.md).**
-Игра и сервер платежей живут на одном домене (`https://game.example.com/`):
-Caddy отдаёт `dist/` и проксирует `/vk/*`, `/health`, `/static/*` на API.
+**Статус: ✅ развёрнут 10.12.2026 — `https://skynew.space/` (IP `5.63.159.82`).**
+Игра и сервер платежей живут на одном домене: Caddy/HTTPS отдаёт `dist/` и
+проксирует `/vk/*`, `/health`, `/static/*` на API. `/health` возвращает
+`{"ok":true}`. Повторный деплой — по [`server/deploy/README.md`](server/deploy/README.md).
 
 ```bash
 # локально
@@ -97,14 +98,14 @@ node tools/build_release.js --out dist --allow-large
 tar -czf skynew-dist.tar.gz -C dist .
 
 # загрузка и установка (подробности — в инструкции)
-ssh root@203.0.113.10 'mkdir -p /tmp/skynew'
-scp -r server skynew-dist.tar.gz root@203.0.113.10:/tmp/skynew/
+ssh root@5.63.159.82 'mkdir -p /tmp/skynew'
+scp -r server skynew-dist.tar.gz root@5.63.159.82:/tmp/skynew/
 bash /tmp/skynew/server/deploy/install.sh \
-  game.example.com admin@example.com /tmp/skynew/skynew-dist.tar.gz
+  skynew.space admin@example.com /tmp/skynew/skynew-dist.tar.gz
 ```
 
 ВК «Размещение» (`Web` и «Мобильная версия сайта») и «Платежи»
-(`https://game.example.com/vk/payments`) указывают на VPS-домен.
+(`https://skynew.space/vk/payments`) указывают на этот домен.
 
 ### GitHub Pages (запасной канал)
 
@@ -131,9 +132,10 @@ gh api -X PUT repos/Pavletcheck/SkyNew/pages -f build_type=workflow
 - `js/main.js`, `assets3d/manifest.json` и кадры войск отдают 200;
 - в консоли нет ошибок, манифест загружается, спрайты грузятся.
 
-Pages остаётся **запасным каналом и витриной**: ВК указывает на VPS-домен,
-а платежи работают только через VPS API. Если Pages используется как резерв
-при включённых покупках, домен Pages нужно добавить в `ALLOWED_ORIGINS`.
+Pages остаётся **запасным каналом и витриной**: ВК указывает на
+`https://skynew.space/`, а платежи работают только через API на этом домене.
+Если Pages используется как резерв при включённых покупках, домен Pages нужно
+добавить в `ALLOWED_ORIGINS`.
 
 ### Яндекс Игры
 
@@ -145,12 +147,12 @@ Pages остаётся **запасным каналом и витриной**: 
 ### ВКонтакте
 
 1. Создать VK Mini App. «Размещение»: Web и «Мобильная версия сайта» —
-   `https://game.example.com/` (VPS), режим разработки —
-   `https://game.example.com/?debug=1`.
-2. «Платежи»: URL уведомлений `https://game.example.com/vk/payments`,
+   `https://skynew.space/`, режим разработки —
+   `https://skynew.space/?debug=1`.
+2. «Платежи»: URL уведомлений `https://skynew.space/vk/payments`,
    версия API `5.132`, тестировщики с ≥1 голосом.
 3. Подключить VK Bridge, проверить `VKWebAppStorageSet/Get` и рекламу.
-4. Пройти модерацию.
+4. Подтвердить тестовую покупку и пройти модерацию.
 
 ---
 
@@ -161,16 +163,15 @@ Pages остаётся **запасным каналом и витриной**: 
 - [ ] `node tools/test_state.js` — 0 ошибок.
 - [ ] `node tools/test_battle_spells.js` — 0 ошибок.
 - [ ] `node tools/test_pve_layouts.js` — 0 ошибок.
-- [ ] `node tools/test_payments.js` — 0 ошибок (21 проверка).
+- [ ] `node tools/test_payments.js` — 0 ошибок (22 проверки).
 - [ ] `node tools/build_release.js --out dist` — сборка и проверки ОК.
 - [ ] В `dist/` нет `_raw`, `*.py`, `atlas`, `tools`, превью и внутренних документов.
 - [ ] Локальная приёмка `dist/` на 390×844 и 1280×800: загрузка → деревня → бой → результат.
 - [ ] Консоль чистая, `Sky.Assets.ready === true`, `Sky.Assets._failed` пуст.
 - [ ] Нет горизонтального скролла, кнопки ≥ 48 px, safe-area учтён.
 - [ ] Проверены сохранение/загрузка, оффлайн-накопление, возврат после сворачивания.
-- [ ] Магазин алмазов: вход с HUD, 4 набора, кнопки disabled, `PAYMENTS.enabled === false` (до деплоя сервера).
-- [ ] Игра и сервер платежей задеплоены на VPS reg.ru: `https://<домен>/`
-      открывается, `https://<домен>/health` отвечает `{"ok":true}`.
+- [ ] Магазин алмазов: вход с HUD, 4 набора, кнопки disabled, `PAYMENTS.enabled === false` до подтверждённой покупки.
+- [ ] VPS развёрнут: `https://skynew.space/` открывается, `https://skynew.space/health` отвечает `{"ok":true}`.
 - [ ] На площадке проверены реклама, облачный сейв, `LoadingAPI.ready`.
 - [ ] Обновлены `README.md` / `YanVK.md`, если изменились цифры или процесс.
 
@@ -187,7 +188,7 @@ Pages остаётся **запасным каналом и витриной**: 
 |---|---|---|---|
 | 1 | `platform.js`: реклама вызывается в `gameReady()`, награда засчитывается по `onClose` без `onRewarded`, VK-сейв пишется только в `localStorage`, нет паузы звука при сворачивании | `js/platform/platform.js` | Переписать по Этапу 1 `YanVK.md`; проверять в песочницах |
 | 2 | Размер релиза 264 МБ > 100 МБ Яндекс Игр | `assets3d/units`, WebP | Атласы/тиры/сжатие; замерить после оптимизации |
-| 3 | Платежи: VPS развёрнут (`https://skynew.space/`), сервер работает (22/22); в ВК ещё не завершены callback `/vk/payments`, тестировщики, тестовая покупка и модерация. `PAYMENTS.enabled` в исходниках по умолчанию `false` | `js/config.js`, `server/` | Настроить «Платежи» в ВК, провести тестовую покупку, включить `PAYMENTS.url/enabled` на VPS и отправить на модерацию |
+| 3 | Платежи в тестовом режиме: VPS развёрнут (`https://skynew.space/`), сервер работает (22/22), `PAYMENTS.enabled` по умолчанию `false`; в ВК ещё нет подтверждённой покупки и модерации | `js/config.js`, кабинет ВК | Настроить «Платежи» в ВК и тестировщиков, подтвердить тестовую покупку, включить `PAYMENTS.url/enabled` на VPS и отправить на модерацию |
 
 ### Средние / мелкие
 
@@ -319,6 +320,7 @@ TH11+ · Орёл-артиллерия · Скаттершот · Монолит
 2. Создать/проверить приложения в консолях Яндекс Игр и VK.
 3. Подготовить юридические документы, иконки, обложки, скриншоты, трейлер.
 4. Решить судьбу размера арта до загрузки в Яндекс Игры (264 МБ > 100 МБ).
-5. Задеплоить игру и готовый `server/` на VPS (reg.ru): домен, статика в
-   `/var/www/skynew`, Caddy, callback ВК, тестировщики; после модерации
-   включить `PAYMENTS.enabled` и пересобрать/загрузить `js/config.js`.
+5. ✅ VPS reg.ru развёрнут: `https://skynew.space/`, игра и API, Caddy/HTTPS,
+   `/health` = `{"ok":true}`. Осталось: «Платежи» и тестировщики в ВК,
+   подтвердить тестовую покупку, пройти модерацию, затем включить
+   `PAYMENTS.enabled` и пересобрать/загрузить `js/config.js`.

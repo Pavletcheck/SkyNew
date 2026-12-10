@@ -111,7 +111,7 @@
 ### Что уже готово по платежам
 
 - `server/payments.js` — `POST /vk/payments` (`get_item`, `order_status_change`, `sig` MD5), `GET /vk/purchases` (`sign` HMAC-SHA256), `/health`, `/static/gem.png`, CORS, JSON-хранилище, идемпотентность и возвраты.
-- `server/.env.example`, `server/README.md`, `tools/test_payments.js`; тесты — 21/21.
+- `server/.env.example`, `server/README.md`, `tools/test_payments.js`; тесты — 22/22.
 - Товары: `gems_80` / `gems_240` / `gems_600` / `gems_1500` = 15 / 39 / 89 / 199 голосов.
 - Клиент: `Sky.Config.PAYMENTS = { url: '', enabled: false }`; `platform.syncPurchases()`, `State.applyGemOrders()`, синхронизация в `main.js` при старте и в `gems.js` при открытии магазина и после покупки.
 - Алмазы начисляются только по `chargeable`-заказам сервера; на клиенте по `success` — нельзя.
@@ -194,7 +194,7 @@
 |---|---:|
 | Платформа и сохранения (ВК) | 3–4 дня |
 | Магазин алмазов: витрина + `canPurchase()`/`buyItem()` | готово |
-| Сервер платежей: код + 21 тест | готово |
+| Сервер платежей: код + 22 теста | готово |
 | VPS reg.ru: игра и API на `skynew.space` | ✅ развёрнут |
 | Настройка ВК и модерация | 2–4 дня |
 | Юридика и материалы (ВК) | 2–3 дня |
