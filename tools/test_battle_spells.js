@@ -293,5 +293,76 @@ function freshBattle() {
   Sky.State.addStat = origAddStat;
 }
 
+/* ================= Направление взгляда после атаки ================= */
+{
+  freshBattle();
+  const S = Sky.Battle.state;
+  // Пустая сетка: маршрут не должен зависеть от тестовой ратуши.
+  const cells = S.grid.blocked.length;
+  S.grid = { blocked: new Uint8Array(cells), wallRef: new Array(cells).fill(null) };
+
+  // Так же, как в drawUnit: без движения направление берётся из moveDir.
+  const drawDir = (u) => (u.moveDir || (u.face < 0 ? Math.PI : 0));
+  function buildingAt(x, y) {
+    return {
+      x, y, w: 1, h: 1, cx: x + 0.5, cy: y + 0.5, hp: 1000, maxHp: 1000,
+      destroyed: false, hitT: 0, wall: false, def: { category: 'other' }, ld: {}
+    };
+  }
+
+  const left = buildingAt(8, 10);
+  S.buildings = [left];
+  S.walls = [];
+  S.total = 1;
+  S.destroyed = 0;
+  S.clock = 0;
+  // До атаки юнит «смотрел» вправо — как после движения вправо.
+  const u = baseUnit('knight', {
+    x: 10.5, y: 10.5, moveDir: 0, face: 1, anim: 0, atkCd: 0, wasMoving: false
+  });
+  S.units = [u];
+
+  T.unitAttack(u, left);
+  ok('взгляд: атака влево не оставляет юнита смотрящим вправо',
+    near(u.moveDir, Math.PI, 1e-9) && u.face === -1, { moveDir: u.moveDir, face: u.face });
+  ok('взгляд: урон и анимация атаки не изменились',
+    left.hp === 990 && u.anim > 0, { hp: left.hp, anim: u.anim });
+
+  u.anim = 0; // анимация закончилась, юнит стоит на месте
+  ok('взгляд: после анимации idle смотрит в цель, а не вправо',
+    near(drawDir(u), Math.PI, 1e-9), drawDir(u));
+
+  // Пошёл к цели справа: направление снова берётся из движения.
+  const right = buildingAt(14, 10);
+  S.buildings = [left, right];
+  u.atkCd = 0;
+  const moved = T.moveUnit(u, 0.05, right);
+  ok('взгляд: юнит снова двигается по маршруту', moved === true, moved);
+  ok('взгляд: при движении вправо moveDir/face обновились',
+    Math.abs(u.moveDir) < 1e-6 && u.face === 1, { moveDir: u.moveDir, face: u.face });
+
+  // Атака строго вверх: вертикальный attackDir не должен ломать dir.
+  const up = buildingAt(10, 7);
+  u.atkCd = 0;
+  const beforeY = u.y;
+  T.unitAttack(u, up);
+  ok('взгляд: атака вверх оставляет вертикальный dir',
+    near(u.moveDir, -Math.PI / 2, 1e-9) && u.face === 1 && u.y - beforeY < 1e-9,
+    { moveDir: u.moveDir, face: u.face });
+
+  // Стрелок: у ranged-атаки то же правило направления.
+  const shooter = baseUnit('archer', {
+    x: 10.5, y: 10.5, range: 4, moveDir: 14, face: 1, anim: 0, atkCd: 0
+  });
+  u.dead = true;
+  S.units = [shooter];
+  const projBefore = S.projectiles.length;
+  T.unitAttack(shooter, left);
+  ok('взгляд: стрелок выпустил снаряд', S.projectiles.length === projBefore + 1,
+    { before: projBefore, after: S.projectiles.length });
+  ok('взгляд: стрелок смотрит в цель', near(shooter.moveDir, Math.PI, 1e-9) && shooter.face === -1,
+    { moveDir: shooter.moveDir, face: shooter.face });
+}
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 if (fail) process.exitCode = 1;

@@ -624,9 +624,10 @@
 
     capacity(cur) {
       // Цитадель НЕ хранит ресурсы: её storageCap — только максимум по
-      // таблице. Реальную ёмкость дают построенные склады, а сумма
-      // масштабируется так, чтобы полный комплект складов этого TH давал
-      // ровно табличный максимум. Частичный комплект — пропорционально.
+      // таблице. Реальную ёмкость дают построенные склады. Склады больше
+      // не масштабируются: уровень склада даёт свою табличную ёмкость.
+      // Разница между табличным максимумом и полным комплектом складов
+      // этого TH — «база» Цитадели, она есть всегда, пока есть склады.
       if (!this.game) return 0;
       const th = this.townHallDef();
       const thMax = (th && th.storageCap) ? (th.storageCap[cur] || 0) : 0;
@@ -644,38 +645,19 @@
       if (built <= 0) return 0;
 
       const maxPossible = this.storageMaxForTH(cur, this.thLevel());
-      if (maxPossible <= 0) return 0;
+      const base = Math.max(0, thMax - maxPossible);
       // min защищает от старых сейвов со складами сверх лимита Цитадели:
       // табличный максимум не превышаем, но и запасы не трогаем.
-      return Math.min(thMax, Math.round(built * thMax / maxPossible));
+      return Math.min(thMax, base + built);
     },
 
-    // Эффективная ёмкость одного склада: его доля в общем потолке с учётом
-    // масштабирования складов под табличный максимум текущей Цитадели.
+    // Эффективная ёмкость одного склада: ровно его табличная ёмкость.
     storageEffective(b) {
       if (!b || !b.level || b.level <= 0 || !this.game) return 0;
       const d = this.def(b.type);
       if (!d || d.category !== 'storage') return 0;
-      const cur = this.resourceOf(b.type);
-      if (!cur) return 0;
       const ld = this.levelDef(b.type, b.level);
-      const raw = Math.max(0, (ld && ld.capacity) || 0);
-      if (!raw) return 0;
-
-      let rawSum = 0;
-      for (const other of this.game.buildings) {
-        if (!other || other.level <= 0) continue;
-        const od = this.def(other.type);
-        if (!od || od.category !== 'storage') continue;
-        if (this.resourceOf(other.type) !== cur) continue;
-        const old = this.levelDef(other.type, other.level);
-        if (old && old.capacity) rawSum += old.capacity;
-      }
-      if (rawSum <= 0) return 0;
-
-      const cap = this.capacity(cur);
-      if (!cap) return 0;
-      return Math.round(raw * cap / rawSum);
+      return Math.max(0, (ld && ld.capacity) || 0);
     },
 
     canAfford(cost, cur) {
@@ -700,12 +682,65 @@
       return add;
     },
 
+    /* ================= покупка ресурсов за алмазы ================= */
+    // Курс: 1 алмаз = 100 золота/эфира, 1 алмаз = 10 мрака.
+    resourceGemRate(cur) {
+      return cur === 'dark' ? 10 : 100;
+    },
+
+    resourceGemCost(cur, amount) {
+      const rate = this.resourceGemRate(cur);
+      return Math.max(1, Math.ceil((Number(amount) || 0) / rate));
+    },
+
+    buyResource(cur, amount) {
+      if (cur !== 'gold' && cur !== 'elixir' && cur !== 'dark') {
+        return { ok: false, error: 'Неизвестный ресурс' };
+      }
+      const free = Math.max(0, this.capacity(cur) - this.amount(cur));
+      if (free <= 0) return { ok: false, error: 'Склады полны' };
+      const added = Math.min(Math.max(0, Math.floor(Number(amount) || 0)), free);
+      const cost = this.resourceGemCost(cur, added);
+      if (!this.canAfford(cost, 'gems')) {
+        return { ok: false, error: 'Не хватает алмазов', cost, added };
+      }
+      this.spend(cost, 'gems');
+      this.gain(cur, added);
+      this.changed();
+      return { ok: true, cur, added, cost };
+    },
+
+    // Докупить недостающее до следующего уровня здания за алмазы.
+    topUpForUpgrade(uid) {
+      const b = this.byUid(uid);
+      const d = b ? this.def(b.type) : null;
+      const hasNext = !!(b && d && d.levels && b.level + 1 <= d.levels.length);
+      const next = hasNext ? this.levelDef(b.type, b.level + 1) : null;
+      if (!next) return { ok: false, error: 'Максимальный уровень' };
+      const cur = next.currency || 'gold';
+      const need = next.cost || 0;
+      const have = this.amount(cur);
+      if (have >= need) return { ok: false, error: 'Уже хватает', needed: false };
+      const missing = need - have;
+      if (have + missing > this.capacity(cur)) {
+        return { ok: false, error: 'Склады полны' };
+      }
+      const gems = this.resourceGemCost(cur, missing);
+      if (!this.canAfford(gems, 'gems')) {
+        return { ok: false, error: 'Не хватает алмазов', gems, missing, cur };
+      }
+      this.spend(gems, 'gems');
+      const added = this.gain(cur, missing);
+      this.changed();
+      return { ok: true, cur, missing, gems, added };
+    },
+
     /* ================= постройки ================= */
-    // Единая цена ускорения: 1 алмаз за 10 минут (минимум 1).
+    // Единая цена ускорения: 1 алмаз за минуту (минимум 1).
     // Используется для построек, исследований, тренировки, варки и героев.
     boostCost(seconds) {
       const sec = Math.max(0, Number(seconds) || 0);
-      return Math.max(1, Math.ceil(sec / 600));
+      return Math.max(1, Math.ceil(sec / 60));
     },
 
     activeJobs() {

@@ -17,9 +17,21 @@
     { id: 'gems_1500', gems: 1500, votes: 199 }
   ];
 
+  /* Ресурсы за алмазы. Курс (100/100/10) живёт в Sky.State.resourceGemCost;
+     здесь только номиналы карточек. */
+  const RES_OFFERS = [
+    { cur: 'gold', amount: 1000, icon: '#i-gold', tone: 'gold', name: 'Золото' },
+    { cur: 'elixir', amount: 1000, icon: '#i-elixir', tone: 'green', name: 'Эфир' },
+    { cur: 'dark', amount: 100, icon: '#i-dark', tone: 'purple', name: 'Мрак' }
+  ];
+
   function game() { return Sky.State && Sky.State.game; }
   function fmt(n) {
     return (Sky.State && Sky.State.formatNumber) ? Sky.State.formatNumber(n) : String(Math.floor(n || 0));
+  }
+  /* Номиналы ресурсов показываем с пробелом: 1 000, 100. */
+  function fmtBig(n) {
+    return String(Math.floor(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
   }
   /* Склонение: 1 алмаз, 2–4 алмаза, 5+ алмазов. */
   function gemWord(n) {
@@ -37,6 +49,15 @@
     if (d === 1) return 'голос';
     if (d >= 2 && d <= 4) return 'голоса';
     return 'голосов';
+  }
+  function resGen(cur) {
+    const map = { gold: 'золота', elixir: 'эфира', dark: 'мрака' };
+    return map[cur] || 'ресурсов';
+  }
+  function resIcon(cur) {
+    if (cur === 'elixir') return '#i-elixir';
+    if (cur === 'dark') return '#i-dark';
+    return '#i-gold';
   }
   function icon(id) {
     id = String(id || '').replace(/^#+/, '');
@@ -149,6 +170,8 @@
     return '<button type="button" class="btn gs-btn ' + kind + (o.cls ? ' ' + o.cls : '') + '"' +
       (o.act ? ' data-act="' + o.act + '"' : '') +
       (o.item ? ' data-item="' + esc(o.item) + '"' : '') +
+      (o.cur ? ' data-cur="' + esc(o.cur) + '"' : '') +
+      (o.amount != null ? ' data-amount="' + (Number(o.amount) || 0) + '"' : '') +
       (o.enabled ? '' : ' disabled') + '>' + inner + '</button>';
   }
 
@@ -200,6 +223,54 @@
           label: label, act: 'buy', item: p.id,
           enabled: ready, kind: kind, cls: cls,
           icon: ready ? '#i-gem' : '#i-lock'
+        })
+      });
+    }).join('');
+  }
+
+  /* ---------- ресурсы за алмазы ---------- */
+  function resourceCards() {
+    const S = Sky.State;
+    if (!S || typeof S.resourceGemCost !== 'function') return '';
+    const gems = (S.amount && S.amount('gems')) || 0;
+    return RES_OFFERS.map(function (o) {
+      const have = (S.amount && S.amount(o.cur)) || 0;
+      const cap = (S.capacity && S.capacity(o.cur)) || 0;
+      const free = Math.max(0, cap - have);
+      const added = Math.min(o.amount, free);
+      const cost = S.resourceGemCost(o.cur, added > 0 ? added : o.amount);
+      const full = free <= 0;
+      const poor = !full && gems < cost;
+
+      let label, kind, cls, enabled;
+      if (full) {
+        label = 'Склады полны';
+        kind = 'btn-dark'; cls = 'buy-off'; enabled = false;
+      } else if (poor) {
+        label = 'Мало алмазов';
+        kind = 'btn-dark'; cls = 'buy-off'; enabled = false;
+      } else {
+        label = 'Купить · ' + fmt(cost);
+        kind = 'btn-green'; cls = 'buy-on'; enabled = true;
+      }
+
+      const sub = full
+        ? 'Склады полны'
+        : (added < o.amount
+          ? 'Свободно ' + fmtBig(added) + ' · ' + fmt(cost) + ' ' + gemWord(cost)
+          : fmt(cost) + ' ' + gemWord(cost));
+
+      return cardHTML({
+        icon: o.icon,
+        tone: o.tone,
+        name: o.name + ' ' + fmtBig(o.amount),
+        off: full || poor,
+        reward: icon(o.icon) + '<b>+' + fmtBig(added) + '</b>',
+        sub: sub,
+        btn: buttonHTML({
+          label: label, act: 'res', cur: o.cur, amount: o.amount,
+          enabled: enabled, kind: kind, cls: cls,
+          icon: full ? '#i-lock' : '#i-gem'
         })
       });
     }).join('');
@@ -441,6 +512,8 @@
       '  <div class="gs-cards">' + packCards() + '</div>',
       '  <div class="gs-note">' + icon('#i-gem') +
         '<span>Покупка за голоса ВКонтакте. Алмазы — виртуальная ценность, обмену и возврату не подлежат. Нужно согласие родителей.</span></div>',
+      '  <div class="gs-sec">' + icon('#i-gold') + '<span>Ресурсы</span></div>',
+      '  <div class="gs-cards">' + resourceCards() + '</div>',
       '  <div class="gs-sec">' + icon('#i-star') + '<span>Подарки</span></div>',
       '  <div class="gs-cards">' + dailyCard + adCard + smallCard + bigCard + '</div>',
       ads ? '' : '<div class="gs-note">' + icon('#i-gem') +
@@ -482,6 +555,20 @@
           rerender(panel);
         } else if (act === 'buy') {
           buy(t.getAttribute('data-item') || '', panel);
+        } else if (act === 'res') {
+          const cur = t.getAttribute('data-cur') || '';
+          const amount = Number(t.getAttribute('data-amount')) || 0;
+          const r = S.buyResource(cur, amount);
+          if (!r || !r.ok) {
+            toast((r && r.error) || 'Не получилось', 'bad', '#i-x');
+            rerender(panel);
+            return;
+          }
+          sfx('coin');
+          toast('+' + fmtBig(r.added) + ' ' + resGen(cur) + ' · −' + fmt(r.cost) + ' ' + gemWord(r.cost),
+            'gem', resIcon(cur));
+          if (UI.refresh) { try { UI.refresh(); } catch (e) { /* ignore */ } }
+          rerender(panel);
         } else if (act === 'ad') {
           watchAd('ad', 2, panel);
         } else if (act === 'small') {

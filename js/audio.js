@@ -84,10 +84,12 @@
     'wall_break', 'tesla', 'star', 'win', 'lose'
   ];
 
-  const BASE_GAIN = { sfx: 0.90, music: 0.60, ambient: 0.62 };
+  // Per-bus faders (100% user volume).  Music and ambience were lowered by
+  // 50% (0.60 -> 0.30, 0.62 -> 0.31); SFX stayed at 0.90 on purpose.
+  const BASE_GAIN = { sfx: 0.90, music: 0.30, ambient: 0.31 };
   // Customer request: the whole mix is 35% quieter.  The factor is applied
-  // ONCE on the master bus, so SFX/music/ambience all inherit it and their
-  // balance stays exactly as before (no double attenuation).
+  // ONCE on the master bus, so every bus inherits it (no double attenuation).
+  // The extra music/ambient reduction lives in BASE_GAIN, not here.
   const OUTPUT_TRIM = 0.65;
   const MASTER_BASE = 0.92;
   const DEFAULT_SFX = Object.keys(MANIFEST);
@@ -332,7 +334,8 @@
   };
 
   // Final linear coefficient at the destination: bus fader x master stage.
-  // At 100% this is exactly 0.65 of the previous value for every bus.
+  // SFX at 100% is 0.65 of the pre-trim value; music/ambient are another
+  // 50% lower on top of that (their BASE_GAIN was halved).
   A.getEffectiveGain = function (bus) {
     return A.getBusGain(bus) * A.getMasterGain();
   };

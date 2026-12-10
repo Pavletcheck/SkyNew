@@ -1025,11 +1025,11 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
 
 /* ================= единая формула ускорения ================= */
 {
-  ok('баланс: 1 алмаз за 10 минут, минимум 1',
-    S.boostCost(0) === 1 && S.boostCost(1) === 1 && S.boostCost(600) === 1 &&
-    S.boostCost(601) === 2 && S.boostCost(1800) === 3,
-    [0, 1, 600, 601, 1800].map(s => S.boostCost(s)));
-  ok('баланс: 3 дня улучшения = 432 алмаза', S.boostCost(3 * 86400) === 432,
+  ok('баланс: 1 алмаз за минуту, минимум 1',
+    S.boostCost(0) === 1 && S.boostCost(1) === 1 && S.boostCost(60) === 1 &&
+    S.boostCost(61) === 2 && S.boostCost(1800) === 30,
+    [0, 1, 60, 61, 1800].map(s => S.boostCost(s)));
+  ok('баланс: 3 дня улучшения = 4320 алмазов', S.boostCost(3 * 86400) === 4320,
     S.boostCost(3 * 86400));
 }
 
@@ -1819,7 +1819,23 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
     S.capacity('gold') === 0 && S.gain('gold', 100) === 0,
     { cap: S.capacity('gold') });
 
-  // --- TH3: 2×45К = 90К → коэффициент 100/90 ---
+  // --- TH2: склады уровней 2/3 без масштабирования + база 2 500 ---
+  S.newGame();
+  S.game.obstacles = [];
+  S.game.lastObstacle = Date.now();
+  raiseTH(2);
+  setStorages('gold_storage', 1, 2);
+  const goldStack2 = S.game.buildings.find(b => b.type === 'gold_storage');
+  ok('склады: TH2 — склад 2 ур. хранит 3 000, общий потолок 2 500 + 3 000 = 5 500',
+    S.storageEffective(goldStack2) === 3000 && S.capacity('gold') === 5500,
+    { eff: S.storageEffective(goldStack2), cap: S.capacity('gold') });
+  setStorages('gold_storage', 1, 3);
+  const goldStack3 = S.game.buildings.find(b => b.type === 'gold_storage');
+  ok('склады: TH2 — склад 3 ур. хранит 6 000, общий потолок 8 500',
+    S.storageEffective(goldStack3) === 6000 && S.capacity('gold') === 8500,
+    { eff: S.storageEffective(goldStack3), cap: S.capacity('gold') });
+
+  // --- TH3: 2×45К = 90К → база 10К ---
   S.newGame();
   S.game.obstacles = [];
   S.game.lastObstacle = Date.now();
@@ -1832,14 +1848,14 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
     { gold: S.capacity('gold'), max: S.storageMaxForTH('gold') });
 
   setStorages('gold_storage', 1, 6);
-  ok('склады: TH3 — половина комплекта даёт пропорционально 50 000',
-    S.capacity('gold') === 50000, S.capacity('gold'));
+  ok('склады: TH3 — один склад 6 ур. даёт базу 10К + 45К = 55 000',
+    S.capacity('gold') === 55000, S.capacity('gold'));
 
   setStorages('gold_storage', 1, 4);
   const weakTH3 = S.capacity('gold');
   setStorages('gold_storage', 1, 6);
-  ok('склады: TH3 — апгрейд склада 12К → 45К увеличивает ёмкость 13 333 → 50 000',
-    weakTH3 === 13333 && S.capacity('gold') === 50000,
+  ok('склады: TH3 — апгрейд склада 12К → 45К увеличивает ёмкость 22 000 → 55 000',
+    weakTH3 === 22000 && S.capacity('gold') === 55000,
     { weak: weakTH3, strong: S.capacity('gold') });
 
   setStorages('gold_storage', 0);
@@ -1859,8 +1875,8 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
     S.capacity('gold') === 500000 && S.capacity('elixir') === 500000,
     { gold: S.capacity('gold') });
   setStorages('gold_storage', 1, 8);
-  ok('склады: TH4 — один склад даёт 250 000',
-    S.capacity('gold') === 250000, S.capacity('gold'));
+  ok('склады: TH4 — один склад 8 ур. даёт базу 50К + 225К = 275 000',
+    S.capacity('gold') === 275000, S.capacity('gold'));
 
   // --- TH5/TH8: промежуточные Цитадели ---
   S.newGame();
@@ -1897,11 +1913,17 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
     S.capacity('gold') === 4000000 && S.capacity('elixir') === 4000000 &&
     S.capacity('dark') === 20000,
     { gold: S.capacity('gold'), dark: S.capacity('dark') });
+  const darkStack2 = S.game.buildings.find(b => b.type === 'dark_storage');
+  ok('склады: TH7 — 2 ур. тёмного склада без масштабирования 17 500, потолок 20 000',
+    S.storageEffective(darkStack2) === 17500 && S.capacity('dark') === 20000,
+    { eff: S.storageEffective(darkStack2), cap: S.capacity('dark') });
   setStorages('gold_storage', 1, 11);
   setStorages('dark_storage', 1, 1);
-  ok('склады: TH7 — половина золотых складов 2М, мрак 1 ур. 10К → 11 429',
-    S.capacity('gold') === 2000000 && S.capacity('dark') === 11429,
-    { gold: S.capacity('gold'), dark: S.capacity('dark') });
+  const darkStack1 = S.game.buildings.find(b => b.type === 'dark_storage');
+  ok('склады: TH7 — половина золотых складов 2 250 000, мрак 1 ур. 10К → 12 500',
+    S.capacity('gold') === 2250000 && S.capacity('dark') === 12500 &&
+    S.storageEffective(darkStack1) === 10000,
+    { gold: S.capacity('gold'), dark: S.capacity('dark'), eff: S.storageEffective(darkStack1) });
   setStorages('dark_storage', 0);
   ok('склады: TH7 без тёмного склада мрак не хранится',
     S.capacity('dark') === 0, S.capacity('dark'));
@@ -1923,8 +1945,8 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
       max: S.storageMaxForTH('gold') });
 
   setStorages('gold_storage', 2, 11, 0);
-  ok('склады: TH10 — половина комплекта даёт 4 250 000',
-    S.capacity('gold') === 4250000, S.capacity('gold'));
+  ok('склады: TH10 — половина комплекта даёт базу 1,5М + 3,5М = 5 000 000',
+    S.capacity('gold') === 5000000, S.capacity('gold'));
   setStorages('gold_storage', 0);
   ok('склады: TH10 без складов — 0, хотя у Цитадели storageCap 8,5М',
     S.capacity('gold') === 0, S.capacity('gold'));
@@ -1940,6 +1962,104 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
     S.trapLimit() === 30 && S.trapLimitOf('trap_mushroom') === 8 &&
     S.trapLimitOf('trap_spring') === 8 && S.limitOf('trap_tar') === 8,
     { total: S.trapLimit(), perType: S.trapLimitOf('trap_mushroom') });
+}
+
+/* ================= покупка ресурсов за алмазы ================= */
+{
+  S.newGame();
+  S.game.obstacles = [];
+  S.game.lastObstacle = Date.now();
+
+  ok('ресурсы за алмазы: курс 100 золота/эфира и 10 мрака за 1 алмаз',
+    S.resourceGemRate('gold') === 100 && S.resourceGemRate('elixir') === 100 &&
+    S.resourceGemRate('dark') === 10 &&
+    S.resourceGemCost('gold', 100) === 1 && S.resourceGemCost('gold', 101) === 2 &&
+    S.resourceGemCost('dark', 10) === 1 && S.resourceGemCost('dark', 11) === 2,
+    { gold: S.resourceGemRate('gold'), dark: S.resourceGemRate('dark'),
+      c101: S.resourceGemCost('gold', 101), d11: S.resourceGemCost('dark', 11) });
+
+  const gems0 = S.amount('gems');
+  const buy = S.buyResource('gold', 500);
+  ok('покупка ресурсов: золото куплено по курсу, алмазы списаны',
+    buy.ok && buy.cur === 'gold' && buy.added === 500 && buy.cost === 5 &&
+    S.amount('gold') === 1500 && S.amount('gems') === gems0 - 5,
+    { buy, gold: S.amount('gold'), gems: S.amount('gems'), gems0 });
+
+  S.game.resources.gold = S.capacity('gold');
+  const gemsFull = S.amount('gems');
+  const full = S.buyResource('gold', 100);
+  ok('покупка ресурсов: полный склад не покупает и не списывает алмазы',
+    !full.ok && full.error === 'Склады полны' && S.amount('gems') === gemsFull &&
+    S.amount('gold') === S.capacity('gold'),
+    { full, gems: S.amount('gems'), gemsFull });
+
+  S.game.resources.gold = 0;
+  S.game.resources.gems = 1;
+  const poor = S.buyResource('gold', 500);
+  ok('покупка ресурсов: нехватка алмазов — отказ с ценой и объёмом',
+    !poor.ok && poor.error === 'Не хватает алмазов' && poor.cost === 5 &&
+    poor.added === 500 && S.amount('gold') === 0 && S.amount('gems') === 1,
+    { poor, gold: S.amount('gold'), gems: S.amount('gems') });
+
+  // тёмный ресурс: отдельный курс и отдельный склад
+  S.newGame();
+  S.game.obstacles = [];
+  S.game.lastObstacle = Date.now();
+  raiseTH(7);
+  setStorages('dark_storage', 1, 1);
+  S.game.resources.dark = 0;
+  S.game.resources.gems = 100;
+  const darkBuy = S.buyResource('dark', 100);
+  ok('покупка ресурсов: мрак по курсу 10 за алмаз',
+    darkBuy.ok && darkBuy.cur === 'dark' && darkBuy.added === 100 &&
+    darkBuy.cost === 10 && S.amount('dark') === 100 && S.amount('gems') === 90,
+    { darkBuy, dark: S.amount('dark'), gems: S.amount('gems') });
+}
+
+/* ================= докупка недостающего до улучшения ================= */
+{
+  S.newGame();
+  S.game.obstacles = [];
+  S.game.lastObstacle = Date.now();
+  const cannon = S.game.buildings.find(b => b.type === 'cannon');
+  S.game.resources.gems = 100;
+  S.game.resources.gold = 0;
+
+  const top = S.topUpForUpgrade(cannon.uid);
+  ok('докупка на апгрейд: недостающие 400 золота за 4 алмаза',
+    top.ok && top.cur === 'gold' && top.missing === 400 && top.gems === 4 &&
+    top.added === 400 && S.amount('gold') === 400 && S.amount('gems') === 96,
+    { top, gold: S.amount('gold'), gems: S.amount('gems') });
+
+  const enough = S.topUpForUpgrade(cannon.uid);
+  ok('докупка на апгрейд: если хватает — отказ без списания',
+    !enough.ok && enough.error === 'Уже хватает' && enough.needed === false &&
+    S.amount('gold') === 400 && S.amount('gems') === 96,
+    { enough, gold: S.amount('gold'), gems: S.amount('gems') });
+
+  S.game.resources.gold = 0;
+  S.game.resources.gems = 1;
+  const poor = S.topUpForUpgrade(cannon.uid);
+  ok('докупка на апгрейд: нехватка алмазов — отказ с ценой и недостачей',
+    !poor.ok && poor.error === 'Не хватает алмазов' && poor.gems === 4 &&
+    poor.missing === 400 && poor.cur === 'gold' &&
+    S.amount('gold') === 0 && S.amount('gems') === 1,
+    { poor, gold: S.amount('gold'), gems: S.amount('gems') });
+
+  // следующий уровень Пушки 4 требует 6 000 — больше склада TH1 (2 500)
+  cannon.level = 3;
+  S.game.resources.gold = 0;
+  S.game.resources.gems = 100;
+  const full = S.topUpForUpgrade(cannon.uid);
+  ok('докупка на апгрейд: цена выше склада — «Склады полны»',
+    !full.ok && full.error === 'Склады полны' && S.amount('gold') === 0 &&
+    S.amount('gems') === 100,
+    { full, cap: S.capacity('gold'), gold: S.amount('gold'), gems: S.amount('gems') });
+
+  cannon.level = 13;
+  const maxed = S.topUpForUpgrade(cannon.uid);
+  ok('докупка на апгрейд: максимальный уровень — отказ',
+    !maxed.ok && maxed.error === 'Максимальный уровень', maxed);
 }
 
 /* ================= миграция старых сейвов: переполненные склады и ловушки ================= */

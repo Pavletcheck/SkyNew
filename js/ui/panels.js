@@ -2212,6 +2212,25 @@
       parts.push('<button type="button" class="btn btn-primary' + (afford ? '' : ' poor') + '" data-act="upgrade" data-poor="' +
         (afford ? '0' : '1') + '">' + icon('up') + '<span>Улучшить</span>' +
         '<span class="btn-cost ' + curClass(cur) + '">' + icon(curIcon(cur)) + '<span>' + fmt(next.cost || 0) + '</span></span></button>');
+
+      // Докупить недостающее до улучшения за алмазы (не для алмазных цен).
+      if (!afford && cur !== 'gems' && Sky.State.topUpForUpgrade && Sky.State.resourceGemCost) {
+        const have = (Sky.State.amount && Sky.State.amount(cur)) || 0;
+        const cap = (Sky.State.capacity && Sky.State.capacity(cur)) || 0;
+        const missing = Math.max(0, (next.cost || 0) - have);
+        const free = Math.max(0, cap - have);
+        if (free < missing) {
+          parts.push('<button type="button" class="btn" disabled>' + icon('lock') +
+            '<span>Склады полны</span></button>');
+        } else {
+          const gems = Sky.State.resourceGemCost(cur, missing);
+          const gemsHave = (Sky.State.amount && Sky.State.amount('gems')) || 0;
+          const canPay = gemsHave >= gems;
+          parts.push('<button type="button" class="btn btn-green sheet-topup' + (canPay ? '' : ' poor') + '"' +
+            ' data-act="topup" data-poor="' + (canPay ? '0' : '1') + '">' +
+            icon('gem') + '<span>Использовать алмазы · ' + fmt(gems) + '</span></button>');
+        }
+      }
     }
 
     return parts.join('');
@@ -2230,7 +2249,25 @@
       const gate = Sky.State.citadelGate((b.level || 0) + 1);
       gateSig = gate ? (gate.ok ? 'g' : 'x') + gate.stars + ':' + gate.maxed : '';
     }
-    return [b.uid, b.level, b.upTo || 0, upgrading ? 1 : 0, pending, afford, ld.production ? 1 : 0, gateSig].join('|');
+    // Доступность докупки за алмазы, чтобы кнопка обновлялась при изменении ресурсов.
+    let topupSig = '';
+    if (next && !afford) {
+      const cur = next.currency || 'gold';
+      if (cur !== 'gems') {
+        const have = (Sky.State.amount && Sky.State.amount(cur)) || 0;
+        const cap = (Sky.State.capacity && Sky.State.capacity(cur)) || 0;
+        const missing = Math.max(0, (next.cost || 0) - have);
+        const free = Math.max(0, cap - have);
+        if (free < missing) {
+          topupSig = 'full';
+        } else {
+          const gems = (Sky.State.resourceGemCost && Sky.State.resourceGemCost(cur, missing)) || 0;
+          const gemsHave = (Sky.State.amount && Sky.State.amount('gems')) || 0;
+          topupSig = gemsHave >= gems ? 'pay' : 'poor';
+        }
+      }
+    }
+    return [b.uid, b.level, b.upTo || 0, upgrading ? 1 : 0, pending, afford, topupSig, ld.production ? 1 : 0, gateSig].join('|');
   }
 
   function renderSheet() {
@@ -2388,6 +2425,31 @@
           const gate = Sky.State.citadelGate((b.level || 0) + 1);
           sfx('error');
           UI.toast(gate ? gate.error : 'Испытание не пройдено', 'bad', '#i-lock');
+          return;
+        }
+        if (act === 'topup') {
+          if (actEl.getAttribute('data-poor') === '1') {
+            UI.toast('Не хватает алмазов', 'bad', '#i-gem');
+            return;
+          }
+          const t = Sky.State.topUpForUpgrade(b.uid);
+          if (!t || !t.ok) {
+            UI.toast((t && t.error) || 'Не получилось', 'bad', '#i-x');
+            return;
+          }
+          const r = Sky.State.upgrade(b.uid);
+          if (!r || !r.ok) {
+            // Ресурсы уже куплены — показываем причину (например, нет бригады).
+            UI.toast((r && r.error) || 'Не получилось', 'bad', '#i-x');
+            if (UI.refresh) UI.refresh();
+            renderSheet();
+            return;
+          }
+          sfx('upgrade');
+          UI.toast('Улучшение начато · −' + fmt(t.gems) + ' алмазов', 'good', '#i-up');
+          Sky.Bus.emit('fx:build', b);
+          if (UI.refresh) UI.refresh();
+          renderSheet();
           return;
         }
         if (act === 'upgrade') {

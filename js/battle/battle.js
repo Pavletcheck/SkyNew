@@ -2042,6 +2042,7 @@
     const step = u.speed * moveMult(u) * dt * 0.6;
     u.x += dx / d * step;
     u.y += dy / d * step;
+    u.face = dx >= 0 ? 1 : -1;
     u.moveDir = Math.atan2(dy, dx);
     u.wasMoving = true;
     return true;
@@ -2176,6 +2177,11 @@
     u.anim = 0.42;
     const tp = targetPoint(u, b);
     u.attackDir = Math.atan2(tp.y - u.y, tp.x - u.x);
+    // После анимации атаки юнит должен оставаться лицом к цели, а не
+    // разворачиваться туда, куда он шёл до этого. moveDir обновит moveUnit,
+    // как только юнит снова пойдёт в другую сторону.
+    u.moveDir = u.attackDir;
+    u.face = Math.cos(u.attackDir) >= 0 ? 1 : -1;
     const dmg = Math.max(1, u.dps * u.attackSpeed * rageMult(u) * unitDamageMult(u) * cryMult(u));
     const dist = Math.hypot(u.x - tp.x, u.y - tp.y);
     const ranged = u.range > 1.1 || (u.def && u.def.projectile && u.def.projectile !== 'none');
@@ -6495,6 +6501,8 @@
     pickDefenseTargets: pickDefenseTargets,
     updateDefenses: updateDefenses,
     updateSpells: updateSpells,
+    unitAttack: unitAttack,
+    moveUnit: moveUnit,
     triggerTrap: triggerTrap,
     trapMatches: trapMatches,
     inSpellRadius: inSpellRadius,

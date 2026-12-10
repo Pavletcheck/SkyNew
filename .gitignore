@@ -11,8 +11,8 @@ Thumbs.db
 *.log
 # Собранный релиз (tools/build_release.js)
 dist/
-# Архив для загрузки на VPS
-skynew-dist.tar.gz
+# Архивы для загрузки на VPS
+skynew-*.tar.gz
 # Сервер платежей ВК: заказы/балансы и секреты не коммитим
 server/data/
 server/.env
