@@ -1,44 +1,70 @@
-# SkyNew — reverse proxy для сервера платежей ВКонтакте.
+# SkyNew — полный хостинг на одном домене: игра + сервер платежей ВКонтакте.
 #
-# Шаблон. Не копируйте вручную: server/deploy/install.sh подставит домен
-# (и e-mail, если он передан) и положит файл в /etc/caddy/Caddyfile
-# с бэкапом предыдущего.
+# Шаблон. Не копируйте вручную: server/deploy/install.sh подставит домен,
+# корень статики игры (и e-mail, если он передан) и положит файл в
+# /etc/caddy/Caddyfile с бэкапом предыдущего.
 #
 # Снаружи доступен только Caddy (80/443, HTTPS с сертификатом Let's Encrypt).
-# Сам сервер платежей слушает loopback 127.0.0.1:8787 и из интернета не виден.
-
+# Сервер платежей слушает loopback 127.0.0.1:8787 и из интернета не виден.
+#
+#   /vk/*, /health, /static/*  -> reverse_proxy 127.0.0.1:8787
+#   всё остальное              -> статика игры из __GAME_ROOT__
+#
+# X-Frame-Options намеренно не ставится: игра должна открываться в iframe ВК.
 {
 	# Контактный адрес ACME-аккаунта (Let's Encrypt / ZeroSSL).
-	# Если install.sh запущен без второго аргумента, строка удаляется.
+	# Если install.sh запущен без второго аргумента, этот блок удаляется целиком.
 	email __EMAIL__
 }
 
-# Публичный адрес сервера платежей. Тот же адрес указывается в кабинете ВК
-# как URL платёжных уведомлений с путём /vk/payments.
+# Публичный адрес игры и сервера платежей. Тот же адрес указывается в кабинете
+# ВК: «Размещение» — для клиента, «Платежи» — с путём /vk/payments.
 __DOMAIN__ {
-	# Сжатие ответов (JSON с заказами тоже сжимается).
+	# Сжатие ответов (JSON с заказами, JS и SVG тоже сжимаются).
 	encode gzip
 
-	# Базовые заголовки безопасности. API отдаёт только JSON и PNG,
-	# встраивать его в iframe незачем.
+	# Базовые заголовки безопасности. Без X-Frame-Options и без
+	# frame-ancestors: игру встраивает ВКонтакте в iframe.
 	header {
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		X-Content-Type-Options "nosniff"
-		X-Frame-Options "DENY"
-		Referrer-Policy "no-referrer"
+		Referrer-Policy "strict-origin-when-cross-origin"
 		Permissions-Policy "geolocation=(), microphone=(), camera=()"
-		Content-Security-Policy "default-src 'none'; frame-ancestors 'none'"
 		-Server
 	}
 
-	# Прокси на локальный Node.js. Лимит тела (256 КБ) проверяет приложение.
-	reverse_proxy 127.0.0.1:8787 {
-		header_up X-Real-IP {remote_host}
+	# index.html не кешируем, чтобы обновление игры подхватывалось сразу.
+	@html path / /index.html
+	header @html Cache-Control "no-cache"
+
+	# Код игры — умеренный кеш (1 час).
+	@js path /js/*
+	header @js Cache-Control "public, max-age=3600"
+
+	# Спрайты и прочие ассеты — умеренный кеш (7 дней).
+	@assets path /assets3d/*
+	header @assets Cache-Control "public, max-age=604800"
+
+	# Сервер платежей: только эти пути уходят на Node.js. Лимит тела
+	# (256 КБ) проверяет приложение.
+	@api path /vk/* /health /static/*
+	handle @api {
+		reverse_proxy 127.0.0.1:8787 {
+			header_up X-Real-IP {remote_host}
+		}
+	}
+
+	# Всё остальное — игра. Статика из __GAME_ROOT__ (по умолчанию
+	# /var/www/skynew), SPA-fallback на index.html.
+	handle {
+		root * __GAME_ROOT__
+		try_files {path} {path}/ /index.html
+		file_server
 	}
 
 	# Доступ-лог в файл с ротацией; ошибки Caddy по-прежнему в journald.
 	log {
-		output file /var/log/caddy/skynew-pay.log {
+		output file /var/log/caddy/skynew.log {
 			roll_size 20MiB
 			roll_keep 5
 			roll_keep_for 720h

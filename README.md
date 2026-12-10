@@ -84,6 +84,30 @@ node tools/build_release.js --out dist
 WebP. Исходники Blender, `_raw`, `atlas`, `tools`, превью и внутренние
 документы исключаются.
 
+### VPS reg.ru (основной хостинг)
+
+Игра и сервер платежей размещаются на одном домене, например
+`https://game.example.com/`: Caddy отдаёт статику из `dist/`, а `/vk/*`,
+`/health` и `/static/*` проксирует на Node.js. GitHub Pages остаётся
+запасным каналом и витриной.
+
+```bash
+node tools/build_release.js --out dist --allow-large   # 264 МБ > 100 МБ
+tar -czf skynew-dist.tar.gz -C dist .
+# затем server/deploy/install.sh с архивом игры
+```
+
+Полная инструкция: [`server/deploy/README.md`](server/deploy/README.md) —
+VPS, DNS, сборка, установка, ВК «Размещение» и «Платежи», обновления.
+
+### GitHub Pages (запасной канал)
+
+Сайт по-прежнему собирается из `dist/` через Actions
+(`.github/workflows/pages.yml`) и публикуется на
+`https://pavletcheck.github.io/SkyNew/`. Это резервный вход и витрина:
+ВКонтакте указывает на VPS-домен, а не на Pages. Платежи работают только
+через VPS API.
+
 ### Яндекс Игры
 1. Собрать `dist/` и загрузить его содержимое в консоль разработчика
    Яндекс Игр как HTML5-игру (в корне — `index.html`).
@@ -93,17 +117,19 @@ WebP. Исходники Blender, `_raw`, `atlas`, `tools`, превью и вн
 
 ### ВКонтакте
 1. Создать мини-приложение (VK Mini Apps). В настройках «Размещение»:
-   - Web и «Мобильная версия сайта» — `https://pavletcheck.github.io/SkyNew/`;
+   - Web и «Мобильная версия сайта» — `https://game.example.com/`
+     (домен VPS, см. `server/deploy/README.md`);
    - «Мобильное приложение» — оставить пустым;
-   - режим разработки — `?debug=1`.
+   - режим разработки — `https://game.example.com/?debug=1`.
 2. VK Bridge подгружается автоматически, если в URL есть `vk_*`
    (`vk_app_id`, `vk_user_id`, `vk_platform`); отдельный `<script>` не нужен.
    `Sky.Platform` определяет VK в том числе внутри iframe.
-3. Код игры VK не хостит: игра живёт на GitHub Pages.
-4. Для реальных покупок алмазов нужен отдельный HTTPS-сервер — `server/`
-   и инструкция `server/README.md`. Сейчас `PAYMENTS.enabled: false`,
-   поэтому магазин работает как витрина: покупки станут доступны только
-   после деплоя сервера, настройки кабинета ВК и модерации.
+3. Игра хостится на VPS reg.ru; GitHub Pages — запасной канал и витрина.
+4. Платежи — на том же домене: `https://game.example.com/vk/payments`
+   (сервер `server/`, инструкция `server/deploy/README.md`). Сейчас
+   `PAYMENTS.enabled: false`, поэтому магазин работает как витрина:
+   покупки станут доступны только после деплоя сервера, настройки кабинета
+   ВК и модерации.
 
 ## Управление
 

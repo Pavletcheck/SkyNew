@@ -1,18 +1,26 @@
 #!/usr/bin/env bash
 #
-# SkyNew — установка сервера платежей ВКонтакте на Ubuntu 24.04 (VPS reg.ru).
+# SkyNew — установка на Ubuntu 24.04 (VPS reg.ru): сервер платежей ВКонтакте
+# и статика игры на одном домене за Caddy.
 #
 # Запуск из корня проекта:
-#   sudo bash server/deploy/install.sh pay.example.com [admin@example.com]
+#   sudo bash server/deploy/install.sh game.example.com [admin@example.com] [источник игры]
+#
+# Источник игры — третий аргумент или переменные окружения:
+#   GAME_ARCHIVE=/path/skynew-dist.tar.gz   архив с содержимым dist/
+#   GAME_DIR=/path/dist                     каталог собранной игры
+# Без источника ставится только сервер платежей (API-only): статика в
+# GAME_ROOT не трогается, установка не падает.
 #
 # Скрипт идемпотентный: повторный запуск обновляет код и конфиги, не трогая
-# /etc/skynew-pay.env и /var/lib/skynew-pay. Секреты не создаёт и не печатает,
-# SSH-конфиг не меняет.
+# /etc/skynew-pay.env, /var/lib/skynew-pay и уже установленную статику, если
+# игра не передана. Секреты не создаёт и не печатает, SSH-конфиг не меняет.
 #
 set -euo pipefail
 
 DOMAIN="${1:-}"
 EMAIL="${2:-}"
+GAME_SOURCE="${3:-}"
 
 SERVICE_USER="skynew"
 APP_DIR="/opt/skynew-pay"
@@ -22,7 +30,13 @@ UNIT_FILE="/etc/systemd/system/skynew-pay.service"
 CADDY_DIR="/etc/caddy"
 CADDYFILE="$CADDY_DIR/Caddyfile"
 CADDY_LOG_DIR="/var/log/caddy"
+CADDY_LOG_FILE="$CADDY_LOG_DIR/skynew.log"
 HEALTH_URL="http://127.0.0.1:8787/health"
+
+# Корень статики игры. Можно переопределить: GAME_ROOT=/srv/skynew ...
+GAME_ROOT="${GAME_ROOT:-/var/www/skynew}"
+GAME_ARCHIVE="${GAME_ARCHIVE:-}"
+GAME_DIR="${GAME_DIR:-}"
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd -- "$SCRIPT_DIR/../.." && pwd)"
@@ -46,17 +60,56 @@ trap cleanup EXIT
 ###############################################################################
 # 1. Проверки окружения и аргументов
 ###############################################################################
-[ "$(id -u)" -eq 0 ] || die "нужны права root: sudo bash server/deploy/install.sh <domain> [email]"
+[ "$(id -u)" -eq 0 ] || die "нужны права root: sudo bash server/deploy/install.sh <domain> [email] [game.tar.gz|dist-dir]"
 
-[ -n "$DOMAIN" ] || die "укажите домен: sudo bash server/deploy/install.sh pay.example.com [admin@example.com]"
+[ -n "$DOMAIN" ] || die "укажите домен: sudo bash server/deploy/install.sh game.example.com [admin@example.com] [game.tar.gz|dist-dir]"
 
 case "$DOMAIN" in
-  http://*|https://*|*/*|*:*) die "домен без схемы, слэшей и порта, например pay.example.com" ;;
+  http://*|https://*|*/*|*:*) die "домен без схемы, слэшей и порта, например game.example.com" ;;
 esac
 printf '%s' "$DOMAIN" | grep -Eq '^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)+$' \
   || die "некорректный домен: $DOMAIN"
 [ -z "$EMAIL" ] || printf '%s' "$EMAIL" | grep -Eq '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$' \
   || die "некорректный e-mail: $EMAIL"
+
+# Третий аргумент: каталог или архив. Переменные окружения — запасной путь.
+if [ -n "$GAME_SOURCE" ]; then
+  if [ -d "$GAME_SOURCE" ]; then
+    [ -z "$GAME_DIR" ] || warn "GAME_DIR=$GAME_DIR перекрыт аргументом $GAME_SOURCE"
+    GAME_DIR="$GAME_SOURCE"
+  elif [ -f "$GAME_SOURCE" ]; then
+    [ -z "$GAME_ARCHIVE" ] || warn "GAME_ARCHIVE=$GAME_ARCHIVE перекрыт аргументом $GAME_SOURCE"
+    GAME_ARCHIVE="$GAME_SOURCE"
+  else
+    die "источник игры не найден: $GAME_SOURCE (ожидается каталог dist/ или tar.gz)"
+  fi
+fi
+
+if [ -n "$GAME_ARCHIVE" ] && [ -n "$GAME_DIR" ]; then
+  warn "переданы и GAME_ARCHIVE, и GAME_DIR — использую архив: $GAME_ARCHIVE"
+  GAME_DIR=""
+fi
+
+GAME_SRC_KIND=""
+if [ -n "$GAME_ARCHIVE" ]; then
+  [ -f "$GAME_ARCHIVE" ] || die "GAME_ARCHIVE не найден: $GAME_ARCHIVE"
+  GAME_ARCHIVE="$(readlink -f -- "$GAME_ARCHIVE")"
+  GAME_SRC_KIND="archive"
+elif [ -n "$GAME_DIR" ]; then
+  [ -d "$GAME_DIR" ] || die "GAME_DIR не найден: $GAME_DIR"
+  GAME_DIR="$(readlink -f -- "$GAME_DIR")"
+  GAME_SRC_KIND="dir"
+fi
+
+case "$GAME_ROOT" in
+  /) die "GAME_ROOT не может быть корнем файловой системы" ;;
+  /*) ;;
+  *) die "GAME_ROOT должен быть абсолютным путём: $GAME_ROOT" ;;
+esac
+case "$GAME_ROOT" in
+  *'|'*) die "некорректный GAME_ROOT (символ |): $GAME_ROOT" ;;
+esac
+GAME_ROOT="${GAME_ROOT%/}"
 
 [ -f "$SRC_DIR/payments.js" ] || die "не найден $SRC_DIR/payments.js — запускайте скрипт из корня проекта"
 [ -f "$SRC_DIR/.env.example" ] || die "не найден $SRC_DIR/.env.example"
@@ -65,7 +118,15 @@ printf '%s' "$DOMAIN" | grep -Eq '^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Z
 command -v systemctl >/dev/null 2>&1 || die "systemd не найден — скрипт рассчитан на Ubuntu 24.04"
 
 log "Домен: $DOMAIN"
+log "Корень статики игры: $GAME_ROOT"
 [ -n "$EMAIL" ] && log "E-mail для ACME: $EMAIL" || warn "e-mail не указан — Caddy выпустит сертификат без ACME-аккаунта"
+if [ -n "$GAME_ARCHIVE" ]; then
+  log "Источник игры (архив): $GAME_ARCHIVE"
+elif [ -n "$GAME_DIR" ]; then
+  log "Источник игры (каталог): $GAME_DIR"
+else
+  warn "игра не передана — будет установлен только сервер платежей (API-only)"
+fi
 
 export DEBIAN_FRONTEND=noninteractive
 
@@ -187,7 +248,84 @@ if [ "$NODE_BIN" != "/usr/bin/node" ]; then
 fi
 
 ###############################################################################
-# 5. Caddy: Caddyfile с доменом, валидация, reload
+# 5. Статика игры: распаковать архив / скопировать каталог в GAME_ROOT
+###############################################################################
+install_static() {
+  local stage content inner old root_parent
+
+  root_parent="$(dirname -- "$GAME_ROOT")"
+  [ -d "$root_parent" ] || install -d -m 0755 -o root -g root "$root_parent"
+
+  if [ -z "$GAME_SRC_KIND" ]; then
+    if [ -f "$GAME_ROOT/index.html" ]; then
+      ok "статика игры уже установлена: $GAME_ROOT (не трогаю)"
+    elif [ -d "$GAME_ROOT" ] && [ -n "$(ls -A -- "$GAME_ROOT" 2>/dev/null || true)" ]; then
+      warn "в $GAME_ROOT есть файлы, но нет index.html — проверьте установку статики"
+    else
+      [ -d "$GAME_ROOT" ] || install -d -m 0755 -o root -g root "$GAME_ROOT"
+      warn "игра не передана (GAME_ARCHIVE/GAME_DIR) — статика в $GAME_ROOT не установлена"
+    fi
+    return 0
+  fi
+
+  stage="$(mktemp -d "$root_parent/.skynew-stage.XXXXXX")"
+  if [ "$GAME_SRC_KIND" = "archive" ]; then
+    log "Распаковываю $GAME_ARCHIVE"
+    if ! tar -xzf "$GAME_ARCHIVE" -C "$stage"; then
+      rm -rf -- "$stage"
+      die "не удалось распаковать $GAME_ARCHIVE"
+    fi
+  else
+    log "Копирую игру из $GAME_DIR"
+    if ! cp -a -- "$GAME_DIR/." "$stage/"; then
+      rm -rf -- "$stage"
+      die "не удалось скопировать $GAME_DIR"
+    fi
+  fi
+
+  content="$stage"
+  if [ ! -f "$content/index.html" ]; then
+    # Архив мог быть собран с верхней папкой (dist/…): разворачиваем одну.
+    inner="$(find "$stage" -mindepth 1 -maxdepth 1 -type d | head -n1)"
+    if [ -n "$inner" ] && [ -f "$inner/index.html" ] \
+       && [ "$(find "$stage" -mindepth 1 -maxdepth 1 | wc -l)" -eq 1 ]; then
+      content="$inner"
+    else
+      rm -rf -- "$stage"
+      die "в источнике игры нет index.html (нужно содержимое dist/, а не корень проекта)"
+    fi
+  fi
+  ok "источник игры: $(du -sh -- "$content" 2>/dev/null | cut -f1 || echo '?')"
+
+  # Подмена каталога целиком: старые файлы не остаются, окно без статики —
+  # доли секунды (для игры это допустимо).
+  if [ -d "$GAME_ROOT" ]; then
+    old="$GAME_ROOT.old-$(date +%Y%m%d-%H%M%S)"
+    if ! mv -- "$GAME_ROOT" "$old"; then
+      rm -rf -- "$stage"
+      die "не удалось заменить $GAME_ROOT"
+    fi
+    mv -- "$content" "$GAME_ROOT"
+    rm -rf -- "$stage" "$old"
+  else
+    mv -- "$content" "$GAME_ROOT"
+    rm -rf -- "$stage"
+  fi
+  ok "игра установлена в $GAME_ROOT"
+
+  if getent passwd caddy >/dev/null 2>&1 && chown -R caddy:caddy "$GAME_ROOT" 2>/dev/null; then
+    ok "владелец: caddy:caddy"
+  else
+    chown -R root:root "$GAME_ROOT" 2>/dev/null || true
+    warn "не удалось выставить caddy:caddy — статика остаётся root:root (Caddy прочитает её и так)"
+  fi
+  chmod -R a+rX "$GAME_ROOT" || warn "не удалось выставить права a+rX на $GAME_ROOT"
+  ok "права на статику: a+rX"
+}
+install_static
+
+###############################################################################
+# 6. Caddy: Caddyfile с доменом и корнем статики, валидация, reload
 ###############################################################################
 if ! install -d -m 0750 -o caddy -g caddy "$CADDY_LOG_DIR" 2>/dev/null; then
   install -d -m 0755 "$CADDY_LOG_DIR"
@@ -195,17 +333,28 @@ if ! install -d -m 0750 -o caddy -g caddy "$CADDY_LOG_DIR" 2>/dev/null; then
 fi
 # Файл лога должен быть доступен caddy на запись (dir мог остаться root'овым
 # при ручной установке).
-touch "$CADDY_LOG_DIR/skynew-pay.log" 2>/dev/null || true
-chown caddy:caddy "$CADDY_LOG_DIR/skynew-pay.log" 2>/dev/null || true
-chmod 0640 "$CADDY_LOG_DIR/skynew-pay.log" 2>/dev/null || true
+touch "$CADDY_LOG_FILE" 2>/dev/null || true
+chown caddy:caddy "$CADDY_LOG_FILE" 2>/dev/null || true
+chmod 0640 "$CADDY_LOG_FILE" 2>/dev/null || true
 
 TMP_CADDY="$(mktemp)"
 TMP_FILES+=("$TMP_CADDY")
-sed "s|__DOMAIN__|$DOMAIN|g" "$SCRIPT_DIR/Caddyfile" > "$TMP_CADDY"
+sed -e "s|__DOMAIN__|$DOMAIN|g" -e "s|__GAME_ROOT__|$GAME_ROOT|g" \
+  "$SCRIPT_DIR/Caddyfile" > "$TMP_CADDY"
 if [ -n "$EMAIL" ]; then
   sed -i "s|__EMAIL__|$EMAIL|g" "$TMP_CADDY"
 else
-  sed -i '/__EMAIL__/d' "$TMP_CADDY"
+  # Без e-mail глобальный блок не нужен — удаляем его целиком, чтобы не
+  # оставлять пустую пару { } в начале Caddyfile.
+  TMP_CADDY_NEW="$(mktemp)"
+  TMP_FILES+=("$TMP_CADDY_NEW")
+  awk '
+    BEGIN { in_global = 0 }
+    !in_global && $0 == "{" { in_global = 1; next }
+    in_global && $0 == "}" { in_global = 0; next }
+    !in_global { print }
+  ' "$TMP_CADDY" > "$TMP_CADDY_NEW"
+  mv -- "$TMP_CADDY_NEW" "$TMP_CADDY"
 fi
 
 CADDY_BACKUP=""
@@ -238,7 +387,7 @@ else
 fi
 
 ###############################################################################
-# 6. Firewall (до старта Caddy: ACME нужен входящий 80/tcp)
+# 7. Firewall (до старта Caddy: ACME нужен входящий 80/tcp)
 ###############################################################################
 if command -v ufw >/dev/null 2>&1; then
   log "Настраиваю ufw"
@@ -258,7 +407,7 @@ else
 fi
 
 ###############################################################################
-# 7. Сервисы
+# 8. Сервисы
 ###############################################################################
 log "Включаю сервисы"
 systemctl daemon-reload
@@ -273,7 +422,7 @@ systemctl restart skynew-pay
 ok "skynew-pay запущен"
 
 ###############################################################################
-# 8. Health-check
+# 9. Health-check API (локальный, обязательный)
 ###############################################################################
 log "Проверяю $HEALTH_URL"
 HEALTH_BODY=""
@@ -294,11 +443,46 @@ if [ -z "$HEALTH_BODY" ]; then
 fi
 
 ###############################################################################
-# 9. Что дальше
+# 10. Проверка через публичный домен (предупреждаем, но не падаем)
+###############################################################################
+PUBLIC_DNS_OK=0
+if getent hosts "$DOMAIN" >/dev/null 2>&1; then
+  PUBLIC_DNS_OK=1
+  ok "DNS: $DOMAIN -> $(getent hosts "$DOMAIN" | awk '{print $1}' | paste -sd, -)"
+else
+  warn "DNS: $DOMAIN пока не разрешается — A-запись ещё не готова (dig +short $DOMAIN)"
+fi
+
+if [ "$PUBLIC_DNS_OK" -eq 1 ]; then
+  log "Проверяю https://$DOMAIN/"
+  ROOT_CODE="$(curl -sSI -o /dev/null -w '%{http_code}' --max-time 15 "https://$DOMAIN/" 2>/dev/null || true)"
+  case "$ROOT_CODE" in
+    200|301|302|304) ok "https://$DOMAIN/ отвечает HTTP $ROOT_CODE" ;;
+    ""|000) warn "https://$DOMAIN/ не открылся — сертификат мог ещё не выпуститься: journalctl -u caddy -n 50 --no-pager" ;;
+    *) warn "https://$DOMAIN/ вернул HTTP $ROOT_CODE — проверьте статику в $GAME_ROOT и Caddyfile" ;;
+  esac
+
+  HEALTH_CODE="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 "https://$DOMAIN/health" 2>/dev/null || true)"
+  case "$HEALTH_CODE" in
+    200) ok "https://$DOMAIN/health отвечает HTTP 200" ;;
+    ""|000) warn "https://$DOMAIN/health недоступен — DNS, сертификат или прокси: journalctl -u caddy -n 50 --no-pager" ;;
+    *) warn "https://$DOMAIN/health вернул HTTP $HEALTH_CODE" ;;
+  esac
+else
+  warn "пропускаю проверку https://$DOMAIN — сначала A-запись на IP этого VPS"
+fi
+
+###############################################################################
+# 11. Что дальше
 ###############################################################################
 SECRET_STATE="пусто"
 if grep -Eq '^VK_APP_SECRET=[^[:space:]]+' "$ENV_FILE" 2>/dev/null; then
   SECRET_STATE="задан"
+fi
+
+STATIC_STATE="не установлена"
+if [ -f "$GAME_ROOT/index.html" ]; then
+  STATIC_STATE="установлена"
 fi
 
 cat <<EOF
@@ -306,12 +490,13 @@ cat <<EOF
 $(printf '%s' "$C_OK")Установка завершена.$(printf '%s' "$C_OFF")
 
   Домен:        https://$DOMAIN
-  Код:          $APP_DIR/payments.js
+  Игра:         $GAME_ROOT ($STATIC_STATE)
+  Код API:      $APP_DIR/payments.js
   Данные:       $DATA_DIR
   Env:          $ENV_FILE (600, VK_APP_SECRET: $SECRET_STATE)
   Сервис:       systemctl status skynew-pay
-  Логи:         journalctl -u skynew-pay -f
-  Caddy-лог:    $CADDY_LOG_DIR/skynew-pay.log
+  Логи API:     journalctl -u skynew-pay -f
+  Access-лог:   $CADDY_LOG_FILE
 
 Дальше вручную:
 
@@ -324,7 +509,7 @@ $(printf '%s' "$C_OK")Установка завершена.$(printf '%s' "$C_OF
      VK_APP_SECRET=...        # защищённый ключ, никому не показывать
      PUBLIC_URL=https://$DOMAIN
      DATA_DIR=$DATA_DIR
-     ALLOWED_ORIGINS=https://pavletcheck.github.io
+     ALLOWED_ORIGINS=https://$DOMAIN
 
   3. Перезапустить и проверить:
        sudo systemctl restart skynew-pay
@@ -332,15 +517,19 @@ $(printf '%s' "$C_OK")Установка завершена.$(printf '%s' "$C_OF
      Если сертификат ещё не выпущен, подождите 1-2 минуты после появления DNS:
        journalctl -u caddy -n 50 --no-pager
 
-  4. ВК: Платежи -> URL для платёжных уведомлений
+  4. ВК, «Размещение»: Web и «Мобильная версия сайта» -> https://$DOMAIN/
+     Режим разработки -> https://$DOMAIN/?debug=1
+
+  5. ВК, «Платежи» -> URL для платёжных уведомлений
        https://$DOMAIN/vk/payments
      Версия API 5.132, добавить тестировщиков платежей (админы с >= 1 голосом).
 
-  5. Тестовая покупка от тестировщика: заказ должен появиться в
+  6. Тестовая покупка от тестировщика: заказ должен появиться в
        curl -fsS "https://$DOMAIN/vk/purchases?..."
      и в логе: journalctl -u skynew-pay -f
 
-  6. Только после успешной тестовой покупки включить платежи в игре:
+  7. Только после успешной тестовой покупки включить платежи в игре:
        js/config.js -> PAYMENTS.url = 'https://$DOMAIN', PAYMENTS.enabled = true
+     затем пересобрать dist/ и загрузить js/config.js (или весь dist) на VPS.
 
 EOF

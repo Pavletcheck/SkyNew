@@ -85,7 +85,28 @@ assets3d/_destroyed/…     разрушенные состояния
 
 ## Публикация
 
-### GitHub Pages
+### VPS reg.ru (основной хостинг)
+
+**Статус: целевая схема; деплой — по [`server/deploy/README.md`](server/deploy/README.md).**
+Игра и сервер платежей живут на одном домене (`https://game.example.com/`):
+Caddy отдаёт `dist/` и проксирует `/vk/*`, `/health`, `/static/*` на API.
+
+```bash
+# локально
+node tools/build_release.js --out dist --allow-large
+tar -czf skynew-dist.tar.gz -C dist .
+
+# загрузка и установка (подробности — в инструкции)
+ssh root@203.0.113.10 'mkdir -p /tmp/skynew'
+scp -r server skynew-dist.tar.gz root@203.0.113.10:/tmp/skynew/
+bash /tmp/skynew/server/deploy/install.sh \
+  game.example.com admin@example.com /tmp/skynew/skynew-dist.tar.gz
+```
+
+ВК «Размещение» (`Web` и «Мобильная версия сайта») и «Платежи»
+(`https://game.example.com/vk/payments`) указывают на VPS-домен.
+
+### GitHub Pages (запасной канал)
 
 **Статус: включено и проверено 09.12.2026.** Источник сайта — **GitHub Actions**
 (workflow `.github/workflows/pages.yml`). При push в `main` workflow:
@@ -110,6 +131,10 @@ gh api -X PUT repos/Pavletcheck/SkyNew/pages -f build_type=workflow
 - `js/main.js`, `assets3d/manifest.json` и кадры войск отдают 200;
 - в консоли нет ошибок, манифест загружается, спрайты грузятся.
 
+Pages остаётся **запасным каналом и витриной**: ВК указывает на VPS-домен,
+а платежи работают только через VPS API. Если Pages используется как резерв
+при включённых покупках, домен Pages нужно добавить в `ALLOWED_ORIGINS`.
+
 ### Яндекс Игры
 
 1. Собрать `dist/` (после решения по размеру).
@@ -119,9 +144,13 @@ gh api -X PUT repos/Pavletcheck/SkyNew/pages -f build_type=workflow
 
 ### ВКонтакте
 
-1. Создать VK Mini App, указать HTTPS-URL размещения.
-2. Подключить VK Bridge, проверить `VKWebAppStorageSet/Get` и рекламу.
-3. Пройти модерацию.
+1. Создать VK Mini App. «Размещение»: Web и «Мобильная версия сайта» —
+   `https://game.example.com/` (VPS), режим разработки —
+   `https://game.example.com/?debug=1`.
+2. «Платежи»: URL уведомлений `https://game.example.com/vk/payments`,
+   версия API `5.132`, тестировщики с ≥1 голосом.
+3. Подключить VK Bridge, проверить `VKWebAppStorageSet/Get` и рекламу.
+4. Пройти модерацию.
 
 ---
 
@@ -140,7 +169,8 @@ gh api -X PUT repos/Pavletcheck/SkyNew/pages -f build_type=workflow
 - [ ] Нет горизонтального скролла, кнопки ≥ 48 px, safe-area учтён.
 - [ ] Проверены сохранение/загрузка, оффлайн-накопление, возврат после сворачивания.
 - [ ] Магазин алмазов: вход с HUD, 4 набора, кнопки disabled, `PAYMENTS.enabled === false` (до деплоя сервера).
-- [ ] Сервер платежей задеплоен, `https://<server>/health` отвечает `{"ok":true}`.
+- [ ] Игра и сервер платежей задеплоены на VPS reg.ru: `https://<домен>/`
+      открывается, `https://<домен>/health` отвечает `{"ok":true}`.
 - [ ] На площадке проверены реклама, облачный сейв, `LoadingAPI.ready`.
 - [ ] Обновлены `README.md` / `YanVK.md`, если изменились цифры или процесс.
 
@@ -157,7 +187,7 @@ gh api -X PUT repos/Pavletcheck/SkyNew/pages -f build_type=workflow
 |---|---|---|---|
 | 1 | `platform.js`: реклама вызывается в `gameReady()`, награда засчитывается по `onClose` без `onRewarded`, VK-сейв пишется только в `localStorage`, нет паузы звука при сворачивании | `js/platform/platform.js` | Переписать по Этапу 1 `YanVK.md`; проверять в песочницах |
 | 2 | Размер релиза 264 МБ > 100 МБ Яндекс Игр | `assets3d/units`, WebP | Атласы/тиры/сжатие; замерить после оптимизации |
-| 3 | Платежи выключены: `PAYMENTS.enabled: false`, сервер не задеплоен, кабинет ВК не настроен | `js/config.js`, `server/` | Клиент и сервер готовы (21/21); нужен VPS, домен, Caddy, callback `/vk/payments`, тестировщики и модерация |
+| 3 | Платежи выключены: `PAYMENTS.enabled: false`, VPS ещё не задеплоен, кабинет ВК не настроен | `js/config.js`, `server/` | Клиент и сервер готовы (21/21); нужен VPS с игрой и API на одном домене (`server/deploy/README.md`), callback `/vk/payments`, тестировщики и модерация |
 
 ### Средние / мелкие
 
@@ -278,4 +308,6 @@ TH11+ · Орёл-артиллерия · Скаттершот · Монолит
 2. Создать/проверить приложения в консолях Яндекс Игр и VK.
 3. Подготовить юридические документы, иконки, обложки, скриншоты, трейлер.
 4. Решить судьбу размера арта до загрузки в Яндекс Игры (264 МБ > 100 МБ).
-5. Задеплоить готовый `server/` на VPS (reg.ru), настроить домен, Caddy, callback ВК и тестировщиков; после модерации включить `PAYMENTS.enabled`.
+5. Задеплоить игру и готовый `server/` на VPS (reg.ru): домен, статика в
+   `/var/www/skynew`, Caddy, callback ВК, тестировщики; после модерации
+   включить `PAYMENTS.enabled` и пересобрать/загрузить `js/config.js`.

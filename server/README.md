@@ -65,34 +65,48 @@ node --env-file=server/.env server/payments.js
 
 На Node 18 задайте переменные вручную (или через systemd `EnvironmentFile=`).
 
-## Быстрый деплой на Ubuntu 24.04
+## Быстрый деплой на Ubuntu 24.04 (игра + платежи на одном домене)
 
 Для VPS (reg.ru и любой другой) есть готовый набор: `server/deploy/`
-с Caddy, systemd-юнитом и идемпотентным `install.sh`. Полная инструкция —
+с Caddy, systemd-юнитом и идемпотентным `install.sh`. Caddy отдаёт статику
+игры из `/var/www/skynew`, а `/vk/*`, `/health`, `/static/*` проксирует на
+`127.0.0.1:8787`. Полная инструкция —
 [`server/deploy/README.md`](deploy/README.md).
 
 Кратко, из корня проекта:
 
 ```bash
-# локально: залить server/ на VPS
+# локально: собрать игру и упаковать dist/
+node tools/build_release.js --out dist --allow-large
+tar -czf skynew-dist.tar.gz -C dist .
+
+# локально: залить установщик и архив на VPS
 ssh root@IP 'mkdir -p /tmp/skynew'
 scp -r server root@IP:/tmp/skynew/
+scp skynew-dist.tar.gz root@IP:/tmp/skynew/
 
-# на VPS: пакеты, skynew-пользователь, /opt/skynew-pay, systemd, Caddy, ufw
-bash /tmp/skynew/server/deploy/install.sh pay.example.com admin@example.com
+# на VPS: пакеты, skynew-пользователь, /opt/skynew-pay, статика,
+# systemd, Caddy, ufw; третий аргумент — архив игры
+bash /tmp/skynew/server/deploy/install.sh game.example.com admin@example.com \
+  /tmp/skynew/skynew-dist.tar.gz
 
 # на VPS: секреты (editor, не export) и проверка
 nano /etc/skynew-pay.env      # VK_APP_ID, VK_APP_SECRET, ALLOWED_ORIGINS
 systemctl restart skynew-pay
-curl -fsS https://pay.example.com/health
+curl -fsS https://game.example.com/health
 ```
 
 `install.sh` создаёт `/etc/skynew-pay.env` из `.env.example` (600),
 `/opt/skynew-pay/payments.js`, `/var/lib/skynew-pay` (владелец `skynew`),
-ставит unit, подставляет домен в `/etc/caddy/Caddyfile` (с бэкапом),
-включает ufw (22/80/443) и проверяет `/health`. Env и данные при повторном
-запуске не перезаписываются. Вручную остаются DNS A-запись, секреты,
-настройки ВК и тестовая покупка.
+распаковывает игру в `/var/www/skynew` (`caddy:caddy`, `a+rX`), ставит unit,
+подставляет домен и корень статики в `/etc/caddy/Caddyfile` (с бэкапом),
+включает ufw (22/80/443) и проверяет `/health`. Env, данные и уже
+установленная статика при повторном запуске не перезаписываются.
+
+Без архива игры (`GAME_ARCHIVE`/`GAME_DIR`) скрипт ставит только API и
+предупреждает, что статика не установлена — установка не падает. Вручную
+остаются DNS A-запись, секреты, настройки ВК («Размещение» и «Платежи»)
+и тестовая покупка.
 
 ## Переменные окружения
 
