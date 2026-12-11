@@ -9,25 +9,33 @@
   const STEPS = {
     1: {
       icon: 'gold',
-      title: 'Собери золото из золотой жилы',
-      text: 'Нажми на золотую жилу, чтобы собрать золото.'
+      title: 'Собери 50 золота из золотой жилы',
+      text: 'Нажми на золотую жилу — 50 золота уже внутри.'
     },
     2: {
-      icon: 'hammer',
-      title: 'Построй новое здание',
-      text: 'Нажми «Строить» внизу и поставь здание.'
-    },
-    3: {
       icon: 'shield',
-      title: 'Обучи войска в казарме',
+      title: 'Натренируй 20 рыцарей',
       text: 'Открой казарму и нажми «Тренировать».'
     },
-    4: {
+    3: {
       icon: 'swords',
       title: 'Начни бой',
-      text: 'Нажми «В бой», когда армия готова.'
+      text: 'Нажми «В бой» — начнётся первый ПвЕ-бой.'
+    },
+    4: {
+      icon: 'hammer',
+      title: 'Построй пушку',
+      text: 'Открой «Строить» и выбери пушку — она бесплатна.'
+    },
+    5: {
+      icon: 'home',
+      title: 'Улучши Цитадель до 2 уровня',
+      text: 'Открой Цитадель и нажми «Улучшить». Ждём 10 секунд.'
     }
   };
+
+  const DONE_TEXT = 'Ты научился собирать золото, тренировать войска, ' +
+    'воевать, строить и улучшать Цитадель.';
 
   UI._style('tutorial', [
     '#tut-root{position:fixed;inset:0;z-index:45;pointer-events:none;overflow:hidden;}',
@@ -75,6 +83,20 @@
     return v < lo ? lo : (v > hi ? hi : v);
   }
 
+  function visibleRect(el, pad) {
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    if (r.width < 4 || r.height < 4) return null;
+    const p = pad == null ? 6 : pad;
+    return {
+      left: r.left - p,
+      top: r.top - p,
+      width: r.width + p * 2,
+      height: r.height + p * 2,
+      ellipse: false
+    };
+  }
+
   const T = {
     root: null,
     ring: null,
@@ -86,6 +108,8 @@
     _visible: false,
     _timer: 0,
     _rafPending: false,
+    _contentKey: '',
+    _done: false,
 
     ensure() {
       if (this.root && this.root.isConnected) return;
@@ -124,25 +148,100 @@
       return g ? (g.tutorial || 0) : 0;
     },
 
+    metaFor(step) {
+      const base = STEPS[step];
+      if (!base) return null;
+      const g = Sky.State && Sky.State.game;
+      if (step === 2) {
+        const n = Math.min(20, (g && g.army && g.army.knight) || 0);
+        return {
+          icon: base.icon,
+          title: base.title,
+          text: 'Готово: ' + n + '/20. Открой казарму и нажми «Тренировать».'
+        };
+      }
+      if (step === 4) {
+        const placing = Sky.Village && Sky.Village.placing;
+        const shop = document.querySelector('#scene-ui .shop');
+        const cannonCard = document.querySelector('#scene-ui .shop [data-type="cannon"]');
+        let text = base.text;
+        if (placing) text = 'Поставь пушку и нажми «Готово».';
+        else if (shop && cannonCard) text = 'Выбери пушку в магазине — она бесплатна.';
+        return { icon: base.icon, title: base.title, text };
+      }
+      return base;
+    },
+
+    // Шаги, которые завершаются сами по состоянию игры.
+    checkProgress() {
+      const S = Sky.State;
+      const g = S && S.game;
+      if (!g) return;
+      const t = g.tutorial || 0;
+      if (t === 2 && ((g.army && g.army.knight) || 0) >= 20) {
+        this.advanceTo(3);
+        return;
+      }
+      if (t === 5 && S.thLevel && S.thLevel() >= 2) {
+        g.tutorial = 6;
+        if (S.scheduleSave) S.scheduleSave();
+        Sky.Bus.emit('tutorial:step', 6);
+        this.hide();
+        this.showDone();
+      }
+    },
+
+    advanceTo(step) {
+      const S = Sky.State;
+      const g = S && S.game;
+      if (!g || (g.tutorial || 0) >= step) return;
+      g.tutorial = step;
+      if (S.scheduleSave) S.scheduleSave();
+      Sky.Bus.emit('tutorial:step', step);
+    },
+
+    showDone() {
+      if (this._done) return;
+      this._done = true;
+      const body = '<div class="modal-text" style="margin:0 0 4px">' + DONE_TEXT + '</div>';
+      if (UI.modal) {
+        UI.modal({
+          title: 'Обучение пройдено!',
+          icon: '#i-star',
+          bodyHTML: body,
+          actions: [{ label: 'Отлично', kind: 'primary', icon: '#i-check' }]
+        });
+      } else if (UI.toast) {
+        UI.toast('Обучение пройдено! ' + DONE_TEXT, 'good', '#i-star');
+      }
+    },
+
+    refreshContent(step) {
+      const meta = this.metaFor(step);
+      if (!meta) return;
+      const key = step + '|' + meta.title + '|' + meta.text;
+      if (this._contentKey === key) return;
+      this._contentKey = key;
+      this.iconEl.innerHTML = UI._icon ? UI._icon(meta.icon) : '';
+      this.titleEl.textContent = meta.title;
+      this.textEl.textContent = meta.text;
+    },
+
     apply() {
       this.ensure();
+      this.checkProgress();
       const scene = Sky.Scenes && Sky.Scenes.currentName;
       const step = this.stepNow();
-      if (scene !== 'village' || step < 1 || step >= 5) {
+      if (scene !== 'village' || step < 1 || step >= 6) {
         this.hide();
         return;
       }
-      const meta = STEPS[step];
-      if (!meta) {
+      if (!this.metaFor(step)) {
         this.hide();
         return;
       }
-      if (this.step !== step) {
-        this.step = step;
-        this.iconEl.innerHTML = UI._icon ? UI._icon(meta.icon) : '';
-        this.titleEl.textContent = meta.title;
-        this.textEl.textContent = meta.text;
-      }
+      this.refreshContent(step);
+      this.step = step;
       if (!this._visible) {
         this._visible = true;
         this.root.classList.remove('hidden');
@@ -163,6 +262,7 @@
       if (!this.root) return;
       this._visible = false;
       this.step = 0;
+      this._contentKey = '';
       this.root.classList.add('hidden');
       if (this.ring) this.ring.classList.add('hidden');
       if (this._timer) {
@@ -182,7 +282,8 @@
     skip() {
       const S = Sky.State;
       if (S && S.game) {
-        S.game.tutorial = 5;
+        S.game.tutorial = 6;
+        this._done = true;
         if (S.changed) S.changed();
         else if (S.scheduleSave) S.scheduleSave();
       }
@@ -249,22 +350,42 @@
 
     resolveTarget(step) {
       if (step === 1) return this.buildingTarget('gold_mine');
-      if (step === 2) return this.dockTarget('shop');
-      if (step === 3) {
-        // Открыта карточка с обучением — ведём прямо на «Тренировать».
+      if (step === 2) {
+        // Открыта панель армии — ведём на карточку Рыцаря.
+        const knight = document.querySelector('#scene-ui .sky-army .unit-card[data-unit="knight"]') ||
+          document.querySelector('.sky-army .unit-card[data-unit="knight"]');
+        const knightT = visibleRect(knight, 6);
+        if (knightT) return knightT;
+        // Открыта карточка казармы — на «Тренировать».
         const train = document.querySelector('#scene-ui .sky-sheet [data-act="train"]');
-        if (train) {
-          const t = this.rectTarget(train.getBoundingClientRect(), false, 6);
-          if (t) return t;
-        }
+        const trainT = visibleRect(train, 6);
+        if (trainT) return trainT;
         return this.buildingTarget('barracks');
       }
-      if (step === 4) return this.dockTarget('attack');
+      if (step === 3) return this.dockTarget('attack');
+      if (step === 4) {
+        const cannonCard = document.querySelector('#scene-ui .shop [data-type="cannon"]');
+        const cardT = visibleRect(cannonCard, 6);
+        if (cardT) return cardT;
+        const ok = document.getElementById('pb-ok');
+        if (ok && Sky.Village && Sky.Village.placing) {
+          const okT = visibleRect(ok, 6);
+          if (okT) return okT;
+        }
+        return this.dockTarget('shop');
+      }
+      if (step === 5) {
+        const up = document.querySelector('#scene-ui .sky-sheet [data-act="upgrade"]');
+        const upT = visibleRect(up, 6);
+        if (upT) return upT;
+        return this.buildingTarget('townhall');
+      }
       return null;
     },
 
     place() {
       if (!this._visible || !this.root) return;
+      if (this.step) this.refreshContent(this.step);
       const t = this.resolveTarget(this.step);
       if (!t) {
         this.ring.classList.add('hidden');
@@ -298,11 +419,11 @@
         const dr = dock.getBoundingClientRect();
         if (dr.height > 4) safeBottom = Math.min(safeBottom, dr.top - 8);
       }
-      // Открытая карточка здания — тоже не перекрываем.
-      const sheet = document.querySelector('#scene-ui .sky-sheet');
-      if (sheet) {
-        const sr = sheet.getBoundingClientRect();
-        if (sr.height > 4) safeBottom = Math.min(safeBottom, sr.top - 8);
+      // Открытая карточка/панель — тоже не перекрываем.
+      const panel = document.querySelector('#scene-ui .sky-sheet, #scene-ui .sky-army, #scene-ui .shop');
+      if (panel) {
+        const pr = panel.getBoundingClientRect();
+        if (pr.height > 4) safeBottom = Math.min(safeBottom, pr.top - 8);
       }
 
       let left, top;

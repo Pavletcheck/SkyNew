@@ -4088,6 +4088,12 @@
   }
 
   function goHome() {
+    // Обучение: после первого ПвЕ-боя «Домой» ведёт прямо в деревню,
+    // чтобы сразу показать шаг «Построй пушку».
+    if (S.pve && Sky.State && Sky.State.game && Sky.State.game.tutorial === 3) {
+      Sky.Scenes.go('village');
+      return;
+    }
     if (S.pve && Sky.Pve && typeof Sky.Pve.returnToMap === 'function') {
       try { Sky.Pve.returnToMap(); return; } catch (e) { console.warn('[battle] PvE map', e); }
     }

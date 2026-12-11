@@ -145,8 +145,8 @@
         S.changed();
         Sky.Bus.emit('tutorial:step', 1);
       }
-      if ((S.game.tutorial || 0) >= 3 && S.armyUsed() > 0) {
-        this.advanceTutorial(4, 'Теперь можно в бой!', 'i-swords');
+      if ((S.game.tutorial || 0) === 3 && S.game.stats && S.game.stats.attacks > 0) {
+        this.advanceTutorial(4, 'Теперь построй пушку', 'i-hammer');
       }
     },
 
@@ -261,8 +261,19 @@
         return;
       }
       Sky.Audio.play('click');
-      // Обучение завершается началом первого боя.
-      if ((S.game.tutorial || 0) >= 4) this.advanceTutorial(5);
+      // Обучение: первый бой — сразу ПвЕ-уровень 1, без выбора ПвП/ПвЕ.
+      if ((S.game.tutorial || 0) === 3) {
+        if (Sky.Pve && typeof Sky.Pve.start === 'function') {
+          const r = Sky.Pve.start(1);
+          if (r && r.ok) return;
+        }
+        if (Sky.AttackUI && Sky.AttackUI.open) {
+          Sky.AttackUI.open();
+        } else {
+          Sky.Scenes.go('battle', { th: S.thLevel() });
+        }
+        return;
+      }
       // Выбор режима: ПвП (случайная база) или ПвЕ (карта кампании)
       if (Sky.AttackUI && Sky.AttackUI.open) {
         Sky.AttackUI.open();
@@ -1531,9 +1542,9 @@
       // Не «докидываем» юнитов по одному — пересобираем патруль по составу
       // game.army. Повторные события не создают дублей (см. syncPatrol).
       this.syncPatrol();
-      // Первое обученное войско завершает шаг казармы без перезахода в деревню.
-      if ((S.game.tutorial || 0) >= 3) {
-        this.advanceTutorial(4, 'Теперь можно в бой!', 'i-swords');
+      // Шаг «20 рыцарей» завершается по реальному составу армии.
+      if ((S.game.tutorial || 0) === 2 && ((S.game.army && S.game.army.knight) || 0) >= 20) {
+        this.advanceTutorial(3, 'Теперь можно в бой!', 'i-swords');
       }
     },
 
@@ -2628,7 +2639,7 @@
         Sky.Art.FX.text(p.x, p.y - 26, '+' + Sky.State.formatNumber(added),
           currency === 'gold' ? '#ffe28a' : currency === 'dark' ? '#d9b8ff' : '#9FE6FF');
       }
-      this.advanceTutorial(2, 'Молодец! Построй новое здание', 'i-hammer');
+      this.advanceTutorial(2, 'Теперь натренируй 20 рыцарей', 'i-shield');
       return added;
     },
 
@@ -2859,13 +2870,15 @@
         toast('Здесь нельзя строить', 'bad');
         return false;
       }
+      // В обучении пушку не оплачиваем и ставим сразу готовой.
+      const freeCannon = (S.game.tutorial || 0) === 4 && st.type === 'cannon';
       const cost = S.buildCost(st.type);
-      if (cost && !S.canAfford(cost.cost, cost.currency)) {
+      if (!freeCannon && cost && !S.canAfford(cost.cost, cost.currency)) {
         Sky.Audio.play('error');
         toast('Не хватает ' + S.currencyName(cost.currency || 'gold'), 'bad');
         return false;
       }
-      const res = S.place(st.type, st.x, st.y);
+      const res = S.place(st.type, st.x, st.y, freeCannon);
       if (!res.ok) {
         Sky.Audio.play('error');
         toast(res.error || 'Не получилось', 'bad');
@@ -2878,7 +2891,7 @@
         const p = Iso.project(st.x + w / 2, st.y + h / 2);
         Sky.Art.FX.explosion(p.x, p.y - 10, 26, '#ffe6a0');
       }
-      this.advanceTutorial(3, 'Обучи войска в казарме', 'i-shield');
+      if (freeCannon) this.advanceTutorial(5, 'Теперь улучши Цитадель', 'i-home');
 
       // «Готово» завершает и серию стен; тап по полю продолжает её
       if (st.type !== 'wall' || !keepWallSeries) {
@@ -3046,10 +3059,12 @@
       if (!def) return;
       const isTrap = def.category === 'trap';
       const instant = type === 'wall' || type === 'builder_hut' || isTrap;
+      // В обучении пушка бесплатна и ставится даже при исчерпанном лимите TH1.
+      const freeCannon = (S.game.tutorial || 0) === 4 && type === 'cannon';
       if (!S.unlocked(type)) { toast('Сначала улучши ратушу', 'bad'); return; }
       if (isTrap) {
         if (S.trapCount() >= S.trapLimit()) { toast('Все ловушки расставлены', 'bad'); return; }
-      } else if (S.countOf(type) >= S.limitOf(type)) {
+      } else if (!freeCannon && S.countOf(type) >= S.limitOf(type)) {
         toast('Больше нельзя построить', 'bad');
         return;
       }
@@ -3107,6 +3122,12 @@
     updatePlaceBar() {
       const costEl = document.getElementById('pb-cost');
       if (!costEl || !this.placing) return;
+      // Пушка в обучении бесплатна — не пугаем ценой 250 золота.
+      if ((S.game.tutorial || 0) === 4 && this.placing.type === 'cannon') {
+        costEl.textContent = 'Бесплатно';
+        costEl.style.color = '#9fe6a0';
+        return;
+      }
       const c = S.buildCost(this.placing.type);
       if (!c) return;
       costEl.innerHTML = '<svg><use href="#' + (c.currency === 'gold' ? 'i-gold' : c.currency === 'elixir' ? 'i-elixir' : c.currency === 'dark' ? 'i-dark' : 'i-gem') + '"/></svg>' + Sky.State.formatNumber(c.cost);

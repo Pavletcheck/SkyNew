@@ -2,8 +2,13 @@
 /* SkyNew — сборка чистого релиза.
  *
  * Копирует в dist/ только то, что нужно игре в браузере:
- *   index.html, .nojekyll, css/, js/, assets/audio/,
+ *   index.html, version.json, .nojekyll, css/, js/, assets/audio/,
  *   assets3d/manifest.json и все WebP, на которые он ссылается.
+ *
+ * version.json — маркер версии для js/core/update.js: клиент сравнивает
+ * свой ?v= из index.html с version.json и сам перезагружается на новую
+ * версию. Поэтому сборка падает, если версия в version.json и токен ?v=
+ * в index.html не совпадают.
  *
  * Не попадают: исходники Blender (*.py), assets3d/_raw, atlas (по умолчанию),
  * превью, tools/, внутренние таблицы и документы, дизайн-доки.
@@ -21,6 +26,7 @@ const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
 const MANIFEST_REL = 'assets3d/manifest.json';
+const VERSION_REL = 'version.json';
 
 function readArgs(argv) {
   const out = { out: 'dist', withAtlas: false, allowLarge: false };
@@ -130,7 +136,54 @@ function collectHtmlRefs(html) {
   return refs;
 }
 
-function checkDist(outDir, stats, opts) {
+/* Версия релиза из version.json. */
+function readVersionFile(rel, base) {
+  const file = path.join(base || ROOT, rel);
+  if (!fs.existsSync(file)) {
+    throw new Error('нет ' + rel + ' — создайте файл с {"version":"..."}');
+  }
+  let data;
+  try {
+    data = JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch (e) {
+    throw new Error(rel + ': битый JSON (' + (e && e.message ? e.message : e) + ')');
+  }
+  const version = data && typeof data.version === 'string' ? data.version.trim() : '';
+  if (!version) throw new Error(rel + ': пустое поле version');
+  return version;
+}
+
+/* Токены ?v=... из index.html (скрипты и стили). */
+function collectIndexVersions(html) {
+  const found = new Set();
+  const re = /[?&]v=([^"'&\s>]+)/g;
+  let m;
+  while ((m = re.exec(html))) {
+    try { found.add(decodeURIComponent(m[1])); } catch (e) { found.add(m[1]); }
+  }
+  return Array.from(found);
+}
+
+/* Сверяем version.json с ?v= в index.html — иначе готовая сборка
+   будет бесконечно предлагать игроку обновление (или не предложит его). */
+function checkVersionMatch(html, version, where) {
+  const tokens = collectIndexVersions(html);
+  if (!tokens.length) {
+    throw new Error('в ' + where + ' нет ни одного ?v=… — нечего сверять с version.json');
+  }
+  const foreign = tokens.filter(function (v) { return v !== version; });
+  if (foreign.length) {
+    throw new Error(
+      'version.json говорит "' + version + '", а в ' + where + ' другие версии: ' +
+      foreign.slice(0, 5).join(', ') +
+      (tokens.length > 5 ? ' …' : '') +
+      '. Обновите ?v= во всех тегах (script/link).'
+    );
+  }
+  return tokens;
+}
+
+function checkDist(outDir, stats, opts, version) {
   const errors = [];
   const indexPath = path.join(outDir, 'index.html');
   if (!fs.existsSync(indexPath)) {
@@ -143,6 +196,26 @@ function checkDist(outDir, stats, opts) {
   }
   if (!fs.existsSync(path.join(outDir, MANIFEST_REL))) {
     errors.push('в dist нет ' + MANIFEST_REL);
+  }
+  // version.json обязан доехать до релиза и совпасть с index.html:
+  // по нему js/core/update.js решает, обновлять ли игру.
+  const distVersionPath = path.join(outDir, VERSION_REL);
+  if (!fs.existsSync(distVersionPath)) {
+    errors.push('в dist нет ' + VERSION_REL);
+  } else {
+    try {
+      const distVersion = readVersionFile(VERSION_REL, outDir);
+      if (distVersion !== version) {
+        errors.push('в dist ' + VERSION_REL + ' "' + distVersion + '" не совпадает со сборкой "' + version + '"');
+      }
+    } catch (e) {
+      errors.push('dist/' + VERSION_REL + ': ' + (e && e.message ? e.message : e));
+    }
+  }
+  try {
+    checkVersionMatch(fs.readFileSync(indexPath, 'utf8'), version, 'dist/index.html');
+  } catch (e) {
+    errors.push(e && e.message ? e.message : String(e));
   }
   const forbidden = [
     ['_raw', /(^|\/)_raw(\/|$)/i],
@@ -184,7 +257,14 @@ function main() {
   const stats = { count: 0, bytes: 0, groups: {} };
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, MANIFEST_REL), 'utf8'));
 
+  // Версия релиза: version.json — то, что читает клиент, ?v= в index.html —
+  // то, с чем клиент себя сравнивает. Расхождение = бесконечные/незаметные
+  // обновления у игроков, поэтому валидируем до копирования.
+  const version = readVersionFile(VERSION_REL);
+  checkVersionMatch(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8'), version, 'index.html');
+
   copyRel('index.html', outDir, stats);
+  copyRel(VERSION_REL, outDir, stats);
   copyRel('.nojekyll', outDir, stats);
   copyRel(MANIFEST_REL, outDir, stats);
   copyDir('css', outDir, stats);
@@ -194,10 +274,10 @@ function main() {
   const images = collectManifestImages(manifest, opts);
   for (const rel of Array.from(images).sort()) copyRel(rel, outDir, stats);
 
-  const errors = checkDist(outDir, stats, opts);
+  const errors = checkDist(outDir, stats, opts, version);
   const MB = stats.bytes / 1024 / 1024;
 
-  console.log('Релиз SkyNew: ' + outDir);
+  console.log('Релиз SkyNew: ' + outDir + ' (v=' + version + ')');
   console.log('  файлов: ' + stats.count + ', размер: ' + human(stats.bytes));
   console.log('  WebP из манифеста: ' + images.size + (opts.withAtlas ? ' (с atlas)' : ' (без atlas)'));
   for (const key of Object.keys(stats.groups).sort()) {
@@ -211,7 +291,7 @@ function main() {
     if (errors.length > 30) console.error('  … ещё ' + (errors.length - 30));
     process.exit(1);
   }
-  console.log('  проверки: index.html, манифест и запрещённые файлы — ОК');
+  console.log('  проверки: index.html, version.json (' + version + '), манифест и запрещённые файлы — ОК');
 
   if (MB > 100 && !opts.allowLarge) {
     console.error('\nВНИМАНИЕ: ' + MB.toFixed(1) + ' МБ — больше лимита Яндекс Игр (100 МБ).');

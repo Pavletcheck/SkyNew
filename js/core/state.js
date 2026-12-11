@@ -104,7 +104,6 @@
 
       const start = [
         ['townhall', 20, 20, 1],
-        ['cannon', 24, 17, 1],
         ['gold_mine', 17, 17, 1],
         ['elixir_collector', 24, 24, 1],
         ['barracks', 17, 24, 1],
@@ -124,6 +123,10 @@
           lastCollect: now, stored: 0
         });
       }
+      // Обучение: первая золотая жила уже копит 50 золота — первый сбор
+      // сразу завершает шаг «Собери 50 золота».
+      const startMine = g.buildings.find(b => b.type === 'gold_mine');
+      if (startMine) startMine.stored = 50;
       this.syncBuilders();
       // стартовые заросли: 14–16 препятствий на свободных клетках
       const nObs = 14 + Math.floor(Math.random() * 3);

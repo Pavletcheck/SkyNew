@@ -333,6 +333,12 @@
   }
 
   async function boot() {
+    // Обновление проверяем до инициализации: если вышла новая версия —
+    // уходим на перезагрузку и дальше не стартуем (без Ctrl+F5 у игрока).
+    if (Sky.Update && Sky.Update.check) {
+      try { if (await Sky.Update.check()) return; } catch (e) { /* играем как есть */ }
+    }
+
     const canvas = document.getElementById('cv');
     Sky.Iso.init(canvas);
     Input.attach(canvas);
@@ -397,6 +403,11 @@
     }
 
     requestAnimationFrame(frame);
+
+    // Фоновая проверка обновлений при возврате на вкладку (раз в 5 минут).
+    if (Sky.Update && Sky.Update.watch) {
+      try { Sky.Update.watch(); } catch (e) { /* ignore */ }
+    }
   }
 
   Sky.boot = boot;

@@ -78,13 +78,23 @@ function setStorages(type, count, level, x0) {
   }
 }
 
+// Стартовой пушки больше нет — тестам она нужна явно (бесплатно и сразу).
+function placeCannon(x, y) {
+  return S.place('cannon', x == null ? 24 : x, y == null ? 17 : y, true);
+}
+
 S.newGame();
 const g = S.game;
 // остальные сценарии проверяют постройки в фиксированных точках — убираем заросли
 g.obstacles = [];
 g.lastObstacle = Date.now();
 
-ok('стартовых зданий 10', g.buildings.length === 10, g.buildings.length);
+ok('стартовых зданий 9', g.buildings.length === 9, g.buildings.length);
+ok('на старте нет пушки', !g.buildings.some(b => b.type === 'cannon'));
+const startMine = g.buildings.find(b => b.type === 'gold_mine');
+const startMinePending = S.pendingLoot(startMine);
+ok('стартовая жила копит 50 золота', startMine.stored === 50 &&
+  startMinePending >= 50 && startMinePending <= 51, { stored: startMine.stored, pending: startMinePending });
 ok('TH = 1', S.thLevel() === 1);
 ok('ёмкость золота 2500', S.capacity('gold') === 2500, S.capacity('gold'));
 ok('армия 20', S.armyCap() === 20, S.armyCap());
@@ -166,7 +176,7 @@ ok('сбор добавил золото', got > 0 && S.amount('gold') === got, 
 
 // улучшение
 g.resources.gold = 100000;
-const cannon = g.buildings.find(b => b.type === 'cannon');
+const cannon = placeCannon().building;
 const before = S.amount('gold');
 const up = S.upgrade(cannon.uid);
 ok('пушка улучшается', up.ok, up);
@@ -354,7 +364,7 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   S.game = null;
   S.load();
   const backups = Object.keys(store).filter(k => k.indexOf('skyname_save_backup_') === 0);
-  ok('№3 битый сейв → новая игра', !!S.game && S.game.buildings.length === 10 && S.thLevel() === 1 && !!S.th(), { n: S.game && S.game.buildings.length, th: S.thLevel() });
+  ok('№3 битый сейв → новая игра', !!S.game && S.game.buildings.length === 9 && S.thLevel() === 1 && !!S.th(), { n: S.game && S.game.buildings.length, th: S.thLevel() });
   ok('№3 ресурсы новой игры заданы числами', ['gold', 'elixir', 'dark', 'gems'].every(c => typeof S.game.resources[c] === 'number' && Number.isFinite(S.game.resources[c])), S.game.resources);
   ok('№3 битый сейв забэкаплен', backups.length === before + 1 && backups.some(k => store[k] === bad), { before, after: backups.length });
 }
@@ -389,7 +399,7 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
 {
   S.game.resources.gold = 100000;
   S.game.resources.elixir = 100000;
-  const cannon = S.game.buildings.find(b => b.type === 'cannon');
+  const cannon = placeCannon().building;
   const mine = S.game.buildings.find(b => b.type === 'gold_mine');
   const j1 = S.upgrade(cannon.uid);
   const j2 = S.upgrade(mine.uid);
@@ -1054,7 +1064,7 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   ok('ловушки: на TH3 общий лимит 2', S.trapLimit() === 2 && S.limitOf('trap_mushroom') === 2 && S.limitOf('trap_tar') === 2, { limit: S.trapLimit(), mus: S.limitOf('trap_mushroom'), tar: S.limitOf('trap_tar') });
 
   S.game.resources.gold = 100000;
-  const cannonT = S.game.buildings.find(function (b) { return b.type === 'cannon'; });
+  const cannonT = placeCannon().building;
   const mineT = S.game.buildings.find(function (b) { return b.type === 'gold_mine'; });
   const freeBeforeTraps = S.freeBuilders();
   const trap1 = S.place('trap_mushroom', 0, 0);
@@ -1452,7 +1462,7 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   S.game.obstacles = [];
   S.game.lastObstacle = Date.now();
   S.game.resources.gold = 1e6;
-  const cannonFree = S.game.buildings.find(b => b.type === 'cannon');
+  const cannonFree = placeCannon().building;
   const upCannon = S.upgrade(cannonFree.uid);
   ok('Цитадель: обычные здания не заблокированы',
     upCannon.ok && S.isUpgrading(cannonFree), upCannon);
@@ -2021,7 +2031,7 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   S.newGame();
   S.game.obstacles = [];
   S.game.lastObstacle = Date.now();
-  const cannon = S.game.buildings.find(b => b.type === 'cannon');
+  const cannon = placeCannon().building;
   S.game.resources.gems = 100;
   S.game.resources.gold = 0;
 
@@ -2827,6 +2837,23 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
 
   const aRemoved = S.setAvatar('');
   ok('аватар: пустая строка сбрасывает аватар', aRemoved.ok && S.game.avatar === '', aRemoved);
+}
+
+/* ================= обучение: старт и бесплатная пушка ================= */
+{
+  S.newGame();
+  const tg = S.game;
+  ok('обучение: старт без пушки', !tg.buildings.some(b => b.type === 'cannon'));
+  const tm = tg.buildings.find(b => b.type === 'gold_mine');
+  ok('обучение: в золотой жиле лежит 50 золота',
+    tm.stored === 50 && S.pendingLoot(tm) >= 50, { stored: tm.stored, pending: S.pendingLoot(tm) });
+  const gold0 = S.amount('gold');
+  const elixir0 = S.amount('elixir');
+  const free = S.place('cannon', 0, 0, true);
+  ok('обучение: пушка на шаге 4 ставится бесплатно и сразу',
+    free.ok && free.building.level === 1 && S.amount('gold') === gold0 &&
+    S.amount('elixir') === elixir0,
+    { free, gold: S.amount('gold'), elixir: S.amount('elixir') });
 }
 
 console.log('\n' + (fail === 0 ? 'ВСЁ ОК' : 'ЕСТЬ ОШИБКИ') + ': ' + pass + ' ок, ' + fail + ' ошибок');
