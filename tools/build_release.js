@@ -2,13 +2,15 @@
 /* SkyNew — сборка чистого релиза.
  *
  * Копирует в dist/ только то, что нужно игре в браузере:
- *   index.html, version.json, .nojekyll, css/, js/, assets/audio/,
- *   assets3d/manifest.json и все WebP, на которые он ссылается.
+ *   index.html, legal.html (оферта/политика/оплата), version.json, .nojekyll,
+ *   css/, js/, assets/audio/, assets3d/manifest.json и все WebP, на которые
+ *   он ссылается.
  *
  * version.json — маркер версии для js/core/update.js: клиент сравнивает
  * свой ?v= из index.html с version.json и сам перезагружается на новую
  * версию. Поэтому сборка падает, если версия в version.json и токен ?v=
- * в index.html не совпадают.
+ * в index.html не совпадают. legal.html обязателен: на него ссылается
+ * лоадер, а без него на сайте нет юридических документов и условий оплаты.
  *
  * Не попадают: исходники Blender (*.py), assets3d/_raw, atlas (по умолчанию),
  * превью, tools/, внутренние таблицы и документы, дизайн-доки.
@@ -194,6 +196,18 @@ function checkDist(outDir, stats, opts, version) {
     const rel = ref.replace(/^\.?\//, '');
     if (!fs.existsSync(path.join(outDir, rel))) errors.push('index.html ссылается на отсутствующий ' + ref);
   }
+  // Юридические документы: лоадер ссылается на legal.html, без него
+  // релиз неполный (нет оферты, политики и условий оплаты).
+  const legalPath = path.join(outDir, 'legal.html');
+  if (!fs.existsSync(legalPath)) {
+    errors.push('в dist нет legal.html (оферта, политика, оплата и контакты)');
+  } else {
+    for (const ref of collectHtmlRefs(fs.readFileSync(legalPath, 'utf8'))) {
+      const rel = ref.replace(/^\.?\//, '');
+      if (!rel) continue; // ссылка «./» — на корень сайта
+      if (!fs.existsSync(path.join(outDir, rel))) errors.push('legal.html ссылается на отсутствующий ' + ref);
+    }
+  }
   if (!fs.existsSync(path.join(outDir, MANIFEST_REL))) {
     errors.push('в dist нет ' + MANIFEST_REL);
   }
@@ -263,7 +277,13 @@ function main() {
   const version = readVersionFile(VERSION_REL);
   checkVersionMatch(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8'), version, 'index.html');
 
+  // legal.html — обязательная часть релиза: лоадер и магазин ссылаются на неё.
+  if (!fs.existsSync(path.join(ROOT, 'legal.html'))) {
+    throw new Error('нет legal.html — добавьте оферту, политику и условия оплаты');
+  }
+
   copyRel('index.html', outDir, stats);
+  copyRel('legal.html', outDir, stats);
   copyRel(VERSION_REL, outDir, stats);
   copyRel('.nojekyll', outDir, stats);
   copyRel(MANIFEST_REL, outDir, stats);

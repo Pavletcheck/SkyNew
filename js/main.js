@@ -346,40 +346,81 @@
     setProgress(0.03, 'Загрузка ресурсов…');
     await new Promise(r => setTimeout(r, 80));
 
-    Sky.State.init();
-
     setProgress(0.05, 'Подключение…');
     try { await Sky.Platform.init(); } catch (e) { console.warn(e); }
 
-    // Облачное сохранение — до предзагрузки, чтобы грузить актуальную деревню.
-    try {
-      const cloud = await Promise.race([
-        Sky.Platform.load(),
-        new Promise(resolve => setTimeout(() => resolve(null), 6000))
-      ]);
-      if (cloud) {
-        const localExists = !!localStorage.getItem(C.SAVE_KEY);
-        if (!localExists) {
-          const parsed = JSON.parse(cloud);
+    /* Облачный сейв — до State.init: сервер является источником истины.
+       Если сервер недоступен, играем на локальном кэше. */
+    let cloud = null;
+    let localRaw = null;
+    try { localRaw = localStorage.getItem(C.SAVE_KEY); } catch (e) { /* ignore */ }
+
+    if (Sky.Cloud && Sky.Cloud.init) {
+      try {
+        cloud = await Promise.race([
+          Sky.Cloud.init(localRaw),
+          new Promise(resolve => setTimeout(() => resolve(null), 6500))
+        ]);
+      } catch (e) {
+        console.warn('[cloud] старт без облака', e);
+      }
+      if (!cloud && Sky.Cloud) Sky.Cloud.enabled = false;
+    }
+
+    Sky.State.init(cloud && cloud.save ? JSON.stringify(cloud.save) : null);
+
+    /* Идентификатор для платежей должен совпадать с облачным. */
+    if (cloud && cloud.mode !== 'vk' && Sky.Cloud.webId && Sky.State.game) {
+      Sky.State.game.playerId = Sky.Cloud.webId;
+    }
+
+    /* Первый запуск: сервер пуст — переносим локальный прогресс. */
+    if (cloud && cloud.pushLocal) {
+      const raw = cloud.localRaw || localRaw;
+      if (raw) {
+        try { Sky.Cloud.push(raw, { rev: cloud.rev }); } catch (e) { /* ignore */ }
+      }
+    } else if (cloud && !cloud.save) {
+      /* Новая игра без локального сейва — отправим после init. */
+      if (Sky.State.game) Sky.State.save();
+    }
+
+    // Резервный канал Яндекс/ВК, если облачный API недоступен.
+    if ((!cloud || !cloud.save) && Sky.Platform && Sky.Platform.load) {
+      try {
+        const fallback = await Promise.race([
+          Sky.Platform.load(),
+          new Promise(resolve => setTimeout(() => resolve(null), 3000))
+        ]);
+        if (fallback && !localRaw) {
+          const parsed = JSON.parse(fallback);
           if (parsed && parsed.v === C.VERSION) {
             Sky.State.game = parsed;
             Sky.State.save();
           }
         }
-      }
-    } catch (e) { /* ignore */ }
+      } catch (e) { /* ignore */ }
+    }
 
-    // Синхронизация покупок ВК: сервер — единственный источник начисления.
+    // Синхронизация покупок: сервер — единственный источник начисления.
     // Не ждём ответ (оффлайн/без сервера не должны тормозить запуск).
     if (Sky.Platform && Sky.Platform.syncPurchases && Sky.State.applyGemOrders) {
       Promise.resolve(Sky.Platform.syncPurchases()).then(function (res) {
-        if (res && res.ok && res.orders) Sky.State.applyGemOrders(res.orders);
+        if (res && res.ok && res.orders) {
+          const added = Sky.State.applyGemOrders(res.orders);
+          if (added > 0 && Sky.UI && Sky.UI.toast) {
+            Sky.UI.toast('+' + added + ' алмазов зачислено', 'gem', '#i-gem');
+          }
+        }
       }).catch(function () { /* оффлайн — тихо пропускаем */ });
     }
 
     setProgress(0.07, 'Строим деревню…');
     if (Sky.UI && Sky.UI.init) {
       try { Sky.UI.init(); } catch (e) { console.error(e); }
+    }
+    if (cloud && cloud.credited > 0 && Sky.UI && Sky.UI.toast) {
+      Sky.UI.toast('+' + cloud.credited + ' алмазов зачислено', 'gem', '#i-gem');
     }
     if (Sky.Audio) {
       Sky.Audio.enabled = Sky.State.game.settings.sound !== false;

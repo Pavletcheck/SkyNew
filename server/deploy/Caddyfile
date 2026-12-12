@@ -1,4 +1,4 @@
-# SkyNew — полный хостинг на одном домене: игра + сервер платежей ВКонтакте.
+# SkyNew — полный хостинг на одном домене: игра + сервер платежей (VK и Prodamus).
 #
 # Шаблон. Не копируйте вручную: server/deploy/install.sh подставит домен,
 # корень статики игры (и e-mail, если он передан) и положит файл в
@@ -7,8 +7,8 @@
 # Снаружи доступен только Caddy (80/443, HTTPS с сертификатом Let's Encrypt).
 # Сервер платежей слушает loopback 127.0.0.1:8787 и из интернета не виден.
 #
-#   /vk/*, /health, /static/*  -> reverse_proxy 127.0.0.1:8787
-#   всё остальное              -> статика игры из __GAME_ROOT__
+#   /vk/*, /pay/*, /health, /static/* -> reverse_proxy 127.0.0.1:8787
+#   всё остальное                     -> статика игры из __GAME_ROOT__
 #
 # X-Frame-Options намеренно не ставится: игра должна открываться в iframe ВК.
 {
@@ -46,8 +46,9 @@ __DOMAIN__ {
 	header @assets Cache-Control "public, max-age=604800"
 
 	# Сервер платежей: только эти пути уходят на Node.js. Лимит тела
-	# (256 КБ) проверяет приложение.
-	@api path /vk/* /health /static/*
+	# (256 КБ) проверяет приложение. /pay/prodamus/webhook — уведомления
+	# Prodamus, /pay/link и /pay/purchases — API магазина карт/СБП.
+	@api path /vk/* /pay/* /save/* /health /static/*
 	handle @api {
 		reverse_proxy 127.0.0.1:8787 {
 			header_up X-Real-IP {remote_host}

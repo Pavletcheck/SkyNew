@@ -31,13 +31,37 @@
     };
   }
 
+  /* 32 hex-символа — постоянный id игрока для веб-платежей (Prodamus). */
+  function newPlayerId() {
+    try {
+      const c = typeof crypto !== 'undefined' ? crypto : null;
+      if (c && typeof c.getRandomValues === 'function') {
+        const bytes = new Uint8Array(16);
+        c.getRandomValues(bytes);
+        let out = '';
+        for (let i = 0; i < bytes.length; i++) {
+          out += (bytes[i] < 16 ? '0' : '') + bytes[i].toString(16);
+        }
+        return out;
+      }
+    } catch (e) { /* fallback ниже */ }
+    let out = '';
+    for (let i = 0; i < 32; i++) {
+      out += '0123456789abcdef'[Math.floor(Math.random() * 16)];
+    }
+    return out;
+  }
+
   const S = {
     game: null,
     _saveTimer: null,
     _lastTick: 0,
 
     /* ================= жизненный цикл ================= */
-    init() {
+    init(preloadRaw) {
+      /* preloadRaw — серверный сейв, уже полученный при старте.
+         Он имеет приоритет над локальным кэшем. */
+      this._preloadRaw = typeof preloadRaw === 'string' ? preloadRaw : null;
       this.load();
       setInterval(() => this.tick(), 1000);
       setInterval(() => this.save(), 15000);
@@ -51,6 +75,8 @@
       const g = {
         v: C.VERSION,
         name: 'Вождь',
+        // id игрока для веб-платежей: генерируется один раз и живёт в сейве
+        playerId: newPlayerId(),
         avatar: '',
         nameSet: false,
         nameEdits: 0,
@@ -182,7 +208,15 @@
 
     load() {
       let raw = null;
-      try { raw = localStorage.getItem(C.SAVE_KEY); } catch (e) { /* приватный режим */ }
+      let usedPreload = false;
+      if (this._preloadRaw) {
+        raw = this._preloadRaw;
+        usedPreload = true;
+        this._preloadRaw = null;
+      }
+      if (!raw) {
+        try { raw = localStorage.getItem(C.SAVE_KEY); } catch (e) { /* приватный режим */ }
+      }
       if (raw) {
         let g = null;
         try { g = JSON.parse(raw); } catch (e) { g = null; }
@@ -232,6 +266,12 @@
           if (!g.achievements || typeof g.achievements !== 'object') g.achievements = {};
           // заказы ВК появились позже: старым сейвам добавляем пустой журнал
           g.gemOrders = (g.gemOrders && typeof g.gemOrders === 'object') ? g.gemOrders : {};
+          // playerId появился с веб-оплатой Prodamus: старым сейвам выдаём
+          // новый и сохраняем, чтобы заказы не привязывались к чужому id.
+          if (typeof g.playerId !== 'string' || !/^[0-9a-f]{32}$/.test(g.playerId)) {
+            g.playerId = newPlayerId();
+            this.scheduleSave();
+          }
           g.presets = this.normalizePresets(g.presets);
           this.ensureDaily(true);
           g.settings = Object.assign({
@@ -296,6 +336,9 @@
           this.migrateLayout();
           this.tick(true);
           this.syncBuilders();
+          if (usedPreload) {
+            try { localStorage.setItem(C.SAVE_KEY, JSON.stringify(g)); } catch (e) { /* ignore */ }
+          }
           return g;
         }
         // невалидный сейв: сохраняем копию и начинаем заново, без частичной загрузки
@@ -311,6 +354,11 @@
       const raw = JSON.stringify(this.game);
       try { localStorage.setItem(C.SAVE_KEY, raw); } catch (e) { /* ignore */ }
       if (Sky.Platform && Sky.Platform.save) Sky.Platform.save(raw);
+      /* Облако — отдельный слой: локальный сейв остаётся кэшем,
+         сервер получает изменения с ревизией. */
+      if (Sky.Cloud && Sky.Cloud.queue) {
+        try { Sky.Cloud.queue(raw); } catch (e) { /* ignore */ }
+      }
     },
 
     scheduleSave() {

@@ -8,14 +8,25 @@
   const SMALL_COOLDOWN = 1 * HOUR;
   const BIG_COOLDOWN = 4 * HOUR;
 
-  /* Наборы за голоса ВКонтакте. Цены дублируются на сервере (get_item);
-     клиентские значения — только для подписи на кнопке. */
+  /* Наборы: голоса ВКонтакте и рубли для standalone-сайта (Prodamus).
+     Цены дублируются на сервере; клиентские значения — только для подписи
+     на кнопке. rub — сумма в рублях для карточного эквайринга. */
   const GEM_PACKS = [
-    { id: 'gems_80', gems: 80, votes: 15 },
-    { id: 'gems_240', gems: 240, votes: 39 },
-    { id: 'gems_600', gems: 600, votes: 89 },
-    { id: 'gems_1500', gems: 1500, votes: 199 }
+    { id: 'gems_80', gems: 80, votes: 15, rub: 99 },
+    { id: 'gems_240', gems: 240, votes: 39, rub: 249 },
+    { id: 'gems_600', gems: 600, votes: 89, rub: 549 },
+    { id: 'gems_1500', gems: 1500, votes: 199, rub: 1199 }
   ];
+
+  /* Подписка «Небесный пропуск»: 249 ₽/мес, 300 алмазов сразу и по 200
+     каждый месяц. Оформляется только на сайте через Prodamus. */
+  const SUB = {
+    id: 'sub_sky',
+    name: 'Небесный пропуск',
+    rub: 249,
+    gemsNow: 300,
+    gemsMonth: 200
+  };
 
   /* Ресурсы за алмазы. Курс (100/100/10) живёт в Sky.State.resourceGemCost;
      здесь только номиналы карточек. */
@@ -83,6 +94,12 @@
     } catch (e) { /* ignore */ }
     return 'unavailable';
   }
+  function purchaseMode() {
+    try {
+      if (Sky.Platform && Sky.Platform.purchaseMode) return Sky.Platform.purchaseMode();
+    } catch (e) { /* ignore */ }
+    return null;
+  }
   function shop(g, create) {
     if (!g) return { adAt: { small: 0, big: 0 } };
     let s = g.gemShop;
@@ -110,6 +127,19 @@
   }
   function leftLabel(until) {
     return 'через ' + short(Math.max(0, (until - Date.now()) / 1000));
+  }
+  /* Дата следующего списания подписки: ISO/Unix → «12 января 2027». */
+  function fmtDate(value) {
+    const t = typeof value === 'number' ? value : Date.parse(String(value || ''));
+    if (!isFinite(t)) return '—';
+    try {
+      return new Date(t).toLocaleDateString('ru-RU', {
+        day: 'numeric', month: 'long', year: 'numeric'
+      });
+    } catch (e) {
+      const d = new Date(t);
+      return d.getDate() + '.' + (d.getMonth() + 1) + '.' + d.getFullYear();
+    }
   }
 
   /* ---------- стили ---------- */
@@ -195,8 +225,14 @@
     const state = purchaseState();
     return GEM_PACKS.map(function (p) {
       const ready = state === 'ready';
+      const web = state === 'web';
       let label, sub, kind, cls = '';
-      if (ready) {
+      if (web) {
+        label = 'Купить · ' + p.rub + ' ₽';
+        sub = 'Картой или СБП';
+        kind = 'btn-green';
+        cls = 'buy-on';
+      } else if (ready) {
         label = 'Купить · ' + p.votes + ' ' + voteWord(p.votes);
         sub = p.votes + ' ' + voteWord(p.votes) + ' ВКонтакте';
         kind = 'btn-green';
@@ -218,14 +254,47 @@
         name: fmt(p.gems) + ' ' + gemWord(p.gems),
         reward: icon('#i-gem') + '<b>+' + fmt(p.gems) + '</b>',
         sub: sub,
-        off: !ready,
+        off: !(ready || web),
         btn: buttonHTML({
           label: label, act: 'buy', item: p.id,
-          enabled: ready, kind: kind, cls: cls,
-          icon: ready ? '#i-gem' : '#i-lock'
+          enabled: ready || web, kind: kind, cls: cls,
+          icon: (ready || web) ? '#i-gem' : '#i-lock'
         })
       });
     }).join('');
+  }
+
+  /* ---------- подписка (только web-оплата) ---------- */
+  function subscriptionCard() {
+    if (purchaseState() !== 'web') return '';
+    let sub = null;
+    try { sub = Sky.Platform && Sky.Platform.webSubscription; } catch (e) { sub = null; }
+    const active = !!(sub && sub.active);
+
+    let btn, note;
+    if (active) {
+      btn = buttonHTML({
+        label: 'Активна', enabled: false, kind: 'btn-dark', cls: 'buy-off',
+        icon: '#i-check'
+      });
+      note = 'Следующее списание: ' + fmtDate(sub.next_payment);
+    } else {
+      btn = buttonHTML({
+        label: 'Оформить · ' + SUB.rub + ' ₽/мес', act: 'sub', item: SUB.id,
+        enabled: true, kind: 'btn-green', cls: 'buy-on',
+        icon: '#i-star'
+      });
+      note = SUB.gemsNow + ' алмазов сейчас + ' + SUB.gemsMonth + ' каждый месяц';
+    }
+
+    return cardHTML({
+      icon: '#i-star',
+      tone: 'purple',
+      name: SUB.name,
+      reward: '<b>' + SUB.rub + ' ₽/мес</b>',
+      sub: note,
+      btn: btn
+    });
   }
 
   /* ---------- ресурсы за алмазы ---------- */
@@ -278,8 +347,44 @@
 
   let buying = false;
 
+  /* Web-оплата: сервер создаёт ссылку Prodamus, браузер уходит на оплату.
+     Алмазы начислит сервер после webhook, при возврате на /?paid=1. */
+  function buyWeb(item, panel) {
+    const P = Sky.Platform;
+    if (buying) return;
+    if (!item) { toast('Товар не найден', 'bad', '#i-x'); return; }
+    if (!P || typeof P.createWebPayment !== 'function') {
+      toast('Оплата пока недоступна', 'bad', '#i-x');
+      return;
+    }
+
+    buying = true;
+    sfx('click');
+    Promise.resolve(P.createWebPayment(item)).then(function (r) {
+      buying = false;
+      r = r || {};
+      if (r.ok) {
+        toast('Переходим к оплате…', 'gem', '#i-gem');
+      } else if (r.reason === 'offline') {
+        toast('Нет соединения', 'bad', '#i-x');
+      } else if (r.reason === 'unavailable') {
+        toast('Оплата пока недоступна', 'bad', '#i-x');
+      } else {
+        toast('Не удалось открыть оплату', 'bad', '#i-x');
+      }
+    }).catch(function () {
+      buying = false;
+      toast('Не удалось открыть оплату', 'bad', '#i-x');
+    });
+  }
+
   function buy(item, panel) {
     const P = Sky.Platform;
+    // Standalone-сайт: только ссылка Prodamus, без VK-текстов.
+    if (purchaseMode() === 'web') {
+      buyWeb(item, panel);
+      return;
+    }
     if (!P || !P.canPurchase || !P.canPurchase()) {
       const state = purchaseState();
       if (state === 'soon') toast('Покупки скоро появятся', 'bad', '#i-lock');
@@ -332,13 +437,18 @@
     if (!P || typeof P.syncPurchases !== 'function' || !S || typeof S.applyGemOrders !== 'function') {
       return Promise.resolve(0);
     }
+    // Для web-оплаты карточка подписки тоже обновляется после синхронизации.
+    const prevSub = P.webSubscription && P.webSubscription.active ? 1 : 0;
     return Promise.resolve(P.syncPurchases()).then(function (res) {
       if (!res || !res.ok || !Array.isArray(res.orders)) return 0;
       const added = S.applyGemOrders(res.orders);
+      const nowSub = P.webSubscription && P.webSubscription.active ? 1 : 0;
       if (added > 0) {
         sfx('gem');
         toast('+' + fmt(added) + ' ' + gemWord(added) + '!', 'gem', '#i-gem');
         if (UI.refresh) { try { UI.refresh(); } catch (e) { /* ignore */ } }
+        rerender(panel);
+      } else if (nowSub !== prevSub) {
         rerender(panel);
       }
       return added;
@@ -509,9 +619,12 @@
       '<div class="gs-body">',
       '  <div class="gs-balance">' + icon('#i-gem') + '<b>' + fmt(gems) + '</b><span>' + gemWord(gems) + '</span></div>',
       '  <div class="gs-sec">' + icon('#i-gem') + '<span>Пополнить</span></div>',
-      '  <div class="gs-cards">' + packCards() + '</div>',
+      '  <div class="gs-cards">' + packCards() + subscriptionCard() + '</div>',
       '  <div class="gs-note">' + icon('#i-gem') +
-        '<span>Покупка за голоса ВКонтакте. Алмазы — виртуальная ценность, обмену и возврату не подлежат. Нужно согласие родителей.</span></div>',
+        '<span>' + (purchaseMode() === 'web'
+          ? 'Оплата картой или СБП через Prodamus. Алмазы — виртуальная ценность, возврату не подлежат. 12+. Нужно согласие родителей.'
+          : 'Покупка за голоса ВКонтакте. Алмазы — виртуальная ценность, обмену и возврату не подлежат. Нужно согласие родителей.') +
+        '</span></div>',
       '  <div class="gs-sec">' + icon('#i-gold') + '<span>Ресурсы</span></div>',
       '  <div class="gs-cards">' + resourceCards() + '</div>',
       '  <div class="gs-sec">' + icon('#i-star') + '<span>Подарки</span></div>',
@@ -555,6 +668,8 @@
           rerender(panel);
         } else if (act === 'buy') {
           buy(t.getAttribute('data-item') || '', panel);
+        } else if (act === 'sub') {
+          buy(t.getAttribute('data-item') || 'sub_sky', panel);
         } else if (act === 'res') {
           const cur = t.getAttribute('data-cur') || '';
           const amount = Number(t.getAttribute('data-amount')) || 0;

@@ -1,6 +1,28 @@
-/* Платформа: Яндекс Игры / ВК / локально */
+/* Платформа: Яндекс Игры / ВК / standalone-сайт (Prodamus) */
 (function () {
   window.Sky = window.Sky || {};
+
+  /* 32 hex-символа: идентификатор игрока для веб-платежей.
+     Криптостойкий источник, если доступен; иначе Math.random. */
+  function newPlayerId() {
+    try {
+      const c = window.crypto || window.msCrypto;
+      if (c && typeof c.getRandomValues === 'function') {
+        const bytes = new Uint8Array(16);
+        c.getRandomValues(bytes);
+        let out = '';
+        for (let i = 0; i < bytes.length; i++) {
+          out += (bytes[i] < 16 ? '0' : '') + bytes[i].toString(16);
+        }
+        return out;
+      }
+    } catch (e) { /* fallback ниже */ }
+    let out = '';
+    for (let i = 0; i < 32; i++) {
+      out += '0123456789abcdef'[Math.floor(Math.random() * 16)];
+    }
+    return out;
+  }
 
   const P = {
     id: 'local',
@@ -8,10 +30,12 @@
     player: null,
     launchParams: null,
     _saveQueued: null,
+    /* Подписка «Небесный пропуск» с сервера (web). null — не загружена. */
+    webSubscription: null,
 
-    /* Покупки включаются только после сервера (get_item / order_status_change)
-       и модерации VK. До этого окно оплаты всё равно не работает.
-       Источник истины — Sky.Config.PAYMENTS, читается динамически;
+    /* Покупки включаются только после запуска сервера: в ВК — get_item /
+       order_status_change и модерация VK, на сайте — Prodamus (ссылка и
+       webhook). Источник истины — Sky.Config.PAYMENTS, читается динамически;
        paymentsEnabled можно переопределить вручную (для отладки/тестов). */
     _paymentsOverride: null,
 
@@ -28,6 +52,24 @@
     get paymentsUrl() {
       const cfg = (Sky.Config && Sky.Config.PAYMENTS) || {};
       return String(cfg.url || '').replace(/\/+$/, '');
+    },
+
+    /* Стабильный id игрока для веб-платежей. Хранится в сейве; старым
+       сохранениям и облачному сейву без поля выдаём новый и сохраняем. */
+    playerId() {
+      const S = Sky.State;
+      const g = S && S.game;
+      if (!g) return '';
+      let id = g.playerId;
+      if (typeof id !== 'string' || !/^[0-9a-f]{32}$/.test(id)) {
+        id = newPlayerId();
+        g.playerId = id;
+        try {
+          if (typeof S.changed === 'function') S.changed();
+          else if (typeof S.scheduleSave === 'function') S.scheduleSave();
+        } catch (e) { /* ignore */ }
+      }
+      return id;
     },
 
     async init() {
@@ -180,10 +222,25 @@
         !!this.paymentsUrl && !!window.vkBridge;
     },
 
-    /* ready — можно платить; soon — VK, но сервер/модерация ещё не готовы;
+    /* Веб-оплата: standalone-сайт (не VK/Яндекс), включённые платежи,
+       адрес API и playerId, по которому сервер помнит заказы. */
+    canWebPay() {
+      return this.paymentsEnabled === true && !!this.paymentsUrl &&
+        this.id === 'local' && !!this.playerId();
+    },
+
+    /* vk — покупки за голоса; web — карта/СБП через Prodamus; null — нельзя. */
+    purchaseMode() {
+      if (this.canPurchase()) return 'vk';
+      if (this.canWebPay()) return 'web';
+      return null;
+    },
+
+    /* ready/web — можно платить; soon — VK, но сервер/модерация ещё не готовы;
        unavailable — платформа не поддерживает покупки. */
     purchaseState() {
       if (this.canPurchase()) return 'ready';
+      if (this.canWebPay()) return 'web';
       if (this.id === 'vk') return 'soon';
       return 'unavailable';
     },
@@ -191,28 +248,89 @@
     /* Заказы с сервера: сервер проверяет подпись launch-параметров (sign,
        vk_app_id) и отдаёт список покупок. Клиент по нему только начисляет
        chargeable-заказы, которых ещё нет в сейве.
-       null — не VK / нет сервера / оффлайн; ошибки не шумят в консоль. */
+       null — платформа/сервер недоступны; ошибки не шумят в консоль. */
     async syncPurchases() {
-      if (this.id !== 'vk' || !this.paymentsUrl || !window.vkBridge) return null;
-      let params = this.launchParams;
-      if (!params) params = this._parseLaunch();
-      params = params || {};
+      // VK: прежний контракт, ничего не меняем.
+      if (this.id === 'vk') {
+        if (!this.paymentsUrl || !window.vkBridge) return null;
+        let params = this.launchParams;
+        if (!params) params = this._parseLaunch();
+        params = params || {};
 
-      const q = new URLSearchParams();
-      for (const key in params) {
-        if (params[key] == null) continue;
-        q.set(key, String(params[key]));
+        const q = new URLSearchParams();
+        for (const key in params) {
+          if (params[key] == null) continue;
+          q.set(key, String(params[key]));
+        }
+        const url = this.paymentsUrl + '/vk/purchases?' + q.toString();
+
+        try {
+          const res = await fetch(url, { credentials: 'omit' });
+          if (!res || !res.ok) return null;
+          return await res.json();
+        } catch (e) {
+          if (Sky.Config && Sky.Config.DEBUG) console.warn('[platform] syncPurchases', e);
+          return null;
+        }
       }
-      const url = this.paymentsUrl + '/vk/purchases?' + q.toString();
 
+      // Web: заказы и подписка по playerId.
+      if (this.canWebPay()) {
+        const player = this.playerId();
+        if (!player) return null;
+        const url = this.paymentsUrl + '/pay/purchases?player=' + encodeURIComponent(player);
+        try {
+          const res = await fetch(url, { credentials: 'omit' });
+          if (!res || !res.ok) return null;
+          const data = await res.json();
+          if (!data || data.ok !== true) return null;
+          this.webSubscription = data.subscription || null;
+          return data;
+        } catch (e) {
+          if (Sky.Config && Sky.Config.DEBUG) console.warn('[platform] syncPurchases', e);
+          return null;
+        }
+      }
+      return null;
+    },
+
+    /* Состояние подписки «Небесный пропуск»: active / inactive / unknown. */
+    subscriptionState() {
+      const s = this.webSubscription;
+      if (!s || typeof s !== 'object') return 'unknown';
+      return s.active ? 'active' : 'inactive';
+    },
+
+    /* Создаёт платёжную ссылку Prodamus и уводит браузер на оплату.
+       Возвращает {ok:true} или {ok:false, reason}. Алмазы начисляет
+       сервер после webhook; клиент только ждёт возврата на /?paid=1. */
+    async createWebPayment(sku) {
+      if (!this.canWebPay()) return { ok: false, reason: 'unavailable' };
+      if (sku == null || sku === '') return { ok: false, reason: 'error' };
+      const player = this.playerId();
+      if (!player) return { ok: false, reason: 'unavailable' };
+
+      let res;
       try {
-        const res = await fetch(url, { credentials: 'omit' });
-        if (!res || !res.ok) return null;
-        return await res.json();
+        res = await fetch(this.paymentsUrl + '/pay/link', {
+          method: 'POST',
+          credentials: 'omit',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ player: player, sku: String(sku) })
+        });
       } catch (e) {
-        if (Sky.Config && Sky.Config.DEBUG) console.warn('[platform] syncPurchases', e);
-        return null;
+        if (Sky.Config && Sky.Config.DEBUG) console.warn('[platform] createWebPayment', e);
+        return { ok: false, reason: 'offline' };
       }
+      if (!res || !res.ok) return { ok: false, reason: 'failed' };
+
+      let data = null;
+      try { data = await res.json(); } catch (e) { data = null; }
+      if (!data || data.ok !== true || typeof data.url !== 'string' || !data.url) {
+        return { ok: false, reason: 'error' };
+      }
+      try { window.location.href = data.url; } catch (e) { /* навигация недоступна */ }
+      return { ok: true, url: data.url };
     },
 
     /* Показывает окно оплаты VK. Алмазы НЕ начисляет: выдачу делает сервер

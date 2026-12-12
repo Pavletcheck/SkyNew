@@ -1,13 +1,19 @@
-# Сервер платежей ВКонтакте (магазин алмазов SkyNew)
+# Сервер платежей (магазин алмазов SkyNew): ВКонтакте и Prodamus
 
 Минимальный сервер на Node.js 18+ без единой внешней зависимости: только
 встроенные модули `http`, `crypto`, `fs`, `path`, `querystring`, `url`.
-Продаёт четыре набора алмазов за голоса ВКонтакте и выдаёт их на сервере,
-а не в браузере.
+Продаёт алмазы за голоса ВКонтакте и принимает карты/СБП через Prodamus,
+выдавая покупки на сервере, а не в браузере.
 
 Сервер не трогает игру: клиентская часть (`js/`, `index.html`, `assets/`)
 уже умеет вызывать `VKWebAppShowOrderBox` и забирать заказы из
-`GET /vk/purchases`; здесь только серверная половина.
+`GET /vk/purchases`; здесь только серверная половина. Для Prodamus клиент
+запрашивает ссылку `POST /pay/link` и читает заказы/подписку
+`GET /pay/purchases`.
+
+Два платёжных контура полностью разделены: VK пишет в `players.json` и
+`orders.json`, Prodamus — в `web.json`. Балансы VK-игроков Prodamus не
+меняет: клиент применяет `chargeable`-заказы из `/pay/purchases` сам.
 
 ## Структура
 
@@ -22,10 +28,15 @@ server/
     skynew-pay.service
     README.md      # пошагово под reg.ru
   data/            # создаётся автоматически, в .gitignore
-    players.json   # балансы (кеш, пересчитывается из заказов)
-    orders.json    # журнал заказов (источник истины)
+    players.json   # балансы VK (кеш, пересчитывается из заказов)
+    orders.json    # журнал заказов VK (источник истины)
+    web.json       # журнал Prodamus: orders/pending/subscriptions
+    cloud/         # облачные сейвы: tokens.json + <sha256(player)>.json
+  cloud.js         # хранилище облачных сейвов, ревизии, выдача покупок
 tools/
-  test_payments.js # тесты: node tools/test_payments.js
+  test_payments.js # тесты VK: node tools/test_payments.js
+  test_prodamus.js # тесты Prodamus: node tools/test_prodamus.js
+  test_cloud_saves.js # тесты облака: node tools/test_cloud_saves.js
 ```
 
 ## Быстрый старт
@@ -36,6 +47,10 @@ export VK_APP_ID=12345678
 export VK_APP_SECRET='защищённый ключ из настроек VK'
 export PUBLIC_URL='http://localhost:8787'
 export ALLOWED_ORIGINS='*'
+# Prodamus (необязательно для локальной отладки VK):
+export PRODAMUS_FORM_URL='https://skynew.payform.ru'
+export PRODAMUS_SECRET='секретный ключ страницы'
+export PRODAMUS_SUBSCRIPTION_ID='id подписки из кабинета'
 
 node server/payments.js
 # [payments] listening on http://0.0.0.0:8787
@@ -69,8 +84,8 @@ node --env-file=server/.env server/payments.js
 
 Для VPS (reg.ru и любой другой) есть готовый набор: `server/deploy/`
 с Caddy, systemd-юнитом и идемпотентным `install.sh`. Caddy отдаёт статику
-игры из `/var/www/skynew`, а `/vk/*`, `/health`, `/static/*` проксирует на
-`127.0.0.1:8787`. Полная инструкция —
+игры из `/var/www/skynew`, а `/vk/*`, `/pay/*`, `/health`, `/static/*`
+проксирует на `127.0.0.1:8787`. Полная инструкция —
 [`server/deploy/README.md`](deploy/README.md).
 
 Кратко, из корня проекта:
@@ -91,7 +106,9 @@ bash /tmp/skynew/server/deploy/install.sh game.example.com admin@example.com \
   /tmp/skynew/skynew-dist.tar.gz
 
 # на VPS: секреты (editor, не export) и проверка
-nano /etc/skynew-pay.env      # VK_APP_ID, VK_APP_SECRET, ALLOWED_ORIGINS
+nano /etc/skynew-pay.env      # VK_APP_ID, VK_APP_SECRET, PUBLIC_URL,
+                              # PRODAMUS_FORM_URL, PRODAMUS_SECRET,
+                              # PRODAMUS_SUBSCRIPTION_ID, ALLOWED_ORIGINS
 systemctl restart skynew-pay
 curl -fsS https://game.example.com/health
 ```
@@ -116,11 +133,17 @@ curl -fsS https://game.example.com/health
 | `VK_APP_SECRET` | — | Защищённый ключ. **Обязателен**: без него уведомления получают 500, а `/vk/purchases` — 500. |
 | `PUBLIC_URL` | — | Публичный HTTPS-адрес сервера без слэша. Из него строится `photo_url = {PUBLIC_URL}/static/gem.png`. Пусто — `photo_url` не отдаётся. |
 | `PORT` | `8787` | Порт HTTP-сервера. |
-| `DATA_DIR` | `server/data` | Папка `players.json` / `orders.json`. Относительный путь считается от текущего каталога. |
+| `DATA_DIR` | `server/data` | Папка `players.json` / `orders.json` / `web.json`. Относительный путь считается от текущего каталога. |
 | `ALLOWED_ORIGINS` | `*` | CORS: `*` или список origin через запятую. В проде сузить (см. ниже). |
 | `HOST` | `0.0.0.0` | Необязательный адрес прослушивания. |
+| `PRODAMUS_FORM_URL` | — | Ссылка платёжной страницы Prodamus, например `https://skynew.payform.ru` (хвостовой `/` отбрасывается). Без неё `/pay/link` → 503. |
+| `PRODAMUS_SECRET` | — | Секретный ключ страницы. Им подписываются ссылки и проверяются уведомления. Без него `/pay/link` → 503, webhook отклоняется. |
+| `PRODAMUS_SYS` | — | Необязательный код интеграции от поддержки Prodamus. Если задан — передаётся в платёжной ссылке. |
+| `PRODAMUS_SUBSCRIPTION_ID` | — | ID подписки из кабинета Prodamus. Обязателен для `sku: "sub_sky"` (иначе `/pay/link` → 503). |
+| `PRODAMUS_TEST_MODE` | `0` | `1` — принимать демо-подпись `PRODAMUS_SECRET + "demo"` и помечать заказы `test`. Только для тестового стенда. |
 
-Секреты не хардкодятся, не логируются, полные `sig`/`sign` в логи не пишутся.
+Секреты не хардкодятся, не логируются, полные `sig`/`sign`/`Sign` в логи не
+пишутся.
 
 ## Эндпоинты
 
@@ -198,6 +221,125 @@ GET /vk/purchases?vk_app_id=12345678&vk_user_id=42&vk_platform=desktop_web&...&s
 Отдаются и `refunded`-заказы: клиент берёт только `chargeable`, а сервер
 уже откатил баланс.
 
+### `POST /pay/link`
+
+Создаёт ссылку на оплату Prodamus (карты/СБП) для игрока. Тело — JSON:
+
+```json
+{ "player": "0123456789abcdef0123456789abcdef", "sku": "gems_80" }
+```
+
+`player` — 32 hex-символа (ID игрока в игре), `sku` — только из каталога
+(цена и количество из запроса **не принимаются**):
+
+| `sku` | Алмазов | Рублей |
+|---|---:|---:|
+| `gems_80` | 80 | 99 |
+| `gems_240` | 240 | 249 |
+| `gems_600` | 600 | 549 |
+| `gems_1500` | 1500 | 1199 |
+| `sub_sky` | 300 (первое списание), далее 200 | 249 / мес |
+
+Успех: `{"ok":true,"url":"https://..."}` — редирект на эту ссылку.
+
+Сервер сам формирует данные формы (`do=link`, `order_id`, `customer_extra`,
+`_param_player`, `products`, `urlReturn`, `urlSuccess`, `urlNotification`,
+`currency=rub`; для подписки — `subscription=PRODAMUS_SUBSCRIPTION_ID`),
+подписывает их и делает GET на `PRODAMUS_FORM_URL`, возвращая текст ответа.
+Pending-заказ сохраняется по `order_id` (`web-<base36 time>-<6 hex>`), чтобы
+webhook восстановил `sku`.
+
+Ошибки: 400 `bad_json`/`invalid_player`/`unknown_sku`, 503
+`not_configured` (нет `PRODAMUS_FORM_URL` / `PRODAMUS_SECRET` / `PUBLIC_URL`,
+а для `sub_sky` — ещё и `PRODAMUS_SUBSCRIPTION_ID`), 502
+`prodamus_unavailable`/`bad_response` (форма недоступна или вернула не ссылку).
+
+### `GET /pay/purchases`
+
+```bash
+GET /pay/purchases?player=0123456789abcdef0123456789abcdef
+```
+
+```json
+{
+  "ok": true,
+  "orders": [
+    { "order_id": "web-...", "item": "gems_80", "gems": 80,
+      "status": "chargeable", "created_at": "2026-12-12T10:00:00.000Z" }
+  ],
+  "subscription": { "active": true, "plan": "sub_sky",
+                    "next_payment": "2027-01-12", "payment_num": 2 }
+}
+```
+
+`subscription` — `null`, если подписки нет. Заказы — только этого игрока,
+новые сверху, до 500. Неверный `player` → 400 `invalid_player`.
+
+### `POST /pay/prodamus/webhook`
+
+Уведомления Prodamus. Тело — `application/x-www-form-urlencoded` (в том числе
+bracket-ключи вида `subscription[payment_num]=1`), подпись — в заголовке
+`Sign`. Ответ при успешной проверке подписи — ровно `success` и HTTP 200;
+любой не-200 Prodamus повторит.
+
+| `payment_status` | Поведение |
+|---|---|
+| `success` | Начислить алмазы по каталогу (для подписки 300 при первом списании, 200 при продлении). |
+| `order_canceled`, `order_denied` | Подтвердить 200, ничего не начислять. |
+| прочее | Подтвердить 200 и записать в лог. |
+
+- Игрок: `_param_player` или `customer_extra`; если пусто — по
+  `subscription.id` находится сохранённая привязка.
+- `sku`: pending по `order_num`, иначе привязка подписки, иначе `sub_sky`
+  при наличии `subscription`. Неизвестный `sku` → 200, лог, без начисления.
+- Идемпотентность: ключ `order_id` (+ `:payment_num` у подписки); повтор
+  не начисляет второй раз.
+- События `deactivation`/`finish` (`subscription.action_code`/`type` или
+  `notification_code`) выключают подписку (`active:false`).
+- Неверная подпись / битая форма → 400. Без `PRODAMUS_SECRET` → 500.
+
+### `GET /save/get`
+
+Облачный сейв — источник истины. Для сайта авторизация по `player` + `token`,
+для ВК — по подписанным `vk_*` + `sign`.
+
+```bash
+GET /save/get?player=web%3A0123456789abcdef0123456789abcdef&token=<64hex>
+GET /save/get?vk_app_id=...&vk_user_id=...&vk_platform=web&sign=...
+```
+
+```json
+{ "ok": true, "rev": 12, "updated_at": "2026-12-13T10:00:00.000Z",
+  "save": { "v": 1, "buildings": [], "resources": { "gems": 180 } },
+  "credited": 80 }
+```
+
+Перед выдачей сервер вплавляет оплаченные заказы в сейв (см. ниже),
+поэтому `credited` — сколько алмазов добавлено именно сейчас. Нет сейва →
+`save: null, rev: 0`.
+
+### `POST /save/put`
+
+```json
+{ "player": "web:<32hex>", "token": "<64hex>", "rev": 12, "save": { ... } }
+```
+
+Для ВК вместо `player/token` передаются `vk_*` + `sign`. Ответ:
+`{ "ok": true, "rev": 13, "credited": 0, "orders": [] }`.
+Если `rev` не совпадает с сервером → `409 {ok:false,error:"conflict",rev}`;
+клиент обязан перечитать `/save/get`. Лимит — `CLOUD_MAX_BYTES` (512 КиБ).
+
+### `POST /save/register`
+
+Только сайт: `{ "player": "web:<32hex>", "token": "<64hex>" }`. Создаёт
+идентичность; повтор с тем же токеном идемпотентен, другой токен → 403.
+
+**Покупки в облачном сейве.** Заказы VK и Prodamus перед выдачей сейва
+добавляются в `resources.gems`, их ID пишутся в `gemOrders` и в серверный
+журнал `delivered`. Повторная выдача невозможна, даже если клиент пришлёт
+старый сейв без `gemOrders`. Поэтому после включения облака клиентский
+`applyGemOrders` — только страховка, истина на сервере.
+
 ### `GET /health`
 
 ```json
@@ -259,7 +401,7 @@ API `5.132`.
 | `gems_600` | 600 | 89 |
 | `gems_1500` | 1500 | 199 |
 
-## Подписи: два разных алгоритма
+## Подписи: три разных алгоритма
 
 ### `sig` платёжных уведомлений — MD5
 
@@ -288,6 +430,23 @@ API `5.132`.
 в разделе о расхождениях).
 
 Это **не** `sig` уведомлений: там MD5 и другой порядок склейки. Не перепутайте.
+
+### Подпись Prodamus — HMAC-SHA256 от JSON
+
+1. Все значения привести к строкам.
+2. Рекурсивно отсортировать ключи объектов по алфавиту (массивы сохраняют
+   порядок).
+3. `JSON.stringify`.
+4. Экранировать все `/` как `\/`.
+5. `HMAC-SHA256` с секретом страницы → hex.
+
+Реализация: `prodamusSignature()`. Проверка webhook — `prodamusVerify()`:
+подпись из заголовка `Sign` сравнивается через `timingSafeEqual`. При
+`PRODAMUS_TEST_MODE=1` дополнительно принимается подпись ключом
+`PRODAMUS_SECRET + "demo"` (такой заказ помечается `test: true`).
+
+Форма уведомления разбирается `parseBracketForm()` в nested-объект, а ссылка
+собирается `flattenForm()`; обе функции экспортируются для тестов.
 
 ## Хранение и идемпотентность
 
@@ -323,7 +482,47 @@ API `5.132`.
 { "version": 1, "players": { "42": { "vk_user_id": 42, "balance": 80, "created_at": "...", "updated_at": "..." } } }
 ```
 
-- Запись атомарная: `*.tmp-<pid>-<random>` → `fsync` → `rename`.
+`web.json` — отдельный журнал Prodamus (с VK-файлами не пересекается):
+
+```json
+{
+  "version": 1,
+  "orders": {
+    "web-abc-1f2e3d": {
+      "order_id": "web-abc-1f2e3d",
+      "player": "0123456789abcdef0123456789abcdef",
+      "item": "gems_80",
+      "gems": 80,
+      "status": "chargeable",
+      "kind": "gems",
+      "test": false,
+      "subscription_id": null,
+      "payment_num": null,
+      "created_at": "...",
+      "updated_at": "..."
+    }
+  },
+  "pending": {
+    "web-abc-1f2e3d": { "player": "...", "sku": "gems_80", "kind": "gems", "created_at": "..." }
+  },
+  "subscriptions": {
+    "0123456789abcdef0123456789abcdef": {
+      "active": true, "plan": "sub_sky", "subscription_id": "...",
+      "next_payment": "2027-01-12", "payment_num": 2,
+      "created_at": "...", "updated_at": "..."
+    }
+  }
+}
+```
+
+- `orders` — ключ идемпотентности: `order_id` (+ `:payment_num` у подписки);
+  повторный webhook возвращает существующий заказ без второго начисления.
+- `pending` — заказы, ожидающие webhook; старше 30 дней вычищаются.
+- `subscriptions` — привязка игрока к подписке Prodamus (по ней webhook
+  находит игрока и `sku`, если Prodamus не вернул `_param_player`).
+- Запись `web.json` атомарная, тем же способом, что и `orders.json`:
+  `*.tmp-<pid>-<random>` → `fsync` → `rename`. VK-балансы (`players.json`)
+  Prodamus не меняет — это разные контуры.
 - При старте балансы пересчитываются из заказов (`chargeable` +gems,
   `refunded` −gems с зажимом на нуле). Поэтому сбой между записями двух
   файлов не приводит к расхождению.
@@ -419,10 +618,11 @@ curl -sS "$URL/vk/purchases?$QUERY"
 ## Тесты
 
 ```bash
-node tools/test_payments.js
+node tools/test_payments.js   # VK: 22 проверки
+node tools/test_prodamus.js   # Prodamus: 14 проверок
 ```
 
-Скрипт поднимает сервер на свободном порту (`listen(0)`) с временным
+`test_payments.js` поднимает сервер на свободном порту (`listen(0)`) с временным
 `DATA_DIR`, прогоняет 22 проверки и удаляет данные:
 
 - `createPaymentsServer` принимает уже нормализованный конфиг и не теряет
@@ -441,6 +641,22 @@ node tools/test_payments.js
   с подменённым `vk_user_id`;
 - изоляция балансов, `/health`, CORS, PNG, перезапуск сервера с тем же
   `DATA_DIR`.
+
+`test_prodamus.js` поднимает сервер и фейковую Prodamus-форму, которая
+запоминает query и возвращает ссылку:
+
+- подпись детерминирована, совпадает с независимой реализацией, корректно
+  экранирует `/` и не зависит от порядка ключей;
+- `parseBracketForm`/`flattenForm` сохраняют вложенность и массивы;
+- `/pay/link` для набора: url, `signature`, `order_id`, `_param_player`,
+  `products[0][sku]`, `products[0][price]=99`, повтор даёт новый `order_id`;
+- подписка передаёт `subscription`, а не `products`;
+- webhook с верным `Sign` начисляет 80, повтор идемпотентен, неверный
+  `Sign` → 400, `order_canceled` → 200 без начисления;
+- `/pay/purchases` отдаёт `chargeable`-заказ и `subscription: null`;
+- подписка: первое списание 300, продление 200, деактивация → `active:false`;
+- `PRODAMUS_TEST_MODE=1`: демо-подпись принимается, заказ `test`;
+- без `PRODAMUS_SECRET` `/pay/link` → 503; неверные `player`/`sku` → 400.
 
 ## Деплой HTTPS
 
@@ -499,7 +715,7 @@ server {
 
 ```ini
 [Unit]
-Description=SkyNew VK payments
+Description=SkyNew payments (VK + Prodamus)
 After=network.target
 
 [Service]
@@ -633,3 +849,24 @@ curl -sS https://pay.example.com/health
 - [ ] В клиенте (`js/config.js`) задать `PAYMENTS.url` и `PAYMENTS.enabled:
       true` — это единственная правка игры, которую делает владелец игры,
       а не этот сервер.
+
+## Что осталось сделать в кабинете Prodamus
+
+- [ ] Создать платёжную страницу (например, `skynew.payform.ru`) и записать
+      её адрес в `PRODAMUS_FORM_URL` (без хвостового `/`).
+- [ ] Взять секретный ключ страницы → `PRODAMUS_SECRET`. Это же значение
+      проверяет подпись уведомлений, поэтому ключ не менять без перезапуска.
+- [ ] Запросить в поддержке код интеграции → `PRODAMUS_SYS` (необязательно).
+- [ ] Создать подписку на 249 ₽/мес и записать её ID в
+      `PRODAMUS_SUBSCRIPTION_ID`.
+- [ ] Включить уведомления и указать URL
+      `https://<домен>/pay/prodamus/webhook`; подпись должна приходить в
+      заголовке `Sign`.
+- [ ] В Caddy уже проксируется `/pay/*`; проверить, что webhook открывается
+      снаружи по HTTPS и отвечает `success`.
+- [ ] Прогнать тестовую оплату картой и СБП. На стенде можно включить
+      `PRODAMUS_TEST_MODE=1`, чтобы принимать демо-подпись; в проде — `0`.
+- [ ] После оплаты проверить `GET /pay/purchases?player=...`: заказ
+      `chargeable`, у подписки — `active`, `next_payment`, `payment_num`.
+- [ ] Проверить продление и деактивацию подписки (событие `deactivation` →
+      `active:false`) на тестовом платеже.

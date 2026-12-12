@@ -5,6 +5,9 @@
  * Реализует серверную часть продажи виртуальных ценностей ВКонтакте:
  *   - POST /vk/payments   — уведомления VK (get_item, order_status_change)
  *   - GET  /vk/purchases  — заказы пользователя для клиента игры
+ *   - POST /pay/link      — ссылка на оплату Prodamus (карты/СБП)
+ *   - GET  /pay/purchases — заказы и подписка по player id
+ *   - POST /pay/prodamus/webhook — уведомления Prodamus
  *   - GET  /health        — проверка живости
  *   - GET  /static/gem.png — картинка товара для окна покупки
  *
@@ -29,6 +32,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const querystring = require('querystring');
+const { CloudStore, handleCloudRequest } = require('./cloud.js');
 
 /* ------------------------------------------------------------------ */
 /* Товары                                                              */
@@ -45,6 +49,24 @@ const CATALOG = Object.freeze({
   gems_600: Object.freeze({ id: 'gems_600', gems: 600, price: 89, title: '600 алмазов' }),
   gems_1500: Object.freeze({ id: 'gems_1500', gems: 1500, price: 199, title: '1500 алмазов' })
 });
+
+/* Цены в рублях для Prodamus (карты/СБП). Отдельный каталог: рублёвые
+   заказы не смешиваются с VK-голосами и живут в отдельном web.json.
+   Цена берётся только отсюда, из запроса клиента принимается лишь sku. */
+const PRODAMUS_CATALOG = Object.freeze({
+  gems_80: Object.freeze({ id: 'gems_80', gems: 80, price: 99, kind: 'gems', title: '80 алмазов' }),
+  gems_240: Object.freeze({ id: 'gems_240', gems: 240, price: 249, kind: 'gems', title: '240 алмазов' }),
+  gems_600: Object.freeze({ id: 'gems_600', gems: 600, price: 549, kind: 'gems', title: '600 алмазов' }),
+  gems_1500: Object.freeze({ id: 'gems_1500', gems: 1500, price: 1199, kind: 'gems', title: '1500 алмазов' }),
+  sub_sky: Object.freeze({ id: 'sub_sky', gems: 0, price: 249, kind: 'subscription', title: 'Подписка SkyNew' })
+});
+
+/* Подписка: первое успешное списание даёт 300 алмазов, продления — 200. */
+const SUB_FIRST_GEMS = 300;
+const SUB_RENEWAL_GEMS = 200;
+
+const PRODAMUS_FETCH_TIMEOUT_MS = 8000;
+const PENDING_TTL_MS = 30 * 24 * 3600 * 1000;
 
 const NOTIFICATION_TYPES = new Set([
   'get_item',
@@ -88,7 +110,19 @@ function normalizeConfig(source) {
     dataDir,
     allowedOrigins: env.ALLOWED_ORIGINS == null || String(env.ALLOWED_ORIGINS).trim() === ''
       ? '*'
-      : String(env.ALLOWED_ORIGINS).trim()
+      : String(env.ALLOWED_ORIGINS).trim(),
+    prodamusFormUrl: env.PRODAMUS_FORM_URL == null
+      ? ''
+      : String(env.PRODAMUS_FORM_URL).trim().replace(/\/+$/, ''),
+    prodamusSecret: env.PRODAMUS_SECRET == null ? '' : String(env.PRODAMUS_SECRET).trim(),
+    prodamusSys: env.PRODAMUS_SYS == null ? '' : String(env.PRODAMUS_SYS).trim(),
+    prodamusSubscriptionId: env.PRODAMUS_SUBSCRIPTION_ID == null
+      ? ''
+      : String(env.PRODAMUS_SUBSCRIPTION_ID).trim(),
+    prodamusTestMode: /^(1|true|yes|on)$/i.test(
+      String(env.PRODAMUS_TEST_MODE == null ? '' : env.PRODAMUS_TEST_MODE).trim()
+    ),
+    cloudMaxBytes: toInt(env.CLOUD_MAX_BYTES, 512 * 1024) || 512 * 1024
   };
 }
 
@@ -114,11 +148,13 @@ class Store {
     this.dir = dir;
     this.playersFile = path.join(dir, 'players.json');
     this.ordersFile = path.join(dir, 'orders.json');
+    this.webFile = path.join(dir, 'web.json');
 
     fs.mkdirSync(dir, { recursive: true });
 
     this.players = readJson(this.playersFile, { version: 1, players: {} });
     this.orders = readJson(this.ordersFile, { version: 1, seq: 0, orders: {} });
+    this.web = readJson(this.webFile, { version: 1, orders: {}, pending: {}, subscriptions: {} });
 
     if (!this.players || typeof this.players !== 'object' || typeof this.players.players !== 'object') {
       throw new Error('players.json: ожидается объект {players:{...}}');
@@ -126,6 +162,11 @@ class Store {
     if (!this.orders || typeof this.orders !== 'object' ||
         typeof this.orders.orders !== 'object' || !Number.isInteger(this.orders.seq)) {
       throw new Error('orders.json: ожидается объект {seq:number, orders:{...}}');
+    }
+    if (!this.web || typeof this.web !== 'object' || Array.isArray(this.web) ||
+        !isPlainObject(this.web.orders) || !isPlainObject(this.web.pending) ||
+        !isPlainObject(this.web.subscriptions)) {
+      throw new Error('web.json: ожидается объект {orders:{}, pending:{}, subscriptions:{}}');
     }
 
     this._reconcileBalances();
@@ -297,6 +338,165 @@ class Store {
   saveOrders() {
     writeJsonAtomic(this.ordersFile, this.orders);
   }
+
+  /* ------------------------------------------------------------------ */
+  /* Prodamus (карты/СБП). Отдельный web.json — не смешивать с VK.       */
+  /* ------------------------------------------------------------------ */
+
+  /* Запомнить заказ до редиректа на платёжную страницу. В webhook Prodamus
+     вернёт наш номер как order_num — по нему восстановим sku и игрока. */
+  webPending(orderNum, data) {
+    const key = String(orderNum);
+    const now = new Date().toISOString();
+    this.web.pending[key] = {
+      player: String(data.player || ''),
+      sku: String(data.sku || ''),
+      kind: String(data.kind || ''),
+      created_at: data.created_at || now
+    };
+
+    /* Чистим зависшие pending: Prodamus может не прислать webhook. */
+    const cutoff = Date.now() - PENDING_TTL_MS;
+    for (const pendingKey of Object.keys(this.web.pending)) {
+      const entry = this.web.pending[pendingKey];
+      const at = entry && typeof entry === 'object' ? Date.parse(entry.created_at) : NaN;
+      if (!entry || typeof entry !== 'object' || !Number.isFinite(at) || at < cutoff) {
+        delete this.web.pending[pendingKey];
+      }
+    }
+
+    this.saveWeb();
+  }
+
+  webGetPending(orderNum) {
+    const entry = this.web.pending[String(orderNum)];
+    return entry && typeof entry === 'object' ? entry : null;
+  }
+
+  /* Идемпотентное начисление: ключ — order_id (+ payment_num у подписки). */
+  webCharge(params) {
+    const key = String(params.key);
+    const existing = this.web.orders[key];
+    if (existing && typeof existing === 'object') {
+      return { order: existing, duplicate: true };
+    }
+
+    const now = new Date().toISOString();
+    const order = {
+      order_id: String(params.order_id),
+      player: String(params.player),
+      item: String(params.sku),
+      gems: Math.max(0, Math.floor(Number(params.gems) || 0)),
+      status: 'chargeable',
+      kind: params.kind || null,
+      test: params.test === true,
+      subscription_id: params.subscription_id == null ? null : String(params.subscription_id),
+      payment_num: params.payment_num == null ? null : String(params.payment_num),
+      created_at: params.created_at || now,
+      updated_at: now
+    };
+
+    this.web.orders[key] = order;
+    this.saveWeb();
+    return { order };
+  }
+
+  webListOrders(player) {
+    const key = String(player);
+    const out = [];
+    /* order_id для клиента — ключ журнала: у подписки это
+       order_id:payment_num, поэтому каждое продление уникально. */
+    for (const orderKey of Object.keys(this.web.orders)) {
+      const order = this.web.orders[orderKey];
+      if (!order || typeof order !== 'object' || String(order.player) !== key) continue;
+      out.push({
+        order_id: orderKey,
+        item: order.item,
+        gems: Math.max(0, Math.floor(Number(order.gems) || 0)),
+        status: order.status,
+        created_at: order.created_at
+      });
+    }
+    out.sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
+    return out.slice(0, 500);
+  }
+
+  webSubscription(player) {
+    const record = this.web.subscriptions[String(player)];
+    if (!record || typeof record !== 'object') return null;
+    return {
+      active: record.active !== false,
+      plan: record.plan || 'sub_sky',
+      next_payment: record.next_payment == null ? null : String(record.next_payment),
+      payment_num: record.payment_num == null ? null : Number(record.payment_num)
+    };
+  }
+
+  webSetSubscription(player, data) {
+    const key = String(player);
+    const now = new Date().toISOString();
+    const prev = isPlainObject(this.web.subscriptions[key]) ? this.web.subscriptions[key] : null;
+    const src = data && typeof data === 'object' ? data : {};
+
+    const record = {
+      active: src.active === false ? false : true,
+      plan: 'sub_sky',
+      subscription_id: src.subscription_id != null
+        ? String(src.subscription_id)
+        : (prev && prev.subscription_id != null ? String(prev.subscription_id) : null),
+      next_payment: src.next_payment != null && src.next_payment !== ''
+        ? String(src.next_payment)
+        : (prev && prev.next_payment != null ? String(prev.next_payment) : null),
+      payment_num: src.payment_num != null && Number.isFinite(Number(src.payment_num))
+        ? Number(src.payment_num)
+        : (prev && prev.payment_num != null ? Number(prev.payment_num) : null),
+      created_at: prev && prev.created_at ? prev.created_at : now,
+      updated_at: now
+    };
+
+    this.web.subscriptions[key] = record;
+    this.saveWeb();
+    return record;
+  }
+
+  webDeactivateSubscription(player) {
+    const key = String(player);
+    const now = new Date().toISOString();
+    const prev = isPlainObject(this.web.subscriptions[key]) ? this.web.subscriptions[key] : null;
+    const record = Object.assign({
+      plan: 'sub_sky',
+      subscription_id: null,
+      next_payment: null,
+      payment_num: null,
+      created_at: now
+    }, prev || {}, { active: false, plan: 'sub_sky', updated_at: now });
+
+    this.web.subscriptions[key] = record;
+    this.saveWeb();
+    return record;
+  }
+
+  webFindPlayerBySubscription(id) {
+    if (id == null || id === '') return null;
+    const target = String(id);
+    let inactive = null;
+    for (const player of Object.keys(this.web.subscriptions)) {
+      const record = this.web.subscriptions[player];
+      if (!record || typeof record !== 'object') continue;
+      if (String(record.subscription_id == null ? '' : record.subscription_id) !== target) continue;
+      if (record.active !== false) return player;
+      if (!inactive) inactive = player;
+    }
+    return inactive;
+  }
+
+  saveWeb() {
+    writeJsonAtomic(this.webFile, this.web);
+  }
+}
+
+function isPlainObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
 function readJson(file, fallback) {
@@ -401,6 +601,125 @@ function launchSignature(searchParams, secret) {
   return { ok: true, sign, params: Object.fromEntries(entries) };
 }
 
+/* Подпись Prodamus: значения → строки, рекурсивная сортировка ключей
+   объектов (массивы сохраняют порядок), JSON.stringify, экранирование
+   всех '/' как '\/', HMAC-SHA256 с секретом страницы, hex.
+   Алгоритм из документации Prodamus для формы и уведомлений. */
+function prodamusSignature(data, secret) {
+  const json = JSON.stringify(sortKeysDeep(data)).replace(/\//g, '\\/');
+  return crypto.createHmac('sha256', String(secret)).update(json, 'utf8').digest('hex');
+}
+
+function sortKeysDeep(value) {
+  if (Array.isArray(value)) return value.map(sortKeysDeep);
+  if (isPlainObject(value)) {
+    const out = {};
+    for (const key of Object.keys(value).sort()) out[key] = sortKeysDeep(value[key]);
+    return out;
+  }
+  return value == null ? '' : String(value);
+}
+
+/* Проверка подписи уведомления. Сравнение — timingSafeEqual. */
+function prodamusVerify(data, signature, secret) {
+  if (signature == null || signature === '') return false;
+  const expected = prodamusSignature(data, secret);
+  return safeEqual(expected, String(signature).trim().toLowerCase());
+}
+
+/* application/x-www-form-urlencoded с bracket-ключами
+   (products[0][sku]=...) → nested-объект; числовые ключи 0..n-1 → массивы. */
+function parseBracketForm(raw) {
+  if (!raw) return {};
+  const params = raw instanceof URLSearchParams ? raw : new URLSearchParams(String(raw));
+  const root = {};
+  for (const [key, value] of params) assignBracket(root, key, value);
+  return bracketArrays(root);
+}
+
+function splitBracketKey(key) {
+  const head = String(key).match(/^([^\[\]]+)/);
+  if (!head) return null;
+  const parts = [head[1]];
+  const rest = String(key).slice(head[1].length);
+  const re = /\[([^\]]*)\]/g;
+  let match;
+  while ((match = re.exec(rest)) !== null) parts.push(match[1]);
+  return parts;
+}
+
+function assignBracket(root, key, value) {
+  const parts = splitBracketKey(key);
+  if (!parts || parts.length === 0) return;
+
+  let node = root;
+  for (let i = 0; i < parts.length; i += 1) {
+    const part = parts[i];
+    const last = i === parts.length - 1;
+
+    if (part === '') {
+      if (!Array.isArray(node)) return; // key[]= без массива-родителя
+      if (last) {
+        node.push(value);
+        return;
+      }
+      const child = {};
+      node.push(child);
+      node = child;
+      continue;
+    }
+
+    if (last) {
+      node[part] = value;
+      return;
+    }
+
+    let next = node[part];
+    const nextIsIndex = parts[i + 1] === '' || /^\d+$/.test(parts[i + 1]);
+    if (!isPlainObject(next) && !Array.isArray(next)) {
+      next = nextIsIndex ? [] : {};
+      node[part] = next;
+    }
+    node = next;
+  }
+}
+
+function bracketArrays(value) {
+  if (Array.isArray(value)) return value.map(bracketArrays);
+  if (!isPlainObject(value)) return value;
+
+  const keys = Object.keys(value);
+  const out = {};
+  for (const key of keys) out[key] = bracketArrays(value[key]);
+
+  if (keys.length > 0 && keys.every((key) => /^\d+$/.test(key))) {
+    const nums = keys.map(Number).sort((a, b) => a - b);
+    if (nums.every((n, idx) => n === idx)) return nums.map((n) => out[String(n)]);
+  }
+  return out;
+}
+
+/* nested-объект → application/x-www-form-urlencoded (bracket-ключи). */
+function flattenForm(data) {
+  const params = new URLSearchParams();
+  const walk = (value, key) => {
+    if (Array.isArray(value)) {
+      for (let i = 0; i < value.length; i += 1) walk(value[i], key + '[' + i + ']');
+      return;
+    }
+    if (isPlainObject(value)) {
+      for (const childKey of Object.keys(value)) {
+        walk(value[childKey], key === '' ? childKey : key + '[' + childKey + ']');
+      }
+      return;
+    }
+    params.append(key, value == null ? '' : String(value));
+  };
+
+  walk(data, '');
+  return params.toString();
+}
+
 /* ------------------------------------------------------------------ */
 /* HTTP-утилиты                                                        */
 /* ------------------------------------------------------------------ */
@@ -418,6 +737,17 @@ function sendJson(res, status, payload, cors, extraHeaders) {
     'X-Content-Type-Options': 'nosniff'
   }, cors || {}, extraHeaders || {});
   res.writeHead(status, headers);
+  res.end(body);
+}
+
+function sendText(res, status, text, extraHeaders) {
+  const body = Buffer.from(String(text), 'utf8');
+  res.writeHead(status, Object.assign({
+    'Content-Type': 'text/plain; charset=utf-8',
+    'Content-Length': body.length,
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff'
+  }, extraHeaders || {}));
   res.end(body);
 }
 
@@ -654,6 +984,286 @@ function handlePurchases(res, url, config, store, cors) {
   }, cors);
 }
 
+/* ------------------------------------------------------------------ */
+/* Prodamus: /pay/link, /pay/purchases, /pay/prodamus/webhook          */
+/* ------------------------------------------------------------------ */
+
+const PLAYER_RE = /^[0-9a-f]{32}$/;
+
+function newOrderNum() {
+  return 'web-' + Date.now().toString(36) + '-' + crypto.randomBytes(3).toString('hex');
+}
+
+function normalizePaymentDate(value) {
+  if (value == null || value === '') return null;
+  const text = String(value).trim();
+  const iso = text.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (iso) return iso[1] + '-' + iso[2] + '-' + iso[3];
+  const date = new Date(text);
+  if (!Number.isNaN(date.getTime())) return date.toISOString().slice(0, 10);
+  return text;
+}
+
+async function handlePayLink(req, res, config, store, cors) {
+  let body;
+  try {
+    const raw = (await readBody(req)).toString('utf8');
+    body = raw ? JSON.parse(raw) : {};
+  } catch (err) {
+    const tooLarge = err && err.statusCode === 413;
+    sendJson(res, tooLarge ? 413 : 400,
+      { ok: false, error: tooLarge ? 'body_too_large' : 'bad_json' }, cors);
+    return;
+  }
+
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    sendJson(res, 400, { ok: false, error: 'bad_request' }, cors);
+    return;
+  }
+
+  const player = String(body.player == null ? '' : body.player).trim().toLowerCase();
+  if (!PLAYER_RE.test(player)) {
+    sendJson(res, 400, { ok: false, error: 'invalid_player' }, cors);
+    return;
+  }
+
+  const sku = String(body.sku == null ? '' : body.sku).trim();
+  const item = Object.prototype.hasOwnProperty.call(PRODAMUS_CATALOG, sku) ? PRODAMUS_CATALOG[sku] : null;
+  if (!item) {
+    sendJson(res, 400, { ok: false, error: 'unknown_sku' }, cors);
+    return;
+  }
+
+  if (!config.prodamusFormUrl || !config.prodamusSecret || !config.publicUrl) {
+    log('[prodamus] /pay/link: не заданы PRODAMUS_FORM_URL/PRODAMUS_SECRET/PUBLIC_URL');
+    sendJson(res, 503, { ok: false, error: 'not_configured' }, cors);
+    return;
+  }
+  if (item.kind === 'subscription' && !config.prodamusSubscriptionId) {
+    log('[prodamus] /pay/link: для sub_sky не задан PRODAMUS_SUBSCRIPTION_ID');
+    sendJson(res, 503, { ok: false, error: 'not_configured' }, cors);
+    return;
+  }
+
+  const orderNum = newOrderNum();
+  const data = {
+    do: 'link',
+    order_id: orderNum,
+    customer_extra: player,
+    _param_player: player
+  };
+
+  if (item.kind === 'subscription') {
+    data.subscription = config.prodamusSubscriptionId;
+  } else {
+    data.products = [{ name: item.title, price: String(item.price), quantity: '1', sku: item.id }];
+    data.currency = 'rub';
+  }
+
+  data.urlReturn = config.publicUrl + '/';
+  data.urlSuccess = config.publicUrl + '/?paid=1';
+  data.urlNotification = config.publicUrl + '/pay/prodamus/webhook';
+  if (config.prodamusSys) data.sys = config.prodamusSys;
+
+  /* Сохраняем pending до похода к Prodamus: webhook должен восстановить sku,
+     даже если ответ формы потеряется. */
+  store.webPending(orderNum, {
+    player,
+    sku: item.id,
+    kind: item.kind,
+    created_at: new Date().toISOString()
+  });
+
+  const signature = prodamusSignature(data, config.prodamusSecret);
+  const search = new URLSearchParams(flattenForm(data));
+  search.set('signature', signature);
+  const target = config.prodamusFormUrl + '?' + search.toString();
+
+  let responseText = '';
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), PRODAMUS_FETCH_TIMEOUT_MS);
+    try {
+      const upstream = await fetch(target, {
+        method: 'GET',
+        signal: controller.signal,
+        headers: { Accept: 'text/plain, text/html;q=0.9, */*;q=0.8' }
+      });
+      responseText = (await upstream.text()).trim();
+      if (!upstream.ok) {
+        log('[prodamus] form HTTP ' + upstream.status + ' order=' + orderNum);
+        sendJson(res, 502, { ok: false, error: 'prodamus_unavailable' }, cors);
+        return;
+      }
+    } finally {
+      clearTimeout(timer);
+    }
+  } catch (err) {
+    log('[prodamus] form недоступна order=' + orderNum + ': ' +
+        (err && err.name === 'AbortError' ? 'timeout' : String(err && err.message || err)));
+    sendJson(res, 502, { ok: false, error: 'prodamus_unavailable' }, cors);
+    return;
+  }
+
+  if (!/^https?:\/\//i.test(responseText)) {
+    log('[prodamus] form вернула не ссылку order=' + orderNum + ' body=' +
+        JSON.stringify(responseText.slice(0, 120)));
+    sendJson(res, 502, { ok: false, error: 'bad_response' }, cors);
+    return;
+  }
+
+  log('[prodamus] link sku=' + item.id + ' player=' + player + ' order=' + orderNum);
+  sendJson(res, 200, { ok: true, url: responseText }, cors);
+}
+
+function handlePayPurchases(res, url, store, cors) {
+  const player = String(url.searchParams.get('player') || '').trim().toLowerCase();
+  if (!PLAYER_RE.test(player)) {
+    sendJson(res, 400, { ok: false, error: 'invalid_player' }, cors);
+    return;
+  }
+
+  sendJson(res, 200, {
+    ok: true,
+    orders: store.webListOrders(player),
+    subscription: store.webSubscription(player)
+  }, cors);
+}
+
+async function handleProdamusWebhook(req, res, config, store) {
+  let data;
+  try {
+    const raw = (await readBody(req)).toString('utf8');
+    data = parseBracketForm(raw);
+  } catch (err) {
+    const tooLarge = err && err.statusCode === 413;
+    sendText(res, tooLarge ? 413 : 400, tooLarge ? 'body_too_large' : 'bad_request');
+    return;
+  }
+
+  if (!data || typeof data !== 'object' || Object.keys(data).length === 0) {
+    sendText(res, 400, 'bad_request');
+    return;
+  }
+
+  if (!config.prodamusSecret) {
+    log('[prodamus] webhook: PRODAMUS_SECRET не задан — уведомление отклонено');
+    sendText(res, 500, 'not_configured');
+    return;
+  }
+
+  const signature = req.headers.sign == null ? '' : String(req.headers.sign).trim();
+  let test = false;
+  let verified = prodamusVerify(data, signature, config.prodamusSecret);
+  if (!verified && config.prodamusTestMode &&
+      prodamusVerify(data, signature, config.prodamusSecret + 'demo')) {
+    verified = true;
+    test = true;
+  }
+  if (!verified) {
+    log('[prodamus] webhook: неверная подпись order=' +
+        String(data.order_num || data.order_id || '-'));
+    sendText(res, 400, 'bad_signature');
+    return;
+  }
+
+  const sub = isPlainObject(data.subscription) ? data.subscription : null;
+  const subId = sub && sub.id != null ? String(sub.id) : '';
+  const action = String(
+    (sub && (sub.action_code || sub.type)) || data.notification_code || data.action_code || ''
+  ).toLowerCase();
+  const stopped = /deactivation|deactivate|finish/.test(action);
+
+  let player = String(data._param_player || '').trim().toLowerCase();
+  if (!PLAYER_RE.test(player)) player = String(data.customer_extra || '').trim().toLowerCase();
+  if (!PLAYER_RE.test(player) && subId) {
+    player = String(store.webFindPlayerBySubscription(subId) || '');
+  }
+  if (!PLAYER_RE.test(player)) {
+    log('[prodamus] webhook: не удалось определить игрока order=' +
+        String(data.order_num || data.order_id || '-') + ' sub=' + (subId || '-'));
+    sendText(res, 200, 'success');
+    return;
+  }
+
+  if (stopped) {
+    store.webDeactivateSubscription(player);
+    log('[prodamus] webhook: подписка выключена player=' + player + ' action=' + action);
+    sendText(res, 200, 'success');
+    return;
+  }
+
+  const status = String(data.payment_status || '').toLowerCase();
+  if (status !== 'success') {
+    log('[prodamus] webhook: status=' + (status || '-') + ' order=' +
+        String(data.order_num || data.order_id || '-') + ' — без начисления');
+    sendText(res, 200, 'success');
+    return;
+  }
+
+  const orderNum = data.order_num != null ? String(data.order_num)
+    : (data.order_id != null ? String(data.order_id) : '');
+  let pending = orderNum ? store.webGetPending(orderNum) : null;
+  if (!pending && data.order_id != null) pending = store.webGetPending(String(data.order_id));
+
+  let sku = pending ? String(pending.sku || '') : '';
+  if (!sku && (sub || store.webSubscription(player))) sku = 'sub_sky';
+
+  const item = sku && Object.prototype.hasOwnProperty.call(PRODAMUS_CATALOG, sku)
+    ? PRODAMUS_CATALOG[sku]
+    : null;
+  if (!item) {
+    log('[prodamus] webhook: неизвестный sku=' + (sku || '-') + ' order=' + (orderNum || '-'));
+    sendText(res, 200, 'success');
+    return;
+  }
+
+  const orderId = data.order_id != null ? String(data.order_id) : orderNum;
+  if (!orderId) {
+    log('[prodamus] webhook: нет order_id/order_num — начисление пропущено');
+    sendText(res, 200, 'success');
+    return;
+  }
+
+  const paymentNum = sub && sub.payment_num != null ? String(sub.payment_num) : '';
+  const key = orderId + (sub ? ':' + paymentNum : '');
+
+  let gems = item.gems;
+  if (item.kind === 'subscription') {
+    const prev = store.webSubscription(player);
+    const num = paymentNum === '' ? null : Number(paymentNum);
+    const first = !prev || (Number.isFinite(num) && num <= 1);
+    gems = first ? SUB_FIRST_GEMS : SUB_RENEWAL_GEMS;
+  }
+
+  const result = store.webCharge({
+    key,
+    order_id: orderId,
+    player,
+    sku: item.id,
+    gems,
+    kind: item.kind,
+    test,
+    subscription_id: subId || null,
+    payment_num: paymentNum === '' ? null : paymentNum,
+    created_at: fromUnixSeconds(data.date) || new Date().toISOString()
+  });
+
+  if (item.kind === 'subscription') {
+    store.webSetSubscription(player, {
+      active: true,
+      subscription_id: subId || config.prodamusSubscriptionId || null,
+      next_payment: normalizePaymentDate(sub && (sub.date_next_payment || sub.next_payment)),
+      payment_num: paymentNum === '' ? null : Number(paymentNum)
+    });
+  }
+
+  log('[prodamus] charged order=' + orderId + ' player=' + player + ' sku=' + item.id +
+      ' gems=' + result.order.gems +
+      (result.duplicate ? ' duplicate=1' : '') + (test ? ' test=1' : ''));
+  sendText(res, 200, 'success');
+}
+
 function handleStaticGem(res, cors) {
   res.writeHead(200, Object.assign({
     'Content-Type': 'image/png',
@@ -668,7 +1278,7 @@ function handleStaticGem(res, cors) {
 /* Роутер                                                              */
 /* ------------------------------------------------------------------ */
 
-async function handleRequest(req, res, config, store) {
+async function handleRequest(req, res, config, store, cloud) {
   let url;
   try {
     url = new URL(req.url, 'http://' + (req.headers.host || 'localhost'));
@@ -727,6 +1337,40 @@ async function handleRequest(req, res, config, store) {
     return;
   }
 
+  if (url.pathname === '/pay/link') {
+    if (method !== 'POST') {
+      sendJson(res, 405, { ok: false, error: 'method_not_allowed' }, corsHeaders);
+      return;
+    }
+    await handlePayLink(req, res, config, store, corsHeaders);
+    return;
+  }
+
+  if (url.pathname === '/pay/purchases') {
+    if (method !== 'GET') {
+      sendJson(res, 405, { ok: false, error: 'method_not_allowed' }, corsHeaders);
+      return;
+    }
+    handlePayPurchases(res, url, store, corsHeaders);
+    return;
+  }
+
+  if (url.pathname === '/pay/prodamus/webhook') {
+    if (method !== 'POST') {
+      sendJson(res, 405, { ok: false, error: 'method_not_allowed' }, {});
+      return;
+    }
+    await handleProdamusWebhook(req, res, config, store);
+    return;
+  }
+
+  /* Облачные сейвы: /save/register, /save/get, /save/put.
+     Покупки вплавляются в сейв сервером (см. server/cloud.js). */
+  if (url.pathname.indexOf('/save/') === 0) {
+    const handled = await handleCloudRequest(req, res, url, config, cloud, corsHeaders);
+    if (handled) return;
+  }
+
   if (url.pathname === '/static/gem.png') {
     handleStaticGem(res, corsHeaders);
     return;
@@ -742,9 +1386,21 @@ async function handleRequest(req, res, config, store) {
 function createPaymentsServer(options) {
   const config = normalizeConfig(options);
   const store = new Store(config.dataDir);
+  const cloud = new CloudStore({
+    dir: path.join(config.dataDir, 'cloud'),
+    maxBytes: config.cloudMaxBytes,
+    pending: {
+      list: function (playerKey) {
+        const key = String(playerKey || '');
+        if (key.indexOf('web:') === 0) return store.webListOrders(key.slice(4));
+        if (key.indexOf('vk:') === 0) return store.listOrders(key.slice(3));
+        return [];
+      }
+    }
+  });
 
   const server = http.createServer((req, res) => {
-    handleRequest(req, res, config, store).catch((err) => {
+    handleRequest(req, res, config, store, cloud).catch((err) => {
       log('[payments] ERROR ' + (err && err.message ? err.message : String(err)));
       if (res.headersSent) {
         try { res.end(); } catch (e) { /* ignore */ }
@@ -757,6 +1413,7 @@ function createPaymentsServer(options) {
 
   server.config = config;
   server.store = store;
+  server.cloud = cloud;
   return server;
 }
 
@@ -773,6 +1430,11 @@ function start() {
   if (!config.appId) {
     log('[payments] WARNING: VK_APP_ID не задан — проверка app_id отключена');
   }
+  if (!config.prodamusSecret) {
+    log('[payments] WARNING: PRODAMUS_SECRET не задан — /pay/link вернёт 503, webhook отклоняется');
+  } else if (!config.prodamusFormUrl) {
+    log('[payments] WARNING: PRODAMUS_FORM_URL не задан — /pay/link вернёт 503');
+  }
 
   server.listen(config.port, config.host, () => {
     const address = server.address();
@@ -781,6 +1443,8 @@ function start() {
     log('[payments] data dir: ' + config.dataDir);
     log('[payments] public url: ' + (config.publicUrl || '(не задан, photo_url отключён)'));
     log('[payments] allowed origins: ' + config.allowedOrigins);
+    log('[payments] prodamus: ' + (config.prodamusFormUrl || '(не задан)') +
+        (config.prodamusTestMode ? ' (test mode)' : ''));
   });
 
   const shutdown = (signal) => {
@@ -800,9 +1464,14 @@ if (require.main === module) {
 
 module.exports = {
   CATALOG,
+  PRODAMUS_CATALOG,
   createPaymentsServer,
   normalizeConfig,
   notificationSignature,
   launchSignature,
+  prodamusSignature,
+  prodamusVerify,
+  parseBracketForm,
+  flattenForm,
   Store
 };
