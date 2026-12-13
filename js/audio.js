@@ -886,5 +886,15 @@
     });
   }
 
+  /* Явная остановка/возобновление звука для VKWebAppViewHide/Restore.
+     visibilitychange уже обрабатывается ниже; это дополнение для ВК. */
+  A.suspend = function () {
+    if (A.ctx && A.ctx.state === 'running') A.ctx.suspend().catch(function () {});
+  };
+
+  A.resume = function () {
+    if (A.ctx && A.ctx.state === 'suspended') A.ctx.resume().catch(function () {});
+  };
+
   window.Sky.Audio = A;
 })();

@@ -29,6 +29,8 @@
     sdk: null,
     player: null,
     launchParams: null,
+    authError: '',
+    _vkBound: false,
     _saveQueued: null,
     /* Подписка «Небесный пропуск» с сервера (web). null — не загружена. */
     webSubscription: null,
@@ -84,6 +86,7 @@
             const player = await this.sdk.getPlayer({ scopes: false });
             this.player = player;
           } catch (e) { /* гость */ }
+          this.applyPlatformMode();
           return this.id;
         } catch (e) {
           console.warn('[platform] Яндекс SDK не инициализировался', e);
@@ -96,6 +99,9 @@
           await window.vkBridge.send('VKWebAppInit', {});
           this.id = 'vk';
           this._parseLaunch();
+          this._bindVkEvents();
+          this.applyPlatformMode();
+          await this.verifyLaunch();
           return this.id;
         } catch (e) {
           console.warn('[platform] VK Bridge не инициализировался', e);
@@ -103,7 +109,88 @@
       }
 
       this.id = 'local';
+      /* Если страница открыта с VK-параметрами, но bridge не поднялся,
+         всё равно считаем это VK-контекстом: нельзя показывать оплату
+         картой внутри ВК (правила 5.2.5). */
+      this.applyPlatformMode();
+      if (this._vkContext()) await this.verifyLaunch();
       return this.id;
+    },
+
+    /* Публичный признак VK-контекста: используется UI и оплатой. */
+    isVkContext() {
+      return this._vkContext();
+    },
+
+    /* Скрываем в ВК всё, что относится к standalone-сайту: юридические
+       ссылки и оплату картой. Класс на body читает CSS. */
+    applyPlatformMode() {
+      try {
+        document.body.classList.toggle('vk-mode', this._vkContext());
+      } catch (e) { /* ignore */ }
+    },
+
+    /* Проверка подписи launch-параметров на сервере (правила 1.2.2).
+       invalid_sign/bad_app/missing_sign — блокируем запуск;
+       offline/no_server — играем офлайн, но без платежей. */
+    async verifyLaunch() {
+      if (!this._vkContext()) return { ok: true, mode: 'local' };
+      const params = this.launchParams || this._parseLaunch();
+      if (!params.sign || !params.vk_user_id) {
+        this.authError = 'missing_sign';
+        return { ok: false, error: 'missing_sign' };
+      }
+      const base = this.paymentsUrl || (window.location && window.location.origin) || '';
+      const q = new URLSearchParams();
+      for (const key in params) {
+        if (params[key] == null) continue;
+        q.set(key, String(params[key]));
+      }
+      try {
+        const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+        const timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 5000);
+        let res;
+        try {
+          res = await fetch(base + '/vk/auth?' + q.toString(), {
+            credentials: 'omit',
+            signal: ctrl ? ctrl.signal : undefined
+          });
+        } finally {
+          clearTimeout(timer);
+        }
+        const data = await res.json().catch(function () { return {}; });
+        if (res.ok && data && data.ok === true) {
+          this.authError = '';
+          return { ok: true, user_id: data.user_id };
+        }
+        if (res.status === 404 || res.status === 405) {
+          this.authError = 'no_server';
+          return { ok: false, error: 'no_server' };
+        }
+        /* Любой отказ сервера (403/400/503) — невалидный запуск:
+           дубликаты vk_*, плохая подпись, чужой app_id и т.п. */
+        this.authError = 'invalid_sign';
+        return { ok: false, error: this.authError };
+      } catch (e) {
+        this.authError = 'offline';
+        return { ok: false, error: 'offline' };
+      }
+    },
+
+    /* VK: звук не должен играть после сворачивания приложения (2.2.5). */
+    _bindVkEvents() {
+      if (this._vkBound || !window.vkBridge || typeof window.vkBridge.subscribe !== 'function') return;
+      this._vkBound = true;
+      try {
+        window.vkBridge.subscribe(function (ev) {
+          const type = ev && ev.detail && ev.detail.type;
+          if (type === 'VKWebAppViewHide') {
+            if (Sky.Audio && Sky.Audio.suspend) Sky.Audio.suspend();
+          } else if (type === 'VKWebAppViewRestore') {
+            if (Sky.Audio && Sky.Audio.resume) Sky.Audio.resume();
+          }
+        });
+      } catch (e) { /* ignore */ }
     },
 
     /* Launch-параметры VK: серверу нужны ВСЕ vk_*-поля для проверки подписи (sig). */
@@ -226,7 +313,7 @@
        адрес API и playerId, по которому сервер помнит заказы. */
     canWebPay() {
       return this.paymentsEnabled === true && !!this.paymentsUrl &&
-        this.id === 'local' && !!this.playerId();
+        this.id === 'local' && !this._vkContext() && !!this.playerId();
     },
 
     /* vk — покупки за голоса; web — карта/СБП через Prodamus; null — нельзя. */

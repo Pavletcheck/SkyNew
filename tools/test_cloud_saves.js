@@ -295,6 +295,40 @@ async function main() {
   check('payments: повторно не начислено',
     getAgain.json.save.resources.gems === 180 && getAgain.json.credited === 0, getAgain.json);
 
+  /* VK launch auth (правила 1.2.2). */
+  const vkAuthParams = { vk_app_id: '54902168', vk_user_id: '777', vk_platform: 'web' };
+  const vkAuthQuery = new URLSearchParams(vkAuthParams);
+  vkAuthQuery.set('sign', launchSignature(vkAuthParams, secret));
+  const vkAuthOk = await request(payPort, 'GET', '/vk/auth?' + vkAuthQuery.toString());
+  check('VK auth: подпись принята', vkAuthOk.status === 200 && vkAuthOk.json.ok === true, vkAuthOk.json);
+  const vkAuthBad = await request(payPort, 'GET',
+    '/vk/auth?vk_app_id=54902168&vk_user_id=777&sign=bad');
+  check('VK auth: плохая подпись отклонена',
+    vkAuthBad.status === 403 && vkAuthBad.json.error === 'invalid_sign', vkAuthBad.json);
+
+  /* Проверка мусорных значений сейва (правила 1.2.3). */
+  const badSave = JSON.parse(JSON.stringify(getAgain.json.save));
+  badSave.resources.gems = -5;
+  const badPut = await request(payPort, 'POST', '/save/put', {
+    player: cloudPlayer, token: saveToken, rev: getAgain.json.rev, save: badSave
+  });
+  check('save: отрицательные алмазы отклонены',
+    badPut.status === 400 && badPut.json.error === 'save_bad_resources', badPut.json);
+
+  /* Удаление данных по требованию (правила 1.1.10). */
+  const del = await request(payPort, 'POST', '/save/delete', {
+    player: cloudPlayer, token: saveToken
+  });
+  check('delete: данные удалены', del.status === 200 && del.json.ok === true, del.json);
+  const afterDelete = await request(payPort, 'GET',
+    '/save/get?player=' + encodeURIComponent(cloudPlayer) + '&token=' + saveToken);
+  check('delete: сейв и токен недоступны', afterDelete.status === 403 &&
+    afterDelete.json.error === 'not_registered', afterDelete.json);
+  const purchasesAfter = await request(payPort, 'GET', '/pay/purchases?player=' + gamePlayer);
+  check('delete: покупки обезличены',
+    purchasesAfter.json && purchasesAfter.json.ok && purchasesAfter.json.orders.length === 0,
+    purchasesAfter.json);
+
   await close(payServer);
   try { fs.rmSync(payDir, { recursive: true, force: true }); } catch (e) { /* ignore */ }
 

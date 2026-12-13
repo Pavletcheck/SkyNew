@@ -431,15 +431,51 @@
     try { await preloadStartArt(); } catch (e) { console.warn('[assets] старт без части графики', e); }
 
     setProgress(1, 'Готово');
+    const authBlocked = !!(Sky.Platform && (
+      Sky.Platform.authError === 'invalid_sign' ||
+      Sky.Platform.authError === 'bad_app' ||
+      Sky.Platform.authError === 'missing_sign'
+    ));
+    if (authBlocked) {
+      const st = document.getElementById('loader-status');
+      if (st) st.textContent = 'Откройте игру через ВКонтакте';
+    }
+    const showAuthBlock = function () {
+      if (!Sky.UI || !Sky.UI.modal) return;
+      Sky.UI.modal({
+        title: 'Запуск не из ВКонтакте',
+        icon: '#i-lock',
+        bodyHTML: '<div class="modal-text" style="margin:0 0 4px">' +
+          'Не удалось проверить параметры запуска. Откройте игру заново из каталога ВКонтакте.</div>',
+        actions: [{ label: 'Понятно', kind: 'primary', icon: '#i-check' }],
+        dismissible: true
+      });
+    };
+
     const play = document.getElementById('btn-play');
     if (play) {
       play.classList.remove('hidden');
       let starting = false;
       play.addEventListener('click', () => {
+        if (authBlocked) { showAuthBlock(); return; }
         if (starting) return;
         starting = true;
         try { if (Sky.Audio && Sky.Audio.play) Sky.Audio.play('click'); } catch (e) { /* mute */ }
         startGame();
+      });
+    }
+
+    /* Стартовое меню: все опции доступны до начала игры (правила 4.2.10). */
+    const menu = document.getElementById('btn-menu');
+    if (menu) {
+      menu.classList.remove('hidden');
+      menu.addEventListener('click', () => {
+        if (authBlocked) { showAuthBlock(); return; }
+        try { if (Sky.Audio && Sky.Audio.play) Sky.Audio.play('click'); } catch (e) { /* mute */ }
+        startGame();
+        setTimeout(function () {
+          if (Sky.UI && Sky.UI.openProfile) Sky.UI.openProfile();
+        }, 350);
       });
     }
 

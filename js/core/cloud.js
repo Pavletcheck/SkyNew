@@ -491,6 +491,30 @@
     });
   };
 
+  /* Удаление облачных данных по требованию игрока (правила ВК 1.1.10). */
+  Cloud.deleteAll = function () {
+    if (!Cloud.playerKey) return Promise.resolve({ ok: true, local: true });
+    const body = Cloud.mode === 'vk'
+      ? { vk: vkParams() }
+      : { player: Cloud.playerKey, token: readLS(TOKEN_KEY) };
+    return requestJson('/save/delete', { method: 'POST', body: body }).then(function (res) {
+      if (res.status === 200 && res.json && res.json.ok === true) {
+        removeLS(META_KEY);
+        removeLS(CONFLICT_KEY);
+        removeLS(FORCE_SERVER_KEY);
+        removeLS(TOKEN_KEY);
+        removeLS(ID_KEY);
+        Cloud.save = null;
+        Cloud.rev = 0;
+        Cloud.enabled = false;
+        return { ok: true };
+      }
+      return { ok: false, status: res.status, error: (res.json && res.json.error) || 'error' };
+    }).catch(function () {
+      return { ok: false, error: 'offline' };
+    });
+  };
+
   /* Ответ на cloud:conflict в main.js. */
   if (Sky.Bus && Sky.Bus.on) {
     Sky.Bus.on('cloud:conflict', function () {

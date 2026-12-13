@@ -343,13 +343,15 @@
         '<img src="' + esc(src) + '" alt="" loading="lazy">' +
         '<span>' + esc(u.name || id) + '</span></button>';
     }).join('');
+    const canUpload = !(Sky.Platform && typeof Sky.Platform.isVkContext === 'function' &&
+      Sky.Platform.isVkContext());
     const bodyHTML = [
       '<div class="avatar-grid">' + grid + '</div>',
       '<div class="avatar-actions">',
-      '  <button type="button" class="btn btn-green" data-avatar-upload>' + icon('plus') + '<span>Загрузить фото</span></button>',
+      canUpload ? '  <button type="button" class="btn btn-green" data-avatar-upload>' + icon('plus') + '<span>Загрузить фото</span></button>' : '',
       '  <button type="button" class="btn btn-dark" data-avatar-remove>' + icon('trash') + '<span>Убрать</span></button>',
       '</div>',
-      '<input type="file" class="avatar-file" accept="image/png,image/jpeg,image/webp" data-avatar-file hidden>'
+      canUpload ? '<input type="file" class="avatar-file" accept="image/png,image/jpeg,image/webp" data-avatar-file hidden>' : ''
     ].join('');
     const panel = UI.modal({
       title: 'Аватар',
@@ -456,6 +458,8 @@
       '    <button type="button" class="btn btn-green prof-action" data-act="battles">' + icon('swords') + '<span>Журнал боёв</span></button>',
       '    <button type="button" class="btn btn-dark prof-action" data-act="settings">' + icon('gear') + '<span>Настройки</span></button>',
       '    <button type="button" class="btn btn-dark prof-action" data-act="how">' + icon('check') + '<span>Как играть</span></button>',
+      '    <button type="button" class="btn btn-dark prof-action" data-act="support">' + icon('people') + '<span>Поддержка</span></button>',
+      '    <button type="button" class="btn btn-red prof-action" data-act="delete">' + icon('trash') + '<span>Удалить данные</span></button>',
       '  </div>',
       '</div>'
     ].join('');
@@ -519,6 +523,48 @@
           sfx('click');
           if (UI.openHowTo) UI.openHowTo();
           else UI.toast('Подсказки загружаются…', 'bad', '#i-star');
+          return;
+        }
+        if (act === 'support') {
+          sfx('click');
+          const url = (Sky.Config && Sky.Config.SUPPORT_URL) || 'mailto:support@skynew.space';
+          try {
+            if (/^https?:/i.test(url)) window.open(url, '_blank', 'noopener');
+            else window.location.href = url;
+          } catch (e) { UI.toast('Поддержка: ' + url, 'bad', '#i-people'); }
+          return;
+        }
+        if (act === 'delete') {
+          sfx('click');
+          UI.modal({
+            title: 'Удалить мои данные?',
+            icon: '#i-trash',
+            bodyHTML: '<div class="prof-note">' + icon('trash') +
+              '<span>Будут удалены облачный сейв, покупки и настройки на сервере. Локальный прогресс тоже очистится. Отменить это нельзя.</span></div>',
+            actions: [
+              { label: 'Отмена', kind: 'dark', icon: '#i-x' },
+              {
+                label: 'Удалить', kind: 'red', icon: '#i-trash',
+                onClick: function () {
+                  const done = function () {
+                    try { localStorage.clear(); } catch (e) { /* ignore */ }
+                    window.location.reload();
+                  };
+                  if (Sky.Cloud && typeof Sky.Cloud.deleteAll === 'function') {
+                    Promise.resolve(Sky.Cloud.deleteAll()).then(function (r) {
+                      if (r && r.ok) done();
+                      else UI.toast('Не удалось удалить данные. Попробуйте позже.', 'bad', '#i-x');
+                    }).catch(function () {
+                      UI.toast('Не удалось удалить данные. Попробуйте позже.', 'bad', '#i-x');
+                    });
+                  } else {
+                    done();
+                  }
+                }
+              }
+            ],
+            dismissible: true
+          });
           return;
         }
         if (act === 'avatar') {

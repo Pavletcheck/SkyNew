@@ -105,6 +105,16 @@ function saveProblem(save, maxBytes) {
   }
   if (!Array.isArray(save.buildings)) return 'save_missing_buildings';
   if (!isPlainObject(save.resources)) return 'save_missing_resources';
+  if (save.buildings.length > 1000) return 'save_too_many_buildings';
+  if (save.name != null && String(save.name).length > 64) return 'save_bad_name';
+  if (save.avatar != null && String(save.avatar).length > 400000) return 'save_bad_avatar';
+  if (save.gemOrders != null && !isPlainObject(save.gemOrders)) return 'save_bad_gem_orders';
+  const resources = save.resources;
+  for (const key of ['gold', 'elixir', 'dark', 'gems']) {
+    if (resources[key] == null) continue;
+    const value = Number(resources[key]);
+    if (!Number.isFinite(value) || value < 0 || value > 1e12) return 'save_bad_resources';
+  }
   let bytes;
   try {
     bytes = Buffer.byteLength(JSON.stringify(save), 'utf8');
@@ -203,6 +213,21 @@ class CloudStore {
     const expected = launchSignature(params, appSecret);
     if (!safeEqual(expected, sign)) return { ok: false, error: 'bad_sign' };
     return { ok: true, player: 'vk:' + String(userId) };
+  }
+
+  /* Удаление данных игрока по его требованию (правила ВК 1.1.10). */
+  deleteAll(player) {
+    const key = String(player);
+    try {
+      fs.unlinkSync(this._playerFile(key));
+    } catch (err) {
+      if (!err || err.code !== 'ENOENT') throw err;
+    }
+    if (this.tokens.players[key]) {
+      delete this.tokens.players[key];
+      writeJsonAtomic(this.tokensFile, this.tokens);
+    }
+    return { ok: true };
   }
 
   _inject(record, save) {
@@ -367,7 +392,7 @@ function webAuthFrom(source, config) {
 }
 
 /* Возвращает true, если маршрут обработан. */
-async function handleCloudRequest(req, res, url, config, cloud, corsHeaders) {
+async function handleCloudRequest(req, res, url, config, cloud, corsHeaders, forget) {
   const method = req.method || 'GET';
   const pathname = url.pathname;
   const jsonHeaders = Object.assign({}, corsHeaders || {});
@@ -391,6 +416,38 @@ async function handleCloudRequest(req, res, url, config, cloud, corsHeaders) {
       return true;
     }
     sendJson(res, 200, { ok: true, rev: result.rev || 0 }, jsonHeaders);
+    return true;
+  }
+
+  if (pathname === '/save/delete') {
+    if (method !== 'POST') {
+      sendJson(res, 405, { ok: false, error: 'method_not_allowed' }, jsonHeaders);
+      return true;
+    }
+    let body;
+    try {
+      body = await readJsonBody(req, 4096);
+    } catch (err) {
+      sendJson(res, err.statusCode || 400, { ok: false, error: 'bad_json' }, jsonHeaders);
+      return true;
+    }
+
+    let auth;
+    if (body.player != null) {
+      const web = webAuthFrom(body);
+      auth = web.ok ? Object.assign({}, web, cloud.authWeb(web.player, web.token)) : web;
+    } else {
+      auth = cloud.authVk(vkParamsFrom(body), config.appId, config.appSecret);
+    }
+    if (!auth.ok) {
+      sendJson(res, auth.error === 'not_configured' ? 503 : 403,
+        { ok: false, error: auth.error }, jsonHeaders);
+      return true;
+    }
+
+    cloud.deleteAll(auth.player);
+    if (typeof forget === 'function') forget(auth.player);
+    sendJson(res, 200, { ok: true }, jsonHeaders);
     return true;
   }
 

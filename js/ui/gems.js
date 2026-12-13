@@ -223,6 +223,9 @@
 
   function packCards() {
     const state = purchaseState();
+    /* В ВК до подключения платежей и на сайте без эквайринга не показываем
+       неработающие кнопки (правила ВК 2.3.6, 4.1.3). */
+    if (state !== 'ready' && state !== 'web') return '';
     return GEM_PACKS.map(function (p) {
       const ready = state === 'ready';
       const web = state === 'web';
@@ -615,28 +618,33 @@
       btn: builderBtn
     });
 
-    const body = [
-      '<div class="gs-body">',
-      '  <div class="gs-balance">' + icon('#i-gem') + '<b>' + fmt(gems) + '</b><span>' + gemWord(gems) + '</span></div>',
+    const shopCards = packCards() + subscriptionCard();
+    const shopSection = shopCards ? [
       '  <div class="gs-sec">' + icon('#i-gem') + '<span>Пополнить</span></div>',
-      '  <div class="gs-cards">' + packCards() + subscriptionCard() + '</div>',
+      '  <div class="gs-cards">' + shopCards + '</div>',
       '  <div class="gs-note">' + icon('#i-gem') +
         '<span>' + (purchaseMode() === 'web'
           ? 'Оплата картой или СБП через Prodamus. Алмазы — виртуальная ценность, возврату не подлежат. 12+. Нужно согласие родителей.'
           : 'Покупка за голоса ВКонтакте. Алмазы — виртуальная ценность, обмену и возврату не подлежат. Нужно согласие родителей.') +
-        '</span></div>',
+        '</span></div>'
+    ] : [];
+
+    const body = [
+      '<div class="gs-body">',
+      '  <div class="gs-balance">' + icon('#i-gem') + '<b>' + fmt(gems) + '</b><span>' + gemWord(gems) + '</span></div>'
+    ].concat(shopSection).concat([
       '  <div class="gs-sec">' + icon('#i-gold') + '<span>Ресурсы</span></div>',
       '  <div class="gs-cards">' + resourceCards() + '</div>',
       '  <div class="gs-sec">' + icon('#i-star') + '<span>Подарки</span></div>',
       '  <div class="gs-cards">' + dailyCard + adCard + smallCard + bigCard + '</div>',
       ads ? '' : '<div class="gs-note">' + icon('#i-gem') +
-        '<span>Реклама работает в <b>Яндекс Играх</b> и <b>ВКонтакте</b>. Здесь подарки и достижения тоже дают алмазы.</span></div>',
+        '<span>Реклама доступна на этой платформе. Здесь подарки и достижения тоже дают алмазы.</span></div>',
       '  <div class="gs-sec">' + icon('#i-hammer') + '<span>Бригады</span></div>',
       '  <div class="gs-cards">' + builderCard + '</div>',
       '  <div class="gs-note">' + icon('#i-clock') +
         '<span>Ускорять стройку можно в карточке здания — 1 алмаз = 1 минута.</span></div>',
       '</div>'
-    ].join('');
+    ]).join('');
 
     const panel = UI.modal({
       title: 'Магазин алмазов',

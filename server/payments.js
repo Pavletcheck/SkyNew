@@ -68,6 +68,36 @@ const SUB_RENEWAL_GEMS = 200;
 const PRODAMUS_FETCH_TIMEOUT_MS = 8000;
 const PENDING_TTL_MS = 30 * 24 * 3600 * 1000;
 
+/* Простые лимиты запросов (правила ВК 1.2.6). In-memory, на процесс:
+   для одного VPS этого достаточно; при нескольких процессах нужен Redis. */
+const RATE_BUCKETS = new Map();
+
+function requestIp(req) {
+  const x = req.headers && (req.headers['x-real-ip'] || req.headers['x-forwarded-for']);
+  if (x) return String(x).split(',')[0].trim();
+  return req.socket && req.socket.remoteAddress ? String(req.socket.remoteAddress) : 'unknown';
+}
+
+function rateAllow(key, limit, windowMs) {
+  const now = Date.now();
+  let bucket = RATE_BUCKETS.get(key);
+  if (!bucket || now - bucket.start >= windowMs) {
+    bucket = { start: now, count: 0 };
+    RATE_BUCKETS.set(key, bucket);
+  }
+  bucket.count += 1;
+  if (RATE_BUCKETS.size > 5000) {
+    for (const [k, v] of RATE_BUCKETS) {
+      if (now - v.start > windowMs) RATE_BUCKETS.delete(k);
+    }
+  }
+  return bucket.count <= limit;
+}
+
+function rateLimited(res, corsHeaders) {
+  sendJson(res, 429, { ok: false, error: 'rate_limited' }, corsHeaders);
+}
+
 const NOTIFICATION_TYPES = new Set([
   'get_item',
   'get_item_test',
@@ -488,6 +518,60 @@ class Store {
       if (!inactive) inactive = player;
     }
     return inactive;
+  }
+
+  /* Удаление данных игрока по требованию (правила ВК 1.1.10).
+     Сейв и токен удаляет CloudStore; здесь обезличиваем покупки,
+     сохраняя записи для бухгалтерии. */
+  forgetPlayer(playerKey) {
+    const key = String(playerKey || '');
+    const now = new Date().toISOString();
+
+    if (key.indexOf('web:') === 0) {
+      const token = key.slice(4);
+      let changed = false;
+      for (const orderKey of Object.keys(this.web.orders)) {
+        const order = this.web.orders[orderKey];
+        if (!order || String(order.player) !== token) continue;
+        order.player = 'deleted';
+        order.deleted_at = now;
+        order.updated_at = now;
+        changed = true;
+      }
+      for (const pendingKey of Object.keys(this.web.pending)) {
+        const entry = this.web.pending[pendingKey];
+        if (!entry || String(entry.player) !== token) continue;
+        delete this.web.pending[pendingKey];
+        changed = true;
+      }
+      if (this.web.subscriptions[token]) {
+        delete this.web.subscriptions[token];
+        changed = true;
+      }
+      if (changed) this.saveWeb();
+      return { ok: true };
+    }
+
+    if (key.indexOf('vk:') === 0) {
+      const userId = key.slice(3);
+      let changed = false;
+      for (const orderKey of Object.keys(this.orders.orders)) {
+        const order = this.orders.orders[orderKey];
+        if (!order || String(order.user_id) !== userId) continue;
+        order.user_id = null;
+        order.deleted_at = now;
+        order.updated_at = now;
+        changed = true;
+      }
+      if (changed) this.saveOrders();
+      if (this.players.players[userId]) {
+        delete this.players.players[userId];
+        this.savePlayers();
+      }
+      return { ok: true };
+    }
+
+    return { ok: false, error: 'bad_player' };
   }
 
   saveWeb() {
@@ -1264,6 +1348,31 @@ async function handleProdamusWebhook(req, res, config, store) {
   sendText(res, 200, 'success');
 }
 
+function handleVkAuth(res, url, config, cors) {
+  if (!config.appSecret) {
+    sendJson(res, 503, { ok: false, error: 'not_configured' }, cors);
+    return;
+  }
+  const verified = launchSignature(url.searchParams, config.appSecret);
+  if (!verified.ok) {
+    sendJson(res, 403, {
+      ok: false,
+      error: verified.reason === 'bad_sign' ? 'invalid_sign' : verified.reason
+    }, cors);
+    return;
+  }
+  const params = verified.params || {};
+  if (!params.vk_user_id || !/^\d+$/.test(String(params.vk_user_id))) {
+    sendJson(res, 403, { ok: false, error: 'missing_sign' }, cors);
+    return;
+  }
+  if (config.appId && String(params.vk_app_id || '') !== String(config.appId)) {
+    sendJson(res, 403, { ok: false, error: 'bad_app' }, cors);
+    return;
+  }
+  sendJson(res, 200, { ok: true, user_id: Number(params.vk_user_id) }, cors);
+}
+
 function handleStaticGem(res, cors) {
   res.writeHead(200, Object.assign({
     'Content-Type': 'image/png',
@@ -1319,6 +1428,19 @@ async function handleRequest(req, res, config, store, cloud) {
     return;
   }
 
+  if (url.pathname === '/vk/auth') {
+    if (method !== 'GET') {
+      sendJson(res, 405, { ok: false, error: 'method_not_allowed' }, corsHeaders);
+      return;
+    }
+    if (!rateAllow('vkauth:' + requestIp(req), 60, 60000)) {
+      rateLimited(res, corsHeaders);
+      return;
+    }
+    handleVkAuth(res, url, config, corsHeaders);
+    return;
+  }
+
   if (url.pathname === '/vk/payments') {
     if (method !== 'POST') {
       sendJson(res, 405, { ok: false, error: 'method_not_allowed' }, corsHeaders);
@@ -1333,6 +1455,10 @@ async function handleRequest(req, res, config, store, cloud) {
       sendJson(res, 405, { ok: false, error: 'method_not_allowed' }, corsHeaders);
       return;
     }
+    if (!rateAllow('vkpurch:' + requestIp(req), 60, 60000)) {
+      rateLimited(res, corsHeaders);
+      return;
+    }
     handlePurchases(res, url, config, store, corsHeaders);
     return;
   }
@@ -1340,6 +1466,10 @@ async function handleRequest(req, res, config, store, cloud) {
   if (url.pathname === '/pay/link') {
     if (method !== 'POST') {
       sendJson(res, 405, { ok: false, error: 'method_not_allowed' }, corsHeaders);
+      return;
+    }
+    if (!rateAllow('paylink:' + requestIp(req), 15, 60000)) {
+      rateLimited(res, corsHeaders);
       return;
     }
     await handlePayLink(req, res, config, store, corsHeaders);
@@ -1364,10 +1494,19 @@ async function handleRequest(req, res, config, store, cloud) {
     return;
   }
 
-  /* Облачные сейвы: /save/register, /save/get, /save/put.
+  /* Облачные сейвы: /save/register, /save/get, /save/put, /save/delete.
      Покупки вплавляются в сейв сервером (см. server/cloud.js). */
   if (url.pathname.indexOf('/save/') === 0) {
-    const handled = await handleCloudRequest(req, res, url, config, cloud, corsHeaders);
+    const ip = requestIp(req);
+    const limitOk = url.pathname === '/save/delete'
+      ? rateAllow('savedel:' + ip, 10, 60000)
+      : rateAllow('save:' + ip, 300, 60000);
+    if (!limitOk) {
+      rateLimited(res, corsHeaders);
+      return;
+    }
+    const handled = await handleCloudRequest(req, res, url, config, cloud, corsHeaders,
+      function (playerKey) { return store.forgetPlayer(playerKey); });
     if (handled) return;
   }
 

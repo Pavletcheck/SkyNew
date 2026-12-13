@@ -36,6 +36,10 @@
       enabled: false
     },
 
+    /* Публичный канал поддержки (правила ВК 2.4.1). Замените на почту
+       или сообщество ВК. */
+    SUPPORT_URL: 'mailto:support@skynew.space',
+
     COLORS: {
       grass1: '#6fae4f',
       grass2: '#66a447',

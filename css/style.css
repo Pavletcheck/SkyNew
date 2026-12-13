@@ -792,6 +792,18 @@ body.sky-profile-open #dock {
   opacity: .92; padding: 4px 2px;
 }
 .loader-links a:hover { opacity: 1; }
+.loader-actions {
+  z-index: 1;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+  gap: 10px; margin-top: 6px;
+}
+.loader-actions .btn { min-width: 150px; }
+/* В ВК юридические страницы сайта не нужны: там действуют документы ВК. */
+body.vk-mode .legal-links { display: none !important; }
+@media (max-width: 430px) {
+  .loader-actions { gap: 8px; }
+  .loader-actions .btn { min-width: 132px; }
+}
 @media (max-width: 430px) {
   .loader-links { gap: 6px 12px; }
   .loader-links a { font-size: 13px; }

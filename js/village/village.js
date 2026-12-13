@@ -170,7 +170,7 @@
       const items = [
         { id: 'shop', label: 'Строить', icon: 'i-hammer', onClick: () => this.openShop() },
         { id: 'attack', label: 'В бой', icon: 'i-swords', big: true, onClick: () => this.attack() },
-        { id: 'profile', label: 'Ещё', icon: 'i-people', onClick: () => this.openProfile() }
+        { id: 'profile', label: 'Меню', icon: 'i-people', onClick: () => this.openProfile() }
       ];
       if (Sky.UI && Sky.UI.setDock) {
         const profileOpen = !!(Sky.UI._profileIsOpen && Sky.UI._profileIsOpen());
