@@ -465,17 +465,16 @@
       });
     }
 
-    /* Стартовое меню: все опции доступны до начала игры (правила 4.2.10). */
-    const menu = document.getElementById('btn-menu');
-    if (menu) {
-      menu.classList.remove('hidden');
-      menu.addEventListener('click', () => {
+    /* Шестерёнка на экране загрузки: только профиль, игра не стартует.
+       Профиль открывается поверх лоадера (fromLoader), крестик возвращает
+       к экрану загрузки с «Играть». */
+    const gear = document.getElementById('btn-settings');
+    if (gear) {
+      gear.classList.remove('hidden');
+      gear.addEventListener('click', function () {
         if (authBlocked) { showAuthBlock(); return; }
         try { if (Sky.Audio && Sky.Audio.play) Sky.Audio.play('click'); } catch (e) { /* mute */ }
-        startGame();
-        setTimeout(function () {
-          if (Sky.UI && Sky.UI.openProfile) Sky.UI.openProfile();
-        }, 350);
+        if (Sky.UI && Sky.UI.openProfile) Sky.UI.openProfile({ fromLoader: true });
       });
     }
 

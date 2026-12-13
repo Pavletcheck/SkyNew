@@ -132,13 +132,15 @@
   function updateFab() {
     const g = game();
     if (!g || !fab) return;
+    const locked = !(Sky.State && Sky.State.defenseUnlocked && Sky.State.defenseUnlocked());
     const n = Sky.State.unseenRaids ? Sky.State.unseenRaids() : 0;
     if (badgeEl) {
       badgeEl.textContent = n > 9 ? '9+' : String(n);
       badgeEl.hidden = n <= 0;
     }
-    fab.setAttribute('aria-label', 'Журнал бурь' + (n > 0 ? ': новых ' + n : ''));
-    fab.style.display = (onVillage() && !panelOpen()) ? '' : 'none';
+    fab.setAttribute('aria-label', locked ? 'Бури откроются на Цитадели 2'
+      : ('Журнал бурь' + (n > 0 ? ': новых ' + n : '')));
+    fab.style.display = (onVillage() && !panelOpen() && !locked) ? '' : 'none';
     if (fab.style.display !== 'none') requestAnimationFrame(placeFab);
   }
 
@@ -193,7 +195,10 @@
   }
 
   function journalBody(g) {
-    const list = Array.isArray(g.defenseLog) ? g.defenseLog : [];
+    const unlocked = !(Sky.State && Sky.State.defenseUnlocked) || Sky.State.defenseUnlocked();
+    // В журнале только реальные бури: старые фейковые записи игнорируем.
+    const list = (Array.isArray(g.defenseLog) ? g.defenseLog : [])
+      .filter(function (e) { return e && e.real === true; });
     const summary = Sky.State.defenseSummary ? Sky.State.defenseSummary() : { rating: 0, defenses: 0, walls: 0, traps: 0 };
     const top = [
       shieldBanner(),
@@ -204,10 +209,14 @@
       '<div class="df-rating">Звёзд<br><b>' + fmt(g.defenseStars || 0) + '</b></div></div>'
     ].join('');
 
+    if (!unlocked) {
+      return top + '<div class="df-empty">' + icon('lock') +
+        'Бури откроются на Цитадели 2.<br>Пока журнал пуст.</div>';
+    }
+
     if (!list.length) {
       return top + '<div class="df-empty">' + icon('shield') +
-        'Пока тихо.<br>Бури приходят, даже когда ты не в игре.</div>' +
-        '<div class="df-note">После каждой бури потеряется не больше 5 % складов.</div>';
+        'Пока тихо.<br>Реальных нападений ещё не было.</div>';
     }
 
     const cards = list.slice(0, 5).map(cardHTML).join('');
@@ -250,18 +259,12 @@
   function onVillageEnter() {
     if (!onVillage() || !game()) return;
     buildFab();
-    let res = { generated: 0, reports: [] };
-    try {
-      if (Sky.State.checkRaids) res = Sky.State.checkRaids({ now: Date.now() });
-    } catch (e) { console.warn('[defense] бури', e); }
+    // Автобурь больше нет: на входе только показываем уже реальные отчёты.
     updateFab();
-
-    if (res.generated > 0) {
-      // Если поверх деревни уже открыта другая панель — только бейдж и тост.
-      if (panelOpen()) {
-        toast('Бурь: ' + res.generated, 'bad', '#i-shield');
-        return;
-      }
+    const n = (Sky.State && Sky.State.unseenRaids) ? Sky.State.unseenRaids() : 0;
+    if (n > 0) {
+      // Если поверх деревни уже открыта другая панель — только бейдж.
+      if (panelOpen()) return;
       clearTimeout(autoT);
       autoT = setTimeout(function () {
         if (!onVillage() || panelOpen()) return;
@@ -305,6 +308,11 @@
   }
 
   Sky.Defense.open = openJournal;
-  Sky.Defense.check = function () { return Sky.State.checkRaids({ now: Date.now() }); };
+  // В игре авто-бурь нет: check() только смотрит состояние, если не передан
+  // force (ручной вызов для отладки/тестов).
+  Sky.Defense.check = function (opts) {
+    const o = Object.assign({ now: Date.now() }, opts || {});
+    return Sky.State.checkRaids(o);
+  };
   Sky.Defense.refresh = updateFab;
 })();

@@ -111,8 +111,8 @@ node tools/build_release.js --out dist
 **Статус: развёрнут — `https://skynew.space/` (IP `5.63.159.82`).**
 Игра и сервер платежей живут на одном домене: Caddy/HTTPS отдаёт статику из
 `dist/`, а `/vk/*`, `/health` и `/static/*` проксирует на Node.js.
-`https://skynew.space/health` возвращает `{"ok":true}`. GitHub Pages остаётся
-запасным каналом и витриной.
+`https://skynew.space/health` возвращает `{"ok":true}`. GitHub Pages
+отключён; единственный канал — VPS, а бэкап — git-репозиторий.
 
 ```bash
 node tools/build_release.js --out dist --allow-large   # 264 МБ > 100 МБ
@@ -123,13 +123,10 @@ tar -czf skynew-dist.tar.gz -C dist .
 Полная инструкция: [`server/deploy/README.md`](server/deploy/README.md) —
 VPS, DNS, сборка, установка, ВК «Размещение» и «Платежи», обновления.
 
-### GitHub Pages (запасной канал)
+### GitHub Pages
 
-Сайт по-прежнему собирается из `dist/` через Actions
-(`.github/workflows/pages.yml`) и публикуется на
-`https://pavletcheck.github.io/SkyNew/`. Это резервный вход и витрина:
-ВКонтакте указывает на `https://skynew.space/`, а не на Pages. Платежи
-работают только через API на `skynew.space`.
+Отключён 13.12.2026. Репозиторий GitHub используется только как бэкап
+исходников, не как хостинг. Сайт и API — на VPS.
 
 ### Яндекс Игры
 1. Собрать `dist/` и загрузить его содержимое в консоль разработчика
@@ -146,7 +143,7 @@ VPS, DNS, сборка, установка, ВК «Размещение» и «�
 2. VK Bridge подгружается автоматически, если в URL есть `vk_*`
    (`vk_app_id`, `vk_user_id`, `vk_platform`); отдельный `<script>` не нужен.
    `Sky.Platform` определяет VK в том числе внутри iframe.
-3. Игра и API развёрнуты на VPS reg.ru; GitHub Pages — запасной канал и витрина.
+3. Игра и API развёрнуты на VPS reg.ru; GitHub Pages отключён, git — только бэкап.
 4. Платежи — на том же домене: `https://skynew.space/vk/payments`
    (сервер `server/`, инструкция `server/deploy/README.md`). Сейчас
    `PAYMENTS.enabled: false`, поэтому магазин работает как витрина:

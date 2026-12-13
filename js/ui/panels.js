@@ -1228,13 +1228,15 @@
     const need = barracksNeed(u);
     const dark = !!(Sky.State.unitIsDark && Sky.State.unitIsDark(u.id));
     const bLvl = (Sky.State.barracksLevelFor && Sky.State.barracksLevelFor(u.id)) || 0;
+    const barrUp = !!(Sky.State.isBarracksUpgradingFor && Sky.State.isBarracksUpgradingFor(u.id));
     const locked = bLvl < need;
     const lockName = dark ? 'Логово ' : 'Казарма ';
+    const lockText = barrUp ? 'Улучшается' : (lockName + need);
     return [
       '<div class="unit-card' + (locked ? ' locked-barracks' : '') + '" data-unit="' + esc(u.id) + '">',
       '  <div class="uc-art"><canvas></canvas>' +
         (have > 0 ? '<span class="uc-count">×' + have + '</span>' : '') +
-        (locked ? '<div class="uc-lock">' + icon('lock') + '<b>' + lockName + need + '</b></div>' : '') +
+        (locked ? '<div class="uc-lock">' + icon('lock') + '<b>' + lockText + '</b></div>' : '') +
         '</div>',
       '  <div class="uc-name">' + esc(u.name || u.id) + '</div>',
       '  <div class="uc-lvl">Ур. ' + lvl + (nextLvl ? ' <span class="uc-next">→ ' + nextLvl + '</span>' : '') + '</div>',
@@ -1260,6 +1262,7 @@
     const lvl = (Sky.State.heroLevel && Sky.State.heroLevel(u.id)) || 0;
     const next = (u.levels && u.levels[lvl]) || null;
     const altar = opts.altar != null ? opts.altar : heroAltarLvl();
+    const altarUp = !!(Sky.State.isBuildingUpgrading && Sky.State.isBuildingUpgrading('hero_altar'));
     const th = opts.th != null ? opts.th : thLevel();
     const thNeed = Math.max((u.unlockTH || 1), next ? (next.th || 1) : 0);
     const altarLocked = altar <= 0;
@@ -1285,10 +1288,10 @@
         costHTML = '<div class="uc-cost dark">' + icon('#i-dark') + '<span>' + fmt(next.cost || 0) + '</span></div>';
       }
       if (altarLocked) {
-        label = 'Нужен Зал';
+        label = altarUp ? 'Зал улучшается' : 'Нужен Зал';
         dis = ' disabled';
         cls += ' poor';
-        note = 'Построй Зал героев';
+        note = altarUp ? 'Идёт улучшение Зала героев' : 'Построй Зал героев';
       } else if (thLocked) {
         label = 'Нужна ' + thName() + ' ' + thNeed;
         dis = ' disabled';
@@ -2150,6 +2153,8 @@
       const boost = (Sky.State.boostCost && Sky.State.boostCost(out.left)) || 1;
       const canBoost = gems >= boost;
       return [
+        '<div class="dep-note">' + icon('hammer') +
+        '<span>Улучшается — здание не работает до конца работ</span></div>',
         '<button type="button" class="btn btn-primary sheet-timer" disabled>',
         '  <span class="sheet-timer-row">' + icon('clock') +
         '<span class="js-left">Готово через ' + timeStr(out.left) + '</span></span>',

@@ -2,7 +2,7 @@
 /* SkyNew — сборка чистого релиза.
  *
  * Копирует в dist/ только то, что нужно игре в браузере:
- *   index.html, legal.html (оферта/политика/оплата), version.json, .nojekyll,
+ *   index.html, legal.html (оферта/политика/оплата), version.json,
  *   css/, js/, assets/audio/, assets3d/manifest.json и все WebP, на которые
  *   он ссылается.
  *
@@ -285,7 +285,6 @@ function main() {
   copyRel('index.html', outDir, stats);
   copyRel('legal.html', outDir, stats);
   copyRel(VERSION_REL, outDir, stats);
-  copyRel('.nojekyll', outDir, stats);
   copyRel(MANIFEST_REL, outDir, stats);
   copyDir('css', outDir, stats);
   copyDir('js', outDir, stats);

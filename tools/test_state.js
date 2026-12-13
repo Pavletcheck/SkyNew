@@ -1474,36 +1474,54 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   const g = S.game;
   g.obstacles = [];
   g.lastObstacle = Date.now();
-  ok('бури: поля журнала созданы', Array.isArray(g.defenseLog) && g.defenseLog.length === 0 &&
+  ok('бури: новый сейв — пустой журнал и нулевые счётчики',
+    Array.isArray(g.defenseLog) && g.defenseLog.length === 0 &&
     g.lastRaid > 0 && g.defenseStars === 0 && g.raidsRepelled === 0 && g.raidPending === false,
     { log: g.defenseLog.length, lastRaid: g.lastRaid, stars: g.defenseStars });
+
+  ok('бури: до Цитадели 2 закрыты', S.defenseUnlocked() === false &&
+    S.unseenRaids() === 0, { unlocked: S.defenseUnlocked() });
 
   const early = S.checkRaids({ now: g.lastRaid + 7 * 3600 * 1000, seed: 11 });
   ok('бури: раньше 8 часов тихо', early.generated === 0 && g.defenseLog.length === 0, early);
 
-  const onTime = S.checkRaids({ now: g.lastRaid + 8 * 3600 * 1000 + 1, seed: 11 });
-  ok('бури: после 8 часов приходит 1–3', onTime.generated >= 1 && onTime.generated <= 3 &&
-    g.defenseLog.length === onTime.generated, { res: onTime, log: g.defenseLog.length });
-  ok('бури: у отчёта есть звёзды и потери', onTime.reports.every(r =>
-    r.stars >= 0 && r.stars <= 3 && r.loss && typeof r.loss.gold === 'number'), onTime.reports);
+  const auto = S.checkRaids({ now: g.lastRaid + 8 * 3600 * 1000 + 1, seed: 11 });
+  ok('бури: авто-бурь нет — по таймеру отчёты не создаются',
+    auto.generated === 0 && g.defenseLog.length === 0, { auto, log: g.defenseLog.length });
+
+  const th1 = S.checkRaids({ force: true, count: 2, seed: 11 });
+  ok('бури: на TH1 нет бурь даже с force',
+    th1.generated === 0 && th1.locked === true && th1.needTH === 2 &&
+    g.defenseLog.length === 0, th1);
+
+  raiseTH(2);
+  const onTime = S.checkRaids({ force: true, count: 2, seed: 11 });
+  ok('бури: TH2 + force создаёт реальные отчёты', onTime.generated === 2 &&
+    g.defenseLog.length === 2 && onTime.reports.every(r =>
+      r.real === true && r.stars >= 0 && r.stars <= 3 &&
+      r.loss && typeof r.loss.gold === 'number'), onTime.reports);
 }
 
 {
-  // тестовый интервал
+  // force больше не зависит от таймера: авто-бурь в игре нет
   Sky.Config.DEFENSE_INTERVAL_MS = 2 * 3600 * 1000;
   S.newGame();
   const g = S.game;
+  raiseTH(2);
   const early = S.checkRaids({ now: g.lastRaid + 1 * 3600 * 1000, seed: 5 });
   const due = S.checkRaids({ now: g.lastRaid + 2 * 3600 * 1000 + 1, seed: 5 });
+  const forced = S.checkRaids({ force: true, count: 1, seed: 5 });
   delete Sky.Config.DEFENSE_INTERVAL_MS;
-  ok('бури: тестовый интервал учитывается', early.generated === 0 && due.generated >= 1,
-    { early: early.generated, due: due.generated });
+  ok('бури: тестовый интервал не включает авто-бури, force работает всегда',
+    early.generated === 0 && due.generated === 0 && forced.generated === 1,
+    { early: early.generated, due: due.generated, forced: forced.generated });
 }
 
 {
   S.newGame();
   const g = S.game;
   g.obstacles = [];
+  raiseTH(2);
   g.resources = { gold: 100000, elixir: 50000, dark: 10000, gems: 321 };
   g.trophies = 777;
   const before = { gold: g.resources.gold, elixir: g.resources.elixir, dark: g.resources.dark, gems: g.resources.gems, trophies: g.trophies };
@@ -1531,6 +1549,7 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   S.newGame();
   const g = S.game;
   g.obstacles = [];
+  raiseTH(2);
   for (let i = 0; i < 8; i++) S.checkRaids({ force: true, count: 3, seed: 1000 + i });
   ok('бури: журнал хранит максимум 20', g.defenseLog.length === 20 && g.raidSeq === 24,
     { log: g.defenseLog.length, seq: g.raidSeq });
@@ -1542,6 +1561,7 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   S.newGame();
   const g = S.game;
   g.obstacles = [];
+  raiseTH(2);
   const res = S.checkRaids({ force: true, count: 2, seed: 77 });
   ok('бури: raidPending и непрочитанные', g.raidPending === true && S.unseenRaids() === 2, {
     pending: g.raidPending, unseen: S.unseenRaids(), res
@@ -1574,6 +1594,42 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
 }
 
 {
+  // реальные и фейковые записи: журнал и счётчики видят только real:true
+  S.newGame();
+  const g = S.game;
+  g.obstacles = [];
+  raiseTH(2);
+  g.defenseLog.unshift({
+    id: 99, at: Date.now(), stars: 3, repelled: false,
+    lossPct: 0.05, loss: { gold: 0, elixir: 0, dark: 0 }, seen: false
+  });
+  ok('бури: фейковая запись без real не считается',
+    g.defenseLog.length === 1 && S.unseenRaids() === 0, S.unseenRaids());
+
+  store[Sky.Config.SAVE_KEY] = JSON.stringify(g);
+  S.game = null;
+  S.load();
+  ok('бури: при загрузке фейковые записи удаляются',
+    Array.isArray(S.game.defenseLog) && S.game.defenseLog.length === 0,
+    S.game.defenseLog && S.game.defenseLog.length);
+
+  const beforeGold = S.amount('gold');
+  const real = S.recordDefense({
+    stars: 2, rating: 20, power: 60,
+    loss: { gold: 100, elixir: 50, dark: 0 }, lossPct: 0.02, seed: 7
+  });
+  ok('бури: recordDefense пишет реальный отчёт (real:true) и списывает потери',
+    !!real && real.real === true && S.game.defenseLog.length === 1 &&
+    S.amount('gold') === beforeGold - real.loss.gold && S.unseenRaids() === 1,
+    { real, log: S.game.defenseLog.length, gold: S.amount('gold'), beforeGold });
+
+  S.game.defenseLog.unshift({ id: 100, at: Date.now(), stars: 1, seen: false });
+  ok('бури: фейковая запись не попадает в счётчик новых',
+    S.game.defenseLog.length === 2 && S.unseenRaids() === 1, S.unseenRaids());
+  S.game.defenseLog = S.game.defenseLog.filter(e => e.real === true);
+}
+
+{
   // рейтинг обороны зависит от пушек/стен
   S.newGame();
   const g = S.game;
@@ -1601,6 +1657,173 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
     { rUp, r1, r2, r0 });
   cannonTest.upTo = null;
   cannonTest.upEnd = null;
+}
+
+/* ================= здания на улучшении не работают ================= */
+{
+  // золотая жила
+  S.newGame();
+  const g = S.game;
+  g.obstacles = [];
+  g.resources.gold = 100000;
+  const mine = g.buildings.find(b => b.type === 'gold_mine');
+  mine.lastCollect = Date.now() - 3600 * 1000;
+  mine.stored = 0;
+  const beforeUpgrade = S.pendingLoot(mine);
+  const up = S.upgrade(mine.uid);
+  ok('улучшение жилы: накопленное сброшено, добыча остановлена',
+    up.ok && S.isUpgrading(mine) && beforeUpgrade > 0 && mine.stored === 0 &&
+    S.pendingLoot(mine) === 0 && S.collectorInfo(mine) === null,
+    { up, before: beforeUpgrade, pending: S.pendingLoot(mine), info: S.collectorInfo(mine) });
+
+  const goldBeforeCollect = S.amount('gold');
+  ok('улучшение жилы: collect ничего не начисляет',
+    S.collect(mine.uid) === 0 && S.amount('gold') === goldBeforeCollect,
+    { got: S.collect(mine.uid), gold: S.amount('gold'), before: goldBeforeCollect });
+
+  const tDone = Date.now();
+  mine.upEnd = Date.now() - 1;
+  S.tick(true);
+  ok('после улучшения жила работает с нового уровня и не копит за время работ',
+    !S.isUpgrading(mine) && mine.level === 2 && mine.lastCollect >= tDone &&
+    S.pendingLoot(mine) <= 1 && S.collectorInfo(mine).perHour > 0,
+    { lvl: mine.level, lastCollect: mine.lastCollect, pending: S.pendingLoot(mine) });
+
+  mine.lastCollect = Date.now() - 3600 * 1000;
+  ok('после улучшения добыча снова идёт', S.pendingLoot(mine) > 0,
+    S.pendingLoot(mine));
+}
+
+{
+  // лагерь армии
+  S.newGame();
+  const g = S.game;
+  g.obstacles = [];
+  g.resources.gold = 1e6;
+  raiseTH(2);
+  g.resources.gold = 1e6;
+  g.resources.elixir = 1e5;
+  const camp = g.buildings.find(b => b.type === 'army_camp');
+  const capBefore = S.armyCap();
+  const up = S.upgrade(camp.uid);
+  ok('улучшение лагеря: вместимость 0, тренировка блокируется',
+    up.ok && capBefore === 20 && S.armyCap() === 0 &&
+    !S.canTrain('knight', 1), { up, capBefore, cap: S.armyCap() });
+
+  camp.upEnd = Date.now() - 1;
+  S.tick(true);
+  ok('после улучшения лагерь снова вмещает войска',
+    S.armyCap() === 30 && camp.level === 2, { cap: S.armyCap(), lvl: camp.level });
+}
+
+{
+  // казарма и очередь тренировки
+  S.newGame();
+  const g = S.game;
+  g.obstacles = [];
+  g.resources.gold = 100000;
+  g.resources.elixir = 100000;
+  const bar = g.buildings.find(b => b.type === 'barracks');
+  const tr = S.train('knight', 1);
+  ok('казарма: тренировка поставлена до улучшения',
+    tr.ok && g.training.length === 1, { tr, q: g.training });
+
+  const job = g.training[0];
+  job.endAt = Date.now() - 1000; // партия уже «готова», но казарма уходит на работы
+  const up = S.upgrade(bar.uid);
+  ok('казарма: улучшение блокирует тренировку',
+    up.ok && S.barracksLevel() === 0 && S.isBarracksUpgradingFor('knight') &&
+    !S.canTrain('knight', 1), { up, lvl: S.barracksLevel() });
+
+  S.tick(true);
+  ok('во время улучшения очередь стоит и войска не начисляются',
+    !g.army.knight && g.training.length === 1 && job.endAt > Date.now(),
+    { army: g.army, q: g.training.length, endAt: job.endAt, now: Date.now() });
+
+  const blocked = S.train('knight', 1);
+  ok('во время улучшения новая тренировка запрещена с понятной причиной',
+    !blocked.ok && blocked.error === 'Казарма улучшается', blocked);
+
+  bar.upEnd = Date.now() - 1;
+  S.tick(true);
+  ok('после улучшения казарма снова тренирует',
+    S.barracksLevel() === 2 && S.canTrain('knight', 1),
+    { lvl: S.barracksLevel(), can: S.canTrain('knight', 1) });
+
+  job.endAt = Date.now() - 1;
+  S.tick(true);
+  ok('обученные до улучшения войска не потеряны',
+    (g.army.knight || 0) === 1 && g.training.length === 0,
+    { army: g.army, q: g.training.length });
+}
+
+{
+  // Мастерская: исследование заблокировано, пока идёт улучшение
+  S.newGame();
+  const g = S.game;
+  g.obstacles = [];
+  raiseTH(4);
+  g.resources.gold = 1e6;
+  g.resources.elixir = 1e6;
+  const lab = S.place('laboratory', 0, 0, true).building;
+  const up = S.upgrade(lab.uid);
+  ok('Мастерская: улучшение блокирует исследование',
+    up.ok && S.isBuildingUpgrading('laboratory') &&
+    S.researchError('knight') === 'Мастерская улучшается' &&
+    !S.canResearch('knight'), { up, err: S.researchError('knight') });
+
+  lab.upEnd = Date.now() - 1;
+  S.tick(true);
+  ok('после улучшения Мастерская снова исследует',
+    S.labLevel() === 2 && S.researchError('knight') === '',
+    { lvl: S.labLevel(), err: S.researchError('knight') });
+}
+
+{
+  // Котёл чар: варка и исследование заклинаний заблокированы
+  S.newGame();
+  const g = S.game;
+  g.obstacles = [];
+  raiseTH(6);
+  g.resources.gold = 1e6;
+  g.resources.elixir = 1e6;
+  g.resources.gems = 1000;
+  const fac = S.place('spell_factory', 0, 0, true).building;
+  const up = S.upgrade(fac.uid);
+  ok('Котёл чар: улучшение блокирует варку',
+    up.ok && S.isBuildingUpgrading('spell_factory') &&
+    S.brewError('lightning') === 'Котёл чар улучшается' &&
+    !S.canBrew('lightning', 1), { up, err: S.brewError('lightning') });
+
+  fac.upEnd = Date.now() - 1;
+  S.tick(true);
+  ok('после улучшения Котёл чар снова варит',
+    S.spellFactoryLevel() === 2 && S.canBrew('lightning', 1),
+    { lvl: S.spellFactoryLevel(), can: S.canBrew('lightning', 1) });
+}
+
+{
+  // Алтарь героев: найм/улучшение героя заблокированы
+  S.newGame();
+  const g = S.game;
+  g.obstacles = [];
+  raiseTH(8);
+  g.resources.gold = 1e9;
+  g.resources.elixir = 1e9;
+  g.resources.dark = 1e6;
+  const altar = S.place('hero_altar', 0, 0, true).building;
+  const hire = S.upgradeHero('king');
+  const up = S.upgrade(altar.uid);
+  const blockedHero = S.upgradeHero('king');
+  ok('Алтарь: улучшение блокирует найм/улучшение героя',
+    hire.ok && up.ok && S.isBuildingUpgrading('hero_altar') &&
+    !blockedHero.ok && blockedHero.error === 'Алтарь улучшается',
+    { hire, up, blockedHero });
+
+  altar.upEnd = Date.now() - 1;
+  S.tick(true);
+  ok('после улучшения Алтарь снова работает', S.heroAltarLevel() === 2,
+    S.heroAltarLevel());
 }
 
 // ================= ПвП-матчмейкинг =================
@@ -2271,7 +2494,7 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   g.resources.dark = 1e9;
   const baseRating = S.defenseRating();
   const altar = S.place('hero_altar', 10, 4);
-  if (altar.ok) altar.building.level = 1;
+  if (altar.ok) { altar.building.upEnd = Date.now() - 1; S.tick(true); }
   const hirePrince = S.upgradeHero('prince');
   const hireKing = S.upgradeHero('king');
   const hireQueen = S.upgradeHero('queen');
@@ -2449,6 +2672,7 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   S.newGame();
   const g = S.game;
   g.obstacles = [];
+  raiseTH(2);
   const now = 2000000000000;
   ok('щит: новый сейв без щита',
     g.shieldUntil === 0 && S.shieldLeft(now) === 0 && S.hasShield(now) === false,
@@ -2477,7 +2701,7 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
 }
 
 {
-  // Разгром базы бурей (3★) тоже даёт щит — набеги не идут стеной.
+  // Реальный разгром базы (3★) даёт щит — атаки не идут стеной.
   S.newGame();
   const g = S.game;
   g.obstacles = [];
@@ -2489,10 +2713,13 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   g.raidSeq = 0;
   g.shieldUntil = 0;
   const now = 1000000 + 8 * 3600 * 1000 + 1;
-  const raid = S.checkRaids({ now: now, count: 1, seed: 123 });
-  ok('щит: разгром базы на 3★ даёт 4 часа щита',
-    raid.generated === 1 && raid.reports[0].stars === 3 && raid.shield === 4 &&
-    S.shieldLeft(now) > 0,
+  const raid = S.recordDefense({
+    at: now, stars: 3, rating: 20, power: 90,
+    lossPct: 0.05, loss: { gold: 0, elixir: 0, dark: 0 }, seed: 123
+  });
+  ok('щит: реальный разгром базы на 3★ даёт 4 часа щита',
+    !!raid && raid.real === true && raid.stars === 3 && raid.shield === 4 &&
+    S.shieldLeft(now) > 0 && g.defenseLog.length === 1,
     { raid, left: S.shieldLeft(now) });
 }
 

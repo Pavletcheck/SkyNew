@@ -650,24 +650,30 @@
       }
     }
 
-    const dBadge = document.querySelector('.sky-defense-fab .d-badge');
-    const storms = !!(dBadge && !dBadge.hidden && (parseInt(dBadge.textContent, 10) || 0) > 0);
+    const stormsN = (Sky.State && Sky.State.unseenRaids) ? Sky.State.unseenRaids() : 0;
+    const storms = stormsN > 0;
+    const stormLocked = th < 2;
     const shieldMs = (Sky.State && Sky.State.shieldLeft) ? Sky.State.shieldLeft() : 0;
     const shielded = shieldMs > 0;
-    if (refs.stormDot) refs.stormDot.hidden = !storms || shielded;
+    if (refs.stormPill) refs.stormPill.hidden = stormLocked;
+    if (refs.stormDot) {
+      refs.stormDot.hidden = stormLocked || !storms || shielded;
+    }
     if (refs.stormTexts) {
-      const stormLabel = shielded ? 'щит' : storms ? 'есть' : 'тихо';
+      const stormLabel = stormLocked ? 'Цитадель 2' : shielded ? 'щит' : storms ? 'есть' : 'тихо';
       refs.stormTexts.forEach(function (n) { n.textContent = stormLabel; });
     }
     if (refs.stormPill) {
       refs.stormPill.classList.toggle('shielded', shielded);
       let stormTitle;
-      if (shielded) {
+      if (stormLocked) {
+        stormTitle = 'Бури откроются на Цитадели 2';
+      } else if (shielded) {
         const left = (Sky.Pvp && Sky.Pvp.formatLeft) ? Sky.Pvp.formatLeft(shieldMs)
           : Math.ceil(shieldMs / 60000) + 'м';
         stormTitle = 'Щит: бури не придут ещё ' + left;
       } else {
-        stormTitle = storms ? 'Бури: есть новые события' : 'Бури';
+        stormTitle = storms ? 'Бури: есть новые события' : 'Бури: тихо';
       }
       refs.stormPill.title = stormTitle;
       refs.stormPill.setAttribute('aria-label', stormTitle);

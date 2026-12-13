@@ -200,6 +200,20 @@
     '@media (max-width:340px){',
     '  .prof-actions{grid-template-columns:1fr;}',
     '  .avatar-grid{grid-template-columns:repeat(3,minmax(0,1fr));}',
+    '}',
+
+    /* Профиль, открытый с экрана загрузки: окно поверх лоадера,
+       сам лоадер остаётся видимым за полупрозрачным фоном. */
+    'body.sky-profile-loading .sky-profile{position:fixed;left:50%;right:auto;bottom:auto;top:50%;',
+    '  transform:translate(-50%,-50%);width:min(600px,calc(100vw - 24px));',
+    '  max-height:calc(100vh - 24px - var(--safe-t) - var(--safe-b));',
+    '  border-radius:22px;z-index:130;',
+    '  background:linear-gradient(180deg,rgba(58,76,115,.9),rgba(30,41,66,.84));}',
+    'body.sky-profile-loading #modal-root{z-index:140;}',
+    'body.sky-profile-loading #toast-root{z-index:150;}',
+    '@media (max-width:520px){',
+    '  body.sky-profile-loading .sky-profile{left:0;right:0;bottom:0;top:auto;transform:none;',
+    '    width:100%;max-height:calc(86vh - var(--safe-b));border-radius:24px 24px 0 0;}',
     '}'
   ].join('\n'));
 
@@ -589,6 +603,7 @@
   let shieldTimer = null;
   let hadDock = false;
   let dockWasHidden = false;
+  let fromLoaderMode = false;
 
   function startShieldTimer() {
     if (shieldTimer) { clearInterval(shieldTimer); shieldTimer = null; }
@@ -620,7 +635,8 @@
     return document.getElementById('scene-ui') || document.getElementById('ui') || document.body;
   }
 
-  function openProfile() {
+  function openProfile(opts) {
+    const fromLoader = !!(opts && opts.fromLoader);
     const S = Sky.State;
     if (!S || !S.game) {
       if (UI.toast) UI.toast('Профиль загружается…', 'bad', '#i-people');
@@ -634,26 +650,41 @@
     if (UI.closeSheet) UI.closeSheet(true);
     if (UI.closeArmy) UI.closeArmy();
 
-    hadDock = !!document.getElementById('dock');
-    dockWasHidden = hadDock ? document.getElementById('dock').classList.contains('hidden') : true;
-    if (UI.setDockVisible) UI.setDockVisible(false);
+    fromLoaderMode = fromLoader;
+    if (fromLoader) {
+      // Лоадер ещё видим: док/сцена не трогаем, профиль вешаем на #app,
+      // чтобы он не оказался внутри скрытого #ui.
+      hadDock = false;
+      dockWasHidden = true;
+    } else {
+      hadDock = !!document.getElementById('dock');
+      dockWasHidden = hadDock ? document.getElementById('dock').classList.contains('hidden') : true;
+      if (UI.setDockVisible) UI.setDockVisible(false);
+    }
 
     el = document.createElement('div');
-    el.className = 'sky-profile panel';
-    sceneUI().appendChild(el);
+    el.className = 'sky-profile panel' + (fromLoader ? ' sky-profile--loader' : '');
+    const host = fromLoader
+      ? (document.getElementById('app') || document.body)
+      : sceneUI();
+    host.appendChild(el);
     document.body.classList.add('sky-profile-open');
+    if (fromLoader) document.body.classList.add('sky-profile-loading');
     render();
     sfx('open');
   }
 
   function closeProfile(silent) {
     if (!el) return;
+    const wasFromLoader = fromLoaderMode;
     if (shieldTimer) { clearInterval(shieldTimer); shieldTimer = null; }
     if (el.parentNode) el.parentNode.removeChild(el);
     el = null;
+    fromLoaderMode = false;
     document.body.classList.remove('sky-profile-open');
+    document.body.classList.remove('sky-profile-loading');
     const sc = Sky.Scenes && Sky.Scenes.currentName;
-    if (hadDock && UI.setDockVisible && (!sc || sc === 'village')) {
+    if (!wasFromLoader && hadDock && UI.setDockVisible && (!sc || sc === 'village')) {
       UI.setDockVisible(!dockWasHidden);
     }
     hadDock = false;

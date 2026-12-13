@@ -9,9 +9,13 @@
   const OBSTACLE_MAX = 30;
   const OBSTACLE_PERIOD = 8 * 3600 * 1000;
 
-  // «Журнал бурь»: асинхронные набеги ботов без реального боя
+  // «Журнал бурь»: только реальные нападения.
+  // Автогенерации фейковых бурь нет: отчёты добавляет recordDefense()
+  // (или checkRaids({force:true}) в тестах).
   const DEFENSE_PERIOD = 8 * 3600 * 1000;
   const DEFENSE_LOG_MAX = 20;
+  // Бури открываются со 2-й Цитадели.
+  const DEFENSE_UNLOCK_TH = 2;
   // журнал боёв: только итоги, без реплеев
   const ATTACK_LOG_MAX = 30;
   const SHIELD_HOURS = 4;
@@ -296,16 +300,17 @@
           if (typeof g.shieldUntil !== 'number' || !isFinite(g.shieldUntil) || g.shieldUntil < 0) {
             g.shieldUntil = 0;
           }
-          // миграция журнала бурь: старые сейвы не должны сразу получать набеги
+          // миграция журнала бурь: старые сейвы не должны сразу получать набеги.
+          // Записи без флага real — фейковые (автогенерация прошлых версий):
+          // их выкидываем, в журнале живут только реальные события.
           if (!Array.isArray(g.defenseLog)) g.defenseLog = [];
-          g.defenseLog = g.defenseLog.slice(0, 20);
+          g.defenseLog = g.defenseLog.filter(e => e && typeof e === 'object' && e.real === true)
+            .slice(0, DEFENSE_LOG_MAX);
           for (const e of g.defenseLog) {
-            if (!e || typeof e !== 'object') continue;
             if (typeof e.seen !== 'boolean') e.seen = true;
           }
-          if (typeof g.lastRaid !== 'number' || !isFinite(g.lastRaid) || g.lastRaid <= 0) {
-            g.lastRaid = Date.now();
-          }
+          // Автобурь больше нет: таймер lastRaid не должен накопить «долг».
+          g.lastRaid = Date.now();
           if (typeof g.defenseStars !== 'number' || !isFinite(g.defenseStars) || g.defenseStars < 0) {
             g.defenseStars = 0;
           }
@@ -1109,6 +1114,19 @@
 
     isUpgrading(b) { return !!(b.upTo && b.upEnd && b.upEnd > this.now()); },
 
+    // Улучшается ли здание данного типа, и при этом нет другого рабочего
+    // здания того же типа. Пока идёт улучшение, здание полностью неактивно.
+    isBuildingUpgrading(type) {
+      if (!this.game || !type) return false;
+      let upgrading = false;
+      for (const b of this.game.buildings) {
+        if (!b || b.type !== type || !(b.level > 0)) continue;
+        if (this.isUpgrading(b)) upgrading = true;
+        else return false;
+      }
+      return upgrading;
+    },
+
     progress(b) {
       if (!b.upEnd) return 1;
       const total = b.upTime || 1;
@@ -1290,6 +1308,10 @@
         b.upTo = nextLevel;
         b.upTime = (ld.time || 5) * 1000;
         b.upEnd = this.now() + b.upTime;
+        // Здание на время улучшения полностью неактивно: сбрасываем
+        // накопленное и начинаем добычу только после завершения работ.
+        b.stored = 0;
+        b.lastCollect = this.now();
       }
       this.changed();
       return { ok: true };
@@ -1411,8 +1433,13 @@
 
     /* ================= добыча ================= */
     collectorInfo(b) {
+      if (!b) return null;
       const d = this.def(b.type);
       if (!d) return null;
+      // Строящееся или улучшающееся здание не добывает: полосы/иконки сбора
+      // и «Собрать всё» его не видят. pendingLoot вернёт 0.
+      if (b.level <= 0) return null;
+      if (this.isUpgrading(b)) return null;
       const ld = this.levelDef(b.type, b.level);
       if (!ld || !ld.production) return null;
       const perHour = ld.production * C.PRODUCTION_MULT;
@@ -1487,6 +1514,8 @@
       let cap = 0;
       for (const b of this.game.buildings) {
         if (b.type !== 'army_camp' || b.level <= 0) continue;
+        // Улучшающийся лагерь/дирижабль не вмещает войска, пока идут работы.
+        if (this.isUpgrading(b)) continue;
         const ld = this.levelDef(b.type, b.level);
         if (ld && ld.capacity) cap += ld.capacity;
       }
@@ -1659,7 +1688,9 @@
       const u = Sky.Data.units[id];
       if (!u || !u.levels || !u.levels.length) return 'Неизвестное войско';
       if (u.kind === 'hero') return 'Герои не исследуются';
-      if (this.labLevel() <= 0) return 'Нужна Мастерская';
+      if (this.labLevel() <= 0) {
+        return this.isBuildingUpgrading('laboratory') ? 'Мастерская улучшается' : 'Нужна Мастерская';
+      }
       const r = this._researchState();
       if (r.job) {
         // Мастерская одна: заклинание и войско не могут исследоваться сразу.
@@ -1745,7 +1776,7 @@
     },
 
     labLevel() {
-      const b = this.game.buildings.find(b => b.type === 'laboratory' && b.level > 0);
+      const b = this.game.buildings.find(b => b.type === 'laboratory' && b.level > 0 && !this.isUpgrading(b));
       return b ? b.level : 0;
     },
 
@@ -1766,7 +1797,10 @@
     barracksLevel() {
       let lvl = 0;
       for (const b of this.game.buildings) {
-        if (b.type === 'barracks' && b.level > lvl) lvl = b.level;
+        if (b.type !== 'barracks') continue;
+        // Улучшающаяся казарма не тренирует.
+        if (this.isUpgrading(b)) continue;
+        if (b.level > lvl) lvl = b.level;
       }
       return lvl;
     },
@@ -1774,9 +1808,20 @@
     darkBarracksLevel() {
       let lvl = 0;
       for (const b of this.game.buildings) {
-        if (b.type === 'dark_barracks' && b.level > lvl) lvl = b.level;
+        if (b.type !== 'dark_barracks') continue;
+        // Улучшающееся Логово не тренирует.
+        if (this.isUpgrading(b)) continue;
+        if (b.level > lvl) lvl = b.level;
       }
       return lvl;
+    },
+
+    // Нужная казарма сейчас улучшается и другой рабочей нет:
+    // очередь тренировки стоит на паузе, новые войска не начисляются.
+    isBarracksUpgradingFor(id) {
+      if (!this.game) return false;
+      const type = this.unitIsDark(id) ? 'dark_barracks' : 'barracks';
+      return this.barracksLevelFor(id) <= 0 && this.isBuildingUpgrading(type);
     },
 
     // Тёмные войска — те, что обучаются за тёмный эликсир (minion, hog, ...).
@@ -1854,6 +1899,12 @@
       if (unit && unit.kind !== 'hero') {
         const need = this.barracksNeedFor(id);
         if (this.barracksLevelFor(id) < need) {
+          if (this.isBarracksUpgradingFor(id)) {
+            return {
+              ok: false,
+              error: this.unitIsDark(id) ? 'Логово улучшается' : 'Казарма улучшается'
+            };
+          }
           return {
             ok: false,
             error: (this.unitIsDark(id) ? 'Нужно Логово ' : 'Нужна казарма ') + need
@@ -2146,7 +2197,7 @@
     },
 
     heroAltarLevel() {
-      const b = this.game.buildings.find(b => b.type === 'hero_altar' && b.level > 0);
+      const b = this.game.buildings.find(b => b.type === 'hero_altar' && b.level > 0 && !this.isUpgrading(b));
       return b ? b.level : 0;
     },
 
@@ -2236,7 +2287,12 @@
     upgradeHero(id) {
       const u = Sky.Data.units[id];
       if (!u || u.kind !== 'hero') return { ok: false, error: 'Нет героя' };
-      if (!this.heroAltarLevel()) return { ok: false, error: 'Нужен алтарь героев' };
+      if (!this.heroAltarLevel()) {
+        return {
+          ok: false,
+          error: this.isBuildingUpgrading('hero_altar') ? 'Алтарь улучшается' : 'Нужен алтарь героев'
+        };
+      }
       const h = this._heroState(id);
       if (h.upgrading) return { ok: false, error: 'Герой уже улучшается' };
       if (this.heroIsResting(id)) return { ok: false, error: 'Герой отдыхает' };
@@ -2283,7 +2339,8 @@
     spellFactoryLevel() {
       let l = 0;
       for (const b of this.game.buildings) {
-        if (b.type === 'spell_factory' && b.level > l) l = b.level;
+        if (b.type !== 'spell_factory' || this.isUpgrading(b)) continue;
+        if (b.level > l) l = b.level;
       }
       return l;
     },
@@ -2291,7 +2348,8 @@
     darkSpellFactoryLevel() {
       let l = 0;
       for (const b of this.game.buildings) {
-        if (b.type === 'dark_spell_factory' && b.level > l) l = b.level;
+        if (b.type !== 'dark_spell_factory' || this.isUpgrading(b)) continue;
+        if (b.level > l) l = b.level;
       }
       return l;
     },
@@ -2414,6 +2472,9 @@
       if (!d || !d.levels || !d.levels.length) return 'Неизвестное заклинание';
       const isDark = this.spellCurrency(id) === 'dark';
       if (this.spellFactoryFor(id) <= 0) {
+        if (this.isBuildingUpgrading(isDark ? 'dark_spell_factory' : 'spell_factory')) {
+          return isDark ? 'Котёл Мрака улучшается' : 'Котёл чар улучшается';
+        }
         return isDark ? 'Нужен Котёл Мрака' : 'Нужен Котёл чар';
       }
       const cur = this.spellLevel(id);
@@ -2431,7 +2492,10 @@
       const facCap = this.spellFactoryCap(id);
       if ((next.lvl || 0) > facCap) return 'Нужна фабрика выше';
       const needLab = this.spellResearchLab(id);
-      if (this.labLevel() < needLab) return 'Нужна Мастерская ' + needLab;
+      if (this.labLevel() < needLab) {
+        if (this.isBuildingUpgrading('laboratory')) return 'Мастерская улучшается';
+        return 'Нужна Мастерская ' + needLab;
+      }
       const payCur = this.spellResearchCurrency(id);
       if (this.amount(payCur) < this.spellResearchCost(id)) {
         return 'Не хватает ' + this.currencyName(payCur);
@@ -2527,6 +2591,9 @@
       if (!d) return 'Неизвестное заклинание';
       const isDark = this.spellCurrency(id) === 'dark';
       if (this.spellFactoryFor(id) <= 0) {
+        if (this.isBuildingUpgrading(isDark ? 'dark_spell_factory' : 'spell_factory')) {
+          return isDark ? 'Котёл Мрака улучшается' : 'Котёл чар улучшается';
+        }
         return isDark ? 'Нужен Котёл Мрака' : 'Нужен Котёл чар';
       }
       if (this.spellLevel(id) <= 0) {
@@ -2889,27 +2956,85 @@
       return out;
     },
 
-    // Сколько бурь уже накопилось к текущему моменту (не генерирует).
-    raidsDue(now) {
-      const g = this.game;
-      if (!g) return 0;
-      now = now == null ? Date.now() : now;
-      if (this.shieldLeft(now) > 0) return 0;
-      const last = (typeof g.lastRaid === 'number' && g.lastRaid > 0) ? g.lastRaid : now;
-      const elapsed = Math.max(0, now - last);
-      return elapsed >= this.defenseInterval() ? 1 : 0;
+    // Бури открываются со 2-й Цитадели. До неё журнал пуст и закрыт.
+    defenseUnlocked() {
+      if (!this.game) return false;
+      return this.thLevel() >= DEFENSE_UNLOCK_TH;
     },
 
-    // Генерирует 1–3 бури. force — для тестов/ручного вызова, count — точное число.
+    defenseUnlockTH() { return DEFENSE_UNLOCK_TH; },
+
+    // Сколько бурь уже накопилось к текущему моменту (не генерирует).
+    // Автобурь больше нет, поэтому в игре всегда 0.
+    raidsDue(now) {
+      return 0;
+    },
+
+    /* Записывает реальное нападение в журнал. Единая точка для будущих
+       настоящих атак: отчёт получает real:true, потери списываются здесь.
+       checkRaids({force:true}) использует её же для тестов. */
+    recordDefense(report) {
+      const g = this.game;
+      if (!g) return null;
+      if (!this.defenseUnlocked()) return null;
+      if (!Array.isArray(g.defenseLog)) g.defenseLog = [];
+      if (typeof g.raidSeq !== 'number' || !isFinite(g.raidSeq)) g.raidSeq = 0;
+      const src = report || {};
+      const now = (typeof src.at === 'number' && isFinite(src.at)) ? src.at : this.now();
+      const stars = Math.max(0, Math.min(3, Math.floor(Number(src.stars) || 0)));
+      const realLoss = { gold: 0, elixir: 0, dark: 0 };
+      if (src.loss && typeof src.loss === 'object') {
+        for (const cur of ['gold', 'elixir', 'dark']) {
+          const want = Math.max(0, Math.floor(Number(src.loss[cur]) || 0));
+          const before = Math.max(0, Math.floor(this.amount(cur) || 0));
+          const take = Math.min(before, want);
+          if (take > 0) {
+            g.resources[cur] = Math.max(0, before - take);
+            realLoss[cur] = take;
+          }
+        }
+      }
+      const entry = {
+        id: ++g.raidSeq,
+        at: now,
+        stars,
+        repelled: src.repelled != null ? !!src.repelled : stars <= 1,
+        rating: Math.max(0, Math.round(Number(src.rating) || this.defenseRating())),
+        power: Math.max(0, Math.round(Number(src.power) || 0)),
+        lossPct: Math.max(0, Math.min(0.05, Number(src.lossPct) || 0)),
+        loss: realLoss,
+        seed: Number(src.seed) || 0,
+        seen: false,
+        real: true
+      };
+      g.defenseLog.unshift(entry);
+      // В журнале живут только реальные записи (и лимит 20).
+      g.defenseLog = g.defenseLog
+        .filter(e => e && typeof e === 'object' && e.real === true)
+        .slice(0, DEFENSE_LOG_MAX);
+      g.defenseStars = Math.max(0, (g.defenseStars || 0) + stars);
+      if (entry.repelled) g.raidsRepelled = Math.max(0, (g.raidsRepelled || 0) + 1);
+      // Разгром базы (3★) даёт щит, чтобы реальные атаки не шли стеной.
+      // Тестовый хук checkRaids({force:true}) передаёт noShield:true.
+      if (stars >= 3 && !src.noShield) {
+        const until = this.grantShield(SHIELD_HOURS, now, true);
+        if (until > now) entry.shield = SHIELD_HOURS;
+      }
+      g.raidPending = true;
+      this.changed();
+      if (Sky.Bus) Sky.Bus.emit('defense:raid', entry);
+      return entry;
+    },
+
+    // Ручная генерация для тестов. В игре авто-бурь нет: без force —
+    // всегда пусто, до Цитадели 2 — всегда пусто.
     checkRaids(opts) {
       opts = opts || {};
       const g = this.game;
       if (!g) return { generated: 0, reports: [], rating: 0 };
-      if (!Array.isArray(g.defenseLog)) g.defenseLog = [];
-      if (typeof g.raidSeq !== 'number' || !isFinite(g.raidSeq)) g.raidSeq = 0;
-
       const now = (typeof opts.now === 'number' && isFinite(opts.now)) ? opts.now : Date.now();
-      // Щит блокирует новые бури, даже если набег «накопился».
+
+      // Щит блокирует новые бури.
       const shieldLeft = this.shieldLeft(now);
       if (shieldLeft > 0 && !opts.ignoreShield) {
         return {
@@ -2917,11 +3042,15 @@
           blocked: true, shieldLeft
         };
       }
-      const interval = this.defenseInterval();
-      const last = (typeof g.lastRaid === 'number' && g.lastRaid > 0) ? g.lastRaid : now;
-      const elapsed = Math.max(0, now - last);
-      if (!opts.force && elapsed < interval) {
-        return { generated: 0, reports: [], rating: this.defenseRating() };
+      if (!this.defenseUnlocked()) {
+        return {
+          generated: 0, reports: [], rating: this.defenseRating(),
+          locked: true, needTH: DEFENSE_UNLOCK_TH
+        };
+      }
+      // Никакой автогенерации по таймеру.
+      if (!opts.force) {
+        return { generated: 0, reports: [], rating: this.defenseRating(), auto: false };
       }
 
       const baseSeed = opts.seed != null
@@ -2937,7 +3066,6 @@
       // «Средний» набег для Цитадели: слабая база пробивается, сильная — держится.
       const baseline = 12 * Math.pow(th, 1.75);
       const reports = [];
-      let worstStars = 0;
 
       g.lastRaid = now;
 
@@ -2961,50 +3089,27 @@
         if (pct > 0) {
           for (const cur of ['gold', 'elixir', 'dark']) {
             const before = Math.max(0, Math.floor(this.amount(cur) || 0));
-            const take = Math.min(before, Math.floor(before * pct));
-            if (take > 0) {
-              g.resources[cur] = Math.max(0, before - take);
-              loss[cur] = take;
-            }
+            loss[cur] = Math.floor(before * pct);
           }
         }
 
-        const report = {
-          id: ++g.raidSeq,
-          at: now,
-          stars,
-          repelled: stars <= 1,
-          rating,
-          power: Math.round(power),
-          lossPct: Math.round(pct * 1000) / 1000,
-          loss,
-          seed,
-          seen: false
-        };
-        reports.push(report);
-        g.defenseLog.unshift(report);
-        if (stars > worstStars) worstStars = stars;
-        g.defenseStars = Math.max(0, (g.defenseStars || 0) + stars);
-        if (report.repelled) g.raidsRepelled = Math.max(0, (g.raidsRepelled || 0) + 1);
+        const entry = this.recordDefense({
+          at: now, stars, rating, power, lossPct: pct, loss, seed,
+          repelled: stars <= 1, noShield: true
+        });
+        if (entry) reports.push(entry);
       }
 
-      g.defenseLog = g.defenseLog.slice(0, DEFENSE_LOG_MAX);
-      // Разгром базы (3★) тоже даёт щит: набеги не идут стеной.
-      // force — ручной вызов/тесты, щит по нему не выдаём.
-      const shielded = worstStars >= 3 && !opts.force;
-      if (shielded) this.grantShield(SHIELD_HOURS, now, true);
-      if (reports.length) {
-        g.raidPending = true;
-        this.changed();
-      }
-      return { generated: reports.length, reports, rating, shield: shielded ? SHIELD_HOURS : 0 };
+      // force — ручной вызов/тесты: щит по нему не выдаём (noShield выше).
+      return { generated: reports.length, reports, rating, shield: 0 };
     },
 
     unseenRaids() {
       const g = this.game;
       if (!g || !Array.isArray(g.defenseLog)) return 0;
+      if (!this.defenseUnlocked()) return 0;
       let n = 0;
-      for (const e of g.defenseLog) if (e && !e.seen) n++;
+      for (const e of g.defenseLog) if (e && e.real === true && !e.seen) n++;
       return n;
     },
 
@@ -3012,7 +3117,7 @@
       const g = this.game;
       if (!g) return;
       if (!Array.isArray(g.defenseLog)) g.defenseLog = [];
-      for (const e of g.defenseLog) if (e) e.seen = true;
+      for (const e of g.defenseLog) if (e && e.real === true) e.seen = true;
       if (g.raidPending) {
         g.raidPending = false;
         this.changed();
@@ -3037,6 +3142,10 @@
           b.upTo = null;
           b.upEnd = null;
           b.upTime = 0;
+          // После улучшения добыча начинается с этого момента: за время
+          // работ здание не работало и ничего не накопило.
+          b.lastCollect = now;
+          b.stored = 0;
           if (target != null) {
             this.awardXp(wasNew ? 5 : 15, 'build:' + b.uid + ':' + target, true);
           }
@@ -3089,7 +3198,27 @@
       // очередь тренировки
       if (g.training && g.training.length) {
         const first = g.training[0];
-        if (first.endAt <= now) {
+        if (this.isBarracksUpgradingFor(first.unitId)) {
+          // Пока казарма/Логово улучшается, очередь стоит: таймер не идёт,
+          // войска не начисляются. Сдвигаем всё расписание на прошедший тик.
+          const prev = (typeof this._lastTick === 'number' && this._lastTick > 0) ? this._lastTick : now;
+          const dt = Math.max(0, Math.min(now - prev, 7 * 24 * 3600 * 1000));
+          if (dt > 0) {
+            for (const t of g.training) {
+              t.startAt = (t.startAt || now) + dt;
+              t.endAt = (t.endAt || now) + dt;
+            }
+          }
+          // Если партия уже «просрочена», не завершаем её в момент снятия
+          // блока: сдвигаем всю очередь на тик после окончания работ.
+          if (first.endAt <= now) {
+            const late = now + 1000 - first.endAt;
+            for (const t of g.training) {
+              t.startAt = (t.startAt || now) + late;
+              t.endAt = (t.endAt || now) + late;
+            }
+          }
+        } else if (first.endAt <= now) {
           const id = first.unitId;
           g.army[id] = (g.army[id] || 0) + first.count;
           g.stats.troopsTrained = (g.stats.troopsTrained || 0) + first.count;

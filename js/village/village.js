@@ -2671,11 +2671,41 @@
       btn.className = 'btn btn-green collect-all hidden';
       btn.innerHTML = '<svg><use href="#i-gold"/></svg><span class="ca-num">+0</span>';
       btn.onclick = () => {
+        // Снимок коллекторов до сбора: после collectAll() здания обнулены,
+        // поэтому список и «ожидаемое» начисление запоминаем заранее.
+        const collectors = [];
+        const room = {
+          gold: Math.max(0, S.capacity('gold') - S.amount('gold')),
+          elixir: Math.max(0, S.capacity('elixir') - S.amount('elixir')),
+          dark: Math.max(0, S.capacity('dark') - S.amount('dark'))
+        };
+        for (const b of S.game.buildings) {
+          if (b.type === 'wall' || !this.isCollectorType(b.type)) continue;
+          const info = S.collectorInfo(b);
+          if (!info || info.amount <= 0) continue;
+          // Сколько реально влезет именно в этот склад (как gain в collectAll).
+          const cur = info.currency || 'gold';
+          const add = Math.min(info.amount, Math.max(0, room[cur] || 0));
+          room[cur] = Math.max(0, (room[cur] || 0) - add);
+          collectors.push({ b, currency: cur, add });
+        }
+
         const got = S.collectAll();
         const total = (got.gold || 0) + (got.elixir || 0) + (got.dark || 0);
         if (total > 0) {
           Sky.Audio.play('coin');
           if (Sky.Art && Sky.Art.FX) {
+            // Отдельная цифра над каждым зданием: видно, что собрано со всех,
+            // а не только с одного.
+            for (const c of collectors) {
+              if (c.add <= 0) continue;
+              const def = S.def(c.b.type);
+              if (!def) continue;
+              const p = Iso.project(c.b.x + def.size[0] / 2, c.b.y + def.size[1] / 2);
+              Sky.Art.FX.text(p.x, p.y - 32,
+                '+' + S.formatNumber(c.add),
+                c.currency === 'gold' ? '#ffe28a' : c.currency === 'dark' ? '#d9b8ff' : '#9FE6FF');
+            }
             const p = Iso.project(22, 22);
             Sky.Art.FX.text(p.x, p.y - 30, '+' + S.formatNumber(total), '#ffe28a');
           }
