@@ -186,10 +186,15 @@
           this.authError = 'no_server';
           return { ok: false, error: 'no_server' };
         }
-        /* Любой отказ сервера (403/400/503) — невалидный запуск:
-           дубликаты vk_*, плохая подпись, чужой app_id и т.п. */
-        this.authError = 'invalid_sign';
-        return { ok: false, error: this.authError };
+        /* Блокируем только явный отказ в авторизации (403) и битый запрос
+           (400). 5xx/503 — это сбой сервера: играем офлайн без платежей,
+           чтобы один упавший VPS не делал игру недоступной. */
+        if (res.status === 403 || res.status === 400) {
+          this.authError = 'invalid_sign';
+          return { ok: false, error: 'invalid_sign' };
+        }
+        this.authError = 'offline';
+        return { ok: false, error: 'offline' };
       } catch (e) {
         this.authError = 'offline';
         return { ok: false, error: 'offline' };
