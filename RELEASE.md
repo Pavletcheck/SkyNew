@@ -350,7 +350,7 @@ bash /tmp/skynew/server/deploy/install.sh \
   и модерации ВК; кнопки магазина остаются disabled.
 - Тесты после изменений: state `525`, battle `39`, payments `22`,
   prodamus `14`, cloud saves `44`, pvp `41`, pve layouts `648`, validate `8009` — зелёные.
-  Версия ассетов в `index.html` — `20261213-5`.
+  Версия ассетов в `index.html` — `20261213-6`.
   Сборка `dist` ~264 МБ, лимит Яндекс Игр 100 МБ.
 
 ### Ограничения платежей

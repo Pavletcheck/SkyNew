@@ -716,7 +716,7 @@
     ].join('');
   }
 
-  async function openRecon(opts) {
+  async function openReconInner(opts) {
     opts = opts || {};
     let entry = opts.entry || null;
     if (!entry) entry = await fetchOpponentEntry();
@@ -786,6 +786,20 @@
     paint();
     sfx('open');
     return panel;
+  }
+
+  /* Разведка не должна ронять игру: при любой неожиданной ошибке —
+     обычный AI-бой без отчёта. */
+  async function openRecon(opts) {
+    try {
+      return await openReconInner(opts);
+    } catch (e) {
+      console.warn('[pvp] разведка', e);
+      try {
+        start((opts && opts.entry) || candidate(opts));
+      } catch (e2) { /* ignore */ }
+      return null;
+    }
   }
 
   /* ================================================================
