@@ -147,6 +147,11 @@
     setTimeout(() => { location.replace(target); }, 60);
   }
 
+  /* Текущая версия клиента (из ?v= или script src) — для экрана загрузки/настроек. */
+  Update.version = function () {
+    return localVersion();
+  };
+
   /* Проверка версии. true — перезагрузка начата, boot должен остановиться. */
   Update.check = async function () {
     if (busy) return false;

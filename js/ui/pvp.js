@@ -185,7 +185,189 @@
     };
   }
 
+  /* ================================================================
+     Реальные соперники из облака
+     ================================================================ */
+  const REAL_LOOT_SHARE = (Sky.Config && Sky.Config.LOOT_PERCENT > 0)
+    ? Sky.Config.LOOT_PERCENT : 0.2;
+
+  /* Текущий бой: только для реального соперника, чтобы отчёт ушёл ровно
+     один раз и только за настоящую базу. Для AI здесь null. */
+  let activeBattle = null;
+
+  function newAttackId() {
+    try {
+      const c = window.crypto || window.msCrypto;
+      if (c && typeof c.getRandomValues === 'function') {
+        const bytes = new Uint8Array(16);
+        c.getRandomValues(bytes);
+        let out = '';
+        for (let i = 0; i < bytes.length; i++) {
+          out += (bytes[i] < 16 ? '0' : '') + bytes[i].toString(16);
+        }
+        return out;
+      }
+    } catch (e) { /* ниже */ }
+    let out = '';
+    for (let i = 0; i < 32; i++) out += '0123456789abcdef'[Math.floor(Math.random() * 16)];
+    return out;
+  }
+
+  function thWallHp(th) {
+    const levels = Sky.Data && Sky.Data.townHall && Sky.Data.townHall.levels;
+    if (!Array.isArray(levels) || !levels.length) return 0;
+    const ld = levels[clamp(Math.round(th || 1), 1, levels.length) - 1];
+    return Math.max(0, Math.round(Number(ld && ld.wallHp) || 0));
+  }
+
+  /* Сейв защитника ({buildings:[{type,x,y,level}], resources, th}) →
+     формат Sky.EnemyBase/Battle: buildings/walls/traps с def, ld и hp из
+     Sky.Data.buildings[type].levels[level-1]. Стены попадают и в buildings
+     (мини-схема), и в walls (бой) — как в EnemyBase.generate.
+     null, если Цитадели нет или база пустая. */
+  function enemyFromOpponent(op) {
+    if (!op || typeof op !== 'object' || !Array.isArray(op.buildings)) return null;
+    const table = (Sky.Data && Sky.Data.buildings) || {};
+    const N = (Sky.Config && Sky.Config.GRID) || 44;
+    const oppTH = clamp(Math.round(Number(op.th) || 1), 1, maxTH());
+    const wallFallbackHp = thWallHp(oppTH) || 200;
+
+    const buildings = [];
+    const walls = [];
+    const traps = [];
+    let thLevel = 1;
+    let thBuilding = null;
+
+    for (let i = 0; i < op.buildings.length; i++) {
+      const src = op.buildings[i];
+      if (!src || typeof src.type !== 'string') continue;
+      const def = table[src.type];
+      if (!def) continue;
+
+      const x = Math.round(Number(src.x));
+      const y = Math.round(Number(src.y));
+      if (!isFinite(x) || !isFinite(y) || x < 0 || y < 0 || x >= N || y >= N) continue;
+
+      const isTrap = def.category === 'trap';
+      const isWall = !isTrap && (def.category === 'wall' || src.type === 'wall');
+      const size = (!isWall && !isTrap && def.size) ? def.size : [1, 1];
+      const w = clamp(Math.round(Number(size[0]) || 1), 1, 6);
+      const h = clamp(Math.round(Number(size[1]) || 1), 1, 6);
+      const px = Math.min(x, N - w);
+      const py = Math.min(y, N - h);
+
+      const levels = Array.isArray(def.levels) ? def.levels : [];
+      const level = clamp(Math.round(Number(src.level) || 1), 1, Math.max(1, levels.length));
+      const ld = levels[level - 1] || {};
+      let hp = Math.round(Number(ld.hp) || 0);
+      if (!hp && isWall) hp = wallFallbackHp;
+      if (!hp) hp = 200 + oppTH * 90;
+      hp = Math.max(1, hp);
+
+      if (isTrap) {
+        traps.push({
+          type: def.id || src.type, x: px, y: py, level: level,
+          def: def, ld: ld, hp: hp, maxHp: hp
+        });
+        continue;
+      }
+
+      const b = {
+        type: def.id || src.type,
+        level: level,
+        x: px, y: py, w: w, h: h,
+        hp: hp, maxHp: hp,
+        def: def, ld: ld,
+        wall: isWall,
+        destroyed: false
+      };
+      buildings.push(b);
+      if (isWall) walls.push(b);
+      if (b.type === 'townhall') {
+        thLevel = Math.max(thLevel, level);
+        thBuilding = b;
+      }
+    }
+
+    if (!thBuilding || !buildings.length) return null;
+
+    const res = (op.resources && typeof op.resources === 'object') ? op.resources : {};
+    const loot = {};
+    for (const cur of ['gold', 'elixir', 'dark']) {
+      loot[cur] = Math.max(0, Math.round((Number(res[cur]) || 0) * REAL_LOOT_SHARE));
+    }
+
+    return {
+      th: thLevel,
+      seed: (Math.random() * 0x7fffffff) >>> 0,
+      size: N,
+      buildings: buildings,
+      walls: walls,
+      traps: traps,
+      loot: loot,
+      trophyOffer: 20,
+      thBuilding: thBuilding,
+      rings: [],
+      real: true,
+      owner: {
+        key: String(op.key || ''),
+        name: String(op.name || 'Игрок')
+      }
+    };
+  }
+
+  function opponentEntry(op) {
+    const enemy = enemyFromOpponent(op);
+    if (!enemy) return null;
+    const oppTrophies = trophyNum(op.trophies);
+    const match = {
+      pvp: true,
+      th: enemy.th,
+      seed: enemy.seed,
+      trophies: oppTrophies,
+      band: 0,
+      lootScale: 1,
+      difficulty: 1,
+      trophyOffer: enemy.trophyOffer,
+      real: true
+    };
+    const sum = (Sky.EnemyBase && typeof Sky.EnemyBase.summary === 'function')
+      ? Sky.EnemyBase.summary(enemy)
+      : {
+        th: enemy.th, defenses: 0, walls: enemy.walls.length,
+        traps: enemy.traps.length, buildings: enemy.buildings.length,
+        loot: enemy.loot, trophyOffer: enemy.trophyOffer
+      };
+    return {
+      match: match,
+      enemy: enemy,
+      th: enemy.th,
+      seed: enemy.seed,
+      loot: sum.loot,
+      defenses: sum.defenses,
+      walls: sum.walls,
+      traps: sum.traps,
+      buildings: sum.buildings,
+      trophyOffer: enemy.trophyOffer,
+      oppTrophies: oppTrophies,
+      league: leagueAt(oppTrophies),
+      opponent: enemy.owner,
+      real: true
+    };
+  }
+
+  /* Запрос чужой базы. Любая ошибка/пусто → null (вызывающий даст AI). */
+  async function fetchOpponentEntry() {
+    const P = Sky.Platform;
+    if (!P || typeof P.pvpOpponent !== 'function') return null;
+    let op = null;
+    try { op = await P.pvpOpponent(); } catch (e) { return null; }
+    if (!op) return null;
+    try { return opponentEntry(op); } catch (e) { return null; }
+  }
+
   /* ---------- «Следующая»: лимит прокруток и новый seed ---------- */
+
   const ROTATE_LIMIT = 20;
   const ROTATE_WINDOW_MS = 5 * 60 * 1000;
   let rot = { n: 0, at: 0 };
@@ -200,36 +382,112 @@
     return Math.max(0, ROTATE_LIMIT - rot.n);
   }
 
-  function next(opts) {
-    opts = opts || {};
-    const now = (typeof opts.now === 'number' && isFinite(opts.now)) ? opts.now : Date.now();
-    if (!rot.at || now - rot.at > ROTATE_WINDOW_MS || now < rot.at) resetRotation(now);
-    if (rot.n >= ROTATE_LIMIT) {
-      return {
-        ok: false, reason: 'limit', left: 0, entry: null,
-        resetIn: Math.max(0, ROTATE_WINDOW_MS - (now - rot.at))
-      };
-    }
-    rot.n += 1;
-    const seq = rot.n;
+  function aiEntryForSeq(opts, seq, now) {
     // Каждый следующий вариант — новый seed, поэтому база и лут другие,
     // а TH/кубки по-прежнему проходят через Sky.Match.pick.
     const seed = opts.seed != null
       ? ((opts.seed >>> 0) + Math.imul(seq, 0x85EBCA6B)) >>> 0
       : ((now ^ Math.imul(seq, 0x9E3779B1)) >>> 0);
-    const entry = candidate({ th: opts.th, trophies: opts.trophies, seed: seed });
-    return { ok: true, entry: entry, left: rotationLeft(), n: seq };
+    return candidate({ th: opts.th, trophies: opts.trophies, seed: seed });
+  }
+
+  function rotationReady(now) {
+    if (!rot.at || now - rot.at > ROTATE_WINDOW_MS || now < rot.at) resetRotation(now);
+    return rot.n < ROTATE_LIMIT;
+  }
+
+  function rotationLimit(now) {
+    return {
+      ok: false, reason: 'limit', left: 0, entry: null,
+      resetIn: Math.max(0, ROTATE_WINDOW_MS - (now - rot.at))
+    };
+  }
+
+  /* Синхронный AI-вариант: сохранён для внешних вызовов (без сети). */
+  function next(opts) {
+    opts = opts || {};
+    const now = (typeof opts.now === 'number' && isFinite(opts.now)) ? opts.now : Date.now();
+    if (!rotationReady(now)) return rotationLimit(now);
+    rot.n += 1;
+    const seq = rot.n;
+    return { ok: true, entry: aiEntryForSeq(opts, seq, now), left: rotationLeft(), n: seq };
+  }
+
+  /* «Следующая»: сначала пробуем реальную базу из облака, при неудаче —
+     прежний AI-генератор. Лимит прокруток общий. */
+  async function nextAsync(opts) {
+    opts = opts || {};
+    const now = (typeof opts.now === 'number' && isFinite(opts.now)) ? opts.now : Date.now();
+    if (!rotationReady(now)) return rotationLimit(now);
+    rot.n += 1;
+    const seq = rot.n;
+    let entry = null;
+    if (!opts.noReal) entry = await fetchOpponentEntry();
+    const real = !!entry;
+    if (!entry) entry = aiEntryForSeq(opts, seq, now);
+    return { ok: true, entry: entry, left: rotationLeft(), n: seq, real: real };
   }
 
   function start(entry) {
     entry = entry || currentEntry || candidate();
     currentEntry = entry;
-    const params = { th: entry.th, seed: entry.seed, match: entry.match };
+    const real = !!(entry.real && entry.opponent && entry.enemy);
+    const params = {
+      th: entry.th,
+      seed: entry.seed,
+      match: real ? null : entry.match
+    };
+    activeBattle = null;
+    if (real) {
+      params.enemy = entry.enemy;
+      activeBattle = {
+        opponent: String(entry.opponent.key || ''),
+        name: String(entry.opponent.name || 'Игрок'),
+        attackId: newAttackId(),
+        reported: false
+      };
+      params.pvp = {
+        opponent: activeBattle.opponent,
+        name: activeBattle.name,
+        attackId: activeBattle.attackId
+      };
+    }
     if (Sky.Battle && typeof Sky.Battle.start === 'function') Sky.Battle.start(params);
     else if (Sky.Scenes && Sky.Scenes.go) Sky.Scenes.go('battle', params);
     // Новая серия прокруток после реального боя.
     resetRotation();
     return params;
+  }
+
+  /* Бой завершён (вызывает js/battle/battle.js ровно один раз).
+     Отчёт защитнику уходит только за реальную облачную базу. */
+  function onBattleFinished(res) {
+    const b = activeBattle;
+    if (!b || b.reported) return false;
+    if (!b.opponent || !b.attackId) return false;
+    b.reported = true;
+
+    const loot = (res && res.loot) || {};
+    const payload = {
+      opponent: b.opponent,
+      attackId: b.attackId,
+      stars: clamp(Math.floor(Number(res && res.stars) || 0), 0, 3),
+      loot: {
+        gold: Math.max(0, Math.round(Number(loot.gold) || 0)),
+        elixir: Math.max(0, Math.round(Number(loot.elixir) || 0)),
+        dark: Math.max(0, Math.round(Number(loot.dark) || 0))
+      },
+      attackerName: (game() && game().name) || 'Игрок'
+    };
+
+    const P = Sky.Platform;
+    if (!P || typeof P.reportPvpResult !== 'function') return false;
+    try {
+      Promise.resolve(P.reportPvpResult(payload)).catch(function () { /* тихо */ });
+      return true;
+    } catch (e) {
+      return false;
+    }
   }
 
   /* ================================================================
@@ -422,6 +680,9 @@
   function reconHTML(entry) {
     const lg = entry.league || leagueAt(entry.oppTrophies);
     const color = lg.color || '#7bd389';
+    const title = entry.opponent ? 'База «' + esc(entry.opponent.name) + '»' : esc(lg.name);
+    const subtitle = (entry.opponent ? 'Реальная база' : 'Лига соперника') +
+      ' · ≈ ' + fmt(entry.oppTrophies) + ' кубков';
     const stats = [
       ['home', 'Цитадель', 'TH ' + entry.th],
       ['star', 'Кубки соперника', '≈ ' + fmt(entry.oppTrophies)],
@@ -435,8 +696,8 @@
     return [
       '<div class="pvp-league-strip" style="--lg:' + color + '">',
       '  <span class="pvp-lg-ico">' + icon('shield') + '</span>',
-      '  <span class="pvp-league-main"><b>' + esc(lg.name) + '</b>',
-      '    <span>Лига соперника · ≈ ' + fmt(entry.oppTrophies) + ' кубков</span></span>',
+      '  <span class="pvp-league-main"><b>' + title + '</b>',
+      '    <span>' + subtitle + '</span></span>',
       '  <span class="pvp-offer">+' + fmt(entry.trophyOffer) + '<small>за победу</small></span>',
       '</div>',
       '<canvas class="pvp-map" data-pvp-map aria-label="Схема базы соперника"></canvas>',
@@ -455,14 +716,18 @@
     ].join('');
   }
 
-  function openRecon(opts) {
+  async function openRecon(opts) {
     opts = opts || {};
+    let entry = opts.entry || null;
+    if (!entry) entry = await fetchOpponentEntry();
+    if (!entry) entry = candidate(opts);
+
     if (!UI.modal) {
-      start(opts.entry || candidate(opts));
+      start(entry);
       return null;
     }
     // Лимит прокруток общий на 5-минутное окно: переоткрытие разведки его не сбрасывает.
-    currentEntry = opts.entry || candidate(opts);
+    currentEntry = entry;
 
     const panel = UI.modal({
       title: 'Разведка',
@@ -479,7 +744,8 @@
       drawBase(host.querySelector('[data-pvp-map]'), currentEntry.enemy);
     };
 
-    host.addEventListener('click', function (ev) {
+    let rotating = false;
+    host.addEventListener('click', async function (ev) {
       const btn = ev.target.closest ? ev.target.closest('[data-pvp-act]') : null;
       if (!btn) return;
       ev.preventDefault();
@@ -498,8 +764,15 @@
         return;
       }
       if (act === 'next') {
-        const res = next({ th: playerTH(), trophies: playerTrophies() });
-        if (!res.ok) {
+        if (rotating) return;
+        rotating = true;
+        let res;
+        try {
+          res = await nextAsync({ th: playerTH(), trophies: playerTrophies() });
+        } finally {
+          rotating = false;
+        }
+        if (!res || !res.ok) {
           sfx('error');
           toast('Позже — новые базы появятся чуть позже', 'bad', '#i-clock');
           return;
@@ -632,7 +905,11 @@
     ROTATE_WINDOW_MS: ROTATE_WINDOW_MS,
     candidate: candidate,
     next: next,
+    nextAsync: nextAsync,
     start: start,
+    onBattleFinished: onBattleFinished,
+    opponentEntry: opponentEntry,
+    _enemyFromOpponent: enemyFromOpponent,
     openRecon: openRecon,
     openJournal: openJournal,
     resetRotation: resetRotation,

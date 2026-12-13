@@ -1,6 +1,44 @@
-/* Отладочная панель — только при ?debug=1 */
+/* Отладочная панель — только при ?debug=1 и после пароля. */
 (function () {
   if (!/[?&]debug=1/.test(location.search)) return;
+
+  const HASH = (window.Sky && Sky.Config && Sky.Config.DEBUG_PASSWORD_HASH) || '';
+
+  function sha256Hex(text) {
+    if (!window.crypto || !window.crypto.subtle || !window.TextEncoder) {
+      return Promise.reject(new Error('crypto unavailable'));
+    }
+    return window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(text)))
+      .then(function (buf) {
+        const bytes = new Uint8Array(buf);
+        let out = '';
+        for (let i = 0; i < bytes.length; i++) {
+          out += (bytes[i] < 16 ? '0' : '') + bytes[i].toString(16);
+        }
+        return out;
+      });
+  }
+
+  async function allowed() {
+    if (!HASH) return false;
+    try {
+      if (sessionStorage.getItem('sky_debug_ok') === '1') return true;
+    } catch (e) { /* ignore */ }
+    const pw = window.prompt('Пароль для режима разработчика:');
+    if (pw == null) return false;
+    try {
+      const hash = await sha256Hex(pw);
+      if (hash !== HASH) {
+        window.alert('Неверный пароль');
+        return false;
+      }
+      try { sessionStorage.setItem('sky_debug_ok', '1'); } catch (e) { /* ignore */ }
+      return true;
+    } catch (e) {
+      window.alert('Не удалось проверить пароль');
+      return false;
+    }
+  }
 
   function ready() {
     if (!window.Sky || !Sky.State || !Sky.State.game) return setTimeout(ready, 300);
@@ -97,6 +135,11 @@
     }, 1000);
   }
 
-  if (document.readyState === 'complete') ready();
-  else window.addEventListener('load', ready);
+  async function start() {
+    if (!(await allowed())) return;
+    ready();
+  }
+
+  if (document.readyState === 'complete') start();
+  else window.addEventListener('load', start);
 })();

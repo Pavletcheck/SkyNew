@@ -1341,6 +1341,9 @@
         const ld = this.levelDef(b.type, b.upTo);
         if (ld) { this.game.resources[ld.currency || 'gold'] = this.amount(ld.currency || 'gold') + (ld.cost || 0) * 0.5; }
         b.upTo = null; b.upEnd = null;
+        // Отмена — тоже конец простоя: добыча начинается с этого момента.
+        b.lastCollect = this.now();
+        b.stored = 0;
       }
       this.changed();
       return { ok: true };

@@ -27,18 +27,23 @@
     LOOT_PERCENT: 0.2,
 
     /* Платежи. url — адрес API без слэша на конце; enabled — общий выключатель.
-       В ВК покупки идут за голоса (VKWebAppShowOrderBox). На standalone-сайте
-       (id='local') тот же сервер создаёт ссылку Prodamus: карты и СБП, плюс
-       подписка «Небесный пропуск». Включать после проверки подписи, выдачи
-       заказов и заполнения реквизитов в legal.html. */
+       В ВК покупки идут за голоса (VKWebAppShowOrderBox) — vk:true.
+       На standalone-сайте карты/СБП через Prodamus ещё не настроены — web:false:
+       кнопки и подписка «Небесный пропуск» не показываются. */
     PAYMENTS: {
-      url: '',
-      enabled: false
+      url: 'https://skynew.space',
+      enabled: true,
+      vk: true,
+      web: false
     },
 
     /* Публичный канал поддержки (правила ВК 2.4.1). Замените на почту
        или сообщество ВК. */
     SUPPORT_URL: 'mailto:support@skynew.space',
+
+    /* Пароль для ?debug=1: хранится только SHA-256. Пароль по умолчанию:
+       SkyNew-Dev-2026. Чтобы сменить — замените хеш. */
+    DEBUG_PASSWORD_HASH: 'b0786d4feb813253ba2f4ec4ff3e7471f1ef498cf496490897db2a4ff2d4b414',
 
     COLORS: {
       grass1: '#6fae4f',

@@ -285,6 +285,59 @@ class CloudStore {
     };
   }
 
+  /* Чтение без побочных эффектов: не вплавляет заказы и не пишет ревизию.
+     Нужно ПвП-подбору, которому достаточно публичной части базы. */
+  peek(player) {
+    const record = this._read(player);
+    if (!record) return null;
+    return {
+      rev: record.rev,
+      updated_at: record.updated_at,
+      save: record.save
+    };
+  }
+
+  /* Все сохранённые игроки (web и vk). Каталог — источник списка, а поле
+     player в записи — ключ игрока. Битые/временные файлы пропускаем. */
+  saves() {
+    let files;
+    try {
+      files = fs.readdirSync(this.dir);
+    } catch (err) {
+      return [];
+    }
+    const out = [];
+    for (const name of files) {
+      if (!/\.json$/.test(name) || name === 'tokens.json') continue;
+      const record = readJson(path.join(this.dir, name), null);
+      if (!isPlainObject(record)) continue;
+      if (!Number.isInteger(record.rev) || !isPlainObject(record.save)) continue;
+      if (!record.player) continue;
+      out.push(record);
+    }
+    return out;
+  }
+
+  /* Атомарное изменение чужого сейва без гонки ревизий (ПвП-результат).
+     mutate(save, record) возвращает {ok:true, ...} — тогда ревизия растёт
+     и файл перезаписывается; любой другой результат отменяет запись.
+     Между чтением и записью нет await: в одном процессе это атомарно. */
+  update(player, mutate) {
+    const record = this._read(player);
+    if (!record) return { ok: false, error: 'not_found' };
+    if (typeof mutate !== 'function') return { ok: false, error: 'bad_mutator' };
+
+    const result = mutate(record.save, record);
+    if (!result || result.ok !== true) {
+      return result && typeof result === 'object' ? result : { ok: false, error: 'update_failed' };
+    }
+
+    record.rev += 1;
+    record.updated_at = new Date().toISOString();
+    this._write(player, record);
+    return { ok: true, rev: record.rev, result: result };
+  }
+
   put(player, rev, save) {
     const problem = saveProblem(save, this.maxBytes);
     if (problem) return { ok: false, error: problem };

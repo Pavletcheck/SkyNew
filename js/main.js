@@ -452,6 +452,12 @@
       });
     };
 
+    const verEl = document.getElementById('loader-version');
+    if (verEl) {
+      const v = (Sky.Update && typeof Sky.Update.version === 'function') ? Sky.Update.version() : '';
+      verEl.textContent = v ? 'Версия ' + v : '';
+    }
+
     const play = document.getElementById('btn-play');
     if (play) {
       play.classList.remove('hidden');

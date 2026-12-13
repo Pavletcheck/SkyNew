@@ -491,6 +491,21 @@
     });
   };
 
+  /* Авторизация для серверных ПвП-маршрутов: те же данные, что уходят
+     в /save/*. Возвращает null, если облако выключено/не авторизовано. */
+  Cloud.authPayload = function () {
+    if (!Cloud.enabled) return null;
+    if (Cloud.mode === 'vk') {
+      const vk = vkParams();
+      if (!vk.vk_user_id || !vk.sign) return null;
+      return { vk: vk };
+    }
+    if (!Cloud.playerKey || Cloud.playerKey.indexOf('web:') !== 0) return null;
+    const token = readLS(TOKEN_KEY);
+    if (!isHex(token, 64)) return null;
+    return { player: Cloud.playerKey, token: token };
+  };
+
   /* Удаление облачных данных по требованию игрока (правила ВК 1.1.10). */
   Cloud.deleteAll = function () {
     if (!Cloud.playerKey) return Promise.resolve({ ok: true, local: true });

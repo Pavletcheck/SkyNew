@@ -56,6 +56,18 @@
       return String(cfg.url || '').replace(/\/+$/, '');
     },
 
+    /* Раздельные флаги: голоса ВК и карта/СБП на сайте включаются независимо.
+       enabled — общий выключатель, vk/web — конкретный способ оплаты. */
+    get vkPaymentsEnabled() {
+      const cfg = (Sky.Config && Sky.Config.PAYMENTS) || {};
+      return this.paymentsEnabled === true && cfg.vk !== false;
+    },
+
+    get webPaymentsEnabled() {
+      const cfg = (Sky.Config && Sky.Config.PAYMENTS) || {};
+      return this.paymentsEnabled === true && cfg.web === true;
+    },
+
     /* Стабильный id игрока для веб-платежей. Хранится в сейве; старым
        сохранениям и облачному сейву без поля выдаём новый и сохраняем. */
     playerId() {
@@ -310,16 +322,16 @@
     },
 
     /* Покупки за голоса доступны только в VK, только с сервером и только
-       при включённых платежах (Sky.Config.PAYMENTS.enabled). */
+       при включённых VK-платежах (Sky.Config.PAYMENTS.enabled + vk). */
     canPurchase() {
-      return this.id === 'vk' && this.paymentsEnabled === true &&
+      return this.id === 'vk' && this.vkPaymentsEnabled === true &&
         !!this.paymentsUrl && !!window.vkBridge;
     },
 
-    /* Веб-оплата: standalone-сайт (не VK/Яндекс), включённые платежи,
-       адрес API и playerId, по которому сервер помнит заказы. */
+    /* Веб-оплата: standalone-сайт (не VK/Яндекс), включённая карта/СБП
+       (Sky.Config.PAYMENTS.web === true), адрес API и playerId. */
     canWebPay() {
-      return this.paymentsEnabled === true && !!this.paymentsUrl &&
+      return this.webPaymentsEnabled === true && !!this.paymentsUrl &&
         this.id === 'local' && !this._vkContext() && !!this.playerId();
     },
 
@@ -393,6 +405,108 @@
       const s = this.webSubscription;
       if (!s || typeof s !== 'object') return 'unknown';
       return s.active ? 'active' : 'inactive';
+    },
+
+    /* ---------- реальные ПвП-нападения ---------- */
+
+    pvpBaseUrl() {
+      return this.paymentsUrl || (window.location && window.location.origin) || '';
+    },
+
+    async _pvpFetch(url, body) {
+      const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+      const timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 6000);
+      try {
+        const init = {
+          method: body ? 'POST' : 'GET',
+          credentials: 'omit',
+          cache: 'no-store',
+          signal: ctrl ? ctrl.signal : undefined
+        };
+        if (body) {
+          init.headers = { 'Content-Type': 'application/json' };
+          init.body = JSON.stringify(body);
+        }
+        const res = await fetch(url, init);
+        let data = null;
+        try { data = await res.json(); } catch (e) { data = null; }
+        return { status: res.status, data: data };
+      } finally {
+        clearTimeout(timer);
+      }
+    },
+
+    /* Чужая база из облака. null — нет соперника/сети/авторизации; ошибки
+       тихие, вызывающий код сам решает про AI-фолбэк. */
+    async pvpOpponent() {
+      const C = Sky.Cloud;
+      const auth = (C && typeof C.authPayload === 'function') ? C.authPayload() : null;
+      if (!auth) return null;
+      const base = this.pvpBaseUrl();
+      if (!base) return null;
+
+      let url;
+      if (auth.player) {
+        url = base + '/pvp/opponent?player=' + encodeURIComponent(auth.player) +
+          '&token=' + encodeURIComponent(auth.token);
+      } else if (auth.vk) {
+        const q = new URLSearchParams();
+        for (const key in auth.vk) {
+          if (auth.vk[key] == null) continue;
+          q.set(key, String(auth.vk[key]));
+        }
+        url = base + '/pvp/opponent?' + q.toString();
+      } else {
+        return null;
+      }
+
+      try {
+        const res = await this._pvpFetch(url, null);
+        if (!res || !res.data || res.data.ok !== true) return null;
+        const op = res.data.opponent;
+        return op && typeof op === 'object' ? op : null;
+      } catch (e) {
+        if (Sky.Config && Sky.Config.DEBUG) console.warn('[platform] pvpOpponent', e);
+        return null;
+      }
+    },
+
+    /* Отчёт защитнику. true — сервер принял (или уже видел attackId). */
+    async reportPvpResult(payload) {
+      if (!payload || !payload.opponent || !payload.attackId) return false;
+      const C = Sky.Cloud;
+      const auth = (C && typeof C.authPayload === 'function') ? C.authPayload() : null;
+      if (!auth) return false;
+      const base = this.pvpBaseUrl();
+      if (!base) return false;
+
+      const body = {
+        opponent: String(payload.opponent),
+        attackId: String(payload.attackId),
+        stars: Math.max(0, Math.min(3, Math.floor(Number(payload.stars) || 0))),
+        loot: {
+          gold: Math.max(0, Math.floor(Number(payload.loot && payload.loot.gold) || 0)),
+          elixir: Math.max(0, Math.floor(Number(payload.loot && payload.loot.elixir) || 0)),
+          dark: Math.max(0, Math.floor(Number(payload.loot && payload.loot.dark) || 0))
+        },
+        attackerName: String(payload.attackerName || 'Игрок').slice(0, 32)
+      };
+      if (auth.player) {
+        body.player = auth.player;
+        body.token = auth.token;
+      } else if (auth.vk) {
+        body.vk = auth.vk;
+      } else {
+        return false;
+      }
+
+      try {
+        const res = await this._pvpFetch(base + '/pvp/result', body);
+        return !!(res && res.data && res.data.ok === true);
+      } catch (e) {
+        if (Sky.Config && Sky.Config.DEBUG) console.warn('[platform] reportPvpResult', e);
+        return false;
+      }
     },
 
     /* Создаёт платёжную ссылку Prodamus и уводит браузер на оплату.

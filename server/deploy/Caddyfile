@@ -48,7 +48,7 @@ __DOMAIN__ {
 	# Сервер платежей: только эти пути уходят на Node.js. Лимит тела
 	# (256 КБ) проверяет приложение. /pay/prodamus/webhook — уведомления
 	# Prodamus, /pay/link и /pay/purchases — API магазина карт/СБП.
-	@api path /vk/* /pay/* /save/* /health /static/*
+	@api path /vk/* /pay/* /save/* /pvp/* /health /static/*
 	handle @api {
 		reverse_proxy 127.0.0.1:8787 {
 			header_up X-Real-IP {remote_host}

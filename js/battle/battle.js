@@ -3224,6 +3224,11 @@
         S.pveResult = Sky.Pve.onBattleResult(S.pve.id, { stars, percent });
       } catch (e) { console.warn('[battle] PvE-результат', e); }
     }
+    /* Реальный ПвП: отчёт защитнику. Sky.Pvp отправит его только если бой
+       шёл по облачной базе и ещё не был отправлен. Для AI — no-op. */
+    if (!isPve && Sky.Pvp && typeof Sky.Pvp.onBattleFinished === 'function') {
+      try { Sky.Pvp.onBattleFinished(res); } catch (e) { console.warn('[battle] PvP-отчёт', e); }
+    }
     hideDock();
     S.activeSpells.length = 0;
     S.lightningFx.length = 0;
@@ -6357,7 +6362,14 @@
       th = clamp(Math.round(th || 1), 1, C.MAX_TH || 10);
 
       let enemy = null;
-      if (S.pve && Sky.Pve && typeof Sky.Pve.generate === 'function') {
+      /* Реальная ПвП-база из облака: параметры уже содержат готовый enemy
+         (buildings/walls/traps/loot). Ничего не генерируем и не масштабируем. */
+      if (!S.pve && params.enemy && Array.isArray(params.enemy.buildings) &&
+          params.enemy.buildings.length > 0) {
+        enemy = params.enemy;
+        if (!enemy.th) enemy.th = th;
+      }
+      if (!enemy && S.pve && Sky.Pve && typeof Sky.Pve.generate === 'function') {
         try { enemy = Sky.Pve.generate(S.pve); } catch (e) { console.warn('[battle] PvE-база', e); }
       }
       if (!enemy) {
@@ -6534,6 +6546,7 @@
     resetCombat: resetCombat,
     INFERNO: INFERNO,
     BOMB_DEATH: BOMB_DEATH,
+    finish: finish,
     BOMB_DEATH_ON_SPELL: BOMB_DEATH_ON_SPELL,
     heroAbilityOf: heroAbilityOf,
     activateHeroAbility: activateHeroAbility,

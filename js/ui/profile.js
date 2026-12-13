@@ -20,6 +20,11 @@
     return (Sky.State && Sky.State.formatNumber)
       ? Sky.State.formatNumber(n) : String(Math.floor(n || 0));
   }
+
+  function versionLabel() {
+    const v = (Sky.Update && typeof Sky.Update.version === 'function') ? Sky.Update.version() : '';
+    return v ? 'Версия ' + v : '';
+  }
   function sfx(name) {
     try { if (Sky.Audio && Sky.Audio.play) Sky.Audio.play(name || 'click'); } catch (e) { /* без звука */ }
   }
@@ -475,6 +480,7 @@
       '    <button type="button" class="btn btn-dark prof-action" data-act="support">' + icon('people') + '<span>Поддержка</span></button>',
       '    <button type="button" class="btn btn-red prof-action" data-act="delete">' + icon('trash') + '<span>Удалить данные</span></button>',
       '  </div>',
+      versionLabel() ? '  <div class="prof-version">' + esc(versionLabel()) + '</div>' : '',
       '</div>'
     ].join('');
 

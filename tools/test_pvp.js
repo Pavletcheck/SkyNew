@@ -1,0 +1,393 @@
+#!/usr/bin/env node
+/* Тесты реальных ПвП-нападений (server/pvp.js + /pvp/* в payments.js).
+ *
+ * Запуск: node tools/test_pvp.js
+ *
+ * Поднимает сервер платежей на свободном порту с временным DATA_DIR и
+ * проверяет подбор соперника, списание лута, отчёт в defenseLog,
+ * щит за 3★, идемпотентность attackId и отказы авторизации.
+ */
+'use strict';
+
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+
+const { createPaymentsServer } = require('../server/payments.js');
+
+const APP_ID = '51234567';
+const SECRET = 'pvp-test-secret';
+
+let ok = 0;
+let fail = 0;
+
+function check(name, cond, info) {
+  if (cond) {
+    ok += 1;
+    return;
+  }
+  fail += 1;
+  console.log('  FAIL: ' + name + (info === undefined ? '' : ' ' + JSON.stringify(info)));
+}
+
+function hex(bytes) {
+  return crypto.randomBytes(bytes).toString('hex');
+}
+
+function tmpDir() {
+  return fs.mkdtempSync(path.join(os.tmpdir(), 'skyname-pvp-'));
+}
+
+function listen(server) {
+  return new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => resolve(server));
+  });
+}
+
+function close(server) {
+  return new Promise((resolve) => server.close(resolve));
+}
+
+function request(port, method, pathname, body) {
+  return new Promise((resolve, reject) => {
+    const data = body == null ? null
+      : Buffer.from(typeof body === 'string' ? body : JSON.stringify(body), 'utf8');
+    const req = require('node:http').request({
+      host: '127.0.0.1',
+      port: port,
+      method: method,
+      path: pathname,
+      headers: data ? {
+        'Content-Type': 'application/json',
+        'Content-Length': data.length
+      } : {}
+    }, (res) => {
+      const chunks = [];
+      res.on('data', (c) => chunks.push(c));
+      res.on('end', () => {
+        const raw = Buffer.concat(chunks).toString('utf8');
+        let json = null;
+        try { json = raw ? JSON.parse(raw) : null; } catch (e) { json = null; }
+        resolve({ status: res.statusCode, json: json, raw: raw });
+      });
+    });
+    req.on('error', reject);
+    if (data) req.write(data);
+    req.end();
+  });
+}
+
+function makeSave(opts) {
+  const o = opts || {};
+  const now = Date.now();
+  const buildings = [
+    { uid: 1, type: 'townhall', x: 20, y: 20, level: o.th || 2, upTo: null, upEnd: null },
+    { uid: 2, type: 'gold_storage', x: 16, y: 16, level: 1, upTo: null, upEnd: null },
+    { uid: 3, type: 'wall', x: 14, y: 14, level: 1, upTo: null, upEnd: null }
+  ];
+  return {
+    v: 1,
+    name: o.name || 'Тест',
+    avatar: 'data:image/png;base64,AAAA',
+    buildings: buildings,
+    nextUid: 4,
+    resources: {
+      gold: o.gold == null ? 1000 : o.gold,
+      elixir: o.elixir == null ? 500 : o.elixir,
+      dark: o.dark == null ? 100 : o.dark,
+      gems: 10
+    },
+    trophies: o.trophies == null ? 100 : o.trophies,
+    shieldUntil: o.shieldUntil || 0,
+    defenseLog: [],
+    defenseStars: 0,
+    raidsRepelled: 0,
+    raidSeq: 0,
+    gemOrders: { secret_order: now },
+    lastSeen: now
+  };
+}
+
+async function register(port, player, token) {
+  return request(port, 'POST', '/save/register', { player: player, token: token });
+}
+
+async function putSave(port, creds, save, rev) {
+  return request(port, 'POST', '/save/put', {
+    player: creds.player, token: creds.token, rev: rev, save: save
+  });
+}
+
+async function getSave(port, creds) {
+  return request(port, 'GET', '/save/get?player=' + encodeURIComponent(creds.player) +
+    '&token=' + creds.token);
+}
+
+async function opponent(port, creds) {
+  return request(port, 'GET', '/pvp/opponent?player=' + encodeURIComponent(creds.player) +
+    '&token=' + creds.token);
+}
+
+async function addShield(port, creds, hours) {
+  const got = await getSave(port, creds);
+  const save = got.json.save;
+  save.shieldUntil = Date.now() + hours * 3600 * 1000;
+  return putSave(port, creds, save, got.json.rev);
+}
+
+async function main() {
+  const dataDir = tmpDir();
+  const server = createPaymentsServer({
+    PORT: '0',
+    HOST: '127.0.0.1',
+    DATA_DIR: dataDir,
+    ALLOWED_ORIGINS: '*',
+    VK_APP_ID: APP_ID,
+    VK_APP_SECRET: SECRET
+  });
+  await listen(server);
+  const port = server.address().port;
+
+  const A = { player: 'web:' + hex(16), token: hex(32) };
+  const B = { player: 'web:' + hex(16), token: hex(32) };
+  const C = { player: 'web:' + hex(16), token: hex(32) };
+  const D = { player: 'web:' + hex(16), token: hex(32) };
+  const E = { player: 'web:' + hex(16), token: hex(32) };
+
+  for (const creds of [A, B, C, D, E]) {
+    const reg = await register(port, creds.player, creds.token);
+    check('регистрация ' + creds.player.slice(0, 10), reg.status === 200 && reg.json.ok === true, reg.json);
+  }
+
+  check('A: сейв TH2', (await putSave(port, A, makeSave({ th: 2 }), 0)).json.ok === true);
+  check('B: сейв TH2', (await putSave(port, B, makeSave({ th: 2, name: 'Защитник', gold: 1000 }), 0)).json.ok === true);
+  check('C: сейв TH1', (await putSave(port, C, makeSave({ th: 1 }), 0)).json.ok === true);
+  check('D: сейв TH2 со щитом', (await putSave(port, D, makeSave({
+    th: 2, shieldUntil: Date.now() + 3600 * 1000
+  }), 0)).json.ok === true);
+  check('E: сейв TH5', (await putSave(port, E, makeSave({ th: 5 }), 0)).json.ok === true);
+
+  /* ---------- подбор: чужой, TH±1, без щита ---------- */
+  let picked = null;
+  let leak = false;
+  for (let i = 0; i < 8; i++) {
+    const res = await opponent(port, A);
+    if (res.status !== 200 || !res.json || res.json.ok !== true) {
+      check('opponent HTTP 200', false, res);
+      break;
+    }
+    const op = res.json.opponent;
+    if (!op) {
+      check('opponent найден', false, res.json);
+      break;
+    }
+    if (!picked) picked = op;
+    if (op.key === A.player) leak = true;
+    if (op.key === C.player || op.key === D.player || op.key === E.player) leak = true;
+    if (op.th < 2) leak = true;
+  }
+  check('opponent: сам, TH1, щит и дальний TH исключены', !!picked && !leak, picked && picked.key);
+  check('opponent: это B (TH2, ±1)', !!picked && picked.key === B.player, picked && picked.key);
+  check('opponent: th и имя', !!picked && picked.th === 2 && picked.name === 'Защитник', picked);
+  check('opponent: только публичные поля',
+    !!picked && Object.keys(picked).sort().join(',') ===
+      'buildings,key,name,resources,shieldUntil,th,trophies', picked && Object.keys(picked));
+  check('opponent: нет токена/аватара/gemOrders',
+    !!picked && picked.resources.gems === undefined &&
+      JSON.stringify(picked).indexOf('secret_order') < 0 &&
+      JSON.stringify(picked).indexOf('base64') < 0);
+  check('opponent: здания с x/y/level',
+    !!picked && picked.buildings.length >= 3 &&
+      picked.buildings.every(function (b) { return b && b.type && b.x != null && b.y != null && b.level >= 1; }),
+    picked && picked.buildings);
+
+  /* ---------- фолбэк: если в ±1 никого, берём любого без щита ---------- */
+  await addShield(port, B, 1);
+  const fallback = await opponent(port, A);
+  check('opponent: фолбэк на любой TH, если рядом никого',
+    fallback.status === 200 && fallback.json.opponent && fallback.json.opponent.key === E.player,
+    fallback.json);
+
+  await addShield(port, E, 1);
+  const none = await opponent(port, A);
+  check('opponent: все под щитом/TH1 → null',
+    none.status === 200 && none.json.ok === true && none.json.opponent === null, none.json);
+
+  /* ---------- результат: списание лута и запись ---------- */
+  /* Снимаем щит, который добавили для проверки подбора. */
+  const gotShield = await getSave(port, B);
+  const unshielded = gotShield.json.save;
+  unshielded.shieldUntil = 0;
+  await putSave(port, B, unshielded, gotShield.json.rev);
+
+  const gotBefore = await getSave(port, B);
+  check('B: сейв до атаки', gotBefore.status === 200 && gotBefore.json.save.resources.gold === 1000);
+  const shield = gotBefore.json.save.shieldUntil;
+  check('B: щит снят для атаки', !(shield > Date.now()));
+
+  const attackId = hex(16);
+  const attack = await request(port, 'POST', '/pvp/result', {
+    player: A.player,
+    token: A.token,
+    opponent: B.player,
+    attackId: attackId,
+    stars: 2,
+    loot: { gold: 5000, elixir: 10000, dark: 1000000 },
+    attackerName: 'Атакующий'
+  });
+  check('result: 200 ok', attack.status === 200 && attack.json.ok === true, attack.json);
+  check('result: лут урезан до 20%',
+    attack.json.loss && attack.json.loss.gold === 200 &&
+      attack.json.loss.elixir === 100 && attack.json.loss.dark === 20, attack.json.loss);
+
+  const gotAfter = await getSave(port, B);
+  const saveAfter = gotAfter.json.save;
+  check('B: ресурсы списаны',
+    saveAfter.resources.gold === 800 && saveAfter.resources.elixir === 400 &&
+      saveAfter.resources.dark === 80, saveAfter.resources);
+  const log = Array.isArray(saveAfter.defenseLog) ? saveAfter.defenseLog : [];
+  check('B: одна real-запись', log.length === 1 && log[0].real === true && log[0].seen === false, log);
+  check('B: поля записи',
+    log[0] && log[0].stars === 2 && log[0].repelled === false &&
+      log[0].attacker === 'Атакующий' && log[0].attackId === attackId &&
+      log[0].loss.gold === 200 && log[0].lossPct === 0.2 &&
+      log[0].id === saveAfter.raidSeq, log[0]);
+  check('B: defenseStars, без щита и без отбитых',
+    saveAfter.defenseStars === 2 && saveAfter.raidsRepelled === 0 &&
+      !(saveAfter.shieldUntil > Date.now()), {
+      stars: saveAfter.defenseStars, repelled: saveAfter.raidsRepelled,
+      shieldUntil: saveAfter.shieldUntil
+    });
+
+  /* ---------- идемпотентность ---------- */
+  const repeat = await request(port, 'POST', '/pvp/result', {
+    player: A.player,
+    token: A.token,
+    opponent: B.player,
+    attackId: attackId,
+    stars: 2,
+    loot: { gold: 200, elixir: 100, dark: 20 },
+    attackerName: 'Атакующий'
+  });
+  check('repeat: duplicate', repeat.status === 200 && repeat.json.ok === true &&
+    repeat.json.duplicate === true, repeat.json);
+  const gotRepeat = await getSave(port, B);
+  check('repeat: лут не списан второй раз',
+    gotRepeat.json.save.resources.gold === 800 &&
+      gotRepeat.json.save.defenseLog.length === 1, gotRepeat.json.save.resources);
+
+  /* ---------- 3★ даёт щит на 4 часа ---------- */
+  const before3 = Date.now();
+  const attack3 = await request(port, 'POST', '/pvp/result', {
+    player: A.player,
+    token: A.token,
+    opponent: B.player,
+    attackId: hex(16),
+    stars: 3,
+    loot: { gold: 0, elixir: 0, dark: 0 },
+    attackerName: 'Атакующий'
+  });
+  check('3★: 200 ok', attack3.status === 200 && attack3.json.ok === true, attack3.json);
+  const got3 = await getSave(port, B);
+  check('3★: defenseLog 2 записи',
+    got3.json.save.defenseLog.length === 2 && got3.json.save.defenseLog[0].stars === 3,
+    got3.json.save.defenseLog);
+  check('3★: defenseStars 5, щит >= 4ч',
+    got3.json.save.defenseStars === 5 &&
+      got3.json.save.shieldUntil >= before3 + 4 * 3600 * 1000 - 5000,
+    { stars: got3.json.save.defenseStars, shieldUntil: got3.json.save.shieldUntil });
+
+  /* ---------- отбитая буря (0–1★) ---------- */
+  const gotB = await getSave(port, B);
+  const bSave = gotB.json.save;
+  bSave.shieldUntil = 0;
+  await putSave(port, B, bSave, gotB.json.rev);
+  const attack0 = await request(port, 'POST', '/pvp/result', {
+    player: A.player, token: A.token, opponent: B.player,
+    attackId: hex(16), stars: 0, loot: {}, attackerName: 'Слабый'
+  });
+  check('0★: ok', attack0.status === 200 && attack0.json.ok === true, attack0.json);
+  const gotRepelled = await getSave(port, B);
+  check('0★: запись отбита и raidsRepelled=1',
+    gotRepelled.json.save.defenseLog[0].repelled === true &&
+      gotRepelled.json.save.raidsRepelled === 1, {
+      entry: gotRepelled.json.save.defenseLog[0],
+      repelled: gotRepelled.json.save.raidsRepelled
+    });
+
+  /* ---------- авторизация ---------- */
+  const badToken = await request(port, 'GET',
+    '/pvp/opponent?player=' + encodeURIComponent(A.player) + '&token=' + hex(32));
+  check('чужой токен: 403', badToken.status === 403 && badToken.json.ok === false, badToken.json);
+
+  const badTokenFormat = await request(port, 'GET',
+    '/pvp/opponent?player=' + encodeURIComponent(A.player) + '&token=zzz');
+  check('невалидный токен: 403',
+    badTokenFormat.status === 403 && badTokenFormat.json.error === 'bad_token', badTokenFormat.json);
+
+  const badResult = await request(port, 'POST', '/pvp/result', {
+    player: A.player, token: hex(32), opponent: B.player,
+    attackId: hex(16), stars: 3, loot: {}
+  });
+  check('result с чужим токеном: 403', badResult.status === 403, badResult.json);
+
+  const selfAttack = await request(port, 'POST', '/pvp/result', {
+    player: A.player, token: A.token, opponent: A.player,
+    attackId: hex(16), stars: 3, loot: {}
+  });
+  check('нельзя атаковать себя: 400', selfAttack.status === 400 &&
+    selfAttack.json.error === 'self_attack', selfAttack.json);
+
+  const badOpponent = await request(port, 'POST', '/pvp/result', {
+    player: A.player, token: A.token, opponent: 'web:nope',
+    attackId: hex(16), stars: 3, loot: {}
+  });
+  check('кривой opponent: 400', badOpponent.status === 400 &&
+    badOpponent.json.error === 'bad_opponent', badOpponent.json);
+
+  await close(server);
+  try { fs.rmSync(dataDir, { recursive: true, force: true }); } catch (e) { /* ignore */ }
+
+  /* ---------- VK-авторизация и пустой сервер ---------- */
+  const emptyDir = tmpDir();
+  const emptyServer = createPaymentsServer({
+    PORT: '0', HOST: '127.0.0.1', DATA_DIR: emptyDir,
+    ALLOWED_ORIGINS: '*', VK_APP_ID: APP_ID, VK_APP_SECRET: SECRET
+  });
+  await listen(emptyServer);
+  const emptyPort = emptyServer.address().port;
+
+  const VK = { player: 'web:' + hex(16), token: hex(32) };
+  await register(emptyPort, VK.player, VK.token);
+  const noPlayers = await request(emptyPort, 'GET',
+    '/pvp/opponent?player=' + encodeURIComponent(VK.player) + '&token=' + VK.token);
+  check('нет игроков → opponent:null',
+    noPlayers.status === 200 && noPlayers.json.ok === true && noPlayers.json.opponent === null,
+    noPlayers.json);
+
+  /* VK: подписанный запрос без player/token. */
+  const { launchSignature } = require('../server/cloud.js');
+  const vkParams = { vk_app_id: APP_ID, vk_user_id: '777', vk_platform: 'web' };
+  const vkQuery = new URLSearchParams(vkParams);
+  vkQuery.set('sign', launchSignature(vkParams, SECRET));
+  const vkOpponent = await request(emptyPort, 'GET', '/pvp/opponent?' + vkQuery.toString());
+  check('VK: подпись принята', vkOpponent.status === 200 &&
+    vkOpponent.json.ok === true, vkOpponent.json);
+
+  const vkBad = await request(emptyPort, 'GET',
+    '/pvp/opponent?vk_app_id=' + APP_ID + '&vk_user_id=777&sign=bad');
+  check('VK: плохая подпись → 403', vkBad.status === 403, vkBad.json);
+
+  await close(emptyServer);
+  try { fs.rmSync(emptyDir, { recursive: true, force: true }); } catch (e) { /* ignore */ }
+
+  console.log('итого: ' + ok + ' ok, ' + fail + ' fail');
+  if (fail > 0) process.exit(1);
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
