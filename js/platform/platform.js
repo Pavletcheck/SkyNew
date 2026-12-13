@@ -96,7 +96,14 @@
       // ВК
       if (window.vkBridge) {
         try {
-          await window.vkBridge.send('VKWebAppInit', {});
+          /* В обычном браузере VKWebAppInit может никогда не ответить.
+             Не позволяем загрузке зависнуть (правила ВК 2.2.2). */
+          await Promise.race([
+            window.vkBridge.send('VKWebAppInit', {}),
+            new Promise(function (_, reject) {
+              setTimeout(function () { reject(new Error('VKWebAppInit timeout')); }, 3500);
+            })
+          ]);
           this.id = 'vk';
           this._parseLaunch();
           this._bindVkEvents();
