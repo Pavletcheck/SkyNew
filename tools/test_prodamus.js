@@ -36,6 +36,12 @@ const PLAYER1 = 'a'.repeat(32);
 const PLAYER2 = 'b'.repeat(32);
 const PLAYER3 = 'c'.repeat(32);
 
+const TOKENS = {};
+function tokenFor(player) {
+  if (!TOKENS[player]) TOKENS[player] = crypto.randomBytes(32).toString('hex');
+  return TOKENS[player];
+}
+
 const tests = [];
 
 function test(name, fn) {
@@ -135,7 +141,11 @@ function postLink(name, player, sku) {
 }
 
 async function getPurchases(name, player) {
-  return requestJson(name, '/pay/purchases?player=' + encodeURIComponent(player));
+  return requestJson(name, '/pay/purchases', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ player: player, token: tokenFor(player) })
+  });
 }
 
 function lastFormQuery() {
@@ -437,6 +447,14 @@ test('PRODAMUS_TEST_MODE=1: демо-подпись принимается, за
     PRODAMUS_SYS: SYS,
     PRODAMUS_TEST_MODE: '1'
   });
+  {
+    const reg = await fetch(baseOf('testmode') + '/save/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ player: 'web:' + PLAYER3, token: tokenFor(PLAYER3) })
+    });
+    assert.equal(reg.status, 200);
+  }
 
   const link = await postLink('testmode', PLAYER3, 'gems_240');
   assert.equal(link.status, 200);
@@ -512,6 +530,16 @@ async function main() {
       PRODAMUS_SYS: SYS,
       PRODAMUS_SUBSCRIPTION_ID: SUB_ID
     });
+
+    /* /pay/purchases требует токен владельца: регистрируем тестовых игроков. */
+    for (const player of [PLAYER1, PLAYER2, PLAYER3]) {
+      const reg = await fetch(baseOf('main') + '/save/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ player: 'web:' + player, token: tokenFor(player) })
+      });
+      if (!reg.ok) throw new Error('register ' + player + ' -> ' + reg.status);
+    }
 
     for (const t of tests) {
       try {

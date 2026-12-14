@@ -21,6 +21,9 @@
   }
 
   function consentAccepted() {
+    // В ВК возрастной гейт и документы не показываем: там действуют
+    // правила и документы ВКонтакте, а вход уже подтверждён аккаунтом.
+    if (isVkContext()) return true;
     return consentSession || !!readConsent();
   }
 
@@ -39,20 +42,24 @@
   }
 
   function showConsentGate() {
+    // В ВК гейт не показываем вообще.
+    if (isVkContext()) { hideConsentGate(); return; }
     const gate = consentGate();
     if (!gate) return;
-    const vk = isVkContext();
-    // Класс vk-mode прячет внешние юридические ссылки (CSS).
-    try { document.body.classList.toggle('vk-mode', vk); } catch (e) { /* ignore */ }
     const btn = document.getElementById('consent-accept');
     const cb = document.getElementById('consent-check');
-    if (btn) btn.textContent = vk ? 'Принимаю' : 'Продолжить';
+    if (btn) btn.textContent = 'Продолжить';
     if (cb && btn) { cb.checked = false; btn.disabled = true; }
     gate.classList.remove('hidden');
     try { document.body.classList.add('sky-consent-open'); } catch (e) { /* ignore */ }
   }
 
   function initConsent() {
+    // Класс vk-mode прячет юридические ссылки и всё, что относится к
+    // документам сайта: в ВК остаются только правила ВКонтакте.
+    if (isVkContext()) {
+      try { document.body.classList.add('vk-mode'); } catch (e) { /* ignore */ }
+    }
     const gate = consentGate();
     if (!gate) return;
     if (consentAccepted()) { hideConsentGate(); return; }

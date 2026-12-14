@@ -231,6 +231,21 @@ function checkDist(outDir, stats, opts, version) {
   } catch (e) {
     errors.push(e && e.message ? e.message : String(e));
   }
+
+  // Защита от двойной перекодировки: если UTF-8 прочитали как cp1251 и
+  // записали обратно, в тексте появляются «Рџ», «СЂ» и т. п. Такой релиз
+  // внешне выглядит как «сбитый шрифт», поэтому сборка должна падать.
+  const mojibakeRe = /(?:Р[џѕµЎ]|С[ЂЃ‚ѓ„…†‡€‰Љ‹ЊЌЋЏ‘’“”•–—™љ›њќћџ])/;
+  const textFiles = [];
+  walkFiles(outDir, '', textFiles);
+  for (const rel of textFiles) {
+    if (!/\.(?:js|css|html|json)$/i.test(rel)) continue;
+    let text = '';
+    try { text = fs.readFileSync(path.join(outDir, rel), 'utf8'); }
+    catch (e) { errors.push('не читается как UTF-8: ' + rel); continue; }
+    if (mojibakeRe.test(text)) errors.push('битая кодировка (mojibake): ' + rel);
+  }
+
   const forbidden = [
     ['_raw', /(^|\/)_raw(\/|$)/i],
     ['Blender-скрипт', /\.py$/i],

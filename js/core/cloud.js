@@ -623,6 +623,17 @@
     removeLS(META_KEY);
     removeLS(CONFLICT_KEY);
     removeLS(FORCE_SERVER_KEY);
+    /* Локальный сейв мог принадлежать другому аккаунту: при следующем
+       resolveWebId() он бы перебил импортированный playerId и облако
+       отключилось бы с 403. Чистим сейв и очередь отправки — после reload
+       серверный сейв импортированного игрока станет источником истины. */
+    try { removeLS((Sky.Config && Sky.Config.SAVE_KEY) || 'skyname_save_v1'); } catch (e) { /* ignore */ }
+    Cloud.localRaw = null;
+    Cloud._dirty = null;
+    Cloud._lastPushed = '';
+    Cloud._lastPushAt = 0;
+    Cloud._retry = 0;
+    if (Cloud._timer) { try { clearTimeout(Cloud._timer); } catch (e) { /* ignore */ } Cloud._timer = 0; }
     Cloud.mode = 'web';
     Cloud.webId = player;
     Cloud.playerKey = 'web:' + player;

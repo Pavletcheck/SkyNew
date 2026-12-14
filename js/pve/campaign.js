@@ -73,7 +73,7 @@
       Sky.UI.confirm({
         title: 'Нет войск',
         icon: 'i-shield',
-        text: 'Сначала обучи войска в казарме.',
+        text: 'Сначала обучи войска в Тренировочном дворе.',
         yesLabel: 'В армию',
         noLabel: 'Позже',
         onYes: function () {

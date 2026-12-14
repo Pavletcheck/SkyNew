@@ -609,18 +609,18 @@
 
   /* ---------- согласие и документы перед оплатой ---------- */
   function openDocs() {
+    // В ВК документов сайта нет: действуют стандартные документы ВКонтакте.
+    if (isVk()) return;
     if (UI.openDocuments) { UI.openDocuments(); return; }
-    // Запасной путь: на сайте — страница документов. В ВК внешние ссылки
-    // не открываем, там документы живут в модалке профиля.
-    if (isVk()) { toast('Документы: профиль → «Документы»', 'bad', '#i-check'); return; }
     try { window.open('legal.html', '_blank', 'noopener'); }
     catch (e) { window.location.href = 'legal.html'; }
   }
 
   function shopConsentHTML() {
-    const legal = isVk()
-      ? '<button type="button" data-act="docs">Документы</button>'
-      : '<a href="legal.html#offer" target="_blank" rel="noopener">Оферта</a>' +
+    // В ВК отдельный чекбокс с офертой/политикой не нужен: покупка идёт
+    // через окно ВКонтакте, там же игрок принимает правила платформы.
+    if (isVk()) return '';
+    const legal = '<a href="legal.html#offer" target="_blank" rel="noopener">Оферта</a>' +
         '<a href="legal.html#privacy" target="_blank" rel="noopener">Политика</a>' +
         '<a href="legal.html#payment" target="_blank" rel="noopener">Оплата и возврат</a>';
     return [
@@ -635,7 +635,7 @@
   /* ---------- экран ---------- */
   UI.openGems = function (keepConsent) {
     if (!UI.modal) return;
-    if (!keepConsent) payConsent = false;
+    if (!keepConsent) payConsent = isVk();
     const S = Sky.State;
     const g = game();
     if (!S || !g) return;

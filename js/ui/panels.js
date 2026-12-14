@@ -1566,7 +1566,7 @@
       if (label) {
         // M3: пока казарма/Логово улучшается, очередь стоит — так и пишем.
         if (paused) label.textContent = 'Пауза';
-        else if (start > now + 60) label.textContent = 'Ждёт';
+        else if (start > now + 60000) label.textContent = 'Ждёт';
         else label.textContent = timeStr(Math.max(0, (t.endAt - now) / 1000));
       }
       card.classList.toggle('active', start <= now && t.endAt > now && !paused);
