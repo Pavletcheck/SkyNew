@@ -28,6 +28,26 @@
     gemsMonth: 200
   };
 
+  /* Согласие перед оплатой: живёт в пределах открытого магазина, поэтому
+     каждая покупка требует явного подтверждения. */
+  let payConsent = false;
+
+  function isVk() {
+    try {
+      return !!(Sky.Platform && Sky.Platform.isVkContext && Sky.Platform.isVkContext());
+    } catch (e) { return false; }
+  }
+  function supportUrl() {
+    return (Sky.Config && Sky.Config.SUPPORT_URL) || 'mailto:support@skynew.space';
+  }
+  function openSupport() {
+    const url = supportUrl();
+    try {
+      if (/^https?:/i.test(url)) window.open(url, '_blank', 'noopener');
+      else window.location.href = url;
+    } catch (e) { toast('Поддержка: ' + url, 'bad', '#i-people'); }
+  }
+
   /* Ресурсы за алмазы. Курс (100/100/10) живёт в Sky.State.resourceGemCost;
      здесь только номиналы карточек. */
   const RES_OFFERS = [
@@ -177,6 +197,14 @@
     '  padding:8px 10px;margin:0 0 14px;font-size:14px;line-height:1.25;color:#c9d6ee;}',
     '.gs-note svg{width:26px;height:26px;flex:none;}',
     '.gs-note b{color:#bff2ff;}',
+    '.gs-consent{display:flex;align-items:flex-start;gap:9px;margin:0 0 10px;padding:10px 11px;',
+    '  border-radius:14px;background:rgba(0,0,0,.24);border:2px solid rgba(255,255,255,.1);',
+    '  font-size:13.5px;line-height:1.3;color:#dbe6ff;font-weight:700;cursor:pointer;}',
+    '.gs-consent input{width:24px;height:24px;min-width:24px;margin:0;accent-color:var(--accent);cursor:pointer;}',
+    '.gs-legal{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:0 0 14px;',
+    '  font-size:13.5px;font-weight:800;}',
+    '.gs-legal a,.gs-legal button{color:#bfe4ff;font:inherit;font-weight:800;background:none;border:0;',
+    '  padding:0;text-decoration:underline;text-underline-offset:3px;cursor:pointer;}',
     '@media (max-width:430px){',
     '  .gs-card{grid-template-columns:46px minmax(0,1fr);}',
     '  .gs-ico{width:46px;height:46px;border-radius:13px;}',
@@ -260,7 +288,7 @@
         off: !(ready || web),
         btn: buttonHTML({
           label: label, act: 'buy', item: p.id,
-          enabled: ready || web, kind: kind, cls: cls,
+          enabled: (ready || web) && payConsent, kind: kind, cls: cls,
           icon: (ready || web) ? '#i-gem' : '#i-lock'
         })
       });
@@ -269,25 +297,31 @@
 
   /* ---------- подписка (только web-оплата) ---------- */
   function subscriptionCard() {
+    /* В ВК подписки нет: карточка показывается только на сайте с
+       включённой web-оплатой. */
     if (purchaseState() !== 'web') return '';
     let sub = null;
     try { sub = Sky.Platform && Sky.Platform.webSubscription; } catch (e) { sub = null; }
     const active = !!(sub && sub.active);
+    const next = active ? fmtDate(sub.next_payment) : '';
 
     let btn, note;
     if (active) {
       btn = buttonHTML({
-        label: 'Активна', enabled: false, kind: 'btn-dark', cls: 'buy-off',
-        icon: '#i-check'
+        label: 'Отменить подписку', act: 'sub-cancel', enabled: true,
+        kind: 'btn-dark', cls: 'buy-off', icon: '#i-x'
       });
-      note = 'Следующее списание: ' + fmtDate(sub.next_payment);
+      note = next && next !== '—'
+        ? '249 ₽/мес, автопродление. Следующее списание: ' + next
+        : '249 ₽/мес, автопродление. Дата следующего списания уточняется.';
     } else {
       btn = buttonHTML({
         label: 'Оформить · ' + SUB.rub + ' ₽/мес', act: 'sub', item: SUB.id,
-        enabled: true, kind: 'btn-green', cls: 'buy-on',
+        enabled: payConsent, kind: 'btn-green', cls: 'buy-on',
         icon: '#i-star'
       });
-      note = SUB.gemsNow + ' алмазов сейчас + ' + SUB.gemsMonth + ' каждый месяц';
+      note = SUB.rub + ' ₽/мес, автопродление: ' + SUB.gemsNow + ' алмазов сразу ' +
+        'и по ' + SUB.gemsMonth + ' каждый месяц. Спишем через месяц после оформления.';
     }
 
     return cardHTML({
@@ -297,6 +331,62 @@
       reward: '<b>' + SUB.rub + ' ₽/мес</b>',
       sub: note,
       btn: btn
+    });
+  }
+
+  /* Отмена подписки: подтверждение → серверный метод, если он есть.
+     Если метода нет (сервер ещё не готов) — честно отправляем в поддержку. */
+  function cancelSubscription(panel) {
+    if (!UI.confirm) return;
+    UI.confirm({
+      title: 'Отменить подписку?',
+      icon: '#i-x',
+      text: 'Автопродление выключится, следующие списания прекратятся. ' +
+        'Оплаченный период останется доступен до конца.',
+      yesLabel: 'Отменить подписку',
+      noLabel: 'Оставить',
+      kind: 'red',
+      onYes: function () { doCancelSubscription(panel); }
+    });
+  }
+
+  function doCancelSubscription() {
+    const P = Sky.Platform;
+    if (!P || typeof P.cancelSubscription !== 'function') {
+      // Метод появится вместе с серверной поддержкой; пока — поддержка.
+      toast('Отмена через поддержку', 'bad', '#i-people');
+      UI.modal({
+        title: 'Отмена через поддержку',
+        icon: '#i-people',
+        bodyHTML: '<div class="gs-note">' + icon('#i-people') +
+          '<span>Автопродление подписки отключает поддержка. Напишите нам — ' +
+          'укажите имя игрока и playerId из профиля.</span></div>' +
+          '<div class="gs-note">' + icon('#i-clock') +
+          '<span>Отмена действует до даты следующего списания. Уже оплаченный ' +
+          'период не пересчитывается.</span></div>',
+        actions: [
+          { label: 'Написать в поддержку', kind: 'primary', icon: '#i-people', onClick: openSupport },
+          { label: 'Закрыть', kind: 'dark' }
+        ],
+        dismissible: true
+      });
+      return;
+    }
+
+    Promise.resolve(P.cancelSubscription()).then(function (r) {
+      r = r || {};
+      if (r.ok) {
+        try { P.webSubscription = Object.assign({}, P.webSubscription || {}, { active: false }); }
+        catch (e) { /* ignore */ }
+        toast('Подписка отменена, автопродление выключено', 'good', '#i-check');
+      } else if (r.reason === 'offline') {
+        toast('Нет соединения', 'bad', '#i-x');
+      } else {
+        toast('Не удалось отменить. Напишите в поддержку', 'bad', '#i-people');
+      }
+      if (UI.openGems) UI.openGems();
+    }).catch(function () {
+      toast('Не удалось отменить. Напишите в поддержку', 'bad', '#i-people');
     });
   }
 
@@ -355,6 +445,7 @@
   function buyWeb(item, panel) {
     const P = Sky.Platform;
     if (buying) return;
+    if (!payConsent) { toast('Сначала подтвердите согласие', 'bad', '#i-lock'); return; }
     if (!item) { toast('Товар не найден', 'bad', '#i-x'); return; }
     if (!P || typeof P.createWebPayment !== 'function') {
       toast('Оплата пока недоступна', 'bad', '#i-x');
@@ -383,6 +474,7 @@
 
   function buy(item, panel) {
     const P = Sky.Platform;
+    if (!payConsent) { toast('Сначала подтвердите согласие', 'bad', '#i-lock'); return; }
     // Standalone-сайт: только ссылка Prodamus, без VK-текстов.
     if (purchaseMode() === 'web') {
       buyWeb(item, panel);
@@ -429,7 +521,7 @@
   let busy = false;
 
   function rerender(panel) {
-    if (panel && panel.isConnected) UI.openGems();
+    if (panel && panel.isConnected) UI.openGems(true);
   }
 
   /* Синхронизация покупок с сервером. Не блокирует UI и не показывает ошибок:
@@ -515,9 +607,35 @@
     }, 10000);
   }
 
+  /* ---------- согласие и документы перед оплатой ---------- */
+  function openDocs() {
+    if (UI.openDocuments) { UI.openDocuments(); return; }
+    // Запасной путь: на сайте — страница документов. В ВК внешние ссылки
+    // не открываем, там документы живут в модалке профиля.
+    if (isVk()) { toast('Документы: профиль → «Документы»', 'bad', '#i-check'); return; }
+    try { window.open('legal.html', '_blank', 'noopener'); }
+    catch (e) { window.location.href = 'legal.html'; }
+  }
+
+  function shopConsentHTML() {
+    const legal = isVk()
+      ? '<button type="button" data-act="docs">Документы</button>'
+      : '<a href="legal.html#offer" target="_blank" rel="noopener">Оферта</a>' +
+        '<a href="legal.html#privacy" target="_blank" rel="noopener">Политика</a>' +
+        '<a href="legal.html#payment" target="_blank" rel="noopener">Оплата и возврат</a>';
+    return [
+      '<label class="gs-consent">',
+      '  <input type="checkbox" data-pay-consent' + (payConsent ? ' checked' : '') + '>',
+      '  <span>Принимаю оферту и политику, мне 12+ или есть согласие родителей</span>',
+      '</label>',
+      '<div class="gs-legal">' + legal + '</div>'
+    ].join('');
+  }
+
   /* ---------- экран ---------- */
-  UI.openGems = function () {
+  UI.openGems = function (keepConsent) {
     if (!UI.modal) return;
+    if (!keepConsent) payConsent = false;
     const S = Sky.State;
     const g = game();
     if (!S || !g) return;
@@ -621,11 +739,12 @@
     const shopCards = packCards() + subscriptionCard();
     const shopSection = shopCards ? [
       '  <div class="gs-sec">' + icon('#i-gem') + '<span>Пополнить</span></div>',
+      shopConsentHTML(),
       '  <div class="gs-cards">' + shopCards + '</div>',
-      '  <div class="gs-note">' + icon('#i-gem') +
+      '  <div class="gs-note">' + icon('#i-check') +
         '<span>' + (purchaseMode() === 'web'
-          ? 'Оплата картой или СБП через Prodamus. Алмазы — виртуальная ценность, возврату не подлежат. 12+. Нужно согласие родителей.'
-          : 'Покупка за голоса ВКонтакте. Алмазы — виртуальная ценность, обмену и возврату не подлежат. Нужно согласие родителей.') +
+          ? 'Оплата картой или СБП через Prodamus. Алмазы — виртуальная ценность; возврат денег — по закону и правилам игры. 12+, нужно согласие родителей.'
+          : 'Покупка за голоса ВКонтакте. Алмазы — виртуальная ценность; возврат — по закону и правилам игры. Нужно согласие родителей.') +
         '</span></div>'
     ] : [];
 
@@ -675,9 +794,17 @@
           else toast(r.error || 'Не сейчас', 'bad');
           rerender(panel);
         } else if (act === 'buy') {
+          if (!payConsent) { toast('Сначала подтвердите согласие', 'bad', '#i-lock'); return; }
           buy(t.getAttribute('data-item') || '', panel);
         } else if (act === 'sub') {
+          if (!payConsent) { toast('Сначала подтвердите согласие', 'bad', '#i-lock'); return; }
           buy(t.getAttribute('data-item') || 'sub_sky', panel);
+        } else if (act === 'sub-cancel') {
+          sfx('click');
+          cancelSubscription(panel);
+        } else if (act === 'docs') {
+          sfx('click');
+          openDocs();
         } else if (act === 'res') {
           const cur = t.getAttribute('data-cur') || '';
           const amount = Number(t.getAttribute('data-amount')) || 0;
@@ -709,6 +836,15 @@
           }
           rerender(panel);
         }
+      });
+      root.addEventListener('change', function (ev) {
+        const cb = ev.target && ev.target.closest ? ev.target.closest('[data-pay-consent]') : null;
+        if (!cb) return;
+        payConsent = !!cb.checked;
+        // Кнопки реальной оплаты включаются только после согласия.
+        root.querySelectorAll('[data-act="buy"],[data-act="sub"]').forEach(function (btn) {
+          btn.disabled = !payConsent;
+        });
       });
     }
     startTimers(panel);

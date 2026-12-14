@@ -47,8 +47,9 @@ __DOMAIN__ {
 
 	# Сервер платежей: только эти пути уходят на Node.js. Лимит тела
 	# (256 КБ) проверяет приложение. /pay/prodamus/webhook — уведомления
-	# Prodamus, /pay/link и /pay/purchases — API магазина карт/СБП.
-	@api path /vk/* /pay/* /save/* /pvp/* /health /static/*
+	# Prodamus, /pay/link и /pay/purchases — API магазина карт/СБП,
+	# /e — аналитика (POST JSON, без PII).
+	@api path /vk/* /pay/* /save/* /pvp/* /e /health /static/*
 	handle @api {
 		reverse_proxy 127.0.0.1:8787 {
 			header_up X-Real-IP {remote_host}
@@ -64,6 +65,9 @@ __DOMAIN__ {
 	}
 
 	# Доступ-лог в файл с ротацией; ошибки Caddy по-прежнему в journald.
+	# Токен облачного сейва не попадает в URI: новые клиенты шлют его в теле
+	# POST /save/get и /pvp/opponent. Legacy-GET с ?token= ещё принимается
+	# сервером, поэтому на Caddy >= 2.7 можно добавить фильтр query token.
 	log {
 		output file /var/log/caddy/skynew.log {
 			roll_size 20MiB

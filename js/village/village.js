@@ -140,10 +140,33 @@
         this._troopSub = true;
         Sky.Bus.on('troop:trained', (e) => this.onTroopTrained(e));
       }
+      if (!this._lootSub) {
+        this._lootSub = true;
+        // L8: лут не должен исчезать молча, если склада нужного типа нет.
+        Sky.Bus.on('loot:no-storage', (e) => {
+          const cur = e && e.cur;
+          const text = cur === 'dark' ? 'Нужен Склад мрака'
+            : cur === 'elixir' ? 'Нужен склад эфира'
+              : 'Нужен склад золота';
+          toast(text, 'bad', cur === 'dark' ? 'i-dark' : 'i-gold');
+        });
+      }
       if (!S.game.tutorial || S.game.tutorial < 1) {
         S.game.tutorial = 1;
         S.changed();
         Sky.Bus.emit('tutorial:step', 1);
+      }
+      // L8: бой мог не найти склад для лута — напоминаем уже в деревне,
+      // где тост не смоет смена сцены.
+      if (S.game.lootNotice) {
+        const notice = S.game.lootNotice;
+        S.game.lootNotice = null;
+        const cur = notice.cur;
+        const text = cur === 'dark' ? 'Нужен Склад мрака'
+          : cur === 'elixir' ? 'Нужен склад эфира'
+            : 'Нужен склад золота';
+        setTimeout(() => toast(text, 'bad', cur === 'dark' ? 'i-dark' : 'i-gold'), 500);
+        S.scheduleSave();
       }
       if ((S.game.tutorial || 0) === 3 && S.game.stats && S.game.stats.attacks > 0) {
         this.advanceTutorial(4, 'Теперь построй пушку', 'i-hammer');
@@ -252,7 +275,7 @@
           Sky.UI.confirm({
             title: 'Нет войск',
             icon: 'i-shield',
-            text: 'Сначала обучи войска в казарме.',
+            text: 'Сначала обучи войска в Тренировочном дворе.',
             yesLabel: 'В армию',
             noLabel: 'Позже',
             onYes: () => this.openArmy()
@@ -2639,7 +2662,11 @@
         Sky.Art.FX.text(p.x, p.y - 26, '+' + Sky.State.formatNumber(added),
           currency === 'gold' ? '#ffe28a' : currency === 'dark' ? '#d9b8ff' : '#9FE6FF');
       }
-      this.advanceTutorial(2, 'Теперь натренируй 20 рыцарей', 'i-shield');
+      // Шаг 1 обучения закрывает state по собранному золоту (≥50) — в том
+      // числе через «Собрать всё». Сбор эфира/мрака шаг не двигает (M1).
+      if ((S.game.tutorial || 0) === 1 && (S.game.tutorialGold || 0) >= 50) {
+        this.advanceTutorial(2, 'Теперь натренируй 20 рыцарей', 'i-shield');
+      }
       return added;
     },
 
@@ -2723,23 +2750,30 @@
       const vb = document.getElementById('view-buttons');
       if (vb) vb.classList.toggle('hidden', busy);
 
-      let total = 0;
-      for (const b of S.game.buildings) {
-        if (b.type === 'wall' || !this.isCollectorType(b.type)) continue;
-        const info = S.collectorInfo(b);
-        if (info) total += info.amount;
-      }
+      // L1: сумма на кнопке — только то, что реально влезет в склады.
+      const preview = S.collectAllPreview
+        ? S.collectAllPreview()
+        : { total: 0, pendingTotal: 0, overflow: false };
+      const total = preview.total;
+      const pending = preview.pendingTotal;
       const el = document.getElementById('collect-all');
       if (!el) return;
-      const show = total > 0 && !this.placing && !this.moving && !busy;
+      const show = pending > 0 && !this.placing && !this.moving && !busy;
       if (el._shown !== show) {
         el._shown = show;
         el.classList.toggle('hidden', !show);
       }
-      if (total > 0 && el._total !== total) {
+      if (el._total !== total || el._pending !== pending) {
         el._total = total;
+        el._pending = pending;
         const label = el.querySelector('.ca-num');
-        if (label) label.textContent = '+' + Sky.State.formatNumber(total);
+        if (label) {
+          // Склады полны: кнопка не показывает «+0» молча.
+          label.textContent = total > 0
+            ? '+' + Sky.State.formatNumber(total)
+            : 'Полно';
+        }
+        el.classList.toggle('full', pending > 0 && total <= 0);
       }
     },
 
@@ -3091,7 +3125,7 @@
       const instant = type === 'wall' || type === 'builder_hut' || isTrap;
       // В обучении пушка бесплатна и ставится даже при исчерпанном лимите TH1.
       const freeCannon = (S.game.tutorial || 0) === 4 && type === 'cannon';
-      if (!S.unlocked(type)) { toast('Сначала улучши ратушу', 'bad'); return; }
+      if (!S.unlocked(type)) { toast('Сначала улучши Цитадель', 'bad'); return; }
       if (isTrap) {
         if (S.trapCount() >= S.trapLimit()) { toast('Все ловушки расставлены', 'bad'); return; }
       } else if (!freeCannon && S.countOf(type) >= S.limitOf(type)) {

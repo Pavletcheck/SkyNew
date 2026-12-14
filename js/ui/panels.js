@@ -66,7 +66,7 @@
   }
   function thName() {
     const d = defOf('townhall');
-    return (d && d.name) || 'Ратуша';
+    return (d && d.name) || 'Цитадель';
   }
   function thWhere() {
     const n = thName();
@@ -242,6 +242,7 @@
     '.q-card{position:relative;flex:none;width:224px;display:flex;flex-direction:column;gap:6px;padding:6px;',
     '  border-radius:14px;background:rgba(0,0,0,.24);border:2px solid rgba(255,255,255,.08);}',
     '.q-card.active{border-color:var(--accent);}',
+    '.q-card.paused{border-color:rgba(255,210,87,.45);opacity:.85;}',
     '.q-row{display:flex;gap:6px;align-items:center;}',
     '.q-art{width:44px;height:44px;flex:none;}',
     '.q-art canvas{width:100%;height:100%;display:block;}',
@@ -1230,7 +1231,7 @@
     const bLvl = (Sky.State.barracksLevelFor && Sky.State.barracksLevelFor(u.id)) || 0;
     const barrUp = !!(Sky.State.isBarracksUpgradingFor && Sky.State.isBarracksUpgradingFor(u.id));
     const locked = bLvl < need;
-    const lockName = dark ? 'Логово ' : 'Казарма ';
+    const lockName = dark ? 'Логово ' : 'Тренировочный двор ';
     const lockText = barrUp ? 'Улучшается' : (lockName + need);
     return [
       '<div class="unit-card' + (locked ? ' locked-barracks' : '') + '" data-unit="' + esc(u.id) + '">',
@@ -1376,7 +1377,7 @@
     const bLvl = (Sky.State.barracksLevelFor && Sky.State.barracksLevelFor(id)) || 0;
     if (bLvl < need) {
       const dark = !!(Sky.State.unitIsDark && Sky.State.unitIsDark(id));
-      UI.toast((dark ? 'Нужно Логово ' : 'Нужна казарма ') + need, 'bad', '#i-lock');
+      UI.toast((dark ? 'Нужно Логово ' : 'Нужен Тренировочный двор ') + need, 'bad', '#i-lock');
       return;
     }
     const r = Sky.State.train(id, n);
@@ -1453,7 +1454,7 @@
         const need = u.unlockTH || 1;
         if (need > th && (gate == null || need < gate)) gate = need;
       });
-      const emptyName = armyFilter === true ? 'Логово' : 'Казарма';
+      const emptyName = armyFilter === true ? 'Логово' : 'Тренировочный двор';
       grid.innerHTML = '<div class="army-empty">' + icon('shield') +
         '<div class="empty-title">' + (gate
           ? (armyFilter === true ? 'Тёмные войска' : 'Войска') + ' откроются на ' + esc(thWhere()) + ' ' + gate
@@ -1470,7 +1471,7 @@
         card.addEventListener('click', function (ev) {
           if (ev.target.closest('button')) return;
           const dark = !!(Sky.State.unitIsDark && Sky.State.unitIsDark(u.id));
-          UI.toast((dark ? 'Нужно Логово ' : 'Нужна казарма ') + barracksNeed(u), 'bad', '#i-lock');
+          UI.toast((dark ? 'Нужно Логово ' : 'Нужен Тренировочный двор ') + barracksNeed(u), 'bad', '#i-lock');
         });
         return;
       }
@@ -1560,12 +1561,16 @@
       const start = t.startAt != null ? t.startAt : t.endAt - 1000;
       const total = Math.max(1, t.endAt - start);
       const p = Math.max(0, Math.min(1, (now - start) / total));
+      const paused = !!(Sky.State.isBarracksUpgradingFor && Sky.State.isBarracksUpgradingFor(t.unitId));
       if (bar) bar.style.width = Math.round(p * 100) + '%';
       if (label) {
-        if (start > now + 60) label.textContent = 'Ждёт';
+        // M3: пока казарма/Логово улучшается, очередь стоит — так и пишем.
+        if (paused) label.textContent = 'Пауза';
+        else if (start > now + 60) label.textContent = 'Ждёт';
         else label.textContent = timeStr(Math.max(0, (t.endAt - now) / 1000));
       }
-      card.classList.toggle('active', start <= now && t.endAt > now);
+      card.classList.toggle('active', start <= now && t.endAt > now && !paused);
+      card.classList.toggle('paused', paused);
     });
   }
 
@@ -2774,7 +2779,7 @@
         '<div class="how-list">',
         '<div class="how-row">' + icon('gold') + '<span>Собери золото с шахты</span></div>',
         '<div class="how-row">' + icon('hammer') + '<span>Построй и улучшай ' + esc(thName()) + '</span></div>',
-        '<div class="how-row">' + icon('shield') + '<span>Тренируй войска в казарме</span></div>',
+        '<div class="how-row">' + icon('shield') + '<span>Тренируй войска в Тренировочном дворе</span></div>',
         '<div class="how-row">' + airshipIcon() + '<span>Строй дирижабли и защищай базу</span></div>',
         '<div class="how-row">' + icon('swords') + '<span>Выбери бой: ПвП или ПвЕ</span></div>',
         '<div class="how-row hero-how">' + icon('star') + '<span>Получай звёзды и кубки</span></div>',

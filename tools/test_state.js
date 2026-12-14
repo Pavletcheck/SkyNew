@@ -420,7 +420,7 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   S.game.buildings = S.game.buildings.filter(b => b.type !== 'barracks');
   ok('№9 без казармы canTrain = false', S.canTrain('knight', 1) === false);
   const r = S.train('knight', 1);
-  ok('№9 без казармы «Нужна казарма 1»', !r.ok && r.error === 'Нужна казарма 1', r);
+  ok('№9 без казармы «Нужна казарма 1»', !r.ok && r.error === 'Нужен Тренировочный двор 1', r);
 }
 
 // №14: отмена партии сдвигает очередь
@@ -672,7 +672,7 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   ok('казарма 1: арбалетчик закрыт', S.canTrain('archer', 1) === false);
   ok('казарма 1: великан закрыт', S.canTrain('giant', 1) === false);
   const blocked = S.train('archer', 1);
-  ok('казарма 1: «Нужна казарма 2»', !blocked.ok && blocked.error === 'Нужна казарма 2', blocked);
+  ok('казарма 1: «Нужна казарма 2»', !blocked.ok && blocked.error === 'Нужен Тренировочный двор 2', blocked);
 
   raiseTH(5);
   barracks.level = 5;
@@ -748,7 +748,7 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   barracks.level = 1;
   darkBarRec.level = 7;
   ok('Логово 7: светлый арчер всё ещё закрыт',
-    S.canTrain('archer', 1) === false && S.train('archer', 1).error === 'Нужна казарма 2',
+    S.canTrain('archer', 1) === false && S.train('archer', 1).error === 'Нужен Тренировочный двор 2',
     { can: S.canTrain('archer', 1), err: S.train('archer', 1) });
 }
 
@@ -1742,7 +1742,7 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
 
   const blocked = S.train('knight', 1);
   ok('во время улучшения новая тренировка запрещена с понятной причиной',
-    !blocked.ok && blocked.error === 'Казарма улучшается', blocked);
+    !blocked.ok && blocked.error === 'Тренировочный двор улучшается', blocked);
 
   bar.upEnd = Date.now() - 1;
   S.tick(true);
@@ -1817,7 +1817,7 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   const blockedHero = S.upgradeHero('king');
   ok('Алтарь: улучшение блокирует найм/улучшение героя',
     hire.ok && up.ok && S.isBuildingUpgrading('hero_altar') &&
-    !blockedHero.ok && blockedHero.error === 'Алтарь улучшается',
+    !blockedHero.ok && blockedHero.error === 'Зал героев улучшается',
     { hire, up, blockedHero });
 
   altar.upEnd = Date.now() - 1;
@@ -2731,9 +2731,9 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   const fail = { stars: 0, percent: 21, trophies: -8, th: 5, loot: { gold: 40, elixir: 0, dark: 0 } };
   S.applyBattleResult(fail);
   const left = S.shieldLeft();
-  ok('щит: ПвП с 0 звёзд выдаёт щит на 4 часа',
-    left > 3.9 * 3600 * 1000 && left <= 4 * 3600 * 1000 && fail.shieldUntil > 0,
-    { left, until: fail.shieldUntil });
+  // L7: щит атакующему не выдаётся — только защитнику за 3★ (recordDefense).
+  ok('щит: ПвП с 0 звёзд НЕ выдаёт щит атакующему',
+    left === 0 && !fail.shieldUntil, { left, until: fail.shieldUntil });
   const entry = g.attackLog[0];
   ok('журнал: запись ПвП хранит звёзды, %, лут, кубки, дату',
     !!entry && entry.type === 'pvp' && entry.stars === 0 && entry.percent === 21 &&
@@ -3081,6 +3081,277 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
     free.ok && free.building.level === 1 && S.amount('gold') === gold0 &&
     S.amount('elixir') === elixir0,
     { free, gold: S.amount('gold'), elixir: S.amount('elixir') });
+}
+
+/* ================= H1: ПвЕ-алмазы только за новые звёзды ================= */
+{
+  S.newGame();
+  const g = S.game;
+  g.obstacles = [];
+  g.resources.gems = 0;
+  g.pve = { stars: {}, best: {}, current: 3 };
+
+  const r1 = S.applyBattleResult({ stars: 3, percent: 100, pvp: false, pveId: 3, loot: {} });
+  ok('H1: первый 3★ ПвЕ даёт 3 алмаза',
+    r1.gems === 3 && S.amount('gems') === 3, { gems: r1.gems, bal: S.amount('gems') });
+
+  // Кампания фиксирует звёзды после applyBattleResult — повторяем её шаг.
+  g.pve.stars[3] = 3;
+  const r2 = S.applyBattleResult({ stars: 3, percent: 100, pvp: false, pveId: 3, loot: {} });
+  ok('H1: повтор 3★ не увеличивает алмазы',
+    r2.gems === 0 && S.amount('gems') === 3, { gems: r2.gems, bal: S.amount('gems') });
+
+  // 1★ → 2★: платим только за новую звезду.
+  g.pve.stars[4] = 1;
+  g.pve.current = 4;
+  const r3 = S.applyBattleResult({ stars: 2, percent: 80, pvp: false, loot: {} });
+  ok('H1: 2★ после 1★ даёт ровно 1 алмаз',
+    r3.gems === 1 && S.amount('gems') === 4, { gems: r3.gems, bal: S.amount('gems') });
+
+  // Кампания снова фиксирует звёзды после боя.
+  g.pve.stars[4] = 2;
+  // Без pveId уровень берётся из кампании; повтор 3★ — снова 0.
+  const r4 = S.applyBattleResult({ stars: 3, percent: 100, pvp: false, loot: {} });
+  ok('H1: 3★ после 2★ даёт 1 алмаз через game.pve.current', r4.gems === 1, r4.gems);
+  g.pve.stars[4] = 3;
+  const r4b = S.applyBattleResult({ stars: 3, percent: 100, pvp: false, loot: {} });
+  ok('H1: повторный 3★ через game.pve.current не даёт алмазов', r4b.gems === 0, r4b.gems);
+
+  // ПвП не тронут: 1 алмаз за звезду.
+  const r5 = S.applyBattleResult({ stars: 2, percent: 50, trophies: 20, loot: {} });
+  ok('H1: ПвП по-прежнему даёт 1 алмаз за звезду', r5.gems === 2, r5.gems);
+}
+
+/* ================= M1: шаг 1 обучения и «Собрать всё» ================= */
+{
+  S.newGame();
+  const g = S.game;
+  g.obstacles = [];
+  const mine = g.buildings.find(b => b.type === 'gold_mine');
+  const elix = g.buildings.find(b => b.type === 'elixir_collector');
+  ok('M1: новый сейв начинает обучение с шага 1', g.tutorial === 1, g.tutorial);
+
+  elix.lastCollect = Date.now() - 3600 * 1000;
+  S.collect(elix.uid);
+  ok('M1: сбор эфира не двигает шаг 1→2',
+    g.tutorial === 1 && (g.tutorialGold || 0) === 0, { t: g.tutorial, tg: g.tutorialGold });
+
+  mine.stored = 20;
+  mine.lastCollect = Date.now();
+  S.collect(mine.uid);
+  ok('M1: меньше 50 золота не закрывает шаг',
+    g.tutorial === 1 && g.tutorialGold >= 20 && g.tutorialGold < 50,
+    { t: g.tutorial, tg: g.tutorialGold });
+
+  mine.stored = 50;
+  mine.lastCollect = Date.now();
+  const got = S.collectAll();
+  ok('M1: «Собрать всё» закрывает шаг 1 при ≥50 золота',
+    (got.gold || 0) >= 50 && g.tutorial === 2 && g.tutorialGold >= 50,
+    { got, t: g.tutorial, tg: g.tutorialGold });
+}
+
+/* ================= M2: старые сейвы и обучение ================= */
+{
+  const roundTrip = (mutate) => {
+    S.newGame();
+    const save = JSON.parse(JSON.stringify(S.game));
+    mutate(save);
+    store[Sky.Config.SAVE_KEY] = JSON.stringify(save);
+    S.game = null;
+    S.load();
+    return S.game;
+  };
+
+  let sg = roundTrip(s => {
+    delete s.tutorial;
+    delete s.tutorialGold;
+    s.stats.attacks = 3;
+  });
+  ok('M2: сейв без tutorial, но с боями получает tutorial=6', sg.tutorial === 6, sg.tutorial);
+
+  sg = roundTrip(s => {
+    delete s.tutorial;
+    s.buildings.find(b => b.type === 'townhall').level = 2;
+  });
+  ok('M2: сейв без tutorial с Цитаделью 2 получает tutorial=6', sg.tutorial === 6, sg.tutorial);
+
+  sg = roundTrip(s => { s.tutorial = 3; });
+  ok('M2: явный шаг 3 не сбрасывается', sg.tutorial === 3, sg.tutorial);
+
+  sg = roundTrip(s => { s.tutorial = 6; });
+  ok('M2: пройденное обучение (6) остаётся пройденным', sg.tutorial === 6, sg.tutorial);
+
+  sg = roundTrip(s => {
+    delete s.tutorial;
+    delete s.tutorialGold;
+    s.stats.attacks = 0;
+    s.attackLog = [];
+    s.trophies = 0;
+    s.xp = 0;
+  });
+  ok('M2: чистый сейв без tutorial начинает с шага 1', sg.tutorial === 1, sg.tutorial);
+}
+
+/* ================= M3: пауза тренировки в офлайне ================= */
+{
+  S.newGame();
+  const g = S.game;
+  g.obstacles = [];
+  g.resources.gold = 1e6;
+  g.resources.elixir = 1e6;
+  const realNow = S.now;
+  let t = 5000000;
+  S.now = () => t;
+
+  g.training = [];
+  const tr = S.train('knight', 5);
+  ok('M3: очередь тренировки поставлена', tr.ok && g.training.length === 1, tr);
+  const batch = g.training[0];
+  batch.startAt = t;
+  batch.endAt = t + 60000; // минута на партию
+
+  const bar = g.buildings.find(b => b.type === 'barracks');
+  const up = S.upgrade(bar.uid);
+  const pause = g.trainingPause;
+  ok('M3: улучшение казармы открывает окно паузы',
+    up.ok && !!pause && pause.since === t && pause.until === bar.upEnd,
+    { up, pause, upEnd: bar.upEnd });
+
+  const upEnd = bar.upEnd;
+  const pauseMs = upEnd - t;
+  const endBefore = batch.endAt;
+
+  // «Офлайн»: игра закрыта, улучшение давно закончилось.
+  t = upEnd + 30000;
+  S.tick(true);
+  ok('M3: офлайн-пауза не «догоняет» войска',
+    g.training.length === 1 && !g.army.knight,
+    { q: g.training.length, army: g.army });
+  ok('M3: расписание сдвинуто ровно на время паузы',
+    batch.endAt === endBefore + pauseMs,
+    { endAt: batch.endAt, want: endBefore + pauseMs, pauseMs });
+  ok('M3: запись паузы снимается после улучшения', g.trainingPause === null, g.trainingPause);
+
+  t = batch.endAt + 1;
+  S.tick(true);
+  t = batch.endAt + 2000;
+  S.tick(true);
+  ok('M3: после паузы партия завершается ровно один раз',
+    (g.army.knight || 0) === 5 && g.training.length === 0,
+    { army: g.army, q: g.training.length });
+
+  S.now = realNow;
+}
+
+/* ================= L1: «Собрать всё» и свободное место складов ================= */
+{
+  S.newGame();
+  const g = S.game;
+  g.obstacles = [];
+  const cap = S.capacity('gold');
+  g.resources.gold = cap - 10;
+  const mine = g.buildings.find(b => b.type === 'gold_mine');
+  mine.stored = 100;
+  mine.lastCollect = Date.now();
+
+  const preview = S.collectAllPreview();
+  ok('L1: сумма на кнопке не превышает свободное место',
+    preview.total === 10 && preview.gold.add === 10 &&
+    preview.gold.pending >= 100 && preview.overflow === true, preview);
+
+  let full = 0;
+  const off = Sky.Bus.on('loot:full', () => { full++; });
+  const got = S.collectAll();
+  off();
+  ok('L1: переполнение не молчит (событие «Склады полны»)',
+    (got.gold || 0) === 10 && full > 0, { got, full });
+  ok('L1: остаток остаётся в жиле', S.pendingLoot(mine) >= 85, S.pendingLoot(mine));
+}
+
+/* ================= L7: щит атакующему не выдаётся ================= */
+{
+  S.newGame();
+  const g = S.game;
+  g.obstacles = [];
+  g.trophies = 100;
+  g.shieldUntil = 0;
+  S.applyBattleResult({ stars: 0, percent: 10, trophies: -8, th: 3, loot: {} });
+  ok('L7: 0★-атака не даёт щит атакующему',
+    S.shieldLeft() === 0 && !g.attackLog[0].shield, { until: g.shieldUntil, entry: g.attackLog[0] });
+
+  S.applyBattleResult({ stars: 3, percent: 100, trophies: 30, th: 3, loot: {} });
+  ok('L7: даже 3★-атака не даёт щит атакующему', S.shieldLeft() === 0, g.shieldUntil);
+
+  // Защитник получает щит за разгром своей базы на 3★ (журнал бурь
+  // открывается со 2-й Цитадели).
+  g.buildings.find(b => b.type === 'townhall').level = 2;
+  const raid = S.recordDefense({ at: Date.now(), stars: 3, rating: 10, power: 99 });
+  ok('L7: щит за 3★ остаётся у защитника',
+    !!raid && S.shieldLeft() > 0 && g.shieldUntil > Date.now(), { raid, until: g.shieldUntil });
+}
+
+/* ================= L2: версия сейва числом и строкой ================= */
+{
+  S.newGame();
+  const save = JSON.parse(JSON.stringify(S.game));
+  save.v = String(Sky.Config.VERSION);
+  save.trophies = 77;
+  store[Sky.Config.SAVE_KEY] = JSON.stringify(save);
+  S.game = null;
+  S.load();
+  ok('L2: v строкой принимается и не создаёт новую игру',
+    S.game.trophies === 77 && S.game.v === Sky.Config.VERSION &&
+    S.versionOk('1') && S.versionOk(1) && !S.versionOk(2),
+    { v: S.game && S.game.v, tr: S.game && S.game.trophies });
+
+  const noV = JSON.parse(JSON.stringify(save));
+  delete noV.v;
+  store[Sky.Config.SAVE_KEY] = JSON.stringify(noV);
+  S.game = null;
+  S.load();
+  ok('L2: сейв без версии всё ещё считается битым', S.game.trophies === 0, S.game.trophies);
+}
+
+/* ================= L8: тёмный лут без склада ================= */
+{
+  S.newGame();
+  const g = S.game;
+  g.obstacles = [];
+  ok('L8: на старте тёмного склада нет', S.capacity('dark') === 0, S.capacity('dark'));
+  const events = [];
+  const off = Sky.Bus.on('loot:no-storage', e => events.push(e));
+  const res = S.applyBattleResult({
+    stars: 2, percent: 60, trophies: 20, th: 4,
+    loot: { gold: 0, elixir: 0, dark: 50 }
+  });
+  off();
+  ok('L8: тёмный лут без склада не начисляется и не теряется молча',
+    S.amount('dark') === 0 && events.some(e => e.cur === 'dark' && e.amount === 50) &&
+    !!res.lootBlocked && res.lootBlocked.dark === 50 &&
+    !!g.lootNotice && g.lootNotice.cur === 'dark',
+    { dark: S.amount('dark'), events: events, blocked: res.lootBlocked, notice: g.lootNotice });
+}
+
+/* ================= M4-клиент: отложенный лут до подтверждения ================= */
+{
+  S.newGame();
+  const g = S.game;
+  g.obstacles = [];
+  g.resources.gold = 0;
+  const res = S.applyBattleResult({
+    stars: 2, percent: 50, trophies: 20, th: 3,
+    loot: { gold: 100, elixir: 50, dark: 0 }
+  }, { deferLoot: true });
+  ok('M4: отложенный лут не начисляется до подтверждения',
+    S.amount('gold') === 0 && S.amount('elixir') === 1000 &&
+    res.lootDeferred === true && S.pendingBattleLoot().gold === 100,
+    { gold: S.amount('gold'), pending: S.pendingBattleLoot(), res: res });
+
+  const claim = S.claimBattleLoot();
+  ok('M4: подтверждение начисляет отложенный лут',
+    claim.ok && S.amount('gold') === 100 && S.pendingBattleLoot().gold === 0,
+    { claim: claim, gold: S.amount('gold') });
 }
 
 console.log('\n' + (fail === 0 ? 'ВСЁ ОК' : 'ЕСТЬ ОШИБКИ') + ': ' + pass + ' ок, ' + fail + ' ошибок');

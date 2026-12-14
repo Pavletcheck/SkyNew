@@ -492,6 +492,37 @@ test('GET /static/gem.png отдаёт PNG', async () => {
   assert.deepEqual([...bytes.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
 });
 
+test('POST /pay/subscription/cancel: без токена 403, владелец отменяет', async () => {
+  const player = crypto.randomBytes(16).toString('hex');
+  const token = crypto.randomBytes(32).toString('hex');
+  const reg = await request('/save/register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ player: 'web:' + player, token })
+  });
+  assert.equal(reg.status, 200);
+  server.store.webSetSubscription(player, { active: true, next_payment: '2027-01-12' });
+
+  const denied = await request('/pay/subscription/cancel', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ player })
+  });
+  assert.equal(denied.status, 403);
+  assert.equal(denied.json.error, 'unauthorized');
+
+  const ok = await request('/pay/subscription/cancel', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ player, token })
+  });
+  assert.equal(ok.status, 200);
+  const data = ok.json;
+  assert.equal(data.ok, true);
+  assert.equal(data.subscription.active, false);
+  assert.equal(server.store.webSubscription(player).active, false);
+});
+
 test('данные переживают перезапуск сервера', async () => {
   await close();
   await listen();

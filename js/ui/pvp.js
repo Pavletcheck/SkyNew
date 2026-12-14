@@ -310,6 +310,9 @@
       rings: [],
       real: true,
       owner: {
+        /* Opaque-токен соперника: внутренний playerKey сервер не отдаёт.
+           Старый key оставляем только как совместимость с прежними ответами. */
+        token: String(op.token || ''),
         key: String(op.key || ''),
         name: String(op.name || 'Игрок')
       }
@@ -440,14 +443,15 @@
     activeBattle = null;
     if (real) {
       params.enemy = entry.enemy;
+      const opponentToken = String(entry.opponent.token || entry.opponent.key || '');
       activeBattle = {
-        opponent: String(entry.opponent.key || ''),
+        opponentToken: opponentToken,
         name: String(entry.opponent.name || 'Игрок'),
         attackId: newAttackId(),
         reported: false
       };
       params.pvp = {
-        opponent: activeBattle.opponent,
+        opponentToken: activeBattle.opponentToken,
         name: activeBattle.name,
         attackId: activeBattle.attackId
       };
@@ -459,17 +463,77 @@
     return params;
   }
 
+  const CURRENCIES = ['gold', 'elixir', 'dark'];
+
+  /* Списывает с локальных ресурсов не больше, чем есть. */
+  function takeBackResources(want) {
+    const g = game();
+    const taken = { gold: 0, elixir: 0, dark: 0 };
+    if (!g || !g.resources) return taken;
+    for (let i = 0; i < CURRENCIES.length; i++) {
+      const cur = CURRENCIES[i];
+      const have = Math.max(0, Math.floor(Number(g.resources[cur]) || 0));
+      const take = Math.min(have, Math.max(0, Math.round(Number(want[cur]) || 0)));
+      if (take > 0) {
+        g.resources[cur] = have - take;
+        taken[cur] = take;
+      }
+    }
+    if (taken.gold || taken.elixir || taken.dark) {
+      try { if (Sky.State && Sky.State.changed) Sky.State.changed(); } catch (e) { /* ignore */ }
+    }
+    return taken;
+  }
+
+  /* Сервер — источник истины по луту. Если он списал меньше, чем игрок
+     получил локально (или отказал из-за щита), лишнее списываем обратно:
+     начислять больше реально отнятого нельзя. */
+  function reconcileLoot(payload, response) {
+    const g = game();
+    if (!g || !response) return;
+    /* duplicate — этот attackId уже был учтён предыдущим отчётом. */
+    if (response.ok && response.duplicate) return;
+
+    const local = (payload && payload.loot) || {};
+    const allowed = response.ok ? response.loss : { gold: 0, elixir: 0, dark: 0 };
+    const extra = { gold: 0, elixir: 0, dark: 0 };
+    for (let i = 0; i < CURRENCIES.length; i++) {
+      const cur = CURRENCIES[i];
+      const got = Math.max(0, Math.round(Number(local[cur]) || 0));
+      const serverLoss = Math.max(0, Math.round(Number(allowed && allowed[cur]) || 0));
+      extra[cur] = Math.max(0, got - serverLoss);
+    }
+    const taken = takeBackResources(extra);
+    if (taken.gold || taken.elixir || taken.dark) {
+      const entry = Array.isArray(g.attackLog) ? g.attackLog[0] : null;
+      if (entry && entry.loot) {
+        for (let i = 0; i < CURRENCIES.length; i++) {
+          const cur = CURRENCIES[i];
+          entry.loot[cur] = Math.max(0, Math.round(Number(entry.loot[cur]) || 0) - taken[cur]);
+        }
+        try { if (Sky.State && Sky.State.changed) Sky.State.changed(); } catch (e) { /* ignore */ }
+      }
+    }
+    if (!response.ok) {
+      if (response.error === 'shielded') {
+        toast('База под щитом — лут не начислен', 'bad', '#i-shield');
+      } else if (response.error === 'not_found') {
+        toast('База уже недоступна — лут не начислен', 'bad', '#i-shield');
+      }
+    }
+  }
+
   /* Бой завершён (вызывает js/battle/battle.js ровно один раз).
      Отчёт защитнику уходит только за реальную облачную базу. */
   function onBattleFinished(res) {
     const b = activeBattle;
     if (!b || b.reported) return false;
-    if (!b.opponent || !b.attackId) return false;
+    if (!b.opponentToken || !b.attackId) return false;
     b.reported = true;
 
     const loot = (res && res.loot) || {};
     const payload = {
-      opponent: b.opponent,
+      opponentToken: b.opponentToken,
       attackId: b.attackId,
       stars: clamp(Math.floor(Number(res && res.stars) || 0), 0, 3),
       loot: {
@@ -483,7 +547,12 @@
     const P = Sky.Platform;
     if (!P || typeof P.reportPvpResult !== 'function') return false;
     try {
-      Promise.resolve(P.reportPvpResult(payload)).catch(function () { /* тихо */ });
+      const pending = P.reportPvpResult(payload);
+      if (pending && typeof pending.then === 'function') {
+        pending.then(function (response) {
+          try { reconcileLoot(payload, response); } catch (e) { /* ignore */ }
+        }, function () { /* тихо: офлайн, лут уже применён локально */ });
+      }
       return true;
     } catch (e) {
       return false;

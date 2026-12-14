@@ -199,7 +199,7 @@
     },
     {
       id: 'hero1', group: 'army', title: 'Первый герой', icon: 'star',
-      desc: 'Прокачай героя на алтаре', goal: 1, reward: gemReward(10),
+      desc: 'Прокачай героя в Зале героев', goal: 1, reward: gemReward(10),
       progress: heroBest
     },
 

@@ -127,7 +127,17 @@
         presets: [null, null, null],
         daily: null,
         settings: { sound: true, music: true, quality: 'auto', sfxVolume: 0.55, musicVolume: 0.30, ambientVolume: 0.15 },
-        tutorial: 0
+        // Новый игрок сразу начинает с шага 1: обучение не «включается»
+        // задним числом и не зависит от того, успела ли сцена деревни.
+        tutorial: 1,
+        // Сколько золота собрано именно на шаге 1 (шаг закрывается на 50).
+        tutorialGold: 0,
+        // Окно паузы тренировки, пока улучшается казарма/Логово.
+        trainingPause: null,
+        // Лут, отложенный до подтверждения сервером (PvP).
+        pendingBattleLoot: null,
+        // Последний лут, который некуда было положить (нет склада).
+        lootNotice: null
       };
       this.game = g;
       this.ensureDaily(true);
@@ -210,6 +220,16 @@
       }
     },
 
+    // Версия формата сейва. Сервер хранит v как есть и принимает и число,
+    // и строку, поэтому сравнение приводим к числу (L2).
+    versionOk(v) {
+      if (v == null) return false;
+      const n = Number(v);
+      const cur = Number(C.VERSION);
+      if (isFinite(n) && isFinite(cur)) return n === cur;
+      return String(v) === String(C.VERSION);
+    },
+
     load() {
       let raw = null;
       let usedPreload = false;
@@ -224,8 +244,11 @@
       if (raw) {
         let g = null;
         try { g = JSON.parse(raw); } catch (e) { g = null; }
-        if (g && g.v === C.VERSION && this.validateSave(g)) {
+        // Сервер (cloud.js) принимает v и числом, и строкой — клиент должен
+        // читать так же, иначе сейв из облака превращался в новую игру.
+        if (g && this.versionOk(g.v) && this.validateSave(g)) {
           this.game = g;
+          g.v = C.VERSION;
           // дозаполнение полей после обновлений
           g.army = g.army || {};
           g.training = g.training || [];
@@ -337,6 +360,23 @@
           }
           g.lastDaily = g.lastDaily || 0;
           g.lastAd = g.lastAd || 0;
+          // Обучение: старым сейвам не навязываем его заново (M2).
+          this.migrateTutorial(g);
+          // Окно паузы тренировки переживает перезапуск; битые значения чиним.
+          const tp = g.trainingPause;
+          if (!tp || typeof tp !== 'object' || !(Number(tp.until) > 0)) {
+            g.trainingPause = null;
+          } else {
+            tp.since = Math.max(0, Number(tp.since) || 0);
+            tp.until = Math.max(tp.since, Number(tp.until) || 0);
+            tp.type = typeof tp.type === 'string' ? tp.type : 'any';
+          }
+          if (!g.pendingBattleLoot || typeof g.pendingBattleLoot !== 'object') {
+            g.pendingBattleLoot = null;
+          }
+          if (!g.lootNotice || typeof g.lootNotice !== 'object') {
+            g.lootNotice = null;
+          }
           // размеры зданий могли вырасти — разводим наложения
           this.migrateLayout();
           this.tick(true);
@@ -1206,6 +1246,44 @@
       return null;
     },
 
+    /* ================= обучение: миграция сейвов ================= */
+    // Старые сейвы не знали поля tutorial. Не навязываем обучение тем, кто
+    // уже играл: при заметном прогрессе (Цитадель > 1, больше стартовых
+    // зданий, бои, звёзды ПвЕ) считаем обучение пройденным (6). Сейв без
+    // прогресса начинает с шага 1. Явные значения 1–6 не трогаем, поэтому
+    // незаконченное обучение продолжается с того же шага (M2).
+    migrateTutorial(g) {
+      if (!g) return false;
+      const START_BUILDINGS = 9;
+      const raw = g.tutorial;
+      const hasRaw = raw != null && raw !== '' && isFinite(Number(raw));
+      if (hasRaw) {
+        const n = Math.max(0, Math.min(6, Math.floor(Number(raw))));
+        g.tutorial = n;
+        if (n > 0) {
+          if (typeof g.tutorialGold !== 'number' || !isFinite(g.tutorialGold) || g.tutorialGold < 0) {
+            g.tutorialGold = 0;
+          }
+          return false;
+        }
+      }
+      let progress = false;
+      const buildings = Array.isArray(g.buildings) ? g.buildings : [];
+      const th = buildings.find(b => b && b.type === 'townhall');
+      if (th && (th.level || 0) > 1) progress = true;
+      if (!progress && buildings.length > START_BUILDINGS) progress = true;
+      if (!progress && g.stats && (g.stats.attacks || 0) > 0) progress = true;
+      if (!progress && Array.isArray(g.attackLog) && g.attackLog.length > 0) progress = true;
+      if (!progress && g.pve && g.pve.stars && typeof g.pve.stars === 'object') {
+        for (const k in g.pve.stars) {
+          if ((g.pve.stars[k] | 0) > 0) { progress = true; break; }
+        }
+      }
+      g.tutorial = progress ? 6 : 1;
+      g.tutorialGold = 0;
+      return true;
+    },
+
     // миграция старых сейвов после изменения размеров зданий
     migrateLayout() {
       const g = this.game;
@@ -1312,6 +1390,9 @@
         // накопленное и начинаем добычу только после завершения работ.
         b.stored = 0;
         b.lastCollect = this.now();
+        // Очередь тренировки стоит, пока идёт улучшение казармы/Логова.
+        // Запоминаем окно паузы, чтобы офлайн не «догонял» войска (M3).
+        this._noteTrainingPause(b);
       }
       this.changed();
       return { ok: true };
@@ -1324,7 +1405,11 @@
       const cost = this.boostCost(left);
       if (this.amount('gems') < cost) return { ok: false, error: 'Не хватает алмазов' };
       this.spend(cost, 'gems');
-      b.upEnd = this.now();
+      const now = this.now();
+      b.upEnd = now;
+      // Ускорение завершает и паузу тренировки: очередь не должна «ждать»
+      // уже закончившееся улучшение.
+      this._endTrainingPause(b.type, now);
       this.tick(true);
       this.changed();
       return { ok: true, cost };
@@ -1342,6 +1427,8 @@
         if (ld) { this.game.resources[ld.currency || 'gold'] = this.amount(ld.currency || 'gold') + (ld.cost || 0) * 0.5; }
         b.upTo = null; b.upEnd = null;
         // Отмена — тоже конец простоя: добыча начинается с этого момента.
+        this._endTrainingPause(b.type, this.now());
+        this._applyTrainingPause(this.now());
         b.lastCollect = this.now();
         b.stored = 0;
       }
@@ -1360,7 +1447,7 @@
 
     sell(uid) {
       const b = this.byUid(uid);
-      if (!b || b.type === 'townhall') return { ok: false, error: 'Ратушу продать нельзя' };
+      if (!b || b.type === 'townhall') return { ok: false, error: 'Цитадель продать нельзя' };
       const ld = this.levelDef(b.type, b.level);
       if (ld && ld.cost) {
         this.game.resources[ld.currency || 'gold'] = this.amount(ld.currency || 'gold') + Math.floor(ld.cost * 0.5);
@@ -1464,6 +1551,7 @@
       if (!info) return 0;
       const added = this.gain(info.currency, info.amount);
       if (added > 0) this.addStat('collected', added);
+      this._trackTutorialCollect(info.currency, added);
       const leftover = info.amount - added;
       b.stored = 0;
       if (leftover > 0) {
@@ -1476,6 +1564,43 @@
       }
       this.changed();
       return added;
+    },
+
+    /* Снимок «Собрать всё» без изменения состояния: сколько накоплено и
+       сколько реально влезет в склады. Кнопка показывает сумму с учётом
+       свободного места, а не «сырое» накопление (L1). Порядок обхода тот же,
+       что в collectAll(), поэтому цифры совпадают. */
+    collectAllPreview() {
+      const out = {
+        gold: { pending: 0, add: 0 },
+        elixir: { pending: 0, add: 0 },
+        dark: { pending: 0, add: 0 }
+      };
+      const room = {
+        gold: Math.max(0, this.capacity('gold') - this.amount('gold')),
+        elixir: Math.max(0, this.capacity('elixir') - this.amount('elixir')),
+        dark: Math.max(0, this.capacity('dark') - this.amount('dark'))
+      };
+      for (const b of this.game.buildings) {
+        const info = this.collectorInfo(b);
+        if (!info || info.amount <= 0) continue;
+        const cur = info.currency || 'gold';
+        const slot = out[cur];
+        if (!slot) continue;
+        slot.pending += info.amount;
+        const take = Math.min(info.amount, Math.max(0, room[cur] || 0));
+        slot.add += take;
+        room[cur] = Math.max(0, (room[cur] || 0) - take);
+      }
+      const total = out.gold.add + out.elixir.add + out.dark.add;
+      const pendingTotal = out.gold.pending + out.elixir.pending + out.dark.pending;
+      return {
+        gold: out.gold, elixir: out.elixir, dark: out.dark,
+        total: total,
+        pendingTotal: pendingTotal,
+        // Часть накопленного не помещается в склады.
+        overflow: pendingTotal > total
+      };
     },
 
     collectAll() {
@@ -1504,10 +1629,33 @@
         }
       }
       if (total > 0) this.addStat('collected', total);
+      if (total > 0) this._trackTutorialCollect('gold', byCur.gold || 0);
       if (total > 0 || overflow) this.changed();
       if (overflow) Sky.Bus.emit('loot:full');
       if (total > 0) Sky.Bus.emit('loot:collect', byCur);
       return byCur;
+    },
+
+    /* Шаг обучения «Собери 50 золота» закрывается по факту сбора золота.
+       Считаем только золото: сбор эфира/мрака обучение не двигает, а
+       collectAll() учитывается наравне с одиночным сбором (M1). */
+    _trackTutorialCollect(cur, added) {
+      const g = this.game;
+      if (!g || !added || cur !== 'gold') return 0;
+      if ((g.tutorial || 0) !== 1) return 0;
+      g.tutorialGold = Math.max(0, Number(g.tutorialGold) || 0) + Math.max(0, added);
+      if (g.tutorialGold < 50) return 0;
+      this.completeTutorialCollect();
+      return g.tutorialGold;
+    },
+
+    // Завершает шаг 1 обучения (идемпотентно).
+    completeTutorialCollect() {
+      const g = this.game;
+      if (!g || (g.tutorial || 0) !== 1) return false;
+      g.tutorial = 2;
+      if (Sky.Bus) Sky.Bus.emit('tutorial:step', 2);
+      return true;
     },
 
     boost(uid) { return this.finishNow(uid); },
@@ -1791,6 +1939,104 @@
       return Object.assign({}, u, ld, { lvl });
     },
 
+    /* ================= пауза тренировки (M3) =================
+       Пока улучшается казарма (или Логово для тёмных войск), очередь стоит.
+       В реальном времени это видно по isBarracksUpgradingFor(), но после
+       перезапуска улучшение могло уже закончиться, и старая логика
+       мгновенно выдавала войска «догоном». Поэтому окно паузы сохраняем в
+       game.trainingPause = {type, since, until} и сдвигаем расписание на
+       всё время, что очередь не могла работать — в том числе офлайн. */
+
+    // Запоминает/продлевает окно паузы при старте улучшения казармы.
+    _noteTrainingPause(b) {
+      const g = this.game;
+      if (!g || !b || !b.upEnd) return;
+      if (b.type !== 'barracks' && b.type !== 'dark_barracks') return;
+      const first = (g.training || [])[0];
+      if (!first) return; // очередь пуста — тренировать нечего
+      // Пауза нужна, только если первая партия ждёт именно эту казарму.
+      if (this.unitIsDark(first.unitId) !== (b.type === 'dark_barracks')) return;
+      const now = this.now();
+      const prev = g.trainingPause;
+      const active = !!(prev && typeof prev === 'object' && Number(prev.until) > now);
+      g.trainingPause = {
+        type: active && prev.type !== b.type ? 'any' : b.type,
+        since: active ? Math.max(0, Math.min(Number(prev.since) || now, now)) : now,
+        until: active ? Math.max(Number(prev.until) || 0, b.upEnd) : b.upEnd
+      };
+    },
+
+    // Если очередь стоит, а окна паузы нет (старый сейв в середине
+    // улучшения) — открываем его с текущего момента, без отката назад.
+    _ensureTrainingPause(id) {
+      const g = this.game;
+      if (!g || !id) return;
+      if (g.trainingPause && Number(g.trainingPause.until) > this.now()) return;
+      const type = this.unitIsDark(id) ? 'dark_barracks' : 'barracks';
+      const b = (g.buildings || []).find(x => x && x.type === type && this.isUpgrading(x));
+      if (b) this._noteTrainingPause(b);
+    },
+
+    // Закрывает паузу этого типа (ускорение/отмена улучшения).
+    _endTrainingPause(type, now) {
+      const g = this.game;
+      const p = g && g.trainingPause;
+      if (!p || typeof p !== 'object') return;
+      if (p.type === 'any' || p.type === type) {
+        p.until = Math.min(Number(p.until) || 0, now);
+      }
+      if (!(Number(p.until) > 0)) g.trainingPause = null;
+    },
+
+    // Сдвигает всё расписание на прошедшую часть паузы. Возвращает true,
+    // если состояние изменилось (для dirty в tick()).
+    _applyTrainingPause(now) {
+      const g = this.game;
+      if (!g) return false;
+      const p = g.trainingPause;
+      if (!p || typeof p !== 'object') return false;
+      const since = Math.max(0, Number(p.since) || 0);
+      const until = Math.max(0, Number(p.until) || 0);
+      if (!until || until <= since) {
+        g.trainingPause = null;
+        return true;
+      }
+      if (now < since) return false;
+      const end = Math.min(now, until);
+      const dt = Math.max(0, end - since);
+      let dirty = false;
+      const q = Array.isArray(g.training) ? g.training : [];
+      if (q.length) {
+        // Партии, поставленные уже во время паузы (например, тёмные при
+        // улучшении светлой казармы), не сдвигаем.
+        const shiftable = q.filter(t => !(t.startAt != null && t.startAt > since));
+        if (dt > 0 && shiftable.length) {
+          for (const t of shiftable) {
+            t.startAt = (t.startAt || since) + dt;
+            t.endAt = (t.endAt || since) + dt;
+          }
+          p.since = end;
+          dirty = true;
+        }
+        // Партия, готовая к началу работ, не должна «выскочить» в первую
+        // же секунду после паузы: держим её минимум на секунду впереди.
+        const head = shiftable[0];
+        if (now < until && head && head.endAt != null && head.endAt <= now) {
+          const late = now + 1000 - head.endAt;
+          for (const t of shiftable) {
+            t.startAt = (t.startAt || now) + late;
+            t.endAt = (t.endAt || now) + late;
+          }
+          dirty = true;
+        }
+      }
+      if (now >= until) {
+        g.trainingPause = null;
+        dirty = true;
+      }
+      return dirty;
+    },
+
     trainTimeLeft() {
       const t = this.game.training[this.game.training.length - 1];
       if (!t) return 0;
@@ -1905,12 +2151,12 @@
           if (this.isBarracksUpgradingFor(id)) {
             return {
               ok: false,
-              error: this.unitIsDark(id) ? 'Логово улучшается' : 'Казарма улучшается'
+              error: this.unitIsDark(id) ? 'Логово улучшается' : 'Тренировочный двор улучшается'
             };
           }
           return {
             ok: false,
-            error: (this.unitIsDark(id) ? 'Нужно Логово ' : 'Нужна казарма ') + need
+            error: (this.unitIsDark(id) ? 'Нужно Логово ' : 'Нужен Тренировочный двор ') + need
           };
         }
       }
@@ -2113,7 +2359,7 @@
         if (this.barracksLevelFor(id) < needBar) {
           skipped[id] = {
             count: missing,
-            reason: (this.unitIsDark(id) ? 'Нужно Логово ' : 'Нужна казарма ') + needBar
+            reason: (this.unitIsDark(id) ? 'Нужно Логово ' : 'Нужен Тренировочный двор ') + needBar
           };
           return;
         }
@@ -2293,7 +2539,7 @@
       if (!this.heroAltarLevel()) {
         return {
           ok: false,
-          error: this.isBuildingUpgrading('hero_altar') ? 'Алтарь улучшается' : 'Нужен алтарь героев'
+          error: this.isBuildingUpgrading('hero_altar') ? 'Зал героев улучшается' : 'Нужен Зал героев'
         };
       }
       const h = this._heroState(id);
@@ -2303,7 +2549,7 @@
       const next = lvl + 1;
       const ld = u.levels[next - 1];
       if (!ld) return { ok: false, error: 'Максимальный уровень' };
-      if ((ld.th || 1) > this.thLevel()) return { ok: false, error: 'Нужна ратуша выше' };
+      if ((ld.th || 1) > this.thLevel()) return { ok: false, error: 'Нужна Цитадель выше' };
       if (!this.canAfford(ld.cost || 0, ld.currency || 'dark')) return { ok: false, error: 'Не хватает ресурсов' };
       if (this.freeBuilders() <= 0) return { ok: false, error: 'Нет свободных бригад' };
       this.spend(ld.cost || 0, ld.currency || 'dark');
@@ -2812,30 +3058,166 @@
       this.game.stats[key] = (this.game.stats[key] || 0) + (n == null ? 1 : n);
     },
 
-    applyBattleResult(res) {
+    /* Прогресс ПвЕ (звёзды) кампания хранит лениво в game.pve.
+       Здесь только читаем/дозаполняем — поля кампании не перетираем. */
+    _pveState() {
       const g = this.game;
-      const stars = Math.max(0, Math.min(3, res.stars || 0));
-      const trophies = res.trophies || 0;
+      if (!g) return null;
+      if (!g.pve || typeof g.pve !== 'object') g.pve = {};
+      if (!g.pve.stars || typeof g.pve.stars !== 'object') g.pve.stars = {};
+      return g.pve;
+    },
+
+    // id ПвЕ-уровня: сначала из результата боя, затем из кампании.
+    _pveLevelId(res) {
+      let id = NaN;
+      if (res && res.pveId != null) id = Math.round(Number(res.pveId));
+      if (!isFinite(id) || id < 1) {
+        try {
+          if (Sky.Pve && typeof Sky.Pve.state === 'function') {
+            id = Math.round(Number(Sky.Pve.state().current));
+          }
+        } catch (e) { id = NaN; }
+      }
+      return (isFinite(id) && id >= 1) ? id : null;
+    },
+
+    /* H1: алмазы за ПвЕ — только за новые звёзды конкретного уровня.
+       Раньше res.gems = stars платило за каждый повтор, и 3★ можно было
+       фармить бесконечно. Теперь за уровень платится максимум 3 алмаза
+       (по одному за новую звезду); повторный 3★ даёт 0. */
+    _pveStarGems(res, stars) {
+      if (stars <= 0) return 0;
+      const id = this._pveLevelId(res);
+      // Без id неизвестно, какой это уровень: 0 безопаснее эксплойта.
+      if (id == null) return 0;
+      const p = this._pveState();
+      if (!p) return 0;
+      if (!p.gemStars || typeof p.gemStars !== 'object') p.gemStars = {};
+      const known = Math.max(0, Math.min(3, p.stars[id] | 0));
+      const awarded = Math.max(known, Math.max(0, Math.min(3, p.gemStars[id] | 0)));
+      if (stars <= awarded) return 0;
+      p.gemStars[id] = stars;
+      return stars - awarded;
+    },
+
+    /* Материальный лут боя. Возвращает реально зачисленное; blocked —
+       сколько не влезло или некуда девать. Нулевая ёмкость не теряет лут
+       молча: шлём loot:no-storage (L8), переполнение — loot:full (L1). */
+    _grantBattleLoot(want, blocked) {
+      const got = { gold: 0, elixir: 0, dark: 0 };
+      const out = blocked || { gold: 0, elixir: 0, dark: 0 };
+      let overflow = false;
+      for (const cur of ['gold', 'elixir', 'dark']) {
+        const amount = Math.max(0, Math.round(Number(want && want[cur]) || 0));
+        if (!amount) continue;
+        const cap = this.capacity(cur);
+        if (cap <= 0) {
+          // Склада этого типа нет вовсе — начислять некуда.
+          out[cur] = (out[cur] || 0) + amount;
+          if (this.game) this.game.lootNotice = { cur: cur, amount: amount, at: this.now() };
+          if (Sky.Bus) Sky.Bus.emit('loot:no-storage', { cur: cur, amount: amount });
+          continue;
+        }
+        const add = this.gain(cur, amount);
+        got[cur] = add;
+        if (add < amount) {
+          out[cur] = (out[cur] || 0) + (amount - add);
+          overflow = true;
+        }
+        if (cur === 'gold' && this.game.stats) this.game.stats.lootGold += add;
+        if (cur === 'elixir' && this.game.stats) this.game.stats.lootElixir += add;
+      }
+      if (overflow && Sky.Bus) Sky.Bus.emit('loot:full', { from: 'battle' });
+      return got;
+    },
+
+    /* M4-клиент: PvP-лут можно отложить до ответа сервера.
+       applyBattleResult(res, {deferLoot:true}) складывает лут сюда,
+       claimBattleLoot() начисляет его после подтверждения. */
+    _deferBattleLoot(want) {
+      const g = this.game;
+      if (!g) return;
+      if (!g.pendingBattleLoot || typeof g.pendingBattleLoot !== 'object') {
+        g.pendingBattleLoot = { gold: 0, elixir: 0, dark: 0 };
+      }
+      for (const cur of ['gold', 'elixir', 'dark']) {
+        const n = Math.max(0, Math.round(Number(want && want[cur]) || 0));
+        if (n) g.pendingBattleLoot[cur] = (g.pendingBattleLoot[cur] || 0) + n;
+      }
+    },
+
+    pendingBattleLoot() {
+      const src = (this.game && this.game.pendingBattleLoot) || null;
+      return {
+        gold: Math.max(0, Math.floor(Number(src && src.gold) || 0)),
+        elixir: Math.max(0, Math.floor(Number(src && src.elixir) || 0)),
+        dark: Math.max(0, Math.floor(Number(src && src.dark) || 0))
+      };
+    },
+
+    claimBattleLoot() {
+      const g = this.game;
+      const empty = { gold: 0, elixir: 0, dark: 0 };
+      if (!g || !g.pendingBattleLoot) return { ok: false, claimed: empty, left: null };
+      const want = this.pendingBattleLoot();
+      if (!want.gold && !want.elixir && !want.dark) {
+        g.pendingBattleLoot = null;
+        return { ok: false, claimed: empty, left: null };
+      }
+      const blocked = { gold: 0, elixir: 0, dark: 0 };
+      const claimed = this._grantBattleLoot(want, blocked);
+      const left = {
+        gold: Math.max(0, want.gold - claimed.gold),
+        elixir: Math.max(0, want.elixir - claimed.elixir),
+        dark: Math.max(0, want.dark - claimed.dark)
+      };
+      g.pendingBattleLoot = (left.gold || left.elixir || left.dark) ? left : null;
+      const ok = !!(claimed.gold || claimed.elixir || claimed.dark);
+      if (ok) this.changed();
+      return { ok: ok, claimed: claimed, left: g.pendingBattleLoot };
+    },
+
+    /* opts.deferLoot — не начислять лут сразу (PvP до ответа сервера).
+       Возвращает res, чтобы вызывающий мог показать итог. */
+    applyBattleResult(res, opts) {
+      const g = this.game;
+      res = res || {};
+      const stars = Math.max(0, Math.min(3, Math.round(res.stars || 0)));
+      const trophies = Math.round(res.trophies || 0);
       // ПвЕ приходит с trophies === 0; ПвП всегда меняет кубки (±).
       const isPve = res.pvp === false || (res.pvp !== true && trophies === 0);
+      const deferLoot = !!(opts && opts.deferLoot) || res.deferLoot === true;
       g.stats.attacks += 1;
       if (stars > 0) g.stats.wins += 1;
       g.stats.stars += stars;
-      if (res.loot) {
-        const gAdd = this.gain('gold', res.loot.gold || 0);
-        const eAdd = this.gain('elixir', res.loot.elixir || 0);
-        const dAdd = this.gain('dark', res.loot.dark || 0);
-        g.stats.lootGold += gAdd;
-        g.stats.lootElixir += eAdd;
-        res.loot = { gold: gAdd, elixir: eAdd, dark: dAdd };
+
+      const wantLoot = {
+        gold: Math.max(0, Math.round(Number(res.loot && res.loot.gold) || 0)),
+        elixir: Math.max(0, Math.round(Number(res.loot && res.loot.elixir) || 0)),
+        dark: Math.max(0, Math.round(Number(res.loot && res.loot.dark) || 0))
+      };
+      const blockedLoot = { gold: 0, elixir: 0, dark: 0 };
+      if (deferLoot && (wantLoot.gold || wantLoot.elixir || wantLoot.dark)) {
+        this._deferBattleLoot(wantLoot);
+        res.loot = wantLoot;
+        res.lootDeferred = true;
+      } else {
+        res.loot = this._grantBattleLoot(wantLoot, blockedLoot);
+        if (blockedLoot.gold || blockedLoot.elixir || blockedLoot.dark) {
+          res.lootBlocked = blockedLoot;
+        }
       }
+
       const trophiesBefore = g.trophies;
       g.trophies = Math.max(0, g.trophies + trophies);
       const actualTrophies = g.trophies - trophiesBefore;
-      res.gems = stars;
+      // ПвП: 1 алмаз за звезду (как было). ПвЕ: только за новые звёзды
+      // уровня — повторный бой алмазов не даёт (H1).
+      res.gems = isPve ? this._pveStarGems(res, stars) : stars;
       if (res.gems) g.resources.gems = (g.resources.gems || 0) + res.gems;
 
-      const loot = res.loot || { gold: 0, elixir: 0, dark: 0 };
+      const logged = res.loot || { gold: 0, elixir: 0, dark: 0 };
       const entry = {
         at: this.now(),
         stars,
@@ -2844,20 +3226,15 @@
         th: res.th || 1,
         type: isPve ? 'pve' : 'pvp',
         loot: {
-          gold: Math.max(0, Math.round(loot.gold || 0)),
-          elixir: Math.max(0, Math.round(loot.elixir || 0)),
-          dark: Math.max(0, Math.round(loot.dark || 0))
+          gold: Math.max(0, Math.round(logged.gold || 0)),
+          elixir: Math.max(0, Math.round(logged.elixir || 0)),
+          dark: Math.max(0, Math.round(logged.dark || 0))
         }
       };
-      // Неудачная ПвП-атака (0 звёзд) даёт щит на 4 часа:
-      // новые «бури» не приходят, кубки за них всё равно не отбираются.
-      if (!isPve && stars === 0) {
-        const until = this.grantShield(SHIELD_HOURS, this.now(), true);
-        if (until > this.now()) {
-          entry.shield = SHIELD_HOURS;
-          res.shieldUntil = until;
-        }
-      }
+      if (deferLoot && res.lootDeferred) entry.deferred = true;
+      // L7: атакующий щит за бой не получает. Щит — только защитнику,
+      // и только за реальный разгром базы на 3★ (recordDefense). Иначе
+      // 0★-атака прикрывала бы базу атакующего от ответных набегов.
       g.attackLog.unshift(entry);
       g.attackLog = g.attackLog.slice(0, ATTACK_LOG_MAX);
       if (!res._xpAwarded) {
@@ -2867,9 +3244,10 @@
         this.awardXp(gain, 'battle:' + (g.stats.attacks + 1), true);
       }
       this.changed();
+      return res;
     },
 
-    /* ================= щит после неудачной атаки ================= */
+    /* ================= щит защитника ================= */
     shieldLeft(now) {
       const g = this.game;
       if (!g) return 0;
@@ -3198,29 +3576,19 @@
         if (this._finishResearch()) dirty = true;
       }
 
+      // Пауза тренировки: сдвигаем расписание на время, когда очередь не
+      // могла работать (в том числе пока игра была закрыта). Делаем это до
+      // проверки завершения партий, иначе офлайн «догонял» войска (M3).
+      if (this._applyTrainingPause(now)) dirty = true;
+
       // очередь тренировки
       if (g.training && g.training.length) {
         const first = g.training[0];
         if (this.isBarracksUpgradingFor(first.unitId)) {
           // Пока казарма/Логово улучшается, очередь стоит: таймер не идёт,
-          // войска не начисляются. Сдвигаем всё расписание на прошедший тик.
-          const prev = (typeof this._lastTick === 'number' && this._lastTick > 0) ? this._lastTick : now;
-          const dt = Math.max(0, Math.min(now - prev, 7 * 24 * 3600 * 1000));
-          if (dt > 0) {
-            for (const t of g.training) {
-              t.startAt = (t.startAt || now) + dt;
-              t.endAt = (t.endAt || now) + dt;
-            }
-          }
-          // Если партия уже «просрочена», не завершаем её в момент снятия
-          // блока: сдвигаем всю очередь на тик после окончания работ.
-          if (first.endAt <= now) {
-            const late = now + 1000 - first.endAt;
-            for (const t of g.training) {
-              t.startAt = (t.startAt || now) + late;
-              t.endAt = (t.endAt || now) + late;
-            }
-          }
+          // войска не начисляются. Окно паузы ведёт _applyTrainingPause;
+          // _ensureTrainingPause нужен старым сейвам, где записи ещё нет.
+          this._ensureTrainingPause(first.unitId);
         } else if (first.endAt <= now) {
           const id = first.unitId;
           g.army[id] = (g.army[id] || 0) + first.count;

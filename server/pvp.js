@@ -1,15 +1,21 @@
 /* SkyNew — реальные ПвП-нападения через облачные сейвы.
  *
- *  GET  /pvp/opponent?player=web:<32hex>&token=<64hex>   — сайт
- *  GET  /pvp/opponent?vk_*&sign=...                      — ВКонтакте
+ *  POST /pvp/opponent  {player, token} | {vk:{...}} | vk_*&sign  — сайт/ВК
+ *  GET  /pvp/opponent?player=web:<32hex>&token=<64hex>            — совместимо
+ *  GET  /pvp/opponent?vk_*&sign=...                               — ВКонтакте
  *      Ищет случайного чужого игрока с облачным сейвом:
  *      Цитадель >= 2, без активного щита, по возможности ближайший TH.
  *      Отдаёт только публичную часть базы (без токенов, аватара и заказов).
+ *      Идентификатор соперника — непрозрачный opponentToken
+ *      (base64url(playerKey) + HMAC), а не web:<id>/vk:<id>: клиент не
+ *      должен узнавать внутренние ключи игроков.
  *
- *  POST /pvp/result  { opponent, attackId, stars, loot, attackerName, ...auth }
+ *  POST /pvp/result  { opponentToken, attackId, stars, loot, attackerName, ...auth }
  *      Записывает реальный отчёт в defenseLog защитника, списывает лут
- *      (не больше 20% каждого ресурса), обновляет ревизию сейва.
+ *      (не больше 20% каждого ресурса), обновляет ревизию сейва и
+ *      возвращает фактически списанный loot (loss).
  *      Идемпотентно по attackId: повтор не списывает лут второй раз.
+ *      attackId хранится в save.attackIds (cap 200) отдельно от defenseLog.
  *
  * Авторизация — ровно как у /save/* (CloudStore.authWeb / authVk).
  * Хранилище — тот же CloudStore; запись атомарная (server/cloud.js).
@@ -24,6 +30,7 @@ const ATTACK_ID_RE = /^[a-zA-Z0-9_-]{8,64}$/;
 const BUILDING_TYPE_RE = /^[a-z0-9_]{1,40}$/;
 
 const MAX_LOG = 20;
+const MAX_ATTACK_IDS = 200;
 const LOOT_SHARE = 0.2;
 const SHIELD_MS = 4 * 3600 * 1000;
 const MAX_BUILDINGS = 800;
@@ -31,6 +38,73 @@ const BODY_LIMIT = 16 * 1024;
 
 function isPlainObject(value) {
   return !!value && typeof value === 'object' && !Array.isArray(value);
+}
+
+/* ---------- непрозрачный токен соперника ---------- */
+
+/* Секрет HMAC: PVP_TOKEN_SECRET → VK_APP_SECRET → PRODAMUS_SECRET →
+   случайный секрет процесса (токены живут до перезапуска, это допустимо:
+   клиент получает новый токен при следующем /pvp/opponent). */
+let FALLBACK_TOKEN_SECRET = '';
+function tokenSecret(config) {
+  if (typeof config === 'string' && config) return config;
+  const c = config || {};
+  const configured = c.pvpTokenSecret || c.appSecret || c.prodamusSecret;
+  if (configured) return String(configured);
+  if (!FALLBACK_TOKEN_SECRET) FALLBACK_TOKEN_SECRET = crypto.randomBytes(32).toString('hex');
+  return FALLBACK_TOKEN_SECRET;
+}
+
+function base64url(buffer) {
+  return Buffer.from(buffer).toString('base64')
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+}
+
+function fromBase64url(text) {
+  const s = String(text).replace(/-/g, '+').replace(/_/g, '/');
+  const pad = s.length % 4 === 0 ? '' : '='.repeat(4 - (s.length % 4));
+  return Buffer.from(s + pad, 'base64').toString('utf8');
+}
+
+function tokenSignature(payload, config) {
+  return base64url(
+    crypto.createHmac('sha256', tokenSecret(config)).update(payload, 'utf8').digest()
+  );
+}
+
+function safeEqualText(a, b) {
+  const left = Buffer.from(String(a), 'utf8');
+  const right = Buffer.from(String(b), 'utf8');
+  return left.length === right.length && crypto.timingSafeEqual(left, right);
+}
+
+/* web:<id>/vk:<id> → opaque token. Токен не раскрывает ключ без секрета. */
+function makeOpponentToken(playerKey, config) {
+  const key = String(playerKey || '');
+  if (!WEB_PLAYER_RE.test(key) && !VK_PLAYER_RE.test(key)) return '';
+  const payload = base64url(Buffer.from(key, 'utf8'));
+  return payload + '.' + tokenSignature(payload, config);
+}
+
+/* Обратная операция с проверкой HMAC. null — токен битый/поддельный. */
+function decodeOpponentToken(token, config) {
+  const text = token == null ? '' : String(token);
+  const dot = text.indexOf('.');
+  if (dot <= 0 || dot !== text.lastIndexOf('.')) return null;
+  const payload = text.slice(0, dot);
+  const signature = text.slice(dot + 1);
+  if (!/^[A-Za-z0-9_-]+$/.test(payload) || !/^[A-Za-z0-9_-]+$/.test(signature)) return null;
+  if (!safeEqualText(tokenSignature(payload, config), signature)) return null;
+  let key;
+  try {
+    key = fromBase64url(payload);
+  } catch (e) {
+    return null;
+  }
+  if (!WEB_PLAYER_RE.test(key) && !VK_PLAYER_RE.test(key)) return null;
+  return key;
 }
 
 function clampInt(value, min, max) {
@@ -90,7 +164,7 @@ function authorize(source, config, cloud) {
 
 /* ---------- выбор соперника ---------- */
 
-function publicOpponent(record, now) {
+function publicOpponent(record, now, config) {
   const save = record.save;
   const th = townHallLevel(save);
   const out = [];
@@ -115,7 +189,8 @@ function publicOpponent(record, now) {
     : 'Игрок';
 
   return {
-    key: String(record.player),
+    /* Внутренний ключ (web:/vk:) наружу не отдаём — только HMAC-токен. */
+    token: makeOpponentToken(record.player, config),
     name: name,
     th: th,
     trophies: clampInt(save.trophies, 0, 10000000),
@@ -167,14 +242,25 @@ function pickOpponent(records, selfKey, attackerTH, now) {
 function applyAttack(save, opts) {
   if (!isPlainObject(save)) return { ok: false, error: 'bad_save' };
   if (!Array.isArray(save.defenseLog)) save.defenseLog = [];
+  if (!Array.isArray(save.attackIds)) save.attackIds = [];
 
-  /* Идемпотентность: тот же attackId не списывает лут повторно. */
+  /* Идемпотентность: тот же attackId не списывает лут повторно.
+     defenseLog ограничен 20 записями, поэтому доставленные id живут ещё
+     и в отдельном save.attackIds (cap 200): 21-я и последующие атаки не
+     должны «забывать» старые id и списывать лут заново. */
+  const knownIds = save.attackIds.filter(function (id) {
+    return typeof id === 'string' && ATTACK_ID_RE.test(id);
+  });
+  if (knownIds.indexOf(opts.attackId) >= 0) return { ok: false, error: 'duplicate' };
   for (let i = 0; i < save.defenseLog.length; i++) {
     const e = save.defenseLog[i];
     if (e && e.attackId === opts.attackId) return { ok: false, error: 'duplicate' };
   }
 
   if (isShielded(save, opts.now)) return { ok: false, error: 'shielded' };
+
+  knownIds.unshift(opts.attackId);
+  save.attackIds = knownIds.slice(0, MAX_ATTACK_IDS);
 
   const resources = isPlainObject(save.resources) ? save.resources : (save.resources = {});
   const loss = { gold: 0, elixir: 0, dark: 0 };
@@ -284,13 +370,25 @@ async function handlePvpRequest(req, res, url, config, cloud, corsHeaders) {
   const pathname = url.pathname;
 
   if (pathname === '/pvp/opponent') {
-    if (method !== 'GET' && method !== 'HEAD') {
+    if (method !== 'GET' && method !== 'HEAD' && method !== 'POST') {
       sendJson(res, 405, { ok: false, error: 'method_not_allowed' }, jsonHeaders);
       return true;
     }
 
-    const source = {};
-    url.searchParams.forEach(function (value, key) { source[key] = value; });
+    /* POST — для новых клиентов: токен сейва уходит в теле, а не в query.
+       GET оставлен совместимым со старыми сборками игры. */
+    let source;
+    if (method === 'POST') {
+      try {
+        source = await readJsonBody(req, BODY_LIMIT);
+      } catch (err) {
+        sendJson(res, err.statusCode || 400, { ok: false, error: 'bad_json' }, jsonHeaders);
+        return true;
+      }
+    } else {
+      source = {};
+      url.searchParams.forEach(function (value, key) { source[key] = value; });
+    }
     const auth = authorize(source, config, cloud);
     if (!auth.ok) {
       authFailed(res, auth, jsonHeaders);
@@ -301,10 +399,13 @@ async function handlePvpRequest(req, res, url, config, cloud, corsHeaders) {
     const self = cloud.peek(auth.player);
     const attackerTH = self && self.save ? Math.max(1, townHallLevel(self.save)) : 2;
     const opponent = pickOpponent(cloud.saves(), auth.player, attackerTH, now);
+    const publicPart = opponent ? publicOpponent(opponent, now, config) : null;
 
     sendJson(res, 200, {
       ok: true,
-      opponent: opponent ? publicOpponent(opponent, now) : null
+      opponent: publicPart,
+      /* Дублируем на верхнем уровне: удобно клиенту, не раскрывая ключ. */
+      opponentToken: publicPart ? publicPart.token : null
     }, jsonHeaders);
     return true;
   }
@@ -329,12 +430,25 @@ async function handlePvpRequest(req, res, url, config, cloud, corsHeaders) {
       return true;
     }
 
-    const opponent = body.opponent == null ? '' : String(body.opponent);
-    if (!WEB_PLAYER_RE.test(opponent) && !VK_PLAYER_RE.test(opponent)) {
-      sendJson(res, 400, { ok: false, error: 'bad_opponent' }, jsonHeaders);
-      return true;
+    /* Основной путь — непрозрачный opponentToken с проверкой HMAC.
+       Старый opponent=web:<id>/vk:<id> принимаем для совместимости с
+       уже установленными клиентами (ключи и так случайные). */
+    let opponentKey = '';
+    if (body.opponentToken != null) {
+      opponentKey = decodeOpponentToken(body.opponentToken, config) || '';
+      if (!opponentKey) {
+        sendJson(res, 400, { ok: false, error: 'bad_opponent_token' }, jsonHeaders);
+        return true;
+      }
+    } else {
+      const legacy = body.opponent == null ? '' : String(body.opponent);
+      if (!WEB_PLAYER_RE.test(legacy) && !VK_PLAYER_RE.test(legacy)) {
+        sendJson(res, 400, { ok: false, error: 'bad_opponent' }, jsonHeaders);
+        return true;
+      }
+      opponentKey = legacy;
     }
-    if (opponent === auth.player) {
+    if (opponentKey === auth.player) {
       sendJson(res, 400, { ok: false, error: 'self_attack' }, jsonHeaders);
       return true;
     }
@@ -350,7 +464,7 @@ async function handlePvpRequest(req, res, url, config, cloud, corsHeaders) {
       : 'Игрок';
     const loot = isPlainObject(body.loot) ? body.loot : {};
 
-    const outcome = cloud.update(opponent, function (save) {
+    const outcome = cloud.update(opponentKey, function (save) {
       return applyAttack(save, {
         now: Date.now(),
         attackId: attackId,
@@ -370,7 +484,7 @@ async function handlePvpRequest(req, res, url, config, cloud, corsHeaders) {
         return true;
       }
       if (outcome.error === 'shielded') {
-        sendJson(res, 409, { ok: false, error: 'shielded' }, jsonHeaders);
+        sendJson(res, 409, { ok: false, error: 'shielded', loss: { gold: 0, elixir: 0, dark: 0 } }, jsonHeaders);
         return true;
       }
       if (outcome.error === 'not_found') {
@@ -385,6 +499,7 @@ async function handlePvpRequest(req, res, url, config, cloud, corsHeaders) {
       ok: true,
       duplicate: false,
       rev: outcome.rev,
+      /* Фактически списанный лут — клиент обязан сверить локальные ресурсы. */
       loss: outcome.result.loss
     }, jsonHeaders);
     return true;
@@ -398,8 +513,11 @@ module.exports = {
   applyAttack,
   pickOpponent,
   publicOpponent,
+  makeOpponentToken,
+  decodeOpponentToken,
   townHallLevel,
   LOOT_SHARE,
   SHIELD_MS,
-  MAX_LOG
+  MAX_LOG,
+  MAX_ATTACK_IDS
 };

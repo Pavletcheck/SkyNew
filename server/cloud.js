@@ -11,7 +11,8 @@
  * Покупки: перед выдачей сейва сервер «вплавляет» оплаченные заказы в
  * resources.gems и записывает их ID в gemOrders и в серверный журнал
  * delivered. Повторно один и тот же заказ не начислится, даже если клиент
- * пришлёт сейв без gemOrders.
+ * пришлёт сейв без gemOrders. Возврат (refund) отзывает алмазы через
+ * revokeGems(); журнал отзывов revoked не даёт списать дважды.
  */
 'use strict';
 
@@ -156,6 +157,7 @@ class CloudStore {
     if (!isPlainObject(record)) return null;
     if (!Number.isInteger(record.rev) || !isPlainObject(record.save)) return null;
     if (!isPlainObject(record.delivered)) record.delivered = {};
+    if (!isPlainObject(record.revoked)) record.revoked = {};
     record.player = String(player);
     return record;
   }
@@ -237,6 +239,7 @@ class CloudStore {
     const creditedOrders = [];
     if (!isPlainObject(save.gemOrders)) save.gemOrders = {};
     if (!isPlainObject(save.resources)) save.resources = {};
+    if (!isPlainObject(record.revoked)) record.revoked = {};
 
     for (const order of orders) {
       if (!order || typeof order !== 'object') continue;
@@ -246,6 +249,9 @@ class CloudStore {
       /* Серверный журнал важнее клиентского сейва: даже если игрок
          прислал старый сейв без gemOrders, второй раз не начисляем. */
       if (record.delivered[id] != null) continue;
+      /* Возвращённый заказ не начисляем, даже если он снова попал в
+         pending (например, из-за рассинхрона статусов у провайдера). */
+      if (record.revoked[id] != null) continue;
       if (save.gemOrders[id] != null) {
         record.delivered[id] = String(save.gemOrders[id]);
         continue;
@@ -283,6 +289,82 @@ class CloudStore {
       save: record.save,
       credited: injected.credited
     };
+  }
+
+  /* Атомарно меняет баланс алмазов в облачном сейве игрока.
+     delta < 0 — списание; баланс никогда не уходит в минус.
+     Читает и пишет запись синхронно (в одном процессе гонок нет).
+     Возвращает фактически применённую дельту:
+       { ok:true, applied:-80, gems:100, rev:5 }
+     Если сейва ещё нет — applied:0 и error:'not_found' (списывать нечего). */
+  adjustGems(player, delta) {
+    const record = this._read(player);
+    if (!record) return { ok: false, error: 'not_found', applied: 0, gems: 0 };
+
+    const amount = Math.trunc(Number(delta));
+    const save = record.save;
+    if (!isPlainObject(save.resources)) save.resources = {};
+    const before = Math.max(0, Math.floor(Number(save.resources.gems) || 0));
+    if (!Number.isFinite(amount) || amount === 0) {
+      return { ok: true, applied: 0, gems: before, rev: record.rev };
+    }
+
+    const after = Math.max(0, before + amount);
+    const applied = after - before;
+    if (applied !== 0) {
+      save.resources.gems = after;
+      record.rev += 1;
+      record.updated_at = new Date().toISOString();
+      this._write(player, record);
+    }
+    return { ok: true, applied, gems: after, rev: record.rev };
+  }
+
+  /* Отзыв алмазов по возврату покупки.
+     Идемпотентно: orderId запоминается в серверной записи (record.revoked,
+     а не в клиентском сейве), поэтому повторный refund ничего не спишет.
+     Если заказ ещё не был вплавлен в сейв (delivered), вычитать нечего —
+     просто помечаем заказ отозванным, чтобы _inject его больше не начислил.
+     Чужие сейвы не затрагиваются: playerKey передаётся вызывающим кодом. */
+  revokeGems(player, gems, options) {
+    const opts = options || {};
+    const orderId = opts.orderId == null ? '' : String(opts.orderId);
+    const record = this._read(player);
+    if (!record) return { ok: false, error: 'not_found', applied: 0, gems: 0 };
+
+    if (!isPlainObject(record.revoked)) record.revoked = {};
+    if (orderId && record.revoked[orderId] != null) {
+      const save = record.save;
+      const current = isPlainObject(save.resources)
+        ? Math.max(0, Math.floor(Number(save.resources.gems) || 0))
+        : 0;
+      return { ok: true, duplicate: true, applied: 0, gems: current, rev: record.rev };
+    }
+
+    const amount = Math.max(0, Math.floor(Number(gems) || 0));
+    const delivered = orderId ? record.delivered[orderId] != null : true;
+    const save = record.save;
+    if (!isPlainObject(save.resources)) save.resources = {};
+    const before = Math.max(0, Math.floor(Number(save.resources.gems) || 0));
+    const applied = (amount > 0 && delivered) ? -Math.min(amount, before) : 0;
+    if (applied !== 0) save.resources.gems = before + applied;
+
+    if (orderId) {
+      record.revoked[orderId] = {
+        gems: amount,
+        applied: applied,
+        delivered: delivered,
+        at: new Date().toISOString()
+      };
+    }
+
+    /* Ревизию поднимаем и при нулевом списании: изменился журнал отзывов
+       (или это первая фиксация возврата), клиент должен увидеть новый rev. */
+    record.rev += 1;
+    record.updated_at = new Date().toISOString();
+    this._write(player, record);
+
+    return { ok: true, applied, gems: before + applied, rev: record.rev, delivered };
   }
 
   /* Чтение без побочных эффектов: не вплавляет заказы и не пишет ревизию.
@@ -360,6 +442,7 @@ class CloudStore {
       rev: 0,
       updated_at: null,
       delivered: {},
+      revoked: {},
       save: null
     };
 
@@ -505,22 +588,39 @@ async function handleCloudRequest(req, res, url, config, cloud, corsHeaders, for
   }
 
   if (pathname === '/save/get') {
-    if (method !== 'GET' && method !== 'HEAD') {
+    /* POST — основной способ для новых клиентов: токен уходит в теле,
+       а не в query, поэтому не попадает в access-логи журналов/прокси.
+       GET оставлен совместимым со старыми клиентами. */
+    let auth;
+    if (method === 'POST') {
+      let body;
+      try {
+        body = await readJsonBody(req, 16 * 1024);
+      } catch (err) {
+        sendJson(res, err.statusCode || 400, { ok: false, error: 'bad_json' }, jsonHeaders);
+        return true;
+      }
+      if (body.player != null) {
+        const web = webAuthFrom(body);
+        auth = web.ok ? Object.assign({}, web, cloud.authWeb(web.player, web.token)) : web;
+      } else {
+        auth = cloud.authVk(vkParamsFrom(body), config.appId, config.appSecret);
+      }
+    } else if (method === 'GET' || method === 'HEAD') {
+      if (url.searchParams.get('player')) {
+        auth = webAuthFrom({
+          player: url.searchParams.get('player'),
+          token: url.searchParams.get('token')
+        });
+        if (auth.ok) auth = Object.assign({}, auth, cloud.authWeb(auth.player, auth.token));
+      } else {
+        const params = {};
+        url.searchParams.forEach((value, key) => { params[key] = value; });
+        auth = cloud.authVk(params, config.appId, config.appSecret);
+      }
+    } else {
       sendJson(res, 405, { ok: false, error: 'method_not_allowed' }, jsonHeaders);
       return true;
-    }
-
-    let auth;
-    if (url.searchParams.get('player')) {
-      auth = webAuthFrom({
-        player: url.searchParams.get('player'),
-        token: url.searchParams.get('token')
-      });
-      if (auth.ok) auth = Object.assign({}, auth, cloud.authWeb(auth.player, auth.token));
-    } else {
-      const params = {};
-      url.searchParams.forEach((value, key) => { params[key] = value; });
-      auth = cloud.authVk(params, config.appId, config.appSecret);
     }
     if (!auth.ok) {
       sendJson(res, auth.error === 'not_configured' ? 503 : 403,

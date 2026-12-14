@@ -839,6 +839,27 @@ body.vk-mode .legal-links { display: none !important; }
   font-weight: 800;
   color: var(--dim);
 }
+/* Перенос аккаунта: код восстановления и поле ввода. */
+.prof-recovery-code,
+.prof-recovery-input {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 10px 0;
+  padding: 11px 12px;
+  border-radius: 14px;
+  border: 2px solid rgba(255,255,255,.14);
+  background: rgba(0,0,0,.30);
+  color: var(--text, #eaf3ff);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.4;
+  word-break: break-all;
+  resize: none;
+}
+.prof-recovery-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.prof-recovery-input:focus,
+.prof-recovery-code:focus { outline: 2px solid rgba(127,183,255,.6); outline-offset: 1px; }
 @media (max-width: 430px) {
   .loader-actions { gap: 8px; }
   .loader-actions .btn { min-width: 132px; }
@@ -1042,4 +1063,69 @@ body.vk-mode .legal-links { display: none !important; }
   .btn, .dock-btn, .card, .bar > i, .battle-hint,
   .result .big-stars svg, .collect-all { transition: none !important; }
   .btn:active, .dock-btn:active, .card:active { transform: none; }
+}
+
+/* ============ возрастной гейт 12+ ============ */
+.consent-gate {
+  position: fixed; inset: 0; z-index: 300;
+  display: flex; align-items: center; justify-content: center;
+  padding: calc(16px + var(--safe-t)) 14px calc(16px + var(--safe-b));
+  background:
+    radial-gradient(900px 520px at 50% 0%, rgba(51, 81, 143, .97), rgba(20, 29, 51, .98));
+  overflow-y: auto;
+  touch-action: pan-y;
+}
+.consent-card {
+  width: min(540px, 100%);
+  margin: auto;
+  padding: 22px 20px 18px;
+  border-radius: 24px;
+  background: linear-gradient(180deg, var(--panel-3), var(--panel));
+  border: 3px solid var(--line);
+  box-shadow: var(--shadow);
+  text-align: center;
+}
+.consent-badge {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 64px; height: 40px; padding: 0 14px; margin-bottom: 10px;
+  border-radius: 999px; border: 3px solid rgba(0, 0, 0, .3);
+  background: var(--accent); color: #3a2a00;
+  font-size: 20px; font-weight: 900; line-height: 1;
+}
+.consent-title { font-size: 26px; font-weight: 900; line-height: 1.15; margin-bottom: 8px; }
+.consent-p { margin: 0 0 12px; font-size: 15.5px; line-height: 1.45; color: #dfe8ff; font-weight: 600; }
+.consent-p b { color: #fff; }
+.consent-vk { display: none; }
+body.vk-mode .consent-site { display: none; }
+body.vk-mode .consent-vk { display: block; }
+.consent-links {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 14px;
+  margin: 0 0 14px;
+}
+.consent-links a {
+  color: #bfe4ff; font-size: 14px; font-weight: 800;
+  text-decoration: underline; text-underline-offset: 3px;
+}
+.consent-check {
+  display: flex; align-items: flex-start; gap: 10px;
+  margin: 0 0 14px; padding: 12px;
+  border-radius: 14px; background: rgba(0, 0, 0, .24);
+  border: 2px solid rgba(255, 255, 255, .1);
+  text-align: left; cursor: pointer;
+  font-size: 15px; line-height: 1.3; font-weight: 700; color: #e9f0ff;
+}
+.consent-check input {
+  width: 24px; height: 24px; min-width: 24px; margin: 0;
+  accent-color: var(--accent); cursor: pointer;
+}
+.consent-card .btn { width: 100%; }
+.consent-fine { margin-top: 10px; font-size: 12.5px; line-height: 1.35; color: var(--dim); font-weight: 600; }
+@media (max-width: 430px) {
+  .consent-title { font-size: 22px; }
+  .consent-p { font-size: 14.5px; }
+  .consent-card { padding: 18px 14px 14px; border-radius: 20px; }
+}
+@media (max-height: 560px) {
+  .consent-gate { align-items: flex-start; }
+  .consent-card { margin: auto 0; }
 }

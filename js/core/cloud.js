@@ -24,6 +24,9 @@
   const PUSH_DELAY = 12000;
   const RETRY_DELAY = 30000;
   const FETCH_TIMEOUT = 8000;
+  const LOCK_NAME = 'skyname-cloud-sync';
+  const CHANNEL_NAME = 'skyname-cloud-v1';
+  const RECOVERY_PREFIX = 'SKYNEW1.';
 
   Cloud.enabled = false;
   Cloud.mode = '';
@@ -36,6 +39,7 @@
   Cloud.pushLocal = false;
   Cloud.offline = false;
   Cloud.conflict = false;
+  Cloud.remoteRev = 0;
   Cloud.localRaw = null;
   Cloud._timer = 0;
   Cloud._retry = 0;
@@ -44,6 +48,8 @@
   Cloud._lastPushAt = 0;
   Cloud._bound = false;
   Cloud._resolving = false;
+  Cloud._reloadTimer = 0;
+  Cloud._channel = null;
 
   function isHex(value, len) {
     return typeof value === 'string' && value.length === len && /^[a-f0-9]+$/.test(value);
@@ -74,6 +80,98 @@
 
   function removeLS(key) {
     try { localStorage.removeItem(key); } catch (e) { /* ignore */ }
+  }
+
+  /* ---------- мультивкладки: блокировка, канал, безопасная перезагрузка ---------- */
+
+  /* Сериализует pull/push между вкладками (navigator.locks есть в secure
+     context; иначе — обычный промис, как раньше). */
+  function withSyncLock(task) {
+    const locks = (typeof navigator !== 'undefined') ? navigator.locks : null;
+    if (locks && typeof locks.request === 'function') {
+      try {
+        return Promise.resolve(locks.request(LOCK_NAME, function () { return task(); }));
+      } catch (e) { /* ниже — без блокировки */ }
+    }
+    return Promise.resolve().then(task);
+  }
+
+  function initChannel() {
+    if (Cloud._channel || typeof BroadcastChannel !== 'function') return;
+    try {
+      const ch = new BroadcastChannel(CHANNEL_NAME);
+      ch.onmessage = function (ev) {
+        const msg = ev && ev.data;
+        if (!msg || msg.type !== 'rev') return;
+        if (!Cloud.playerKey || msg.playerKey !== Cloud.playerKey) return;
+        const rev = Math.max(0, Math.floor(Number(msg.rev) || 0));
+        if (!(rev > Cloud.remoteRev)) return;
+        Cloud.remoteRev = rev;
+        try { Sky.Bus.emit('cloud:remote', { rev: rev }); } catch (e) { /* ignore */ }
+      };
+      Cloud._channel = ch;
+    } catch (e) { Cloud._channel = null; }
+  }
+
+  function announceRev() {
+    const ch = Cloud._channel;
+    if (!ch) return;
+    try {
+      ch.postMessage({ type: 'rev', playerKey: Cloud.playerKey, rev: Cloud.rev, at: Date.now() });
+    } catch (e) { /* ignore */ }
+  }
+
+  function inBattle() {
+    try {
+      return !!(Sky.Scenes && Sky.Scenes.currentName === 'battle');
+    } catch (e) { return false; }
+  }
+
+  /* Перезагрузка только в безопасный момент: бой нельзя прерывать
+     (потеряется прогресс сцены и отчёт защитнику). Ждём выхода из боя. */
+  function scheduleReload(delay) {
+    if (Cloud._reloadTimer) return;
+    const wait = typeof delay === 'number' ? delay : 700;
+    setTimeout(function () {
+      if (!inBattle()) {
+        try { window.location.reload(); } catch (e) { /* ignore */ }
+        return;
+      }
+      /* В бою: проверяем сцену, пока не выйдем. */
+      Cloud._reloadTimer = setInterval(function () {
+        let battle = true;
+        try { battle = inBattle(); } catch (e) { battle = false; }
+        if (battle) return;
+        clearInterval(Cloud._reloadTimer);
+        Cloud._reloadTimer = 0;
+        try { window.location.reload(); } catch (e) { /* ignore */ }
+      }, 2000);
+    }, wait);
+  }
+
+  /* Сервер оказался новее: локальную копию — в CONFLICT_KEY, игрока —
+     понятным событием/тостом, без молчаливой потери прогресса. */
+  function noteServerWins(localRaw, reason) {
+    if (!localRaw) return;
+    writeLS(CONFLICT_KEY, localRaw);
+    Cloud.conflict = true;
+    try { Sky.Bus.emit('cloud:server-wins', { rev: Cloud.rev, reason: reason || 'server' }); } catch (e) { /* ignore */ }
+    if (Sky.UI && Sky.UI.toast) {
+      Sky.UI.toast('Загружен прогресс с другого устройства. Локальная копия сохранена.', 'bad', '#i-clock');
+    }
+  }
+
+  /* ---------- код восстановления аккаунта ---------- */
+
+  function b64urlEncode(text) {
+    const b64 = window.btoa(unescape(encodeURIComponent(String(text))));
+    return b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+
+  function b64urlDecode(text) {
+    const s = String(text).replace(/-/g, '+').replace(/_/g, '/');
+    const pad = s.length % 4 === 0 ? '' : '='.repeat(4 - (s.length % 4));
+    return decodeURIComponent(escape(window.atob(s + pad)));
   }
 
   function parseSave(raw) {
@@ -247,18 +345,23 @@
   };
 
   Cloud._pull = function () {
-    let path;
+    return withSyncLock(function () { return Cloud._pullNow(); });
+  };
+
+  Cloud._pullNow = function () {
+    /* POST: токен сейва не должен попадать в query/access-логи.
+       GET-вариант остаётся на сервере для старых клиентов. */
+    let pending;
     if (Cloud.mode === 'vk') {
-      const q = new URLSearchParams();
-      const params = vkParams();
-      for (const key in params) q.set(key, params[key]);
-      path = '/save/get?' + q.toString();
+      pending = requestJson('/save/get', { method: 'POST', body: { vk: vkParams() } });
     } else {
-      path = '/save/get?player=' + encodeURIComponent(Cloud.playerKey) +
-        '&token=' + encodeURIComponent(readLS(TOKEN_KEY));
+      pending = requestJson('/save/get', {
+        method: 'POST',
+        body: { player: Cloud.playerKey, token: readLS(TOKEN_KEY) }
+      });
     }
 
-    return requestJson(path).then(function (res) {
+    return pending.then(function (res) {
       if (res.status === 404 || res.status === 405) {
         Cloud.enabled = false;
         return Cloud._offlineResult();
@@ -326,6 +429,13 @@
         };
       }
 
+      /* Сервер ушёл вперёд с прошлой синхронизации — вероятно, играли в
+         другой вкладке/на другом устройстве. Локальную копию не теряем. */
+      const serverAdvanced = !!(meta && meta.playerKey === Cloud.playerKey &&
+        Cloud.rev > (Number(meta.rev) || 0));
+      const differs = !!local && JSON.stringify(local) !== JSON.stringify(serverSave);
+      if (serverAdvanced && differs) noteServerWins(Cloud.localRaw, 'rev');
+
       Cloud.save = serverSave;
       metaWrite(Cloud.rev, Cloud.updatedAt);
       return {
@@ -342,6 +452,10 @@
   };
 
   Cloud.push = function (raw, options) {
+    return withSyncLock(function () { return Cloud._pushNow(raw, options); });
+  };
+
+  Cloud._pushNow = function (raw, options) {
     if (!Cloud.enabled) return Promise.resolve({ ok: false, reason: 'disabled' });
     const save = parseSave(raw);
     if (!save) return Promise.resolve({ ok: false, reason: 'bad_save' });
@@ -364,6 +478,7 @@
         Cloud._lastPushed = raw;
         Cloud._lastPushAt = Date.now();
         metaWrite(Cloud.rev, Cloud.updatedAt);
+        announceRev();
         if (Cloud.credited > 0) {
           /* Сервер вплавил покупки в присланный сейв. Чтобы клиент не
              затёр их следующей отправкой, сразу добавляем те же заказы
@@ -449,8 +564,10 @@
   };
 
   /* Конфликт: сервер новее. Сохраняем локальную копию в бэкап,
-     помечаем «сервер главнее» и перезагружаемся. При старте загрузится
-     серверный сейв, локальная копия останется в skyname_cloud_conflict_v1. */
+     помечаем «сервер главнее» и перезагружаемся в безопасный момент.
+     При старте загрузится серверный сейв, локальная копия останется в
+     CONFLICT_KEY (skyname_cloud_conflict_v1). В бою перезагрузка
+     отложена до выхода из сцены battle — сессия не обрывается. */
   Cloud.resolveConflict = function () {
     if (Cloud._resolving) return;
     Cloud._resolving = true;
@@ -460,13 +577,68 @@
     if (Sky.UI && Sky.UI.toast) {
       Sky.UI.toast('Прогресс обновлён с другого устройства', 'bad', '#i-clock');
     }
-    setTimeout(function () { window.location.reload(); }, 700);
+    scheduleReload(700);
+  };
+
+  /* Код восстановления аккаунта: player + token в безопасном формате
+     (не ссылка, без query). Только для web-режима. UI не трогаем —
+     профиль вызывает эти функции сам. */
+  Cloud.exportRecovery = function () {
+    if (Cloud.mode !== 'web' || !isHex(Cloud.webId, 32)) {
+      return { ok: false, error: 'web_only' };
+    }
+    const token = readLS(TOKEN_KEY);
+    if (!isHex(token, 64)) return { ok: false, error: 'no_credentials' };
+    const payload = JSON.stringify({
+      v: 1,
+      player: 'web:' + Cloud.webId,
+      token: token,
+      at: Date.now()
+    });
+    return {
+      ok: true,
+      code: RECOVERY_PREFIX + b64urlEncode(payload),
+      player: 'web:' + Cloud.webId
+    };
+  };
+
+  /* Импорт кода восстановления: проверка → localStorage → reload.
+     Возвращает {ok:true, player} до перезагрузки; reload отложен, чтобы
+     вызывающий код успел показать сообщение. */
+  Cloud.importRecovery = function (code) {
+    const text = String(code == null ? '' : code).replace(/\s+/g, '');
+    if (text.indexOf(RECOVERY_PREFIX) !== 0) return { ok: false, error: 'bad_format' };
+    let data;
+    try {
+      data = JSON.parse(b64urlDecode(text.slice(RECOVERY_PREFIX.length)));
+    } catch (e) {
+      return { ok: false, error: 'bad_format' };
+    }
+    const player = String(data && data.player || '').replace(/^web:/, '').toLowerCase();
+    const token = String(data && data.token || '').toLowerCase();
+    if (!isHex(player, 32) || !isHex(token, 64)) return { ok: false, error: 'bad_code' };
+
+    writeLS(ID_KEY, player);
+    writeLS(TOKEN_KEY, token);
+    removeLS(META_KEY);
+    removeLS(CONFLICT_KEY);
+    removeLS(FORCE_SERVER_KEY);
+    Cloud.mode = 'web';
+    Cloud.webId = player;
+    Cloud.playerKey = 'web:' + player;
+    Cloud.enabled = true;
+    Cloud.rev = 0;
+    Cloud.updatedAt = null;
+    Cloud.save = null;
+    Cloud._lastPushed = '';
+    scheduleReload(400);
+    return { ok: true, player: 'web:' + player, reload: true };
   };
 
   Cloud._bind = function () {
     if (Cloud._bound) return;
     Cloud._bound = true;
-
+    initChannel();
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) Cloud.flush();
     });

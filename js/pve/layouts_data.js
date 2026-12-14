@@ -29,7 +29,7 @@
   const A = [
     /* ---------------- TH1 ---------------- */
     {
-      id: 'th1_hut_cluster', th: 1, name: 'Хижина у ратуши', style: 'beginner',
+      id: 'th1_hut_cluster', th: 1, name: 'Домик у Цитадели', style: 'beginner',
       purpose: 'beginner', symmetry: 2, geometry: 'square', gates: 0,
       w: 5, h: 5, compartments: 1, density: 0.9,
       weak: ['barbarians', 'archers']
@@ -97,7 +97,7 @@
       weak: ['giants', 'wall_breakers', 'zap_balloon']
     },
     {
-      id: 'th5_th_outside', th: 5, name: 'Ратуша-приманка', style: 'farming',
+      id: 'th5_th_outside', th: 5, name: 'Цитадель-приманка', style: 'farming',
       purpose: 'farm', symmetry: 2, geometry: 'square', gates: 3,
       thOutside: true, compartments: 6, density: 0.7,
       weak: ['town_hall_snipe', 'giants', 'barch']

@@ -385,13 +385,21 @@
         }
       }
 
-      // Web: заказы и подписка по playerId.
+      // Web: заказы и подписка по playerId. Только для владельца:
+      // сервер требует token из облачной пары (иначе 403).
       if (this.canWebPay()) {
-        const player = this.playerId();
-        if (!player) return null;
-        const url = this.paymentsUrl + '/pay/purchases?player=' + encodeURIComponent(player);
+        const C = Sky.Cloud;
+        const auth = (C && typeof C.authPayload === 'function') ? C.authPayload() : null;
+        const player = auth && auth.player ? String(auth.player).replace(/^web:/, '') : '';
+        if (!player || !auth.token) return null;
         try {
-          const res = await fetch(url, { credentials: 'omit' });
+          const res = await fetch(this.paymentsUrl + '/pay/purchases', {
+            method: 'POST',
+            credentials: 'omit',
+            cache: 'no-store',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ player: player, token: auth.token })
+          });
           if (!res || !res.ok) return null;
           const data = await res.json();
           if (!data || data.ok !== true) return null;
@@ -410,6 +418,37 @@
       const s = this.webSubscription;
       if (!s || typeof s !== 'object') return 'unknown';
       return s.active ? 'active' : 'inactive';
+    },
+
+    /* Отмена автопродления подписки SkyNew на сайте. Требует токен
+       владельца: сервер принимает только player + token из облака. */
+    async cancelSubscription() {
+      if (!this.canWebPay()) return { ok: false, reason: 'unavailable' };
+      const C = Sky.Cloud;
+      const auth = (C && typeof C.authPayload === 'function') ? C.authPayload() : null;
+      const player = auth && auth.player ? String(auth.player).replace(/^web:/, '') : '';
+      if (!player || !auth.token) return { ok: false, reason: 'unavailable' };
+
+      let res;
+      try {
+        res = await fetch(this.paymentsUrl + '/pay/subscription/cancel', {
+          method: 'POST',
+          credentials: 'omit',
+          cache: 'no-store',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ player: player, token: auth.token })
+        });
+      } catch (e) {
+        if (Sky.Config && Sky.Config.DEBUG) console.warn('[platform] cancelSubscription', e);
+        return { ok: false, reason: 'offline' };
+      }
+      if (!res || !res.ok) return { ok: false, reason: 'failed' };
+
+      let data = null;
+      try { data = await res.json(); } catch (e) { data = null; }
+      if (!data || data.ok !== true) return { ok: false, reason: 'failed' };
+      this.webSubscription = data.subscription || { active: false, plan: 'sub_sky' };
+      return { ok: true, subscription: this.webSubscription };
     },
 
     /* ---------- реальные ПвП-нападения ---------- */
@@ -442,7 +481,9 @@
     },
 
     /* Чужая база из облака. null — нет соперника/сети/авторизации; ошибки
-       тихие, вызывающий код сам решает про AI-фолбэк. */
+       тихие, вызывающий код сам решает про AI-фолбэк.
+       POST: auth в теле, ответ — только публичная база + opaque
+       opponentToken (внутренний playerKey не раскрывается). */
     async pvpOpponent() {
       const C = Sky.Cloud;
       const auth = (C && typeof C.authPayload === 'function') ? C.authPayload() : null;
@@ -450,23 +491,17 @@
       const base = this.pvpBaseUrl();
       if (!base) return null;
 
-      let url;
+      let body;
       if (auth.player) {
-        url = base + '/pvp/opponent?player=' + encodeURIComponent(auth.player) +
-          '&token=' + encodeURIComponent(auth.token);
+        body = { player: auth.player, token: auth.token };
       } else if (auth.vk) {
-        const q = new URLSearchParams();
-        for (const key in auth.vk) {
-          if (auth.vk[key] == null) continue;
-          q.set(key, String(auth.vk[key]));
-        }
-        url = base + '/pvp/opponent?' + q.toString();
+        body = { vk: auth.vk };
       } else {
         return null;
       }
 
       try {
-        const res = await this._pvpFetch(url, null);
+        const res = await this._pvpFetch(base + '/pvp/opponent', body);
         if (!res || !res.data || res.data.ok !== true) return null;
         const op = res.data.opponent;
         return op && typeof op === 'object' ? op : null;
@@ -476,17 +511,22 @@
       }
     },
 
-    /* Отчёт защитнику. true — сервер принял (или уже видел attackId). */
+    /* Отчёт защитнику. Возвращает ответ сервера, чтобы вызывающий код
+       сверил фактически списанный лут (loss) с локальным:
+         { ok, duplicate, loss:{gold,elixir,dark}, error, status }.
+       null — авторизация/сеть недоступны. */
     async reportPvpResult(payload) {
-      if (!payload || !payload.opponent || !payload.attackId) return false;
+      if (!payload || !payload.attackId) return null;
+      const token = payload.opponentToken || payload.opponent;
+      if (!token) return null;
       const C = Sky.Cloud;
       const auth = (C && typeof C.authPayload === 'function') ? C.authPayload() : null;
-      if (!auth) return false;
+      if (!auth) return null;
       const base = this.pvpBaseUrl();
-      if (!base) return false;
+      if (!base) return null;
 
       const body = {
-        opponent: String(payload.opponent),
+        opponentToken: String(token),
         attackId: String(payload.attackId),
         stars: Math.max(0, Math.min(3, Math.floor(Number(payload.stars) || 0))),
         loot: {
@@ -502,15 +542,22 @@
       } else if (auth.vk) {
         body.vk = auth.vk;
       } else {
-        return false;
+        return null;
       }
 
       try {
         const res = await this._pvpFetch(base + '/pvp/result', body);
-        return !!(res && res.data && res.data.ok === true);
+        const data = (res && res.data) || {};
+        return {
+          ok: data.ok === true,
+          duplicate: data.duplicate === true,
+          loss: data.loss && typeof data.loss === 'object' ? data.loss : null,
+          error: data.error || null,
+          status: res ? res.status : 0
+        };
       } catch (e) {
         if (Sky.Config && Sky.Config.DEBUG) console.warn('[platform] reportPvpResult', e);
-        return false;
+        return null;
       }
     },
 

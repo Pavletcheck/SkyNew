@@ -3,6 +3,79 @@
   window.Sky = window.Sky || {};
   const C = Sky.Config;
 
+  /* ================= возрастной гейт 12+ =================
+     Первый запуск: пока игрок не подтвердит «мне 12+ / есть согласие
+     родителей», игра не стартует. Принятие хранится в localStorage;
+     уже принявших не блокируем. В ВК внешних ссылок не показываем —
+     только короткий текст и «Принимаю». */
+  const CONSENT_KEY = 'skyname_consent_age12_v1';
+  let consentSession = false; // запасной флаг, если localStorage недоступен
+
+  function readConsent() {
+    try {
+      const raw = localStorage.getItem(CONSENT_KEY);
+      if (!raw) return null;
+      const data = JSON.parse(raw);
+      return (data && data.ok === true) ? data : null;
+    } catch (e) { return null; }
+  }
+
+  function consentAccepted() {
+    return consentSession || !!readConsent();
+  }
+
+  function isVkContext() {
+    try {
+      return !!(Sky.Platform && Sky.Platform.isVkContext && Sky.Platform.isVkContext());
+    } catch (e) { return false; }
+  }
+
+  function consentGate() { return document.getElementById('consent-gate'); }
+
+  function hideConsentGate() {
+    const gate = consentGate();
+    if (gate) gate.classList.add('hidden');
+    try { document.body.classList.remove('sky-consent-open'); } catch (e) { /* ignore */ }
+  }
+
+  function showConsentGate() {
+    const gate = consentGate();
+    if (!gate) return;
+    const vk = isVkContext();
+    // Класс vk-mode прячет внешние юридические ссылки (CSS).
+    try { document.body.classList.toggle('vk-mode', vk); } catch (e) { /* ignore */ }
+    const btn = document.getElementById('consent-accept');
+    const cb = document.getElementById('consent-check');
+    if (btn) btn.textContent = vk ? 'Принимаю' : 'Продолжить';
+    if (cb && btn) { cb.checked = false; btn.disabled = true; }
+    gate.classList.remove('hidden');
+    try { document.body.classList.add('sky-consent-open'); } catch (e) { /* ignore */ }
+  }
+
+  function initConsent() {
+    const gate = consentGate();
+    if (!gate) return;
+    if (consentAccepted()) { hideConsentGate(); return; }
+
+    showConsentGate();
+    const cb = document.getElementById('consent-check');
+    const btn = document.getElementById('consent-accept');
+    if (!cb || !btn) return;
+
+    cb.addEventListener('change', function () { btn.disabled = !cb.checked; });
+    btn.addEventListener('click', function () {
+      if (!cb.checked) return;
+      consentSession = true;
+      try {
+        localStorage.setItem(CONSENT_KEY, JSON.stringify({
+          ok: true, v: 1, at: Date.now(), ctx: isVkContext() ? 'vk' : 'web'
+        }));
+      } catch (e) { /* приватный режим — согласие живёт до перезагрузки */ }
+      hideConsentGate();
+      try { if (Sky.Audio && Sky.Audio.play) Sky.Audio.play('click'); } catch (e) { /* mute */ }
+    });
+  }
+
   /* ================= сцены ================= */
   const Scenes = Sky.Scenes || { map: {}, current: null, currentName: null, register() {}, go() {} };
 
@@ -339,6 +412,9 @@
       try { if (await Sky.Update.check()) return; } catch (e) { /* играем как есть */ }
     }
 
+    // Возрастной гейт: до принятия 12+/согласия родителей игра не стартует.
+    initConsent();
+
     const canvas = document.getElementById('cv');
     Sky.Iso.init(canvas);
     Input.attach(canvas);
@@ -464,6 +540,7 @@
       let starting = false;
       play.addEventListener('click', () => {
         if (authBlocked) { showAuthBlock(); return; }
+        if (!consentAccepted()) { showConsentGate(); return; }
         if (starting) return;
         starting = true;
         try { if (Sky.Audio && Sky.Audio.play) Sky.Audio.play('click'); } catch (e) { /* mute */ }
@@ -479,6 +556,7 @@
       gear.classList.remove('hidden');
       gear.addEventListener('click', function () {
         if (authBlocked) { showAuthBlock(); return; }
+        if (!consentAccepted()) { showConsentGate(); return; }
         try { if (Sky.Audio && Sky.Audio.play) Sky.Audio.play('click'); } catch (e) { /* mute */ }
         if (Sky.UI && Sky.UI.openProfile) Sky.UI.openProfile({ fromLoader: true });
       });

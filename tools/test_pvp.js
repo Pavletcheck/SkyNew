@@ -15,6 +15,7 @@ const os = require('node:os');
 const path = require('node:path');
 
 const { createPaymentsServer } = require('../server/payments.js');
+const { decodeOpponentToken, makeOpponentToken } = require('../server/pvp.js');
 
 const APP_ID = '51234567';
 const SECRET = 'pvp-test-secret';
@@ -50,7 +51,7 @@ function close(server) {
   return new Promise((resolve) => server.close(resolve));
 }
 
-function request(port, method, pathname, body) {
+function request(port, method, pathname, body, headers) {
   return new Promise((resolve, reject) => {
     const data = body == null ? null
       : Buffer.from(typeof body === 'string' ? body : JSON.stringify(body), 'utf8');
@@ -59,10 +60,10 @@ function request(port, method, pathname, body) {
       port: port,
       method: method,
       path: pathname,
-      headers: data ? {
+      headers: Object.assign(data ? {
         'Content-Type': 'application/json',
         'Content-Length': data.length
-      } : {}
+      } : {}, headers || {})
     }, (res) => {
       const chunks = [];
       res.on('data', (c) => chunks.push(c));
@@ -126,8 +127,16 @@ async function getSave(port, creds) {
 }
 
 async function opponent(port, creds) {
-  return request(port, 'GET', '/pvp/opponent?player=' + encodeURIComponent(creds.player) +
-    '&token=' + creds.token);
+  return request(port, 'POST', '/pvp/opponent', { player: creds.player, token: creds.token });
+}
+
+/* VK-авторизация через тело POST: {vk:{...}} (без query и утечек). */
+async function opponentVk(port, vk) {
+  return request(port, 'POST', '/pvp/opponent', { vk: vk });
+}
+
+function opponentKey(op) {
+  return op && op.token ? decodeOpponentToken(op.token, SECRET) : null;
 }
 
 async function addShield(port, creds, hours) {
@@ -184,20 +193,28 @@ async function main() {
       break;
     }
     if (!picked) picked = op;
-    if (op.key === A.player) leak = true;
-    if (op.key === C.player || op.key === D.player || op.key === E.player) leak = true;
+    const key = opponentKey(op);
+    if (!key) leak = true;
+    if (key === A.player) leak = true;
+    if (key === C.player || key === D.player || key === E.player) leak = true;
     if (op.th < 2) leak = true;
   }
-  check('opponent: сам, TH1, щит и дальний TH исключены', !!picked && !leak, picked && picked.key);
-  check('opponent: это B (TH2, ±1)', !!picked && picked.key === B.player, picked && picked.key);
+  check('opponent: сам, TH1, щит и дальний TH исключены', !!picked && !leak, picked);
+  check('opponent: это B (TH2, ±1)', !!picked && opponentKey(picked) === B.player,
+    picked && opponentKey(picked));
   check('opponent: th и имя', !!picked && picked.th === 2 && picked.name === 'Защитник', picked);
   check('opponent: только публичные поля',
     !!picked && Object.keys(picked).sort().join(',') ===
-      'buildings,key,name,resources,shieldUntil,th,trophies', picked && Object.keys(picked));
-  check('opponent: нет токена/аватара/gemOrders',
-    !!picked && picked.resources.gems === undefined &&
+      'buildings,name,resources,shieldUntil,th,token,trophies', picked && Object.keys(picked));
+  check('opponent: нет playerId/токена/аватара/gemOrders',
+    !!picked && String(picked.token).indexOf('web:') < 0 &&
+      String(picked.token).indexOf('vk:') < 0 &&
+      picked.key === undefined &&
+      picked.resources.gems === undefined &&
       JSON.stringify(picked).indexOf('secret_order') < 0 &&
       JSON.stringify(picked).indexOf('base64') < 0);
+  check('opponent: opaque token проверяется HMAC',
+    !!picked && decodeOpponentToken(picked.token + 'x', SECRET) === null);
   check('opponent: здания с x/y/level',
     !!picked && picked.buildings.length >= 3 &&
       picked.buildings.every(function (b) { return b && b.type && b.x != null && b.y != null && b.level >= 1; }),
@@ -207,7 +224,8 @@ async function main() {
   await addShield(port, B, 1);
   const fallback = await opponent(port, A);
   check('opponent: фолбэк на любой TH, если рядом никого',
-    fallback.status === 200 && fallback.json.opponent && fallback.json.opponent.key === E.player,
+    fallback.status === 200 && fallback.json.opponent &&
+      opponentKey(fallback.json.opponent) === E.player,
     fallback.json);
 
   await addShield(port, E, 1);
@@ -228,10 +246,11 @@ async function main() {
   check('B: щит снят для атаки', !(shield > Date.now()));
 
   const attackId = hex(16);
+  const bToken = picked.token;
   const attack = await request(port, 'POST', '/pvp/result', {
     player: A.player,
     token: A.token,
-    opponent: B.player,
+    opponentToken: bToken,
     attackId: attackId,
     stars: 2,
     loot: { gold: 5000, elixir: 10000, dark: 1000000 },
@@ -265,7 +284,7 @@ async function main() {
   const repeat = await request(port, 'POST', '/pvp/result', {
     player: A.player,
     token: A.token,
-    opponent: B.player,
+    opponentToken: bToken,
     attackId: attackId,
     stars: 2,
     loot: { gold: 200, elixir: 100, dark: 20 },
@@ -283,7 +302,7 @@ async function main() {
   const attack3 = await request(port, 'POST', '/pvp/result', {
     player: A.player,
     token: A.token,
-    opponent: B.player,
+    opponentToken: bToken,
     attackId: hex(16),
     stars: 3,
     loot: { gold: 0, elixir: 0, dark: 0 },
@@ -305,7 +324,7 @@ async function main() {
   bSave.shieldUntil = 0;
   await putSave(port, B, bSave, gotB.json.rev);
   const attack0 = await request(port, 'POST', '/pvp/result', {
-    player: A.player, token: A.token, opponent: B.player,
+    player: A.player, token: A.token, opponentToken: bToken,
     attackId: hex(16), stars: 0, loot: {}, attackerName: 'Слабый'
   });
   check('0★: ok', attack0.status === 200 && attack0.json.ok === true, attack0.json);
@@ -328,17 +347,26 @@ async function main() {
     badTokenFormat.status === 403 && badTokenFormat.json.error === 'bad_token', badTokenFormat.json);
 
   const badResult = await request(port, 'POST', '/pvp/result', {
-    player: A.player, token: hex(32), opponent: B.player,
+    player: A.player, token: hex(32), opponentToken: bToken,
     attackId: hex(16), stars: 3, loot: {}
   });
   check('result с чужим токеном: 403', badResult.status === 403, badResult.json);
 
   const selfAttack = await request(port, 'POST', '/pvp/result', {
-    player: A.player, token: A.token, opponent: A.player,
+    player: A.player, token: A.token,
+    opponentToken: makeOpponentToken(A.player, SECRET),
     attackId: hex(16), stars: 3, loot: {}
   });
   check('нельзя атаковать себя: 400', selfAttack.status === 400 &&
     selfAttack.json.error === 'self_attack', selfAttack.json);
+
+  const forged = await request(port, 'POST', '/pvp/result', {
+    player: A.player, token: A.token,
+    opponentToken: bToken.slice(0, -2) + 'xx',
+    attackId: hex(16), stars: 3, loot: {}
+  });
+  check('поддельный opponentToken: 400', forged.status === 400 &&
+    forged.json.error === 'bad_opponent_token', forged.json);
 
   const badOpponent = await request(port, 'POST', '/pvp/result', {
     player: A.player, token: A.token, opponent: 'web:nope',
@@ -346,6 +374,50 @@ async function main() {
   });
   check('кривой opponent: 400', badOpponent.status === 400 &&
     badOpponent.json.error === 'bad_opponent', badOpponent.json);
+
+  /* ---------- attackId живёт дольше defenseLog (cap 20) ---------- */
+  /* defenseLog хранит 20 записей, поэтому старый id после 21 атаки
+     должен находиться в save.attackIds: повтор не списывает лут. */
+  const beforeLong = await getSave(port, B);
+  const longSave = beforeLong.json.save;
+  longSave.shieldUntil = 0;
+  await putSave(port, B, longSave, beforeLong.json.rev);
+
+  const firstLongId = 'long-' + hex(8);
+  const firstLong = await request(port, 'POST', '/pvp/result', {
+    player: A.player, token: A.token, opponentToken: bToken,
+    attackId: firstLongId, stars: 1, loot: { gold: 100, elixir: 0, dark: 0 }
+  });
+  check('долгая серия: первая атака принята',
+    firstLong.status === 200 && firstLong.json.ok === true, firstLong.json);
+
+  for (let i = 0; i < 20; i++) {
+    /* Свой X-Real-IP на запрос: не упираемся в 30/мин лимит PvP-маршрутов
+       (Caddy в проде всё равно перезаписывает этот заголовок). */
+    await request(port, 'POST', '/pvp/result', {
+      player: A.player, token: A.token, opponentToken: bToken,
+      attackId: 'long-' + i + '-' + hex(8), stars: 1,
+      loot: { gold: 10, elixir: 0, dark: 0 }
+    }, { 'X-Real-IP': '10.9.0.' + (i + 1) });
+  }
+
+  const repeatLong = await request(port, 'POST', '/pvp/result', {
+    player: A.player, token: A.token, opponentToken: bToken,
+    attackId: firstLongId, stars: 1, loot: { gold: 100, elixir: 0, dark: 0 }
+  });
+  check('после 20+ атак повтор всё ещё duplicate',
+    repeatLong.status === 200 && repeatLong.json.ok === true &&
+      repeatLong.json.duplicate === true, repeatLong.json);
+
+  const afterLong = await getSave(port, B);
+  check('attackIds копится и не превышает cap',
+    Array.isArray(afterLong.json.save.attackIds) &&
+      afterLong.json.save.attackIds.indexOf(firstLongId) >= 0 &&
+      afterLong.json.save.attackIds.length <= 200,
+    afterLong.json.save.attackIds && afterLong.json.save.attackIds.length);
+  check('defenseLog по-прежнему ограничен 20',
+    afterLong.json.save.defenseLog.length <= 20,
+    afterLong.json.save.defenseLog.length);
 
   await close(server);
   try { fs.rmSync(dataDir, { recursive: true, force: true }); } catch (e) { /* ignore */ }

@@ -35,6 +35,26 @@ const querystring = require('querystring');
 const { CloudStore, handleCloudRequest } = require('./cloud.js');
 const { handlePvpRequest } = require('./pvp.js');
 
+/* Аналитика: модуль создаёт отдельный агент. Require ленивый и в try/catch —
+   если server/analytics.js ещё нет, /e отвечает 200 {ok:true, disabled:true}
+   и сервер платежей продолжает работать. */
+let analyticsModule;
+function loadAnalytics() {
+  if (analyticsModule === undefined) {
+    try {
+      analyticsModule = require('./analytics.js');
+    } catch (err) {
+      if (!err || err.code !== 'MODULE_NOT_FOUND') {
+        log('[analytics] не удалось загрузить server/analytics.js: ' + (err && err.message));
+      }
+      analyticsModule = null;
+    }
+  }
+  return analyticsModule && typeof analyticsModule.handleAnalytics === 'function'
+    ? analyticsModule
+    : null;
+}
+
 /* ------------------------------------------------------------------ */
 /* Товары                                                              */
 /* ------------------------------------------------------------------ */
@@ -153,6 +173,10 @@ function normalizeConfig(source) {
     prodamusTestMode: /^(1|true|yes|on)$/i.test(
       String(env.PRODAMUS_TEST_MODE == null ? '' : env.PRODAMUS_TEST_MODE).trim()
     ),
+    /* Секрет HMAC для непрозрачных PvP-токенов соперника. Отдельный
+       PVP_TOKEN_SECRET предпочтителен; иначе pvp.js берёт VK_APP_SECRET /
+       PRODAMUS_SECRET, а без них — случайный секрет процесса. */
+    pvpTokenSecret: env.PVP_TOKEN_SECRET == null ? '' : String(env.PVP_TOKEN_SECRET).trim(),
     cloudMaxBytes: toInt(env.CLOUD_MAX_BYTES, 512 * 1024) || 512 * 1024
   };
 }
@@ -432,8 +456,48 @@ class Store {
     return { order };
   }
 
-  webListOrders(player) {
-    const key = String(player);
+  /* Поиск веб-заказа по order_id/order_num из уведомления о возврате.
+     Ключ журнала у подписки — order_id:payment_num, поэтому сначала
+     проверяем точное совпадение ключа, потом сканируем по order_id. */
+  webFindOrder(orderNum, orderId) {
+    const byKey = [orderNum, orderId]
+      .filter((value) => value != null && value !== '')
+      .map((value) => String(value));
+    for (const key of byKey) {
+      const order = this.web.orders[key];
+      if (order && typeof order === 'object') return { key, order };
+    }
+    for (const key of Object.keys(this.web.orders)) {
+      const order = this.web.orders[key];
+      if (!order || typeof order !== 'object') continue;
+      if (String(order.order_id) === byKey[0] || String(order.order_id) === byKey[1]) {
+        return { key, order };
+      }
+    }
+    /* Подписочные ключи: order_id:payment_num. */
+    for (const key of Object.keys(this.web.orders)) {
+      const base = String(key).split(':')[0];
+      if (byKey.indexOf(base) < 0) continue;
+      const order = this.web.orders[key];
+      if (order && typeof order === 'object') return { key, order };
+    }
+    return null;
+  }
+
+  /* Возврат веб-заказа: идемпотентно, журнал сохраняется для бухгалтерии. */
+  webRefund(key) {
+    const order = this.web.orders[String(key)];
+    if (!order || typeof order !== 'object') return { ok: false, error: 'not_found' };
+    if (order.status === 'refunded') return { ok: true, order, duplicate: true };
+    const now = new Date().toISOString();
+    order.status = 'refunded';
+    order.refunded_at = now;
+    order.updated_at = now;
+    this.saveWeb();
+    return { ok: true, order };
+  }
+
+  webListOrders(player) {    const key = String(player);
     const out = [];
     /* order_id для клиента — ключ журнала: у подписки это
        order_id:payment_num, поэтому каждое продление уникально. */
@@ -892,11 +956,27 @@ function parseFormBody(raw) {
   return out;
 }
 
+/* JSON-тело для POST-вариантов API (не для VK/Prodamus-уведомлений). */
+async function readJsonBody(req, limit) {
+  const cap = Number(limit) > 0 ? Number(limit) : BODY_LIMIT;
+  const raw = (await readBody(req)).toString('utf8');
+  if (!raw) return {};
+  if (Buffer.byteLength(raw, 'utf8') > cap) {
+    throw Object.assign(new Error('body_too_large'), { statusCode: 413 });
+  }
+  try {
+    const parsed = JSON.parse(raw);
+    return isPlainObject(parsed) ? parsed : {};
+  } catch (err) {
+    throw Object.assign(new Error('bad_json'), { statusCode: 400 });
+  }
+}
+
 /* ------------------------------------------------------------------ */
 /* Обработчики                                                         */
 /* ------------------------------------------------------------------ */
 
-async function handlePayments(req, res, config, store, cors) {
+async function handlePayments(req, res, config, store, cors, cloud) {
   const contentType = String(req.headers['content-type'] || '');
   if (contentType && !contentType.toLowerCase().startsWith('application/x-www-form-urlencoded')) {
     sendJson(res, 415, vkError(11, 'Ожидается application/x-www-form-urlencoded'), cors);
@@ -946,7 +1026,7 @@ async function handlePayments(req, res, config, store, cors) {
     handleGetItem(res, params, config, cors);
     return;
   }
-  handleOrderStatusChange(res, params, store, cors);
+  handleOrderStatusChange(res, params, store, cors, cloud);
 }
 
 function handleGetItem(res, params, config, cors) {
@@ -971,7 +1051,25 @@ function handleGetItem(res, params, config, cors) {
   sendJson(res, 200, { response }, cors);
 }
 
-function handleOrderStatusChange(res, params, store, cors) {
+/* Возврат покупки: отзываем алмазы из облачного сейва. Ошибка облака не
+   должна ломать ответ VK (иначе VK будет ретраить возврат) — только лог. */
+function revokeCloudGems(cloud, playerKey, gems, orderId) {
+  if (!cloud || typeof cloud.revokeGems !== 'function' || !playerKey) return;
+  try {
+    const result = cloud.revokeGems(playerKey, gems, { orderId: orderId });
+    if (result && result.ok === false && result.error === 'not_found') {
+      log('[payments] refund cloud: сейва ' + playerKey + ' нет — списывать нечего');
+      return;
+    }
+    log('[payments] refund cloud player=' + playerKey + ' order=' + String(orderId) +
+        ' applied=' + (result ? result.applied : 0) +
+        (result && result.duplicate ? ' duplicate=1' : ''));
+  } catch (err) {
+    log('[payments] refund cloud ERROR player=' + playerKey + ': ' + (err && err.message));
+  }
+}
+
+function handleOrderStatusChange(res, params, store, cors, cloud) {
   const status = params.status;
 
   /* VK присылает числовой order_id; строки вида __proto__ не пускаем. */
@@ -1016,6 +1114,10 @@ function handleOrderStatusChange(res, params, store, cors) {
         response: { order_id: orderId, app_order_id: result.app_order_id }
       }, cors);
       return;
+    }
+
+    if (!result.duplicate) {
+      revokeCloudGems(cloud, 'vk:' + String(order.user_id), order.gems, order.order_id);
     }
 
     log('[payments] refunded order=' + order.order_id + ' user=' + order.user_id +
@@ -1201,10 +1303,47 @@ async function handlePayLink(req, res, config, store, cors) {
   sendJson(res, 200, { ok: true, url: responseText }, cors);
 }
 
-function handlePayPurchases(res, url, store, cors) {
-  const player = String(url.searchParams.get('player') || '').trim().toLowerCase();
+/* /pay/purchases — заказы и подписка веб-игрока.
+   Только для владельца: player + token из облачной пары (CloudStore.authWeb).
+   GET с query оставлен совместимым, POST передаёт те же поля в JSON-теле,
+   чтобы токен не попадал в access-логи. Без/с чужим токеном — 403. */
+async function handlePayPurchases(req, res, url, config, store, cloud, cors) {
+  const method = req.method || 'GET';
+  let source;
+  if (method === 'POST') {
+    try {
+      source = await readJsonBody(req, 16 * 1024);
+    } catch (err) {
+      sendJson(res, err && err.statusCode === 413 ? 413 : 400,
+        { ok: false, error: 'bad_json' }, cors);
+      return;
+    }
+  } else {
+    source = {};
+    url.searchParams.forEach((value, key) => { source[key] = value; });
+  }
+
+  /* Принимаем и "web:<32hex>", и чистый playerId (32 hex). */
+  const player = String(source.player == null ? '' : source.player).trim().toLowerCase()
+    .replace(/^web:/, '');
   if (!PLAYER_RE.test(player)) {
     sendJson(res, 400, { ok: false, error: 'invalid_player' }, cors);
+    return;
+  }
+
+  const token = source.token == null ? '' : String(source.token);
+  if (!token) {
+    sendJson(res, 403, { ok: false, error: 'unauthorized' }, cors);
+    return;
+  }
+  const auth = cloud && typeof cloud.authWeb === 'function'
+    ? cloud.authWeb('web:' + player, token)
+    : { ok: false, error: 'not_configured' };
+  if (!auth.ok) {
+    sendJson(res, 403, {
+      ok: false,
+      error: auth.error === 'not_registered' ? 'unauthorized' : (auth.error || 'unauthorized')
+    }, cors);
     return;
   }
 
@@ -1215,7 +1354,56 @@ function handlePayPurchases(res, url, store, cors) {
   }, cors);
 }
 
-async function handleProdamusWebhook(req, res, config, store) {
+/* Отмена автопродления подписки владельцем. Требует player + token
+   (CloudStore.authWeb), как и /pay/purchases: чужую подписку отменить нельзя.
+   Оплаченный период остаётся, следующие списания прекращаются. */
+async function handleSubscriptionCancel(req, res, config, store, cloud, cors) {
+  if ((req.method || 'GET') !== 'POST') {
+    sendJson(res, 405, { ok: false, error: 'method_not_allowed' }, cors);
+    return;
+  }
+
+  let source;
+  try {
+    source = await readJsonBody(req, 16 * 1024);
+  } catch (err) {
+    sendJson(res, err && err.statusCode === 413 ? 413 : 400,
+      { ok: false, error: 'bad_json' }, cors);
+    return;
+  }
+
+  const player = String(source.player == null ? '' : source.player).trim().toLowerCase()
+    .replace(/^web:/, '');
+  if (!PLAYER_RE.test(player)) {
+    sendJson(res, 400, { ok: false, error: 'invalid_player' }, cors);
+    return;
+  }
+
+  const token = source.token == null ? '' : String(source.token);
+  if (!token) {
+    sendJson(res, 403, { ok: false, error: 'unauthorized' }, cors);
+    return;
+  }
+  const auth = cloud && typeof cloud.authWeb === 'function'
+    ? cloud.authWeb('web:' + player, token)
+    : { ok: false, error: 'not_configured' };
+  if (!auth.ok) {
+    sendJson(res, 403, { ok: false, error: auth.error || 'unauthorized' }, cors);
+    return;
+  }
+
+  /* Локально фиксируем отмену: сервер перестаёт считать подписку активной.
+     Если у Prodamus настроен API отмены, здесь же нужно дернуть его;
+     пока внешний вызов не настроен — возвращаем состояние. */
+  const record = store.webDeactivateSubscription(player);
+  sendJson(res, 200, {
+    ok: true,
+    subscription: store.webSubscription(player),
+    cancelled_at: record && record.updated_at ? record.updated_at : new Date().toISOString()
+  }, cors);
+}
+
+async function handleProdamusWebhook(req, res, config, store, cloud) {
   let data;
   try {
     const raw = (await readBody(req)).toString('utf8');
@@ -1271,6 +1459,31 @@ async function handleProdamusWebhook(req, res, config, store) {
     return;
   }
 
+  const status = String(data.payment_status || '').toLowerCase();
+
+  /* Возврат: помечаем заказ refunded и отзываем алмазы из облачного
+     сейва. Идемпотентно по ключу заказа; повтор ничего не спишет.
+     Ошибка облака не должна ломать ответ Prodamus (иначе ретраи). */
+  if (/^refund/.test(status)) {
+    const orderNum = data.order_num != null ? String(data.order_num)
+      : (data.order_id != null ? String(data.order_id) : '');
+    const found = store.webFindOrder(orderNum, data.order_id);
+    if (!found) {
+      log('[prodamus] webhook refund: заказ не найден order=' + (orderNum || '-') +
+          ' payment=' + (data.order_id || '-') + ' — без списания');
+      sendText(res, 200, 'success');
+      return;
+    }
+    const refunded = store.webRefund(found.key);
+    if (!refunded.duplicate) {
+      revokeCloudGems(cloud, 'web:' + player, refunded.order.gems, found.key);
+    }
+    log('[prodamus] webhook refund order=' + found.key + ' player=' + player +
+        ' gems=' + refunded.order.gems + (refunded.duplicate ? ' duplicate=1' : ''));
+    sendText(res, 200, 'success');
+    return;
+  }
+
   if (stopped) {
     store.webDeactivateSubscription(player);
     log('[prodamus] webhook: подписка выключена player=' + player + ' action=' + action);
@@ -1278,7 +1491,6 @@ async function handleProdamusWebhook(req, res, config, store) {
     return;
   }
 
-  const status = String(data.payment_status || '').toLowerCase();
   if (status !== 'success') {
     log('[prodamus] webhook: status=' + (status || '-') + ' order=' +
         String(data.order_num || data.order_id || '-') + ' — без начисления');
@@ -1447,7 +1659,7 @@ async function handleRequest(req, res, config, store, cloud) {
       sendJson(res, 405, { ok: false, error: 'method_not_allowed' }, corsHeaders);
       return;
     }
-    await handlePayments(req, res, config, store, corsHeaders);
+    await handlePayments(req, res, config, store, corsHeaders, cloud);
     return;
   }
 
@@ -1478,11 +1690,28 @@ async function handleRequest(req, res, config, store, cloud) {
   }
 
   if (url.pathname === '/pay/purchases') {
-    if (method !== 'GET') {
+    if (method !== 'GET' && method !== 'POST') {
       sendJson(res, 405, { ok: false, error: 'method_not_allowed' }, corsHeaders);
       return;
     }
-    handlePayPurchases(res, url, store, corsHeaders);
+    if (!rateAllow('paypurch:' + requestIp(req), 60, 60000)) {
+      rateLimited(res, corsHeaders);
+      return;
+    }
+    await handlePayPurchases(req, res, url, config, store, cloud, corsHeaders);
+    return;
+  }
+
+  if (url.pathname === '/pay/subscription/cancel') {
+    if (method !== 'POST') {
+      sendJson(res, 405, { ok: false, error: 'method_not_allowed' }, corsHeaders);
+      return;
+    }
+    if (!rateAllow('paycancel:' + requestIp(req), 10, 60000)) {
+      rateLimited(res, corsHeaders);
+      return;
+    }
+    await handleSubscriptionCancel(req, res, config, store, cloud, corsHeaders);
     return;
   }
 
@@ -1491,7 +1720,31 @@ async function handleRequest(req, res, config, store, cloud) {
       sendJson(res, 405, { ok: false, error: 'method_not_allowed' }, {});
       return;
     }
-    await handleProdamusWebhook(req, res, config, store);
+    await handleProdamusWebhook(req, res, config, store, cloud);
+    return;
+  }
+
+  /* Аналитика (клиентский модуль — другой агент): POST /e {events:[...]}.
+     Лимит 60 запросов в минуту на IP, без PII. Если server/analytics.js
+     ещё не установлен — 200 {ok:true, disabled:true}, сборка не ломается. */
+  if (url.pathname === '/e') {
+    if (method !== 'POST') {
+      sendJson(res, 405, { ok: false, error: 'method_not_allowed' }, corsHeaders);
+      return;
+    }
+    if (!rateAllow('analytics:' + requestIp(req), 60, 60000)) {
+      rateLimited(res, corsHeaders);
+      return;
+    }
+    const analytics = loadAnalytics();
+    if (!analytics) {
+      sendJson(res, 200, { ok: true, disabled: true }, corsHeaders);
+      return;
+    }
+    const handled = await analytics.handleAnalytics(req, res, config, corsHeaders);
+    if (handled === false) {
+      sendJson(res, 200, { ok: true }, corsHeaders);
+    }
     return;
   }
 

@@ -273,9 +273,20 @@ async function main() {
     status: webhookRes.status, raw: webhookRes.raw
   });
 
-  const purchases = await request(payPort, 'GET', '/pay/purchases?player=' + gamePlayer);
+  const purchases = await request(payPort, 'GET',
+    '/pay/purchases?player=' + gamePlayer + '&token=' + saveToken);
   check('payments: заказ виден', purchases.json && purchases.json.ok &&
     purchases.json.orders.length === 1 && purchases.json.orders[0].gems === 80, purchases.json);
+
+  const purchasesNoToken = await request(payPort, 'GET', '/pay/purchases?player=' + gamePlayer);
+  check('payments: /pay/purchases без токена -> 403',
+    purchasesNoToken.status === 403 && purchasesNoToken.json.ok === false, purchasesNoToken.json);
+
+  const purchasesBadToken = await request(payPort, 'POST', '/pay/purchases', {
+    player: gamePlayer, token: hex(32)
+  });
+  check('payments: /pay/purchases с чужим токеном -> 403',
+    purchasesBadToken.status === 403, purchasesBadToken.json);
 
   const saveWithPurchase = makeSave(100);
   const putPaid = await request(payPort, 'POST', '/save/put', {
@@ -324,10 +335,14 @@ async function main() {
     '/save/get?player=' + encodeURIComponent(cloudPlayer) + '&token=' + saveToken);
   check('delete: сейв и токен недоступны', afterDelete.status === 403 &&
     afterDelete.json.error === 'not_registered', afterDelete.json);
-  const purchasesAfter = await request(payPort, 'GET', '/pay/purchases?player=' + gamePlayer);
-  check('delete: покупки обезличены',
-    purchasesAfter.json && purchasesAfter.json.ok && purchasesAfter.json.orders.length === 0,
-    purchasesAfter.json);
+  /* После удаления токен недействителен, поэтому /pay/purchases вернёт 403.
+     Обезличивание проверяем через Store напрямую (auth не ослабляем). */
+  const purchasesAfter = await request(payPort, 'GET',
+    '/pay/purchases?player=' + gamePlayer + '&token=' + saveToken);
+  check('delete: purchases после удаления недоступны',
+    purchasesAfter.status === 403, purchasesAfter.json);
+  check('delete: покупки обезличены', payServer.store.webListOrders(gamePlayer).length === 0,
+    payServer.store.webListOrders(gamePlayer));
 
   await close(payServer);
   try { fs.rmSync(payDir, { recursive: true, force: true }); } catch (e) { /* ignore */ }

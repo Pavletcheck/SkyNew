@@ -15,7 +15,7 @@
     2: {
       icon: 'shield',
       title: 'Натренируй 20 рыцарей',
-      text: 'Открой казарму и нажми «Тренировать».'
+      text: 'Открой Тренировочный двор и нажми «Тренировать».'
     },
     3: {
       icon: 'swords',
@@ -152,12 +152,17 @@
       const base = STEPS[step];
       if (!base) return null;
       const g = Sky.State && Sky.State.game;
+      if (step === 1) {
+        const n = Math.min(50, Math.floor(Number(g && g.tutorialGold) || 0));
+        // Показываем прогресс только после первого сбора.
+        if (n > 0) return { icon: base.icon, title: base.title, text: 'Собрано: ' + n + '/50 золота.' };
+      }
       if (step === 2) {
         const n = Math.min(20, (g && g.army && g.army.knight) || 0);
         return {
           icon: base.icon,
           title: base.title,
-          text: 'Готово: ' + n + '/20. Открой казарму и нажми «Тренировать».'
+          text: 'Готово: ' + n + '/20. Открой Тренировочный двор и нажми «Тренировать».'
         };
       }
       if (step === 4) {
@@ -178,8 +183,20 @@
       const g = S && S.game;
       if (!g) return;
       const t = g.tutorial || 0;
+      // M1: шаг 1 закрывается по собранному золоту (≥50), а не по факту
+      // любого сбора. Счётчик ведёт state (collect/collectAll).
+      if (t === 1 && (Number(g.tutorialGold) || 0) >= 50) {
+        this.advanceTo(2);
+        return;
+      }
       if (t === 2 && ((g.army && g.army.knight) || 0) >= 20) {
         this.advanceTo(3);
+        return;
+      }
+      // M2: шаг 4 не зависает, если пушка уже стоит/лимит выбран —
+      // считаем шаг выполненным по факту наличия пушки.
+      if (t === 4 && S.countOf && S.countOf('cannon') > 0) {
+        this.advanceTo(5);
         return;
       }
       if (t === 5 && S.thLevel && S.thLevel() >= 2) {
