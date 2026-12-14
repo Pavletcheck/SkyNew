@@ -2,6 +2,16 @@
 (function () {
   window.Sky = window.Sky || {};
 
+  /* Локальный запуск (tools/dev_server.js) и тестовый поддомен работают
+     на своём origin: API-запросы идут туда же, а не на прод. Иначе локальная
+     игра писала бы тестовые сейвы в боевую базу. */
+  const HOST = (window.location && location.hostname) || '';
+  const IS_LOCAL = HOST === 'localhost' || HOST === '127.0.0.1' || HOST === '::1';
+  const IS_TEST = /^test\./.test(HOST);
+  const SAME_ORIGIN_API = (IS_LOCAL || IS_TEST) && location.protocol !== 'file:'
+    ? location.origin
+    : '';
+
   Sky.Config = {
     VERSION: 1,
     SAVE_KEY: 'skyname_save_v1',
@@ -31,9 +41,10 @@
        На standalone-сайте карты/СБП через Prodamus ещё не настроены — web:false:
        кнопки и подписка «Небесный пропуск» не показываются. */
     PAYMENTS: {
-      url: 'https://skynew.space',
+      url: SAME_ORIGIN_API || 'https://skynew.space',
       enabled: true,
-      vk: true,
+      /* Локально VK-покупки выключены: реальные голоса не тратим. */
+      vk: !(IS_LOCAL || IS_TEST),
       web: false
     },
 

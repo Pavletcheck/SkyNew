@@ -58,10 +58,21 @@ node tools/test_payments.js
 # 2. Чистая сборка (внутри проекта)
 node tools/build_release.js --out dist
 
-# 3. Локальная приёмка
-python -m http.server 8091 --directory dist
-# http://127.0.0.1:8091/
+# 3. Локальная приёмка (статика + локальный API)
+node tools/dev_server.js
+# http://127.0.0.1:8091/  — API на том же origin, данные в server/data-local
 ```
+
+`tools/dev_server.js` поднимает два процесса в одном: статику из `dist`
+и `server/payments.js` на `127.0.0.1:8787`, проксируя `/save/*`, `/pvp/*`,
+`/pay/*`, `/e`, `/health` и `/static/*`. Поэтому локальная игра:
+
+- не обращается к боевому `skynew.space`;
+- не пишет тестовые сейвы в прод (данные лежат в `server/data-local`, он в `.gitignore`);
+- не показывает VK-покупки: на `localhost` `PAYMENTS.vk = false`.
+
+Порт статики можно сменить: `DEV_PORT=8092 API_PORT=8788 node tools/dev_server.js`.
+Остановка — `Ctrl+C` в терминале, где запущен сервер.
 
 `tools/build_release.js` копирует только runtime:
 
