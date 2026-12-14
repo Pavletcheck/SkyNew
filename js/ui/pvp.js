@@ -634,8 +634,36 @@
       '.pvp-league-main span{font-size:12.5px;color:var(--dim);}',
       '.pvp-offer{flex:none;text-align:right;font-size:17px;font-weight:900;color:#ffe9a8;line-height:1.05;}',
       '.pvp-offer small{display:block;font-size:11px;color:var(--dim);font-weight:700;}',
-      '.pvp-map{display:block;width:100%;max-width:330px;margin:0 auto;border-radius:16px;',
+      '.pvp-map-wrap{position:relative;max-width:360px;margin:0 auto;}',
+      '.pvp-map{display:block;width:100%;max-width:360px;margin:0 auto;border-radius:16px;',
       '  border:2px solid rgba(0,0,0,.45);background:#1c2740;box-shadow:0 3px 0 rgba(0,0,0,.28);}',
+      '.pvp-map-tag{position:absolute;left:9px;top:9px;padding:3px 8px;border-radius:999px;',
+      '  background:rgba(8,15,28,.72);color:#cfe0ff;font-size:11px;font-weight:800;pointer-events:none;}',
+      '.pvp-legend{display:flex;flex-wrap:wrap;justify-content:center;gap:5px 11px;margin:-3px 0 2px;',
+      '  font-size:11px;color:var(--dim);}',
+      '.pvp-legend-item{display:inline-flex;align-items:center;gap:4px;}',
+      '.pvp-legend-item svg{width:15px;height:15px;}',
+      '.pvp-loot-head{display:flex;align-items:center;gap:7px;font-size:14px;font-weight:900;',
+      '  color:#b8f7c4;margin-top:2px;}',
+      '.pvp-loot-head svg{width:20px;height:20px;}',
+      '.pvp-loot-note{font-size:11.5px;color:var(--dim);text-align:center;line-height:1.25;margin-top:-3px;}',
+      '.pvp-splash{position:relative;height:390px;border-radius:18px;overflow:hidden;',
+      '  background:linear-gradient(180deg,#21395f 0%,#3e6f9f 55%,#7ea9bc 100%);',
+      '  border:2px solid rgba(0,0,0,.35);box-shadow:inset 0 0 40px rgba(0,0,0,.25);}',
+      '.pvp-sky-cloud{position:absolute;background:rgba(235,245,255,.5);border-radius:999px;',
+      '  filter:blur(1px);animation:pvp-cloud-drift 3.2s linear infinite;}',
+      '.pvp-sky-cloud.c1{left:10%;top:18%;width:90px;height:28px;}',
+      '.pvp-sky-cloud.c2{left:55%;top:30%;width:120px;height:34px;animation-duration:4.4s;animation-delay:-1.2s;}',
+      '.pvp-sky-cloud.c3{left:25%;top:66%;width:70px;height:22px;animation-duration:2.7s;animation-delay:-.7s;}',
+      '.pvp-airship{position:absolute;top:34%;left:-220px;width:190px;height:auto;',
+      '  filter:drop-shadow(0 8px 8px rgba(0,0,0,.28));animation:pvp-airship-fly 2.6s linear infinite;}',
+      '.pvp-splash-txt{position:absolute;left:12px;right:12px;bottom:18px;text-align:center;',
+      '  font-size:16px;font-weight:900;color:#f3f8ff;text-shadow:0 2px 6px rgba(0,0,0,.55);}',
+      '@keyframes pvp-airship-fly{0%{left:-35%;transform:translateY(0) rotate(-2deg);}',
+      '  50%{transform:translateY(-14px) rotate(1.5deg);}',
+      '  100%{left:105%;transform:translateY(0) rotate(-2deg);}}',
+      '@keyframes pvp-cloud-drift{0%{transform:translateX(0);opacity:.65;}',
+      '  50%{transform:translateX(-18px);opacity:.85;}100%{transform:translateX(0);opacity:.65;}}',
       '.pvp-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}',
       '.pvp-fact{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:13px;',
       '  background:rgba(0,0,0,.22);font-size:12.5px;color:var(--dim);line-height:1.1;min-width:0;}',
@@ -708,7 +736,7 @@
   function drawBase(canvas, enemy) {
     if (!canvas || !canvas.getContext || !enemy) return;
     const N = enemy.size || (Sky.Config && Sky.Config.GRID) || 44;
-    const cell = Math.max(5, Math.floor(330 / N));
+    const cell = Math.max(5, Math.floor(360 / N));
     const px = N * cell;
     canvas.width = px;
     canvas.height = px;
@@ -777,7 +805,7 @@
     dark: { name: 'мрак', icon: 'dark' }
   };
 
-  function lootHTML(loot) {
+  function lootHTML(loot, wind) {
     const parts = [];
     for (const cur of ['gold', 'elixir', 'dark']) {
       parts.push(
@@ -785,7 +813,37 @@
         '<div><span>' + RES[cur].name + '</span><b>' + fmt((loot && loot[cur]) || 0) + '</b></div></div>'
       );
     }
-    return '<div class="pvp-loot">' + parts.join('') + '</div>';
+    const bonus = wind && wind.loot > 1
+      ? ' Ветер даёт +' + Math.round((wind.loot - 1) * 100) + '% к добыче.'
+      : '';
+    return [
+      '<div class="pvp-loot-head">' +
+        icon('gem') + '<span>Можно захватить</span></div>',
+      '<div class="pvp-loot">' + parts.join('') + '</div>',
+      '<div class="pvp-loot-note">Склады противника: берём не больше 20% каждого ресурса.' +
+        bonus + '</div>'
+    ].join('');
+  }
+
+  function airshipSplashHTML(text) {
+    return [
+      '<div class="pvp-splash" role="status" aria-live="polite">',
+      '  <div class="pvp-sky-cloud c1"></div>',
+      '  <div class="pvp-sky-cloud c2"></div>',
+      '  <div class="pvp-sky-cloud c3"></div>',
+      '  <svg class="pvp-airship" viewBox="0 0 180 110" aria-hidden="true">',
+      '    <path d="M36 58c0-20 20-34 54-34s54 14 54 34c0 14-12 24-30 28H66c-18-4-30-14-30-28z" fill="#e9dcc0" stroke="#3b2b1e" stroke-width="3"/>',
+      '    <path d="M64 26c-10 10-14 22-14 32 0 12 5 22 14 28" fill="none" stroke="#c45b3b" stroke-width="4" opacity=".8"/>',
+      '    <path d="M118 26c10 10 14 22 14 32 0 12-5 22-14 28" fill="none" stroke="#c45b3b" stroke-width="4" opacity=".8"/>',
+      '    <path d="M60 86h60l8 14H52z" fill="#8a5a2b" stroke="#3b2b1e" stroke-width="3" stroke-linejoin="round"/>',
+      '    <rect x="70" y="72" width="16" height="14" rx="2" fill="#5b3a1e"/>',
+      '    <path d="M128 90l20 7-20 7" fill="none" stroke="#dfe7f5" stroke-width="4" stroke-linecap="round"/>',
+      '    <path d="M30 42l-18 6 18 6" fill="none" stroke="#3b2b1e" stroke-width="3" stroke-linecap="round"/>',
+      '    <path d="M52 96l-8 11M108 96l8 11" stroke="#3b2b1e" stroke-width="3" stroke-linecap="round"/>',
+      '  </svg>',
+      '  <div class="pvp-splash-txt">' + esc(text || 'Дирижабль летит к базе…') + '</div>',
+      '</div>'
+    ].join('');
   }
 
   function playerProgressHTML() {
@@ -809,18 +867,25 @@
     const title = entry.opponent ? 'База «' + esc(entry.opponent.name) + '»' : esc(lg.name);
     const subtitle = (entry.opponent ? 'Реальная база' : 'Лига соперника') +
       ' · ≈ ' + fmt(entry.oppTrophies) + ' кубков';
+    const wind = (Sky.State && Sky.State.wind) ? Sky.State.wind() : null;
     const stats = [
       ['home', 'Цитадель', 'TH ' + entry.th],
       ['star', 'Кубки соперника', '≈ ' + fmt(entry.oppTrophies)],
       ['shield', 'Оборона и стены', entry.defenses + ' обороны · ' + entry.walls + ' стен'],
       ['bomb', 'Ловушки', String(entry.traps)],
-      ['move', 'Ветер', (function () {
-        const w = (Sky.State && Sky.State.wind) ? Sky.State.wind() : null;
-        return w ? (w.name + ' · ' + w.text) : 'штиль';
-      })()]
+      ['move', 'Ветер', wind ? (wind.name + ' · ' + wind.text) : 'штиль']
     ].map(function (row) {
       return '<div class="pvp-fact">' + icon(row[0]) +
         '<div><span>' + row[1] + '</span><b>' + row[2] + '</b></div></div>';
+    }).join('');
+
+    const legend = [
+      ['gold', 'Цитадель'],
+      ['x', 'Оборона'],
+      ['shield', 'Склады'],
+      ['move', 'Стены и ловушки']
+    ].map(function (row) {
+      return '<span class="pvp-legend-item">' + icon(row[0]) + '<small>' + row[1] + '</small></span>';
     }).join('');
 
     return [
@@ -830,9 +895,13 @@
       '    <span>' + subtitle + '</span></span>',
       '  <span class="pvp-offer">+' + fmt(entry.trophyOffer) + '<small>за победу</small></span>',
       '</div>',
-      '<canvas class="pvp-map" data-pvp-map aria-label="Схема базы соперника"></canvas>',
+      '<div class="pvp-map-wrap">',
+      '  <canvas class="pvp-map" data-pvp-map aria-label="Схема базы соперника"></canvas>',
+      '  <div class="pvp-map-tag">Схема базы</div>',
+      '</div>',
+      '<div class="pvp-legend">' + legend + '</div>',
       '<div class="pvp-facts">' + stats + '</div>',
-      lootHTML(entry.loot),
+      lootHTML(entry.loot, wind),
       playerProgressHTML(),
       '<div class="pvp-hint">Прокруток осталось: ' + rotationLeft() + ' из ' + ROTATE_LIMIT + '</div>',
       '<div class="pvp-btns">',
@@ -841,23 +910,24 @@
       '  <button type="button" class="btn btn-primary" data-pvp-act="next">' +
         icon('move') + '<span>Следующая</span></button>',
       '  <button type="button" class="btn btn-dark" data-pvp-act="back">' +
-        icon('x') + '<span>Назад</span></button>',
+        icon('x') + '<span>Выход</span></button>',
       '</div>'
     ].join('');
   }
 
+  function delay(ms) {
+    return new Promise(function (resolve) { setTimeout(resolve, ms); });
+  }
+
   async function openReconInner(opts) {
     opts = opts || {};
-    let entry = opts.entry || null;
-    if (!entry) entry = await fetchOpponentEntry();
-    if (!entry) entry = candidate(opts);
-
     if (!UI.modal) {
+      let entry = opts.entry || null;
+      if (!entry) entry = await fetchOpponentEntry();
+      if (!entry) entry = candidate(opts);
       start(entry);
       return null;
     }
-    // Лимит прокруток общий на 5-минутное окно: переоткрытие разведки его не сбрасывает.
-    currentEntry = entry;
 
     const panel = UI.modal({
       title: 'Разведка',
@@ -873,6 +943,9 @@
       host.innerHTML = reconHTML(currentEntry);
       drawBase(host.querySelector('[data-pvp-map]'), currentEntry.enemy);
     };
+    const showSplash = function (text) {
+      host.innerHTML = '<div class="pvp-wrap">' + airshipSplashHTML(text) + '</div>';
+    };
 
     let rotating = false;
     host.addEventListener('click', async function (ev) {
@@ -882,6 +955,7 @@
       ev.stopPropagation();
       const act = btn.getAttribute('data-pvp-act');
       if (act === 'attack') {
+        if (rotating || !currentEntry) return;
         sfx('click');
         if (UI.closeModal) UI.closeModal();
         start(currentEntry);
@@ -890,21 +964,26 @@
       if (act === 'back') {
         sfx('click');
         if (UI.closeModal) UI.closeModal();
-        if (Sky.AttackUI && typeof Sky.AttackUI.open === 'function') Sky.AttackUI.open();
         return;
       }
       if (act === 'next') {
         if (rotating) return;
         rotating = true;
-        let res;
+        /* Заставка появляется сразу, а следующая база грузится фоном. */
+        showSplash('Дирижабль летит к следующей базе…');
+        const started = Date.now();
+        let res = null;
         try {
           res = await nextAsync({ th: playerTH(), trophies: playerTrophies() });
-        } finally {
-          rotating = false;
-        }
+        } catch (e) { res = null; }
+        const rest = 900 - (Date.now() - started);
+        if (rest > 0) await delay(rest);
+        rotating = false;
+        if (!panel.isConnected) return;
         if (!res || !res.ok) {
           sfx('error');
           toast('Позже — новые базы появятся чуть позже', 'bad', '#i-clock');
+          paint();
           return;
         }
         sfx('click');
@@ -913,8 +992,24 @@
       }
     });
 
-    paint();
+    /* Первая база: показываем заставку, пока идёт запрос в облако. */
+    let entry = opts.entry || null;
+    if (entry) {
+      currentEntry = entry;
+      paint();
+      sfx('open');
+      return panel;
+    }
+    showSplash('Дирижабль летит к базе…');
     sfx('open');
+    const started = Date.now();
+    try { entry = await fetchOpponentEntry(); } catch (e) { entry = null; }
+    if (!entry) entry = candidate(opts);
+    const rest = 850 - (Date.now() - started);
+    if (rest > 0) await delay(rest);
+    if (!panel.isConnected) return panel;
+    currentEntry = entry;
+    paint();
     return panel;
   }
 
