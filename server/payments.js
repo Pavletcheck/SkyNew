@@ -1750,7 +1750,7 @@ async function handleRequest(req, res, config, store, cloud) {
 
   /* Реальные ПвП-нападения: подбор чужой базы и запись отчёта защитнику.
      Лимит 30 запросов в минуту на IP на оба маршрута. */
-  if (url.pathname === '/pvp/opponent' || url.pathname === '/pvp/result') {
+  if (url.pathname === '/pvp/opponent' || url.pathname === '/pvp/result' || url.pathname === '/pvp/target') {
     if (!rateAllow('pvp:' + requestIp(req), 30, 60000)) {
       rateLimited(res, corsHeaders);
       return;

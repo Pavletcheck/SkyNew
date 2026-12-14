@@ -15,7 +15,7 @@ const os = require('node:os');
 const path = require('node:path');
 
 const { createPaymentsServer } = require('../server/payments.js');
-const { decodeOpponentToken, makeOpponentToken } = require('../server/pvp.js');
+const { decodeOpponentToken, makeOpponentToken, isShielded } = require('../server/pvp.js');
 
 const APP_ID = '51234567';
 const SECRET = 'pvp-test-secret';
@@ -418,6 +418,53 @@ async function main() {
   check('defenseLog по-прежнему ограничен 20',
     afterLong.json.save.defenseLog.length <= 20,
     afterLong.json.save.defenseLog.length);
+
+  /* ---------- тихий час и ответная буря ---------- */
+  const qnow = Date.now();
+  check('тихий час: quietUntil работает как щит',
+    isShielded({ quietUntil: qnow + 60000 }, qnow) === true &&
+    isShielded({ quietUntil: qnow - 1 }, qnow) === false);
+
+  const revengeEntry = afterLong.json.save.defenseLog[0];
+  check('ответная буря: в записи есть attackerToken',
+    !!(revengeEntry && revengeEntry.attackerToken), revengeEntry);
+  check('ответная буря: токен указывает на A',
+    decodeOpponentToken(revengeEntry && revengeEntry.attackerToken, SECRET) === A.player,
+    { token: revengeEntry && revengeEntry.attackerToken, decoded: decodeOpponentToken(revengeEntry && revengeEntry.attackerToken, SECRET) });
+
+  const target = await request(port, 'POST', '/pvp/target', {
+    player: B.player, token: B.token,
+    revengeToken: revengeEntry.attackerToken
+  });
+  check('ответная буря: target возвращает базу A',
+    target.status === 200 && target.json.ok === true &&
+      decodeOpponentToken(target.json.opponentToken, SECRET) === A.player &&
+      target.json.revengeId === revengeEntry.id, target.json);
+
+  const beforeA = await getSave(port, A);
+  const revenge = await request(port, 'POST', '/pvp/result', {
+    player: B.player, token: B.token,
+    opponentToken: target.json.opponentToken,
+    revengeId: target.json.revengeId,
+    attackId: hex(16), stars: 1,
+    loot: { gold: 5000, elixir: 0, dark: 0 },
+    lootBonus: 1.05,
+    attackerName: 'Мститель'
+  });
+  const capA = Math.floor(beforeA.json.save.resources.gold * 0.105);
+  check('ответная буря: лут не больше 10% + ветер',
+    revenge.status === 200 && revenge.json.ok === true &&
+      revenge.json.revenge === true && revenge.json.loss.gold <= capA,
+    { loss: revenge.json.loss, cap: capA });
+
+  const repeatRevenge = await request(port, 'POST', '/pvp/target', {
+    player: B.player, token: B.token,
+    revengeToken: revengeEntry.attackerToken
+  });
+  check('ответная буря: повтор запрещён',
+    repeatRevenge.status === 409 &&
+      (repeatRevenge.json.error === 'revenge_used' ||
+        repeatRevenge.json.error === 'revenge_cooldown'), repeatRevenge.json);
 
   await close(server);
   try { fs.rmSync(dataDir, { recursive: true, force: true }); } catch (e) { /* ignore */ }

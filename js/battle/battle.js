@@ -1520,6 +1520,8 @@
     const st = isHero ? heroStats(id) : unitStats(id);
     if (!st) return null;
     const hp = Math.max(1, st.hp || 40);
+    const wind = (Sky.State && Sky.State.wind) ? Sky.State.wind() : null;
+    const flying = isFlying(id, def);
     const u = {
       id,
       def,
@@ -1533,7 +1535,8 @@
       attackSpeed: st.attackSpeed > 0 ? st.attackSpeed : 1,
       range: Math.max(0.8, st.range || 0.5),
       speed: Math.max(0.35, (st.speed || 16) / 16),
-      flying: isFlying(id, def),
+      flying: flying,
+      windFactor: flying && wind ? wind.air : 1,
       jumpWalls: !!(def && def.jumpWalls),
       jumpT: 0,
       jumpDur: 0,
@@ -1920,7 +1923,7 @@
   // Попутный ветер: отдельный множитель скорости движения и темпа атак.
   // Не трогает урон — чтобы не складываться с яростью в двойной бонус урона.
   function windMult(u) {
-    return u && u.windFactor > 1 ? u.windFactor : 1;
+    return u && u.windFactor > 0 ? u.windFactor : 1;
   }
 
   // Кулдаун атаки с учётом ветра (база / factor — быстрее бьёт).

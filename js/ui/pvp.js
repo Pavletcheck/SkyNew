@@ -435,6 +435,12 @@
     entry = entry || currentEntry || candidate();
     currentEntry = entry;
     const real = !!(entry.real && entry.opponent && entry.enemy);
+    /* Тихий час: своя атака снимает ночную тишину до конца окна. */
+    try {
+      if (Sky.State && Sky.State.breakQuiet && Sky.State.breakQuiet()) {
+        toast('Тихий час прерван — база снова открыта для бурь', 'bad', '#i-shield');
+      }
+    } catch (e) { /* ignore */ }
     const params = {
       th: entry.th,
       seed: entry.seed,
@@ -448,6 +454,7 @@
         opponentToken: opponentToken,
         name: String(entry.opponent.name || 'Игрок'),
         attackId: newAttackId(),
+        revengeId: entry.revengeId || 0,
         reported: false
       };
       params.pvp = {
@@ -543,6 +550,9 @@
       },
       attackerName: (game() && game().name) || 'Игрок'
     };
+    if (b.revengeId) payload.revengeId = b.revengeId;
+    const windLoot = (Sky.State && Sky.State.windLootMult) ? Sky.State.windLootMult() : 1;
+    if (windLoot !== 1) payload.lootBonus = windLoot;
 
     const P = Sky.Platform;
     if (!P || typeof P.reportPvpResult !== 'function') return false;
@@ -557,6 +567,53 @@
     } catch (e) {
       return false;
     }
+  }
+
+  /* Ответная буря из журнала защиты: получаем базу обидчика по токену,
+     режем лут вдвое и сразу начинаем бой. Сервер проверит 24 ч и кулдаун. */
+  async function startRevenge(record) {
+    if (!record || !record.attackerToken) {
+      toast('Для этой бури нет ответного адреса', 'bad', '#i-x');
+      return null;
+    }
+    const P = Sky.Platform;
+    if (!P || typeof P.pvpTarget !== 'function') {
+      toast('Ответная буря недоступна без сети', 'bad', '#i-shield');
+      return null;
+    }
+    let data = null;
+    try { data = await P.pvpTarget(record.attackerToken); } catch (e) { data = null; }
+    if (!data || !data.opponent) {
+      toast('Ответная буря недоступна: база уже сменилась', 'bad', '#i-shield');
+      return null;
+    }
+    let entry = null;
+    try {
+      entry = opponentEntry({ opponent: data.opponent, opponentToken: data.opponentToken });
+    } catch (e) { entry = null; }
+    if (!entry) {
+      toast('Не удалось загрузить базу обидчика', 'bad', '#i-x');
+      return null;
+    }
+    entry.revengeId = Math.max(1, Math.floor(Number(data.revengeId) || 0));
+    entry.revenge = true;
+    /* Ответная буря даёт половину обычного лута. */
+    for (let i = 0; i < CURRENCIES.length; i++) {
+      const cur = CURRENCIES[i];
+      if (entry.enemy && entry.enemy.loot) {
+        entry.enemy.loot[cur] = Math.max(0, Math.floor((Number(entry.enemy.loot[cur]) || 0) * 0.5));
+      }
+      if (entry.loot) {
+        entry.loot[cur] = Math.max(0, Math.floor((Number(entry.loot[cur]) || 0) * 0.5));
+      }
+    }
+    try { if (UI.closeModal) UI.closeModal(); } catch (e) { /* ignore */ }
+    /* Локально помечаем запись, чтобы кнопка не предлагала ответ второй раз. */
+    try {
+      record.revengeUsed = true;
+      if (Sky.State && Sky.State.changed) Sky.State.changed();
+    } catch (e) { /* ignore */ }
+    return start(entry);
   }
 
   /* ================================================================
@@ -756,7 +813,11 @@
       ['home', 'Цитадель', 'TH ' + entry.th],
       ['star', 'Кубки соперника', '≈ ' + fmt(entry.oppTrophies)],
       ['shield', 'Оборона и стены', entry.defenses + ' обороны · ' + entry.walls + ' стен'],
-      ['bomb', 'Ловушки', String(entry.traps)]
+      ['bomb', 'Ловушки', String(entry.traps)],
+      ['move', 'Ветер', (function () {
+        const w = (Sky.State && Sky.State.wind) ? Sky.State.wind() : null;
+        return w ? (w.name + ' · ' + w.text) : 'штиль';
+      })()]
     ].map(function (row) {
       return '<div class="pvp-fact">' + icon(row[0]) +
         '<div><span>' + row[1] + '</span><b>' + row[2] + '</b></div></div>';
@@ -990,6 +1051,7 @@
     next: next,
     nextAsync: nextAsync,
     start: start,
+    startRevenge: startRevenge,
     onBattleFinished: onBattleFinished,
     opponentEntry: opponentEntry,
     _enemyFromOpponent: enemyFromOpponent,

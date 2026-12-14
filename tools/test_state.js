@@ -3394,5 +3394,36 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
     S.buildingLevels() === base + 1 && !o.ready, o);
 }
 
+/* ================= Тихий час, ветер, «Пока тебя не было» ================= */
+{
+  S.newGame();
+  const g = S.game;
+  const night = new Date(2026, 0, 15, 23, 30, 0, 0).getTime();
+  g.quietUntil = 0;
+  g.quietSkipDay = '';
+  const changed = S.ensureQuietHour(night);
+  const q = S.quietStatus(night);
+  ok('тихий час: включается ночью до 07:00', changed && q.active &&
+    q.left > 7 * 3600 * 1000 && q.left <= 8 * 3600 * 1000, q);
+
+  ok('тихий час: своя атака снимает тишину', S.breakQuiet(night) === true &&
+    S.quietStatus(night).active === false, S.quietStatus(night));
+
+  const morning = new Date(2026, 0, 16, 9, 0, 0, 0).getTime();
+  g.quietUntil = 0;
+  S.ensureQuietHour(morning);
+  ok('тихий час: днём выключен', S.quietStatus(morning).active === false, S.quietStatus(morning));
+
+  const w1 = S.wind();
+  const w2 = S.wind();
+  ok('ветер: один и тот же за день', w1.id === w2.id && w1.air >= 1 && w1.loot >= 1, w1);
+
+  const prev = Date.now() - 6 * 3600 * 1000;
+  const sum = S._buildOfflineSummary(g, prev, Date.now());
+  ok('возврат: сводка считает офлайн и ресурсы',
+    !!sum && sum.ms >= 5 * 3600 * 1000 &&
+      (sum.gold + sum.elixir + sum.dark) > 0, sum);
+}
+
 console.log('\n' + (fail === 0 ? 'ВСЁ ОК' : 'ЕСТЬ ОШИБКИ') + ': ' + pass + ' ок, ' + fail + ' ошибок');
 process.exit(fail ? 1 : 0);

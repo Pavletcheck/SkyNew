@@ -511,6 +511,35 @@
       }
     },
 
+    /* Ответная буря: база обидчика по токену из журнала защиты.
+       Сервер сам проверяет, что запись есть в журнале и не старше 24 ч. */
+    async pvpTarget(token) {
+      if (!token) return null;
+      const C = Sky.Cloud;
+      const auth = (C && typeof C.authPayload === 'function') ? C.authPayload() : null;
+      if (!auth) return null;
+      const base = this.pvpBaseUrl();
+      if (!base) return null;
+      const body = { revengeToken: String(token) };
+      if (auth.player) {
+        body.player = auth.player;
+        body.token = auth.token;
+      } else if (auth.vk) {
+        body.vk = auth.vk;
+      } else {
+        return null;
+      }
+      try {
+        const res = await this._pvpFetch(base + '/pvp/target', body);
+        if (!res || !res.data || res.data.ok !== true) return null;
+        return res.data;
+      } catch (e) {
+        if (Sky.Config && Sky.Config.DEBUG) console.warn('[platform] pvpTarget', e);
+        return null;
+      }
+    },
+
+
     /* Отчёт защитнику. Возвращает ответ сервера, чтобы вызывающий код
        сверил фактически списанный лут (loss) с локальным:
          { ok, duplicate, loss:{gold,elixir,dark}, error, status }.
@@ -536,6 +565,8 @@
         },
         attackerName: String(payload.attackerName || 'Игрок').slice(0, 32)
       };
+      if (payload.revengeId) body.revengeId = Math.max(1, Math.floor(Number(payload.revengeId) || 0));
+      if (payload.lootBonus) body.lootBonus = Math.max(1, Math.min(1.05, Number(payload.lootBonus) || 1));
       if (auth.player) {
         body.player = auth.player;
         body.token = auth.token;

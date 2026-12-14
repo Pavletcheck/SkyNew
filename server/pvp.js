@@ -35,6 +35,14 @@ const LOOT_SHARE = 0.2;
 const SHIELD_MS = 4 * 3600 * 1000;
 const MAX_BUILDINGS = 800;
 const BODY_LIMIT = 16 * 1024;
+const REVENGE_TTL_MS = 24 * 3600 * 1000;
+const REVENGE_COOLDOWN_MS = 12 * 3600 * 1000;
+
+/* Ответная буря: кто уже ответил и когда отвечал в последний раз.
+   Живёт в памяти процесса: после рестарта защита от повторов мягче,
+   зато не трогает ревизию облачного сейва (иначе клиент ловит 409). */
+const REVENGE_USED = new Map();
+const REVENGE_LAST = new Map();
 
 function isPlainObject(value) {
   return !!value && typeof value === 'object' && !Array.isArray(value);
@@ -126,10 +134,13 @@ function townHallLevel(save) {
   return best;
 }
 
-/* Активный щит проверяем по абсолютному времени; Date.now() на сервере. */
+/* Активный щит проверяем по абсолютному времени; Date.now() на сервере.
+   Тихий час (quietUntil) — второй щит: ночью входящие бури не приходят. */
 function isShielded(save, now) {
   const until = Number(save && save.shieldUntil);
-  return isFinite(until) && until > now;
+  if (isFinite(until) && until > now) return true;
+  const quiet = Number(save && save.quietUntil);
+  return isFinite(quiet) && quiet > now;
 }
 
 /* ---------- авторизация (те же правила, что у /save/*) ---------- */
@@ -266,12 +277,13 @@ function applyAttack(save, opts) {
   const loss = { gold: 0, elixir: 0, dark: 0 };
   let beforeTotal = 0;
   let lostTotal = 0;
+  const share = Math.max(0, Math.min(LOOT_SHARE, Number(opts.lootShare) || LOOT_SHARE));
 
   for (const cur of ['gold', 'elixir', 'dark']) {
     const before = Math.max(0, Math.floor(Number(resources[cur]) || 0));
     beforeTotal += before;
     const want = Math.max(0, Math.floor(Number(opts.loot && opts.loot[cur]) || 0));
-    const cap = Math.floor(before * LOOT_SHARE);
+    const cap = Math.floor(before * share);
     const take = Math.min(want, cap);
     loss[cur] = take;
     if (take > 0) resources[cur] = before - take;
@@ -292,6 +304,7 @@ function applyAttack(save, opts) {
     seen: false,
     real: true,
     attacker: opts.attackerName || 'Игрок',
+    attackerToken: opts.attackerToken || '',
     attackId: opts.attackId
   };
 
@@ -410,6 +423,78 @@ async function handlePvpRequest(req, res, url, config, cloud, corsHeaders) {
     return true;
   }
 
+  if (pathname === '/pvp/target') {
+    if (method !== 'POST') {
+      sendJson(res, 405, { ok: false, error: 'method_not_allowed' }, jsonHeaders);
+      return true;
+    }
+    let body;
+    try {
+      body = await readJsonBody(req, BODY_LIMIT);
+    } catch (err) {
+      sendJson(res, err.statusCode || 400, { ok: false, error: 'bad_json' }, jsonHeaders);
+      return true;
+    }
+    const auth = authorize(body, config, cloud);
+    if (!auth.ok) {
+      authFailed(res, auth, jsonHeaders);
+      return true;
+    }
+    const token = body.revengeToken == null ? '' : String(body.revengeToken);
+    const opponentKey = decodeOpponentToken(token, config);
+    if (!opponentKey) {
+      sendJson(res, 400, { ok: false, error: 'bad_revenge_token' }, jsonHeaders);
+      return true;
+    }
+    if (opponentKey === auth.player) {
+      sendJson(res, 400, { ok: false, error: 'self_attack' }, jsonHeaders);
+      return true;
+    }
+    const now = Date.now();
+    const self = cloud.peek(auth.player);
+    const save = self && self.save ? self.save : null;
+    const log = Array.isArray(save && save.defenseLog) ? save.defenseLog : [];
+    const entry = log.find(function (e) {
+      return e && e.real === true && e.attackerToken === token;
+    });
+    if (!entry) {
+      sendJson(res, 404, { ok: false, error: 'no_revenge' }, jsonHeaders);
+      return true;
+    }
+    if (now - Number(entry.at || 0) > REVENGE_TTL_MS) {
+      sendJson(res, 409, { ok: false, error: 'revenge_expired' }, jsonHeaders);
+      return true;
+    }
+    if (REVENGE_USED.get(auth.player + '|' + entry.id)) {
+      sendJson(res, 409, { ok: false, error: 'revenge_used' }, jsonHeaders);
+      return true;
+    }
+    const last = REVENGE_LAST.get(auth.player) || 0;
+    if (now - last < REVENGE_COOLDOWN_MS) {
+      sendJson(res, 429, {
+        ok: false, error: 'revenge_cooldown',
+        retryIn: REVENGE_COOLDOWN_MS - (now - last)
+      }, jsonHeaders);
+      return true;
+    }
+    const allRecords = cloud.saves();
+    const record = allRecords.find(function (r) { return r && r.player === opponentKey; });
+    if (!record || !record.save) {
+      sendJson(res, 404, { ok: false, error: 'not_found' }, jsonHeaders);
+      sendJson(res, 404, { ok: false, error: 'not_found' }, jsonHeaders);
+      return true;
+    }
+    const pub = publicOpponent(record, now, config);
+    pub.revengeId = entry.id;
+    sendJson(res, 200, {
+      ok: true,
+      opponent: pub,
+      opponentToken: pub.token,
+      revengeId: entry.id
+    }, jsonHeaders);
+    return true;
+  }
+
   if (pathname === '/pvp/result') {
     if (method !== 'POST') {
       sendJson(res, 405, { ok: false, error: 'method_not_allowed' }, jsonHeaders);
@@ -464,6 +549,45 @@ async function handlePvpRequest(req, res, url, config, cloud, corsHeaders) {
       : 'Игрок';
     const loot = isPlainObject(body.loot) ? body.loot : {};
 
+    /* Ответная буря: проверяем, что это ответ на реальную запись из
+       собственного журнала, не старше 24 часов, и что 12-часовой
+       кулдаун ещё не истёк. */
+    const revengeId = clampInt(body.revengeId, 0, 1000000000);
+    let revengeEntry = null;
+    if (revengeId > 0) {
+      const self = cloud.peek(auth.player);
+      const log = (self && self.save && Array.isArray(self.save.defenseLog)) ? self.save.defenseLog : [];
+      revengeEntry = log.find(function (e) {
+        return e && e.real === true && Number(e.id) === revengeId &&
+          e.attackerToken === body.opponentToken;
+      }) || null;
+      if (!revengeEntry) {
+        sendJson(res, 400, { ok: false, error: 'bad_revenge' }, jsonHeaders);
+        return true;
+      }
+      const now = Date.now();
+      if (now - Number(revengeEntry.at || 0) > REVENGE_TTL_MS) {
+        sendJson(res, 409, { ok: false, error: 'revenge_expired' }, jsonHeaders);
+        return true;
+      }
+      if (REVENGE_USED.get(auth.player + '|' + revengeId)) {
+        sendJson(res, 409, { ok: false, error: 'revenge_used' }, jsonHeaders);
+        return true;
+      }
+      const last = REVENGE_LAST.get(auth.player) || 0;
+      if (now - last < REVENGE_COOLDOWN_MS) {
+        sendJson(res, 429, {
+          ok: false, error: 'revenge_cooldown',
+          retryIn: REVENGE_COOLDOWN_MS - (now - last)
+        }, jsonHeaders);
+        return true;
+      }
+    }
+
+    const lootBonusRaw = Number(body.lootBonus);
+    const lootBonus = isFinite(lootBonusRaw) ? Math.max(1, Math.min(1.05, lootBonusRaw)) : 1;
+    const lootShare = LOOT_SHARE * (revengeEntry ? 0.5 : 1) * lootBonus;
+
     const outcome = cloud.update(opponentKey, function (save) {
       return applyAttack(save, {
         now: Date.now(),
@@ -474,7 +598,9 @@ async function handlePvpRequest(req, res, url, config, cloud, corsHeaders) {
           elixir: clampInt(loot.elixir, 0, 1e12),
           dark: clampInt(loot.dark, 0, 1e12)
         },
-        attackerName: attackerName
+        attackerName: attackerName,
+        attackerToken: makeOpponentToken(auth.player, config),
+        lootShare: lootShare
       });
     });
 
@@ -495,10 +621,16 @@ async function handlePvpRequest(req, res, url, config, cloud, corsHeaders) {
       return true;
     }
 
+    if (revengeEntry) {
+      REVENGE_USED.set(auth.player + '|' + revengeId, Date.now());
+      REVENGE_LAST.set(auth.player, Date.now());
+    }
+
     sendJson(res, 200, {
       ok: true,
       duplicate: false,
       rev: outcome.rev,
+      revenge: !!revengeEntry,
       /* Фактически списанный лут — клиент обязан сверить локальные ресурсы. */
       loss: outcome.result.loss
     }, jsonHeaders);
@@ -516,6 +648,7 @@ module.exports = {
   makeOpponentToken,
   decodeOpponentToken,
   townHallLevel,
+  isShielded,
   LOOT_SHARE,
   SHIELD_MS,
   MAX_LOG,

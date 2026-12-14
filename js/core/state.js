@@ -250,6 +250,7 @@
         if (g && this.versionOk(g.v) && this.validateSave(g)) {
           this.game = g;
           g.v = C.VERSION;
+          const prevSeen = Number(g.lastSeen) || 0;
           // дозаполнение полей после обновлений
           g.army = g.army || {};
           g.training = g.training || [];
@@ -380,6 +381,8 @@
           }
           // размеры зданий могли вырасти — разводим наложения
           this.migrateLayout();
+          const loadNow = Date.now();
+          g.offlineSummary = this._buildOfflineSummary(g, prevSeen, loadNow);
           this.tick(true);
           this.syncBuilders();
           if (usedPreload) {
@@ -3322,6 +3325,17 @@
         elixir: Math.max(0, Math.round(Number(res.loot && res.loot.elixir) || 0)),
         dark: Math.max(0, Math.round(Number(res.loot && res.loot.dark) || 0))
       };
+      /* Ветер над архипелагом: в ПвП лут идёт с небольшим бонусом.
+         Сервер получает тот же множитель (lootBonus) и не режет его. */
+      if (!isPve) {
+        const wm = this.windLootMult();
+        if (wm !== 1) {
+          wantLoot.gold = Math.round(wantLoot.gold * wm);
+          wantLoot.elixir = Math.round(wantLoot.elixir * wm);
+          wantLoot.dark = Math.round(wantLoot.dark * wm);
+        }
+        res.wind = this.wind();
+      }
       const blockedLoot = { gold: 0, elixir: 0, dark: 0 };
       if (deferLoot && (wantLoot.gold || wantLoot.elixir || wantLoot.dark)) {
         this._deferBattleLoot(wantLoot);
@@ -3396,6 +3410,133 @@
       g.shieldUntil = Math.max(g.shieldUntil || 0, until);
       if (!silent) this.changed();
       return g.shieldUntil;
+    },
+
+    /* ================= тихий час =================
+       23:00–07:00 по локальному времени: входящие бури не приходят.
+       Любая своя атака снимает тишину до конца ночи. Сервер уважает
+       g.quietUntil как второй щит (см. server/pvp.js isShielded). */
+    quietWindow() {
+      return { from: 23, to: 7 };
+    },
+
+    ensureQuietHour(now) {
+      const g = this.game;
+      if (!g) return false;
+      const at = (typeof now === 'number' && isFinite(now)) ? now : Date.now();
+      const d = new Date(at);
+      const h = d.getHours();
+      const w = this.quietWindow();
+      const active = h >= w.from || h < w.to;
+      if (!active) {
+        if (g.quietUntil) { g.quietUntil = 0; return true; }
+        return false;
+      }
+      if (g.quietSkipDay === this.dayKey(d)) {
+        if (g.quietUntil) { g.quietUntil = 0; return true; }
+        return false;
+      }
+      const end = new Date(at);
+      if (h >= w.from) end.setDate(end.getDate() + 1);
+      end.setHours(w.to, 0, 0, 0);
+      const until = end.getTime();
+      if (Math.abs((Number(g.quietUntil) || 0) - until) > 60 * 1000) {
+        g.quietUntil = until;
+        return true;
+      }
+      return false;
+    },
+
+    quietStatus(now) {
+      const g = this.game;
+      const at = (typeof now === 'number' && isFinite(now)) ? now : Date.now();
+      const until = g ? (Number(g.quietUntil) || 0) : 0;
+      const w = this.quietWindow();
+      return {
+        active: until > at,
+        until: until,
+        left: Math.max(0, until - at),
+        from: w.from,
+        to: w.to
+      };
+    },
+
+    breakQuiet(now) {
+      const g = this.game;
+      if (!g) return false;
+      const at = (typeof now === 'number' && isFinite(now)) ? now : Date.now();
+      const active = this.quietStatus(at).active;
+      if (!active) return false;
+      g.quietUntil = 0;
+      g.quietSkipDay = this.dayKey(new Date(at));
+      this.changed();
+      try { Sky.Bus.emit('quiet:broken', {}); } catch (e) { /* ignore */ }
+      return true;
+    },
+
+    /* ================= ветер над архипелагом =================
+       Один детерминированный ветер на сутки. Он не «рандомный бафф»:
+       воздушные войска и лут получают небольшой бонус, а игрок видит
+       направление в разведке и журнале бурь. */
+    wind() {
+      const dirs = [
+        { id: 'north', name: 'Северный', arrow: '↑', air: 1.10, loot: 1.00, text: 'воздух +10%' },
+        { id: 'east', name: 'Восточный', arrow: '→', air: 1.00, loot: 1.05, text: 'лут +5%' },
+        { id: 'south', name: 'Южный', arrow: '↓', air: 1.05, loot: 1.02, text: 'воздух +5%, лут +2%' },
+        { id: 'west', name: 'Западный', arrow: '←', air: 1.00, loot: 1.03, text: 'лут +3%' }
+      ];
+      const key = this.dayKey();
+      let n = 0;
+      for (let i = 0; i < key.length; i++) n = (n * 31 + key.charCodeAt(i)) >>> 0;
+      const def = dirs[n % dirs.length];
+      return Object.assign({ day: key }, def);
+    },
+
+    windAirMult() {
+      return this.wind().air || 1;
+    },
+
+    windLootMult() {
+      return this.wind().loot || 1;
+    },
+
+    /* ================= «Пока тебя не было» ================= */
+    _buildOfflineSummary(g, prevSeen, now) {
+      const ms = now - prevSeen;
+      if (!(ms >= 5 * 60 * 1000)) return null;
+      const hours = Math.min(24, ms / 3600000);
+      const out = {
+        at: now, ms: ms,
+        gold: 0, elixir: 0, dark: 0,
+        buildings: 0, troops: 0, raids: 0
+      };
+      for (const b of g.buildings || []) {
+        if (!b) continue;
+        if (b.upEnd && b.upEnd <= now && b.upEnd > prevSeen) out.buildings += 1;
+        const info = this.collectorInfo(b);
+        if (!info) continue;
+        const add = Math.min(info.amount, Math.max(0, Math.floor(info.perHour * hours)));
+        if (add > 0) out[info.currency] = (out[info.currency] || 0) + add;
+      }
+      for (const job of g.training || []) {
+        if (job && job.endAt <= now && job.endAt > prevSeen) {
+          out.troops += Math.max(0, Math.floor(Number(job.count) || 0));
+        }
+      }
+      for (const r of g.defenseLog || []) {
+        if (r && r.real === true && r.at > prevSeen) out.raids += 1;
+      }
+      const total = out.gold + out.elixir + out.dark + out.buildings + out.troops + out.raids;
+      return total > 0 ? out : null;
+    },
+
+    takeOfflineSummary() {
+      const g = this.game;
+      if (!g || !g.offlineSummary) return null;
+      const out = g.offlineSummary;
+      g.offlineSummary = null;
+      this.scheduleSave();
+      return out;
     },
 
     /* ================= журнал бурь (асинхронная оборона) ================= */
@@ -3636,6 +3777,9 @@
       if (!g) return;
       const now = this.now();
       let dirty = false;
+
+      // Тихий час включается/выключается по локальным часам.
+      if (this.ensureQuietHour(now)) dirty = true;
 
       for (const b of g.buildings) {
         if (b.upEnd && b.upEnd <= now) {

@@ -90,6 +90,9 @@
     '.df-sub .df-safe{color:#b8f7c4;font-weight:800;}',
     '.df-empty{text-align:center;padding:22px 10px;color:var(--dim);font-size:15px;line-height:1.35;}',
     '.df-empty svg{width:54px;height:54px;display:block;margin:0 auto 8px;opacity:.8;}',
+    '.df-revenge{min-height:40px;margin-top:7px;padding:0 11px;font-size:13px;border-radius:12px;}',
+    '.df-revenge svg{width:18px;height:18px;}',
+    '.df-quiet{border-color:rgba(203,182,255,.45);background:rgba(122,82,199,.16);color:#e6ddff;}',
     '@media (max-width:430px){.df-title{font-size:16px;}.df-ico{width:44px;height:44px;}}'
   ].join('\n'));
 
@@ -173,6 +176,8 @@
     const sub = loss
       ? '<span class="df-loss">' + esc(loss) + '</span>'
       : '<span class="df-safe">Без потерь</span>';
+    const age = Date.now() - Number(r.at || 0);
+    const canRevenge = !!(r.attackerToken && r.real && age >= 0 && age < 24 * 3600 * 1000 && !r.revengeUsed);
     return [
       '<div class="df-card ' + (good ? 'good' : 'bad') + '">',
       '  <div class="df-ico">' + icon(good ? 'shield' : 'x') + '</div>',
@@ -180,9 +185,27 @@
       '    <div class="df-title"><span>Буря №' + Math.max(1, r.id || 1) + '</span>',
       '      <span class="df-stars">' + starsText(r.stars) + '</span></div>',
       '    <div class="df-sub">' + esc(statusText(r)) + ' · ' + sub + '</div>',
+      canRevenge ? '    <button type="button" class="btn btn-primary df-revenge" data-revenge="' +
+        esc(r.id) + '">' + icon('swords') + '<span>Ответить</span></button>' : '',
       '  </div>',
       '</div>'
     ].join('');
+  }
+
+  function quietBanner() {
+    const q = (Sky.State && Sky.State.quietStatus) ? Sky.State.quietStatus() : { active: false };
+    if (!q.active) return '';
+    const left = (Sky.Pvp && Sky.Pvp.formatLeft) ? Sky.Pvp.formatLeft(q.left)
+      : Math.ceil(q.left / 60000) + 'м';
+    return '<div class="df-shield df-quiet">' + icon('clock') +
+      '<div><b>Тихий час</b><br>Входящих бурь нет ещё ' + esc(left) + '</div></div>';
+  }
+
+  function windLine() {
+    const w = (Sky.State && Sky.State.wind) ? Sky.State.wind() : null;
+    if (!w) return '';
+    return '<div class="df-note">Ветер: <b style="color:#bfe0ff">' + esc(w.name) +
+      '</b> · ' + esc(w.text) + '</div>';
   }
 
   function shieldBanner() {
@@ -202,11 +225,13 @@
     const summary = Sky.State.defenseSummary ? Sky.State.defenseSummary() : { rating: 0, defenses: 0, walls: 0, traps: 0 };
     const top = [
       shieldBanner(),
+      quietBanner(),
       '<div class="df-top">' + icon('shield') +
       '<div>Оборона <b>' + fmt(summary.rating) + '</b><br>' +
       'пушки ' + summary.defenses + ' · стены ' + summary.walls +
       (summary.traps > 0 ? ' · ловушки ' + summary.traps : '') + '</div>' +
-      '<div class="df-rating">Звёзд<br><b>' + fmt(g.defenseStars || 0) + '</b></div></div>'
+      '<div class="df-rating">Звёзд<br><b>' + fmt(g.defenseStars || 0) + '</b></div></div>',
+      windLine()
     ].join('');
 
     if (!unlocked) {
@@ -242,7 +267,7 @@
     if (!g || !UI.modal) return;
     if (Sky.State.markRaidsSeen) Sky.State.markRaidsSeen();
     sfx('open');
-    UI.modal({
+    const panel = UI.modal({
       title: 'Журнал бурь',
       icon: '#i-shield',
       bodyHTML: journalBody(g),
@@ -252,6 +277,26 @@
       ],
       dismissible: true
     });
+    if (panel) {
+      const body = panel.querySelector('.modal-body');
+      if (body) {
+        body.addEventListener('click', function (ev) {
+          const btn = ev.target && ev.target.closest ? ev.target.closest('[data-revenge]') : null;
+          if (!btn) return;
+          ev.preventDefault();
+          ev.stopPropagation();
+          const id = Math.floor(Number(btn.getAttribute('data-revenge')) || 0);
+          const entry = (g.defenseLog || []).find(function (e) { return e && Number(e.id) === id; });
+          if (!entry) return;
+          if (!Sky.Pvp || typeof Sky.Pvp.startRevenge !== 'function') {
+            toast('Ответные бури загружаются…', 'bad', '#i-swords');
+            return;
+          }
+          sfx('click');
+          Sky.Pvp.startRevenge(entry);
+        });
+      }
+    }
     updateFab();
   }
 
