@@ -102,16 +102,32 @@
 .skya-cloud{position:absolute;left:0;top:var(--sy,20%);display:block;height:auto;
   width:clamp(120px,var(--cw,calc(var(--skya-u) * 30)),820px);opacity:var(--op,.7);
   will-change:transform;animation:skya-drift var(--dur,80s) linear var(--delay,0s) infinite;}
-.skya-clouds--mid .skya-cloud{filter:drop-shadow(0 10px 14px rgba(86,62,116,.10));}
-.skya-clouds--front .skya-cloud{filter:drop-shadow(0 -6px 14px rgba(255,238,200,.28));}
 
 /* ---------- птицы ---------- */
 .skya-birds{position:absolute;z-index:4;color:#2f4064;pointer-events:none;will-change:transform;
   animation:skya-glide 15s ease-in-out infinite alternate;}
 .skya-birds svg{display:block;width:100%;height:auto;overflow:visible;}
-.skya-birds--a{left:55%;top:19%;width:clamp(112px,calc(var(--skya-u) * 17),200px);opacity:.8;}
-.skya-birds--b{left:8%;top:28%;width:clamp(82px,calc(var(--skya-u) * 11.5),140px);opacity:.55;animation-delay:-6s;}
+.skya-birds--a{left:73%;top:26%;width:clamp(112px,calc(var(--skya-u) * 17),200px);opacity:.82;}
+.skya-birds--b{left:8%;top:28%;width:clamp(82px,calc(var(--skya-u) * 11.5),140px);opacity:.58;animation-delay:-6s;}
 .skya-bird{transform-box:fill-box;transform-origin:50% 46%;animation:skya-flap .9s ease-in-out infinite alternate;}
+@media (max-aspect-ratio:4/5){
+  .skya-birds--a{left:56%;top:17%;}
+}
+
+/* ---------- золотые искры у солнца ---------- */
+.skya-motes{position:absolute;inset:0;z-index:4;pointer-events:none;}
+.skya-mote{position:absolute;width:clamp(5px,calc(var(--skya-u) * .62),9px);aspect-ratio:1;border-radius:50%;opacity:.65;
+  background:radial-gradient(circle,#fffce8 0%,#ffe39a 42%,rgba(255,214,120,0) 72%);
+  box-shadow:0 0 10px 2px rgba(255,222,140,.45);
+  animation:skya-mote var(--md,8s) ease-in-out var(--mdelay,0s) infinite;}
+.skya-mote:nth-child(1){left:61%;top:29%;--md:7.5s;--mdelay:-1.2s;}
+.skya-mote:nth-child(2){left:77%;top:35%;--md:9s;--mdelay:-3.4s;width:clamp(4px,calc(var(--skya-u) * .48),7px);}
+.skya-mote:nth-child(3){left:67%;top:58%;--md:8.4s;--mdelay:-5.1s;}
+.skya-mote:nth-child(4){left:84%;top:52%;--md:6.8s;--mdelay:-2.3s;width:clamp(4px,calc(var(--skya-u) * .52),8px);}
+.skya-mote:nth-child(5){left:49%;top:40%;--md:10s;--mdelay:-4.2s;}
+.skya-mote:nth-child(6){left:29%;top:48%;--md:9.2s;--mdelay:-6.3s;width:clamp(4px,calc(var(--skya-u) * .46),7px);}
+.skya-mote:nth-child(7){left:90%;top:64%;--md:8.6s;--mdelay:-1.6s;}
+.skya-mote:nth-child(8){left:40%;top:57%;--md:7.8s;--mdelay:-3.8s;width:clamp(4px,calc(var(--skya-u) * .5),8px);}
 
 /* ---------- мир: острова и Цитадель ---------- */
 .skya-world{position:absolute;left:0;bottom:0;width:100%;height:100%;z-index:3;display:block;pointer-events:none;}
@@ -131,8 +147,8 @@
 /* ---------- виньетка и подпись ---------- */
 .skya-vignette{position:absolute;inset:0;z-index:7;pointer-events:none;
   background:
-    radial-gradient(120% 92% at 50% 44%,rgba(16,26,52,0) 55%,rgba(18,28,56,.2) 84%,rgba(13,22,46,.4) 100%),
-    linear-gradient(180deg,rgba(16,30,64,.18) 0%,rgba(16,30,64,0) 17%,rgba(16,30,64,0) 68%,rgba(18,26,54,.24) 100%);}
+    radial-gradient(120% 92% at 50% 44%,rgba(16,26,52,0) 56%,rgba(18,28,56,.17) 84%,rgba(13,22,46,.36) 100%),
+    linear-gradient(180deg,rgba(16,30,64,.16) 0%,rgba(16,30,64,0) 17%,rgba(16,30,64,0) 74%,rgba(74,42,70,.18) 100%);}
 .skya-caption{position:absolute;left:0;right:0;z-index:9;pointer-events:none;
   bottom:clamp(16px,calc(var(--skya-vh) * 5),54px);
   display:flex;flex-direction:column;align-items:center;gap:10px;padding:0 14px;
@@ -175,6 +191,11 @@
   to{transform:translate3d(calc(var(--skya-vw) * -3.5),calc(var(--skya-vh) * -1.5),0);}
 }
 @keyframes skya-flap{from{transform:scaleY(1);}to{transform:scaleY(.42);}}
+@keyframes skya-mote{
+  0%{opacity:0;transform:translate3d(0,14px,0) scale(.55);}
+  38%{opacity:.85;}
+  100%{opacity:0;transform:translate3d(calc(var(--skya-vw) * 1.4),-30px,0) scale(1.1);}
+}
 @keyframes skya-fly{
   0%{transform:translate3d(calc(-100% - var(--skya-vw) * 4),-50%,0) rotate(-1.2deg);}
   50%{transform:translate3d(calc(var(--skya-vw) * 50 - 50%),-50%,0) rotate(.4deg);}
@@ -218,6 +239,7 @@
   .sky-airship .skya-cloud,
   .sky-airship .skya-birds,
   .sky-airship .skya-bird,
+  .sky-airship .skya-mote,
   .sky-airship .skya-ship,
   .sky-airship .skya-ship-bob,
   .sky-airship .skya-blades,
@@ -230,6 +252,7 @@
   .sky-airship .skya-ship{left:50%;top:37%;transform:translate3d(-50%,-50%,0) !important;}
   .sky-airship .skya-cloud{left:var(--sx,8%) !important;transform:none !important;}
   .sky-airship .skya-birds{transform:none !important;}
+  .sky-airship .skya-mote{opacity:.5;transform:none;}
   .sky-airship .skya-plate{opacity:1;transform:none;}
   .sky-airship .skya-progress{opacity:1;}
   .sky-airship .skya-progress i{width:55%;transform:none;}
@@ -295,16 +318,16 @@
 <svg class="skya-defs" width="0" height="0" aria-hidden="true" focusable="false">
   <defs>
     <linearGradient id="${p}cgA" x1="0" y1="10" x2="0" y2="164" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#fffdf7"/><stop offset=".34" stop-color="#fff0dc"/>
-      <stop offset=".66" stop-color="#ffd7b5"/><stop offset=".88" stop-color="#f4b99d"/><stop offset="1" stop-color="#e6a095"/>
+      <stop offset="0" stop-color="#fffbf3"/><stop offset=".34" stop-color="#ffeedb"/>
+      <stop offset=".66" stop-color="#ffd4b1"/><stop offset=".88" stop-color="#f5b79b"/><stop offset="1" stop-color="#e6a095"/>
     </linearGradient>
     <linearGradient id="${p}cgB" x1="0" y1="8" x2="0" y2="174" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#fffdf7"/><stop offset=".38" stop-color="#ffefd9"/>
-      <stop offset=".7" stop-color="#ffd5b2"/><stop offset=".9" stop-color="#f2b39b"/><stop offset="1" stop-color="#e49e96"/>
+      <stop offset="0" stop-color="#fffbf3"/><stop offset=".36" stop-color="#ffecd6"/>
+      <stop offset=".68" stop-color="#ffd0aa"/><stop offset=".9" stop-color="#f3b297"/><stop offset="1" stop-color="#e39d94"/>
     </linearGradient>
     <linearGradient id="${p}cgC" x1="0" y1="10" x2="0" y2="106" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#fffdf7"/><stop offset=".4" stop-color="#ffeedb"/>
-      <stop offset=".76" stop-color="#ffd8b7"/><stop offset="1" stop-color="#eeb09e"/>
+      <stop offset="0" stop-color="#fffbf3"/><stop offset=".38" stop-color="#ffedda"/>
+      <stop offset=".74" stop-color="#ffd3af"/><stop offset="1" stop-color="#eeae9c"/>
     </linearGradient>
 
     <symbol id="${p}c1" viewBox="0 0 340 180">
@@ -450,6 +473,10 @@
     <circle cx="175" cy="822" r="4.5" fill="#80b563"/><circle cx="300" cy="816" r="4" fill="#a6ca70"/>
     <path d="M 136 758 C 158 742 190 734 232 734 C 274 734 308 743 328 758 C 308 774 270 782 232 782 C 192 782 158 773 136 758 Z" fill="url(#${p}-grassL)"/>
     <path d="M 149 754 C 170 742 198 738 232 737 C 266 737 296 742 315 753" fill="none" stroke="#fff2c2" stroke-width="3" stroke-linecap="round" opacity=".42"/>
+    <!-- водопад с левого острова -->
+    <path d="M 222 778 C 218 800 227 824 218 852 C 214 872 218 886 223 902" fill="none" stroke="url(#${p}-water)" stroke-width="11" stroke-linecap="round"/>
+    <path class="skya-waterline" d="M 222 780 C 218 800 227 824 218 852 C 214 872 218 886 223 902" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-dasharray="8 14" opacity=".85"/>
+    <ellipse cx="220" cy="892" rx="26" ry="9" fill="#fff4dc" opacity=".24"/>
     ${pine(176, 762, 0.95)}
     ${pine(203, 757, 1.05)}
     <g>
@@ -511,11 +538,6 @@
 
     ${roundTree(606, 746, 0.95)}
     ${roundTree(630, 742, 0.72)}
-
-    <!-- водопад -->
-    <path d="M 648 766 C 644 792 654 818 644 848 C 640 868 644 882 650 900" fill="none" stroke="url(#${p}-water)" stroke-width="14" stroke-linecap="round"/>
-    <path class="skya-waterline" d="M 648 768 C 644 792 654 818 644 848 C 640 868 644 882 650 900" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-dasharray="9 17" opacity=".85"/>
-    <ellipse cx="646" cy="886" rx="34" ry="13" fill="#fff4dc" opacity=".25"/>
 
     <!-- ветряк -->
     <g>
@@ -779,6 +801,7 @@
     <div class="skya-wisp skya-wisp--2"></div>
     <div class="skya-wisp skya-wisp--3"></div>
     <div class="skya-sun"><span class="skya-sun-ring"></span><span class="skya-sun-disc"></span></div>
+    <div class="skya-motes"><i class="skya-mote"></i><i class="skya-mote"></i><i class="skya-mote"></i><i class="skya-mote"></i><i class="skya-mote"></i><i class="skya-mote"></i><i class="skya-mote"></i><i class="skya-mote"></i></div>
     ${cloudDefs(p)}
     ${birdsHTML('a')}
     ${birdsHTML('b')}
@@ -796,7 +819,7 @@
       ${plateIcon()}
       <span class="skya-txt" data-skya-text="1">${esc(normText(text))}</span>
     </div>
-    <div class="skya-progress"><i></i></div>
+    <div class="skya-progress" aria-hidden="true"><i></i></div>
   </div>
 </div>`;
   }
