@@ -3354,5 +3354,45 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
     { claim: claim, gold: S.amount('gold') });
 }
 
+/* ================= Приказ дня ================= */
+{
+  S.newGame();
+  let o = S.dailyOrder();
+  ok('приказ: до выбора три варианта', !o.picked && o.choices.length === 3, o);
+
+  const picked = S.pickDailyOrder('harvest');
+  ok('приказ: выбор сохраняется', picked.ok && S.dailyOrder().picked &&
+    S.dailyOrder().def.id === 'harvest', picked);
+
+  const again = S.pickDailyOrder('raid');
+  ok('приказ: второй выбор запрещён', !again.ok && again.error === 'Приказ уже выбран', again);
+
+  S.game.stats.collected = (S.game.stats.collected || 0) + 1500;
+  ok('приказ: прогресс готов к награде', S.dailyOrder().ready, S.dailyOrder());
+
+  const gemsBefore = S.amount('gems');
+  const claimed = S.claimDailyOrder();
+  ok('приказ: награда начислена один раз', claimed.ok &&
+    S.amount('gems') === gemsBefore + 8 && S.dailyOrder().claimed, claimed);
+
+  const repeat = S.claimDailyOrder();
+  ok('приказ: повторно не выдаётся', !repeat.ok, repeat);
+
+  S.game.dailyOrder.day = '2000-01-01';
+  S.ensureDailyOrder(true);
+  ok('приказ: новый день сбрасывает выбор', !S.dailyOrder().picked, S.dailyOrder());
+}
+
+/* ================= Приказ дня: стройка ================= */
+{
+  S.newGame();
+  S.pickDailyOrder('build');
+  const base = S.buildingLevels();
+  S.game.buildings[0].level += 1;
+  const o = S.dailyOrder();
+  ok('приказ: стройка считает уровни зданий', o.progress === 1 &&
+    S.buildingLevels() === base + 1 && !o.ready, o);
+}
+
 console.log('\n' + (fail === 0 ? 'ВСЁ ОК' : 'ЕСТЬ ОШИБКИ') + ': ' + pass + ' ок, ' + fail + ' ошибок');
 process.exit(fail ? 1 : 0);

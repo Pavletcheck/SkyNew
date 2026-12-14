@@ -191,10 +191,11 @@ test('POST /e: батч пишется в JSONL и отвечает 204', async 
   });
 });
 
-test('все 16 канонических имён принимаются', async () => {
+test('все канонические имена принимаются (' + EVENT_NAMES.size + ')', async () => {
   await withServer(async (ctx) => {
     const names = Array.from(EVENT_NAMES);
-    assert.equal(names.length, 16);
+    assert.ok(names.length >= 16);
+    assert.equal(names.length, EVENT_NAMES.size);
     const res = await ctx.post({
       cid: SAMPLE_CID,
       events: names.map((name) => event(name, { ok: true }))

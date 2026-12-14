@@ -54,6 +54,7 @@
     raid_received: 1,
     cloud_sync_ok: 1,
     cloud_sync_fail: 1,
+    daily_order: 1,
     js_error: 1,
     asset_error: 1,
     offline_return: 1
@@ -81,6 +82,7 @@
     'cloud:synced': 'cloud_sync_ok',
     'cloud:conflict': 'cloud_sync_fail',
     'cloud:error': 'cloud_sync_fail',
+    'daily:order': 'daily_order',
     'offline:return': 'offline_return',
     'asset:error': 'asset_error',
     'assets:error': 'asset_error',

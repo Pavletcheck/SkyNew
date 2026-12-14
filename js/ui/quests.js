@@ -112,10 +112,27 @@
     } catch (e) { return []; }
   }
 
+  function orderState() {
+    try {
+      return (Sky.State && Sky.State.dailyOrder)
+        ? Sky.State.dailyOrder()
+        : { picked: false, choices: [] };
+    } catch (e) { return { picked: false, choices: [] }; }
+  }
+
+  function orderReady() {
+    const o = orderState();
+    return o.picked && o.ready ? 1 : 0;
+  }
+
   function councilSignature() {
+    const o = orderState();
+    const orderSig = o.picked
+      ? o.def.id + ':' + o.progress + ':' + (o.claimed ? 1 : 0)
+      : 'none';
     return councilTasks(false).concat(councilTasks(true)).map(function (t) {
       return t.id + ':' + t.progress + ':' + (t.claimed ? 1 : 0);
-    }).join('|');
+    }).join('|') + '|order:' + orderSig;
   }
 
   /* ---------- стили ---------- */
@@ -211,6 +228,50 @@
     '  border-radius:14px;padding:8px 10px;margin:10px 0 2px;font-size:13px;line-height:1.25;color:#c9d6ee;}',
     '.council-note svg{width:24px;height:24px;flex:none;}',
 
+    /* --- Приказ дня --- */
+    '.order-box{background:linear-gradient(180deg,rgba(91,63,143,.38),rgba(0,0,0,.22));',
+    '  border:2px solid rgba(203,182,255,.35);border-radius:18px;padding:10px;margin:0 0 10px;}',
+    '.order-head{display:flex;align-items:center;gap:9px;margin:0 0 8px;}',
+    '.order-head > svg{width:34px;height:34px;flex:none;}',
+    '.order-head-txt{flex:1;min-width:0;}',
+    '.order-head-txt b{display:block;font-size:17px;line-height:1.1;color:#e6ddff;}',
+    '.order-head-txt span{display:block;font-size:12.5px;color:var(--dim);line-height:1.2;margin-top:2px;}',
+    '.order-ready{min-width:34px;height:34px;padding:0 8px;border-radius:999px;flex:none;',
+    '  display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:900;',
+    '  background:linear-gradient(180deg,#ffe28a,#ffcf57);color:#3a2a00;border:2px solid #0f1729;}',
+    '.order-choices{display:flex;flex-direction:column;gap:6px;}',
+    '.order-choice{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:8px;align-items:center;',
+    '  width:100%;padding:8px 9px;border-radius:14px;border:2px solid rgba(0,0,0,.35);',
+    '  background:rgba(0,0,0,.24);color:var(--text);font:inherit;text-align:left;cursor:pointer;}',
+    '.order-choice:active{transform:translateY(1px);}',
+    '.order-ico{width:36px;height:36px;border-radius:11px;display:flex;align-items:center;',
+    '  justify-content:center;background:rgba(0,0,0,.26);flex:none;}',
+    '.order-ico svg{width:24px;height:24px;}',
+    '.order-txt{min-width:0;}',
+    '.order-txt b{display:block;font-size:14.5px;line-height:1.15;}',
+    '.order-txt i{display:block;font-style:normal;font-size:12px;color:var(--dim);line-height:1.2;margin-top:2px;}',
+    '.order-reward{display:flex;flex-direction:column;align-items:flex-end;gap:2px;font-size:12.5px;',
+    '  font-weight:900;white-space:nowrap;}',
+    '.order-reward .r-gem{display:inline-flex;align-items:center;gap:2px;color:#8ff0ff;}',
+    '.order-reward .r-gem svg{width:15px;height:15px;}',
+    '.order-reward .r-bonus{display:inline-flex;align-items:center;gap:2px;color:#b8f7c4;font-weight:800;}',
+    '.order-reward .r-bonus svg{width:14px;height:14px;}',
+    '.order-active{display:grid;grid-template-columns:38px minmax(0,1fr);gap:9px;align-items:center;',
+    '  padding:2px;border-radius:14px;}',
+    '.order-active .order-ico{width:38px;height:38px;}',
+    '.order-active .order-name{font-size:15px;font-weight:900;line-height:1.15;}',
+    '.order-active .order-sub{font-size:12px;color:var(--dim);line-height:1.2;margin-top:2px;}',
+    '.order-active .bar{height:10px;margin:6px 0 4px;}',
+    '.order-meta{display:flex;align-items:center;justify-content:space-between;gap:6px;',
+    '  font-size:12.5px;font-weight:800;color:var(--dim);}',
+    '.order-claim{grid-column:1 / -1;width:100%;min-height:50px;margin-top:4px;}',
+    '.order-wait{grid-column:1 / -1;display:flex;align-items:center;justify-content:center;gap:6px;',
+    '  padding:8px 0 2px;font-size:13px;font-weight:800;color:#c9d6ee;}',
+    '.order-wait svg{width:20px;height:20px;}',
+    '.order-done{grid-column:1 / -1;display:flex;align-items:center;justify-content:center;gap:6px;',
+    '  padding:8px 0 2px;font-size:13px;font-weight:800;color:#b8f7c4;}',
+    '.order-done svg{width:22px;height:22px;}',
+
     '@media (max-width:430px){',
     '  .quest-tabs{gap:4px;}',
     '  .qtab{flex-direction:column;gap:2px;min-height:58px;font-size:12.5px;padding:5px 2px;}',
@@ -268,7 +329,7 @@
     if (labelEl) labelEl.textContent = 'Задания';
     if (iconEl) iconEl.innerHTML = icon(all ? 'check' : 'star');
     fab.classList.toggle('done', all);
-    const rewardN = achReady() + councilReady();
+    const rewardN = achReady() + councilReady() + orderReady();
     if (achBadgeEl) {
       achBadgeEl.hidden = rewardN <= 0;
       const b = achBadgeEl.querySelector('b');
@@ -322,7 +383,7 @@
   function tabsHTML() {
     return '<div class="quest-tabs">' +
       tabHTML('quests', 'star', 'Задания', 0) +
-      tabHTML('council', 'shield', 'Совет', councilReady()) +
+      tabHTML('council', 'shield', 'Совет', councilReady() + orderReady()) +
       tabHTML('ach', 'gem', 'Достижения', achReady()) +
       '</div>';
   }
@@ -353,6 +414,68 @@
     ].join('');
   }
 
+  function orderRewardHTML(def) {
+    const cur = def.bonus && def.bonus.currency ? def.bonus.currency : '';
+    const amount = def.bonus && def.bonus.amount ? def.bonus.amount : 0;
+    const bonus = cur && amount > 0
+      ? '<span class="r-bonus">' + icon(cur === 'elixir' ? 'elixir' : 'gold') +
+        '+' + amount + '</span>'
+      : '';
+    return '<div class="order-reward"><span class="r-gem">' + icon('gem') +
+      '+' + def.reward + '</span>' + bonus + '</div>';
+  }
+
+  function orderHTML() {
+    const o = orderState();
+    if (!o.picked) {
+      const choices = (o.choices || []).map(function (def) {
+        return [
+          '<button type="button" class="order-choice" data-order-pick="' + esc(def.id) + '">',
+          '  <span class="order-ico">' + icon(def.icon) + '</span>',
+          '  <span class="order-txt"><b>' + esc(def.title) + '</b><i>' + esc(def.desc) + '</i></span>',
+          orderRewardHTML(def),
+          '</button>'
+        ].join('');
+      }).join('');
+      return [
+        '<div class="order-box">',
+        '  <div class="order-head">' + icon('star') +
+          '<div class="order-head-txt"><b>Приказ дня</b>' +
+          '<span>Выбери одно поручение на сегодня</span></div></div>',
+        '  <div class="order-choices">' + choices + '</div>',
+        '</div>'
+      ].join('');
+    }
+
+    const def = o.def;
+    const pct = Math.max(0, Math.min(100, Math.round(o.progress / def.goal * 100)));
+    let side = '';
+    if (o.claimed) {
+      side = '<div class="order-done">' + icon('check') + '<span>Приказ выполнен</span></div>';
+    } else if (o.ready) {
+      side = '<button type="button" class="btn btn-green order-claim" data-order-claim="1">' +
+        icon('gem') + '<span>Забрать награду</span></button>';
+    } else {
+      side = '<div class="order-wait">' + icon('clock') + '<span>Выполняй приказ</span></div>';
+    }
+    return [
+      '<div class="order-box">',
+      '  <div class="order-head">' + icon('star') +
+        '<div class="order-head-txt"><b>Приказ дня</b><span>Выбран на сегодня</span></div>' +
+        (o.ready ? '<div class="order-ready">!</div>' : '') + '</div>',
+      '  <div class="order-active">',
+      '    <span class="order-ico">' + icon(def.icon) + '</span>',
+      '    <div><div class="order-name">' + esc(def.title) + '</div>' +
+        '<div class="order-sub">' + esc(def.desc) + '</div>' +
+        '<div class="bar slim"><i style="width:' + pct + '%"></i></div>' +
+        '<div class="order-meta"><span>' + o.progress + ' / ' + def.goal + '</span>' +
+        orderRewardHTML(def) + '</div></div>',
+      side,
+      '  </div>',
+      '</div>'
+    ].join('');
+  }
+
   function councilHTML() {
     const daily = councilTasks(false);
     const weekly = councilTasks(true);
@@ -363,6 +486,7 @@
       ? 'Награды ждут — забирай!'
       : (done >= all.length ? 'Все дела сделаны!' : 'Новые дела появятся завтра');
     return [
+      orderHTML(),
       '<div class="council-top">' + icon('star') +
         '<div class="council-top-txt"><b>Совет острова</b><span>3 дела на день и одно на неделю</span></div>' +
         '<div class="council-ready">' + done + '/' + all.length + '</div></div>',
@@ -374,7 +498,7 @@
   }
 
   function onPanelClick(ev) {
-    const target = ev.target && ev.target.closest ? ev.target.closest('[data-qtab],[data-claim-daily],[data-claim-week]') : null;
+    const target = ev.target && ev.target.closest ? ev.target.closest('[data-qtab],[data-claim-daily],[data-claim-week],[data-order-pick],[data-order-claim]') : null;
     if (!target) return;
     ev.preventDefault();
     ev.stopPropagation();
@@ -390,6 +514,37 @@
       }
       view = tab === 'council' ? 'council' : 'quests';
       openPanel();
+      return;
+    }
+
+    const pickId = target.getAttribute('data-order-pick');
+    if (pickId) {
+      if (!Sky.State || !Sky.State.pickDailyOrder) return;
+      const picked = Sky.State.pickDailyOrder(pickId);
+      if (!picked || !picked.ok) {
+        UI.toast((picked && picked.error) || 'Не получилось', 'bad', '#i-x');
+        return;
+      }
+      try { if (Sky.Audio && Sky.Audio.play) Sky.Audio.play('click'); } catch (e) { /* mute */ }
+      UI.toast('Приказ выбран: ' + picked.def.title, 'good', '#i-star');
+      openPanel();
+      const gg = game();
+      if (gg) updateFab(gg);
+      return;
+    }
+
+    if (target.getAttribute('data-order-claim') != null) {
+      if (!Sky.State || !Sky.State.claimDailyOrder) return;
+      const got = Sky.State.claimDailyOrder();
+      if (!got || !got.ok) {
+        UI.toast((got && got.error) || 'Не сейчас', 'bad', '#i-x');
+        return;
+      }
+      try { if (Sky.Audio && Sky.Audio.play) Sky.Audio.play('gem'); } catch (e) { /* mute */ }
+      UI.toast('Приказ выполнен: +' + got.reward + ' алмазов!', 'gem', '#i-gem');
+      openPanel();
+      const gg = game();
+      if (gg) updateFab(gg);
       return;
     }
 

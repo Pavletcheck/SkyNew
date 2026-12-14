@@ -126,6 +126,7 @@
         gemOrders: {},
         presets: [null, null, null],
         daily: null,
+        dailyOrder: null,
         settings: { sound: true, music: true, quality: 'auto', sfxVolume: 0.55, musicVolume: 0.30, ambientVolume: 0.15 },
         // Новый игрок сразу начинает с шага 1: обучение не «включается»
         // задним числом и не зависит от того, успела ли сцена деревни.
@@ -1097,6 +1098,7 @@
 
     // пересчёт прогресса по дельтам счётчиков (вызывается UI на changed/tick)
     dailyRefresh() {
+      this.ensureDailyOrder(true);
       return this.ensureDaily(true);
     },
 
@@ -1135,6 +1137,129 @@
         (this.game.resources[def.currency] || 0) + def.reward;
       this.changed();
       return { ok: true, reward: def.reward, currency: def.currency };
+    },
+
+    /* ================= приказ дня =================
+       Один выбор из трёх поручений на сутки. Прогресс считается по тем же
+       счётчикам, что и «Совет острова», поэтому приказ нельзя накрутить
+       повторным открытием панели. Выбор и награда хранятся в сейве. */
+    _dailyOrderDefs() {
+      return [
+        {
+          id: 'raid', title: 'Дерзкий налёт', desc: 'Выиграй 2 боя',
+          icon: 'swords', goal: 2, stat: 'wins', reward: 12,
+          bonus: { currency: 'gold', amount: 2500 }
+        },
+        {
+          id: 'build', title: 'Большая стройка', desc: 'Подними 2 уровня зданий',
+          icon: 'hammer', goal: 2, stat: 'levels', reward: 10,
+          bonus: { currency: 'elixir', amount: 2500 }
+        },
+        {
+          id: 'harvest', title: 'Богатый улов', desc: 'Собери 1500 ресурсов',
+          icon: 'gold', goal: 1500, stat: 'collected', reward: 8,
+          bonus: { currency: 'gold', amount: 1500 }
+        }
+      ];
+    },
+
+    buildingLevels() {
+      let n = 0;
+      for (const b of this.game.buildings || []) {
+        if (b && b.level > 0) n += b.level;
+      }
+      return n;
+    },
+
+    _dailyOrderValue(id) {
+      if (id === 'levels') return this.buildingLevels();
+      return Number((this.game.stats || {})[id] || 0);
+    },
+
+    ensureDailyOrder(silent) {
+      const g = this.game;
+      if (!g) return false;
+      const today = this.dayKey();
+      let o = g.dailyOrder;
+      let changed = false;
+      if (!o || typeof o !== 'object' || Array.isArray(o)) {
+        o = g.dailyOrder = {};
+        changed = true;
+      }
+      if (o.day !== today) {
+        o.day = today;
+        o.id = null;
+        o.base = 0;
+        o.claimed = false;
+        changed = true;
+      }
+      if (o.id != null && !this._dailyOrderDefs().some(d => d.id === o.id)) {
+        o.id = null;
+        o.base = 0;
+        o.claimed = false;
+        changed = true;
+      }
+      if (typeof o.base !== 'number' || !isFinite(o.base)) { o.base = 0; changed = true; }
+      if (typeof o.claimed !== 'boolean') { o.claimed = !!o.claimed; changed = true; }
+      if (!silent && changed && this.scheduleSave) this.scheduleSave();
+      return changed;
+    },
+
+    /* Текущий приказ: либо {picked:false, choices:[...]}, либо
+       {picked:true, def, progress, ready, claimed}. */
+    dailyOrder() {
+      if (!this.game) return { picked: false, choices: [] };
+      this.ensureDailyOrder(true);
+      const defs = this._dailyOrderDefs();
+      const o = this.game.dailyOrder || {};
+      const def = defs.find(d => d.id === o.id);
+      if (!def) return { picked: false, choices: defs };
+      const value = this._dailyOrderValue(def.stat);
+      const progress = Math.max(0, Math.min(def.goal, Math.floor(value - Number(o.base || 0))));
+      return {
+        picked: true,
+        def: def,
+        progress: progress,
+        goal: def.goal,
+        ready: !o.claimed && progress >= def.goal,
+        claimed: !!o.claimed
+      };
+    },
+
+    pickDailyOrder(id) {
+      if (!this.game) return { ok: false, error: 'Нет игры' };
+      this.ensureDailyOrder(true);
+      const def = this._dailyOrderDefs().find(d => d.id === id);
+      if (!def) return { ok: false, error: 'Нет такого приказа' };
+      const o = this.game.dailyOrder;
+      if (o.id && o.id !== id) return { ok: false, error: 'Приказ уже выбран' };
+      if (o.id === id) return { ok: true, already: true, def: def };
+      o.id = id;
+      o.base = this._dailyOrderValue(def.stat);
+      o.claimed = false;
+      this.scheduleSave();
+      this.changed();
+      try { Sky.Bus.emit('daily:order', { action: 'pick', id: id }); } catch (e) { /* ignore */ }
+      return { ok: true, def: def };
+    },
+
+    claimDailyOrder() {
+      if (!this.game) return { ok: false, error: 'Нет игры' };
+      const cur = this.dailyOrder();
+      if (!cur.picked) return { ok: false, error: 'Сначала выбери приказ' };
+      if (cur.claimed) return { ok: false, error: 'Уже получено' };
+      if (!cur.ready) return { ok: false, error: 'Ещё не готово' };
+      const def = cur.def;
+      this.game.dailyOrder.claimed = true;
+      this.game.resources.gems = (this.game.resources.gems || 0) + def.reward;
+      let bonus = 0;
+      if (def.bonus && def.bonus.currency && def.bonus.amount > 0) {
+        bonus = this.gain(def.bonus.currency, def.bonus.amount);
+      }
+      this.scheduleSave();
+      this.changed();
+      try { Sky.Bus.emit('daily:order', { action: 'claim', id: def.id, reward: def.reward }); } catch (e) { /* ignore */ }
+      return { ok: true, reward: def.reward, bonus: bonus, bonusCurrency: def.bonus ? def.bonus.currency : '' };
     },
 
     obstacleJobs() {

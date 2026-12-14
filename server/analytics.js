@@ -57,6 +57,7 @@ const EVENT_NAMES = new Set([
   'raid_received',
   'cloud_sync_ok',
   'cloud_sync_fail',
+  'daily_order',
   'js_error',
   'asset_error',
   'offline_return'
