@@ -664,6 +664,54 @@
       '  100%{left:105%;transform:translateY(0) rotate(-2deg);}}',
       '@keyframes pvp-cloud-drift{0%{transform:translateX(0);opacity:.65;}',
       '  50%{transform:translateX(-18px);opacity:.85;}100%{transform:translateX(0);opacity:.65;}}',
+
+      /* --- полноэкранная разведка --- */
+      '.recon-ui{position:fixed;inset:0;z-index:70;pointer-events:none;display:flex;flex-direction:column;',
+      '  justify-content:space-between;padding:calc(10px + env(safe-area-inset-top,0px)) 10px',
+      '  calc(10px + env(safe-area-inset-bottom,0px));box-sizing:border-box;}',
+      '.recon-ui > *{pointer-events:auto;}',
+      '.recon-top{display:flex;align-items:center;gap:8px;width:100%;max-width:620px;margin:0 auto;',
+      '  padding:7px 10px;border-radius:18px;border:2px solid rgba(255,255,255,.12);',
+      '  background:linear-gradient(180deg,rgba(26,38,62,.94),rgba(14,22,39,.92));',
+      '  box-shadow:0 4px 0 rgba(0,0,0,.32);box-sizing:border-box;}',
+      '.recon-back{display:inline-flex;align-items:center;gap:5px;min-height:44px;padding:0 10px;',
+      '  border:0;border-radius:13px;background:rgba(0,0,0,.28);color:#dce8ff;font:inherit;',
+      '  font-size:13px;font-weight:900;cursor:pointer;}',
+      '.recon-back svg{width:18px;height:18px;}',
+      '.recon-title{flex:1;min-width:0;line-height:1.15;}',
+      '.recon-title b{display:block;font-size:15px;color:#fff;white-space:nowrap;overflow:hidden;',
+      '  text-overflow:ellipsis;}',
+      '.recon-title span{display:block;font-size:11.5px;color:var(--dim);margin-top:1px;white-space:nowrap;',
+      '  overflow:hidden;text-overflow:ellipsis;}',
+      '.recon-offer{flex:none;text-align:right;font-size:16px;font-weight:900;color:#ffe9a8;line-height:1.05;}',
+      '.recon-offer small{display:block;font-size:10px;color:var(--dim);font-weight:700;}',
+      '.recon-bottom{width:100%;max-width:620px;margin:0 auto;padding:10px;border-radius:18px;',
+      '  border:2px solid rgba(255,255,255,.12);background:linear-gradient(180deg,rgba(25,37,61,.96),rgba(12,19,34,.94));',
+      '  box-shadow:0 5px 0 rgba(0,0,0,.32);box-sizing:border-box;}',
+      '.recon-loot-head{display:flex;align-items:center;gap:7px;font-size:14px;font-weight:900;',
+      '  color:#b8f7c4;margin:0 0 6px;}',
+      '.recon-loot-head svg{width:20px;height:20px;}',
+      '.recon-loot{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;}',
+      '.recon-loot-card{display:flex;align-items:center;gap:6px;padding:7px 8px;border-radius:13px;',
+      '  background:rgba(0,0,0,.24);min-width:0;}',
+      '.recon-loot-card svg{width:22px;height:22px;flex:none;}',
+      '.recon-loot-card span{font-size:11px;color:var(--dim);line-height:1.1;}',
+      '.recon-loot-card b{display:block;font-size:15px;color:#fff;line-height:1.1;margin-top:1px;}',
+      '.recon-note{font-size:11px;color:var(--dim);line-height:1.3;margin:6px 0 7px;}',
+      '.recon-facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-bottom:8px;}',
+      '.recon-fact{display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px;',
+      '  padding:5px 3px;border-radius:11px;background:rgba(0,0,0,.2);min-width:0;}',
+      '.recon-fact svg{width:19px;height:19px;}',
+      '.recon-fact span{font-size:10px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;}',
+      '.recon-fact b{font-size:11.5px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;}',
+      '.recon-actions{display:grid;grid-template-columns:1.2fr 1fr;gap:7px;}',
+      '.recon-actions .btn{min-height:54px;font-size:16px;white-space:nowrap;}',
+      '.recon-actions .btn svg{width:22px;height:22px;}',
+      '.recon-splash{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;',
+      '  padding:16px;box-sizing:border-box;background:rgba(7,13,24,.86);}',
+      '.recon-splash .pvp-splash{width:min(520px,92vw);height:min(460px,70vh);}',
+      '@media (max-width:520px){.recon-facts{grid-template-columns:repeat(2,minmax(0,1fr));}',
+      '  .recon-actions .btn{font-size:14px;}}',
       '.pvp-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}',
       '.pvp-fact{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:13px;',
       '  background:rgba(0,0,0,.22);font-size:12.5px;color:var(--dim);line-height:1.1;min-width:0;}',
@@ -919,98 +967,186 @@
     return new Promise(function (resolve) { setTimeout(resolve, ms); });
   }
 
-  async function openReconInner(opts) {
-    opts = opts || {};
-    if (!UI.modal) {
-      let entry = opts.entry || null;
-      if (!entry) entry = await fetchOpponentEntry();
-      if (!entry) entry = candidate(opts);
-      start(entry);
-      return null;
+  /* ================================================================
+     Полноценная разведка: реальная база на движке боя + HUD-панель
+     ================================================================ */
+  const RECON_SPLASH_MS = 3500;
+
+  function removeReconOverlay() {
+    const old = document.getElementById('recon-ui');
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+  }
+
+  function showFullSplash(text) {
+    if (Sky.Airship && typeof Sky.Airship.show === 'function') {
+      try { return Sky.Airship.show(text); } catch (e) { /* fallback ниже */ }
     }
-
-    const panel = UI.modal({
-      title: 'Разведка',
-      icon: '#i-swords',
-      bodyHTML: '<div class="pvp-wrap" data-pvp-wrap></div>',
-      actions: [{ label: 'Позже', kind: 'dark', icon: '#i-clock' }],
-      dismissible: true
-    });
-    const host = panel.querySelector('[data-pvp-wrap]');
-    if (!host) return panel;
-
-    const paint = function () {
-      host.innerHTML = reconHTML(currentEntry);
-      drawBase(host.querySelector('[data-pvp-map]'), currentEntry.enemy);
+    const el = document.createElement('div');
+    el.className = 'recon-splash';
+    el.innerHTML = airshipSplashHTML(text);
+    document.body.appendChild(el);
+    return {
+      hide: function () { if (el.parentNode) el.parentNode.removeChild(el); },
+      update: function (t) {
+        const n = el.querySelector('.pvp-splash-txt');
+        if (n) n.textContent = t;
+      }
     };
-    const showSplash = function (text) {
-      host.innerHTML = '<div class="pvp-wrap">' + airshipSplashHTML(text) + '</div>';
-    };
+  }
 
-    let rotating = false;
-    host.addEventListener('click', async function (ev) {
-      const btn = ev.target.closest ? ev.target.closest('[data-pvp-act]') : null;
+  function hideFullSplash(handle) {
+    if (!handle) return;
+    try {
+      if (typeof handle.hide === 'function') handle.hide();
+      else if (typeof Sky.Airship !== 'undefined' && Sky.Airship && typeof Sky.Airship.hide === 'function') Sky.Airship.hide();
+    } catch (e) { /* ignore */ }
+  }
+
+  function reconParamsFor(entry) {
+    const real = !!(entry.real && entry.opponent && entry.enemy);
+    const params = {
+      recon: true,
+      th: entry.th,
+      seed: entry.seed
+    };
+    if (real) params.enemy = entry.enemy;
+    else params.match = entry.match;
+    return params;
+  }
+
+  function reconLootText(entry) {
+    const loot = entry.loot || {};
+    return [
+      ['gold', 'Золото', loot.gold || 0],
+      ['elixir', 'Эфир', loot.elixir || 0],
+      ['dark', 'Мрак', loot.dark || 0]
+    ];
+  }
+
+  function reconOverlayBody(entry) {
+    const lg = entry.league || leagueAt(entry.oppTrophies);
+    const title = entry.opponent ? 'База «' + esc(entry.opponent.name) + '»' : esc(lg.name);
+    const subtitle = (entry.opponent ? 'Реальная база' : 'Лига соперника') +
+      ' · ≈ ' + fmt(entry.oppTrophies) + ' кубков';
+    const wind = (Sky.State && Sky.State.wind) ? Sky.State.wind() : null;
+    const loot = reconLootText(entry).map(function (r) {
+      return '<div class="recon-loot-card">' + icon(r[0]) +
+        '<span>' + r[1] + '</span><b>' + fmt(r[2]) + '</b></div>';
+    }).join('');
+    const facts = [
+      ['home', 'Цитадель', 'TH ' + entry.th],
+      ['shield', 'Оборона', entry.defenses + ' · стен ' + entry.walls],
+      ['bomb', 'Ловушки', String(entry.traps)],
+      ['move', 'Ветер', wind ? (wind.name + ' · ' + wind.text) : 'штиль']
+    ].map(function (row) {
+      return '<div class="recon-fact">' + icon(row[0]) +
+        '<span>' + row[1] + '</span><b>' + row[2] + '</b></div>';
+    }).join('');
+    const bonus = wind && wind.loot > 1
+      ? ' + ветер +' + Math.round((wind.loot - 1) * 100) + '%'
+      : '';
+    return [
+      '<div class="recon-top">',
+      '  <button type="button" class="recon-back" data-recon-act="exit">' + icon('x') + '<span>Выход</span></button>',
+      '  <div class="recon-title"><b>' + title + '</b><span>' + subtitle + '</span></div>',
+      '  <div class="recon-offer">+' + fmt(entry.trophyOffer) + '<small>кубков</small></div>',
+      '</div>',
+      '<div class="recon-bottom">',
+      '  <div class="recon-loot-head">' + icon('gem') + '<span>Можно захватить</span></div>',
+      '  <div class="recon-loot">' + loot + '</div>',
+      '  <div class="recon-note">Берём до 20% каждого ресурса' + bonus + ' · потяни карту, чтобы осмотреть базу</div>',
+      '  <div class="recon-facts">' + facts + '</div>',
+      '  <div class="recon-actions">',
+      '    <button type="button" class="btn btn-green recon-attack" data-recon-act="attack">' +
+        icon('swords') + '<span>Атаковать</span></button>',
+      '    <button type="button" class="btn btn-primary" data-recon-act="next">' +
+        icon('move') + '<span>Следующая</span></button>',
+      '  </div>',
+      '</div>'
+    ].join('');
+  }
+
+  let reconEntry = null;
+  let reconBusy = false;
+
+  function renderReconOverlay(entry) {
+    removeReconOverlay();
+    const el = document.createElement('div');
+    el.id = 'recon-ui';
+    el.className = 'recon-ui';
+    el.innerHTML = reconOverlayBody(entry);
+    el.addEventListener('click', function (ev) {
+      const btn = ev.target && ev.target.closest ? ev.target.closest('[data-recon-act]') : null;
       if (!btn) return;
       ev.preventDefault();
       ev.stopPropagation();
-      const act = btn.getAttribute('data-pvp-act');
-      if (act === 'attack') {
-        if (rotating || !currentEntry) return;
+      const act = btn.getAttribute('data-recon-act');
+      if (act === 'exit') {
         sfx('click');
-        if (UI.closeModal) UI.closeModal();
-        start(currentEntry);
+        removeReconOverlay();
+        if (Sky.Scenes && Sky.Scenes.go) Sky.Scenes.go('village');
         return;
       }
-      if (act === 'back') {
+      if (act === 'attack') {
+        if (reconBusy || !reconEntry) return;
         sfx('click');
-        if (UI.closeModal) UI.closeModal();
+        removeReconOverlay();
+        start(reconEntry);
         return;
       }
       if (act === 'next') {
-        if (rotating) return;
-        rotating = true;
-        /* Заставка появляется сразу, а следующая база грузится фоном. */
-        showSplash('Дирижабль летит к следующей базе…');
+        if (reconBusy) return;
+        reconBusy = true;
+        const splash = showFullSplash('Дирижабль летит к следующей базе…');
         const started = Date.now();
-        let res = null;
-        try {
-          res = await nextAsync({ th: playerTH(), trophies: playerTrophies() });
-        } catch (e) { res = null; }
-        const rest = 900 - (Date.now() - started);
-        if (rest > 0) await delay(rest);
-        rotating = false;
-        if (!panel.isConnected) return;
-        if (!res || !res.ok) {
-          sfx('error');
-          toast('Позже — новые базы появятся чуть позже', 'bad', '#i-clock');
-          paint();
-          return;
-        }
-        sfx('click');
-        currentEntry = res.entry;
-        paint();
+        (async function () {
+          let res = null;
+          try { res = await nextAsync({ th: playerTH(), trophies: playerTrophies() }); }
+          catch (e) { res = null; }
+          const rest = RECON_SPLASH_MS - (Date.now() - started);
+          if (rest > 0) await delay(rest);
+          reconBusy = false;
+          hideFullSplash(splash);
+          if (!res || !res.ok) {
+            sfx('error');
+            toast('Позже — новые базы появятся чуть позже', 'bad', '#i-clock');
+            return;
+          }
+          sfx('click');
+          openReconScene(res.entry);
+        })();
       }
     });
+    document.body.appendChild(el);
+  }
 
-    /* Первая база: показываем заставку, пока идёт запрос в облако. */
-    let entry = opts.entry || null;
-    if (entry) {
-      currentEntry = entry;
-      paint();
-      sfx('open');
-      return panel;
-    }
-    showSplash('Дирижабль летит к базе…');
-    sfx('open');
-    const started = Date.now();
-    try { entry = await fetchOpponentEntry(); } catch (e) { entry = null; }
-    if (!entry) entry = candidate(opts);
-    const rest = 850 - (Date.now() - started);
-    if (rest > 0) await delay(rest);
-    if (!panel.isConnected) return panel;
+  function openReconScene(entry) {
+    reconEntry = entry;
     currentEntry = entry;
-    paint();
-    return panel;
+    if (Sky.Battle && typeof Sky.Battle.start === 'function') {
+      Sky.Battle.start(reconParamsFor(entry));
+      renderReconOverlay(entry);
+    } else {
+      /* Совсем старый клиент без сцены боя — сразу в бой. */
+      start(entry);
+    }
+  }
+
+  async function openReconInner(opts) {
+    opts = opts || {};
+    let entry = opts.entry || null;
+    if (!entry) {
+      const splash = showFullSplash('Дирижабль летит к базе…');
+      const started = Date.now();
+      try { entry = await fetchOpponentEntry(); } catch (e) { entry = null; }
+      if (!entry) entry = candidate(opts);
+      const rest = RECON_SPLASH_MS - (Date.now() - started);
+      if (rest > 0) await delay(rest);
+      hideFullSplash(splash);
+    }
+    if (!entry) return null;
+    openReconScene(entry);
+    return document.getElementById('recon-ui');
   }
 
   /* Разведка не должна ронять игру: при любой неожиданной ошибке —

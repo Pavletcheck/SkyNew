@@ -6144,6 +6144,11 @@
     if (!S.active) return;
     S.clock += dt;
     updateShake(dt);
+    if (S.recon) {
+      updateEffects(dt);
+      updateLootPops(dt);
+      return;
+    }
     if (!S.over) {
       if (S.started) {
         S.timeLeft = Math.max(0, S.timeLeft - dt);
@@ -6189,6 +6194,7 @@
   /* ================= ввод ================= */
   function onPointer(ev) {
     if (!S.active) return;
+    if (S.recon) return; // разведка: только просмотр базы, без высадки
     if (ev.type === 'drag' || ev.type === 'dragstart' || ev.type === 'wheel') dismissPanHint();
     if (ev.type === 'hover') {
       if (ev.tile) S.hover = ev.tile;
@@ -6353,6 +6359,7 @@
     enter(params) {
       params = params || {};
       S.active = true;
+      S.recon = !!params.recon;
       clearTimers();
       S.pve = params.pve || null;
       S.pveResult = null;
@@ -6395,7 +6402,7 @@
       if (C.MIN_ZOOM > 0.1) C.MIN_ZOOM = 0.1;
 
       resetCombat(enemy);
-      buildDeployGrid();
+      if (!S.recon) buildDeployGrid();
       preloadVisibleAssets();
       const fx = fxModule();
       if (fx && typeof fx.clear === 'function') {
@@ -6431,9 +6438,15 @@
         S._offDock = Sky.Bus.on('game:changed', hideDock);
       }
 
-      computeScoreNow();
-      buildUI();
-      showPanHint();
+      if (S.recon) {
+        /* Режим разведки: показываем полную базу, но бой не идёт —
+           HUD и панель войск не создаём, таймер стоит. */
+        if (Sky.Bus && Sky.Bus.emit) Sky.Bus.emit('recon:ready', { enemy: enemy });
+      } else {
+        computeScoreNow();
+        buildUI();
+        showPanHint();
+      }
 
       Sky.Battle.state = S;
       Sky.Battle.enemy = enemy;
@@ -6441,6 +6454,7 @@
 
     exit() {
       S.active = false;
+      S.recon = false;
       clearTimers();
       if (S._offDock) { try { S._offDock(); } catch (e) { /* ignore */ } S._offDock = null; }
       if (S._trayCleanup) { try { S._trayCleanup(); } catch (e) { /* ignore */ } S._trayCleanup = null; }

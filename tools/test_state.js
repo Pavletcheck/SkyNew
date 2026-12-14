@@ -2735,9 +2735,10 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   ok('щит: ПвП с 0 звёзд НЕ выдаёт щит атакующему',
     left === 0 && !fail.shieldUntil, { left, until: fail.shieldUntil });
   const entry = g.attackLog[0];
+  const windGold = Math.round(40 * S.windLootMult());
   ok('журнал: запись ПвП хранит звёзды, %, лут, кубки, дату',
     !!entry && entry.type === 'pvp' && entry.stars === 0 && entry.percent === 21 &&
-    entry.trophies === -8 && entry.loot.gold === 40 && typeof entry.at === 'number',
+    entry.trophies === -8 && entry.loot.gold === windGold && typeof entry.at === 'number',
     entry);
 
   g.shieldUntil = 0;
@@ -3326,9 +3327,10 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
     loot: { gold: 0, elixir: 0, dark: 50 }
   });
   off();
+  const darkExp = Math.round(50 * S.windLootMult());
   ok('L8: тёмный лут без склада не начисляется и не теряется молча',
-    S.amount('dark') === 0 && events.some(e => e.cur === 'dark' && e.amount === 50) &&
-    !!res.lootBlocked && res.lootBlocked.dark === 50 &&
+    S.amount('dark') === 0 && events.some(e => e.cur === 'dark' && e.amount === darkExp) &&
+    !!res.lootBlocked && res.lootBlocked.dark === darkExp &&
     !!g.lootNotice && g.lootNotice.cur === 'dark',
     { dark: S.amount('dark'), events: events, blocked: res.lootBlocked, notice: g.lootNotice });
 }
@@ -3343,14 +3345,15 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
     stars: 2, percent: 50, trophies: 20, th: 3,
     loot: { gold: 100, elixir: 50, dark: 0 }
   }, { deferLoot: true });
+  const goldExp = Math.round(100 * S.windLootMult());
   ok('M4: отложенный лут не начисляется до подтверждения',
     S.amount('gold') === 0 && S.amount('elixir') === 1000 &&
-    res.lootDeferred === true && S.pendingBattleLoot().gold === 100,
+    res.lootDeferred === true && S.pendingBattleLoot().gold === goldExp,
     { gold: S.amount('gold'), pending: S.pendingBattleLoot(), res: res });
 
   const claim = S.claimBattleLoot();
   ok('M4: подтверждение начисляет отложенный лут',
-    claim.ok && S.amount('gold') === 100 && S.pendingBattleLoot().gold === 0,
+    claim.ok && S.amount('gold') === goldExp && S.pendingBattleLoot().gold === 0,
     { claim: claim, gold: S.amount('gold') });
 }
 
