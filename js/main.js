@@ -255,11 +255,29 @@
 
   /* ================= цикл ================= */
   let last = 0;
+  let lastDraw = 0;
   let frameCount = 0;
   let fpsTime = 0;
+  let loopStarted = false;
+
+  function startLoop() {
+    if (loopStarted) return;
+    loopStarted = true;
+    lastDraw = 0;
+    requestAnimationFrame(frame);
+  }
 
   function frame(ts) {
     requestAnimationFrame(frame);
+    // Вкладка/окно скрыто — не тратим батарею и не греем устройство.
+    if (document.hidden) { lastDraw = 0; last = ts; return; }
+    // Сцена ещё не открыта (лоадер/гейт 12+): рисовать нечего.
+    if (!Scenes.current) { last = ts; return; }
+    /* Деревня — спокойная изометрия, ей хватает 30 fps; бой — 60.
+       Заодно ограничиваем 120-герцовые экраны. */
+    const capFps = Scenes.currentName === 'village' ? 30 : 60;
+    if (lastDraw && ts - lastDraw < (1000 / capFps) - 2) return;
+    lastDraw = ts;
     // реальное время кадра — для метра FPS (без потолка 0.05)
     let rawDt = last ? (ts - last) / 1000 : 0.016;
     if (!(rawDt > 0)) rawDt = 0.016;
@@ -408,6 +426,7 @@
     const ui = document.getElementById('ui');
     if (ui) ui.classList.remove('hidden');
     Scenes.go('village');
+    startLoop();
     Sky.Platform.gameReady();
     startBackgroundPreload();
   }
@@ -568,8 +587,6 @@
         if (Sky.UI && Sky.UI.openProfile) Sky.UI.openProfile({ fromLoader: true });
       });
     }
-
-    requestAnimationFrame(frame);
 
     // Фоновая проверка обновлений при возврате на вкладку (раз в 5 минут).
     if (Sky.Update && Sky.Update.watch) {

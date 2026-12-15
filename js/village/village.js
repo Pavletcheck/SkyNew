@@ -1840,24 +1840,35 @@
     },
 
     draw(ctx, now) {
-      // небо
-      const g = ctx.createLinearGradient(0, 0, 0, Iso.H);
-      g.addColorStop(0, '#3d86cd');
-      g.addColorStop(0.45, '#79bceb');
-      g.addColorStop(1, '#cfeaff');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, Iso.W, Iso.H);
+      // небо и солнце — статичный фон, кэшируем (раньше градиенты
+      // создавались и пересоздавались на каждом кадре)
+      const skyW = Iso.W, skyH = Iso.H;
+      const skyKey = skyW + 'x' + skyH;
+      if (!this._sky || this._skyKey !== skyKey) {
+        const cv = document.createElement('canvas');
+        cv.width = Math.max(1, Math.round(skyW));
+        cv.height = Math.max(1, Math.round(skyH));
+        const sc = cv.getContext('2d');
+        const g = sc.createLinearGradient(0, 0, 0, skyH);
+        g.addColorStop(0, '#3d86cd');
+        g.addColorStop(0.45, '#79bceb');
+        g.addColorStop(1, '#cfeaff');
+        sc.fillStyle = g;
+        sc.fillRect(0, 0, skyW, skyH);
 
-      // солнце
-      const sunX = Iso.W * 0.82, sunY = Iso.H * 0.12;
-      const sun = ctx.createRadialGradient(sunX, sunY, 10, sunX, sunY, 190);
-      sun.addColorStop(0, 'rgba(255,248,198,.95)');
-      sun.addColorStop(0.25, 'rgba(255,240,170,.55)');
-      sun.addColorStop(1, 'rgba(255,240,170,0)');
-      ctx.fillStyle = sun;
-      ctx.beginPath();
-      ctx.arc(sunX, sunY, 190, 0, Math.PI * 2);
-      ctx.fill();
+        const sunX = skyW * 0.82, sunY = skyH * 0.12;
+        const sun = sc.createRadialGradient(sunX, sunY, 10, sunX, sunY, 190);
+        sun.addColorStop(0, 'rgba(255,248,198,.95)');
+        sun.addColorStop(0.25, 'rgba(255,240,170,.55)');
+        sun.addColorStop(1, 'rgba(255,240,170,0)');
+        sc.fillStyle = sun;
+        sc.beginPath();
+        sc.arc(sunX, sunY, 190, 0, Math.PI * 2);
+        sc.fill();
+        this._sky = cv;
+        this._skyKey = skyKey;
+      }
+      ctx.drawImage(this._sky, 0, 0, skyW, skyH);
 
       this.drawClouds(ctx, now);
       this.drawBirds(ctx, now);
