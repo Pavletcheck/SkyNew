@@ -273,9 +273,9 @@
     if (document.hidden) { lastDraw = 0; last = ts; return; }
     // Сцена ещё не открыта (лоадер/гейт 12+): рисовать нечего.
     if (!Scenes.current) { last = ts; return; }
-    /* Деревня — спокойная изометрия, ей хватает 30 fps; бой — 60.
-       Заодно ограничиваем 120-герцовые экраны. */
-    const capFps = Scenes.currentName === 'village' ? 30 : 60;
+    /* Все сцены, включая деревню, — до 60 fps; 120-герцовые экраны
+       ограничиваем, чтобы не жечь батарею впустую. */
+    const capFps = 60;
     if (lastDraw && ts - lastDraw < (1000 / capFps) - 2) return;
     lastDraw = ts;
     // реальное время кадра — для метра FPS (без потолка 0.05)
