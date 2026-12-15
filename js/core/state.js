@@ -383,6 +383,7 @@
           this.migrateLayout();
           const loadNow = Date.now();
           g.offlineSummary = this._buildOfflineSummary(g, prevSeen, loadNow);
+          if ((Number(g.tutorial) || 0) < 6) g.offlineSummary = null;
           this.tick(true);
           this.syncBuilders();
           if (usedPreload) {
@@ -3502,6 +3503,9 @@
 
     /* ================= «Пока тебя не было» ================= */
     _buildOfflineSummary(g, prevSeen, now) {
+      /* Новый игрок (туториал ещё не пройден) не должен видеть
+         «Пока тебя не было» после первого запуска. */
+      if (!g || (Number(g.tutorial) || 0) < 6) return null;
       const ms = now - prevSeen;
       if (!(ms >= 5 * 60 * 1000)) return null;
       const hours = Math.min(24, ms / 3600000);

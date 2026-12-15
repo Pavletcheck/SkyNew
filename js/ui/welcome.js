@@ -37,6 +37,10 @@
     const S = Sky.State;
     const g = S && S.game;
     if (!g || !S.takeOfflineSummary) return;
+    if ((Number(g.tutorial) || 0) < 6) {
+      if (g.offlineSummary) g.offlineSummary = null;
+      return;
+    }
     const sum = S.takeOfflineSummary();
     if (!sum) return;
     shown = true;

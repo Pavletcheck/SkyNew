@@ -3422,6 +3422,9 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   ok('ветер: один и тот же за день', w1.id === w2.id && w1.air >= 1 && w1.loot >= 1, w1);
 
   const prev = Date.now() - 6 * 3600 * 1000;
+  ok('возврат: новый игрок не видит «Пока тебя не было»',
+    S._buildOfflineSummary(g, prev, Date.now()) === null, g.tutorial);
+  g.tutorial = 6;
   const sum = S._buildOfflineSummary(g, prev, Date.now());
   ok('возврат: сводка считает офлайн и ресурсы',
     !!sum && sum.ms >= 5 * 3600 * 1000 &&
