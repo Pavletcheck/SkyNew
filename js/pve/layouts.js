@@ -1,50 +1,59 @@
-/* SkyNew — ПвЕ-раскладки баз: генератор 50 стратегических баз по 26 архетипам.
+/* SkyNew — ПвЕ-раскладки баз: осмысленный генератор 50 баз по 26 архетипам.
    ------------------------------------------------------------------
    Sky.PveLayouts.build(level) -> layout | null
-     {
-       th: 1..10,
-       buildings: [{ type, level, x, y, w, h, hp, maxHp, def, ld, wall }],
-       walls:     [{ x, y, level, hp, def, ... }],
-       loot:      { gold, elixir, dark },
-       rings:     [rInner, rOuter],   // радиусы колец (для ИИ и подсветки)
-       compartments, specId
-     }
-   `buildings` содержит и стены (как Sky.EnemyBase), чтобы сцена боя
-   обрабатывала их тем же кодом; `walls` — тот же массив объектов.
 
-   АЛГОРИТМ
-   1. Радиусы колец и сами стены зависят только от TH и limits[maxWalls],
-      поэтому база всегда влезает в бюджет стен. Внешнее кольцо — визитная
-      карточка, внутреннее (с TH4) — цитадель.
-   2. Ворота вырезаются в готовом контуре (2–3 штуки по 2 клетки), от них
-      наружу/внутрь резервируется коридор, в котором не ставятся здания.
-   3. Перегородки-«спицы» делят пояс и ядро на камеры; в каждой спице
-      оставлен проход в 1 клетку — это и есть фаннелинг.
-   4. Здания ставятся по зонам (ядро / пояс / внешний слой) в порядке
-      ценности: цитадель → казна → оборона → добыча. Место выбирается
-      детерминированным перебором со счётом: близость к идеальному
-      радиусу, расстояние до стены, разброс по углам, симметрия.
-   5. Симметрия 4/2/3 реализована группповой постановкой: нашли точку —
-      отразили/повернули и поставили всю группу. Поэтому базы читаются
-      как настоящие макеты обороны, а не как случайный мусор.
-   6. Уровень сложности (level.params 1..5 внутри Цитадели) управляет
-      долей лимитов, числом спиц и числом стен: от «простой» до
-      «максимально плотной». Внутри генератора шкала растягивается до
-      1..10, поэтому финальный уровень региона так же плотен, как
-      прежний десятый.
-   7. Лут — 15–25 % от фактической ёмкости складов × Sky.Data.economy.costScale.
+   Стратегии, которые заложены в генератор (без копирования чужих баз):
+   • Назначение базы (purpose/role): farm-база выносит Цитадель наружу или
+     в пояс как приманку и прячет склады; war/trophy/hybrid держат Цитадель
+     в центре; босс региона — самый плотный вариант (полные лимиты, узкие
+     ворота, максимум секций и ловушек).
+   • Компартменты, а не одно кольцо: внешнее/внутреннее кольцо + спицы
+     (диагональные и осевые) с проходом в 1 клетку + перегородки ядра.
+   • Ворота: 2–4 прореза в кольцах, от них резервируется коридор (здания
+     туда не ставятся) — это воронка с ловушками. Внутренние ворота
+     соосны внешним; боковые ворота без внутреннего прохода упираются в
+     стену и работают как тупиковая воронка.
+   • Зоны: ядро (Цитадель, склады, Касл, лаборатория, splash/ключевая
+     оборона), пояс/средний слой (ПВО врозь, пушки/башни), снаружи
+     (добыча, лагеря, казармы, хижины — буфер). Склады всегда внутри стен.
+   • Симметрия: группы 4 (поворот 90°) и 2 (зеркало/противоположные точки)
+     ставятся целиком; при симметрии 3 ПВО расставляются по углам через
+     угловое расталкивание. Ловушки — в коридорах у ворот и в проходах
+     перегородок, воздушные — рядом с ПВО.
+   • Прогрессия: внутри Цитадели 5 уровней: доля лимитов 50→100 %,
+     стены от ~74 % до 100 % лимита, ловушки 34→100 %, число ворот
+     уменьшается. Пятый уровень — босс региона.
    ------------------------------------------------------------------ */
 (function () {
   'use strict';
   window.Sky = window.Sky || {};
   const C = Sky.Config;
   const N = (C && C.GRID) || 44;
-  const CX = (N / 2) | 0;
-  const CY = CX;
+  const CX = N / 2;
+  const CY = N / 2;
   const MARGIN = 2;
   const TAU = Math.PI * 2;
+  const SHARE = [0.50, 0.625, 0.75, 0.875, 1.00];
+  const TRAP_SHARE = [0.34, 0.50, 0.68, 0.84, 1.00];
+  /* Целевое число стен по Цитадели и номеру уровня (1..5).
+     Таблица подобрана так, чтобы:
+       • значение не превышало maxWalls и было не меньше колец архетипа;
+       • стены монотонно росли по всей кампании 1→50 (HP не падает);
+       • внутри базы оставалось место под все здания, включая плотные
+         боссовые раскладки TH8–TH10. */
+  const WALL_TARGETS = {
+    2: [24, 24, 24, 24, 25],
+    3: [44, 45, 46, 47, 48],
+    4: [68, 70, 72, 73, 75],
+    5: [88, 89, 90, 91, 92],
+    6: [112, 113, 114, 116, 118],
+    7: [134, 136, 138, 140, 142],
+    8: [152, 155, 158, 161, 164],
+    9: [175, 179, 183, 187, 191],
+    10: [195, 199, 203, 207, 211]
+  };
 
-  /* ---------- детерминированный ГПСЧ ---------- */
+  /* ---------- детерминированный ГПСЧ и утилиты ---------- */
   function mulberry32(a) {
     return function () {
       a |= 0;
@@ -56,6 +65,22 @@
   }
 
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+
+  function hashJit(x, y, type, seed) {
+    let h = (Math.imul((x + 1) | 0, 374761393) ^
+      Math.imul((y + 1) | 0, 668265263) ^
+      Math.imul((String(type).length + 17) | 0, 2246822519) ^
+      (seed >>> 0)) >>> 0;
+    h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0;
+    h ^= h >>> 13;
+    return (h >>> 0) / 4294967296;
+  }
+
+  function angDiff(a, b) {
+    let d = Math.abs(a - b);
+    if (d > Math.PI) d = TAU - d;
+    return d;
+  }
 
   /* ---------- данные зданий ---------- */
   function defOf(type) {
@@ -92,11 +117,14 @@
     return t.levels[clamp(th - 1, 0, t.levels.length - 1)] || null;
   }
 
-  /* ---------- геометрия колец ----------
-     Кольцо радиуса r — рамка 2r×2r: клетки с координатами
-     x = CX-r .. CX+r-1 и y = CY-r .. CY+r-1 по периметру.
-     cut — срезанные углы (октагон), как у аккуратных баз:
-     экономит стены и красиво читается. */
+  function categoryOf(type) {
+    const d = defOf(type);
+    return (d && d.category) || 'other';
+  }
+
+  /* ---------- геометрия кольца ---------- */
+  /* Квадрат/октагона с срезанными углами. Относительные координаты
+     -r .. r-1 симметричны относительно центра (CX, CY). */
   function squareCells(r, cut) {
     const out = [];
     const top = -r, bot = r - 1;
@@ -116,72 +144,129 @@
     return out;
   }
 
-  function diamondCells(r) {
+  function ringCellsAbs(r, cut, diamond) {
     const out = [];
-    for (let x = -r; x <= r; x++) {
-      const k = r - Math.abs(x);
-      out.push([x, -k]);
-      if (k > 0) out.push([x, k]);
+    if (diamond) {
+      for (let x = CX - r; x <= CX + r - 1; x++) {
+        const dx = x + 0.5 - CX;
+        const rem = r - Math.abs(dx);
+        if (rem <= 0) continue;
+        const y1 = Math.round(CY + rem - 0.5);
+        const y2 = Math.round(CY - rem - 0.5);
+        out.push([x, y1]);
+        if (y2 !== y1) out.push([x, y2]);
+      }
+    } else {
+      const rel = squareCells(r, cut);
+      for (let i = 0; i < rel.length; i++) {
+        out.push([CX + rel[i][0], CY + rel[i][1]]);
+      }
     }
     return out;
   }
 
-  function sideOfCell(x, y) {
-    const dx = x - CX, dy = y - CY;
+  function sideOf(x, y) {
+    const dx = x + 0.5 - CX, dy = y + 0.5 - CY;
     if (Math.abs(dx) >= Math.abs(dy)) return dx >= 0 ? 'E' : 'W';
     return dy >= 0 ? 'S' : 'N';
   }
 
-  /* ---------- радиальные лимиты по Цитадели ---------- */
-  /* Внешний радиус: 17–29 клеток в поперечнике. */
-  const OUT_R = [0, 6, 8, 9, 10, 11, 12, 13, 15, 16];
+  function tangentOf(side, x, y) {
+    if (side === 'N' || side === 'S') return x + 0.5 - CX;
+    return y + 0.5 - CY;
+  }
+
+  function sideAngle(side) {
+    if (side === 'N') return -Math.PI / 2;
+    if (side === 'S') return Math.PI / 2;
+    if (side === 'E') return 0;
+    return Math.PI;
+  }
 
   /* ================================================================
      Генератор одной базы
      ================================================================ */
   function generate(level, spec) {
     const th = clamp(level.th | 0, 1, (C && C.MAX_TH) || 10);
-    // params теперь 1..5 (номер уровня внутри Цитадели). Растягиваем
-    // шкалу до прежних 1..10: 1, 3, 6, 8, 10 — прогрессия сохраняется,
-    // а старые данные с params 6..10 продолжают работать как раньше.
-    const rawParam = level.params | 0 || 1;
-    const param = rawParam > 5
-      ? clamp(rawParam, 1, 10)
-      : 1 + Math.round((clamp(rawParam, 1, 5) - 1) * 9 / 4);
-    const rng = mulberry32(((level.seed | 0) >>> 0) || 1234567);
+    const rawP = level.params | 0 || 1;
+    const param = rawP > 5
+      ? clamp(1 + Math.round((clamp(rawP, 1, 10) - 1) * 4 / 9), 1, 5)
+      : clamp(rawP, 1, 5);
+    const diff = rawP > 5 ? clamp(rawP, 1, 10) : 1 + Math.round((param - 1) * 9 / 4);
+    const role = (level && level.role) || (Sky.PveLayoutData && Sky.PveLayoutData.roleFor
+      ? Sky.PveLayoutData.roleFor(th, param) : (param === 5 ? 'boss' : spec.purpose || 'hybrid'));
+    const seed = ((level.seed | 0) >>> 0) || 1234567;
+    const rng = mulberry32(seed);
     const thData = thDataFor(th);
     const limits = (thData && thData.limits) || {};
     const wallLimit = Math.max(0, limits.wall | 0);
     const wallLevel = levelFor('wall', th);
+    const sim = spec.symmetry || 1;
 
-    // «Ромб» строим как октагон: на сетке 1×1 чистый ромб даёт стены,
-    // касающиеся только углами, и в превью читается как пунктир.
-    const geom = 'square';
-    const hasWalls = wallLimit > 0 && th >= 2;
-    let rO = hasWalls ? OUT_R[th - 1] : 6;
-    if (th === 2) rO = 5;
-    const rI = (hasWalls && th >= 5) ? rO - 5 : 0;
-    const cut = spec.geometry === 'diamond' ? 2
-      : (th <= 2 ? 1 : th === 3 || th === 4 ? 2 : 1);
-    // «Ядро» для одной рамки — весь двор; с TH5 — только внутреннее кольцо.
-    // У «Ворон» ядро расширено на 2 клетки, а остаток пояса остаётся
-    // мёртвой зоной — это и есть узнаваемый силуэт th9_crows.
-    const coreR = rI ? rI : rO;
-    // «Мёртвая зона» (th9_crows): ядро меньше, между ним и внешним кольцом
-    // остаётся пустая полоса, а оборона вынесена на внешний край пояса.
-    const dead = !!spec.deadzone && rI > 0;
-    const coreLimit = dead ? Math.max(4, rI - 2) : coreR;
+    /* ---------- план колец по Цитадели/архетипу ---------- */
+    const geom = (spec.geometry === 'diamond' && th === 3) ? 'diamond' : 'square';
+    const isDiamond = geom === 'diamond';
+    let rO = 0, rI = 0, cutO = 0, cutI = 0;
+    if (th === 1) {
+      rO = 0; rI = 0;
+    } else if (th === 2) {
+      if (spec.id === 'th2_two_cell') { rO = 5; cutO = 3; rI = 0; }
+      else { rO = 6; cutO = 4; rI = 0; }
+    } else if (th === 3) {
+      if (isDiamond) { rO = 11; cutO = 0; rI = 0; }
+      else { rO = 8; cutO = 3; rI = 0; }
+    } else if (th === 4) {
+      if (spec.style === 'ring') { rO = 10; cutO = 4; rI = 3; cutI = 1; }
+      else { rO = 10; cutO = 3; rI = 0; }
+    } else if (th === 5) {
+      rO = 11; cutO = 3; rI = 5; cutI = 3;
+    } else if (th === 6) {
+      rO = 12; cutO = 3; rI = 7; cutI = 3;
+    } else if (th === 7) {
+      rO = 14; cutO = 3; rI = 8; cutI = 3;
+    } else if (th === 8) {
+      rO = 15; cutO = 3; rI = 9; cutI = 3;
+    } else if (th === 9) {
+      rO = 16; cutO = 3; rI = spec.deadzone ? 9 : 10; cutI = 3;
+    } else {
+      rO = 16; cutO = 2; rI = 10; cutI = 3;
+    }
+    const hasWalls = wallLimit > 0 && th >= 2 && rO > 0;
+    if (!hasWalls) { rO = 0; rI = 0; }
 
-    const occ = new Uint8Array(N * N);   // стены + здания
-    const lane = new Uint8Array(N * N);  // коридоры от ворот (здания нельзя)
-    const gate = new Uint8Array(N * N);  // клетки ворот
-
+    const SIZE = N * N;
+    const wallG = new Uint8Array(SIZE);
+    const gateG = new Uint8Array(SIZE);
+    const laneG = new Uint8Array(SIZE);
+    const bldG = new Uint8Array(SIZE);
+    const solid = new Int32Array((N + 1) * (N + 1));
     const buildings = [];
     const walls = [];
-    const solid = new Int32Array((N + 1) * (N + 1)); // префиксные суммы occ
+    const traps = [];
+    const passageCells = [];
+    const gateCellsAll = [];
+    const gateInfo = Object.create(null);
 
+    function idx(x, y) { return y * N + x; }
+    function inField(x, y) { return x >= 0 && y >= 0 && x < N && y < N; }
     function inBounds(x, y, w, h) {
       return x >= MARGIN && y >= MARGIN && x + w <= N - MARGIN && y + h <= N - MARGIN;
+    }
+    function cellMetric(x, y) {
+      const dx = x + 0.5 - CX, dy = y + 0.5 - CY;
+      return isDiamond ? Math.abs(dx) + Math.abs(dy) : Math.max(Math.abs(dx), Math.abs(dy));
+    }
+    function interiorMax(r) { return isDiamond ? r - 1 : r - 1.5; }
+    function rectRange(x, y, w, h) {
+      let mn = 1e9, mx = -1e9;
+      for (let yy = y; yy < y + h; yy++) {
+        for (let xx = x; xx < x + w; xx++) {
+          const d = cellMetric(xx, yy);
+          if (d < mn) mn = d;
+          if (d > mx) mx = d;
+        }
+      }
+      return { min: mn, max: mx };
     }
 
     function rebuildSolid() {
@@ -190,251 +275,641 @@
       for (let y = 0; y < N; y++) {
         let row = 0;
         for (let x = 0; x < N; x++) {
-          row += occ[y * N + x] ? 1 : 0;
+          const k = y * N + x;
+          if (wallG[k] || gateG[k] || laneG[k] || bldG[k]) row++;
           solid[(y + 1) * S + (x + 1)] = solid[y * S + (x + 1)] + row;
         }
       }
     }
-
     function rectSum(x, y, s) {
       const S = N + 1;
       const x2 = x + s, y2 = y + s;
       return solid[y2 * S + x2] - solid[y * S + x2] - solid[y2 * S + x] + solid[y * S + x];
     }
-
-    function laneFree(x, y, s) {
-      for (let yy = y; yy < y + s; yy++) {
-        for (let xx = x; xx < x + s; xx++) {
-          if (lane[yy * N + xx]) return false;
-        }
-      }
-      return true;
-    }
-
-    function freeSolid(x, y, s) {
+    function rectFree(x, y, s) {
       if (!inBounds(x, y, s, s)) return false;
       return rectSum(x, y, s) === 0;
     }
 
-    function free(x, y, s) {
-      return freeSolid(x, y, s) && laneFree(x, y, s);
-    }
-
-    /* ---------- стены ---------- */
-    function ringOrdered(r) {
-      const rel = geom === 'diamond' ? diamondCells(r) : squareCells(r, cut);
-      rel.sort(function (a, b) {
-        return Math.atan2(a[1] + 0.5, a[0] + 0.5) - Math.atan2(b[1] + 0.5, b[0] + 0.5);
-      });
-      const out = [];
-      for (let i = 0; i < rel.length; i++) {
-        const x = CX + rel[i][0], y = CY + rel[i][1];
-        if (x >= 0 && y >= 0 && x < N && y < N) out.push([x, y]);
-      }
-      return out;
-    }
-
-    function reserveLane(gx, gy, len) {
-      const dx = gx - CX, dy = gy - CY;
-      let nx = 0, ny = 0;
-      if (Math.abs(dx) >= Math.abs(dy)) nx = dx >= 0 ? 1 : -1;
-      else ny = dy >= 0 ? 1 : -1;
-      for (let s = 1; s <= len; s++) {
-        const x = gx + nx * s, y = gy + ny * s;
-        if (x >= 0 && y >= 0 && x < N && y < N) lane[y * N + x] = 1;
-      }
-    }
-
-    function addRing(r, gateCount, gateWidth, laneLen, avoidDiag) {
-      if (!r) return;
-      const cells = ringOrdered(r);
-      if (!cells.length) return;
-      const sides = ['N', 'E', 'S', 'W'];
-      for (let i = sides.length - 1; i > 0; i--) {
-        const j = (rng() * (i + 1)) | 0;
-        const t = sides[i]; sides[i] = sides[j]; sides[j] = t;
-      }
-      const skip = new Uint8Array(cells.length);
-      let opened = 0;
-      for (let si = 0; si < sides.length && opened < gateCount; si++) {
-        const side = sides[si];
-        const idx = [];
-        for (let i = 0; i < cells.length; i++) {
-          if (sideOfCell(cells[i][0], cells[i][1]) !== side) continue;
-          // Ворота не ставим на диагоналях: там проходят спицы-перегородки,
-          // иначе ширина стен «плавает» от seed к seed.
-          const dx = Math.abs(cells[i][0] - CX), dy = Math.abs(cells[i][1] - CY);
-          if (avoidDiag && Math.abs(dx - dy) <= 1) continue;
-          idx.push(i);
-        }
-        if (idx.length < gateWidth + 1) continue;
-        const gw = Math.min(gateWidth, idx.length - 1);
-        const t = 0.26 + rng() * 0.46;
-        const pos = Math.min(idx.length - gw, Math.floor(t * (idx.length - gw)));
-        for (let k = 0; k < gw; k++) {
-          const ci = idx[pos + k];
-          skip[ci] = 1;
-          const gx = cells[ci][0], gy = cells[ci][1];
-          gate[gy * N + gx] = 1;
-          if (laneLen) reserveLane(gx, gy, laneLen);
-        }
-        opened++;
-      }
-      for (let i = 0; i < cells.length; i++) {
-        if (skip[i]) continue;
-        const x = cells[i][0], y = cells[i][1];
-        if (!inBounds(x, y, 1, 1)) continue;
-        if (occ[y * N + x]) continue;
-        occ[y * N + x] = 1;
-        walls.push({ x: x, y: y, level: wallLevel });
-      }
-    }
-
-    const gateWidth = (spec.wideGate ? 3 : 2) + (th === 2 ? 1 : 0);
-    // Чем выше уровень внутри Цитадели, тем меньше ворот (и тем больше стен):
-    // учебные базы открытые, финальные — с двумя узкими проходами.
-    let outerGates = param >= 8 ? 2 : 3;
-    if (spec.gates && th >= 4) outerGates = Math.min(outerGates, spec.gates);
-    if (th === 2) outerGates = 3;
+    /* ---------- кольца, ворота и проходы ---------- */
+    let outerRingCells = [];
+    let innerRingCells = [];
+    let innerGateSides = [];
     if (hasWalls) {
-      addRing(rO, outerGates, gateWidth, 5);
-      if (rI) addRing(rI, 2, 2, 0, false);
-      rebuildSolid();
-    }
+      outerRingCells = ringCellsAbs(rO, cutO, isDiamond);
+      if (rI > 0) innerRingCells = ringCellsAbs(rI, cutI, isDiamond);
 
-    /* Целевое число стен: зависит только от Цитадели и номера уровня,
-       поэтому суммарное HP гарантированно растёт от уровня к уровню. */
-    const prevWalls = th >= 2
-      ? ((Sky.Data.townHall.levels[th - 2] || {}).maxWalls | 0) : 0;
-    const wallTarget = !hasWalls ? 0 : Math.min(wallLimit, Math.max(prevWalls,
-      Math.round(wallLimit * (0.80 + 0.0222 * (param - 1))), walls.length + 4));
+      let gateW = spec.wideGate ? 3 : 2;
+      if (th === 2) gateW = 2;
+      if (isDiamond) gateW = 2;
 
-    /* ---------- цитадель ---------- */
-    function placeTownHall() {
-      const s = 4;
-      if (spec.thOutside) {
-        // Приманка: снаружи у стены, ближе к углу.
-        let best = null, bestScore = 1e9;
-        for (let y = MARGIN; y + s <= N - MARGIN; y++) {
-          for (let x = MARGIN; x + s <= N - MARGIN; x++) {
-            const dx = x + 2 - CX, dy = y + 2 - CY;
-            const rad = Math.max(Math.abs(dx), Math.abs(dy));
-            if (rad < rO) continue;
-            if (!freeSolid(x, y, s)) continue;
-            const ang = Math.abs(Math.atan2(dy, dx));
-            const score = Math.abs(rad - (rO + 1.6)) * 1.2 +
-              Math.min(Math.abs(ang - Math.PI / 4), Math.abs(ang - 3 * Math.PI / 4)) * 2.2;
-            if (score < bestScore) { bestScore = score; best = [x, y]; }
+      let gateCount = spec.gates || 2;
+      if (th === 2 && spec.id === 'th2_two_cell') gateCount = 2;
+      else if (th === 2) gateCount = 2;
+      else if (sim === 4 && gateCount >= 3) {
+        // 4-кратная симметрия: либо 4 открытых ворот (обучающий уровень),
+        // либо 2 узких противоположных (сильный/боссовый).
+        gateCount = param <= 2 ? 4 : 2;
+      } else if (param <= 1) {
+        gateCount = Math.min(4, gateCount + 1);
+      }
+
+      const baseSides = ['N', 'E', 'S', 'W'];
+      const off = seed % 4;
+      let sideOrder;
+      if (sim === 4) sideOrder = ['N', 'S', 'E', 'W'];
+      else if (sim === 2) sideOrder = ['E', 'W', 'N', 'S'];
+      else sideOrder = [baseSides[off], baseSides[(off + 2) % 4],
+        baseSides[(off + 1) % 4], baseSides[(off + 3) % 4]];
+      const gateSides = sideOrder.slice(0, Math.min(4, gateCount));
+
+      function pickGateCells(ringCells, side, width) {
+        const list = [];
+        for (let i = 0; i < ringCells.length; i++) {
+          const c = ringCells[i];
+          if (sideOf(c[0], c[1]) === side) list.push(c);
+        }
+        list.sort(function (a, b) {
+          const ta = tangentOf(side, a[0], a[1]);
+          const tb = tangentOf(side, b[0], b[1]);
+          if (ta !== tb) return ta - tb;
+          return a[0] - b[0] || a[1] - b[1];
+        });
+        if (list.length < width) return [];
+        let bestI = 0, bestScore = 1e9;
+        for (let i = 0; i + width <= list.length; i++) {
+          let sc = 0;
+          for (let k = 0; k < width; k++) sc += Math.abs(tangentOf(side, list[i + k][0], list[i + k][1]));
+          if (sc < bestScore) { bestScore = sc; bestI = i; }
+        }
+        return list.slice(bestI, bestI + width);
+      }
+
+      const outerGateSet = Object.create(null);
+      for (let si = 0; si < gateSides.length; si++) {
+        const side = gateSides[si];
+        const cells = pickGateCells(outerRingCells, side, gateW);
+        if (cells.length < gateW) continue;
+        gateInfo[side] = { side: side, cells: cells, width: gateW };
+        for (let i = 0; i < cells.length; i++) {
+          outerGateSet[cells[i][0] + ',' + cells[i][1]] = 1;
+          gateCellsAll.push(cells[i]);
+        }
+      }
+
+      const innerGateSet = Object.create(null);
+      const activeOuterSides = Object.keys(gateInfo);
+      if (rI > 0 && activeOuterSides.length) {
+        let pair = null;
+        const pairs = [['N', 'S'], ['E', 'W']];
+        for (let i = 0; i < pairs.length; i++) {
+          if (gateInfo[pairs[i][0]] && gateInfo[pairs[i][1]]) { pair = pairs[i]; break; }
+        }
+        innerGateSides = pair ? pair.slice() : activeOuterSides.slice(0, Math.min(2, activeOuterSides.length));
+        for (let si = 0; si < innerGateSides.length; si++) {
+          const side = innerGateSides[si];
+          const cells = pickGateCells(innerRingCells, side, gateW);
+          if (cells.length < gateW) continue;
+          gateInfo['in_' + side] = { side: side, cells: cells, width: gateW };
+          for (let i = 0; i < cells.length; i++) {
+            innerGateSet[cells[i][0] + ',' + cells[i][1]] = 1;
+            gateCellsAll.push(cells[i]);
           }
         }
-        if (best) return place('townhall', best[0], best[1], true);
-        return null;
       }
-      if (spec.thBand && rI) {
-        // Цитадель-буфер в среднем слое (ДЭ-крепость, асимметричный анти-3).
-        const ideal = (rI + rO) * 0.5;
-        let best = null, bestScore = 1e9;
-        for (let y = MARGIN; y + s <= N - MARGIN; y++) {
-          for (let x = MARGIN; x + s <= N - MARGIN; x++) {
-            const dx = x + 2 - CX, dy = y + 2 - CY;
-            const rad = Math.max(Math.abs(dx), Math.abs(dy));
-            if (rad <= rI || rad >= rO) continue;
-            if (!freeSolid(x, y, s)) continue;
-            const ang = Math.atan2(dy, dx);
-            const score = Math.abs(rad - ideal) * 2 + rng() * 1.4 -
-              Math.cos(ang * 2) * 0.8;
-            if (score < bestScore) { bestScore = score; best = [x, y]; }
-          }
-        }
-        if (best) return place('townhall', best[0], best[1], true);
+
+      // Сохраняем клетки ворот как прорези (блокируют здания, но не стены).
+      for (let i = 0; i < gateCellsAll.length; i++) {
+        const c = gateCellsAll[i];
+        if (inField(c[0], c[1])) gateG[idx(c[0], c[1])] = 1;
       }
-      // Ядро. Уровень 1 — цитадель ближе к краю, уровень 10 — в центре.
-      const bias = Math.round((1 - (param - 1) / 9) * 3);
-      const allowed = geom === 'diamond' ? 0 : Math.max(0, coreR - 3);
-      const off = hasWalls ? Math.min(bias, allowed) : 0;
-      const dirs = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
-      const d = dirs[(rng() * dirs.length) | 0];
-      const ox = d[0] * off, oy = d[1] * off;
-      const x = CX - 2 + ox, y = CY - 2 + oy;
-      if (freeSolid(x, y, s)) return place('townhall', x, y, true);
-      if (freeSolid(CX - 2, CY - 2, s)) return place('townhall', CX - 2, CY - 2, true);
-      return null;
+
+      // Стены колец (без ворот).
+      function addWallCell(x, y) {
+        if (!inField(x, y)) return false;
+        const k = idx(x, y);
+        if (wallG[k] || gateG[k]) return false;
+        wallG[k] = 1;
+        walls.push({ x: x, y: y, level: wallLevel });
+        return true;
+      }
+      for (let i = 0; i < outerRingCells.length; i++) {
+        const c = outerRingCells[i];
+        if (outerGateSet[c[0] + ',' + c[1]]) continue;
+        addWallCell(c[0], c[1]);
+      }
+      for (let i = 0; i < innerRingCells.length; i++) {
+        const c = innerRingCells[i];
+        if (innerGateSet[c[0] + ',' + c[1]]) continue;
+        addWallCell(c[0], c[1]);
+      }
     }
 
-    /* ---------- размещение ---------- */
-    function place(type, x, y, ignoreLane) {
-      const s = sizeOf(type)[0];
-      if (ignoreLane ? !freeSolid(x, y, s) : !free(x, y, s)) return null;
-      for (let yy = y; yy < y + s; yy++) {
-        for (let xx = x; xx < x + s; xx++) occ[yy * N + xx] = 1;
-      }
-      rebuildSolid();
-      const b = { type: type, level: levelFor(type, th), x: x, y: y };
-      buildings.push(b);
-      return b;
-    }
+    /* ---------- Цитадель ---------- */
+    const thSize = Math.max(sizeOf('townhall')[0], 4);
+    let thx = CX - 2, thy = CY - 2;
 
-    const placedAngles = Object.create(null);
-    const plannedCount = Object.create(null);
-
-    function extent(x, y, s) {
-      let mn = 1e9, mx = -1e9;
+    function areaClearOfWalls(x, y, s) {
+      if (!inBounds(x, y, s, s)) return false;
       for (let yy = y; yy < y + s; yy++) {
         for (let xx = x; xx < x + s; xx++) {
-          const dx = xx - CX, dy = yy - CY;
-          const d = geom === 'diamond'
-            ? Math.abs(dx) + Math.abs(dy)
-            : Math.max(Math.abs(dx), Math.abs(dy));
-          if (d < mn) mn = d;
-          if (d > mx) mx = d;
+          const k = idx(xx, yy);
+          if (wallG[k] || gateG[k] || bldG[k]) return false;
         }
       }
-      return [mn, mx];
-    }
-
-    function zoneOk(zone, x, y, s) {
-      const e = extent(x, y, s);
-      if (zone === 'core') return e[1] <= coreLimit - 1;
-      if (zone === 'mid') return e[1] <= rO - 1 && e[0] >= (rI || coreR);
-      if (zone === 'outside') return e[0] >= rO;
-      if (zone === 'rim') return e[1] <= rO - 1 && e[0] >= rI + 2;
-      if (zone === 'inside') return e[1] <= rO - 1;
       return true;
     }
 
-    function categoryOf(type) {
-      const d = defOf(type);
-      return (d && d.category) || 'other';
+    function chooseTH() {
+      if (th === 1) return [CX - 2, CY - 2];
+      if (th === 2 && spec.id === 'th2_two_cell') {
+        return [CX - 2, CY];
+      }
+      if (spec.thOutside) {
+        let best = null, bestScore = 1e9;
+        const idealR = rO + 3.2;
+        for (let y = MARGIN; y + 4 <= N - MARGIN; y++) {
+          for (let x = MARGIN; x + 4 <= N - MARGIN; x++) {
+            if (!areaClearOfWalls(x, y, 4)) continue;
+            const r = rectRange(x, y, 4, 4);
+            if (r.min < (isDiamond ? rO + 1 : rO + 0.5)) continue;
+            const dx = x + 2 - CX, dy = y + 2 - CY;
+            const rad = isDiamond ? Math.abs(dx) + Math.abs(dy) : Math.max(Math.abs(dx), Math.abs(dy));
+            const ang = Math.atan2(dy, dx);
+            let dDiag = Math.PI;
+            const diag = [Math.PI / 4, 3 * Math.PI / 4, -Math.PI / 4, -3 * Math.PI / 4];
+            for (let i = 0; i < diag.length; i++) dDiag = Math.min(dDiag, angDiff(ang, diag[i]));
+            const score = Math.abs(rad - idealR) * 1.2 + dDiag * 1.5 +
+              hashJit(x, y, 'th_out', seed) * 0.25;
+            if (score < bestScore) { bestScore = score; best = [x, y]; }
+          }
+        }
+        if (best) return best;
+        return [MARGIN, MARGIN];
+      }
+      if (spec.thBand && rI > 0) {
+        const gatedSides = ['N', 'E', 'S', 'W'].filter(function (s) { return !!gateInfo[s]; });
+        const freeSides = ['N', 'E', 'S', 'W'].filter(function (s) { return !gateInfo[s]; });
+        let targetAng;
+        if (freeSides.length) {
+          let side = freeSides[0];
+          if (freeSides.length > 1) side = freeSides[(seed >> 3) % freeSides.length];
+          targetAng = sideAngle(side);
+        } else {
+          const diag = [Math.PI / 4, -Math.PI / 4, 3 * Math.PI / 4, -3 * Math.PI / 4];
+          targetAng = diag[seed % diag.length];
+        }
+        const maxD = interiorMax(rO);
+        const minD = isDiamond ? rI + 1 : rI + 0.5;
+        const idealR = (rI + rO) * 0.5;
+        let best = null, bestScore = 1e9;
+        for (let y = MARGIN; y + 4 <= N - MARGIN; y++) {
+          for (let x = MARGIN; x + 4 <= N - MARGIN; x++) {
+            if (!areaClearOfWalls(x, y, 4)) continue;
+            const r = rectRange(x, y, 4, 4);
+            if (r.min < minD - 0.001 || r.max > maxD + 0.001) continue;
+            const dx = x + 2 - CX, dy = y + 2 - CY;
+            const rad = isDiamond ? Math.abs(dx) + Math.abs(dy) : Math.max(Math.abs(dx), Math.abs(dy));
+            const ang = Math.atan2(dy, dx);
+            const score = angDiff(ang, targetAng) * 2.2 + Math.abs(rad - idealR) * 0.5 +
+              hashJit(x, y, 'th_band', seed) * 0.2;
+            if (score < bestScore) { bestScore = score; best = [x, y]; }
+          }
+        }
+        if (best) return best;
+      }
+      return [CX - 2, CY - 2];
     }
 
-    function idealFor(type, zone) {
-      const cat = categoryOf(type);
-      if (zone === 'outside') return rO + 2.8;
-      if (zone === 'inside') zone = rI ? 'mid' : 'core';
-      if (zone === 'rim') zone = 'mid';      if (!rI) {
-        // Одна рамка: ядро = весь двор.
-        if (cat === 'defense') return Math.max(3.2, rO - 3.0);
-        if (type === 'clan_castle' || cat === 'storage') return 2.8;
-        return 3.4;
+    const thPos = chooseTH();
+    thx = thPos[0]; thy = thPos[1];
+    // Страховка: если центр занят (например, узкое кольцо), ищем ближайшую
+    // свободную клетку внутри поля.
+    if (!areaClearOfWalls(thx, thy, 4)) {
+      let found = false;
+      for (let rad = 0; rad < 12 && !found; rad++) {
+        for (let dy = -rad; dy <= rad && !found; dy++) {
+          for (let dx = -rad; dx <= rad && !found; dx++) {
+            const x = thx + dx, y = thy + dy;
+            if (areaClearOfWalls(x, y, 4)) { thx = x; thy = y; found = true; }
+          }
+        }
       }
-      if (zone === 'core') {
-        const r = dead ? coreLimit : rI;
-        if (cat === 'defense') return Math.max(3.2, r * 0.85);
-        return Math.max(3.2, r * 0.65);
-      }
-      // Пояс: казна жмётся к ядру, оборона — к внешней стене.
-      if (cat === 'defense') return rO - 2.0;
-      return rI + 1.6;
+    }
+    const thObj = { type: 'townhall', level: levelFor('townhall', th), x: thx, y: thy };
+    buildings.push(thObj);
+    for (let yy = thy; yy < thy + 4; yy++) {
+      for (let xx = thx; xx < thx + 4; xx++) bldG[idx(xx, yy)] = 1;
     }
 
-    // Карта расстояний до ближайшей стены (для «оборона у стены»).
-    const wallDist = new Uint16Array(N * N);
-    function buildWallDist() {
+    /* ---------- коридоры от ворот ---------- */
+    if (hasWalls) {
+      function markLaneCell(x, y) {
+        if (!inField(x, y)) return false;
+        const k = idx(x, y);
+        if (wallG[k] || bldG[k]) return false;
+        laneG[k] = 1;
+        return true;
+      }
+      function corridorFrom(side, gateCells) {
+        const inward = { N: [0, 1], S: [0, -1], E: [-1, 0], W: [1, 0] }[side];
+        const xs = [], ys = [];
+        for (let i = 0; i < gateCells.length; i++) {
+          if (side === 'N' || side === 'S') xs.push(gateCells[i][0]);
+          else ys.push(gateCells[i][1]);
+          markLaneCell(gateCells[i][0], gateCells[i][1]);
+        }
+        // Широкие ворота (3 клетки) резервируют под коридор 2 клетки:
+        // третий столбец остаётся для обороны у ворот, проход не сужается.
+        const laneCells = gateCells.length > 2 ? gateCells.slice(0, 2) : gateCells;
+        // Внешний подход — 2 клетки, чтобы внешние здания не загораживали ворота.
+        for (let step = 1; step <= 2; step++) {
+          let any = false;
+          for (let i = 0; i < laneCells.length; i++) {
+            let x, y;
+            if (side === 'N' || side === 'S') {
+              x = laneCells[i][0];
+              y = laneCells[i][1] - inward[1] * step;
+            } else {
+              y = laneCells[i][1];
+              x = laneCells[i][0] - inward[0] * step;
+            }
+            if (markLaneCell(x, y)) any = true;
+          }
+          if (!any) break;
+        }
+        // Внутренний коридор: для двойного кольца — через пояс до
+        // внутренних ворот и ещё 2 клетки в ядро; для одного кольца —
+        // короткая 3-клеточная воронка у ворот (не съедаем весь двор).
+        const singleRingMax = th === 2 ? 1 : (th <= 4 ? 2 : 3);
+        const coreStop = rI > 0 ? interiorMax(rI) - 0.5 : -1;
+        for (let step = 1; step < N; step++) {
+          if (rI <= 0 && step > singleRingMax) break;
+          let stop = false;
+          const cells = [];
+          for (let i = 0; i < laneCells.length; i++) {
+            let x, y;
+            if (side === 'N' || side === 'S') {
+              x = laneCells[i][0];
+              y = laneCells[i][1] + inward[1] * step;
+            } else {
+              y = laneCells[i][1];
+              x = laneCells[i][0] + inward[0] * step;
+            }
+            if (!inField(x, y)) { stop = true; break; }
+            const cm = cellMetric(x, y);
+            if (cm <= 2.5) { stop = true; break; }
+            if (rI > 0 && cm < coreStop) { stop = true; break; }
+            const k = idx(x, y);
+            if (wallG[k] || bldG[k]) { stop = true; break; }
+            cells.push([x, y]);
+          }
+          if (stop) break;
+          for (let i = 0; i < cells.length; i++) laneG[idx(cells[i][0], cells[i][1])] = 1;
+        }
+      }
+      const outerSides = Object.keys(gateInfo).filter(function (k) { return k.charAt(0) !== 'i'; });
+      for (let i = 0; i < outerSides.length; i++) {
+        const gi = gateInfo[outerSides[i]];
+        corridorFrom(gi.side, gi.cells);
+      }
+      void innerGateSides;
+    }
+
+    /* ---------- перегородки и спицы ---------- */
+    let dividerRuns = 0;
+    let budget = 0;
+
+    function canWallAt(x, y) {
+      if (!inField(x, y)) return false;
+      const k = idx(x, y);
+      if (wallG[k] || gateG[k] || bldG[k] || laneG[k]) return false;
+      return true;
+    }
+
+    function addSegment(cells, meta) {
+      if (!cells || !cells.length || budget <= 0) return 0;
+      const avail = [];
+      for (let i = 0; i < cells.length; i++) {
+        if (canWallAt(cells[i][0], cells[i][1])) avail.push(cells[i]);
+      }
+      if (!avail.length) return 0;
+      let take = avail;
+      let gapIdx = meta && meta.noGap ? -1 : Math.floor(avail.length / 2);
+      let need = avail.length - (gapIdx >= 0 ? 1 : 0);
+      if (need > budget) {
+        if (budget < 2) return 0;
+        take = avail.slice(0, budget);
+        gapIdx = -1;
+        need = take.length;
+      }
+      if (need <= 0 || take.length - (gapIdx >= 0 ? 1 : 0) <= 0) return 0;
+      let added = 0;
+      for (let i = 0; i < take.length; i++) {
+        if (i === gapIdx) continue;
+        const x = take[i][0], y = take[i][1];
+        const k = idx(x, y);
+        if (wallG[k] || gateG[k] || bldG[k] || laneG[k]) continue;
+        wallG[k] = 1;
+        walls.push({ x: x, y: y, level: wallLevel });
+        added++;
+      }
+      if (!added) return 0;
+      budget -= added;
+      dividerRuns++;
+      if (gapIdx >= 0 && take[gapIdx]) passageCells.push(take[gapIdx]);
+      else if (gapIdx < 0 && take.length > 1 && budget >= 0) {
+        // У обрезанного отрезка тоже оставляем намёк на проход: последняя
+        // клетка у свободного конца не стена, а коридор (если там пусто).
+        const end = take[take.length - 1];
+        if (canWallAt(end[0], end[1])) passageCells.push([end[0], end[1]]);
+      }
+      return added;
+    }
+
+    function addDividers() {
+      if (!hasWalls) return;
+      const hardBudget = Math.max(0, wallLimit - walls.length);
+      const wt = WALL_TARGETS[th];
+      const targetWalls = wt ? Math.min(wallLimit, wt[param - 1]) : wallLimit;
+      budget = clamp(targetWalls - walls.length, 0, hardBudget);
+      if (budget <= 0) return;
+
+      // Малая база TH2: короткие перегородки-«створки» у стен делят
+      // двор на две камеры, не мешая двум складам внутри колец.
+      if (th === 2 && spec.id === 'th2_two_cell') {
+        const cells = [[CX - 4, CY - 2], [CX + 3, CY - 2]];
+        addSegment(cells, { noGap: true });
+        padWalls();
+        return;
+      }
+
+      const occupiedByTH = function (x, y) {
+        return x >= thx && x < thx + 4 && y >= thy && y < thy + 4;
+      };
+      void occupiedByTH;
+
+      function innerCornerCell(cells, sx, sy) {
+        let best = null, bestM = -1;
+        for (let i = 0; i < cells.length; i++) {
+          const c = cells[i];
+          const dx = c[0] + 0.5 - CX, dy = c[1] + 0.5 - CY;
+          if ((dx > 0 ? 1 : -1) !== sx || (dy > 0 ? 1 : -1) !== sy) continue;
+          const m = Math.abs(dx) + Math.abs(dy);
+          if (m > bestM || (m === bestM && (!best || c[0] < best[0] || (c[0] === best[0] && c[1] < best[1])))) {
+            bestM = m; best = c;
+          }
+        }
+        return best;
+      }
+
+      function stairPath(start, end) {
+        let cx = start[0], cy = start[1];
+        const cells = [];
+        let phase = 0;
+        let guard = 0;
+        while ((cx !== end[0] || cy !== end[1]) && guard++ < 120) {
+          if (phase === 0) {
+            if (cx !== end[0]) cx += end[0] > cx ? 1 : -1;
+            else cy += end[1] > cy ? 1 : -1;
+          } else {
+            if (cy !== end[1]) cy += end[1] > cy ? 1 : -1;
+            else cx += end[0] > cx ? 1 : -1;
+          }
+          phase ^= 1;
+          if (cx !== end[0] || cy !== end[1]) cells.push([cx, cy]);
+        }
+        return cells;
+      }
+
+      /* Диагональные спицы: от угла внутреннего кольца к углу внешнего. */
+      function addDiagonalSpokes() {
+        if (rI <= 0 || isDiamond) return;
+        const all = [[1, -1], [1, 1], [-1, 1], [-1, -1]];
+        let dirs = [];
+        if (sim === 4) dirs = all.slice();
+        else if (sim === 2) {
+          dirs = param >= 3 ? all.slice() : [[1, -1], [-1, -1]];
+        } else if (sim === 3) {
+          const o = seed % 4;
+          dirs = [all[o], all[(o + 1) % 4], all[(o + 2) % 4]];
+        } else {
+          const o = seed % 4;
+          dirs = [all[o], all[(o + 2) % 4]];
+          if (param >= 3) dirs.push(all[(o + 1) % 4]);
+          if (param >= 5) dirs.push(all[(o + 3) % 4]);
+        }
+        for (let i = 0; i < dirs.length && budget > 0; i++) {
+          const sx = dirs[i][0], sy = dirs[i][1];
+          const a = innerCornerCell(innerRingCells, sx, sy);
+          const b = innerCornerCell(outerRingCells, sx, sy);
+          if (!a || !b) continue;
+          const path = stairPath(a, b);
+          if (path.length >= 2) addSegment(path);
+        }
+      }
+
+      /* Осевые спицы на сторонах без ворот. */
+      function addCardinalSpokes() {
+        if (rI <= 0) return;
+        const sides = ['N', 'E', 'S', 'W'].filter(function (s) {
+          return !gateInfo[s] && !gateInfo['in_' + s];
+        });
+        for (let si = 0; si < sides.length && budget > 0; si++) {
+          const side = sides[si];
+          const cells = [];
+          for (let k = rI + 1; k <= rO - 1; k++) {
+            if (side === 'N') cells.push([CX - 1, CY - k]);
+            else if (side === 'S') cells.push([CX - 1, CY + k - 1]);
+            else if (side === 'E') cells.push([CX + k - 1, CY - 1]);
+            else cells.push([CX - k, CY - 1]);
+          }
+          if (cells.length >= 1) addSegment(cells);
+        }
+      }
+
+      /* Перегородки ядра: от внутреннего кольца к центральному двору. */
+      function addCoreDividers() {
+        if (rI < 6) return;
+        const sides = ['N', 'E', 'S', 'W'].filter(function (s) {
+          return !gateInfo['in_' + s];
+        });
+        for (let si = 0; si < sides.length && budget > 0; si++) {
+          const side = sides[si];
+          const cells = [];
+          for (let k = rI - 1; k >= 4; k--) {
+            if (side === 'N') cells.push([CX - 1, CY - k]);
+            else if (side === 'S') cells.push([CX - 1, CY + k - 1]);
+            else if (side === 'E') cells.push([CX + k - 1, CY - 1]);
+            else cells.push([CX - k, CY - 1]);
+          }
+          if (cells.length >= 1) addSegment(cells);
+        }
+      }
+
+      /* Одно кольцо (TH2–TH4): перегородки от внешнего кольца внутрь. */
+      function addSingleRingDividers() {
+        if (rI > 0) return;
+        const startK = rO - 1;
+        const sides = ['N', 'E', 'S', 'W'].filter(function (s) { return !gateInfo[s]; });
+        for (let si = 0; si < sides.length && budget > 0; si++) {
+          const side = sides[si];
+          const cells = [];
+          for (let k = startK; k >= 4; k--) {
+            if (side === 'N') cells.push([CX - 1, CY - k]);
+            else if (side === 'S') cells.push([CX - 1, CY + k - 1]);
+            else if (side === 'E') cells.push([CX + k - 1, CY - 1]);
+            else cells.push([CX - k, CY - 1]);
+          }
+          if (cells.length >= 1) addSegment(cells);
+        }
+        if (isDiamond) return;
+        const corners = [[1, -1], [1, 1], [-1, 1], [-1, -1]];
+        let dirs;
+        if (sim === 4) dirs = corners.slice();
+        else if (sim === 2) dirs = param >= 3 ? corners.slice() : [[1, -1], [-1, -1]];
+        else if (sim === 3) {
+          const o = seed % 4;
+          dirs = [corners[o], corners[(o + 1) % 4], corners[(o + 2) % 4]];
+        } else {
+          const o = seed % 4;
+          dirs = [corners[o], corners[(o + 2) % 4]];
+          if (param >= 3) dirs.push(corners[(o + 1) % 4]);
+        }
+        for (let i = 0; i < dirs.length && budget > 0; i++) {
+          const sx = dirs[i][0], sy = dirs[i][1];
+          const a = innerCornerCell(outerRingCells, sx, sy);
+          if (!a) continue;
+          // Цель — клетка ближе к центру по той же диагонали.
+          const tx = sx > 0 ? CX + 3 : CX - 4;
+          const ty = sy > 0 ? CY + 3 : CY - 4;
+          const path = stairPath(a, [tx, ty]);
+          // Отбрасываем клетки у самой Цитадели (они всё равно заняты).
+          const trimmed = path.filter(function (c) {
+            return !(c[0] >= thx - 1 && c[0] <= thx + 4 && c[1] >= thy - 1 && c[1] <= thy + 4);
+          });
+          if (trimmed.length >= 2) addSegment(trimmed);
+        }
+      }
+
+      /* Мёртвая зона (Вороны): спицы только в ядре и короткие рёбра у
+         внешнего кольца, чтобы полоса оставалась пустой. */
+      function addDeadzoneRim() {
+        const corners = [[1, -1], [1, 1], [-1, 1], [-1, -1]];
+        for (let i = 0; i < corners.length && budget > 0; i++) {
+          const sx = corners[i][0], sy = corners[i][1];
+          const a = innerCornerCell(outerRingCells, sx, sy);
+          if (!a) continue;
+          const cells = [];
+          for (let k = 1; k <= 4; k++) {
+            const x = a[0] - sx * k;
+            const y = a[1] - sy * k;
+            if (inField(x, y) && cellMetric(x, y) > interiorMax(rO) - 4.5) cells.push([x, y]);
+          }
+          if (cells.length >= 2) addSegment(cells);
+        }
+      }
+
+      if (th === 2) {
+        padWalls();
+        return;
+      }
+      if (rI > 0) {
+        if (spec.deadzone) {
+          addCoreDividers();
+          addDeadzoneRim();
+          addCardinalSpokes();
+        } else {
+          addDiagonalSpokes();
+          addCardinalSpokes();
+          addCoreDividers();
+        }
+      } else {
+        addSingleRingDividers();
+      }
+      padWalls();
+    }
+
+    /* Добираем остаток бюджета стен до целевого числа: утолщаем углы
+       колец/стыки (структурные контрфорсы), сохраняя симметрию. Это не
+       случайный мусор: клетки только вплотную к уже стоящим стенам и
+       вне коридоров/ворот. */
+    function padWalls() {
+      if (budget <= 0 || rO <= 0) return;
+      const corners = [
+        [CX - rO + 1, CY - rO + 1], [CX + rO - 1, CY - rO + 1],
+        [CX - rO + 1, CY + rO - 1], [CX + rO - 1, CY + rO - 1]
+      ];
+      let guard = 0;
+      while (budget > 0 && guard++ < 240) {
+        let best = null, bestScore = 1e9;
+        for (let y = MARGIN; y < N - MARGIN; y++) {
+          for (let x = MARGIN; x < N - MARGIN; x++) {
+            if (!canWallAt(x, y)) continue;
+            const k = idx(x, y);
+            let touch = 0;
+            if (x > 0 && wallG[k - 1]) touch++;
+            if (x < N - 1 && wallG[k + 1]) touch++;
+            if (y > 0 && wallG[k - N]) touch++;
+            if (y < N - 1 && wallG[k + N]) touch++;
+            if (!touch) continue;
+            let cd = 99;
+            for (let i = 0; i < corners.length; i++) {
+              const c = corners[i];
+              const d = Math.max(Math.abs(x - c[0]), Math.abs(y - c[1]));
+              if (d < cd) cd = d;
+            }
+            const rad = cellMetric(x, y);
+            if (th === 2 && rad <= interiorMax(rO) + 0.01) continue;
+            const outsidePen = rad > interiorMax(rO) + 0.01 ? 0.6 : 0;
+            const sc = cd * 0.9 - touch * 0.55 + outsidePen +
+              hashJit(x, y, 'pad', seed) * 0.35;
+            if (sc < bestScore) { bestScore = sc; best = [x, y]; }
+          }
+        }
+        if (!best) break;
+        let pts = [{ x: best[0], y: best[1] }];
+        const useSym = sim === 4 ? 4 : sim === 2 ? 2 : 1;
+        if (useSym > 1 && budget >= useSym) {
+          const raw = groupPoints(best[0], best[1], 1, useSym, false);
+          let ok = true;
+          const seen = Object.create(null);
+          for (let i = 0; i < raw.length; i++) {
+            const p = raw[i];
+            const key = p.x + ',' + p.y;
+            if (seen[key] || !canWallAt(p.x, p.y) || !inBounds(p.x, p.y, 1, 1)) { ok = false; break; }
+            seen[key] = 1;
+          }
+          if (ok) pts = raw;
+        }
+        for (let i = 0; i < pts.length; i++) {
+          if (budget <= 0) break;
+          const x = pts[i].x, y = pts[i].y;
+          if (!canWallAt(x, y)) continue;
+          const k = idx(x, y);
+          wallG[k] = 1;
+          walls.push({ x: x, y: y, level: wallLevel });
+          budget--;
+        }
+      }
+    }
+
+    if (hasWalls) addDividers();
+    rebuildSolid();
+    const wallTargetFinal = (function () {
+      if (!hasWalls) return 0;
+      const wt = WALL_TARGETS[th];
+      return wt ? Math.min(wallLimit, wt[param - 1]) : wallLimit;
+    })();
+
+    /* ---------- карта расстояний до стен ---------- */
+    const wallDist = new Uint16Array(SIZE);
+    (function buildWallDist() {
       wallDist.fill(999);
       const q = [];
       for (let i = 0; i < walls.length; i++) {
         const w = walls[i];
-        const k = w.y * N + w.x;
+        const k = idx(w.x, w.y);
         if (wallDist[k] !== 0) { wallDist[k] = 0; q.push(k); }
       }
       let head = 0;
@@ -447,355 +922,503 @@
         if (cy > 0 && wallDist[cur - N] > d) { wallDist[cur - N] = d; q.push(cur - N); }
         if (cy < N - 1 && wallDist[cur + N] > d) { wallDist[cur + N] = d; q.push(cur + N); }
       }
+    })();
+
+    /* ---------- зоны и размещение зданий ---------- */
+    function zoneOk(zone, x, y, s) {
+      if (th === 1) return true;
+      if (!hasWalls) return true;
+      const r = rectRange(x, y, s, s);
+      if (zone === 'outside') {
+        return r.min >= (isDiamond ? rO + 1 : rO + 0.5) - 0.001;
+      }
+      if (zone === 'inside') return r.max <= interiorMax(rO) + 0.001;
+      if (zone === 'core') {
+        if (rI > 0) return r.max <= interiorMax(rI) + 0.001;
+        return r.max <= interiorMax(rO) + 0.001;
+      }
+      if (zone === 'mid' || zone === 'rim') {
+        if (rI <= 0) return false;
+        if (r.max > interiorMax(rO) + 0.001) return false;
+        let minReq = isDiamond ? rI + 1 : rI + 0.5;
+        if (spec.deadzone) minReq += 3.0;
+        return r.min >= minReq - 0.001;
+      }
+      return true;
     }
-    buildWallDist();
 
-    const candCache = Object.create(null);
+    function allowedZone(x, y, s, zones) {
+      for (let i = 0; i < zones.length; i++) {
+        if (zoneOk(zones[i], x, y, s)) return zones[i];
+      }
+      return null;
+    }
 
-    function sortedCandidates(type, zones, dense) {
-      const key = type + '|' + zones.join(',') + (dense ? '|d' : '');
-      if (candCache[key]) return candCache[key];
-      const s = sizeOf(type)[0];
-      const out = [];
-      const sep = TAU / Math.max(3, Math.min(10, (plannedCount[type] || 3)));
-      const prev = placedAngles[type] || [];
-      let cntZone = 0, cntRect = 0, cntLane = 0;
-      for (let y = MARGIN; y + s <= N - MARGIN; y++) {
-        for (let x = MARGIN; x + s <= N - MARGIN; x++) {
-          let zone = null;
-          for (let zi = 0; zi < zones.length; zi++) {
-            if (zoneOk(zones[zi], x, y, s)) { zone = zones[zi]; break; }
+    function zonesFor(type) {
+      const cat = categoryOf(type);
+      if (th === 1) {
+        if (cat === 'storage' || cat === 'defense' ||
+            type === 'clan_castle' || type === 'laboratory' || type === 'hero_altar') {
+          return ['core', 'outside'];
+        }
+        return ['outside'];
+      }
+      if (cat === 'storage') return ['core', 'mid'];
+      if (type === 'clan_castle' || type === 'laboratory' || type === 'hero_altar') {
+        return ['core', 'mid'];
+      }
+      if (cat === 'defense') {
+        if (type === 'air_defense') return ['mid', 'core'];
+        if (type === 'hidden_tesla' || type === 'air_sweeper' ||
+            type === 'cannon' || type === 'archer_tower') return ['mid', 'core'];
+        return ['core', 'mid'];
+      }
+      return ['outside'];
+    }
+
+    function idealRadiusFor(type, zone, s) {
+      const cat = categoryOf(type);
+      if (th === 1) {
+        if (zone === 'outside') return spec.id === 'th1_open_yard' ? 9.5 : 6.0;
+        if (cat === 'defense') return 2.9;
+        return 3.3;
+      }
+      if (!hasWalls) return 3.5;
+      if (zone === 'outside') return rO + s / 2 + (s >= 4 ? 0.8 : 1.0);
+      if (rI > 0) {
+        if (zone === 'core') {
+          if (cat === 'storage') return Math.min(rI - 2.2, 3.0 + rI * 0.32);
+          if (type === 'clan_castle' || type === 'laboratory' || type === 'hero_altar') {
+            return Math.min(rI - 2.5, 2.4 + rI * 0.20);
           }
-          if (!zone) continue;
-          cntZone++;
-          if (rectSum(x, y, s) !== 0) continue;
-          cntRect++;
-          if (!laneFree(x, y, s)) { cntLane++; continue; }
-
-          const bx = x + s / 2, by = y + s / 2;
-          const dx = bx - CX, dy = by - CY;
-          const rad = geom === 'diamond'
-            ? Math.abs(dx) + Math.abs(dy)
-            : Math.max(Math.abs(dx), Math.abs(dy));
-          let sc = Math.abs(rad - idealFor(type, zone)) * 2.2;
-
-          const wd = wallDist[(y + (s >> 1)) * N + (x + (s >> 1))];
-          const wantW = zone === 'outside' ? 4 : 2;
-          sc += Math.abs(wd - wantW) * 0.55;
-
-          const ang = Math.atan2(dy, dx);
-          for (let p = 0; p < prev.length; p++) {
-            let dif = Math.abs(ang - prev[p]);
-            if (dif > Math.PI) dif = TAU - dif;
-            if (dif < sep) sc += (sep - dif) * 5.0;
-          }
-          sc += rng() * 0.9;
-
-          // Аккуратная сетка: чётные координаты читаются как ряды зданий,
-          // между соседями остаётся проход в 1 клетку. В «плотном» режиме
-          // (когда места мало) сетку отключаем — важнее влезть.
-          if (!dense) {
-            sc += (x & 1) ? 1.1 : 0;
-            sc += (y & 1) ? 1.1 : 0;
-            let touch = 0;
-            for (let k = x - 1; k <= x + s; k++) {
-              if (k < 0 || k >= N) continue;
-              if (y > 0 && occ[(y - 1) * N + k]) touch++;
-              if (y + s < N && occ[(y + s) * N + k]) touch++;
-            }
-            for (let k = y; k < y + s; k++) {
-              if (x > 0 && occ[k * N + x - 1]) touch++;
-              if (x + s < N && occ[k * N + x + s]) touch++;
-            }
-            sc += touch * 0.35;
-          }
-          out.push({ x: x, y: y, score: sc });
+          return Math.min(rI - 1.8, 3.2 + rI * 0.42);
+        }
+        if (zone === 'mid' || zone === 'rim') {
+          let base = (rI + rO) * 0.5;
+          if (spec.deadzone) base = (rI + 3.5 + interiorMax(rO)) * 0.5;
+          return base;
         }
       }
-      out.sort(function (a, b) { return a.score - b.score; });
-      candCache[key] = out;
-      return out;
+      if (cat === 'storage') return Math.max(3.3, rO * 0.43);
+      if (type === 'clan_castle' || type === 'laboratory' || type === 'hero_altar') {
+        return Math.max(3.4, rO * 0.40);
+      }
+      if (cat === 'defense') return Math.max(4.0, rO * 0.66);
+      return Math.max(3.5, rO * 0.5);
+    }
+
+    const placedAngles = Object.create(null);
+    const outsideAngles = [];
+
+    function minWallDistRect(x, y, s) {
+      let md = 99;
+      for (let yy = y; yy < y + s; yy++) {
+        for (let xx = x; xx < x + s; xx++) {
+          const d = wallDist[idx(xx, yy)];
+          if (d < md) md = d;
+        }
+      }
+      return md;
+    }
+
+    function touchBuildingCells(x, y, s) {
+      let n = 0;
+      for (let k = x - 1; k <= x + s; k++) {
+        if (k < 0 || k >= N) continue;
+        if (y > 0 && bldG[(y - 1) * N + k]) n++;
+        if (y + s < N && bldG[(y + s) * N + k]) n++;
+      }
+      for (let k = y; k < y + s; k++) {
+        if (x > 0 && bldG[k * N + x - 1]) n++;
+        if (x + s < N && bldG[k * N + x + s]) n++;
+      }
+      return n;
+    }
+
+    function scoreAt(type, x, y, s, zone, totalCount, dense) {
+      const cx = x + s / 2 - CX, cy = y + s / 2 - CY;
+      const rad = isDiamond ? Math.abs(cx) + Math.abs(cy) : Math.max(Math.abs(cx), Math.abs(cy));
+      const ideal = idealRadiusFor(type, zone, s);
+      let sc = Math.abs(rad - ideal) * 2.2;
+      if (dense) return sc + hashJit(x, y, type, seed) * 0.06;
+      const md = minWallDistRect(x, y, s);
+      if (md <= 1) sc += 0.35;
+      else if (md === 2) sc += 0.05;
+      const touch = touchBuildingCells(x, y, s);
+      if (touch) sc += Math.min(touch, 6) * 0.10;
+      sc += hashJit(x, y, type, seed) * 0.18;
+      const ang = Math.atan2(cy, cx);
+      if (zone === 'outside') {
+        for (let i = 0; i < outsideAngles.length; i++) {
+          const d = angDiff(ang, outsideAngles[i]);
+          const minSep = 0.165;
+          if (d < minSep) sc += (minSep - d) * 32;
+        }
+      } else {
+        const prev = placedAngles[type] || [];
+        if (prev.length && totalCount > 1) {
+          const sep = TAU / Math.max(2, Math.min(8, totalCount));
+          const minSep = sep * 0.72;
+          for (let i = 0; i < prev.length; i++) {
+            const d = angDiff(ang, prev[i]);
+            if (d < minSep) sc += (minSep - d) * 5.0;
+          }
+        }
+        // ПВО и ветряные мельницы тянем к углам/диагоналям, чтобы две
+        // установки не вставали рядом на одной грани.
+        if (type === 'air_defense' || type === 'air_sweeper') {
+          const diag = [Math.PI / 4, 3 * Math.PI / 4, -3 * Math.PI / 4, -Math.PI / 4];
+          let dd = Math.PI;
+          for (let i = 0; i < diag.length; i++) dd = Math.min(dd, angDiff(ang, diag[i]));
+          sc += dd * 1.2;
+        }
+      }
+      return sc;
     }
 
     function rot90(x, y, s) {
       const ox = x - CX, oy = y - CY;
       return { x: CX + oy, y: CY - ox - s };
     }
+    function rot180(x, y, s) {
+      return { x: 2 * CX - x - s, y: 2 * CY - y - s };
+    }
     function mirrorV(x, y, s) {
-      const ox = x - CX;
-      return { x: CX - ox - s, y: y };
+      return { x: 2 * CX - x - s, y: y };
     }
-    function rot120(x, y, s) {
-      const cx = x + s / 2 - CX, cy = y + s / 2 - CY;
-      const a = TAU / 3;
-      const nx = cx * Math.cos(a) - cy * Math.sin(a);
-      const ny = cx * Math.sin(a) + cy * Math.cos(a);
-      return { x: Math.round(CX + nx - s / 2), y: Math.round(CY + ny - s / 2) };
-    }
-
-    function groupPoints(x, y, s, k) {
+    function groupPoints(x, y, s, k, opposite) {
       const pts = [{ x: x, y: y }];
       if (k === 4) {
         let p = { x: x, y: y };
-        for (let i = 0; i < 3; i++) { p = rot90(p.x, p.y, s); pts.push({ x: p.x, y: p.y }); }
+        for (let i = 0; i < 3; i++) {
+          p = rot90(p.x, p.y, s);
+          pts.push({ x: p.x, y: p.y });
+        }
       } else if (k === 2) {
-        const p = mirrorV(x, y, s);
-        pts.push(p);
-      } else if (k === 3) {
-        const p1 = rot120(x, y, s);
-        const p2 = rot120(p1.x, p1.y, s);
-        pts.push(p1, p2);
+        pts.push(opposite ? rot180(x, y, s) : mirrorV(x, y, s));
       }
       return pts;
     }
 
-    let slotCounter = 0;
-    function nextSlotAngle() {
-      // Каждое следующее здание тянется к своей «доле» круга — база
-      // получается равномерной, как обводка обороны.
-      const a = slotCounter * (TAU / 12) + 0.26;
-      slotCounter++;
-      return a;
+    function markBuilding(type, x, y) {
+      const s = sizeOf(type)[0];
+      buildings.push({ type: type, level: levelFor(type, th), x: x, y: y });
+      for (let yy = y; yy < y + s; yy++) {
+        for (let xx = x; xx < x + s; xx++) bldG[idx(xx, yy)] = 1;
+      }
     }
 
-    function tryGroup(type, k, zones, relaxed) {
+    function tryPlaceGroup(type, k, zones, symUse, totalCount, dense) {
       const s = sizeOf(type)[0];
-      const list = sortedCandidates(type, zones, relaxed);
-      const guard = relaxed ? list.length : Math.min(list.length, 500);
-      const target = relaxed ? null : nextSlotAngle();
+      const opposite = (symUse === 4) ||
+        (spec.airSpread && type === 'air_defense' && symUse === 2);
+      const useSym = k > 1 ? symUse : 1;
       let best = null, bestScore = 1e9;
-      for (let i = 0; i < guard; i++) {
-        const c = list[i];
-        if (c.score >= bestScore) break;
-        if (!free(c.x, c.y, s)) continue;
-        const pts = groupPoints(c.x, c.y, s, k);
-        let ok = true;
-        for (let j = 0; j < pts.length; j++) {
-          const p = pts[j];
-          let inZone = false;
-          for (let zi = 0; zi < zones.length; zi++) {
-            if (zoneOk(zones[zi], p.x, p.y, s)) { inZone = true; break; }
+      for (let y = MARGIN; y + s <= N - MARGIN; y++) {
+        for (let x = MARGIN; x + s <= N - MARGIN; x++) {
+          if (!rectFree(x, y, s)) continue;
+          const z0 = allowedZone(x, y, s, zones);
+          if (!z0) continue;
+          let pts;
+          if (k === 1) {
+            pts = [{ x: x, y: y, z: z0 }];
+          } else {
+            const raw = groupPoints(x, y, s, k, opposite);
+            pts = [];
+            let ok = true;
+            for (let i = 0; i < raw.length; i++) {
+              const p = raw[i];
+              let dup = false;
+              for (let j = 0; j < i; j++) {
+                if (Math.abs(pts[j].x - p.x) < s && Math.abs(pts[j].y - p.y) < s) {
+                  dup = true; break;
+                }
+              }
+              if (dup || !rectFree(p.x, p.y, s)) { ok = false; break; }
+              const pz = allowedZone(p.x, p.y, s, zones);
+              if (!pz) { ok = false; break; }
+              pts.push({ x: p.x, y: p.y, z: pz });
+            }
+            if (!ok) continue;
           }
-          if (!inZone || !free(p.x, p.y, s)) { ok = false; break; }
+          let sc = 0;
+          for (let i = 0; i < pts.length; i++) {
+            sc += scoreAt(type, pts[i].x, pts[i].y, s, pts[i].z, totalCount, dense);
+          }
+          // Небольшая поправка за симметрию: группы не должны «разъезжаться»
+          // по разным зонам (ядро/пояс).
+          if (pts.length > 1 && pts[0].z !== pts[pts.length - 1].z) sc += 1.2;
+          if (sc < bestScore) { bestScore = sc; best = { pts: pts }; }
         }
-        if (!ok) continue;
-        let d = 0;
-        if (target !== null) {
-          d = Math.abs(Math.atan2(c.y + s / 2 - CY, c.x + s / 2 - CX) - target);
-          if (d > Math.PI) d = TAU - d;
-        }
-        const sc = c.score + d * 2.4;
-        if (sc < bestScore) { bestScore = sc; best = c; }
       }
       if (!best) return false;
-      const pts = groupPoints(best.x, best.y, s, k);
-      for (let j = 0; j < pts.length; j++) place(type, pts[j].x, pts[j].y);
-      const ang = Math.atan2(pts[0].y + s / 2 - CY, pts[0].x + s / 2 - CX);
-      (placedAngles[type] = placedAngles[type] || []).push(ang);
+      for (let i = 0; i < best.pts.length; i++) {
+        markBuilding(type, best.pts[i].x, best.pts[i].y);
+      }
+      rebuildSolid();
+      for (let i = 0; i < best.pts.length; i++) {
+        const p = best.pts[i];
+        const ang = Math.atan2(p.y + s / 2 - CY, p.x + s / 2 - CX);
+        if (p.z === 'outside') outsideAngles.push(ang);
+        else (placedAngles[type] = placedAngles[type] || []).push(ang);
+      }
       return true;
     }
 
-    function placeType(type, count, zones, sym, relaxed) {
+    function placeType(type, count, zones, symUse, totalCount, dense) {
       if (count <= 0) return 0;
-      const s = sizeOf(type)[0];
-      if (s !== sizeOf(type)[1]) sym = 1; // неквадратные не зеркалим
-      if (relaxed) sym = 1;
-      const sizes = sym >= 4 ? [4, 2, 1] : sym === 3 ? [3, 1] : sym >= 2 ? [2, 1] : [1];
-      let placed = 0;
-      let left = count;
-      let guard = 0;
-      while (left > 0 && guard++ < 30) {
+      const sizes = symUse >= 4 ? [4, 2, 1] : symUse === 2 ? [2, 1] : [1];
+      let left = count, placed = 0, guard = 0;
+      while (left > 0 && guard++ < 40) {
         let done = false;
         for (let i = 0; i < sizes.length; i++) {
           const k = sizes[i];
           if (left < k) continue;
-          if (tryGroup(type, k, zones, relaxed)) { left -= k; placed += k; done = true; break; }
+          if (k > 1 && symUse === 2 && type === 'air_defense' && spec.airSpread) {
+            // пара ПВО — в противоположные углы
+          }
+          if (tryPlaceGroup(type, k, zones, symUse, totalCount, dense)) {
+            left -= k; placed += k; done = true; break;
+          }
         }
         if (!done) break;
       }
       return placed;
     }
 
-    /* ---------- перегородки ---------- */
-    function spokeCells(dx, dy, t0, t1) {
-      const out = [];
-      for (let t = t0; t <= t1; t++) {
-        const x = CX + dx * t, y = CY + dy * t;
-        if (x < MARGIN || y < MARGIN || x >= N - MARGIN || y >= N - MARGIN) continue;
-        out.push([x, y]);
-      }
-      return out;
-    }
-
-    function addSpoke(dx, dy, t0, t1) {
-      const cells = spokeCells(dx, dy, t0, t1);
-      if (cells.length < 3) return 0;
-      if (walls.length + cells.length - 1 > wallTarget) return 0;
-      const gap = 1 + ((rng() * (cells.length - 2)) | 0);
-      let added = 0;
-      for (let i = 0; i < cells.length; i++) {
-        if (i === gap) continue; // проход в 1 клетку = фаннелинг
-        const x = cells[i][0], y = cells[i][1];
-        const k = y * N + x;
-        if (occ[k] || gate[k] || lane[k]) continue;
-        occ[k] = 1;
-        walls.push({ x: x, y: y, level: wallLevel });
-        added++;
-      }
-      if (added) rebuildSolid();
-      return added;
-    }
-
-    function addDividers() {
-      const diag = [[1, 1], [-1, 1], [-1, -1], [1, -1]];
-      const card = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-      let want = param <= 2 ? 4 : param <= 5 ? 6 : 8;
-      want = Math.min(want, Math.max(0, (spec.compartments || 8) - 1));
-      function run(dirList, t0, t1) {
-        for (let i = 0; i < dirList.length && want > 0; i++) {
-          if (addSpoke(dirList[i][0], dirList[i][1], t0, t1) > 0) want--;
-        }
-      }
-      if (rI) {
-        // Пояс: спицы от внутреннего кольца к внешнему.
-        run(diag, rI + 1, rO - 2);
-        if (want > 0) run(card, rI + 1, rO - 2);
-        // Ядро: короткие спицы от кольца к цитадели.
-        if (rI >= 5) run(diag, 2, rI - 2);
-      } else if (hasWalls) {
-        run(diag, 3, rO - 2);
-        if (want > 0) run(card, 3, rO - 2);
-      }
-    }
-
-    /* Если перегородок не хватило до целевого числа стен — «утолщаем»
-       углы внешнего кольца. Это декоративные, но честные стены: они
-       дают HP и читаются как укреплённые углы. */
-    function padWallsTo(target) {
-      if (walls.length >= target) return;
-      const cands = [];
-      for (let y = MARGIN; y < N - MARGIN; y++) {
-        for (let x = MARGIN; x < N - MARGIN; x++) {
-          const k = y * N + x;
-          if (occ[k] || lane[k]) continue;
-          const dx = x - CX, dy = y - CY;
-          const d = geom === 'diamond' ? Math.abs(dx) + Math.abs(dy)
-            : Math.max(Math.abs(dx), Math.abs(dy));
-          if (d < rO) continue;
-          const near = (x > 0 && occ[k - 1]) || (x < N - 1 && occ[k + 1]) ||
-            (y > 0 && occ[k - N]) || (y < N - 1 && occ[k + N]);
-          if (!near) continue;
-          const c1 = Math.hypot(x - (CX - rO), y - (CY - rO));
-          const c2 = Math.hypot(x - (CX + rO), y - (CY - rO));
-          const c3 = Math.hypot(x - (CX - rO), y - (CY + rO));
-          const c4 = Math.hypot(x - (CX + rO), y - (CY + rO));
-          cands.push({ x: x, y: y, s: Math.min(c1, c2, c3, c4) });
-        }
-      }
-      cands.sort(function (a, b) { return a.s - b.s; });
-      for (let i = 0; i < cands.length && walls.length < target; i++) {
-        const c = cands[i];
-        const k = c.y * N + c.x;
-        if (occ[k] || lane[k]) continue;
-        occ[k] = 1;
-        walls.push({ x: c.x, y: c.y, level: wallLevel });
-      }
-      rebuildSolid();
-    }
-
-    /* ---------- сборка ---------- */
-    rebuildSolid();
-    const thPlaced = placeTownHall();
-    if (!thPlaced) return null;
-    if (hasWalls) { addDividers(); padWallsTo(wallTarget); }
-    // Страховка: контур не должен превышать лимит Цитадели. Режем добавки
-    // (падинг и спицы идут в конце массива), сам контур остаётся целым.
-    while (walls.length > wallLimit) {
-      const w = walls.pop();
-      if (w) occ[w.y * N + w.x] = 0;
-    }
-    rebuildSolid();
-
-    const share = 0.55 + 0.05 * (param - 1); // 0.55 … 1.0
-    function countOf(type) {
-      const lim = limits[type] | 0;
+    function countOf(lim) {
       if (!lim) return 0;
-      return Math.max(1, Math.min(lim, Math.ceil(lim * share)));
+      return Math.max(1, Math.min(lim, Math.ceil(lim * SHARE[param - 1] - 1e-9)));
     }
 
-    const ORDER = [
-      'clan_castle', 'dark_storage', 'gold_storage', 'elixir_storage',
-      'laboratory', 'hero_altar',
-      'inferno_tower', 'xbow', 'air_defense', 'bomb_tower', 'hidden_tesla',
-      'air_sweeper', 'wizard_tower', 'mortar', 'archer_tower', 'cannon',
-      'gold_mine', 'elixir_collector', 'dark_drill',
-      'army_camp', 'barracks', 'dark_barracks',
+    const BUILD_ORDER_PROTECTED_FIRST = [
+      'clan_castle', 'hero_altar', 'laboratory',
+      'gold_storage', 'elixir_storage', 'dark_storage',
+      'inferno_tower', 'xbow', 'air_defense', 'wizard_tower', 'mortar',
+      'bomb_tower', 'hidden_tesla', 'air_sweeper', 'cannon', 'archer_tower',
+      'army_camp', 'gold_mine', 'elixir_collector', 'dark_drill',
+      'barracks', 'dark_barracks',
       'spell_factory', 'dark_spell_factory', 'builder_hut'
     ];
+    const BUILD_ORDER_TH2 = [
+      'gold_storage', 'elixir_storage', 'dark_storage',
+      'clan_castle', 'hero_altar', 'laboratory',
+      'inferno_tower', 'xbow', 'air_defense', 'wizard_tower', 'mortar',
+      'bomb_tower', 'hidden_tesla', 'air_sweeper', 'cannon', 'archer_tower',
+      'army_camp', 'gold_mine', 'elixir_collector', 'dark_drill',
+      'barracks', 'dark_barracks',
+      'spell_factory', 'dark_spell_factory', 'builder_hut'
+    ];
+    const BUILD_ORDER = th === 2 ? BUILD_ORDER_TH2 : BUILD_ORDER_PROTECTED_FIRST;
+    const missing = [];
+    const placedCounts = Object.create(null);
 
-    for (let i = 0; i < ORDER.length; i++) {
-      const type = ORDER[i];
+    for (let oi = 0; oi < BUILD_ORDER.length; oi++) {
+      const type = BUILD_ORDER[oi];
       const def = defOf(type);
       if (!def || (def.unlockTH || 1) > th) continue;
-      const count = countOf(type);
-      if (!count) continue;
-      plannedCount[type] = count;
-
+      const lim = limits[type] | 0;
+      if (!lim) continue;
+      const total = countOf(lim);
+      const zones = zonesFor(type);
       const cat = categoryOf(type);
-      let zones;
-      if (type === 'townhall') continue;
-      if (cat === 'defense' || cat === 'storage' ||
-          type === 'clan_castle' || type === 'laboratory' || type === 'hero_altar') {
-        zones = rI ? ['core', 'mid'] : ['core'];
-        if (spec.deadzone) zones = rI ? ['core', 'rim'] : ['core'];
-      } else {
-        zones = ['outside'];
-      }
-      // Казна и «сердце» базы — сначала в цитадель, потом в пояс.
-      // Рядовые пушки — наоборот: сначала в пояс, остатки в ядро.
-      if (cat === 'defense' && type !== 'inferno_tower' && type !== 'xbow' &&
-          type !== 'hidden_tesla' && type !== 'bomb_tower' && rI) {
-        zones = spec.deadzone ? ['rim', 'core'] : ['mid', 'core'];
-      }
-      // ПВО-схемы: разносим по углам пояса.
-      if (type === 'air_defense' && spec.airSpread && rI) zones = ['mid'];
+      let symUse = sim === 4 ? 4 : sim === 2 ? 2 : 1;
+      if (th === 1 || zones[0] === 'outside') symUse = 1;
+      const sz = sizeOf(type);
+      if (sz[0] !== sz[1]) symUse = 1;
 
-      let sym = spec.symmetry || 1;
-      if (zones[0] === 'outside') sym = 1;
-      if (type === 'air_defense' && spec.airSpread) sym = spec.symmetry === 3 ? 3 : 4;
-
-      // Строгая приоритетность зон: сначала первая, остаток — во вторую.
-      let placed = placeType(type, count, [zones[0]], sym);
-      if (placed < count && zones.length > 1) {
-        placed += placeType(type, count - placed, [zones[1]], 1, false);
+      let placed = 0;
+      // TH2: два склада ставим в заранее выбранные камеры, чтобы они
+      // гарантированно поместились внутри единственного кольца.
+      if (th === 2 && (type === 'gold_storage' || type === 'elixir_storage') && total === 1) {
+        const spots = spec.id === 'th2_two_cell'
+          ? [[CX - 3, CY - 3], [CX, CY - 3]]
+          : [[CX - 5, CY - 2], [CX + 2, CY - 2]];
+        const sp = spots[type === 'gold_storage' ? 0 : 1];
+        if (rectFree(sp[0], sp[1], 3) && allowedZone(sp[0], sp[1], 3, zones)) {
+          markBuilding(type, sp[0], sp[1]);
+          rebuildSolid();
+          placed = 1;
+        }
       }
-
-      // Добор: если что-то не влезло по «идеальным» зонам — ставим в любое
-      // свободное место внутри стен (или снаружи для добычи), но без симметрии.
-      let got = 0;
-      for (let bi = 0; bi < buildings.length; bi++) if (buildings[bi].type === type) got++;
-      if (got < count) {
-        const extraZones = zones[0] === 'outside'
-          ? ['outside']
-          : (th <= 3 ? ['inside', 'mid', 'core', 'outside'] : ['inside', 'mid', 'core']);
-        placeType(type, count - got, extraZones, 1, true);
+      const denseFirst = th >= 3 && (cat === 'defense' || cat === 'storage' ||
+        type === 'clan_castle' || type === 'laboratory' || type === 'hero_altar') &&
+        type !== 'air_defense' && type !== 'air_sweeper';
+      if (placed < total) placed += placeType(type, total - placed, [zones[0]], symUse, total, denseFirst);
+      if (placed < total && zones[1]) {
+        placed += placeType(type, total - placed, [zones[1]], 1, total, false);
       }
-
-      // Если казна не влезла в ядро — доложить в пояс.
-      if ((cat === 'storage' || type === 'clan_castle') && rI) {
-        let left = count;
-        for (let bi = 0; bi < buildings.length; bi++) if (buildings[bi].type === type) left--;
-        if (left > 0) placeType(type, left, ['mid'], Math.max(1, sym));
+      if (placed < total) {
+        const protectedType = cat === 'defense' || cat === 'storage' ||
+          type === 'clan_castle' || type === 'laboratory' || type === 'hero_altar';
+        if (protectedType && hasWalls) {
+          // Сначала пробуем любую внутреннюю зону без симметрии, затем —
+          // плотнее (вплотную), но всё ещё внутри стен.
+          placed += placeType(type, total - placed, ['inside'], 1, total, true);
+          if (placed < total) placed += placeType(type, total - placed, ['core'], 1, total, true);
+          if (placed < total) placed += placeType(type, total - placed, ['mid'], 1, total, true);
+          // Склады обязаны остаться внутри стен. Остальному «сердцу»
+          // (замок/лаборатория/оборона) на тесных TH2–TH3 разрешаем
+          // вынестись к стене только как крайний резерв.
+          if (placed < total && cat !== 'storage') {
+            placed += placeType(type, total - placed, ['outside'], 1, total, true);
+          }
+        } else if (!hasWalls) {
+          placed += placeType(type, total - placed, ['core', 'outside'], 1, total, true);
+        } else {
+          placed += placeType(type, total - placed, ['outside'], 1, total, true);
+        }
       }
+      placedCounts[type] = placed;
+      if (placed < total) missing.push(type + ':' + placed + '/' + total);
     }
 
-    /* ---------- проверка полноты ключевых зданий ---------- */
-    let hasTH = false;
-    for (let i = 0; i < buildings.length; i++) if (buildings[i].type === 'townhall') hasTH = true;
-    if (!hasTH) return null;
+    /* ---------- ловушки: коридоры, ворота, проходы, ПВО ---------- */
+    function buildTraps() {
+      if (th < 3) return;
+      const trapDefs = [];
+      const dataB = (Sky.Data && Sky.Data.buildings) || {};
+      for (const id in dataB) {
+        const d = dataB[id];
+        if (!d || d.category !== 'trap') continue;
+        if ((d.unlockTH || 1) > th) continue;
+        if (!d.levels || !d.levels.length) continue;
+        trapDefs.push(d);
+      }
+      if (!trapDefs.length) return;
+      trapDefs.sort(function (a, b) {
+        return (a.unlockTH || 1) - (b.unlockTH || 1) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+      });
+      const maxTraps = Math.max(0, limits.maxTraps | 0 || (thData && thData.maxTraps) | 0);
+      if (!maxTraps) return;
+      let trapCount = Math.round(maxTraps * TRAP_SHARE[param - 1]);
+      if (trapCount < 1) trapCount = 1;
+      trapCount = Math.min(trapCount, maxTraps);
+
+      const used = new Uint8Array(SIZE);
+      function cellFreeForTrap(x, y) {
+        if (x < MARGIN || y < MARGIN || x >= N - MARGIN || y >= N - MARGIN) return false;
+        const k = idx(x, y);
+        return !wallG[k] && !bldG[k] && !used[k];
+      }
+
+      const gateSet = Object.create(null);
+      for (let i = 0; i < gateCellsAll.length; i++) {
+        gateSet[gateCellsAll[i][0] + ',' + gateCellsAll[i][1]] = 1;
+      }
+      const passageSet = Object.create(null);
+      for (let i = 0; i < passageCells.length; i++) {
+        passageSet[passageCells[i][0] + ',' + passageCells[i][1]] = 1;
+      }
+      const adBuildings = buildings.filter(function (b) { return b.type === 'air_defense'; });
+      const coreLimit = rI > 0 ? interiorMax(rI) : interiorMax(rO);
+      const outerLimit = interiorMax(rO);
+
+      const groundList = [];
+      const airList = [];
+      for (let y = MARGIN; y < N - MARGIN; y++) {
+        for (let x = MARGIN; x < N - MARGIN; x++) {
+          if (!cellFreeForTrap(x, y)) continue;
+          const k = idx(x, y);
+          const d = cellMetric(x, y);
+          const isGate = !!gateSet[x + ',' + y];
+          const isPassage = !!passageSet[x + ',' + y];
+          const inCorridor = isGate || !!laneG[k] || isPassage;
+          const inside = d <= interiorMax(rO) + 0.01 || isGate;
+          if (inCorridor && inside) {
+            let nearGate = 99;
+            for (let gi = 0; gi < gateCellsAll.length; gi++) {
+              const gc = gateCellsAll[gi];
+              const md = Math.abs(gc[0] - x) + Math.abs(gc[1] - y);
+              if (md < nearGate) nearGate = md;
+            }
+            let sc = nearGate * 0.65;
+            if (isPassage) sc -= 1.2;
+            if (isGate) sc -= 0.4;
+            // ловушки не ставим вплотную к внешней стене, кроме самих ворот
+            const wd = wallDist[k];
+            if (wd <= 1 && !isGate && !isPassage) sc += 0.5;
+            sc += hashJit(x, y, 'trap_g', seed) * 0.4;
+            groundList.push({ x: x, y: y, sc: sc });
+          }
+          if (d <= outerLimit + 0.01 && adBuildings.length) {
+            let adD = 99;
+            for (let ai = 0; ai < adBuildings.length; ai++) {
+              const a = adBuildings[ai];
+              const md = Math.abs(a.x + 1.5 - x - 0.5) + Math.abs(a.y + 1.5 - y - 0.5);
+              if (md < adD) adD = md;
+            }
+            let sc = Math.abs(adD - 2.2) * 1.1;
+            const wdA = wallDist[k];
+            if (wdA <= 1) sc += 0.8;
+            if (inCorridor) sc -= 0.5;
+            sc += hashJit(x, y, 'trap_a', seed) * 0.4;
+            airList.push({ x: x, y: y, sc: sc });
+          } else if (d <= coreLimit + 0.01) {
+            let sc = Math.abs(d - coreLimit * 0.5) * 0.5;
+            sc += hashJit(x, y, 'trap_a', seed) * 0.4;
+            airList.push({ x: x, y: y, sc: sc });
+          }
+        }
+      }
+      groundList.sort(function (a, b) { return a.sc - b.sc || a.y - b.y || a.x - b.x; });
+      airList.sort(function (a, b) { return a.sc - b.sc || a.y - b.y || a.x - b.x; });
+      // Если коридоров мало (маленькая база) — добираем любые клетки внутри стен,
+      // но подальше от самой стены.
+      const fallbackList = [];
+      for (let y = MARGIN; y < N - MARGIN; y++) {
+        for (let x = MARGIN; x < N - MARGIN; x++) {
+          if (!cellFreeForTrap(x, y)) continue;
+          const k = idx(x, y);
+          if (wallDist[k] < 2) continue;
+          const d = cellMetric(x, y);
+          if (d > interiorMax(rO) + 0.01) continue;
+          fallbackList.push({ x: x, y: y, sc: hashJit(x, y, 'trap_f', seed) });
+        }
+      }
+      fallbackList.sort(function (a, b) { return a.sc - b.sc; });
+
+      const ptr = { gi: 0, ai: 0, fi: 0 };
+      const trapStart = (seed >>> 4) % trapDefs.length;
+      function pickFrom(list, key) {
+        let i = ptr[key];
+        while (i < list.length && !cellFreeForTrap(list[i].x, list[i].y)) i++;
+        if (i >= list.length) { ptr[key] = i; return null; }
+        ptr[key] = i + 1;
+        return list[i];
+      }
+      for (let i = 0; i < trapCount; i++) {
+        let def = trapDefs[(trapStart + i) % trapDefs.length];
+        let wantAir = def.targets === 'air';
+        let chosen = null;
+        if (wantAir) {
+          chosen = pickFrom(airList, 'ai');
+          if (!chosen) { chosen = pickFrom(groundList, 'gi'); }
+        } else {
+          chosen = pickFrom(groundList, 'gi');
+          if (!chosen) { chosen = pickFrom(airList, 'ai'); }
+        }
+        if (!chosen) {
+          chosen = pickFrom(fallbackList, 'fi');
+          if (!chosen) {
+            // последний шанс — любая свободная клетка внутри поля
+            for (let y2 = MARGIN; y2 < N - MARGIN && !chosen; y2++) {
+              for (let x2 = MARGIN; x2 < N - MARGIN && !chosen; x2++) {
+                if (cellFreeForTrap(x2, y2)) chosen = { x: x2, y: y2 };
+              }
+            }
+          }
+          if (!chosen) break;
+        }
+        used[idx(chosen.x, chosen.y)] = 1;
+        traps.push({ type: def.id, x: chosen.x, y: chosen.y, level: levelFor(def.id, th) });
+        void wantAir;
+      }
+    }
+    buildTraps();
 
     /* ---------- лут: 15–25 % ёмкости складов ---------- */
-    const lootRng = mulberry32((((level.seed | 0) >>> 0) ^ 0x9E3779B9) >>> 0);
+    const lootRng = mulberry32((seed ^ 0x9E3779B9) >>> 0);
     let capG = 0, capE = 0, capD = 0;
     for (let i = 0; i < buildings.length; i++) {
       const b = buildings[i];
@@ -811,8 +1434,7 @@
     capG = Math.max(capG, (thCap.gold || 0) * 0.5);
     capE = Math.max(capE, (thCap.elixir || 0) * 0.5);
     capD = Math.max(capD, (thCap.dark || 0) * 0.5);
-
-    const shareLoot = clamp(0.15 + 0.055 * (param - 1) / 9 + lootRng() * 0.04, 0.15, 0.25);
+    const shareLoot = clamp(0.15 + 0.055 * (param - 1) / 4 + lootRng() * 0.04, 0.15, 0.25);
     const econ = (Sky.Data.economy && Sky.Data.economy.costScale) || 1;
     const minLoot = th <= 2 ? 300 : 0;
     const loot = {
@@ -821,16 +1443,36 @@
       dark: Math.round(capD * shareLoot * econ)
     };
 
+    const rings = rI > 0 ? [rI, rO] : (rO > 0 ? [rO] : []);
+    const compartments = hasWalls ? ((rI > 0 ? 2 : 1) + dividerRuns) : 1;
+
     return {
       th: th,
       seed: level.seed,
       specId: spec.id,
+      role: role,
+      archetype: spec.name || '',
       buildings: buildings,
       walls: walls,
+      traps: traps,
       loot: loot,
-      rings: rI ? [rI, rO] : (rO ? [rO] : []),
-      compartments: (spec.compartments || 4),
-      difficulty: param
+      rings: rings,
+      gates: Object.keys(gateInfo).filter(function (k) { return k.indexOf('in_') !== 0; }).map(function (k) {
+        return { side: k, width: gateInfo[k].width };
+      }),
+      compartments: compartments,
+      difficulty: diff,
+      meta: {
+        outerR: rO,
+        innerR: rI,
+        gateWidth: hasWalls ? (spec.wideGate ? 3 : (isDiamond || th === 2 ? 2 : 2)) : 0,
+        dividerRuns: dividerRuns,
+        wallBudgetTarget: wallTargetFinal,
+        geometry: geom,
+        deadzone: !!spec.deadzone,
+        gateCells: gateCellsAll.map(function (c) { return { x: c[0], y: c[1] }; }),
+        missing: missing
+      }
     };
   }
 
@@ -846,7 +1488,7 @@
     for (let i = 0; i < raw.buildings.length; i++) {
       const b = raw.buildings[i];
       if (!b || !defOf(b.type)) return null;
-      if (b.type === 'wall') continue; // стены идут отдельным списком
+      if (b.type === 'wall') continue;
       const s = sizeOf(b.type);
       const x = b.x | 0, y = b.y | 0;
       if (x < 0 || y < 0 || x + s[0] > N || y + s[1] > N) return null;
@@ -865,9 +1507,9 @@
 
     const wlvl = levelFor('wall', th);
     const wallOut = [];
-    const list = Array.isArray(raw.walls) ? raw.walls : [];
-    for (let i = 0; i < list.length; i++) {
-      const w = list[i];
+    const wlist = Array.isArray(raw.walls) ? raw.walls : [];
+    for (let i = 0; i < wlist.length; i++) {
+      const w = wlist[i];
       if (!w) continue;
       const x = w.x | 0, y = w.y | 0;
       if (x < 0 || y < 0 || x >= N || y >= N) return null;
@@ -876,26 +1518,47 @@
       wallOut.push({ x: x, y: y, level: clamp(w.level | 0 || wlvl, 1, wlvl) });
     }
 
+    const trapOut = [];
+    const tlist = Array.isArray(raw.traps) ? raw.traps : [];
+    for (let i = 0; i < tlist.length; i++) {
+      const t = tlist[i];
+      if (!t || !defOf(t.type)) continue;
+      const d = defOf(t.type);
+      if (d.category !== 'trap') continue;
+      const x = t.x | 0, y = t.y | 0;
+      if (x < 0 || y < 0 || x >= N || y >= N) return null;
+      if (occ[y * N + x]) return null;
+      occ[y * N + x] = 1;
+      trapOut.push({
+        type: t.type, x: x, y: y,
+        level: clamp(t.level | 0 || 1, 1, levelFor(t.type, th))
+      });
+    }
+
     const loot = raw.loot || {};
     return {
       th: th,
       seed: raw.seed,
       specId: raw.specId,
+      role: raw.role || '',
+      archetype: raw.archetype || '',
       buildings: out,
       walls: wallOut,
+      traps: trapOut,
       loot: {
         gold: Math.max(0, Math.round(loot.gold || 0)),
         elixir: Math.max(0, Math.round(loot.elixir || 0)),
         dark: Math.max(0, Math.round(loot.dark || 0))
       },
       rings: Array.isArray(raw.rings) ? raw.rings.filter(function (r) { return r > 0; }) : [],
+      gates: Array.isArray(raw.gates) ? raw.gates.slice() : [],
       compartments: Math.max(0, raw.compartments | 0),
-      difficulty: raw.difficulty | 0
+      difficulty: raw.difficulty | 0,
+      meta: raw.meta || null
     };
   }
 
-  /* Дополняем объекты до формата, который ждёт сцена боя
-     (def, ld, hp, w, h) — иначе battle.js пропустит здание. */
+  /* Дополняем объекты до формата, который ждёт сцена боя. */
   function finalize(layout) {
     const th = layout.th;
     const tData = thDataFor(th);
@@ -907,12 +1570,11 @@
       const s = sizeOf(b.type);
       const ld = levelDataOf(b.type, b.level) || {};
       const hp = Math.max(1, Math.round(ld.hp || (def && def.hp) || 200));
-      const obj = {
+      all.push({
         type: b.type, level: b.level, x: b.x, y: b.y,
         w: s[0], h: s[1],
         hp: hp, maxHp: hp, def: def, ld: ld, wall: false
-      };
-      all.push(obj);
+      });
     }
 
     const walls = [];
@@ -930,55 +1592,13 @@
       all.push(obj);
     }
 
-    /* ---------- ловушки: 1–4 по Цитадели, отдельно от зданий ---------- */
     const traps = [];
-    if (th >= 2) {
-      const trapDefs = [];
-      for (const id in (Sky.Data && Sky.Data.buildings) || {}) {
-        const d = defOf(id);
-        if (!d || d.category !== 'trap') continue;
-        if ((d.unlockTH || 1) > th) continue;
-        if (!d.levels || !d.levels.length) continue;
-        trapDefs.push(d);
-      }
-      trapDefs.sort(function (a, b) { return (a.unlockTH || 1) - (b.unlockTH || 1); });
-      if (trapDefs.length) {
-        const occ = new Uint8Array(N * N);
-        for (let i = 0; i < all.length; i++) {
-          const b = all[i];
-          for (let yy = b.y; yy < b.y + b.h; yy++) {
-            for (let xx = b.x; xx < b.x + b.w; xx++) {
-              if (xx >= 0 && yy >= 0 && xx < N && yy < N) occ[yy * N + xx] = 1;
-            }
-          }
-        }
-        const rng = mulberry32((((layout.seed | 0) >>> 0) ^ 0x51ED270B) >>> 0);
-        const trapStart = Math.floor(rng() * trapDefs.length);
-        const anchors = all.filter(function (b) {
-          return !b.wall && b.def && (b.def.category === 'defense' || b.type === 'townhall');
-        });
-        const wanted = Math.min(4, 1 + Math.floor((th - 1) / 3));
-        const used = new Uint8Array(N * N);
-        for (let i = 0; i < wanted; i++) {
-          const def = trapDefs[(trapStart + i) % trapDefs.length];
-          const lvl = levelFor(def.id, th);
-          let placed = false;
-          for (let attempt = 0; attempt < 80 && !placed; attempt++) {
-            const anchor = anchors.length ? anchors[Math.floor(rng() * anchors.length)] : null;
-            if (!anchor) break;
-            const ang = rng() * TAU;
-            const rad = 1.2 + rng() * 2.8;
-            const x = Math.round(anchor.x + anchor.w / 2 + Math.cos(ang) * rad - 0.5);
-            const y = Math.round(anchor.y + anchor.h / 2 + Math.sin(ang) * rad - 0.5);
-            if (x < 2 || y < 2 || x > N - 3 || y > N - 3) continue;
-            if (used[y * N + x] || occ[y * N + x]) continue;
-            if (Math.max(Math.abs(x + 0.5 - CX), Math.abs(y + 0.5 - CY)) > 13) continue;
-            used[y * N + x] = 1;
-            traps.push({ type: def.id, x: x, y: y, level: lvl });
-            placed = true;
-          }
-        }
-      }
+    const tlist = Array.isArray(layout.traps) ? layout.traps : [];
+    for (let i = 0; i < tlist.length; i++) {
+      const t = tlist[i];
+      const def = defOf(t.type);
+      if (!def || def.category !== 'trap') continue;
+      traps.push({ type: t.type, x: t.x, y: t.y, level: t.level });
     }
 
     return {
@@ -986,14 +1606,18 @@
       seed: layout.seed,
       size: N,
       specId: layout.specId,
-      buildings: all,      // как в EnemyBase: здания и стены вместе
+      role: layout.role || '',
+      archetype: layout.archetype || '',
+      buildings: all,
       walls: walls,
       traps: traps,
       loot: layout.loot,
       rings: layout.rings,
+      gates: layout.gates || [],
       compartments: layout.compartments,
       difficulty: layout.difficulty,
-      wallLevel: wallLevel
+      wallLevel: wallLevel,
+      meta: layout.meta || null
     };
   }
 
@@ -1003,7 +1627,6 @@
   function helpersFor(level) {
     const th = clamp((level && level.th) | 0 || 1, 1, (C && C.MAX_TH) || 10);
     const occ = new Uint8Array(N * N);
-    function inField(x, y) { return x >= 0 && y >= 0 && x < N && y < N; }
     function free(x, y, w, h) {
       if (x < 0 || y < 0 || x + w > N || y + h > N) return false;
       for (let yy = y; yy < y + h; yy++)
@@ -1047,7 +1670,6 @@
     const D = Sky.PveLayoutData;
     if (!D) return null;
     const th = clamp((level && level.th) | 0 || 1, 1, (C && C.MAX_TH) || 10);
-    // pick сам ограничивает номер уровня пятью (по 5 на Цитадель).
     const p = (level && level.params) | 0 || 1;
     return D.pick(th, p);
   }
@@ -1067,7 +1689,6 @@
 
     build: function (level) {
       if (!level) return null;
-      // 1) Пользовательский архетип, если зарегистрирован под archetypeId.
       const fn = registry[String(level.archetypeId)];
       if (typeof fn === 'function') {
         try {
@@ -1078,7 +1699,6 @@
           console.warn('[pve/layouts] архетип', level.archetypeId, 'упал:', e);
         }
       }
-      // 2) Встроенный генератор по 26 архетипам исследования.
       const spec = specFor(level);
       if (!spec) return null;
       let raw = null;
