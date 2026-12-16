@@ -90,6 +90,7 @@
     pveResult: null,
     pveNextId: null,
     pveNextOk: false,
+    pvp: null,
     match: null,
     selected: null,
     selectedCard: null,
@@ -954,6 +955,7 @@
     S.pveResult = null;
     S.pveNextId = null;
     S.pveNextOk = false;
+    S.pvp = null;
     S.selected = null;
     S.selectedCard = null;
     S.invalid = null;
@@ -3213,18 +3215,28 @@
       percent,
       trophies: isPve ? 0 : (stars >= 2 ? 25 : stars === 1 ? 12 : -8),
       th: S.enemy ? S.enemy.th : 1,
+      pvp: !isPve,
+      thDown: !!S.thDown,
       loot: {
         gold: Math.max(0, Math.round(got.gold || 0)),
         elixir: Math.max(0, Math.round(got.elixir || 0)),
         dark: Math.max(0, Math.round(got.dark || 0))
       }
     };
+    if (isPve && S.pve) {
+      res.pveId = S.pve.id;
+      res.levelName = S.pve.name || '';
+      res.regionName = S.pve.regionName || '';
+    } else if (!isPve && S.pvp && S.pvp.name) {
+      res.opponentName = String(S.pvp.name);
+    }
     try {
       if (Sky.State && Sky.State.applyBattleResult) Sky.State.applyBattleResult(res);
     } catch (e) { console.warn('[battle] результат', e); }
     if (isPve && Sky.Pve && typeof Sky.Pve.onBattleResult === 'function') {
       try {
-        S.pveResult = Sky.Pve.onBattleResult(S.pve.id, { stars, percent });
+        // В res уже лежат реально начисленные кристаллы (applyBattleResult).
+        S.pveResult = Sky.Pve.onBattleResult(S.pve.id, res);
       } catch (e) { console.warn('[battle] PvE-результат', e); }
     }
     /* Реальный ПвП: отчёт защитнику. Sky.Pvp отправит его только если бой
@@ -3918,126 +3930,234 @@
     S.over = true;
   }
 
+  function escRes(s) {
+    return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c];
+    });
+  }
+
+  function pendingTextRes(p) {
+    const parts = [];
+    if (!p) return parts;
+    if ((p.gold | 0) > 0) parts.push('+' + fmtNum(p.gold) + ' золота');
+    if ((p.elixir | 0) > 0) parts.push('+' + fmtNum(p.elixir) + ' эликсира');
+    if ((p.gems | 0) > 0) parts.push('+' + (p.gems | 0) + ' кр.');
+    return parts;
+  }
+
+  function hasBattleArmy() {
+    try {
+      if (Sky.Pve && typeof Sky.Pve.armyReady === 'function') return !!Sky.Pve.armyReady();
+    } catch (e) { /* fallback */ }
+    try {
+      const army = (Sky.State && Sky.State.game && Sky.State.game.army) || {};
+      const units = (Sky.Data && Sky.Data.units) || {};
+      for (const id in army) {
+        if ((army[id] | 0) <= 0) continue;
+        const u = units[id];
+        if (!u || u.kind === 'hero') continue;
+        return true;
+      }
+    } catch (e) { /* ignore */ }
+    return false;
+  }
+
+  function pveNextStarHint(r) {
+    const st = r.stars | 0;
+    const pct = Math.max(0, Math.min(100, Math.round(Number(r.percent) || 0)));
+    if (st >= 3) return '3★ — максимум: все звёзды собраны!';
+    if (st === 2) return 'До 3★: разрушь все здания (сейчас ' + pct + '%)';
+    if (st === 1) return 'До 2★: разрушь Цитадель';
+    return 'До 1★: разрушь 50% зданий (сейчас ' + pct + '%)';
+  }
+
+  function pveStarLegendResult() {
+    return '<div class="pve-legend pve-legend-res" aria-label="Условия звёзд">' +
+      '<span><b>1★</b> — 50% зданий</span>' +
+      '<span><b>2★</b> — Цитадель</span>' +
+      '<span><b>3★</b> — 100%</span></div>';
+  }
+
   function showResult() {
     if (!S.root || !S.result) return;
     dismissPanHint();
     const r = S.result;
     const isPve = !!S.pve;
     const wrap = el('div', 'result-wrap');
-    const panel = el('div', 'result panel');
+    const panel = el('div', 'result panel' + (isPve ? ' pve-result' : ''));
 
-    const title = isPve
-      ? (r.stars >= 1 ? 'Уровень ' + S.pve.id + ' пройден!' : 'Попробуй ещё')
-      : (r.stars >= 2 ? 'Победа!' : r.stars === 1 ? 'Хороший бой!' : 'Попробуй ещё');
     const starsHtml = '<div class="big-stars">' + starSvg() + starSvg() + starSvg() + '</div>';
+
+    let title, sub, statusLine = '';
+    if (isPve && S.pve) {
+      title = S.pve.name || ('Уровень ' + S.pve.id);
+      const parts = [];
+      if (S.pve.regionName) parts.push(S.pve.regionName);
+      if (S.pve.th) parts.push('Цитадель ' + S.pve.th);
+      parts.push(r.percent + '%');
+      sub = parts.join(' · ');
+      statusLine = r.stars >= 1 ? ('Уровень ' + S.pve.id + ' пройден!') : 'Уровень не пройден — попробуй ещё';
+    } else {
+      title = r.stars >= 2 ? 'Победа!' : r.stars === 1 ? 'Хороший бой!' : 'Попробуй ещё';
+      sub = 'Разрушено ' + r.percent + '%';
+    }
+
+    let pveHtml = '';
+    if (isPve) {
+      const loot = r.loot || { gold: 0, elixir: 0, dark: 0 };
+      let lootRows = '';
+      if ((loot.gold | 0) > 0) lootRows += '<span class="pve-rw gold">' + iconSvg('i-gold') + '<b>' + fmtNum(loot.gold) + '</b><small>золота</small></span>';
+      if ((loot.elixir | 0) > 0) lootRows += '<span class="pve-rw elixir">' + iconSvg('i-elixir') + '<b>' + fmtNum(loot.elixir) + '</b><small>эфира</small></span>';
+      if ((loot.dark | 0) > 0) lootRows += '<span class="pve-rw dark">' + iconSvg('i-dark') + '<b>' + fmtNum(loot.dark) + '</b><small>мрака</small></span>';
+      pveHtml += '<div class="pve-res-block"><div class="pve-res-title">Добыча из боя</div>' +
+        (lootRows ? '<div class="pve-res-row">' + lootRows + '</div>' : '<div class="pve-res-empty">Добычи нет</div>') +
+        '</div>';
+
+      const pr = S.pveResult;
+      if (pr && pr.first) {
+        const rw = pr.firstReward || {};
+        let firstRows = '';
+        if ((rw.gold | 0) > 0) firstRows += '<span class="pve-rw gold">' + iconSvg('i-gold') + '<b>' + fmtNum(rw.gold) + '</b><small>золота</small></span>';
+        if ((rw.elixir | 0) > 0) firstRows += '<span class="pve-rw elixir">' + iconSvg('i-elixir') + '<b>' + fmtNum(rw.elixir) + '</b><small>эфира</small></span>';
+        pveHtml += '<div class="pve-res-block"><div class="pve-res-title">Награда за первое прохождение</div>' +
+          '<div class="pve-res-row">' + firstRows + '</div>';
+        const pend = pr.pending || {};
+        if ((pend.gold | 0) > 0 || (pend.elixir | 0) > 0) {
+          const parts = [];
+          if ((pend.gold | 0) > 0) parts.push('+' + fmtNum(pend.gold) + ' золота');
+          if ((pend.elixir | 0) > 0) parts.push('+' + fmtNum(pend.elixir) + ' эфира');
+          const totalParts = pendingTextRes(pr.pendingTotal);
+          pveHtml += '<div class="pve-res-pending">' + iconSvg('i-clock') +
+            '<span>Не влезло в склады: ' + parts.join(', ') +
+            (totalParts.length ? ' · Ждёт на складе: ' + totalParts.join(', ') : '') + '</span></div>';
+        }
+        pveHtml += '</div>';
+      } else if (pr && r.stars >= 1) {
+        pveHtml += '<div class="pve-res-block"><div class="pve-res-title">Награда за первое прохождение</div>' +
+          '<div class="pve-res-empty">Уже получена ранее — повторный бой приносит только добычу из боя.</div></div>';
+      }
+
+      if (pr && pr.gems) {
+        const gs = pr.gems.stars | 0, gf = pr.gems.first | 0, gt = pr.gems.total | 0;
+        if (gt > 0) {
+          const bits = [];
+          if (gs > 0) bits.push('за новые звёзды +' + gs);
+          if (gf > 0) bits.push('за первое прохождение +' + gf);
+          pveHtml += '<div class="pve-res-crystals">' + iconSvg('i-gem') +
+            '<b>+' + gt + ' ' + (gt === 1 ? 'кристалл' : (gt >= 2 && gt <= 4 ? 'кристалла' : 'кристаллов')) + '</b>' +
+            (bits.length ? '<small>' + bits.join(' · ') + '</small>' : '') + '</div>';
+        } else if (r.stars >= 1) {
+          pveHtml += '<div class="pve-res-crystals zero">' + iconSvg('i-gem') +
+            '<b>+0 кристаллов</b><small>новых звёзд нет</small></div>';
+        }
+      }
+      if (pr && !pr.first) {
+        const totalParts = pendingTextRes(pr.pendingTotal);
+        if (totalParts.length) {
+          pveHtml += '<div class="pve-res-pending">' + iconSvg('i-clock') +
+            '<span>Ждёт на складе: ' + totalParts.join(', ') + '</span></div>';
+        }
+      }
+      pveHtml += '<div class="pve-res-hint">' + escRes(pveNextStarHint(r)) + '</div>' +
+        pveStarLegendResult();
+    }
 
     let lootHtml = '';
     const rows = [];
-    if (r.loot.gold > 0) rows.push(['i-gold', fmtNum(r.loot.gold), '#ffe9a8']);
-    if (r.loot.elixir > 0) rows.push(['i-elixir', fmtNum(r.loot.elixir), '#9FE6FF']);
-    if (r.loot.dark > 0) rows.push(['i-dark', fmtNum(r.loot.dark), '#cbb6ff']);
-    if (rows.length) {
-      lootHtml = '<div class="loot">';
-      for (let i = 0; i < rows.length; i++) {
-        lootHtml += '<div style="color:' + rows[i][2] + '">' + iconSvg(rows[i][0]) + '<span>' + rows[i][1] + '</span></div>';
+    if (!isPve) {
+      if (r.loot.gold > 0) rows.push(['i-gold', fmtNum(r.loot.gold), '#ffe9a8']);
+      if (r.loot.elixir > 0) rows.push(['i-elixir', fmtNum(r.loot.elixir), '#9FE6FF']);
+      if (r.loot.dark > 0) rows.push(['i-dark', fmtNum(r.loot.dark), '#cbb6ff']);
+      if (rows.length) {
+        lootHtml = '<div class="loot">';
+        for (let i = 0; i < rows.length; i++) {
+          lootHtml += '<div style="color:' + rows[i][2] + '">' + iconSvg(rows[i][0]) + '<span>' + rows[i][1] + '</span></div>';
+        }
+        lootHtml += '</div>';
       }
-      lootHtml += '</div>';
-    }
-
-    let sub = 'Разрушено ' + r.percent + '%';
-    if (isPve && S.pve.name) {
-      sub = (S.pve.regionName ? S.pve.regionName + ' · ' : '') + S.pve.name + ' · ' + r.percent + '%';
     }
     const trophyHtml = isPve ? '' :
       '<div class="trophy">Кубки: <b style="color:' + (r.trophies >= 0 ? '#54c96b' : '#ff9a88') + '">' +
       (r.trophies >= 0 ? '+' : '') + r.trophies + '</b></div>';
 
-    let rewardHtml = '';
     if (isPve) {
-      const pr = S.pveResult;
-      if (pr && pr.first) {
-        const rw = pr.firstReward || pr.reward || {};
-        const pd = pr.pending || {};
-        const gems = rw.gems | 0;
-        const parts = [];
-        if ((rw.gold | 0) > 0) parts.push('+' + fmtNum(rw.gold) + ' золота');
-        if ((rw.elixir | 0) > 0) parts.push('+' + fmtNum(rw.elixir) + ' эликсира');
-        if (gems > 0) parts.push('+' + gems + ' ' + (gems === 1 ? 'кристалл' : gems < 5 ? 'кристалла' : 'кристаллов'));
-        if (parts.length) {
-          rewardHtml += '<div class="dim small" style="margin-top:8px;line-height:1.35">' +
-            'Награда за первое прохождение: ' + parts.join(', ') + '</div>';
-        }
-        if ((pd.gold | 0) > 0 || (pd.elixir | 0) > 0) {
-          rewardHtml += '<div class="dim small" style="margin-top:2px">Остальное ждёт на карте</div>';
-        }
-      }
+      panel.innerHTML =
+        starsHtml +
+        '<h2>' + escRes(title) + '</h2>' +
+        '<div class="pve-res-status ' + (r.stars >= 1 ? 'good' : 'bad') + '">' + escRes(statusLine) + '</div>' +
+        '<div class="dim small pve-res-sub">' + escRes(sub) + '</div>' +
+        pveHtml;
+    } else {
+      panel.innerHTML =
+        starsHtml +
+        '<h2>' + title + '</h2>' +
+        '<div class="dim small">' + sub + '</div>' +
+        lootHtml +
+        trophyHtml;
     }
 
-    panel.innerHTML =
-      starsHtml +
-      '<h2>' + title + '</h2>' +
-      '<div class="dim small">' + sub + '</div>' +
-      lootHtml +
-      rewardHtml +
-      trophyHtml;
-
-    // Кнопки: в ПвЕ — «Дальше»/«К карте» и «Домой» (на карту), в ПвП — «Домой» (в деревню).
+    /* Кандидат «Дальше»: id+1, если следующий уровень открыт и есть войска. */
     let nextId = null;
-    let nextOk = false;
-    if (isPve && r.stars > 0 && Sky.Pve) {
+    let nextName = '';
+    if (isPve && r.stars > 0 && S.pve) {
       try {
-        if (typeof Sky.Pve.nextStatus === 'function') {
-          const st = Sky.Pve.nextStatus();
-          if (st && !st.allDone && st.id != null && st.id !== S.pve.id) {
-            nextId = st.id;
-            nextOk = !!st.ok;
-          }
-        } else if (typeof Sky.Pve.nextLevel === 'function') {
-          nextId = Sky.Pve.nextLevel();
-          if (nextId === S.pve.id) nextId = null;
-          if (nextId != null) {
-            const can = typeof Sky.Pve.canPlay === 'function' ? Sky.Pve.canPlay(nextId) : null;
-            nextOk = !can || !!can.ok;
+        const totalLevels = (Sky.PveData && Sky.PveData.list && Sky.PveData.list.length) || 50;
+        const cand = Math.round(Number(S.pve.id)) + 1;
+        if (cand >= 2 && cand <= totalLevels && Sky.Pve && typeof Sky.Pve.canPlay === 'function') {
+          const can = Sky.Pve.canPlay(cand);
+          if (can && can.ok) {
+            nextId = cand;
+            const lv2 = Sky.Pve.levels && Sky.Pve.levels[cand];
+            nextName = lv2 && lv2.name ? lv2.name : ('Уровень ' + cand);
           }
         }
-        if (nextId != null && typeof Sky.Pve.canPlay === 'function') {
-          const can = Sky.Pve.canPlay(nextId);
-          nextOk = !!(can && can.ok);
-        }
-      } catch (e) { nextId = null; nextOk = false; }
+      } catch (e) { nextId = null; }
     }
+    const hasArmy = hasBattleArmy();
     S.pveNextId = nextId;
-    S.pveNextOk = nextOk;
+    S.pveNextOk = !!(nextId != null && hasArmy);
 
-    const actionRow = el('div');
+    const actionRow = el('div', 'pve-res-actions');
     actionRow.style.display = 'flex';
     actionRow.style.gap = '10px';
     actionRow.style.justifyContent = 'center';
     actionRow.style.flexWrap = 'wrap';
     actionRow.style.marginTop = '8px';
 
-    if (nextId != null) {
-      const next = el('button', nextOk ? 'btn btn-green btn-xl' : 'btn btn-dark btn-xl',
-        nextOk ? 'Дальше' : 'К карте');
-      next.style.flex = '1 1 140px';
-      next.style.minWidth = '0';
-      next.style.padding = '12px 18px';
-      next.style.fontSize = '20px';
-      next.addEventListener('click', goNextLevel);
-      actionRow.appendChild(next);
+    const addBtn = function (label, cls, onClick, primary) {
+      const b = el('button', 'btn ' + cls + ' pve-res-btn' + (primary ? ' primary' : ''), escRes(label));
+      b.addEventListener('click', onClick);
+      actionRow.appendChild(b);
+    };
+
+    if (isPve) {
+      const tut3 = Sky.State && Sky.State.game && Number(Sky.State.game.tutorial) === 3;
+      if (tut3) {
+        addBtn('Продолжить обучение', 'btn-green', goVillage, true);
+        addBtn('К карте', 'btn-dark', goMap);
+      } else if (r.stars >= 1) {
+        if (nextId != null && hasArmy) {
+          addBtn('Дальше: Уровень ' + nextId + ' · ' + nextName, 'btn-green', goNextLevel, true);
+          addBtn('К карте', 'btn-dark', goMap);
+          addBtn('В деревню', 'btn-dark', goVillage);
+        } else if (nextId != null && !hasArmy) {
+          addBtn('Обучить войска', 'btn-green', goTrain, true);
+          addBtn('К карте', 'btn-dark', goMap);
+          addBtn('В деревню', 'btn-dark', goVillage);
+        } else {
+          addBtn('К карте', 'btn-primary', goMap, true);
+          addBtn('В деревню', 'btn-dark', goVillage);
+        }
+      } else {
+        if (hasArmy) addBtn('Повторить', 'btn-primary', goRepeat, true);
+        else addBtn('Обучить войска', 'btn-primary', goTrain, true);
+        addBtn('К карте', 'btn-dark', goMap);
+        addBtn('В деревню', 'btn-dark', goVillage);
+      }
+    } else {
+      addBtn('Домой', 'btn-primary', goVillage, true);
     }
 
-    const home = el('button',
-      isPve ? (nextId != null ? 'btn btn-dark btn-xl' : 'btn btn-primary btn-xl') : 'btn btn-primary btn-xl',
-      'Домой');
-    if (nextId != null) {
-      home.style.flex = '1 1 140px';
-      home.style.minWidth = '0';
-      home.style.padding = '12px 18px';
-      home.style.fontSize = '20px';
-    }
-    home.addEventListener('click', goHome);
-    actionRow.appendChild(home);
     panel.appendChild(actionRow);
     wrap.appendChild(panel);
     S.root.appendChild(wrap);
@@ -4095,11 +4215,55 @@
     bg.addEventListener('click', e => { if (e.target === bg) close(); });
   }
 
+  function goVillage() {
+    if (Sky.Scenes && Sky.Scenes.go) {
+      try { Sky.Scenes.go('village'); return; } catch (e) { console.warn('[battle] village', e); }
+    }
+    goHome();
+  }
+
+  function goMap() {
+    if (S.pve && Sky.Pve && typeof Sky.Pve.returnToMap === 'function') {
+      try { Sky.Pve.returnToMap(); return; } catch (e) { console.warn('[battle] PvE map', e); }
+    }
+    if (Sky.Scenes && Sky.Scenes.go) {
+      try { Sky.Scenes.go('campaign'); return; } catch (e) { /* fallback */ }
+    }
+    goVillage();
+  }
+
+  function goTrain() {
+    const openArmy = function () {
+      try {
+        if (Sky.Village && typeof Sky.Village.openArmy === 'function') {
+          Sky.Village.openArmy({ title: 'Тренировочный двор', dark: false });
+        }
+      } catch (e) { /* ignore */ }
+    };
+    if (Sky.Scenes && Sky.Scenes.currentName === 'village') { openArmy(); return; }
+    if (Sky.Scenes && Sky.Scenes.go) {
+      try { Sky.Scenes.go('village'); } catch (e) { /* ignore */ }
+      setTimeout(openArmy, 70);
+      return;
+    }
+    goVillage();
+  }
+
+  function goRepeat() {
+    if (S.pve && Sky.Pve && typeof Sky.Pve.start === 'function') {
+      try {
+        const r = Sky.Pve.start(S.pve.id);
+        if (r && r.ok) return;
+      } catch (e) { console.warn('[battle] PvE repeat', e); }
+    }
+    goMap();
+  }
+
   function goHome() {
     // Обучение: после первого ПвЕ-боя «Домой» ведёт прямо в деревню,
     // чтобы сразу показать шаг «Построй пушку».
     if (S.pve && Sky.State && Sky.State.game && Sky.State.game.tutorial === 3) {
-      Sky.Scenes.go('village');
+      if (Sky.Scenes) Sky.Scenes.go('village');
       return;
     }
     if (S.pve && Sky.Pve && typeof Sky.Pve.returnToMap === 'function') {
@@ -4117,10 +4281,7 @@
         if (r && r.ok) return;
       } catch (e) { console.warn('[battle] PvE next', e); }
     }
-    if (Sky.Pve && typeof Sky.Pve.returnToMap === 'function') {
-      try { Sky.Pve.returnToMap(); return; } catch (e) { console.warn('[battle] PvE map', e); }
-    }
-    goHome();
+    goMap();
   }
 
   /* ================= высадка ================= */
@@ -6363,6 +6524,7 @@
       clearTimers();
       S.pve = params.pve || null;
       S.pveResult = null;
+      S.pvp = (!S.pve && params.pvp) ? params.pvp : null;
       S.match = (!S.pve && params.match) ? params.match : null;
 
       let th = params.th || (S.pve && S.pve.th);
@@ -6491,6 +6653,7 @@
       S.enemy = null;
       S.pve = null;
       S.pveResult = null;
+      S.pvp = null;
       S.match = null;
     },
 

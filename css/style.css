@@ -441,6 +441,20 @@ body.sky-profile-open #dock {
   outline-offset: 2px;
 }
 
+/* Общая клавиатурная фокусировка для кнопок и интерактивных элементов. */
+button:focus-visible,
+[role="button"]:focus-visible,
+a[href]:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+.btn:focus-visible,
+.dock-btn:focus-visible,
+.sky-close:focus-visible {
+  outline: 2px solid #9fd0ff;
+  outline-offset: 2px;
+}
+
 @media (max-width: 520px) {
   #hud { top: calc(6px + var(--safe-t)); gap: 5px; }
   /* на телефоне уровень и карточки ресурсов делят общие строки */
@@ -686,7 +700,7 @@ body.sky-profile-open #dock {
   left: 50%;
   top: calc(72px + var(--safe-t));
   transform: translateX(-50%);
-  z-index: 70;
+  z-index: 120;
   display: flex;
   flex-direction: column;
   gap: 6px;

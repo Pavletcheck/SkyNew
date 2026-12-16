@@ -533,6 +533,10 @@
      ================================================================ */
   let modalBG = null;
   let modalPanel = null;
+  let modalReturnFocus = null;
+  let modalKeyHandler = null;
+  let modalInert = [];
+  let modalSeq = 0;
 
   function modalRoot() {
     let r = document.getElementById('modal-root');
@@ -544,17 +548,122 @@
     return r;
   }
 
+  function modalFocusables(root) {
+    if (!root || typeof root.querySelectorAll !== 'function') return [];
+    let nodes;
+    try {
+      nodes = root.querySelectorAll('a[href],button:not([disabled]),textarea:not([disabled]),input:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])');
+    } catch (e) { return []; }
+    const out = [];
+    for (let i = 0; i < nodes.length; i++) {
+      const el = nodes[i];
+      if (!el || el.hidden) continue;
+      if (el.getAttribute && el.getAttribute('aria-hidden') === 'true') continue;
+      if (typeof el.getClientRects === 'function' && el.getClientRects().length === 0 &&
+          el.offsetParent === null) continue;
+      out.push(el);
+    }
+    return out;
+  }
+
+  function setModalBackgroundInert(hidden) {
+    if (hidden) {
+      modalInert = [];
+      const body = document.body;
+      if (!body || !body.children) return;
+      const root = modalRoot();
+      for (let i = 0; i < body.children.length; i++) {
+        const el = body.children[i];
+        if (!el || el === root) continue;
+        const tag = el.tagName;
+        if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'LINK' ||
+            tag === 'TEMPLATE' || tag === 'NOSCRIPT') continue;
+        /* Тосты и live-region оставляем доступными для скринридера. */
+        if (el.id === 'toast-root') continue;
+        let wasInert = false;
+        try { wasInert = el.hasAttribute('inert'); } catch (e) { wasInert = false; }
+        modalInert.push({
+          el: el,
+          inert: wasInert,
+          ariaHidden: el.getAttribute ? el.getAttribute('aria-hidden') : null
+        });
+        try { el.setAttribute('aria-hidden', 'true'); } catch (e) { /* ignore */ }
+        try { el.setAttribute('inert', ''); } catch (e) { /* ignore */ }
+        try { if ('inert' in el) el.inert = true; } catch (e) { /* ignore */ }
+      }
+    } else {
+      for (let i = 0; i < modalInert.length; i++) {
+        const rec = modalInert[i];
+        const el = rec && rec.el;
+        if (!el) continue;
+        if (rec.ariaHidden == null) {
+          try { el.removeAttribute('aria-hidden'); } catch (e) { /* ignore */ }
+        } else {
+          try { el.setAttribute('aria-hidden', rec.ariaHidden); } catch (e) { /* ignore */ }
+        }
+        if (!rec.inert) {
+          try { el.removeAttribute('inert'); } catch (e) { /* ignore */ }
+          try { if ('inert' in el) el.inert = false; } catch (e) { /* ignore */ }
+        }
+      }
+      modalInert = [];
+    }
+  }
+
+  function closeModalInternal(restoreFocus) {
+    if (modalKeyHandler) {
+      try { document.removeEventListener('keydown', modalKeyHandler, true); } catch (e) { /* ignore */ }
+      modalKeyHandler = null;
+    }
+    if (modalBG && modalBG.parentNode) modalBG.parentNode.removeChild(modalBG);
+    modalBG = null;
+    modalPanel = null;
+    setModalBackgroundInert(false);
+    syncPanelOpen();
+    const target = modalReturnFocus;
+    modalReturnFocus = null;
+    if (restoreFocus && target && target !== document.body &&
+        typeof target.focus === 'function') {
+      let connected = true;
+      try {
+        if (document.body && typeof document.body.contains === 'function') {
+          connected = document.body.contains(target);
+        } else if (typeof document.contains === 'function') {
+          connected = document.contains(target);
+        }
+      } catch (e) { connected = false; }
+      if (connected) {
+        try { target.focus({ preventScroll: true }); }
+        catch (e) { try { target.focus(); } catch (e2) { /* ignore */ } }
+      }
+    }
+  }
+
   const KIND_CLASS = { primary: 'btn-primary', green: 'btn-green', red: 'btn-red', dark: 'btn-dark', plain: '' };
 
   UI.modal = function (opts) {
     opts = opts || {};
     const root = modalRoot();
-    UI.closeModal();
+    const hadModal = !!modalBG;
+    const returnFocus = hadModal ? modalReturnFocus : (document.activeElement || null);
+    if (hadModal) closeModalInternal(false);
+    else {
+      modalBG = null;
+      modalPanel = null;
+    }
+    modalReturnFocus = returnFocus;
 
     const bg = document.createElement('div');
     bg.className = 'modal-bg';
     const panel = document.createElement('div');
     panel.className = 'modal panel';
+    panel.setAttribute('role', 'dialog');
+    panel.setAttribute('aria-modal', 'true');
+    panel.setAttribute('tabindex', '-1');
+    modalSeq += 1;
+    const titleId = opts.title ? 'sky-modal-title-' + modalSeq : '';
+    if (titleId) panel.setAttribute('aria-labelledby', titleId);
+    else panel.setAttribute('aria-label', opts.ariaLabel || 'Окно');
 
     let actions = Array.isArray(opts.actions) ? opts.actions.slice() : [];
     if (!actions.length) actions = [{ label: 'Понятно', kind: 'primary' }];
@@ -562,7 +671,7 @@
     panel.innerHTML = [
       '<button type="button" class="sky-close sky-modal-x" data-close aria-label="Закрыть">' + icon('x') + '</button>',
       opts.icon ? '<div class="modal-icon">' + icon(opts.icon) + '</div>' : '',
-      opts.title ? '<div class="modal-title">' + esc(opts.title) + '</div>' : '',
+      opts.title ? '<div class="modal-title"' + (titleId ? ' id="' + titleId + '"' : '') + '>' + esc(opts.title) + '</div>' : '',
       opts.text ? '<div class="modal-text">' + esc(opts.text) + '</div>' : '',
       opts.bodyHTML ? '<div class="modal-body">' + opts.bodyHTML + '</div>' : '',
       '<div class="modal-actions"></div>'
@@ -599,14 +708,46 @@
     modalBG = bg;
     modalPanel = panel;
     syncPanelOpen();
+    setModalBackgroundInert(true);
+
+    modalKeyHandler = function (ev) {
+      if (!modalBG || !modalPanel) return;
+      if (ev.key === 'Escape' || ev.key === 'Esc') {
+        ev.preventDefault();
+        if (typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        UI.closeModal();
+        return;
+      }
+      if (ev.key !== 'Tab') return;
+      const items = modalFocusables(modalPanel);
+      if (!items.length) {
+        ev.preventDefault();
+        try { modalPanel.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+        return;
+      }
+      const active = document.activeElement;
+      const idx = items.indexOf(active);
+      if (ev.shiftKey) {
+        if (idx <= 0) {
+          ev.preventDefault();
+          try { items[items.length - 1].focus(); } catch (e) { /* ignore */ }
+        }
+      } else if (idx === -1 || idx === items.length - 1) {
+        ev.preventDefault();
+        try { items[0].focus(); } catch (e) { /* ignore */ }
+      }
+    };
+    try { document.addEventListener('keydown', modalKeyHandler, true); } catch (e) { /* ignore */ }
+
+    /* Фокус внутрь диалога: контейнер получает доступное имя через
+       aria-labelledby/aria-label, а Tab ведёт по элементам внутри. */
+    try { panel.focus({ preventScroll: true }); }
+    catch (e) { try { panel.focus(); } catch (e2) { /* ignore */ } }
     return panel;
   };
 
   UI.closeModal = function () {
-    if (modalBG && modalBG.parentNode) modalBG.parentNode.removeChild(modalBG);
-    modalBG = null;
-    modalPanel = null;
-    syncPanelOpen();
+    closeModalInternal(true);
   };
 
   UI.confirm = function (o) {

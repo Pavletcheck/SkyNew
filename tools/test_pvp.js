@@ -13,6 +13,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const vm = require('node:vm');
 
 const { createPaymentsServer } = require('../server/payments.js');
 const { decodeOpponentToken, makeOpponentToken, isShielded } = require('../server/pvp.js');
@@ -126,8 +127,9 @@ async function getSave(port, creds) {
     '&token=' + creds.token);
 }
 
-async function opponent(port, creds) {
-  return request(port, 'POST', '/pvp/opponent', { player: creds.player, token: creds.token });
+async function opponent(port, creds, headers) {
+  return request(port, 'POST', '/pvp/opponent',
+    { player: creds.player, token: creds.token }, headers);
 }
 
 /* VK-авторизация через тело POST: {vk:{...}} (без query и утечек). */
@@ -144,6 +146,66 @@ async function addShield(port, creds, hours) {
   const save = got.json.save;
   save.shieldUntil = Date.now() + hours * 3600 * 1000;
   return putSave(port, creds, save, got.json.rev);
+}
+
+/* Клиентские инварианты pvp.js без браузера: лиги, формула кубков,
+   разведка (offer/формула/остаток прокруток), журнал. */
+function clientChecks() {
+  const code = fs.readFileSync(path.join(__dirname, '../js/ui/pvp.js'), 'utf8');
+  const ctx = {
+    console,
+    setTimeout,
+    clearTimeout,
+    setInterval: function () { return 0; },
+    clearInterval: function () {},
+    document: {
+      getElementById: function () { return null; },
+      querySelector: function () { return null; }
+    },
+    window: null
+  };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(code, ctx, { filename: 'js/ui/pvp.js' });
+  const Sky = ctx.window.Sky;
+  const L = Sky.Leagues;
+  check('клиент: лиги переименованы (не регионы кампании)',
+    L && L.current(0).name === 'Лига Бриза' &&
+      L.current(400).name === 'Лига Ветров' &&
+      L.current(1000).name === 'Лига Гроз' &&
+      L.current(1800).name === 'Небесная лига' &&
+      L.current(3000).name === 'Легенды небес',
+    L && L.list.map(function (l) { return l.name; }));
+  const d = Sky.Pvp.trophyDelta;
+  check('клиент: формула кубков 2–3★ / 1★ / поражение',
+    d(3, 24) === 24 && d(2, 24) === 24 && d(1, 24) === 12 && d(0, 24) === -8,
+    { w3: d(3, 24), w2: d(2, 24), w1: d(1, 24), l: d(0, 24) });
+  const entry = Sky.Pvp.candidate({ th: 2, trophies: 100, seed: 7 });
+  const offer = entry.trophyOffer;
+  const html = Sky.Pvp._reconOverlayBody(entry, { left: 19, limit: false, resetIn: 0 });
+  check('клиент: разведка показывает +N, формулу и остаток прокруток',
+    html.indexOf('+' + offer) >= 0 && html.indexOf('2–3★') >= 0 &&
+      html.indexOf('1★') >= 0 && html.indexOf('−8') >= 0 &&
+      html.indexOf('не ниже 0') >= 0 &&
+      html.indexOf('осталось 19/20') >= 0 &&
+      html.indexOf('Следующая: осталось 19/20') >= 0, { offer: offer });
+  const empty = Sky.Pvp._journalHTML();
+  check('клиент: пустой журнал — понятный призыв',
+    empty.indexOf('Сыграй бой — итоги появятся здесь') >= 0, empty);
+  const pveRow = Sky.Pvp._battleRowHTML({
+    type: 'pve', levelName: 'Холмик', stars: 3, percent: 100,
+    loot: { gold: 10 }, trophies: 0, at: Date.now()
+  });
+  check('клиент: ПвЕ-запись журнала — флаг и название уровня, не «домой»',
+    pveRow.indexOf('Холмик') >= 0 && pveRow.indexOf('<svg') >= 0 &&
+      pveRow.indexOf('i-home') < 0, pveRow);
+  const pvpRow = Sky.Pvp._battleRowHTML({
+    type: 'pvp', opponentName: 'Вася', stars: 0, percent: 12,
+    loot: {}, trophies: 0, at: Date.now()
+  });
+  check('клиент: ПвП-запись показывает имя соперника и не рисует −8 при нуле кубков',
+    pvpRow.indexOf('Вася') >= 0 && pvpRow.indexOf('-8') < 0 &&
+      pvpRow.indexOf('−8') < 0, pvpRow);
 }
 
 async function main() {
@@ -466,6 +528,29 @@ async function main() {
       (repeatRevenge.json.error === 'revenge_used' ||
         repeatRevenge.json.error === 'revenge_cooldown'), repeatRevenge.json);
 
+  /* ---------- /pvp/target: удалённая цель (сейв исчез) ---------- */
+  const F = { player: 'web:' + hex(16), token: hex(32) };
+  const H = { player: 'web:' + hex(16), token: hex(32) };
+  check('F: регистрация', (await register(port, F.player, F.token)).json.ok === true);
+  check('H: регистрация', (await register(port, H.player, H.token)).json.ok === true);
+  check('F: сейв TH2', (await putSave(port, F, makeSave({ th: 2 }), 0)).json.ok === true);
+  const ghostToken = makeOpponentToken(F.player, SECRET);
+  const hSave = makeSave({ th: 2, name: 'Мститель' });
+  hSave.defenseLog = [{
+    id: 1, at: Date.now(), stars: 2, repelled: false,
+    loss: { gold: 0, elixir: 0, dark: 0 }, seen: false, real: true,
+    attacker: 'Призрак', attackerToken: ghostToken, attackId: hex(16)
+  }];
+  check('H: сейв с записью об атаке F', (await putSave(port, H, hSave, 0)).json.ok === true);
+  const delF = await request(port, 'POST', '/save/delete', { player: F.player, token: F.token });
+  check('F: сейв удалён', delF.status === 200 && delF.json.ok === true, delF.json);
+  const ghostTarget = await request(port, 'POST', '/pvp/target', {
+    player: H.player, token: H.token, revengeToken: ghostToken
+  });
+  check('удалённая цель /pvp/target: один 404 not_found',
+    ghostTarget.status === 404 && ghostTarget.json && ghostTarget.json.ok === false &&
+      ghostTarget.json.error === 'not_found', ghostTarget);
+
   await close(server);
   try { fs.rmSync(dataDir, { recursive: true, force: true }); } catch (e) { /* ignore */ }
 
@@ -501,6 +586,57 @@ async function main() {
 
   await close(emptyServer);
   try { fs.rmSync(emptyDir, { recursive: true, force: true }); } catch (e) { /* ignore */ }
+
+  /* ---------- матчмейкинг новичков и низких кубков ---------- */
+  const matchDir = tmpDir();
+  const matchServer = createPaymentsServer({
+    PORT: '0', HOST: '127.0.0.1', DATA_DIR: matchDir,
+    ALLOWED_ORIGINS: '*', VK_APP_ID: APP_ID, VK_APP_SECRET: SECRET
+  });
+  await listen(matchServer);
+  const matchPort = matchServer.address().port;
+  const L1 = { player: 'web:' + hex(16), token: hex(32) };
+  const P1 = { player: 'web:' + hex(16), token: hex(32) };
+  const L2 = { player: 'web:' + hex(16), token: hex(32) };
+  const T2 = { player: 'web:' + hex(16), token: hex(32) };
+  const H5 = { player: 'web:' + hex(16), token: hex(32) };
+  for (const creds of [L1, P1, L2, T2, H5]) {
+    check('матч: регистрация', (await register(matchPort, creds.player, creds.token)).json.ok === true);
+  }
+  check('матч: L1 TH1', (await putSave(matchPort, L1, makeSave({ th: 1, trophies: 0 }), 0)).json.ok === true);
+  check('матч: P1 TH1', (await putSave(matchPort, P1, makeSave({ th: 1, trophies: 0 }), 0)).json.ok === true);
+  check('матч: L2 TH2 низкие кубки', (await putSave(matchPort, L2, makeSave({ th: 2, trophies: 10 }), 0)).json.ok === true);
+  check('матч: T2 TH2', (await putSave(matchPort, T2, makeSave({ th: 2, trophies: 10 }), 0)).json.ok === true);
+  check('матч: H5 TH5', (await putSave(matchPort, H5, makeSave({ th: 5, trophies: 10 }), 0)).json.ok === true);
+
+  const lowL1 = await opponent(matchPort, L1, { 'X-Real-IP': '10.20.0.1' });
+  check('матч: TH1 видит только TH1, не выше своей Цитадели',
+    lowL1.status === 200 && lowL1.json.opponent &&
+      opponentKey(lowL1.json.opponent) === P1.player,
+    { picked: lowL1.json && lowL1.json.opponent && opponentKey(lowL1.json.opponent) });
+
+  await addShield(matchPort, P1, 1);
+  const lowL1b = await opponent(matchPort, L1, { 'X-Real-IP': '10.20.0.2' });
+  check('матч: TH1 без ровесников не получает TH5 (null)',
+    lowL1b.status === 200 && lowL1b.json.ok === true && lowL1b.json.opponent === null,
+    lowL1b.json);
+
+  /* L2 (TH2, 10 кубков): T2 — своя Цитадель, H5 — выше и не должен попасться. */
+  const lowL2 = await opponent(matchPort, L2, { 'X-Real-IP': '10.20.0.3' });
+  check('матч: низкие кубки TH2 — только своя Цитадель/ниже, не TH5',
+    lowL2.status === 200 && lowL2.json.opponent &&
+      opponentKey(lowL2.json.opponent) === T2.player,
+    { picked: lowL2.json && lowL2.json.opponent && opponentKey(lowL2.json.opponent) });
+  await addShield(matchPort, T2, 1);
+  const lowL2b = await opponent(matchPort, L2, { 'X-Real-IP': '10.20.0.4' });
+  check('матч: низкие кубки TH2 без своей Цитадели не падают в TH5',
+    lowL2b.status === 200 && lowL2b.json.ok === true && lowL2b.json.opponent === null,
+    lowL2b.json);
+
+  await close(matchServer);
+  try { fs.rmSync(matchDir, { recursive: true, force: true }); } catch (e) { /* ignore */ }
+
+  clientChecks();
 
   console.log('итого: ' + ok + ' ok, ' + fail + ' fail');
   if (fail > 0) process.exit(1);

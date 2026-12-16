@@ -129,33 +129,70 @@
       canvas.addEventListener('pointerdown', e => this.down(e), { passive: false });
       canvas.addEventListener('pointermove', e => this.move(e), { passive: false });
       canvas.addEventListener('pointerup', e => this.up(e), { passive: false });
-      canvas.addEventListener('pointercancel', e => this.up(e), { passive: false });
+      canvas.addEventListener('pointercancel', e => this.cancel(e), { passive: false });
       canvas.addEventListener('wheel', e => this.wheel(e), { passive: false });
       canvas.addEventListener('contextmenu', e => e.preventDefault());
-      window.addEventListener('blur', () => { this.pointers.clear(); });
+      window.addEventListener('blur', () => { this.resetPointers(); });
     },
 
     scene() { return Scenes.current; },
+
+    /* Изометрическая камера есть только у деревни и боя. У кампании своя
+       камера и свои wheel/pinch-обработчики — её Iso-камеру не трогаем. */
+    usesIso() {
+      const name = Scenes.currentName;
+      if (name === 'village' || name === 'battle') return true;
+      const sc = this.scene();
+      return !!(sc && sc.usesIso === true);
+    },
+
+    resetPointers() {
+      this.pointers.clear();
+      this.pinch = 0;
+      this.pinchZoom = 1;
+      this.tapCandidate = false;
+      this.dragMoved = false;
+    },
+
+    pinchPayload(e, phase, scale) {
+      const it = this.pointers.values();
+      const p0 = it.next().value;
+      const p1 = it.next().value;
+      if (!p0 || !p1) return null;
+      const rect = e.target.getBoundingClientRect();
+      return {
+        phase,
+        scale,
+        distance: Math.hypot(p0.x - p1.x, p0.y - p1.y),
+        x: (p0.x + p1.x) / 2 - rect.left,
+        y: (p0.y + p1.y) / 2 - rect.top
+      };
+    },
 
     info(e, type) {
       const rect = e.target.getBoundingClientRect();
       const x = e.clientX - rect.left;
       const y = e.clientY - rect.top;
-      const world = Sky.Iso.screenToWorld(x, y);
-      return {
+      const ev = {
         type, x, y,
-        wx: world.x, wy: world.y,
-        tile: { x: Math.floor(world.x), y: Math.floor(world.y) },
         dragged: this.dragMoved,
         shift: e.shiftKey,
         button: e.button
       };
+      if (this.usesIso()) {
+        const world = Sky.Iso.screenToWorld(x, y);
+        ev.wx = world.x;
+        ev.wy = world.y;
+        ev.tile = { x: Math.floor(world.x), y: Math.floor(world.y) };
+      }
+      return ev;
     },
 
     down(e) {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       e.preventDefault();
       Sky.Audio.ensure();
+      const sc = this.scene();
       this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       try { e.target.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
 
@@ -167,10 +204,15 @@
       } else if (this.pointers.size === 2) {
         this.tapCandidate = false;
         this.pinch = this.pinchDist();
-        this.pinchZoom = Sky.Iso.cam.zoom;
+        this.pinchZoom = this.usesIso() ? Sky.Iso.cam.zoom : 1;
+        if (sc && typeof sc.onPinch === 'function') {
+          const ev = this.pinchPayload(e, 'start', 1);
+          if (ev) {
+            try { sc.onPinch(ev); } catch (err) { console.error('[pinch]', err); }
+          }
+        }
       }
 
-      const sc = this.scene();
       if (sc && sc.onPointer) sc.onPointer(this.info(e, 'down'));
     },
 
@@ -185,12 +227,19 @@
           this.dragMoved = true;
           if (sc && sc.onPointer) sc.onPointer(this.info(e, 'dragstart'));
         }
-        if (this.dragMoved && !(sc && sc.blockPan)) {
+        if (this.dragMoved && !(sc && sc.blockPan) && this.usesIso()) {
           Sky.Iso.panByScreen(dx, dy);
         }
       } else if (this.pointers.size === 2) {
         const d = this.pinchDist();
-        if (this.pinch > 0) {
+        const ratio = this.pinch > 0 ? d / this.pinch : 1;
+        if (sc && typeof sc.onPinch === 'function') {
+          const pev = this.pinchPayload(e, 'move', ratio);
+          if (pev) {
+            try { sc.onPinch(pev); } catch (err) { console.error('[pinch]', err); }
+          }
+        }
+        if (this.usesIso() && !(sc && sc.ownsPinch) && this.pinch > 0) {
           // no array allocation per move: read the first two pointers directly
           const it = this.pointers.values();
           const p0 = it.next().value;
@@ -200,7 +249,7 @@
           const rect = e.target.getBoundingClientRect();
           const ax = cx - rect.left, ay = cy - rect.top;
           const minZ = this.villageMinZoom();
-          const z = Math.max(minZ, this.pinchZoom * (d / this.pinch));
+          const z = Math.max(minZ, this.pinchZoom * ratio);
           Sky.Iso.setZoom(z, ax, ay);
         }
         this.dragMoved = true;
@@ -213,11 +262,15 @@
     },
 
     up(e) {
+      const sc = this.scene();
+      const wasPinching = this.pinch > 0 || this.pointers.size >= 2;
       const wasTap = this.tapCandidate && !this.dragMoved;
       this.pointers.delete(e.pointerId);
       if (this.pointers.size < 2) this.pinch = 0;
+      if (wasPinching && this.pointers.size < 2 && sc && typeof sc.onPinch === 'function') {
+        try { sc.onPinch({ phase: 'end', scale: 1 }); } catch (err) { console.error('[pinch]', err); }
+      }
       if (this.pointers.size === 0) {
-        const sc = this.scene();
         if (sc && sc.onPointer) {
           sc.onPointer(this.info(e, wasTap ? 'tap' : 'up'));
         }
@@ -226,14 +279,34 @@
       }
     },
 
+    cancel(e) {
+      const sc = this.scene();
+      const wasPinching = this.pinch > 0 || this.pointers.size >= 2;
+      let ev = null;
+      try { ev = this.info(e, 'cancel'); }
+      catch (err) { ev = { type: 'cancel' }; }
+      this.resetPointers();
+      if (wasPinching && sc && typeof sc.onPinch === 'function') {
+        try { sc.onPinch({ phase: 'end', scale: 1, cancelled: true }); } catch (err) { console.error('[pinch]', err); }
+      }
+      if (sc && sc.onPointer) {
+        try { sc.onPointer(ev); } catch (err) { console.error('[pointercancel]', err); }
+      }
+    },
+
     wheel(e) {
+      const sc = this.scene();
+      if (!this.usesIso() || (sc && sc.ownsWheel)) {
+        // Сцены со своей камерой (кампания) обрабатывают колесо сами:
+        // не меняем Iso.cam и не блокируем событие preventDefault'ом.
+        return;
+      }
       e.preventDefault();
       const rect = e.target.getBoundingClientRect();
       const f = Math.pow(0.9985, e.deltaY);
       const ax = e.clientX - rect.left, ay = e.clientY - rect.top;
       const minZ = this.villageMinZoom();
       Sky.Iso.setZoom(Math.max(minZ, Sky.Iso.cam.zoom * f), ax, ay);
-      const sc = this.scene();
       if (sc && sc.onPointer) sc.onPointer({ type: 'wheel', x: ax, y: ay });
     },
 

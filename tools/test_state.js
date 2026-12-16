@@ -2643,8 +2643,8 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
 {
   const L = Sky.Leagues;
   ok('лиги: пять уровней с нашими названиями',
-    L.list.length === 5 && L.current(0).name === 'Зелёные луга' &&
-    L.current(400).name === 'Ветряные скалы' && L.current(1000).name === 'Грозовые острова' &&
+    L.list.length === 5 && L.current(0).name === 'Лига Бриза' &&
+    L.current(400).name === 'Лига Ветров' && L.current(1000).name === 'Лига Гроз' &&
     L.current(1800).name === 'Небесная лига' && L.current(3000).name === 'Легенды небес',
     L.list.map(l => l.name + ':' + l.min));
 
@@ -3093,21 +3093,23 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   g.pve = { stars: {}, best: {}, current: 3 };
 
   const r1 = S.applyBattleResult({ stars: 3, percent: 100, pvp: false, pveId: 3, loot: {} });
-  ok('H1: первый 3★ ПвЕ даёт 3 алмаза',
-    r1.gems === 3 && S.amount('gems') === 3, { gems: r1.gems, bal: S.amount('gems') });
+  // Первый 3★: 3 кристалла за новые звёзды + 1 за первое прохождение (один источник — State).
+  ok('H1: первый 3★ ПвЕ даёт 3 за звёзды + 1 за первое прохождение',
+    r1.gems === 4 && r1.gemsStars === 3 && r1.gemsFirst === 1 && S.amount('gems') === 4,
+    { gems: r1.gems, stars: r1.gemsStars, first: r1.gemsFirst, bal: S.amount('gems') });
 
   // Кампания фиксирует звёзды после applyBattleResult — повторяем её шаг.
   g.pve.stars[3] = 3;
   const r2 = S.applyBattleResult({ stars: 3, percent: 100, pvp: false, pveId: 3, loot: {} });
   ok('H1: повтор 3★ не увеличивает алмазы',
-    r2.gems === 0 && S.amount('gems') === 3, { gems: r2.gems, bal: S.amount('gems') });
+    r2.gems === 0 && S.amount('gems') === 4, { gems: r2.gems, bal: S.amount('gems') });
 
   // 1★ → 2★: платим только за новую звезду.
   g.pve.stars[4] = 1;
   g.pve.current = 4;
   const r3 = S.applyBattleResult({ stars: 2, percent: 80, pvp: false, loot: {} });
   ok('H1: 2★ после 1★ даёт ровно 1 алмаз',
-    r3.gems === 1 && S.amount('gems') === 4, { gems: r3.gems, bal: S.amount('gems') });
+    r3.gems === 1 && S.amount('gems') === 5, { gems: r3.gems, bal: S.amount('gems') });
 
   // Кампания снова фиксирует звёзды после боя.
   g.pve.stars[4] = 2;

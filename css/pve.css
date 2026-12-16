@@ -107,8 +107,10 @@
 .pve-top {
   position: absolute;
   top: calc(8px + var(--safe-t));
-  left: 8px;
-  right: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: calc(100% - 16px);
+  max-width: 760px;
   display: flex;
   align-items: stretch;
   gap: 8px;
@@ -204,10 +206,13 @@
   transform: translateX(-50%);
   z-index: 19;
   min-width: 240px;
-  max-width: calc(100vw - 96px);
+  max-width: min(560px, calc(100vw - 24px));
   min-height: 64px;
-  padding: 0 22px;
+  padding: 10px 22px;
   font-size: 20px;
+  line-height: 1.15;
+  white-space: normal;
+  text-align: center;
   border-radius: 20px;
 }
 .pve-play:active { transform: translate(-50%, 4px); }
@@ -303,6 +308,458 @@
 }
 .pve-lock svg { width: 24px; height: 24px; flex: none; }
 
+/* ============ доступность и новые элементы карты ============ */
+.atk-card:focus-visible,
+.pve-home:focus-visible,
+.pve-zbtn:focus-visible,
+.pve-play:focus-visible,
+.pve-menu-btn:focus-visible,
+.pve-pending:focus-visible,
+.pve-region-head:focus-visible,
+.pve-region-lv:focus-visible,
+.pve-inline-btn:focus-visible,
+.pve-res-btn:focus-visible {
+  outline: 3px solid #ffe28a;
+  outline-offset: 3px;
+}
+.atk-card { color: #fff; text-shadow: 0 1px 0 rgba(0, 0, 0, .25); }
+.atk-sub { color: #fff; opacity: .95; }
+.atk-pill { color: #fff2c4; background: rgba(0, 0, 0, .38); }
+.atk-hint { color: #dbe6ff; }
+
+.pve-menu-btn {
+  flex: none;
+  width: 58px;
+  height: 58px;
+  padding: 0;
+  border-radius: 18px;
+  border: 3px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #f3f6ff;
+  font: inherit;
+  font-size: 26px;
+  font-weight: 900;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, .3);
+}
+.pve-menu-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0, 0, 0, .3); }
+
+.pve-pending {
+  position: absolute;
+  top: calc(76px + var(--safe-t));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 17;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100vw - 24px);
+  padding: 8px 13px;
+  border-radius: 999px;
+  border: 2px solid rgba(246, 201, 69, .55);
+  background: rgba(19, 28, 47, .94);
+  color: #ffe9a8;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.2;
+  cursor: pointer;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, .3);
+}
+.pve-pending svg { width: 18px; height: 18px; flex: none; }
+.pve-pending.hidden { display: none; }
+.pve-pending span { overflow-wrap: anywhere; }
+
+.pve-play.locked-next {
+  background: linear-gradient(180deg, #ffd98a, #ffb84a);
+  color: #3a2a00;
+}
+
+/* ============ окно уровня: секции, разведка, армия ============ */
+.pve-lv { width: 100%; }
+.pve-lv-name { color: #fff7dd; font-weight: 900; text-shadow: 0 2px 0 rgba(0, 0, 0, .25); }
+.pve-lv-region { color: #dbe6ff; }
+.pve-best { color: #d8e3f8; line-height: 1.3; }
+.pve-best b { color: #ffe9a8; }
+.pve-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px 10px;
+  width: 100%;
+  padding: 7px 9px;
+  border-radius: 12px;
+  background: rgba(10, 17, 32, .45);
+  border: 1.5px solid rgba(255, 255, 255, .08);
+  color: #e6eeff;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.25;
+  text-align: center;
+}
+.pve-legend b { color: #ffe082; }
+.pve-boss-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px 3px 6px;
+  border-radius: 999px;
+  background: rgba(255, 209, 87, .16);
+  border: 2px solid rgba(255, 209, 87, .55);
+  color: #ffe9a8;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: .3px;
+  text-transform: uppercase;
+}
+.pve-crown { width: 16px; height: 16px; flex: none; }
+.pve-reward {
+  background: rgba(10, 17, 32, .5);
+  border: 2px solid rgba(246, 201, 69, .24);
+}
+.pve-reward-title { color: #ffe9a8; font-size: 13px; }
+.pve-reward-row { gap: 12px; }
+.pve-rw { flex-direction: column; gap: 0; line-height: 1.05; font-size: 17px; }
+.pve-rw svg { width: 24px; height: 24px; }
+.pve-rw small { font-size: 10px; font-weight: 700; color: #d8e3f8; opacity: .9; }
+.pve-rw.gold b { color: #ffe9a8; }
+.pve-rw.elixir b { color: #9FE6FF; }
+.pve-rw.dark b { color: #cbb6ff; }
+.pve-rw.gem b { color: #bff2ff; }
+.pve-reward-sub { margin-top: 6px; text-align: center; font-size: 11px; font-weight: 800; color: #ffdf9a; }
+.pve-repeat-note {
+  width: 100%;
+  padding: 9px 11px;
+  border-radius: 13px;
+  background: rgba(10, 17, 32, .42);
+  border: 1.5px solid rgba(255, 255, 255, .08);
+  color: #dbe6ff;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: center;
+}
+.pve-repeat-note b { color: #ffe9a8; }
+.pve-pending-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 11px;
+  border-radius: 14px;
+  background: rgba(255, 207, 87, .12);
+  border: 2px solid rgba(255, 207, 87, .38);
+  color: #ffe9a8;
+}
+.pve-pending-box svg { width: 24px; height: 24px; flex: none; }
+.pve-pending-box div { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.pve-pending-box b { font-size: 13px; font-weight: 900; }
+.pve-pending-box span { font-size: 12px; font-weight: 700; color: #fff3cf; overflow-wrap: anywhere; }
+.pve-sec-title {
+  font-size: 12px;
+  font-weight: 900;
+  color: #cfe0ff;
+  letter-spacing: .4px;
+  text-transform: uppercase;
+  margin-bottom: 5px;
+  text-align: left;
+}
+.pve-army-box, .pve-recon {
+  width: 100%;
+  padding: 9px 11px;
+  border-radius: 14px;
+  background: rgba(10, 17, 32, .42);
+  border: 1.5px solid rgba(255, 255, 255, .08);
+  text-align: left;
+}
+.pve-army-list { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 5px; }
+.pve-army-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(58, 76, 115, .7);
+  border: 1.5px solid rgba(255, 255, 255, .1);
+  color: #edf3ff;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.pve-army-chip.hero { border-color: rgba(255, 209, 87, .45); color: #ffe9a8; }
+.pve-army-chip b { color: #fff; }
+.pve-army-more { font-size: 12px; font-weight: 800; color: #cfe0ff; padding: 3px 4px; }
+.pve-army-warn {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: #ffd7c9;
+}
+.pve-army-warn svg { width: 24px; height: 24px; flex: none; }
+.pve-army-warn div { flex: 1 1 150px; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.pve-army-warn b { font-size: 14px; color: #ffb3a8; font-weight: 900; }
+.pve-army-warn span { font-size: 12px; font-weight: 700; color: #f2d9d0; }
+.pve-inline-btn {
+  min-height: 40px;
+  padding: 7px 11px;
+  font-size: 13px;
+  border-radius: 12px;
+  white-space: normal;
+}
+.pve-recon-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #dbe6ff;
+  margin-bottom: 7px;
+}
+.pve-recon-grid span {
+  padding: 3px 7px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, .22);
+}
+.pve-recon-grid b { color: #fff; font-weight: 900; }
+.pve-recon-loot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #d8e3f8;
+}
+.pve-recon-loot .pve-rw { flex-direction: row; gap: 3px; font-size: 14px; }
+.pve-recon-loot .pve-rw svg { width: 18px; height: 18px; }
+.pve-recon-loot .pve-rw small { font-size: 10px; }
+.pve-lock { color: #ffd2c8; background: rgba(229, 83, 61, .2); }
+
+/* ============ результат ПвЕ ============ */
+.result.pve-result {
+  max-width: min(560px, calc(100vw - 22px));
+  max-height: calc(100vh - 24px);
+  overflow-y: auto;
+  padding-bottom: 16px;
+}
+.result.pve-result h2 {
+  font-size: 25px;
+  line-height: 1.12;
+  overflow-wrap: anywhere;
+}
+.pve-res-status {
+  font-size: 14px;
+  font-weight: 900;
+  margin: 2px 0 3px;
+}
+.pve-res-status.good { color: #8bea9c; }
+.pve-res-status.bad { color: #ffb3a8; }
+.pve-res-sub { color: #dbe6ff; font-size: 13px; line-height: 1.3; }
+.pve-res-block {
+  width: 100%;
+  margin-top: 8px;
+  padding: 9px 11px;
+  border-radius: 14px;
+  background: rgba(10, 17, 32, .42);
+  border: 1.5px solid rgba(255, 255, 255, .08);
+}
+.pve-res-title {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: .4px;
+  text-transform: uppercase;
+  color: #cfe0ff;
+  text-align: center;
+  margin-bottom: 6px;
+}
+.pve-res-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 8px 14px;
+}
+.pve-res-empty { font-size: 12px; font-weight: 700; color: #c9d6ee; text-align: center; line-height: 1.3; }
+.pve-res-pending {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 7px;
+  padding: 7px 9px;
+  border-radius: 11px;
+  background: rgba(255, 207, 87, .12);
+  border: 1.5px solid rgba(255, 207, 87, .36);
+  color: #ffe9a8;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: left;
+}
+.pve-res-pending svg { width: 18px; height: 18px; flex: none; }
+.pve-res-crystals {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 5px 8px;
+  width: 100%;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 13px;
+  background: rgba(127, 225, 255, .12);
+  border: 2px solid rgba(127, 225, 255, .42);
+  color: #bff2ff;
+  font-size: 14px;
+  font-weight: 800;
+}
+.pve-res-crystals svg { width: 22px; height: 22px; flex: none; }
+.pve-res-crystals b { font-weight: 900; font-size: 16px; }
+.pve-res-crystals small { font-size: 11px; font-weight: 700; color: #dff8ff; opacity: .9; }
+.pve-res-crystals.zero { background: rgba(255, 255, 255, .05); border-color: rgba(255, 255, 255, .1); color: #c9d6ee; }
+.pve-res-hint {
+  margin-top: 8px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #ffe9a8;
+  text-align: center;
+  line-height: 1.3;
+}
+.pve-legend-res { margin-top: 6px; padding: 5px 7px; font-size: 11px; }
+.pve-res-actions { width: 100%; }
+.pve-res-btn {
+  flex: 1 1 140px;
+  min-width: 0;
+  min-height: 50px;
+  padding: 10px 14px;
+  font-size: 18px;
+  line-height: 1.15;
+  white-space: normal;
+  border-radius: 16px;
+}
+.pve-res-btn.primary { flex-grow: 1.6; }
+
+/* ============ модалка регионов/уровней ============ */
+.pve-regions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 58vh;
+  overflow-y: auto;
+  padding: 2px 2px 4px;
+}
+.pve-regions-note { font-size: 12px; font-weight: 700; color: #cfe0ff; line-height: 1.3; text-align: center; }
+.pve-region-card {
+  border-radius: 15px;
+  background: rgba(10, 17, 32, .45);
+  border: 2px solid rgba(255, 255, 255, .09);
+  overflow: hidden;
+}
+.pve-region-card.locked { border-color: rgba(143, 160, 192, .35); }
+.pve-region-card.done { border-color: rgba(84, 201, 107, .5); }
+.pve-region-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 8px;
+  width: 100%;
+  padding: 9px 10px;
+  border: 0;
+  background: linear-gradient(180deg, rgba(58, 76, 115, .72), rgba(30, 41, 66, .86));
+  color: #f3f6ff;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.pve-region-th {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: .3px;
+  text-transform: uppercase;
+  color: #ffe9a8;
+}
+.pve-region-name { flex: 1 1 120px; min-width: 0; font-size: 15px; font-weight: 900; overflow-wrap: anywhere; }
+.pve-region-stars { display: inline-flex; align-items: center; gap: 3px; font-size: 13px; font-weight: 900; color: #ffe9a8; }
+.pve-region-stars svg { width: 16px; height: 16px; }
+.pve-region-status { font-size: 11px; font-weight: 800; color: #dbe6ff; }
+.pve-region-card.locked .pve-region-status { color: #ffb3a8; }
+.pve-region-card.done .pve-region-status { color: #8bea9c; }
+.pve-region-boss {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-basis: 100%;
+  font-size: 11px;
+  font-weight: 700;
+  color: #d8e3f8;
+}
+.pve-region-boss svg { width: 14px; height: 14px; }
+.pve-region-levels { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; padding: 6px; }
+.pve-region-lv {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  min-width: 0;
+  padding: 6px 3px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(255, 255, 255, .1);
+  background: rgba(0, 0, 0, .24);
+  color: #e6eeff;
+  font: inherit;
+  cursor: pointer;
+}
+.pve-region-lv b { font-size: 13px; font-weight: 900; }
+.pve-region-lv span { max-width: 100%; font-size: 9.5px; font-weight: 700; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pve-region-lv small { font-size: 9px; font-weight: 800; color: #cfe0ff; white-space: nowrap; }
+.pve-region-lv.done { border-color: rgba(84, 201, 107, .55); background: rgba(84, 201, 107, .15); }
+.pve-region-lv.done small { color: #8bea9c; }
+.pve-region-lv.open { border-color: rgba(255, 209, 87, .5); }
+.pve-region-lv.open small { color: #ffe9a8; }
+.pve-region-lv.locked { opacity: .78; }
+.pve-region-lv.boss b { color: #ffd257; }
+@media (max-width: 380px) {
+  .pve-region-levels { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+/* ============ итоги кампании ============ */
+.pve-summary { display: flex; flex-direction: column; gap: 10px; }
+.pve-summary-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 11px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #263b66, #15213b 60%, #2c2340);
+  border: 2px solid rgba(246, 201, 69, .55);
+  text-align: center;
+}
+.pve-summary-hero svg { width: 46px; height: 46px; }
+.pve-summary-hero b { font-size: 19px; font-weight: 900; color: #fff7dd; }
+.pve-summary-hero span { font-size: 12px; font-weight: 700; color: #c9d6ee; }
+.pve-summary-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.pve-sum-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(10, 17, 32, .45);
+  border: 1.5px solid rgba(255, 255, 255, .08);
+  min-width: 0;
+}
+.pve-sum-card span { font-size: 11px; font-weight: 800; color: #cfe0ff; }
+.pve-sum-card b { font-size: 15px; font-weight: 900; color: #ffe9a8; overflow-wrap: anywhere; }
+.pve-summary-note { font-size: 12px; font-weight: 700; color: #d8e3f8; text-align: center; line-height: 1.3; }
+
+@media (max-width: 520px) {
+  .pve-pending { top: calc(72px + var(--safe-t)); font-size: 12px; padding: 7px 11px; }
+  .pve-menu-btn { width: 52px; height: 52px; border-radius: 16px; font-size: 23px; }
+}
 @media (max-width: 430px) {
   .pve-home { width: 52px; height: 52px; border-radius: 16px; }
   .pve-home svg { width: 26px; height: 26px; }
@@ -313,7 +770,13 @@
   .pve-stars svg { width: 19px; height: 19px; }
   .pve-stars b { font-size: 16px; }
   .pve-stars span { font-size: 11px; }
-  .pve-play { min-width: 200px; font-size: 18px; min-height: 60px; }
+  .pve-play { min-width: 200px; max-width: calc(100vw - 20px); padding: 9px 14px; font-size: 18px; min-height: 60px; }
   .pve-lv-name { font-size: 20px; }
   .pve-mstar svg { width: 40px; height: 40px; }
+  .pve-res-btn { flex: 1 1 100%; min-height: 46px; font-size: 16px; }
+  .pve-res-btn.primary { flex: 1 1 100%; }
+}
+@media (min-width: 1024px) {
+  .pve-top { max-width: 720px; }
+  .pve-res-btn { font-size: 18px; }
 }

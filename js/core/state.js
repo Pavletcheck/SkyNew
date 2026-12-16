@@ -231,6 +231,71 @@
       return String(v) === String(C.VERSION);
     },
 
+    /* Нормализация прогресса ПвЕ. Мутирует переданный объект (если это
+       обычный объект) и возвращает его; массивы/мусор заменяет на {}. */
+    normalizePve(raw) {
+      const p = (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : {};
+      const clampInt = function (v, a, b, dflt) {
+        const n = Number(v);
+        if (!isFinite(n)) return dflt;
+        return Math.max(a, Math.min(b, Math.round(n)));
+      };
+      function normMap(src, max, lo, hi) {
+        const out = {};
+        if (!src || typeof src !== 'object' || Array.isArray(src)) return out;
+        for (const k in src) {
+          if (!Object.prototype.hasOwnProperty.call(src, k)) continue;
+          const id = Number(k);
+          if (!isFinite(id) || Math.round(id) !== id || id < 1 || id > max) continue;
+          const v = clampInt(src[k], lo, hi, 0);
+          if (v > 0) out[id] = v;
+        }
+        return out;
+      }
+      function normFlags(src, max) {
+        const out = {};
+        if (!src || typeof src !== 'object' || Array.isArray(src)) return out;
+        for (const k in src) {
+          if (!Object.prototype.hasOwnProperty.call(src, k)) continue;
+          const id = Number(k);
+          if (!isFinite(id) || Math.round(id) !== id || id < 1 || id > max) continue;
+          if (src[k]) out[id] = true;
+        }
+        return out;
+      }
+      const maxId = 50;
+      p.stars = normMap(p.stars, maxId, 0, 3);
+      p.best = normMap(p.best, maxId, 0, 100);
+      p.gemStars = normMap(p.gemStars, maxId, 0, 3);
+      p.rewarded = normFlags(p.rewarded, maxId);
+      p.firstGems = normFlags(p.firstGems, maxId);
+      if (p.current != null) {
+        const cur = Number(p.current);
+        if (isFinite(cur) && Math.round(cur) >= 1 && Math.round(cur) <= maxId) p.current = Math.round(cur);
+        else delete p.current;
+      }
+      if (p.last != null) {
+        const last = Number(p.last);
+        if (isFinite(last) && Math.round(last) >= 1 && Math.round(last) <= maxId) p.last = Math.round(last);
+        else delete p.last;
+      }
+      if (p.fromMap != null) p.fromMap = !!p.fromMap;
+      if (p.seenMap != null) p.seenMap = !!p.seenMap;
+      const pr = p.pendingReward;
+      if (pr && typeof pr === 'object' && !Array.isArray(pr)) {
+        const pend = {
+          gold: clampInt(pr.gold, 0, 1e15, 0),
+          elixir: clampInt(pr.elixir, 0, 1e15, 0),
+          gems: clampInt(pr.gems, 0, 1e9, 0)
+        };
+        if (pend.gold > 0 || pend.elixir > 0 || pend.gems > 0) p.pendingReward = pend;
+        else delete p.pendingReward;
+      } else {
+        delete p.pendingReward;
+      }
+      return p;
+    },
+
     load() {
       let raw = null;
       let usedPreload = false;
@@ -379,6 +444,8 @@
           if (!g.lootNotice || typeof g.lootNotice !== 'object') {
             g.lootNotice = null;
           }
+          // Прогресс ПвЕ: чиним массивы/строки/битые id при загрузке.
+          g.pve = this.normalizePve(g.pve);
           // размеры зданий могли вырасти — разводим наложения
           this.migrateLayout();
           const loadNow = Date.now();
@@ -546,7 +613,10 @@
     maxedBuildingsForTH() {
       let n = 0;
       for (const b of this.game.buildings) {
+        if (!b) continue;
         if (b.type === 'townhall' || b.type === 'wall' || b.type === 'builder_hut') continue;
+        // Ловушки не считаются «зданиями на максимуме» для испытания Цитадели.
+        if (this.isTrap(b.type)) continue;
         if (!b.level || b.level <= 0) continue;
         if (this.isUpgrading(b)) continue;
         if (b.level >= this.maxLevelFor(b.type)) n++;
@@ -3192,8 +3262,8 @@
     _pveState() {
       const g = this.game;
       if (!g) return null;
-      if (!g.pve || typeof g.pve !== 'object') g.pve = {};
-      if (!g.pve.stars || typeof g.pve.stars !== 'object') g.pve.stars = {};
+      if (!g.pve || typeof g.pve !== 'object' || Array.isArray(g.pve)) g.pve = {};
+      g.pve = this.normalizePve(g.pve);
       return g.pve;
     },
 
@@ -3204,11 +3274,12 @@
       if (!isFinite(id) || id < 1) {
         try {
           if (Sky.Pve && typeof Sky.Pve.state === 'function') {
-            id = Math.round(Number(Sky.Pve.state().current));
+            const p = Sky.Pve.state();
+            id = Math.round(Number(p && p.current));
           }
         } catch (e) { id = NaN; }
       }
-      return (isFinite(id) && id >= 1) ? id : null;
+      return (isFinite(id) && id >= 1 && id <= 50) ? id : null;
     },
 
     /* H1: алмазы за ПвЕ — только за новые звёзды конкретного уровня.
@@ -3228,6 +3299,24 @@
       if (stars <= awarded) return 0;
       p.gemStars[id] = stars;
       return stars - awarded;
+    },
+
+    /* Кристаллы за первое прохождение ПвЕ. Единственный владелец —
+       applyBattleResult; кампания (Pve.onBattleResult) их больше не даёт. */
+    _pveFirstGems(id, stars) {
+      if (id == null || stars <= 0) return 0;
+      const p = this._pveState();
+      if (!p) return 0;
+      if (!p.firstGems || typeof p.firstGems !== 'object') p.firstGems = {};
+      if (p.firstGems[id]) return 0;
+      const known = Math.max(0, Math.min(3, p.stars[id] | 0));
+      // Уровень уже проходили (или награда уже отмечена) — первое прохождение не наше.
+      if (known > 0 || (p.rewarded && p.rewarded[id])) return 0;
+      const lv = Sky.PveData && Sky.PveData.levels && Sky.PveData.levels[id];
+      const want = lv && lv.firstReward ? Math.max(0, Math.round(Number(lv.firstReward.gems) || 0)) : 0;
+      if (want <= 0) return 0;
+      p.firstGems[id] = true;
+      return want;
     },
 
     /* Материальный лут боя. Возвращает реально зачисленное; blocked —
@@ -3352,9 +3441,27 @@
       const trophiesBefore = g.trophies;
       g.trophies = Math.max(0, g.trophies + trophies);
       const actualTrophies = g.trophies - trophiesBefore;
-      // ПвП: 1 алмаз за звезду (как было). ПвЕ: только за новые звёзды
-      // уровня — повторный бой алмазов не даёт (H1).
-      res.gems = isPve ? this._pveStarGems(res, stars) : stars;
+      /* Кристаллы. ПвП: 1 алмаз за звезду (как было). ПвЕ: единственный
+         владелец — этот метод: новые звёзды + бонус за первое прохождение.
+         Pve.onBattleResult только фиксирует прогресс/лут и не начисляет гемы. */
+      if (isPve) {
+        const id = this._pveLevelId(res);
+        const firstGems = this._pveFirstGems(id, stars);
+        const starGems = this._pveStarGems(res, stars);
+        res.gemsStars = starGems;
+        res.gemsFirst = firstGems;
+        res.gems = starGems + firstGems;
+        this._lastPveGems = {
+          id: id, stars: stars,
+          gemsStars: starGems, gemsFirst: firstGems, gems: res.gems,
+          at: this.now()
+        };
+      } else {
+        res.gemsStars = stars;
+        res.gemsFirst = 0;
+        res.gems = stars;
+        this._lastPveGems = null;
+      }
       if (res.gems) g.resources.gems = (g.resources.gems || 0) + res.gems;
 
       const logged = res.loot || { gold: 0, elixir: 0, dark: 0 };
@@ -3371,6 +3478,15 @@
           dark: Math.max(0, Math.round(logged.dark || 0))
         }
       };
+      if (isPve && res.pveId != null && isFinite(Number(res.pveId))) {
+        entry.pveId = Math.round(Number(res.pveId));
+      }
+      if (res.levelName) entry.levelName = String(res.levelName);
+      if (res.regionName) entry.regionName = String(res.regionName);
+      if (!isPve) {
+        const opp = res.opponentName || res.opponent || res.defenderName;
+        if (opp) entry.opponentName = String(opp).slice(0, 64);
+      }
       if (deferLoot && res.lootDeferred) entry.deferred = true;
       // L7: атакующий щит за бой не получает. Щит — только защитнику,
       // и только за реальный разгром базы на 3★ (recordDefense). Иначе

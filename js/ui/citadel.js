@@ -570,11 +570,39 @@
     '.citadel-empty svg{width:24px;height:24px;flex:none;}'
   ].join('\n'));
 
+  /* Открыть Цитадель: перейти в деревню и показать окно постройки. */
+  function openCitadel() {
+    const S = Sky.State;
+    const th = S && typeof S.th === 'function' ? S.th() : null;
+    const openSheet = function () {
+      if (!th) return false;
+      if (Sky.Village && typeof Sky.Village.openBuilding === 'function') {
+        try {
+          if (Sky.Village.selected !== undefined) Sky.Village.selected = th.uid;
+          Sky.Village.openBuilding(th);
+          return true;
+        } catch (e) { console.warn('[citadel] open building', e); }
+      }
+      return false;
+    };
+    if (!Sky.Scenes || Sky.Scenes.currentName === 'village') {
+      if (!openSheet()) {
+        if (Sky.UI && Sky.UI.toast) Sky.UI.toast('Цитадель находится в деревне', 'good', 'i-home');
+      }
+      return true;
+    }
+    try { Sky.Scenes.go('village'); } catch (e) { /* ignore */ }
+    setTimeout(openSheet, 70);
+    return true;
+  }
+
   Sky.Citadel = {
     key: SEEN_KEY,
     maybeShow: maybeShow,
     schedule: schedule,
-    contentHTML: buildUpgradeHTML
+    contentHTML: buildUpgradeHTML,
+    open: openCitadel,
+    openCitadel: openCitadel
   };
 
   init();

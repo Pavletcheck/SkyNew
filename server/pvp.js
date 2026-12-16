@@ -215,10 +215,23 @@ function publicOpponent(record, now, config) {
   };
 }
 
-/* Случайный чужой игрок: Цитадель >= 2, без щита. Сначала пробуем TH ±1
-   от атакующего, иначе — любого. Случайный индекс убирает перекос
-   в сторону первого файла в каталоге. */
-function pickOpponent(records, selfKey, attackerTH, now) {
+/* Случайный чужой игрок: без щита, с соблюдением правил ИИ-подбора
+   (Sky.Match.pick): новички TH1 и игроки с низкими кубками (<60) не видят
+   соперников выше своей Цитадели; при высоких кубках (>=250) не попадаются
+   соперники ниже своей Цитадели; остальные — в коридоре TH ±1 и по кубкам.
+   Сначала ищем в узком коридоре кубков, затем шире; для не-новичков
+   оставляем прежний фолбэк на любого доступного соперника. */
+function pickOpponent(records, selfKey, attackerTH, attackerTrophies, now) {
+  if (now === undefined) {
+    now = attackerTrophies;
+    attackerTrophies = 0;
+  }
+  attackerTH = clampInt(attackerTH, 1, 100);
+  attackerTrophies = clampInt(attackerTrophies, 0, 10000000);
+  now = Number(now) || Date.now();
+
+  const newbie = attackerTH <= 1 || attackerTrophies < 60;
+  const minDefTH = attackerTH <= 1 ? 1 : 2;
   const valid = [];
   for (let i = 0; i < records.length; i++) {
     const record = records[i];
@@ -226,16 +239,38 @@ function pickOpponent(records, selfKey, attackerTH, now) {
     const save = record.save;
     if (!isPlainObject(save)) continue;
     const th = townHallLevel(save);
-    if (th < 2) continue;
+    if (th < minDefTH) continue;
     if (isShielded(save, now)) continue;
-    valid.push({ record: record, th: th });
+    valid.push({
+      record: record,
+      th: th,
+      trophies: clampInt(save.trophies, 0, 10000000)
+    });
   }
   if (!valid.length) return null;
 
-  let pool = valid.filter(function (item) {
-    return Math.abs(item.th - attackerTH) <= 1;
+  const allowedByTH = valid.filter(function (item) {
+    if (attackerTH <= 1) return item.th <= 1;
+    const off = item.th - attackerTH;
+    if (off < -1 || off > 1) return false;
+    if (attackerTrophies < 60 && off > 0) return false;
+    if (attackerTrophies >= 250 && off < 0) return false;
+    return true;
   });
-  if (!pool.length) pool = valid;
+
+  let pool = [];
+  const bands = [150, 300, 600, 1200];
+  for (let bi = 0; bi < bands.length && !pool.length; bi++) {
+    const band = bands[bi];
+    pool = allowedByTH.filter(function (item) {
+      return Math.abs(item.trophies - attackerTrophies) <= band;
+    });
+  }
+  if (!pool.length && !newbie) {
+    /* Прежний мягкий фолбэк: если рядом никого, берём любого без щита. */
+    pool = valid;
+  }
+  if (!pool.length) return null;
 
   let index;
   try {
@@ -410,8 +445,11 @@ async function handlePvpRequest(req, res, url, config, cloud, corsHeaders) {
 
     const now = Date.now();
     const self = cloud.peek(auth.player);
-    const attackerTH = self && self.save ? Math.max(1, townHallLevel(self.save)) : 2;
-    const opponent = pickOpponent(cloud.saves(), auth.player, attackerTH, now);
+    const attackerSave = self && self.save ? self.save : null;
+    const attackerTH = attackerSave ? Math.max(1, townHallLevel(attackerSave)) : 2;
+    const attackerTrophies = attackerSave
+      ? clampInt(attackerSave.trophies, 0, 10000000) : 0;
+    const opponent = pickOpponent(cloud.saves(), auth.player, attackerTH, attackerTrophies, now);
     const publicPart = opponent ? publicOpponent(opponent, now, config) : null;
 
     sendJson(res, 200, {
@@ -480,7 +518,6 @@ async function handlePvpRequest(req, res, url, config, cloud, corsHeaders) {
     const allRecords = cloud.saves();
     const record = allRecords.find(function (r) { return r && r.player === opponentKey; });
     if (!record || !record.save) {
-      sendJson(res, 404, { ok: false, error: 'not_found' }, jsonHeaders);
       sendJson(res, 404, { ok: false, error: 'not_found' }, jsonHeaders);
       return true;
     }
