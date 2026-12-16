@@ -567,29 +567,51 @@
   }
 
   function setModalBackgroundInert(hidden) {
+    function mark(el) {
+      if (!el) return;
+      const tag = el.tagName;
+      if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'LINK' ||
+          tag === 'TEMPLATE' || tag === 'NOSCRIPT') return;
+      /* Тосты и live-region оставляем доступными для скринридера. */
+      if (el.id === 'toast-root') return;
+      let wasInert = false;
+      try { wasInert = el.hasAttribute('inert'); } catch (e) { wasInert = false; }
+      modalInert.push({
+        el: el,
+        inert: wasInert,
+        ariaHidden: el.getAttribute ? el.getAttribute('aria-hidden') : null
+      });
+      try { el.setAttribute('aria-hidden', 'true'); } catch (e) { /* ignore */ }
+      try { el.setAttribute('inert', ''); } catch (e) { /* ignore */ }
+      try { if ('inert' in el) el.inert = true; } catch (e) { /* ignore */ }
+    }
+
     if (hidden) {
       modalInert = [];
       const body = document.body;
       if (!body || !body.children) return;
       const root = modalRoot();
-      for (let i = 0; i < body.children.length; i++) {
-        const el = body.children[i];
-        if (!el || el === root) continue;
-        const tag = el.tagName;
-        if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'LINK' ||
-            tag === 'TEMPLATE' || tag === 'NOSCRIPT') continue;
-        /* Тосты и live-region оставляем доступными для скринридера. */
-        if (el.id === 'toast-root') continue;
-        let wasInert = false;
-        try { wasInert = el.hasAttribute('inert'); } catch (e) { wasInert = false; }
-        modalInert.push({
-          el: el,
-          inert: wasInert,
-          ariaHidden: el.getAttribute ? el.getAttribute('aria-hidden') : null
-        });
-        try { el.setAttribute('aria-hidden', 'true'); } catch (e) { /* ignore */ }
-        try { el.setAttribute('inert', ''); } catch (e) { /* ignore */ }
-        try { if ('inert' in el) el.inert = true; } catch (e) { /* ignore */ }
+      /* #modal-root может лежать внутри #app. Нельзя делать inert весь #app:
+         это заблокирует и само окно. Затемняем только соседей modal-root
+         на каждом уровне вложенности до body. */
+      let node = root;
+      let guard = 0;
+      while (node && node !== body && guard++ < 20) {
+        const parent = node.parentElement;
+        if (!parent) break;
+        for (let i = 0; i < parent.children.length; i++) {
+          const el = parent.children[i];
+          if (!el || el === node || el === root) continue;
+          mark(el);
+        }
+        node = parent;
+      }
+      if (node !== body) {
+        for (let i = 0; i < body.children.length; i++) {
+          const el = body.children[i];
+          if (!el || el === root) continue;
+          mark(el);
+        }
       }
     } else {
       for (let i = 0; i < modalInert.length; i++) {
