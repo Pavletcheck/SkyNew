@@ -3425,10 +3425,23 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   ok('возврат: новый игрок не видит «Пока тебя не было»',
     S._buildOfflineSummary(g, prev, Date.now()) === null, g.tutorial);
   g.tutorial = 6;
+  g.defenseLog = [{ id: 1, real: true, at: Date.now() - 3600 * 1000 }];
   const sum = S._buildOfflineSummary(g, prev, Date.now());
-  ok('возврат: сводка считает офлайн и ресурсы',
+  ok('возврат: сводка без офлайн-добычи (склады не наполняются)',
     !!sum && sum.ms >= 5 * 3600 * 1000 &&
-      (sum.gold + sum.elixir + sum.dark) > 0, sum);
+      sum.gold === 0 && sum.elixir === 0 && sum.dark === 0 &&
+      sum.raids === 1, sum);
+
+  /* Добыча идёт только пока игрок в игре: freezeCollectors обнуляет отсчёт. */
+  S.newGame();
+  const mine = S.game.buildings.find(b => b.type === 'gold_mine');
+  mine.lastCollect = Date.now() - 3 * 3600 * 1000;
+  const beforeFreeze = S.pendingLoot(mine);
+  S.freezeCollectors(Date.now());
+  const afterFreeze = S.pendingLoot(mine);
+  ok('офлайн: добыча не копится, пока игрока нет',
+    beforeFreeze > 50 && afterFreeze <= 51 && mine.lastCollect >= Date.now() - 1000,
+    { beforeFreeze, afterFreeze, lastCollect: mine.lastCollect });
 }
 
 console.log('\n' + (fail === 0 ? 'ВСЁ ОК' : 'ЕСТЬ ОШИБКИ') + ': ' + pass + ' ок, ' + fail + ' ошибок');

@@ -2001,7 +2001,6 @@
       // экранные бейджи, collect-иконки добытчиков и шкалы ресурсов
       this.drawResourceBars(ctx);
       this.drawBadges(ctx, now);
-      this.drawLevels(ctx);
       this.drawCollectIcons(ctx, now);
       this.drawObstacleTimers(ctx);
       this.drawCollectAll(ctx);
@@ -2611,17 +2610,10 @@
         } else if (S.isUnderConstruction(b)) {
           drawBadge(ctx, x, y, 'i-hammer', '#ffcf57', true, 0.85);
           if (b.upEnd) drawTimer(ctx, x, y + 2, Sky.State.formatTime((b.upEnd - S.now()) / 1000), S.progress(b));
-        } else {
-          // У ресурсных зданий старый бейдж сбора убран: сбор показывает
-          // отдельная collect-иконка (drawCollectIcons). Заодно не рисуем
-          // им стрелку улучшения — над ними не должно быть лишних значков.
-          if (RESOURCE_LABEL_TYPES[b.type]) continue;
-          if (this.canUpgrade(b)) {
-            const [w, h] = def.size;
-            const br = Iso.worldToScreen(b.x + w * 0.98, b.y + h * 0.58);
-            drawBadge(ctx, br.x, br.y - 2 * this.bob, 'i-up', '#8dff9e', true, 0.62);
-          }
         }
+        /* Зелёные стрелки улучшения и значки уровня над зданиями убраны:
+           над постройками остаются только таймеры стройки/улучшения и
+           иконки сбора ресурсов. */
       }
     },
 
