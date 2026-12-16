@@ -11,6 +11,14 @@
   const CONSENT_KEY = 'skyname_consent_age12_v1';
   let consentSession = false; // запасной флаг, если localStorage недоступен
 
+  function track(name, props) {
+    try {
+      if (Sky.Track && typeof Sky.Track.event === 'function') {
+        Sky.Track.event(name, props || {});
+      }
+    } catch (e) { /* аналитика не должна ломать игру */ }
+  }
+
   function readConsent() {
     try {
       const raw = localStorage.getItem(CONSENT_KEY);
@@ -79,6 +87,7 @@
         }));
       } catch (e) { /* приватный режим — согласие живёт до перезагрузки */ }
       hideConsentGate();
+      track('consent_accept', { ctx: isVkContext() ? 'vk' : 'web' });
       try { if (Sky.Audio && Sky.Audio.play) Sky.Audio.play('click'); } catch (e) { /* mute */ }
     });
   }
@@ -524,6 +533,18 @@
     setProgress(0.05, 'Подключение…');
     try { await Sky.Platform.init(); } catch (e) { console.warn(e); }
 
+    /* Сообщаем аналитике, что платформа определена: session_start должен
+       уйти уже с реальной платформой (vk/yandex/local), а не с 'local'. */
+    try {
+      const pid = (Sky.Platform && Sky.Platform.id) || 'local';
+      const T = Sky.Track;
+      if (T && typeof T.ready === 'function') T.ready(pid);
+      else if (T && typeof T.start === 'function') T.start(pid);
+      if (Sky.Bus && typeof Sky.Bus.emit === 'function') {
+        Sky.Bus.emit('platform:ready', { id: pid });
+      }
+    } catch (e) { /* аналитика не должна ломать запуск */ }
+
     /* Облачный сейв — до State.init: сервер является источником истины.
        Если сервер недоступен, играем на локальном кэше. */
     let cloud = null;
@@ -642,6 +663,7 @@
         if (!consentAccepted()) { showConsentGate(); return; }
         if (starting) return;
         starting = true;
+        track('play_click', { from: 'loader' });
         try { if (Sky.Audio && Sky.Audio.play) Sky.Audio.play('click'); } catch (e) { /* mute */ }
         startGame();
       });

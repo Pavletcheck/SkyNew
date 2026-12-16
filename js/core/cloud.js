@@ -21,6 +21,7 @@
   const META_KEY = 'skyname_cloud_meta_v1';
   const CONFLICT_KEY = 'skyname_cloud_conflict_v1';
   const FORCE_SERVER_KEY = 'skyname_cloud_force_server_v1';
+  const BACKUP_KEY = 'skyname_cloud_backup_before_import_v1';
   const PUSH_DELAY = 12000;
   const RETRY_DELAY = 30000;
   const FETCH_TIMEOUT = 8000;
@@ -602,48 +603,138 @@
     };
   };
 
-  /* Импорт кода восстановления: проверка → localStorage → reload.
-     Возвращает {ok:true, player} до перезагрузки; reload отложен, чтобы
-     вызывающий код успел показать сообщение. */
-  Cloud.importRecovery = function (code) {
-    const text = String(code == null ? '' : code).replace(/\s+/g, '');
-    if (text.indexOf(RECOVERY_PREFIX) !== 0) return { ok: false, error: 'bad_format' };
-    let data;
-    try {
-      data = JSON.parse(b64urlDecode(text.slice(RECOVERY_PREFIX.length)));
-    } catch (e) {
-      return { ok: false, error: 'bad_format' };
-    }
-    const player = String(data && data.player || '').replace(/^web:/, '').toLowerCase();
-    const token = String(data && data.token || '').toLowerCase();
-    if (!isHex(player, 32) || !isHex(token, 64)) return { ok: false, error: 'bad_code' };
+  function saveKeyName() {
+    return (Sky.Config && Sky.Config.SAVE_KEY) || 'skyname_save_v1';
+  }
 
-    writeLS(ID_KEY, player);
-    writeLS(TOKEN_KEY, token);
+  function readBackup() {
+    const raw = readLS(BACKUP_KEY);
+    if (!raw) return null;
+    try {
+      const b = JSON.parse(raw);
+      return b && typeof b === 'object' && !Array.isArray(b) ? b : null;
+    } catch (e) { return null; }
+  }
+
+  /* Есть ли резервная копия локального прогресса, снятая перед импортом. */
+  Cloud.hasImportBackup = function () {
+    const b = readBackup();
+    return !!(b && typeof b.save === 'string' && b.save.length > 0);
+  };
+
+  /* Вернуть локальный прогресс, сохранённый перед импортом кода.
+     Креды тоже возвращаем, если они были в бэкапе. */
+  Cloud.restoreImportBackup = function () {
+    const b = readBackup();
+    if (!b || typeof b.save !== 'string' || !b.save) {
+      return { ok: false, error: 'no_backup' };
+    }
+    const saveKey = saveKeyName();
+    writeLS(saveKey, b.save);
+    const player = String(b.player || '').toLowerCase();
+    const token = String(b.token || '').toLowerCase();
+    if (isHex(player, 32)) writeLS(ID_KEY, player); else removeLS(ID_KEY);
+    if (isHex(token, 64)) writeLS(TOKEN_KEY, token); else removeLS(TOKEN_KEY);
     removeLS(META_KEY);
     removeLS(CONFLICT_KEY);
     removeLS(FORCE_SERVER_KEY);
-    /* Локальный сейв мог принадлежать другому аккаунту: при следующем
-       resolveWebId() он бы перебил импортированный playerId и облако
-       отключилось бы с 403. Чистим сейв и очередь отправки — после reload
-       серверный сейв импортированного игрока станет источником истины. */
-    try { removeLS((Sky.Config && Sky.Config.SAVE_KEY) || 'skyname_save_v1'); } catch (e) { /* ignore */ }
-    Cloud.localRaw = null;
+    Cloud.localRaw = b.save;
     Cloud._dirty = null;
     Cloud._lastPushed = '';
     Cloud._lastPushAt = 0;
     Cloud._retry = 0;
     if (Cloud._timer) { try { clearTimeout(Cloud._timer); } catch (e) { /* ignore */ } Cloud._timer = 0; }
-    Cloud.mode = 'web';
-    Cloud.webId = player;
-    Cloud.playerKey = 'web:' + player;
-    Cloud.enabled = true;
-    Cloud.rev = 0;
-    Cloud.updatedAt = null;
-    Cloud.save = null;
-    Cloud._lastPushed = '';
+    removeLS(BACKUP_KEY);
     scheduleReload(400);
-    return { ok: true, player: 'web:' + player, reload: true };
+    return { ok: true, reload: true };
+  };
+
+  function backupBeforeImport() {
+    const saveKey = saveKeyName();
+    const oldSave = readLS(saveKey) || (typeof Cloud.localRaw === 'string' ? Cloud.localRaw : '');
+    const oldPlayer = readLS(ID_KEY);
+    const oldToken = readLS(TOKEN_KEY);
+    if (!oldSave && !oldPlayer && !oldToken) return false;
+    writeLS(BACKUP_KEY, JSON.stringify({
+      v: 1,
+      save: oldSave || '',
+      player: isHex(oldPlayer, 32) ? oldPlayer : '',
+      token: isHex(oldToken, 64) ? oldToken : '',
+      at: Date.now()
+    }));
+    return true;
+  }
+
+  function verifyRecoveryCredentials(player, token) {
+    return requestJson('/save/verify', {
+      method: 'POST',
+      body: { player: 'web:' + player, token: token }
+    }).then(function (res) {
+      if (res.status === 200 && res.json && res.json.ok === true) {
+        return { ok: true };
+      }
+      if (res.status === 400 || res.status === 403 || res.status === 404) {
+        return { ok: false, error: 'unauthorized' };
+      }
+      return { ok: false, error: 'server' };
+    }).catch(function () {
+      return { ok: false, error: 'offline' };
+    });
+  }
+
+  /* Импорт кода восстановления: формат → серверная проверка /save/verify →
+     бэкап текущего сейва → localStorage → reload. До успешной проверки
+     локальные ключи и сейв не меняются. Возвращает Promise. */
+  Cloud.importRecovery = function (code) {
+    const text = String(code == null ? '' : code).replace(/\s+/g, '');
+    if (text.indexOf(RECOVERY_PREFIX) !== 0) {
+      return Promise.resolve({ ok: false, error: 'bad_format' });
+    }
+    let data;
+    try {
+      data = JSON.parse(b64urlDecode(text.slice(RECOVERY_PREFIX.length)));
+    } catch (e) {
+      return Promise.resolve({ ok: false, error: 'bad_format' });
+    }
+    const player = String(data && data.player || '').replace(/^web:/, '').toLowerCase();
+    const token = String(data && data.token || '').toLowerCase();
+    if (!isHex(player, 32) || !isHex(token, 64)) {
+      return Promise.resolve({ ok: false, error: 'bad_code' });
+    }
+
+    return verifyRecoveryCredentials(player, token).then(function (check) {
+      if (!check.ok) return check;
+
+      /* Текущий локальный прогресс сохраняем в бэкап: его можно вернуть
+         кнопкой в профиле, если перенесли не тот аккаунт. */
+      backupBeforeImport();
+      writeLS(ID_KEY, player);
+      writeLS(TOKEN_KEY, token);
+      removeLS(META_KEY);
+      removeLS(CONFLICT_KEY);
+      removeLS(FORCE_SERVER_KEY);
+      /* Локальный сейв мог принадлежать другому аккаунту: при следующем
+         resolveWebId() он бы перебил импортированный playerId и облако
+         отключилось бы с 403. Чистим сейв (он уже в бэкапе) и очередь
+         отправки — после reload серверный сейв импортированного игрока
+         станет источником истины. */
+      removeLS(saveKeyName());
+      Cloud.localRaw = null;
+      Cloud._dirty = null;
+      Cloud._lastPushed = '';
+      Cloud._lastPushAt = 0;
+      Cloud._retry = 0;
+      if (Cloud._timer) { try { clearTimeout(Cloud._timer); } catch (e) { /* ignore */ } Cloud._timer = 0; }
+      Cloud.mode = 'web';
+      Cloud.webId = player;
+      Cloud.playerKey = 'web:' + player;
+      Cloud.enabled = true;
+      Cloud.rev = 0;
+      Cloud.updatedAt = null;
+      Cloud.save = null;
+      scheduleReload(400);
+      return { ok: true, player: 'web:' + player, reload: true };
+    });
   };
 
   Cloud._bind = function () {

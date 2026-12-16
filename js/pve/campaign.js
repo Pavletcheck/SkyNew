@@ -142,8 +142,19 @@
   function cloneBase(base) {
     if (!base) return null;
     const out = Object.assign({}, base);
-    out.buildings = (base.buildings || []).map(function (b) { return Object.assign({}, b); });
-    out.walls = (base.walls || []).map(function (w) { return Object.assign({}, w); });
+    /* В раскладках стены лежат и в buildings, и в walls одними и теми же
+       объектами. Клонируем каждый объект один раз и переиспользуем клон в
+       walls — иначе resetCombat() (дедуп по ссылке) добавит стены дважды. */
+    const cloned = new Map();
+    const cloneOnce = function (src) {
+      if (!src || typeof src !== 'object') return src;
+      if (cloned.has(src)) return cloned.get(src);
+      const copy = Object.assign({}, src);
+      cloned.set(src, copy);
+      return copy;
+    };
+    out.buildings = (base.buildings || []).map(cloneOnce);
+    out.walls = (base.walls || []).map(cloneOnce);
     out.traps = (base.traps || []).map(function (t) { return Object.assign({}, t); });
     out.loot = Object.assign({ gold: 0, elixir: 0, dark: 0 }, base.loot || {});
     out.rings = Array.isArray(base.rings) ? base.rings.slice() : [];
@@ -634,8 +645,19 @@
   /* Как только в складах появляется место (сбор, апгрейд, продажа),
      автоматически дозаливаем отложенную награду. Один раз на событие. */
   if (Sky.Bus && typeof Sky.Bus.on === 'function') {
+    let claimQueued = false;
     Sky.Bus.on('game:changed', function () {
-      try { Pve.claimPending(); } catch (e) { /* сцену не ломаем */ }
+      /* Не вызываем claimPending синхронно внутри game:changed: State.tick()
+         во время загрузки может эмитить это событие, и начисление повторно
+         дёргало бы State.changed()/сохранение посреди load(). */
+      if (claimQueued) return;
+      claimQueued = true;
+      const run = function () {
+        claimQueued = false;
+        try { Pve.claimPending(); } catch (e) { /* сцену не ломаем */ }
+      };
+      if (typeof Promise === 'function') Promise.resolve().then(run);
+      else setTimeout(run, 0);
     });
   }
 

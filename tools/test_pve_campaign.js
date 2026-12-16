@@ -402,6 +402,147 @@ function play(id, stars, percent) {
   ok('кэш: генерация остаётся детерминированной', d1 === d2);
 }
 
+/* ================= 9. Стены ПвЕ не дублируются после cloneBase + resetCombat ================= */
+{
+  fresh();
+  const BT = Sky.Battle && Sky.Battle._test;
+  ok('стены: Sky.Battle._test.resetCombat доступен', !!(BT && BT.resetCombat));
+  if (BT && BT.resetCombat) {
+    /* 9a. Уровень 10: клон один раз, walls ссылаются на те же объекты, что и
+       соответствующие стены в buildings. */
+    const base10 = Pve.generate(10);
+    const cached10 = Pve._baseCache.get('id:10');
+    ok('стены: уровень 10 сгенерирован и лежит в кэше', !!base10 && !!cached10);
+    if (base10 && cached10) {
+      const wallSet10 = new Set(base10.walls);
+      let allWallsInBuildings = true;
+      let allDistinctFromCache = true;
+      for (let i = 0; i < base10.walls.length; i++) {
+        const w = base10.walls[i];
+        if (base10.buildings.indexOf(w) < 0) allWallsInBuildings = false;
+        if (cached10.walls[i] === w) allDistinctFromCache = false;
+      }
+      for (let i = 0; i < base10.buildings.length; i++) {
+        if (base10.buildings[i] === cached10.buildings[i]) allDistinctFromCache = false;
+      }
+      /* Старый→новый маппинг: каждая стена из кэша должна дать тот же клон,
+         что и в buildings на той же позиции. */
+      let mappingOk = true;
+      for (let i = 0; i < cached10.walls.length; i++) {
+        const bi = cached10.buildings.indexOf(cached10.walls[i]);
+        if (bi < 0 || base10.walls[i] !== base10.buildings[bi]) mappingOk = false;
+      }
+      ok('стены: уровень 10 — walls.length как в исходной раскладке, без дублей',
+        base10.walls.length === cached10.walls.length &&
+        wallSet10.size === base10.walls.length &&
+        base10.walls.length > 0,
+        { got: base10.walls.length, expected: cached10.walls.length, unique: wallSet10.size });
+      ok('стены: уровень 10 — buildings и walls делят одни клоны (старый→новый)',
+        allWallsInBuildings && mappingOk && allDistinctFromCache,
+        { allWallsInBuildings, mappingOk, allDistinctFromCache });
+
+      const beforeStory = JSON.stringify(base10.buildings.map(b => [b.type, b.x, b.y, b.level, b.hp]));
+      BT.resetCombat(base10);
+      const BS = Sky.Battle.state;
+      const uids = new Set(BS.walls.map(w => w.uid));
+      const nonWallCount = cached10.buildings.length - cached10.walls.length;
+      ok('стены: resetCombat(уровень 10) не дублирует стены',
+        BS.walls.length === base10.walls.length &&
+        uids.size === BS.walls.length &&
+        BS.buildings.length === nonWallCount,
+        { walls: BS.walls.length, expected: base10.walls.length, uids: uids.size,
+          buildings: BS.buildings.length, expectedBuildings: nonWallCount });
+
+      /* Бой не мутирует кэш: следующий generate даёт те же данные и новые ссылки. */
+      const afterStory = JSON.stringify(base10.buildings.map(b => [b.type, b.x, b.y, b.level, b.hp]));
+      const fresh10 = Pve.generate(10);
+      const freshStory = JSON.stringify(fresh10.buildings.map(b => [b.type, b.x, b.y, b.level, b.hp]));
+      ok('стены: resetCombat не мутирует ни результат generate, ни кэш',
+        beforeStory === afterStory && freshStory === beforeStory &&
+        fresh10.walls.length === base10.walls.length &&
+        fresh10.walls[0] !== base10.walls[0],
+        { sameClone: beforeStory === afterStory, sameFresh: freshStory === beforeStory });
+    }
+
+    /* 9b. Уровни 6–50: после generate + resetCombat стен ровно столько же,
+       сколько wall-объектов в раскладке, и ни одного дубля. */
+    let checked = 0;
+    let dupLevels = [];
+    for (let id = 6; id <= 50; id++) {
+      if (!Sky.PveData.levels[id]) continue;
+      checked++;
+      const gen = Pve.generate(id);
+      if (!gen) { dupLevels.push({ id, error: 'no_base' }); continue; }
+      const wallObjs = gen.buildings.filter(b => b && (b.wall || b.type === 'wall'));
+      const uniqueRefs = new Set(gen.walls);
+      if (gen.walls.length !== wallObjs.length || uniqueRefs.size !== gen.walls.length) {
+        dupLevels.push({ id, walls: gen.walls.length, wallObjs: wallObjs.length, unique: uniqueRefs.size });
+        continue;
+      }
+      BT.resetCombat(gen);
+      const BS = Sky.Battle.state;
+      const battleUids = new Set(BS.walls.map(w => w.uid));
+      if (BS.walls.length !== wallObjs.length || battleUids.size !== BS.walls.length) {
+        dupLevels.push({
+          id, battleWalls: BS.walls.length, expected: wallObjs.length,
+          battleUnique: battleUids.size
+        });
+      }
+    }
+    ok('стены: уровни 6–50 (минимум 10) без дублей после generate + resetCombat',
+      checked >= 10 && dupLevels.length === 0, { checked, dupLevels: dupLevels.slice(0, 5) });
+
+    /* 9c. Граничные раскладки: стена только в walls и стена в обоих массивах. */
+    const origBuild = Sky.PveLayouts && Sky.PveLayouts.build;
+    try {
+      const rawWall = { type: 'wall', x: 2, y: 2, level: 1, wall: true };
+      const rawTH = { type: 'townhall', x: 5, y: 5, level: 1 };
+      const rawOnlyWall = { type: 'wall', x: 3, y: 3, level: 1, wall: true };
+      if (Sky.PveLayouts) {
+        Sky.PveLayouts.build = function (lv) {
+          if (lv && lv.id === 999) {
+            return { th: 1, seed: 1, buildings: [rawTH, rawWall], walls: [rawWall], traps: [], loot: { gold: 1, elixir: 1, dark: 0 } };
+          }
+          if (lv && lv.id === 998) {
+            return { th: 1, seed: 1, buildings: [rawTH], walls: [rawOnlyWall], traps: [], loot: { gold: 1, elixir: 1, dark: 0 } };
+          }
+          return origBuild ? origBuild(lv) : null;
+        };
+        const shared = Pve.generate({ id: 999, seed: 1, th: 1, loot: { gold: 1, elixir: 1, dark: 0 } });
+        ok('стены: общая стена в buildings/walls — один клон и одна ссылка',
+          !!shared && shared.buildings.length === 2 && shared.walls.length === 1 &&
+          shared.walls[0] === shared.buildings[1] && shared.walls[0] !== rawWall &&
+          shared.buildings[0] !== rawTH, shared && {
+            buildings: shared.buildings.length, walls: shared.walls.length,
+            sameRef: shared.walls[0] === shared.buildings[1]
+          });
+        if (shared) {
+          BT.resetCombat(shared);
+          ok('стены: общая стена не дублируется в бою',
+            Sky.Battle.state.walls.length === 1 && Sky.Battle.state.buildings.length === 1,
+            { walls: Sky.Battle.state.walls.length, buildings: Sky.Battle.state.buildings.length });
+        }
+        const only = Pve.generate({ id: 998, seed: 1, th: 1, loot: { gold: 1, elixir: 1, dark: 0 } });
+        ok('стены: стена только в walls клонируется и попадает в бой',
+          !!only && only.buildings.length === 1 && only.walls.length === 1 &&
+          only.walls[0] !== rawOnlyWall, only && {
+            buildings: only.buildings.length, walls: only.walls.length
+          });
+        if (only) {
+          BT.resetCombat(only);
+          ok('стены: стена только в walls не теряется и не дублируется',
+            Sky.Battle.state.walls.length === 1 && Sky.Battle.state.buildings.length === 1,
+            { walls: Sky.Battle.state.walls.length, buildings: Sky.Battle.state.buildings.length });
+        }
+        Pve._baseCache.delete('id:999');
+        Pve._baseCache.delete('id:998');
+      }
+    } finally {
+      if (Sky.PveLayouts) Sky.PveLayouts.build = origBuild;
+    }
+  }
+}
+
 console.log('');
 console.log('ПвЕ-кампания: ' + pass + ' ок, ' + fail + ' провалов');
 process.exit(fail ? 1 : 0);

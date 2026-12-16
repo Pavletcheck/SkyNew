@@ -28,6 +28,7 @@
 
   const CLIENT_KEY = 'skyname_analytics_id_v1';
   const SESSION_KEY = 'skyname_analytics_session_v1';
+  const FIRST_KEY = 'skyname_first_open_v1';
   const PATH = '/e';
 
   const BATCH_MAX = 10;
@@ -35,6 +36,7 @@
   const QUEUE_MAX = 40;
   const SENDS_PER_FLUSH = 4;
   const DEDUPE_MS = 1000;
+  const PLATFORM_WAIT_MS = 4000;
   const MAX_PROPS = 20;
   const MAX_STR = 120;
   const NAME_RE = /^[a-z][a-z0-9_]{1,47}$/;
@@ -44,6 +46,7 @@
     session_start: 1,
     session_end: 1,
     tutorial_step: 1,
+    tutorial_skip: 1,
     battle_start: 1,
     battle_end: 1,
     store_open: 1,
@@ -57,12 +60,15 @@
     daily_order: 1,
     js_error: 1,
     asset_error: 1,
-    offline_return: 1
+    offline_return: 1,
+    consent_accept: 1,
+    play_click: 1
   };
 
   /* Имена шины, которые другие модули уже шлют или могут начать слать. */
   const BUS_MAP = {
     'tutorial:step': 'tutorial_step',
+    'tutorial:skip': 'tutorial_skip',
     'battle:start': 'battle_start',
     'battle:begin': 'battle_start',
     'battle:end': 'battle_end',
@@ -120,6 +126,11 @@
   let lastBattle = null;
   let sessionActive = false;
   let sessionStartAt = 0;
+  let domReady = false;
+  let platformSettled = false;
+  let platformTimer = 0;
+  let knownPlatform = '';
+  let cachedVersion = '';
   const sessionId = randomHex(8);
 
   /* ---------------- случайные id ---------------- */
@@ -215,8 +226,61 @@
 
   function platformId() {
     const P = Sky.Platform;
-    const id = P && P.id ? String(P.id) : 'web';
+    const id = P && P.id ? String(P.id) : (knownPlatform || 'web');
     return scrub(id).slice(0, 12) || 'web';
+  }
+
+  /* Версия релиза: Update.version() → ?v= в адресе/скриптах → Config.RELEASE
+     → Config.VERSION → 'unknown'. Считается один раз и кэшируется, сетевых
+     запросов не делает. */
+  function queryVersion() {
+    const loc = window.location;
+    if (!loc) return '';
+    const search = loc.search || '';
+    const m = /[?&]v=([^&#]*)/.exec(search);
+    if (!m) return '';
+    try { return decodeURIComponent(m[1]); } catch (e) { return m[1]; }
+  }
+
+  function scriptVersion() {
+    const doc = window.document;
+    if (!doc || typeof doc.querySelector !== 'function') return '';
+    const srcs = ['script[src*="js/core/update.js"]', 'script[src*="?v="]'];
+    for (let i = 0; i < srcs.length; i++) {
+      let el = null;
+      try { el = doc.querySelector(srcs[i]); } catch (e) { el = null; }
+      if (!el || typeof el.getAttribute !== 'function') continue;
+      const src = el.getAttribute('src') || '';
+      const q = src.indexOf('?');
+      if (q < 0) continue;
+      const m = /(?:^|&)v=([^&#]*)/.exec(src.slice(q + 1));
+      if (!m) continue;
+      let val = m[1];
+      try { val = decodeURIComponent(val); } catch (e) { /* как есть */ }
+      if (val) return val;
+    }
+    return '';
+  }
+
+  function releaseVersion() {
+    if (cachedVersion) return cachedVersion;
+    let v = '';
+    try {
+      if (Sky.Update && typeof Sky.Update.version === 'function') {
+        v = String(Sky.Update.version() || '');
+      }
+    } catch (e) { v = ''; }
+    if (!v) v = queryVersion();
+    if (!v) v = scriptVersion();
+    const cfg = Sky.Config || {};
+    if (!v && cfg.RELEASE) v = String(cfg.RELEASE);
+    if (!v && cfg.VERSION) v = String(cfg.VERSION);
+    /* Не пропускаем через scrub(): он маскирует длинные числа как [num],
+       а версия релиза — это как раз дата/номер сборки (20261216-6). */
+    v = String(v).trim().replace(/[^A-Za-z0-9._-]/g, '').slice(0, 16);
+    if (!v) v = 'unknown';
+    cachedVersion = v;
+    return v;
   }
 
   function language() {
@@ -257,10 +321,9 @@
   }
 
   function context() {
-    const cfg = Sky.Config || {};
     const ctx = {
       platform: platformId(),
-      version: scrub(String(cfg.VERSION || '')).slice(0, 16),
+      version: releaseVersion(),
       lang: language()
     };
     const size = screenSize();
@@ -382,13 +445,71 @@
 
   /* ---------------- сессия ---------------- */
 
+  /* Первое открытие на устройстве/в браузере — персистентный флаг в
+     localStorage. Очистка localStorage сбрасывает. Если localStorage
+     недоступен, откатываемся на sessionStorage. */
+  function isFirstOpen() {
+    try {
+      const ls = window.localStorage;
+      if (ls) {
+        let seen = null;
+        try { seen = ls.getItem(FIRST_KEY); } catch (e) { seen = null; }
+        if (seen) return false;
+        try { ls.setItem(FIRST_KEY, '1'); } catch (e) { /* ignore */ }
+        return true;
+      }
+    } catch (e) { /* fallback ниже */ }
+    const fresh = !sessionMarker();
+    markSession();
+    return fresh;
+  }
+
+  function settlePlatform(id) {
+    if (id) knownPlatform = scrub(String(id)).slice(0, 12);
+    platformSettled = true;
+    if (platformTimer) {
+      try { clearTimeout(platformTimer); } catch (e) { /* ignore */ }
+      platformTimer = 0;
+    }
+    maybeStartSession();
+  }
+
+  function maybeStartSession() {
+    if (!domReady || !platformSettled) return;
+    startSession();
+  }
+
+  function onDomReady() {
+    domReady = true;
+    if (!platformSettled) {
+      if (!platformTimer) {
+        try {
+          platformTimer = setTimeout(function () {
+            platformTimer = 0;
+            settlePlatform('');
+          }, PLATFORM_WAIT_MS);
+        } catch (e) {
+          platformTimer = 0;
+          platformSettled = true;
+        }
+      }
+    }
+    maybeStartSession();
+    installBridges();
+  }
+
   function startSession() {
     if (sessionActive) return;
     sessionActive = true;
     sessionStartAt = Date.now();
-    const isNew = !sessionMarker();
+    const isNew = isFirstOpen();
     markSession();
-    event('session_start', { new: isNew, tut: tutorialStep(), th: townHallLevel() }, { force: true });
+    event('session_start', {
+      new: isNew,
+      first_open: isNew,
+      tut: tutorialStep(),
+      th: townHallLevel()
+    }, { force: true });
   }
 
   function endSession(reason) {
@@ -438,6 +559,10 @@
         event(canonical, payloadProps(payload, canonical));
       });
     }
+    Bus.on('platform:ready', function (payload) {
+      const id = payload && payload.id ? payload.id : '';
+      settlePlatform(id);
+    });
     return 0;
   }
 
@@ -521,7 +646,7 @@
 
     /* Возврат из bfcache: страница «ожила», начинаем новую сессию. */
     win.addEventListener('pageshow', function (ev) {
-      if (ev && ev.persisted) startSession();
+      if (ev && ev.persisted) maybeStartSession();
     });
   }
 
@@ -699,6 +824,10 @@
     doc.addEventListener('click', function (ev) {
       try {
         const target = ev && ev.target;
+        if (target && typeof target.closest === 'function' && target.closest('.tut-skip')) {
+          event('tutorial_skip', { step: tutorialStep() });
+          return;
+        }
         const el = target && typeof target.closest === 'function'
           ? target.closest('[data-act="buy"],[data-act="sub"],[data-act="res"]')
           : null;
@@ -752,6 +881,18 @@
     clientId: clientId,
     sessionId: sessionId,
     endpoint: endpoint,
+    version: releaseVersion,
+    /* Платформа инициализирована (вызывает main.js после Platform.init).
+       start — алиас для совместимости. */
+    ready: function (platform) {
+      settlePlatform(platform || (Sky.Platform && Sky.Platform.id) || '');
+      return true;
+    },
+    start: function (platform) {
+      settlePlatform(platform || (Sky.Platform && Sky.Platform.id) || '');
+      return true;
+    },
+    platform: platformId,
     setEnabled: function (value) {
       enabled = value !== false;
       if (!enabled) queue = [];
@@ -768,8 +909,7 @@
   startTimer();
 
   ready(function () {
-    startSession();
-    installBridges();
+    onDomReady();
   });
 
   function startTimer() {

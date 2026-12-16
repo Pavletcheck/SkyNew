@@ -150,7 +150,7 @@ async function addShield(port, creds, hours) {
 
 /* Клиентские инварианты pvp.js без браузера: лиги, формула кубков,
    разведка (offer/формула/остаток прокруток), журнал. */
-function clientChecks() {
+async function clientChecks() {
   const code = fs.readFileSync(path.join(__dirname, '../js/ui/pvp.js'), 'utf8');
   const ctx = {
     console,
@@ -206,6 +206,103 @@ function clientChecks() {
   check('клиент: ПвП-запись показывает имя соперника и не рисует −8 при нуле кубков',
     pvpRow.indexOf('Вася') >= 0 && pvpRow.indexOf('-8') < 0 &&
       pvpRow.indexOf('−8') < 0, pvpRow);
+
+  /* ---------- ответная буря: startRevenge ---------- */
+  {
+    const toasts = [];
+    const battleStarts = [];
+    Sky.UI.toast = function (text, kind) { toasts.push({ text: String(text), kind: kind }); };
+    Sky.UI.closeModal = function () {};
+    Sky.Data = {
+      buildings: {
+        townhall: { id: 'townhall', category: 'townhall', size: [4, 4], levels: [{ hp: 1000 }] },
+        wall: { id: 'wall', category: 'wall', size: [1, 1], levels: [{ hp: 200 }] }
+      }
+    };
+    Sky.State = {
+      changed: function () {},
+      breakQuiet: function () { return false; }
+    };
+    Sky.Battle = { start: function (params) { battleStarts.push(params); } };
+    Sky.Scenes = { currentName: 'village' };
+    const opp = {
+      name: 'Обидчик', th: 3, token: 'tok-opp-1', trophies: 120,
+      resources: { gold: 1000, elixir: 500, dark: 100 },
+      buildings: [
+        { type: 'townhall', x: 10, y: 10, level: 2 },
+        { type: 'wall', x: 12, y: 10, level: 1 },
+        { type: 'wall', x: 13, y: 10, level: 1 }
+      ]
+    };
+    let targetReply = { ok: true, opponent: opp, opponentToken: 'tok-opp-1', revengeId: 7 };
+    let targetToken = null;
+    Sky.Platform = {
+      pvpTarget: async function (t) { targetToken = t; return targetReply; }
+    };
+
+    const rec = { id: 7, attackerToken: 'rev-token-1', revengeUsed: false };
+    const params = await Sky.Pvp.startRevenge(rec);
+    check('клиент: startRevenge с валидным ответом запускает бой без тоста ошибки',
+      !!params && battleStarts.length === 1 && toasts.length === 0 &&
+      targetToken === 'rev-token-1',
+      { started: !!params, battles: battleStarts.length, toasts: toasts });
+    check('клиент: startRevenge передаёт в бой real-базу с токеном и revengeId',
+      !!params && params.enemy && params.enemy.real === true &&
+      params.enemy.owner && params.enemy.owner.token === 'tok-opp-1' &&
+      params.pvp && params.pvp.opponentToken === 'tok-opp-1' &&
+      rec.revengeUsed === true,
+      { pvp: params && params.pvp, rec: rec });
+    const ab = Sky.Pvp._activeBattle();
+    check('клиент: startRevenge сохраняет revengeId и токен в activeBattle',
+      !!ab && ab.real === true && ab.revengeId === 7 && ab.opponentToken === 'tok-opp-1', ab);
+    check('клиент: startRevenge режет лут вдвое',
+      !!params && params.enemy && params.enemy.loot &&
+      params.enemy.loot.gold === 100 && params.enemy.loot.elixir === 50 &&
+      params.enemy.loot.dark === 10, params && params.enemy && params.enemy.loot);
+
+    /* Токен только на верхнем уровне ответа (старый формат). */
+    const oppNoToken = Object.assign({}, opp);
+    delete oppNoToken.token;
+    targetReply = { ok: true, opponent: oppNoToken, opponentToken: 'tok-top-2', revengeId: 3 };
+    battleStarts.length = 0;
+    toasts.length = 0;
+    const rec2 = { id: 3, attackerToken: 'rev-token-2', revengeUsed: false };
+    const params2 = await Sky.Pvp.startRevenge(rec2);
+    check('клиент: startRevenge берёт opponentToken с верхнего уровня, если его нет в opponent',
+      !!params2 && params2.pvp && params2.pvp.opponentToken === 'tok-top-2' &&
+      toasts.length === 0 && rec2.revengeUsed === true,
+      { pvp: params2 && params2.pvp, toasts: toasts, rec: rec2 });
+
+    /* Битый ответ: opponent без buildings/Цитадели → тост ошибки, бой не стартует. */
+    targetReply = { ok: true, opponent: { th: 2 }, opponentToken: 'tok-bad', revengeId: 9 };
+    battleStarts.length = 0;
+    toasts.length = 0;
+    const rec3 = { id: 9, attackerToken: 'rev-token-3', revengeUsed: false };
+    const params3 = await Sky.Pvp.startRevenge(rec3);
+    check('клиент: startRevenge на битом opponent сообщает ошибку и не начинает бой',
+      params3 === null && battleStarts.length === 0 && toasts.length === 1 &&
+      /Не удалось загрузить базу/.test(toasts[0].text) && rec3.revengeUsed === false,
+      { result: params3, battles: battleStarts.length, toasts: toasts, rec: rec3 });
+
+    /* Пустой ответ сервера → понятный тост, бой не стартует. */
+    targetReply = null;
+    battleStarts.length = 0;
+    toasts.length = 0;
+    const rec4 = { id: 10, attackerToken: 'rev-token-4', revengeUsed: false };
+    const params4 = await Sky.Pvp.startRevenge(rec4);
+    check('клиент: startRevenge на пустом ответе сообщает ошибку и не начинает бой',
+      params4 === null && battleStarts.length === 0 && toasts.length === 1 &&
+      /Ответная буря недоступна/.test(toasts[0].text) && rec4.revengeUsed === false,
+      { result: params4, battles: battleStarts.length, toasts: toasts, rec: rec4 });
+
+    /* Запись без attackerToken → отказ до сетевого запроса. */
+    battleStarts.length = 0;
+    toasts.length = 0;
+    const params5 = await Sky.Pvp.startRevenge({ id: 11 });
+    check('клиент: startRevenge без attackerToken сообщает ошибку',
+      params5 === null && battleStarts.length === 0 && toasts.length === 1 &&
+      /нет ответного адреса/.test(toasts[0].text), { result: params5, toasts: toasts });
+  }
 }
 
 async function main() {
@@ -636,7 +733,7 @@ async function main() {
   await close(matchServer);
   try { fs.rmSync(matchDir, { recursive: true, force: true }); } catch (e) { /* ignore */ }
 
-  clientChecks();
+  await clientChecks();
 
   console.log('итого: ' + ok + ' ok, ' + fail + ' fail');
   if (fail > 0) process.exit(1);

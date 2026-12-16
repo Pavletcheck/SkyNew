@@ -119,11 +119,18 @@ function copyRel(rel, outDir, stats) {
   stats.groups[top].bytes += st.size;
 }
 
+/* Файлы, которые никогда не попадают в релиз. js/debug.js — локальная
+   отладочная панель с читами; в прод она не должна доехать. */
+const RELEASE_EXCLUDES = new Set(['js/debug.js']);
+
 function copyDir(rel, outDir, stats) {
   const abs = path.join(ROOT, rel);
   const files = [];
   walkFiles(abs, rel, files);
-  for (const f of files) copyRel(f, outDir, stats);
+  for (const f of files) {
+    if (RELEASE_EXCLUDES.has(f.replace(/\\/g, '/').toLowerCase())) continue;
+    copyRel(f, outDir, stats);
+  }
 }
 
 function collectHtmlRefs(html) {
@@ -191,6 +198,52 @@ function checkDist(outDir, stats, opts, version) {
   if (!fs.existsSync(indexPath)) {
     errors.push('в dist нет index.html');
     return errors;
+  }
+
+  // Релизная защита от debug-бэкдора: панель с читами не должна попадать
+  // в прод, а старый публичный пароль и ?debug=1 не должны упоминаться
+  // в конфиге релиза и в README.
+  const OLD_DEBUG_PASSWORD = 'SkyNew-Dev-2026';
+  const OLD_DEBUG_HASH = 'b0786d4feb813253ba2f4ec4ff3e7471f1ef498cf496490897db2a4ff2d4b414';
+  const debugFiles = [];
+  walkFiles(outDir, '', debugFiles);
+  for (const rel of debugFiles) {
+    if (/(^|\/)debug\.js$/i.test(rel.replace(/\\/g, '/'))) {
+      errors.push('в релизе запрещён debug-бэкдор: ' + rel);
+    }
+  }
+  const distConfigPath = path.join(outDir, 'js', 'config.js');
+  if (fs.existsSync(distConfigPath)) {
+    const configText = fs.readFileSync(distConfigPath, 'utf8');
+    if (configText.includes(OLD_DEBUG_PASSWORD) || configText.includes(OLD_DEBUG_HASH)) {
+      errors.push('в dist/js/config.js остался старый debug-пароль/хеш');
+    }
+    if (configText.includes('?debug=1')) {
+      errors.push('в dist/js/config.js осталась строка ?debug=1');
+    }
+  }
+  const distIndexText = fs.readFileSync(indexPath, 'utf8');
+  if (distIndexText.includes('debug.js') || distIndexText.includes('?debug=1')) {
+    errors.push('dist/index.html ссылается на debug-панель или ?debug=1');
+  }
+  for (const rel of debugFiles) {
+    if (!/\.(?:js|html)$/i.test(rel)) continue;
+    let text = '';
+    try { text = fs.readFileSync(path.join(outDir, rel), 'utf8'); }
+    catch (e) { continue; }
+    if (text.includes(OLD_DEBUG_PASSWORD) || text.includes(OLD_DEBUG_HASH)) {
+      errors.push('в релизе найден старый debug-пароль/хеш: ' + rel);
+    }
+  }
+  const readmePath = path.join(ROOT, 'README.md');
+  if (fs.existsSync(readmePath)) {
+    const readmeText = fs.readFileSync(readmePath, 'utf8');
+    if (readmeText.includes(OLD_DEBUG_PASSWORD) || readmeText.includes(OLD_DEBUG_HASH)) {
+      errors.push('в README.md остался старый debug-пароль/хеш');
+    }
+    if (readmeText.includes('?debug=1')) {
+      errors.push('в README.md осталась инструкция ?debug=1');
+    }
   }
   for (const ref of collectHtmlRefs(fs.readFileSync(indexPath, 'utf8'))) {
     const rel = ref.replace(/^\.?\//, '');

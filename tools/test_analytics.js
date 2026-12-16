@@ -386,12 +386,12 @@ function loadClient(options) {
   const sent = [];
   const beacons = [];
   const timers = [];
-  const localStorage = makeStorage();
-  const sessionStorage = makeStorage();
+  const localStorage = opts.localStorage || makeStorage();
+  const sessionStorage = opts.sessionStorage || makeStorage();
   const pendingFetches = [];
 
   const doc = {
-    readyState: 'complete',
+    readyState: opts.readyState || 'complete',
     hidden: false,
     documentElement: { lang: 'ru' },
     addEventListener(type, fn) {
@@ -434,6 +434,7 @@ function loadClient(options) {
     clearInterval() {}
   };
   win.window = win;
+  if (opts.location) win.location = opts.location;
   if (!opts.blob) win.Blob = undefined;
 
   vm.createContext(win);
@@ -729,6 +730,98 @@ test('клиент: setEnabled(false) останавливает сбор', () =
   assert.equal(client.Sky.Track.pending(), 0);
   client.Sky.Track.setEnabled(true);
   assert.equal(client.Sky.Track.event('battle_start', { mode: 'ai' }), true);
+});
+
+function sentEvents(client) {
+  const events = [];
+  for (const item of client.sent) {
+    events.push.apply(events, JSON.parse(item.body).events);
+  }
+  for (const item of client.beacons) {
+    events.push.apply(events, JSON.parse(item.payload).events);
+  }
+  return events;
+}
+
+test('клиент: session_start ждёт платформу и уходит с vk + версией Update', () => {
+  const client = loadClient({ readyState: 'loading' });
+  client.win.Sky.Update = { version: () => '20261216-6' };
+  client.win.Sky.Platform = { id: 'local' };
+  client.docReady(); // DOMContentLoaded: таймер платформы ещё не сработал
+  assert.equal(sentEvents(client).filter((e) => e.name === 'session_start').length, 0);
+
+  client.win.Sky.Platform.id = 'vk';
+  client.win.Sky.Track.ready('vk');
+  client.runTimers();
+  client.Sky.Track.flush();
+
+  const starts = sentEvents(client).filter((e) => e.name === 'session_start');
+  assert.equal(starts.length, 1, 'session_start должен уйти ровно один раз');
+  assert.equal(starts[0].props.platform, 'vk');
+  assert.equal(starts[0].props.version, '20261216-6');
+});
+
+test('клиент: platform:ready из шины и актуальная платформа в следующих событиях', () => {
+  const client = loadClient({ readyState: 'loading' });
+  client.win.Sky.Platform = { id: 'yandex' };
+  client.docReady();
+  client.win.Sky.Bus.emit('platform:ready', { id: 'yandex' });
+  client.runTimers();
+  client.Sky.Track.event('battle_start', { mode: 'pve', th: 1 });
+  client.Sky.Track.flush();
+
+  const events = sentEvents(client);
+  const start = events.find((e) => e.name === 'session_start');
+  const battle = events.find((e) => e.name === 'battle_start');
+  assert.equal(start.props.platform, 'yandex');
+  assert.equal(battle.props.platform, 'yandex');
+});
+
+test('клиент: версия из ?v=, если Sky.Update недоступен', () => {
+  const client = loadClient({ location: { search: '?v=20261216-9&r=1', href: 'https://x/?v=20261216-9&r=1' } });
+  client.Sky.Track.event('buy_click', { sku: 'gems_80' });
+  client.Sky.Track.flush();
+  const props = client.flushBody(0).events[0].props;
+  assert.equal(props.version, '20261216-9');
+});
+
+test('клиент: new/first_open — только при первом открытии, повторно false', () => {
+  const shared = makeStorage();
+
+  const first = loadClient({ localStorage: shared });
+  first.docReady();
+  first.runTimers();
+  first.Sky.Track.flush();
+  const e1 = sentEvents(first).find((e) => e.name === 'session_start');
+  assert.equal(e1.props.new, true);
+  assert.equal(e1.props.first_open, true);
+  assert.ok(shared.data.skyname_first_open_v1);
+
+  const second = loadClient({ localStorage: shared });
+  second.docReady();
+  second.runTimers();
+  second.Sky.Track.flush();
+  const e2 = sentEvents(second).find((e) => e.name === 'session_start');
+  assert.equal(e2.props.new, false);
+  assert.equal(e2.props.first_open, false);
+
+  shared.removeItem('skyname_first_open_v1');
+  const reset = loadClient({ localStorage: shared });
+  reset.docReady();
+  reset.runTimers();
+  reset.Sky.Track.flush();
+  const e3 = sentEvents(reset).find((e) => e.name === 'session_start');
+  assert.equal(e3.props.new, true);
+  assert.equal(e3.props.first_open, true);
+});
+
+test('клиент: consent_accept/play_click/tutorial_skip принимаются', () => {
+  const client = loadClient();
+  assert.equal(client.Sky.Track.event('consent_accept', { ctx: 'web' }), true);
+  assert.equal(client.Sky.Track.event('play_click', { from: 'loader' }), true);
+  assert.equal(client.Sky.Track.event('tutorial_skip', { step: 2 }), true);
+  assert.equal(client.Sky.Track.event('tutorial_skip', { step: 2 }), false);
+  assert.equal(client.Sky.Track.event('unknown_event', {}), false);
 });
 
 /* ------------------------------------------------------------------ */

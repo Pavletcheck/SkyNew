@@ -47,6 +47,7 @@ const EVENT_NAMES = new Set([
   'session_start',
   'session_end',
   'tutorial_step',
+  'tutorial_skip',
   'battle_start',
   'battle_end',
   'store_open',
@@ -60,7 +61,9 @@ const EVENT_NAMES = new Set([
   'daily_order',
   'js_error',
   'asset_error',
-  'offline_return'
+  'offline_return',
+  'consent_accept',
+  'play_click'
 ]);
 
 /* Запрещённые ключи props. Сравниваем «плоскую» форму без подчёркиваний,

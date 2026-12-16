@@ -38,6 +38,21 @@
     return (d && d.name) || 'Цитадель';
   }
 
+  /* Открыть «Совет и приказ дня» из профиля. Другой модуль может дать
+     Sky.Quests.open(view); если экспорта ещё нет — жмём на плавающую
+     кнопку заданий (fallback). */
+  function openCouncil() {
+    const Q = Sky.Quests;
+    if (Q && typeof Q.open === 'function') {
+      try { Q.open('council'); return true; } catch (e) { /* fallback */ }
+    }
+    const fab = document.querySelector('.sky-quests');
+    if (fab && typeof fab.click === 'function') {
+      try { fab.click(); return true; } catch (e) { /* ignore */ }
+    }
+    return false;
+  }
+
   function leagueInfo(trophies) {
     if (Sky.Leagues) return Sky.Leagues.progress(trophies);
     return {
@@ -505,11 +520,18 @@
         : '',
       '<div class="prof-note">' + icon('people') +
         '<span>Восстановление на другом устройстве: вставьте код и нажмите «Восстановить». ' +
-        'Текущий локальный прогресс на этом устройстве будет заменён облачным.</span></div>',
+        'Текущий локальный прогресс на этом устройстве будет заменён облачным ' +
+        '(копия сохранится в резерве).</span></div>',
       '<input class="prof-recovery-input" type="text" inputmode="text" autocomplete="off" ' +
         'spellcheck="false" placeholder="SKYNEW1.…" data-recovery-input>',
       '<div class="avatar-actions"><button type="button" class="btn btn-primary" data-recovery-import>' +
-        icon('cloud') + '<span>Восстановить</span></button></div>'
+        icon('cloud') + '<span>Восстановить</span></button></div>',
+      (C.hasImportBackup && C.hasImportBackup())
+        ? '<div class="prof-note">' + icon('shield') +
+          '<span>Есть резервная копия прогресса, сохранённая перед прошлым переносом.</span></div>' +
+          '<div class="avatar-actions"><button type="button" class="btn btn-dark" data-recovery-restore-backup>' +
+          icon('clock') + '<span>Вернуть прогресс до переноса</span></button></div>'
+        : ''
     ].join('');
 
     const panel = UI.modal({
@@ -544,19 +566,53 @@
     const importBtn = panel.querySelector('[data-recovery-import]');
     const input = panel.querySelector('[data-recovery-input]');
     if (importBtn && input) {
+      let busy = false;
       importBtn.addEventListener('click', function () {
+        if (busy) return;
         const value = String(input.value || '').trim();
         if (!value) { UI.toast('Вставьте код восстановления', 'bad', '#i-x'); return; }
-        const r = C.importRecovery(value);
-        if (!r || !r.ok) {
-          const text = (r && r.error === 'bad_format') || (r && r.error === 'bad_code')
-            ? 'Код не подошёл — проверьте, что скопировали его целиком'
-            : 'Не удалось восстановить аккаунт';
+        busy = true;
+        try { importBtn.disabled = true; } catch (e) { /* ignore */ }
+        const fail = function (r) {
+          const err = r && r.error;
+          let text = 'Не удалось восстановить аккаунт';
+          if (err === 'bad_format' || err === 'bad_code') {
+            text = 'Код не подошёл — проверьте, что скопировали его целиком';
+          } else if (err === 'unauthorized') {
+            text = 'Код не подошёл — аккаунт не найден или токен неверный';
+          } else if (err === 'offline') {
+            text = 'Нет связи с сервером. Проверьте интернет и попробуйте снова';
+          } else if (err === 'server') {
+            text = 'Сервер недоступен. Попробуйте чуть позже';
+          }
           UI.toast(text, 'bad', '#i-x');
+        };
+        Promise.resolve()
+          .then(function () { return C.importRecovery(value); })
+          .then(function (r) {
+            busy = false;
+            try { importBtn.disabled = false; } catch (e) { /* ignore */ }
+            if (!r || !r.ok) { fail(r); return; }
+            try { UI.closeModal(); } catch (e) { /* ignore */ }
+            UI.toast('Аккаунт восстановлен, загружаем прогресс…', 'good', '#i-check');
+          }, function () {
+            busy = false;
+            try { importBtn.disabled = false; } catch (e) { /* ignore */ }
+            fail({ error: 'offline' });
+          });
+      });
+    }
+
+    const restoreBtn = panel.querySelector('[data-recovery-restore-backup]');
+    if (restoreBtn && C.restoreImportBackup) {
+      restoreBtn.addEventListener('click', function () {
+        const r = C.restoreImportBackup();
+        if (!r || !r.ok) {
+          UI.toast('Резервная копия не найдена', 'bad', '#i-x');
           return;
         }
         try { UI.closeModal(); } catch (e) { /* ignore */ }
-        UI.toast('Аккаунт восстановлен, загружаем прогресс…', 'good', '#i-check');
+        UI.toast('Возвращаем прогресс до переноса…', 'good', '#i-check');
       });
     }
   }
@@ -607,6 +663,7 @@
       '  </div>',
       '  <div class="prof-sec">' + icon('star') + '<span>Награды и дела</span></div>',
       '  <div class="prof-actions">',
+      '    <button type="button" class="btn btn-green prof-action" data-act="council">' + icon('star') + '<span>Совет и приказ дня</span></button>',
       '    <button type="button" class="btn btn-green prof-action" data-act="ach">' + icon('star') + '<span>Достижения</span></button>',
       '    <button type="button" class="btn btn-dark prof-action" data-act="defense">' + icon('shield') + '<span>Журнал бурь</span></button>',
       '    <button type="button" class="btn btn-green prof-action" data-act="battles">' + icon('swords') + '<span>Журнал боёв</span></button>',
@@ -639,6 +696,14 @@
       btn.addEventListener('click', function (ev) {
         ev.stopPropagation();
         const act = btn.getAttribute('data-act');
+        if (act === 'council') {
+          sfx('click');
+          closeProfile(true);
+          if (!openCouncil()) {
+            UI.toast('Совет острова откроется после загрузки деревни', 'bad', '#i-star');
+          }
+          return;
+        }
         if (act === 'ach') {
           sfx('click');
           if (Sky.openAchievements) Sky.openAchievements();

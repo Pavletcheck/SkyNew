@@ -53,7 +53,7 @@
   let questModal = null;
   let lastSig = '';
   let lastDailySig = '';
-  let hidden = false;
+  let questsHidden = false;
   let busy = false;
   let view = 'quests';
 
@@ -67,6 +67,13 @@
 
   function isDone(q, g) {
     return !!(g.quests.claimed[q.id] || q.done(g));
+  }
+
+  function tutorialDone() {
+    const g = game();
+    if (!g) return false;
+    ensureState(g);
+    return QUESTS.every(function (q) { return isDone(q, g); });
   }
 
   function signature(g) {
@@ -125,6 +132,18 @@
     return o.picked && o.ready ? 1 : 0;
   }
 
+  function orderUnpicked() {
+    try {
+      if (!(Sky.State && Sky.State.dailyOrder)) return false;
+      const o = Sky.State.dailyOrder();
+      return !o || !o.picked;
+    } catch (e) { return false; }
+  }
+
+  function councilRewardCount() {
+    return councilReady() + orderReady();
+  }
+
   function councilSignature() {
     const o = orderState();
     const orderSig = o.picked
@@ -148,9 +167,13 @@
     '.sky-quests .q-fab-ico svg{width:24px;height:24px;}',
     '.sky-quests .q-badge{min-width:22px;height:22px;padding:0 6px;border-radius:999px;',
     '  background:var(--danger);color:#fff;font-size:12px;display:flex;align-items:center;',
-    '  justify-content:center;line-height:1;}',
+    '  justify-content:center;line-height:1;font-weight:900;}',
+    '.sky-quests .q-badge[hidden]{display:none;}',
     '.sky-quests.done{background:linear-gradient(180deg,#8aea9e,#43b45b);color:#0d3a18;}',
     '.sky-quests.done .q-badge{background:#1d6b30;color:#fff;}',
+    '.sky-quests.council{background:linear-gradient(180deg,#5b6fa8,#34477a);}',
+    '.sky-quests.remind .q-badge{background:linear-gradient(180deg,#ffe28a,#ffcf57);color:#3a2a00;',
+    '  border:2px solid #0f1729;}',
     '.sky-quests .q-gem-badge{min-width:22px;height:22px;padding:0 6px;border-radius:999px;',
     '  background:linear-gradient(180deg,#8aea9e,#43b45b);color:#0d3a18;font-size:12px;font-weight:900;',
     '  display:flex;align-items:center;justify-content:center;gap:2px;line-height:1;}',
@@ -167,6 +190,8 @@
     '.qtab-badge{min-width:19px;height:19px;padding:0 5px;border-radius:999px;background:#43b45b;',
     '  color:#fff;font-size:11px;display:inline-flex;align-items:center;justify-content:center;}',
     '.qtab.on .qtab-badge{background:#1d6b30;}',
+    '.qtab-badge.remind{background:#ffcf57;color:#3a2a00;border:2px solid #0f1729;}',
+    '.qtab.on .qtab-badge.remind{background:#ffcf57;color:#3a2a00;}',
     '.qtab-badge[hidden]{display:none;}',
 
     '.quest-progress{text-align:center;color:var(--dim);font-size:15px;margin:0 0 8px;}',
@@ -298,7 +323,7 @@
       '<span class="q-gem-badge" hidden>' + icon('gem') + '<b>0</b></span>';
     fab.addEventListener('click', function (ev) {
       ev.stopPropagation();
-      view = 'quests';
+      view = tutorialDone() ? 'council' : 'quests';
       openPanel();
     });
     (document.getElementById('ui') || document.body).appendChild(fab);
@@ -325,22 +350,49 @@
     if (!fab) return;
     const done = g ? QUESTS.filter(function (q) { return isDone(q, g); }).length : 0;
     const all = done >= QUESTS.length;
-    if (badgeEl) badgeEl.textContent = all ? '✓' : String(done);
-    if (labelEl) labelEl.textContent = 'Задания';
-    if (iconEl) iconEl.innerHTML = icon(all ? 'check' : 'star');
-    fab.classList.toggle('done', all);
-    const rewardN = achReady() + councilReady() + orderReady();
+    const tutorial = tutorialDone();
+    const councilN = councilRewardCount();
+    const unpicked = orderUnpicked();
+
+    if (badgeEl) {
+      if (tutorial) {
+        // после туториала: «!» напоминает выбрать приказ дня
+        badgeEl.hidden = !unpicked;
+        badgeEl.textContent = unpicked ? '!' : '';
+      } else {
+        badgeEl.hidden = false;
+        badgeEl.textContent = all ? '✓' : String(done);
+      }
+    }
+    if (labelEl) labelEl.textContent = tutorial ? 'Дела' : 'Задания';
+    if (iconEl) iconEl.innerHTML = icon(tutorial ? 'shield' : (all ? 'check' : 'star'));
+    fab.classList.toggle('done', !tutorial && all);
+    fab.classList.toggle('council', tutorial);
+    fab.classList.toggle('remind', tutorial && unpicked);
+
+    // до туториола показываем и достижения; после — награды Совета/Приказа
+    const rewardN = tutorial ? councilN : (achReady() + councilN);
     if (achBadgeEl) {
       achBadgeEl.hidden = rewardN <= 0;
       const b = achBadgeEl.querySelector('b');
       if (b) b.textContent = rewardN;
     }
-    fab.setAttribute('aria-label', 'Задания: выполнено ' + done + ' из ' + QUESTS.length +
-      (rewardN > 0 ? '; наград к получению: ' + rewardN : ''));
-    fab.style.display = (hidden || !onVillage() || panelOpen()) ? 'none' : '';
+
+    let label;
+    if (tutorial) {
+      label = 'Дела: Совет острова и приказ дня';
+      if (councilN > 0) label += '; наград к получению: ' + councilN;
+      if (unpicked) label += '; выбери приказ дня';
+    } else {
+      label = 'Задания: выполнено ' + done + ' из ' + QUESTS.length;
+      if (rewardN > 0) label += '; наград к получению: ' + rewardN;
+    }
+    fab.setAttribute('aria-label', label);
+    // «Скрыть» больше не убирает кнопку навсегда — Совет/Приказ остаются доступны.
+    fab.style.display = (!onVillage() || panelOpen()) ? 'none' : '';
   }
 
-  // обновляем бейдж на вкладке «Достижения», пока панель открыта
+  // обновляем бейджи вкладок, пока панель открыта
   function updateTabs() {
     if (!questModal || !questModal.isConnected) return;
     const n = achReady();
@@ -349,11 +401,13 @@
       badge.textContent = n;
       badge.hidden = n <= 0;
     }
-    const cn = councilReady();
+    const cn = councilRewardCount();
+    const unpicked = orderUnpicked();
     const cbadge = questModal.querySelector('[data-council-badge]');
     if (cbadge) {
-      cbadge.textContent = cn;
-      cbadge.hidden = cn <= 0;
+      cbadge.textContent = cn > 0 ? String(cn) : (unpicked ? '!' : '0');
+      cbadge.hidden = !(cn > 0 || unpicked);
+      cbadge.classList.toggle('remind', unpicked && cn <= 0);
     }
   }
 
@@ -372,18 +426,26 @@
     ].join('');
   }
 
-  function tabHTML(id, ic, label, badge) {
+  function tabHTML(id, ic, label, badge, badgeText) {
     const on = view === id;
+    let text = badgeText != null ? String(badgeText) : '';
+    if (badgeText == null && badge > 0) text = String(badge);
+    const show = text !== '';
+    const remind = text === '!';
     return '<button type="button" class="qtab' + (on ? ' on' : '') + '" data-qtab="' + id + '"' +
       ' aria-pressed="' + (on ? 'true' : 'false') + '">' + icon(ic) + '<span>' + label + '</span>' +
-      '<span class="qtab-badge"' + (badge > 0 ? '' : ' hidden') + ' data-' + id + '-badge>' +
-      (badge > 0 ? badge : 0) + '</span></button>';
+      '<span class="qtab-badge' + (remind ? ' remind' : '') + '"' + (show ? '' : ' hidden') +
+      ' data-' + id + '-badge>' + (show ? esc(text) : '0') + '</span></button>';
   }
 
   function tabsHTML() {
+    const cN = councilRewardCount();
+    const unpicked = orderUnpicked();
+    const councilText = cN > 0 ? String(cN) : (unpicked ? '!' : '');
+    const questsTab = questsHidden ? '' : tabHTML('quests', 'star', 'Задания', 0);
     return '<div class="quest-tabs">' +
-      tabHTML('quests', 'star', 'Задания', 0) +
-      tabHTML('council', 'shield', 'Совет', councilReady() + orderReady()) +
+      questsTab +
+      tabHTML('council', 'shield', 'Совет', cN, councilText) +
       tabHTML('ach', 'gem', 'Достижения', achReady()) +
       '</div>';
   }
@@ -441,7 +503,8 @@
         '<div class="order-box">',
         '  <div class="order-head">' + icon('star') +
           '<div class="order-head-txt"><b>Приказ дня</b>' +
-          '<span>Выбери одно поручение на сегодня</span></div></div>',
+          '<span>Выбери поручение — прогресс идёт только после выбора</span></div>' +
+          '<div class="order-ready" aria-label="Нужно выбрать приказ">!</div></div>',
         '  <div class="order-choices">' + choices + '</div>',
         '</div>'
       ].join('');
@@ -482,9 +545,12 @@
     const all = daily.concat(weekly);
     const done = all.filter(function (t) { return t.claimed; }).length;
     const ready = all.filter(function (t) { return t.ready; }).length;
-    const note = ready > 0
-      ? 'Награды ждут — забирай!'
-      : (done >= all.length ? 'Все дела сделаны!' : 'Новые дела появятся завтра');
+    const unpicked = orderUnpicked();
+    const note = unpicked
+      ? 'Выбери приказ дня — без выбора он не выполняется' + (ready > 0 ? ' · награды Совета ждут!' : '')
+      : (ready > 0
+        ? 'Награды ждут — забирай!'
+        : (done >= all.length ? 'Все дела сделаны!' : 'Новые дела появятся завтра'));
     return [
       orderHTML(),
       '<div class="council-top">' + icon('star') +
@@ -505,14 +571,9 @@
 
     const tab = target.getAttribute('data-qtab');
     if (tab != null) {
-      if (tab === 'ach') {
-        if (UI.closeModal) UI.closeModal();
-        questModal = null;
-        view = 'quests';
-        if (Sky.openAchievements) Sky.openAchievements();
-        return;
-      }
+      if (tab === 'ach') { openAchievementsPanel(); return; }
       view = tab === 'council' ? 'council' : 'quests';
+      if (view === 'quests') questsHidden = false;
       openPanel();
       return;
     }
@@ -564,10 +625,20 @@
     if (g) updateFab(g);
   }
 
+  function openAchievementsPanel() {
+    if (UI.closeModal) UI.closeModal();
+    questModal = null;
+    view = 'quests';
+    if (Sky.openAchievements) { Sky.openAchievements(); return true; }
+    if (UI.toast) UI.toast('Достижения загружаются…', 'bad', '#i-star');
+    return false;
+  }
+
   function openPanel() {
     const g = game();
     if (!g || !UI.modal) return;
     ensureState(g);
+    if (view === 'quests' && questsHidden) view = 'council';
     if (Sky.State && Sky.State.dailyRefresh) Sky.State.dailyRefresh();
     let done = 0;
     let currentId = null;
@@ -590,8 +661,12 @@
       actions.push({
         label: 'Скрыть', kind: 'dark', icon: '#i-x',
         onClick: function () {
-          hidden = true;
+          // Прячем только вкладку обучающих заданий; кнопка «Дела» с
+          // Советом и Приказом дня остаётся на месте.
+          questsHidden = true;
+          view = 'council';
           updateFab(g);
+          if (UI.toast) UI.toast('Задания скрыты — Совет и Приказ дня остались в «Делах»', 'good', '#i-shield');
         }
       });
     }
@@ -673,7 +748,7 @@
         requestAnimationFrame(placeFab);
       });
       Sky.Bus.on('game:reset', function () {
-        hidden = false;
+        questsHidden = false;
         lastSig = '';
         lastDailySig = '';
         view = 'quests';
@@ -698,15 +773,10 @@
     setTimeout(function () { check(); placeFab(); }, 500);
   }
 
-  // Для HUD: после первых пяти обучающих заданий кнопка «Задания»
-  // убирается, чтобы не занимать место в правом верхнем углу.
+  // Публичный API: после первых пяти заданий кнопка остаётся доступной
+  // как «Дела»/«Совет», а профиль может открыть нужную вкладку напрямую.
   Sky.Quests = Sky.Quests || {};
-  Sky.Quests.tutorialDone = function () {
-    const g = game();
-    if (!g) return false;
-    ensureState(g);
-    return QUESTS.every(function (q) { return isDone(q, g); });
-  };
+  Sky.Quests.tutorialDone = tutorialDone;
   Sky.Quests.doneCount = function () {
     const g = game();
     if (!g) return 0;
@@ -714,6 +784,28 @@
     return QUESTS.filter(function (q) { return isDone(q, g); }).length;
   };
   Sky.Quests.total = QUESTS.length;
+
+  /* open('quests' | 'council' | 'ach'). Без аргумента — как раньше:
+     открываем вкладку «Задания» (или «Совет», если задания скрыты). */
+  Sky.Quests.open = function (v) {
+    const g = game();
+    if (!g) return false;
+    if (v === 'ach') return openAchievementsPanel();
+    if (v === 'council') {
+      view = 'council';
+      openPanel();
+      return !!(questModal && questModal.isConnected !== false);
+    }
+    if (v === 'quests') {
+      questsHidden = false;
+      view = 'quests';
+      openPanel();
+      return !!(questModal && questModal.isConnected !== false);
+    }
+    view = questsHidden ? 'council' : 'quests';
+    openPanel();
+    return !!(questModal && questModal.isConnected !== false);
+  };
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init);

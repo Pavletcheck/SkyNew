@@ -197,6 +197,46 @@ async function main() {
     '/save/get?player=' + encodeURIComponent(httpPlayer) + '&token=' + hex(32));
   check('HTTP чужой токен', badToken.status === 403 && badToken.json.error === 'token_mismatch', badToken);
 
+  /* ---------- /save/verify: проверка кода восстановления ---------- */
+  const verifyOk = await request(port, 'POST', '/save/verify',
+    { player: httpPlayer, token: httpToken });
+  check('HTTP verify ok', verifyOk.status === 200 && verifyOk.json.ok === true &&
+    Object.keys(verifyOk.json).length === 1, verifyOk);
+
+  const verifyBadToken = await request(port, 'POST', '/save/verify',
+    { player: httpPlayer, token: hex(32) });
+  check('HTTP verify чужой токен -> 403',
+    verifyBadToken.status === 403 && verifyBadToken.json.ok === false &&
+    verifyBadToken.json.error === 'token_mismatch', verifyBadToken);
+
+  const missingPlayer = 'web:' + hex(16);
+  const verifyMissing = await request(port, 'POST', '/save/verify',
+    { player: missingPlayer, token: hex(32) });
+  check('HTTP verify неизвестный игрок -> 404',
+    verifyMissing.status === 404 && verifyMissing.json.ok === false &&
+    verifyMissing.json.error === 'not_registered', verifyMissing);
+  check('verify не создаёт аккаунт',
+    httpCloud.tokens.players[missingPlayer] === undefined);
+
+  const verifyBadFormat = await request(port, 'POST', '/save/verify',
+    { player: 'not-a-player', token: 'zzz' });
+  check('HTTP verify неверный формат -> 400',
+    verifyBadFormat.status === 400 && verifyBadFormat.json.ok === false &&
+    verifyBadFormat.json.error === 'bad_player', verifyBadFormat);
+
+  const verifyBadTokenFormat = await request(port, 'POST', '/save/verify',
+    { player: httpPlayer, token: 'zzz' });
+  check('HTTP verify неверный формат токена -> 400',
+    verifyBadTokenFormat.status === 400 && verifyBadTokenFormat.json.error === 'bad_token',
+    verifyBadTokenFormat);
+
+  const verifyGet = await request(port, 'GET', '/save/verify');
+  check('HTTP verify GET -> 405', verifyGet.status === 405, verifyGet);
+
+  const verifyNoPlayer = await request(port, 'POST', '/save/verify',
+    { token: httpToken });
+  check('HTTP verify без player -> 400', verifyNoPlayer.status === 400, verifyNoPlayer);
+
   const vkPath = '/save/get?vk_app_id=54902168&vk_user_id=777&vk_platform=web&sign=' +
     encodeURIComponent(launchSignature(vkParams, secret));
   const vkGet = await request(port, 'GET', vkPath);

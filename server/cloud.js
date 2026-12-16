@@ -555,6 +555,41 @@ async function handleCloudRequest(req, res, url, config, cloud, corsHeaders, for
     return true;
   }
 
+  /* Проверка кода восстановления до изменения локального состояния клиента.
+     Только подтверждает, что игрок зарегистрирован и токен совпадает;
+     ничего не создаёт и не раскрывает данных сейва. */
+  if (pathname === '/save/verify') {
+    if (method !== 'POST') {
+      sendJson(res, 405, { ok: false, error: 'method_not_allowed' }, jsonHeaders);
+      return true;
+    }
+    let body;
+    try {
+      body = await readJsonBody(req, 4096);
+    } catch (err) {
+      sendJson(res, err.statusCode || 400, { ok: false, error: 'bad_json' }, jsonHeaders);
+      return true;
+    }
+    if (body.player == null) {
+      sendJson(res, 400, { ok: false, error: 'bad_player' }, jsonHeaders);
+      return true;
+    }
+    const web = webAuthFrom(body);
+    if (!web.ok) {
+      sendJson(res, 400, { ok: false, error: web.error }, jsonHeaders);
+      return true;
+    }
+    const result = cloud.authWeb(web.player, web.token);
+    if (!result.ok) {
+      const status = result.error === 'not_registered' ? 404
+        : (result.error === 'token_mismatch' ? 403 : 400);
+      sendJson(res, status, { ok: false, error: result.error }, jsonHeaders);
+      return true;
+    }
+    sendJson(res, 200, { ok: true }, jsonHeaders);
+    return true;
+  }
+
   if (pathname === '/save/delete') {
     if (method !== 'POST') {
       sendJson(res, 405, { ok: false, error: 'method_not_allowed' }, jsonHeaders);

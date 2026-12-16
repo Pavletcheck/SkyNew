@@ -166,7 +166,26 @@
     '#hud .hud-chip svg{width:19px;height:19px;flex:none;}',
     '#hud .hud-chip .val{font-size:14px;color:#fff;}',
     '#hud .hud-chip.trophy{color:#ffe9a8;}',
-    '#hud .hud-chip.quests{color:#c9d6ee;}',
+    '#hud .hud-chip.quests{color:#c9d6ee;position:relative;}',
+    '#hud [data-hud-quests]{position:relative;}',
+    '#hud [data-hud-quests].has-reward{color:#ffe28a;}',
+    '#hud [data-hud-quests].remind{color:#ffb3a8;}',
+    '#hud [data-hud-quests].has-reward .val,',
+    '#hud .v2-seg.v2-quests.has-reward .v2-val,',
+    '#hud .v3-cell.v3-quests.has-reward .v3-val,',
+    '#hud .v4-row.v4-quests.has-reward .v4-val,',
+    '#hud .v5-line.v5-quest.has-reward .v5-line-val{color:#ffcf57;}',
+    '#hud [data-hud-quests].remind .val,',
+    '#hud .v2-seg.v2-quests.remind .v2-val,',
+    '#hud .v3-cell.v3-quests.remind .v3-val,',
+    '#hud .v4-row.v4-quests.remind .v4-val,',
+    '#hud .v5-line.v5-quest.remind .v5-line-val{color:#ffb3a8;}',
+    '#hud [data-hud-quests].has-reward::after{content:"";position:absolute;right:-3px;top:-4px;',
+    '  width:11px;height:11px;border-radius:50%;background:#54c96b;border:2px solid #10241a;pointer-events:none;}',
+    '#hud [data-hud-quests].remind::after{content:"!";position:absolute;right:-4px;top:-5px;',
+    '  width:14px;height:14px;border-radius:50%;background:#e5533d;border:2px solid #2a1612;',
+    '  color:#fff;font-size:10px;font-weight:900;line-height:1;display:flex;align-items:center;',
+    '  justify-content:center;pointer-events:none;}',
     '#hud .hud-chip.storms{color:#7fb7ff;position:relative;padding:0 6px;}',
     '#hud .hud-chip.storms .hud-dot{position:absolute;right:-3px;top:-4px;width:10px;height:10px;',
     '  border-radius:50%;background:#e5533d;border:2px solid #2a1612;}',
@@ -189,7 +208,9 @@
     '  font-size:13px;line-height:1.2;color:#dcecff;}',
     '.sky-shield-note svg{width:26px;height:26px;flex:none;}',
     '#hud .hud-chip:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.3);}',
-    '#ui.hud-d-active .sky-quests,#ui.hud-d-active .sky-defense-fab{display:none!important;}',
+    /* Кнопка «Дела»/«Совет» (.sky-quests) должна оставаться доступной,
+       даже когда HUD уже построен; скрываем только FAB бурь. */
+    '#ui.hud-d-active .sky-defense-fab{display:none!important;}',
     '#hud .hud-bar{position:relative;display:flex;align-items:center;justify-content:flex-start;gap:6px;',
     '  width:100%;height:36px;padding:0 7px 5px 8px;border-radius:12px;border:2px solid #0f1729;',
     '  background:linear-gradient(180deg,#3b4f74,#1b2540);color:#f3f6ff;cursor:pointer;',
@@ -466,7 +487,7 @@
         '  <button type="button" class="v2-seg v2-trophy sky-pill-btn" data-pill="trophies" aria-label="Кубки">' +
           ICON('star') + '<span class="v2-lbl">Кубки</span><span class="v2-val" data-val="trophies">0</span></button>',
         '  <button type="button" class="v2-seg v2-quests sky-pill-btn" data-hud-quests title="Задания" aria-label="Задания">' +
-          ICON('swords') + '<span class="v2-lbl">Задания</span><span class="v2-val" data-val="quests">0</span></button>',
+          ICON('swords') + '<span class="v2-lbl" data-quest-label>Задания</span><span class="v2-val" data-val="quests">0</span></button>',
         '  <button type="button" class="v2-seg v2-storms sky-pill-btn" data-hud-storms title="Бури" aria-label="Бури">' +
           ICON('shield') + '<span class="v2-lbl">Бури</span><span class="v2-val" data-storm-text>тихо</span>' +
           '<em class="v-dot" data-storm-dot hidden></em></button>',
@@ -486,7 +507,7 @@
         '  </div>',
         '  <div class="v3-bottom">',
         '   <button type="button" class="v3-cell v3-quests sky-pill-btn" data-hud-quests title="Задания" aria-label="Задания">' +
-          ICON('swords') + '<span class="v3-col"><span class="v3-nm">Задания</span>' +
+          ICON('swords') + '<span class="v3-col"><span class="v3-nm" data-quest-label>Задания</span>' +
           '<span class="v3-val" data-val="quests">0</span></span></button>',
         '   <button type="button" class="v3-cell v3-storms sky-pill-btn" data-hud-storms title="Бури" aria-label="Бури">' +
           ICON('shield') + '<span class="v3-col"><span class="v3-nm">Бури</span>' +
@@ -505,7 +526,7 @@
         '   <button type="button" class="v4-row v4-trophy sky-pill-btn" data-pill="trophies" aria-label="Кубки">' +
           ICON('star') + '<span class="v4-nm">Кубки</span><b class="v4-val" data-val="trophies">0</b></button>',
         '   <button type="button" class="v4-row v4-quests sky-pill-btn" data-hud-quests title="Задания" aria-label="Задания">' +
-          ICON('swords') + '<span class="v4-nm">Задания</span><b class="v4-val" data-val="quests">0</b></button>',
+          ICON('swords') + '<span class="v4-nm" data-quest-label>Задания</span><b class="v4-val" data-val="quests">0</b></button>',
         '   <button type="button" class="v4-row v4-storms sky-pill-btn" data-hud-storms title="Бури" aria-label="Бури">' +
           ICON('shield') + '<span class="v4-nm">Бури</span><b class="v4-val" data-storm-text>тихо</b>' +
           '<em class="v-dot" data-storm-dot hidden></em></button>',
@@ -523,7 +544,7 @@
         ICON('star') + '<span class="val" data-val="trophies">0</span></button>',
       '  </div>',
       '  <button type="button" class="hud-chip v5-line v5-quest sky-pill-btn" data-hud-quests title="Задания" aria-label="Задания">' +
-        ICON('swords') + '<span>Задания</span><span class="v5-line-val" data-val="quests">0</span></button>',
+        ICON('swords') + '<span data-quest-label>Задания</span><span class="v5-line-val" data-val="quests">0</span></button>',
       '  <button type="button" class="hud-chip v5-line v5-storm sky-pill-btn" data-hud-storms title="Бури" aria-label="Бури">' +
         ICON('shield') + '<span>Бури</span><span class="v5-line-val" data-storm-text>нет</span>' +
         '<em class="v-dot" data-storm-dot hidden></em></button>',
@@ -555,6 +576,8 @@
     refs.levelText = root.querySelector('[data-level]');
     refs.xpBar = root.querySelector('[data-xpbar]');
     refs.questPill = root.querySelector('[data-hud-quests]');
+    refs.questLabels = root.querySelectorAll('[data-quest-label]');
+    refs.questIconUse = refs.questPill ? refs.questPill.querySelector('use') : null;
     refs.stormPill = root.querySelector('[data-hud-storms]');
     refs.stormDot = root.querySelector('[data-storm-dot]');
     refs.stormTexts = root.querySelectorAll('[data-storm-text]');
@@ -583,6 +606,11 @@
     if (builders) builders.addEventListener('click', openBuilders);
 
     if (refs.questPill) refs.questPill.addEventListener('click', function () {
+      const done = !!(Sky.Quests && Sky.Quests.tutorialDone && Sky.Quests.tutorialDone());
+      if (Sky.Quests && typeof Sky.Quests.open === 'function') {
+        try { Sky.Quests.open(done ? 'council' : 'quests'); return; }
+        catch (e) { /* fallback на FAB */ }
+      }
       const fab = document.querySelector('.sky-quests');
       if (fab) { fab.click(); return; }
       if (UI.toast) UI.toast('Задания откроются в деревне', 'bad', '#i-star');
@@ -640,13 +668,49 @@
       const m = /выполнено\s+(\d+)/.exec(qFab.getAttribute('aria-label') || '');
       if (m) quests = parseInt(m[1], 10) || 0;
     }
-    setText('quests', String(quests));
     const tutorialDone = !!(Sky.Quests && Sky.Quests.tutorialDone && Sky.Quests.tutorialDone());
+
+    /* После туториала кнопка «Задания» превращается в «Дела»/«Совет»:
+       показываем число доступных наград Совета + готового Приказа дня,
+       а если приказ ещё не выбран — напоминаем «!». */
+    let councilN = 0;
+    try {
+      councilN = (S && S.dailyClaimableCount) ? (parseInt(S.dailyClaimableCount(), 10) || 0) : 0;
+    } catch (e) { councilN = 0; }
+    if (councilN < 0) councilN = 0;
+    let order = null;
+    const hasOrderApi = !!(S && typeof S.dailyOrder === 'function');
+    try { order = hasOrderApi ? S.dailyOrder() : null; } catch (e) { order = null; }
+    const orderPicked = !!(order && order.picked);
+    const orderReady = orderPicked && order && order.ready ? 1 : 0;
+    const orderUnpicked = hasOrderApi && (!order || !order.picked);
+    const rewardN = councilN + orderReady;
+    const questVal = tutorialDone
+      ? (rewardN > 0 ? String(rewardN) : (orderUnpicked ? '!' : '0'))
+      : String(quests);
+    setText('quests', questVal);
+
     if (refs.questPill) {
-      refs.questPill.hidden = tutorialDone;
-      if (!tutorialDone) {
+      refs.questPill.hidden = false;
+      refs.questPill.classList.toggle('has-reward', tutorialDone && rewardN > 0);
+      refs.questPill.classList.toggle('remind', tutorialDone && orderUnpicked);
+      if (tutorialDone) {
+        const title = rewardN > 0
+          ? 'Дела: наград к получению ' + rewardN + (orderUnpicked ? ' · выбери приказ дня' : '')
+          : (orderUnpicked ? 'Дела: выбери приказ дня' : 'Дела: Совет острова и приказ дня');
+        refs.questPill.title = title;
+        refs.questPill.setAttribute('aria-label', title);
+      } else {
         refs.questPill.title = 'Задания: доступно ' + quests;
         refs.questPill.setAttribute('aria-label', 'Задания: доступно ' + quests);
+      }
+      if (refs.questLabels && refs.questLabels.forEach) {
+        refs.questLabels.forEach(function (n) {
+          n.textContent = tutorialDone ? 'Дела' : 'Задания';
+        });
+      }
+      if (refs.questIconUse) {
+        refs.questIconUse.setAttribute('href', tutorialDone ? '#i-shield' : '#i-swords');
       }
     }
 

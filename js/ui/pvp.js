@@ -724,13 +724,18 @@
     let data = null;
     try { data = await P.pvpTarget(record.attackerToken); } catch (e) { data = null; }
     if (!sceneUnchanged(snap)) return null;
-    if (!data || !data.opponent) {
+    if (!data || data.ok === false || !data.opponent || typeof data.opponent !== 'object') {
       toast('Ответная буря недоступна: база уже сменилась', 'bad', '#i-shield');
       return null;
     }
     let entry = null;
     try {
-      entry = opponentEntry({ opponent: data.opponent, opponentToken: data.opponentToken });
+      /* opponentEntry() ждёт публичный объект соперника (buildings/th/resources),
+         а не обёртку. Токен обычно уже внутри data.opponent.token; на случай
+         старого ответа без него подставляем data.opponentToken. */
+      const op = Object.assign({}, data.opponent);
+      if (!op.token && data.opponentToken) op.token = String(data.opponentToken);
+      entry = opponentEntry(op);
     } catch (e) { entry = null; }
     if (!entry) {
       toast('Не удалось загрузить базу обидчика', 'bad', '#i-x');
@@ -738,16 +743,18 @@
     }
     entry.revengeId = Math.max(1, Math.floor(Number(data.revengeId) || 0));
     entry.revenge = true;
-    /* Ответная буря даёт половину обычного лута. */
-    for (let i = 0; i < CURRENCIES.length; i++) {
-      const cur = CURRENCIES[i];
-      if (entry.enemy && entry.enemy.loot) {
-        entry.enemy.loot[cur] = Math.max(0, Math.floor((Number(entry.enemy.loot[cur]) || 0) * 0.5));
+    /* Ответная буря даёт половину обычного лута. Если entry.loot ссылается
+       на entry.enemy.loot (фолбэк без EnemyBase.summary), половиним один раз. */
+    const halveLoot = function (loot) {
+      if (!loot || typeof loot !== 'object') return;
+      for (let i = 0; i < CURRENCIES.length; i++) {
+        const cur = CURRENCIES[i];
+        loot[cur] = Math.max(0, Math.floor((Number(loot[cur]) || 0) * 0.5));
       }
-      if (entry.loot) {
-        entry.loot[cur] = Math.max(0, Math.floor((Number(entry.loot[cur]) || 0) * 0.5));
-      }
-    }
+    };
+    const enemyLoot = entry.enemy && entry.enemy.loot;
+    halveLoot(enemyLoot);
+    if (entry.loot && entry.loot !== enemyLoot) halveLoot(entry.loot);
     try { if (UI.closeModal) UI.closeModal(); } catch (e) { /* ignore */ }
     /* Локально помечаем запись, чтобы кнопка не предлагала ответ второй раз. */
     try {

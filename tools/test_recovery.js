@@ -5,8 +5,12 @@
  *   node tools/test_recovery.js
  *
  * Грузим клиент в vm с минимальными localStorage/fetch/DOM-шимами.
- * Главный кейс: импорт кода на устройстве, где уже есть локальный сейв
- * другого игрока, не должен возвращаться к старому playerId после reload.
+ * Главные кейсы:
+ *  - импорт проверяет player/token через /save/verify до изменения
+ *    localStorage; ошибка/офлайн/чужой токен не трогают сейв и креды;
+ *  - валидный код сохраняет текущий сейв в бэкап, ставит новые креды и
+ *    планирует reload; после reload импортированный игрок не перебивается
+ *    старым сейвом.
  */
 'use strict';
 
@@ -20,6 +24,7 @@ const SAVE_KEY = 'skyname_save_v1';
 const ID_KEY = 'skyname_cloud_id_v1';
 const TOKEN_KEY = 'skyname_cloud_token_v1';
 const META_KEY = 'skyname_cloud_meta_v1';
+const BACKUP_KEY = 'skyname_cloud_backup_before_import_v1';
 
 let passed = 0;
 const failed = [];
@@ -70,9 +75,30 @@ function recoveryCode(player, token) {
   return 'SKYNEW1.' + Buffer.from(payload, 'utf8').toString('base64url');
 }
 
-function loadCloud(storage) {
+function response(status, json) {
+  return {
+    ok: status >= 200 && status < 300,
+    status: status,
+    json: () => Promise.resolve(json || {})
+  };
+}
+
+/* options.verify:
+ *   undefined           -> /save/verify отвечает 200 {ok:true}
+ *   {status, json}      -> заданный ответ
+ *   function(body)      -> вычислить ответ
+ *   'offline'           -> fetch отклоняется (нет сети)
+ */
+function loadCloud(storage, options) {
+  const opts = options || {};
   const requests = [];
   const timers = [];
+  const location = {
+    origin: 'https://skynew.space',
+    href: 'https://skynew.space/',
+    reloaded: 0,
+    reload() { this.reloaded += 1; }
+  };
   const win = {
     console: console,
     document: {
@@ -86,24 +112,32 @@ function loadCloud(storage) {
     escape: global.escape,
     localStorage: storage,
     crypto: require('node:crypto').webcrypto,
-    location: { origin: 'https://skynew.space', href: 'https://skynew.space/', reload() {} },
+    location: location,
     navigator: { onLine: true },
     addEventListener() {},
     removeEventListener() {},
     setTimeout(fn) { timers.push(fn); return timers.length; },
     clearTimeout() {},
     fetch(url, init) {
+      const urlStr = String(url);
       let body = null;
       try { body = init && init.body ? JSON.parse(init.body) : null; } catch (e) { body = null; }
-      requests.push({ url: String(url), method: (init && init.method) || 'GET', body: body });
-      const json = String(url).indexOf('/save/get') >= 0
+      requests.push({ url: urlStr, method: (init && init.method) || 'GET', body: body });
+      if (urlStr.indexOf('/save/verify') >= 0) {
+        if (opts.verify === 'offline') return Promise.reject(new Error('network down'));
+        if (typeof opts.verify === 'function') {
+          const v = opts.verify(body);
+          return Promise.resolve(response(v.status, v.json));
+        }
+        if (opts.verify && typeof opts.verify === 'object') {
+          return Promise.resolve(response(opts.verify.status, opts.verify.json));
+        }
+        return Promise.resolve(response(200, { ok: true }));
+      }
+      const json = urlStr.indexOf('/save/get') >= 0
         ? { ok: true, rev: 0, save: null }
         : { ok: true, rev: 0 };
-      return Promise.resolve({
-        ok: true,
-        status: 200,
-        json: () => Promise.resolve(json)
-      });
+      return Promise.resolve(response(200, json));
     }
   };
   win.window = win;
@@ -111,7 +145,18 @@ function loadCloud(storage) {
   for (const file of ['js/config.js', 'js/core/cloud.js']) {
     vm.runInContext(fs.readFileSync(path.join(ROOT, file), 'utf8'), win, { filename: file });
   }
-  return { win: win, Sky: win.Sky, Cloud: win.Sky.Cloud, requests: requests, timers: timers };
+  return {
+    win: win, Sky: win.Sky, Cloud: win.Sky.Cloud,
+    requests: requests, timers: timers, location: location
+  };
+}
+
+function runPendingReloadTimers(env) {
+  const fns = env.timers.slice();
+  env.timers.length = 0;
+  for (const fn of fns) {
+    try { fn(); } catch (e) { /* ignore */ }
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -133,7 +178,7 @@ test('exportRecovery выдаёт код вида SKYNEW1 и player', () => {
   });
 });
 
-test('importRecovery на устройстве с чужим сейвом чистит сейв и ставит новые креды', () => {
+test('валидный importRecovery: бэкап сейва, новые креды, reload запланирован', () => {
   const oldId = hex(16);
   const oldToken = hex(32);
   const newId = hex(16);
@@ -145,18 +190,144 @@ test('importRecovery на устройстве с чужим сейвом чис
     [META_KEY]: JSON.stringify({ playerKey: 'web:' + oldId, rev: 5, syncedAt: Date.now() }),
     [SAVE_KEY]: save
   });
-  const { Cloud } = loadCloud(storage);
+  const env = loadCloud(storage);
+  return env.Cloud.importRecovery(recoveryCode(newId, newToken)).then((out) => {
+    assert.equal(out.ok, true);
+    assert.equal(out.player, 'web:' + newId);
+    assert.equal(storage.getItem(SAVE_KEY), null, 'локальный сейв перенесён в бэкап');
+    assert.equal(storage.getItem(ID_KEY), newId);
+    assert.equal(storage.getItem(TOKEN_KEY), newToken);
+    assert.equal(storage.getItem(META_KEY), null);
+    assert.equal(env.Cloud.playerKey, 'web:' + newId);
 
-  const out = Cloud.importRecovery(recoveryCode(newId, newToken));
-  assert.equal(out.ok, true);
-  assert.equal(storage.getItem(SAVE_KEY), null, 'локальный сейв должен быть удалён');
-  assert.equal(storage.getItem(ID_KEY), newId);
-  assert.equal(storage.getItem(TOKEN_KEY), newToken);
-  assert.equal(storage.getItem(META_KEY), null);
-  assert.equal(Cloud.playerKey, 'web:' + newId);
+    const backupRaw = storage.getItem(BACKUP_KEY);
+    assert.ok(backupRaw, 'бэкап должен быть создан');
+    const backup = JSON.parse(backupRaw);
+    assert.equal(backup.save, save);
+    assert.equal(backup.player, oldId);
+    assert.equal(backup.token, oldToken);
+    assert.equal(env.Cloud.hasImportBackup(), true);
+
+    const verify = env.requests.find((r) => r.url.indexOf('/save/verify') >= 0);
+    assert.ok(verify, 'должен быть запрос /save/verify');
+    assert.equal(verify.method, 'POST');
+    assert.equal(verify.body.player, 'web:' + newId);
+    assert.equal(verify.body.token, newToken);
+
+    /* reload отложенный: до выполнения таймеров не перезагружено */
+    assert.equal(env.location.reloaded, 0);
+    runPendingReloadTimers(env);
+    assert.equal(env.location.reloaded, 1, 'reload запланирован');
+  });
 });
 
-test('после reload импортированный игрок не перебивается старым сейвом', () => {
+test('чужой токен (403): сейв и ключи не изменены, reload не запланирован', () => {
+  const oldId = hex(16);
+  const oldToken = hex(32);
+  const newId = hex(16);
+  const newToken = hex(32);
+  const save = JSON.stringify({ playerId: oldId, lastSeen: Date.now() });
+  const meta = JSON.stringify({ playerKey: 'web:' + oldId, rev: 5, syncedAt: Date.now() });
+  const storage = makeStorage({
+    [ID_KEY]: oldId,
+    [TOKEN_KEY]: oldToken,
+    [META_KEY]: meta,
+    [SAVE_KEY]: save
+  });
+  const env = loadCloud(storage, {
+    verify: { status: 403, json: { ok: false, error: 'token_mismatch' } }
+  });
+  return env.Cloud.importRecovery(recoveryCode(newId, newToken)).then((out) => {
+    assert.equal(out.ok, false);
+    assert.equal(out.error, 'unauthorized');
+    assert.equal(storage.getItem(SAVE_KEY), save);
+    assert.equal(storage.getItem(ID_KEY), oldId);
+    assert.equal(storage.getItem(TOKEN_KEY), oldToken);
+    assert.equal(storage.getItem(META_KEY), meta);
+    assert.equal(storage.getItem(BACKUP_KEY), null);
+    assert.equal(env.Cloud.playerKey, '');
+    runPendingReloadTimers(env);
+    assert.equal(env.location.reloaded, 0, 'reload не должен планироваться');
+  });
+});
+
+test('несуществующий игрок (валидный формат, 404): отказ без изменений', () => {
+  const oldId = hex(16);
+  const oldToken = hex(32);
+  const newId = hex(16);
+  const newToken = hex(32);
+  const save = JSON.stringify({ playerId: oldId, lastSeen: Date.now() });
+  const storage = makeStorage({
+    [ID_KEY]: oldId,
+    [TOKEN_KEY]: oldToken,
+    [SAVE_KEY]: save
+  });
+  const env = loadCloud(storage, {
+    verify: { status: 404, json: { ok: false, error: 'not_registered' } }
+  });
+  return env.Cloud.importRecovery(recoveryCode(newId, newToken)).then((out) => {
+    assert.equal(out.ok, false);
+    assert.equal(out.error, 'unauthorized');
+    assert.equal(storage.getItem(SAVE_KEY), save);
+    assert.equal(storage.getItem(ID_KEY), oldId);
+    assert.equal(storage.getItem(TOKEN_KEY), oldToken);
+    assert.equal(storage.getItem(BACKUP_KEY), null);
+    runPendingReloadTimers(env);
+    assert.equal(env.location.reloaded, 0);
+  });
+});
+
+test('офлайн: ошибка offline, локальные ключи и сейв не тронуты', () => {
+  const oldId = hex(16);
+  const oldToken = hex(32);
+  const newId = hex(16);
+  const newToken = hex(32);
+  const save = JSON.stringify({ playerId: oldId, lastSeen: Date.now() });
+  const storage = makeStorage({
+    [ID_KEY]: oldId,
+    [TOKEN_KEY]: oldToken,
+    [SAVE_KEY]: save
+  });
+  const env = loadCloud(storage, { verify: 'offline' });
+  return env.Cloud.importRecovery(recoveryCode(newId, newToken)).then((out) => {
+    assert.equal(out.ok, false);
+    assert.equal(out.error, 'offline');
+    assert.equal(storage.getItem(SAVE_KEY), save);
+    assert.equal(storage.getItem(ID_KEY), oldId);
+    assert.equal(storage.getItem(TOKEN_KEY), oldToken);
+    assert.equal(storage.getItem(BACKUP_KEY), null);
+    runPendingReloadTimers(env);
+    assert.equal(env.location.reloaded, 0);
+  });
+});
+
+test('ошибка сервера (500): ошибка server, без изменений', () => {
+  const oldId = hex(16);
+  const oldToken = hex(32);
+  const newId = hex(16);
+  const newToken = hex(32);
+  const save = JSON.stringify({ playerId: oldId, lastSeen: Date.now() });
+  const storage = makeStorage({
+    [ID_KEY]: oldId,
+    [TOKEN_KEY]: oldToken,
+    [SAVE_KEY]: save
+  });
+  const env = loadCloud(storage, {
+    verify: { status: 500, json: { ok: false, error: 'error' } }
+  });
+  return env.Cloud.importRecovery(recoveryCode(newId, newToken)).then((out) => {
+    assert.equal(out.ok, false);
+    assert.equal(out.error, 'server');
+    assert.equal(storage.getItem(SAVE_KEY), save);
+    assert.equal(storage.getItem(ID_KEY), oldId);
+    assert.equal(storage.getItem(TOKEN_KEY), oldToken);
+    assert.equal(storage.getItem(BACKUP_KEY), null);
+    runPendingReloadTimers(env);
+    assert.equal(env.location.reloaded, 0);
+  });
+});
+
+test('после reload импортированный игрок не перебивается старым сейвом', async () => {
   const oldId = hex(16);
   const oldToken = hex(32);
   const newId = hex(16);
@@ -167,29 +338,57 @@ test('после reload импортированный игрок не пере�
     [SAVE_KEY]: JSON.stringify({ playerId: oldId, lastSeen: Date.now() })
   });
   const first = loadCloud(storage);
-  assert.equal(first.Cloud.importRecovery(recoveryCode(newId, newToken)).ok, true);
+  const out = await first.Cloud.importRecovery(recoveryCode(newId, newToken));
+  assert.equal(out.ok, true);
 
   /* Перезагрузка: новый vm с тем же localStorage, сейва уже нет. */
   const second = loadCloud(storage);
-  return second.Cloud.init(storage.getItem(SAVE_KEY)).then(() => {
-    assert.equal(second.Cloud.playerKey, 'web:' + newId);
-    assert.equal(second.Cloud.webId, newId);
-    const reg = second.requests.find((r) => r.url.indexOf('/save/register') >= 0);
-    assert.ok(reg, 'должен быть запрос регистрации');
-    assert.equal(reg.body.player, 'web:' + newId);
-    assert.equal(reg.body.token, newToken);
-  });
+  await second.Cloud.init(storage.getItem(SAVE_KEY));
+  assert.equal(second.Cloud.playerKey, 'web:' + newId);
+  assert.equal(second.Cloud.webId, newId);
+  const reg = second.requests.find((r) => r.url.indexOf('/save/register') >= 0);
+  assert.ok(reg, 'должен быть запрос регистрации');
+  assert.equal(reg.body.player, 'web:' + newId);
+  assert.equal(reg.body.token, newToken);
 });
 
-test('importRecovery отвергает битый код и не трогает креды', () => {
+test('importRecovery отвергает битый код и не трогает креды', async () => {
   const id = hex(16);
   const token = hex(32);
-  const storage = makeStorage({ [ID_KEY]: id, [TOKEN_KEY]: token });
-  const { Cloud } = loadCloud(storage);
-  const out = Cloud.importRecovery('SKYNEW1.не-то');
+  const save = JSON.stringify({ playerId: id, lastSeen: Date.now() });
+  const storage = makeStorage({ [ID_KEY]: id, [TOKEN_KEY]: token, [SAVE_KEY]: save });
+  const env = loadCloud(storage);
+  const out = await env.Cloud.importRecovery('SKYNEW1.не-то');
   assert.equal(out.ok, false);
+  assert.equal(out.error, 'bad_format');
   assert.equal(storage.getItem(ID_KEY), id);
   assert.equal(storage.getItem(TOKEN_KEY), token);
+  assert.equal(storage.getItem(SAVE_KEY), save);
+  assert.equal(env.requests.length, 0, 'битый код не должен ходить на сервер');
+  assert.equal(env.timers.length, 0);
+});
+
+test('restoreImportBackup возвращает сохранённый сейв и креды', async () => {
+  const oldId = hex(16);
+  const oldToken = hex(32);
+  const newId = hex(16);
+  const newToken = hex(32);
+  const save = JSON.stringify({ playerId: oldId, lastSeen: Date.now() });
+  const storage = makeStorage({ [ID_KEY]: oldId, [TOKEN_KEY]: oldToken, [SAVE_KEY]: save });
+  const env = loadCloud(storage);
+  const out = await env.Cloud.importRecovery(recoveryCode(newId, newToken));
+  assert.equal(out.ok, true);
+  assert.equal(env.Cloud.hasImportBackup(), true);
+  env.timers.length = 0; // reload после импорта «ещё не случился»
+
+  const restored = env.Cloud.restoreImportBackup();
+  assert.equal(restored.ok, true);
+  assert.equal(storage.getItem(SAVE_KEY), save);
+  assert.equal(storage.getItem(ID_KEY), oldId);
+  assert.equal(storage.getItem(TOKEN_KEY), oldToken);
+  assert.equal(storage.getItem(BACKUP_KEY), null);
+  runPendingReloadTimers(env);
+  assert.equal(env.location.reloaded, 1);
 });
 
 /* ------------------------------------------------------------------ */
