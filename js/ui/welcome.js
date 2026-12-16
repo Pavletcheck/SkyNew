@@ -51,7 +51,7 @@
     if (sum.dark > 0) res.push('+' + fmt(sum.dark) + ' мрака');
     const rows = [
       row('clock', 'Тебя не было ' + dur(sum.ms), 'С возвращением на остров.'),
-      res.length ? row('gold', 'В жилах и на складах', res.join(' · ')) : '',
+      res.length ? row('gold', 'В жилах и коллекторах', res.join(' · ')) : '',
       sum.buildings > 0 ? row('hammer', 'Достроено зданий: ' + sum.buildings, 'Мастера закончили работу.') : '',
       sum.troops > 0 ? row('shield', 'Обучилось войск: ' + sum.troops, 'Очередь тренировки продвинулась.') : '',
       sum.raids > 0 ? row('x', 'Новых бурь: ' + sum.raids, 'Проверь журнал защиты.') : ''

@@ -3427,21 +3427,23 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   g.tutorial = 6;
   g.defenseLog = [{ id: 1, real: true, at: Date.now() - 3600 * 1000 }];
   const sum = S._buildOfflineSummary(g, prev, Date.now());
-  ok('возврат: сводка без офлайн-добычи (склады не наполняются)',
+  ok('возврат: сводка считает накопленное в жилах и бури',
     !!sum && sum.ms >= 5 * 3600 * 1000 &&
-      sum.gold === 0 && sum.elixir === 0 && sum.dark === 0 &&
-      sum.raids === 1, sum);
+      (sum.gold + sum.elixir + sum.dark) > 0 && sum.raids === 1, sum);
 
-  /* Добыча идёт только пока игрок в игре: freezeCollectors обнуляет отсчёт. */
+  /* Жила копит и офлайн, но на склад попадает только после сбора игроком. */
   S.newGame();
   const mine = S.game.buildings.find(b => b.type === 'gold_mine');
+  const goldBefore = S.amount('gold');
   mine.lastCollect = Date.now() - 3 * 3600 * 1000;
-  const beforeFreeze = S.pendingLoot(mine);
-  S.freezeCollectors(Date.now());
-  const afterFreeze = S.pendingLoot(mine);
-  ok('офлайн: добыча не копится, пока игрока нет',
-    beforeFreeze > 50 && afterFreeze <= 51 && mine.lastCollect >= Date.now() - 1000,
-    { beforeFreeze, afterFreeze, lastCollect: mine.lastCollect });
+  const pending = S.pendingLoot(mine);
+  ok('офлайн: жила копится, но склад сам не пополняется',
+    pending > 50 && S.amount('gold') === goldBefore,
+    { pending, goldBefore, gold: S.amount('gold') });
+  const got = S.collect(mine.uid);
+  ok('сбор: только игрок отправляет добычу на склад',
+    got > 0 && S.amount('gold') === goldBefore + got,
+    { got, gold: S.amount('gold') });
 }
 
 console.log('\n' + (fail === 0 ? 'ВСЁ ОК' : 'ЕСТЬ ОШИБКИ') + ': ' + pass + ' ок, ' + fail + ' ошибок');

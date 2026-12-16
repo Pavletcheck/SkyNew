@@ -67,35 +67,11 @@
          Он имеет приоритет над локальным кэшем. */
       this._preloadRaw = typeof preloadRaw === 'string' ? preloadRaw : null;
       this.load();
-      this.freezeCollectors(Date.now());
       setInterval(() => this.tick(), 1000);
       setInterval(() => this.save(), 15000);
       document.addEventListener('visibilitychange', () => {
-        if (document.hidden) {
-          /* Ушёл из вкладки/приложения — добыча замирает. */
-          this.freezeCollectors(Date.now());
-          this.save();
-        } else {
-          /* Вернулся — отсчёт начинается заново, скрытое время не капает. */
-          this.freezeCollectors(Date.now());
-        }
+        if (document.hidden) this.save();
       });
-      window.addEventListener('pagehide', () => {
-        this.freezeCollectors(Date.now());
-        this.save();
-      });
-    },
-
-    /* Добывающие здания не накапливают ресурсы, пока игрока нет в игре:
-       сдвигаем lastCollect на текущий момент. stored (остаток при полном
-       складе) не трогаем — он заработан, пока игрок был онлайн. */
-    freezeCollectors(now, game) {
-      const g = game || this.game;
-      if (!g) return;
-      const at = (typeof now === 'number' && isFinite(now)) ? now : Date.now();
-      for (const b of g.buildings || []) {
-        if (b && b.lastCollect != null) b.lastCollect = at;
-      }
     },
 
     newGame() {
@@ -406,7 +382,6 @@
           // размеры зданий могли вырасти — разводим наложения
           this.migrateLayout();
           const loadNow = Date.now();
-          this.freezeCollectors(loadNow, g);
           g.offlineSummary = this._buildOfflineSummary(g, prevSeen, loadNow);
           if ((Number(g.tutorial) || 0) < 6) g.offlineSummary = null;
           this.tick(true);
@@ -3542,11 +3517,13 @@
       for (const b of g.buildings || []) {
         if (!b) continue;
         if (b.upEnd && b.upEnd <= now && b.upEnd > prevSeen) out.buildings += 1;
+        /* Добытчики копят всегда (в том числе офлайн), но на склад
+           попадает только то, что игрок собрал сам. */
+        const info = this.collectorInfo(b);
+        if (!info) continue;
+        const add = Math.min(info.amount, Math.max(0, Math.floor(info.perHour * hours)));
+        if (add > 0) out[info.currency] = (out[info.currency] || 0) + add;
       }
-      /* Добыча офлайн не идёт: ресурсы в сводке всегда 0. */
-      out.gold = 0;
-      out.elixir = 0;
-      out.dark = 0;
       for (const job of g.training || []) {
         if (job && job.endAt <= now && job.endAt > prevSeen) {
           out.troops += Math.max(0, Math.floor(Number(job.count) || 0));
