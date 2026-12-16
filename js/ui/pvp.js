@@ -827,6 +827,7 @@
       '  text-overflow:ellipsis;}',
       '.recon-title span{display:block;font-size:11.5px;color:var(--dim);margin-top:1px;white-space:nowrap;',
       '  overflow:hidden;text-overflow:ellipsis;}',
+      '.recon-title span svg{width:15px;height:15px;vertical-align:-2px;margin:0 1px;}',
       '.recon-offer{flex:none;text-align:right;font-size:16px;font-weight:900;color:#ffe9a8;line-height:1.05;}',
       '.recon-offer small{display:block;font-size:10px;color:var(--dim);font-weight:700;}',
       '.recon-bottom{width:100%;max-width:620px;margin:0 auto;padding:10px;border-radius:18px;',
@@ -1065,7 +1066,7 @@
         '<span>' + r.name + '</span><b>' + fmt(r.total) + '</b></div>';
     }).join('');
     const facts = [
-      ['home', 'Цитадель', 'TH ' + entry.th],
+      ['home', 'Цитадель', 'Ур. ' + entry.th],
       ['shield', 'Оборона', entry.defenses + ' · стен ' + entry.walls],
       ['bomb', 'Ловушки', String(entry.traps)],
       ['move', 'Ветер', wind ? (wind.name + ' · ' + wind.text) : 'штиль']

@@ -71,7 +71,7 @@
       for (const c of ['gold', 'elixir', 'dark']) S.game.resources[c] = S.capacity(c);
       S.changed();
     });
-    add('TH +1', () => {
+    add('Цитадель +1', () => {
       const t = Sky.State.th();
       if (t) { t.level = Math.min(10, t.level + 1); t.upTo = null; t.upEnd = null; Sky.State.changed(); }
     });
