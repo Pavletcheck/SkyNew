@@ -1444,6 +1444,15 @@
     return n > 0 ? { text: String(n), cls: ' has' } : { text: '', cls: '' };
   }
 
+  function tabAriaLabel(t, bd) {
+    if (bd.cls.indexOf('remind') >= 0) return t.label + ', выбери приказ дня';
+    if (bd.text && bd.text !== '!') {
+      if (t.id === 'battles') return t.label + ', новых бурь: ' + bd.text;
+      return t.label + ', доступно ' + bd.text;
+    }
+    return t.label;
+  }
+
   function tabsHTML(b) {
     const btn = TABS.map(function (t) {
       const on = activeView === t.id;
@@ -1452,9 +1461,11 @@
         ' id="pg-tab-' + t.id + '" role="tab"' +
         ' aria-selected="' + (on ? 'true' : 'false') + '"' +
         ' aria-controls="pg-panel"' +
+        ' aria-label="' + esc(tabAriaLabel(t, bd)) + '"' +
+        ' tabindex="' + (on ? '0' : '-1') + '"' +
         ' data-pg-tab="' + t.id + '" data-focus-key="tab-' + t.id + '">' +
         icon(t.icon) + '<span>' + t.label + '</span>' +
-        '<em class="pg-tab-badge' + bd.cls + '"' + (bd.text ? '' : ' hidden') + '>' +
+        '<em class="pg-tab-badge' + bd.cls + '" aria-hidden="true"' + (bd.text ? '' : ' hidden') + '>' +
           (bd.text || '0') + '</em>' +
         '</button>';
     }).join('');
@@ -1467,17 +1478,18 @@
     }
     if (activeView === 'rewards') return rewardsHTML();
     if (activeView === 'battles') return battlesHTML();
+    /* Приказ дня живёт в «Заданиях» — в «Сейчас» не дублируем его. */
     return profileHeroHTML() + readyBlockHTML() + eventCardHTML() +
-      '<div class="pg-now-grid">' + orderCardHTML() + citadelCardHTML() + '</div>' +
+      '<div class="pg-now-grid">' + citadelCardHTML() + '</div>' +
       leaderboardHTML();
   }
 
-  function renderBodyHTML() {
+  function renderBodyHTML(animate) {
     const b = computeBadges();
     const panelId = 'pg-panel';
     const labelled = activeView;
     return tabsHTML(b) +
-      '<div class="pg-panel" role="tabpanel" id="' + panelId + '"' +
+      '<div class="pg-panel' + (animate === false ? ' pg-no-anim' : '') + '" role="tabpanel" id="' + panelId + '"' +
       ' aria-labelledby="pg-tab-' + labelled + '" tabindex="0">' +
       panelHTML() + '</div>';
   }
@@ -1502,9 +1514,16 @@
     } catch (e) { /* ignore */ }
   }
 
+  let lastBodyHTML = '';
+
   function refreshBody(opts) {
     if (!modalEl || !modalEl.isConnected || !bodyEl) return;
     opts = opts || {};
+    /* Живые обновления (game:changed/tick) не перезапускают анимации
+       появления и не трогают DOM, если разметка не изменилась. */
+    const animate = opts.animate !== false;
+    const nextHTML = renderBodyHTML(animate);
+    if (opts.live && nextHTML === lastBodyHTML) return;
     const prevScroll = opts.resetScroll ? 0 : (bodyEl.scrollTop || 0);
     let focusKey = null;
     try {
@@ -1513,7 +1532,8 @@
         focusKey = ae.getAttribute('data-focus-key');
       }
     } catch (e) { focusKey = null; }
-    bodyEl.innerHTML = renderBodyHTML();
+    lastBodyHTML = nextHTML;
+    bodyEl.innerHTML = nextHTML;
     bodyEl.scrollTop = prevScroll;
     if (opts.focusTab) focusActiveTab();
     else if (focusKey) {
@@ -1532,10 +1552,36 @@
     refreshQueued = true;
     const run = function () {
       refreshQueued = false;
-      if (modalEl && modalEl.isConnected && bodyEl) refreshBody();
+      if (modalEl && modalEl.isConnected && bodyEl) refreshBody({ live: true, animate: false });
     };
     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run);
     else setTimeout(run, 30);
+  }
+
+  function onBodyKeydown(ev) {
+    if (!ev || !ev.key) return;
+    const key = ev.key;
+    if (key !== 'ArrowRight' && key !== 'ArrowLeft' && key !== 'Home' && key !== 'End') return;
+    let target = null;
+    try {
+      target = ev.target && ev.target.closest ? ev.target.closest('[role="tab"],[data-pg-tab]') : null;
+    } catch (e) { target = null; }
+    if (!target || !target.getAttribute) return;
+    const cur = normalizeView(target.getAttribute('data-pg-tab'));
+    let idx = 0;
+    for (let i = 0; i < TABS.length; i++) { if (TABS[i].id === cur) { idx = i; break; } }
+    let nextIdx = idx;
+    if (key === 'ArrowRight') nextIdx = (idx + 1) % TABS.length;
+    else if (key === 'ArrowLeft') nextIdx = (idx - 1 + TABS.length) % TABS.length;
+    else if (key === 'Home') nextIdx = 0;
+    else if (key === 'End') nextIdx = TABS.length - 1;
+    if (ev.preventDefault) ev.preventDefault();
+    if (ev.stopPropagation) ev.stopPropagation();
+    const next = TABS[nextIdx].id;
+    if (next === activeView) { focusActiveTab(); return; }
+    sfx('click');
+    activeView = next;
+    refreshBody({ resetScroll: true, focusTab: true, animate: true });
   }
 
   function bindBus() {
@@ -1617,7 +1663,7 @@
 
   function afterClaim() {
     if (UI.refresh) { try { UI.refresh(); } catch (e) { /* ignore */ } }
-    if (modalEl && modalEl.isConnected && bodyEl) refreshBody();
+    if (modalEl && modalEl.isConnected && bodyEl) refreshBody({ live: true, animate: false });
   }
 
   function isThenable(v) { return !!(v && typeof v.then === 'function'); }
@@ -2044,13 +2090,13 @@
       if (f === activeFilter) return;
       sfx('click');
       activeFilter = f;
-      refreshBody({ resetScroll: false, preserveFocus: true });
+      refreshBody({ resetScroll: false, preserveFocus: true, animate: true });
       return;
     }
     if (action === 'tut-toggle') {
       sfx('click');
       tutorialOpen = !tutorialOpen;
-      refreshBody();
+      refreshBody({ animate: true });
       return;
     }
     if (action === 'arena') { sfx('click'); goArena(); return; }
@@ -2076,7 +2122,7 @@
     if (modalEl && modalEl.isConnected && bodyEl) {
       activeView = next;
       focusedSection = opts.section || null;
-      refreshBody({ resetScroll: true, focusTab: true, section: focusedSection });
+      refreshBody({ resetScroll: true, focusTab: true, section: focusedSection, animate: true });
       return true;
     }
     if (Sky.State && typeof Sky.State.dailyRefresh === 'function') {
@@ -2088,10 +2134,12 @@
     activeView = next;
     focusedSection = opts.section || (String(view) === 'council' ? 'council' : null);
     sfx('open');
+    const initialHTML = renderBodyHTML(true);
     const panel = UI.modal({
       title: 'Прогресс',
-      bodyHTML: renderBodyHTML(),
-      actions: [{ label: 'Понятно', kind: 'primary', icon: '#i-check' }],
+      bodyHTML: initialHTML,
+      /* Крестик и Escape уже закрывают окно — лишняя нижняя «Понятно» не нужна. */
+      actions: [],
       dismissible: true
     });
     if (!panel) return false;
@@ -2099,8 +2147,10 @@
     try { panel.classList.add('progress-modal'); } catch (e) { /* ignore */ }
     try { panel.setAttribute('aria-label', 'Прогресс'); } catch (e) { /* ignore */ }
     bodyEl = panel.querySelector('.modal-body');
+    lastBodyHTML = initialHTML;
     if (bodyEl) {
       bodyEl.addEventListener('click', onBodyClick);
+      bodyEl.addEventListener('keydown', onBodyKeydown);
       if (focusedSection) applySectionFocus();
     }
     bindBus();
@@ -2130,6 +2180,7 @@
       activeView = 'now';
       modalEl = null;
       bodyEl = null;
+      lastBodyHTML = '';
       refreshQueued = false;
     });
   }

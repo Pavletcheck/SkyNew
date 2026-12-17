@@ -1,9 +1,9 @@
 /* SkyNew — единый хаб «Прогресс» (js/ui/progress_panel.js) */
 .modal.progress-modal {
   position: relative;
-  width: min(680px, calc(100vw - 16px));
-  max-height: min(calc(100vh - 20px), calc(100vh - 16px - var(--safe-t) - var(--safe-b)));
-  max-height: min(calc(var(--vvh, 100dvh) - 16px - var(--safe-t) - var(--safe-b)), calc(var(--vvh, 100dvh) - 20px));
+  width: min(680px, calc(100vw - 16px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+  max-height: min(calc(100vh - 20px - var(--toast-reserve, 0px)), calc(100vh - 16px - var(--safe-t) - var(--safe-b) - var(--toast-reserve, 0px)));
+  max-height: min(calc(var(--vvh, 100dvh) - 16px - var(--safe-t) - var(--safe-b) - var(--toast-reserve, 0px)), calc(var(--vvh, 100dvh) - 20px - var(--toast-reserve, 0px)));
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -45,6 +45,7 @@
   padding-top: 8px;
   border-top: 2px solid rgba(0, 0, 0, .22);
 }
+.modal.progress-modal .modal-actions:empty { display: none; }
 .modal.progress-modal .modal-actions .btn {
   min-height: 52px;
   font-size: 17px;
@@ -89,6 +90,7 @@
   box-shadow: 0 3px 0 #8a6512, 0 0 0 2px rgba(255, 207, 87, .22);
 }
 .pg-tab:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0, 0, 0, .28); }
+.pg-tab:focus-visible { outline: 3px solid #ffe28a; outline-offset: 2px; }
 .pg-tab-badge {
   position: absolute;
   top: -5px;
@@ -382,6 +384,19 @@
   background: rgba(0, 0, 0, .2);
   border-color: rgba(255, 255, 255, .1);
 }
+/* «Забрать всё» всегда под рукой: при прокрутке «Сейчас» панель
+   с кнопкой закрепляется сверху и не теряется. */
+.pg-ready.has {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  background: linear-gradient(180deg, #336b4b, #234a36);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .3), inset 0 1px 0 rgba(255, 255, 255, .1);
+}
+.pg-ready.has .pg-claim-all {
+  font-weight: 900;
+  box-shadow: 0 4px 0 #1d6b30, 0 0 0 2px rgba(255, 255, 255, .14);
+}
 .pg-ready-info {
   display: flex;
   align-items: center;
@@ -572,7 +587,14 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 10px;
-  margin-bottom: 6px;
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  margin: -2px 0 6px;
+  padding: 5px 6px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #34496f, #2a3c5d);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, .25);
 }
 .pg-rewards-count {
   display: flex;
@@ -877,7 +899,7 @@
 
 @media (max-width: 430px) {
   .modal.progress-modal {
-    width: calc(100vw - 12px);
+    width: calc(100vw - 12px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
     padding: 12px 10px 10px;
     border-radius: 20px;
   }
@@ -928,7 +950,7 @@
 }
 
 @media (max-width: 370px) {
-  .modal.progress-modal { width: calc(100vw - 8px); padding: 10px 8px 8px; }
+  .modal.progress-modal { width: calc(100vw - 8px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)); padding: 10px 8px 8px; }
   .pg-tabs { gap: 4px; }
   .pg-tab { font-size: 12px; min-height: 56px; }
   .pg-big-stars b { font-size: 24px; }
@@ -1023,13 +1045,23 @@
 }
 .pg-hero-title svg { width: 13px; height: 13px; flex: none; }
 
-/* Мягкое появление карточек/секций хаба */
-.pg-panel > .pg-card,
-.pg-panel > .pg-sec,
-.pg-panel > .pg-hero,
-.pg-panel > .pg-ready,
-.pg-panel > .pg-list > * {
+/* Мягкое появление карточек/секций хаба: только при первом рендере
+   и смене вкладки; живые обновления (pg-no-anim) не перезапускают анимацию. */
+.pg-panel:not(.pg-no-anim) > .pg-card,
+.pg-panel:not(.pg-no-anim) > .pg-sec,
+.pg-panel:not(.pg-no-anim) > .pg-hero,
+.pg-panel:not(.pg-no-anim) > .pg-ready,
+.pg-panel:not(.pg-no-anim) > .pg-list > *,
+.pg-panel:not(.pg-no-anim) .pg-lb-row {
   animation: pg-rise .22s ease both;
+}
+.pg-panel.pg-no-anim > .pg-card,
+.pg-panel.pg-no-anim > .pg-sec,
+.pg-panel.pg-no-anim > .pg-hero,
+.pg-panel.pg-no-anim > .pg-ready,
+.pg-panel.pg-no-anim > .pg-list > *,
+.pg-panel.pg-no-anim .pg-lb-row {
+  animation: none !important;
 }
 @keyframes pg-rise {
   from { opacity: 0; transform: translateY(4px); }

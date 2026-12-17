@@ -20,6 +20,8 @@
   --shadow: 0 6px 0 rgba(0, 0, 0, .28), 0 10px 24px rgba(0, 0, 0, .35);
   --safe-b: env(safe-area-inset-bottom, 0px);
   --safe-t: env(safe-area-inset-top, 0px);
+  /* Реальная нижняя кромка HUD (обновляется из hud.js по getBoundingClientRect). */
+  --hud-b: calc(152px + var(--safe-t));
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -138,9 +140,18 @@ body.sky-panel-open #hud * {
   pointer-events: none !important;
 }
 /* Док тоже уходит под открытую панель: village.buildDock() на game:changed
-   снова показывает его, и иначе он перекрывает низ армии/лаборатории. */
+   снова показывает его, и иначе он перекрывает низ армии/лаборатории.
+   Пока панель/модалка открыта, док скрыт и не перехватывает тапы. */
 body.sky-panel-open #dock {
   z-index: 12;
+  pointer-events: none !important;
+  visibility: hidden;
+}
+body.sky-panel-open .shop {
+  bottom: calc(8px + var(--safe-b));
+}
+body.sky-panel-open .sky-sheet {
+  bottom: calc(12px + var(--safe-b));
 }
 
 /* «Ещё» — отдельная панель профиля, а не .sky-panel-open. */
@@ -153,6 +164,8 @@ body.sky-profile-open #hud * {
 }
 body.sky-profile-open #dock {
   z-index: 12;
+  pointer-events: none !important;
+  visibility: hidden;
 }
 
 /* Единый аккуратный скроллбар вместо виндовского. */
@@ -418,10 +431,13 @@ textarea:focus-visible,
 /* ============ карточка здания ============ */
 .sheet {
   position: absolute;
-  left: 50%;
+  /* Карточка центрируется внутри безопасной зоны (вырез/скругления). */
+  left: env(safe-area-inset-left, 0px);
+  right: env(safe-area-inset-right, 0px);
+  margin-left: auto;
+  margin-right: auto;
   bottom: calc(116px + var(--safe-b));
-  transform: translateX(-50%);
-  width: min(460px, calc(100vw - 20px));
+  width: min(460px, calc(100vw - 20px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
   max-height: calc(100vh - 136px - var(--safe-t) - var(--safe-b));
   max-height: calc(var(--vvh, 100dvh) - 128px - var(--safe-t) - var(--safe-b));
   padding: 14px;
@@ -429,7 +445,11 @@ textarea:focus-visible,
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  animation: sheet-in .18s ease-out;
+  animation: sheet-in-safe .18s ease-out;
+}
+@keyframes sheet-in-safe {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 .sheet > .sheet-head { flex: none; }
 .sheet-body {
@@ -458,7 +478,10 @@ textarea:focus-visible,
 .sheet-actions .btn-primary, .sheet-actions .btn-green { flex: 1; }
 .sheet-actions .btn-icon { flex: none; }
 .sheet-close {
-  position: absolute; top: -14px; right: -10px;
+  position: absolute; top: -14px;
+  /* Карточка уже внутри safe-area; на устройстве с вырезом чуть сдвигаем
+     крестик внутрь, чтобы он не выходил в unsafe-зону. */
+  right: calc(-10px + env(safe-area-inset-right, 0px));
   width: 44px; height: 44px; border-radius: 50%;
   background: var(--danger); border: 3px solid var(--line);
   color: #fff; display: flex; align-items: center; justify-content: center;
@@ -484,14 +507,14 @@ textarea:focus-visible,
   position: absolute;
   left: 0; right: 0;
   bottom: calc(116px + var(--safe-b));
-  top: calc(64px + var(--safe-t));
+  top: calc(var(--hud-b, calc(152px + var(--safe-t))) + 8px);
   margin: 0 auto;
   width: min(760px, calc(100vw - 12px));
   display: flex;
   flex-direction: column;
   padding: 10px;
   z-index: 30;
-  animation: sheet-in .18s ease-out;
+  animation: sheet-in-safe .18s ease-out;
 }
 .shop-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
 .shop-title { font-size: 24px; flex: 1; }
@@ -551,9 +574,10 @@ textarea:focus-visible,
 #modal-root { position: absolute; inset: 0; z-index: 60; pointer-events: none; }
 #modal-root .modal-bg {
   position: absolute; inset: 0;
+  --toast-reserve: 0px;
   background: rgba(8, 12, 24, .62);
   display: flex; align-items: center; justify-content: center;
-  padding: calc(12px + var(--safe-t)) calc(12px + env(safe-area-inset-right, 0px)) calc(12px + var(--safe-b)) calc(12px + env(safe-area-inset-left, 0px));
+  padding: calc(12px + var(--safe-t)) calc(12px + env(safe-area-inset-right, 0px)) calc(12px + var(--safe-b) + var(--toast-reserve, 0px)) calc(12px + env(safe-area-inset-left, 0px));
   pointer-events: auto;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
@@ -563,9 +587,9 @@ textarea:focus-visible,
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 .modal {
   position: relative;
-  width: min(520px, calc(100vw - 24px));
-  max-height: min(calc(100vh - 40px), calc(100vh - 28px - var(--safe-t) - var(--safe-b)));
-  max-height: min(calc(var(--vvh, 100dvh) - 24px - var(--safe-t) - var(--safe-b)), calc(var(--vvh, 100dvh) - 32px));
+  width: min(520px, calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+  max-height: min(calc(100vh - 40px - var(--toast-reserve, 0px)), calc(100vh - 28px - var(--safe-t) - var(--safe-b) - var(--toast-reserve, 0px)));
+  max-height: min(calc(var(--vvh, 100dvh) - 24px - var(--safe-t) - var(--safe-b) - var(--toast-reserve, 0px)), calc(var(--vvh, 100dvh) - 32px - var(--toast-reserve, 0px)));
   margin: auto;
   overflow: hidden;
   padding: 18px;
@@ -592,8 +616,8 @@ textarea:focus-visible,
 .modal.settings-modal {
   display: flex; flex-direction: column;
   overflow: hidden;
-  max-height: min(calc(100vh - 40px), calc(100vh - 28px - var(--safe-t) - var(--safe-b)));
-  max-height: min(calc(var(--vvh, 100dvh) - 24px - var(--safe-t) - var(--safe-b)), calc(var(--vvh, 100dvh) - 32px));
+  max-height: min(calc(100vh - 40px - var(--toast-reserve, 0px)), calc(100vh - 28px - var(--safe-t) - var(--safe-b) - var(--toast-reserve, 0px)));
+  max-height: min(calc(var(--vvh, 100dvh) - 24px - var(--safe-t) - var(--safe-b) - var(--toast-reserve, 0px)), calc(var(--vvh, 100dvh) - 32px - var(--toast-reserve, 0px)));
 }
 .modal.settings-modal .modal-body {
   flex: 1 1 auto; min-height: 0; overflow-y: auto;
@@ -604,9 +628,14 @@ textarea:focus-visible,
 /* ============ тосты ============ */
 #toast-root {
   position: absolute;
-  left: 50%;
+  left: env(safe-area-inset-left, 0px);
+  right: env(safe-area-inset-right, 0px);
+  margin-left: auto;
+  margin-right: auto;
+  width: max-content;
+  max-width: min(94vw, calc(100vw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px) - 12px));
   top: calc(72px + var(--safe-t));
-  transform: translateX(-50%);
+  transform: none;
   z-index: 120;
   display: flex;
   flex-direction: column;
@@ -761,7 +790,8 @@ body.vk-mode .legal-links { display: none !important; }
   font-weight: 800;
   color: var(--dim);
 }
-/* Перенос аккаунта: код восстановления и поле ввода. */
+/* Перенос аккаунта: код восстановления и поле ввода.
+   font-size >= 16px, чтобы iOS Safari не зумил страницу при фокусе. */
 .prof-recovery-code,
 .prof-recovery-input {
   display: block;
@@ -774,11 +804,39 @@ body.vk-mode .legal-links { display: none !important; }
   background: rgba(0,0,0,.30);
   color: var(--text, #eaf3ff);
   font: inherit;
-  font-size: 13px;
+  font-size: 16px;
   line-height: 1.4;
   word-break: break-all;
   resize: none;
 }
+
+/* Все поля в модалках/профиле — не меньше 16px (без авто-зума Safari).
+   Имя игрока остаётся крупнее (20px, задаётся в profile.js). */
+.modal input[type="text"]:not(.name-input),
+.modal input[type="search"],
+.modal input[type="email"],
+.modal input[type="number"],
+.modal input:not([type]):not(.name-input),
+.modal textarea,
+.prof-recovery-input { font-size: 16px; }
+
+/* Кнопка выхода из полноэкранного режима (появляется только в fullscreen). */
+.fs-exit {
+  position: fixed;
+  right: calc(6px + env(safe-area-inset-right, 0px));
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 135;
+  min-height: 44px;
+  height: 44px;
+  padding: 0 10px;
+  gap: 4px;
+  font-size: 13px;
+  border-radius: 14px;
+  opacity: .95;
+}
+.fs-exit svg { width: 18px; height: 18px; }
+.fs-exit[hidden] { display: none !important; }
 .prof-recovery-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .prof-recovery-input:focus,
 .prof-recovery-code:focus { outline: 2px solid rgba(127,183,255,.6); outline-offset: 1px; }
@@ -810,26 +868,78 @@ body.vk-mode .legal-links { display: none !important; }
 .loader-status { color: #eaf3ff; font-size: 15px; opacity: .9; z-index: 1; }
 
 /* ============ бой ============ */
+/* Верхняя панель слева, кнопки «Сдаться»/«Вся база» — отдельным правым
+   столбиком, чтобы они не пересекались даже на 320px. */
 .battle-top {
   position: absolute;
-  top: calc(64px + var(--safe-t));
-  left: 50%; transform: translateX(-50%);
-  display: flex; align-items: center; gap: 10px;
-  padding: 6px 14px;
+  top: calc(8px + var(--safe-t));
+  left: calc(8px + env(safe-area-inset-left, 0px));
+  transform: none;
+  display: flex; align-items: center; gap: 7px;
+  padding: 5px 11px;
+  max-width: calc(100vw - 116px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+  white-space: nowrap;
   border-radius: 999px;
   background: rgba(20, 29, 47, .85);
   border: 2px solid rgba(0,0,0,.4);
   z-index: 26;
-  font-size: 18px;
+  font-size: 16px;
 }
+.battle-side {
+  position: absolute;
+  top: calc(8px + var(--safe-t));
+  right: calc(8px + env(safe-area-inset-right, 0px));
+  width: 92px;
+  display: flex; flex-direction: column; gap: 8px; align-items: stretch;
+  z-index: 27;
+}
+.battle-side .battle-btn {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  height: 44px;
+  padding: 0 8px;
+  font-size: 14px;
+  border-radius: 13px;
+  white-space: nowrap;
+}
+.battle-loot {
+  position: absolute;
+  top: calc(58px + var(--safe-t));
+  left: calc(8px + env(safe-area-inset-left, 0px));
+  display: flex; align-items: center; gap: 10px;
+  max-width: calc(100vw - 116px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+  overflow: hidden;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(20,29,47,.82);
+  border: 2px solid rgba(0,0,0,.38);
+  z-index: 25;
+  font-size: 13px; font-weight: 800; color: #fff;
+  pointer-events: none;
+  box-shadow: 0 2px 0 rgba(0,0,0,.25);
+  white-space: nowrap;
+}
+.battle-loot > span { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
 .stars-mini { display: flex; gap: 2px; }
-.stars-mini svg { width: 26px; height: 26px; opacity: .3; }
+.stars-mini svg { width: 22px; height: 22px; opacity: .3; }
 .stars-mini svg.on { opacity: 1; filter: drop-shadow(0 0 6px #ffd257); }
 .battle-timer { font-variant-numeric: tabular-nums; }
 .battle-timer.low { color: #ff9a88; }
 @media (max-width: 520px) {
-  /* не заезжаем под кнопку «Сдаться» справа */
-  .battle-top { padding: 6px 10px; gap: 8px; font-size: 17px; }
+  .battle-top { padding: 5px 9px; gap: 6px; font-size: 15px; }
+}
+@media (max-width: 380px) {
+  .battle-top {
+    top: calc(6px + var(--safe-t));
+    left: calc(6px + env(safe-area-inset-left, 0px));
+    padding: 4px 7px; gap: 5px; font-size: 14px;
+    max-width: calc(100vw - 108px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+  }
+  .stars-mini svg { width: 19px; height: 19px; }
+  .battle-side { top: calc(6px + var(--safe-t)); right: calc(6px + env(safe-area-inset-right, 0px)); width: 86px; gap: 6px; }
+  .battle-side .battle-btn { min-height: 44px; height: 44px; padding: 0 6px; font-size: 13px; }
+  .battle-loot { top: calc(56px + var(--safe-t)); left: calc(6px + env(safe-area-inset-left, 0px)); font-size: 12px; gap: 8px; padding: 3px 8px; max-width: calc(100vw - 104px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)); }
 }
 
 .troop-tray {
@@ -847,7 +957,7 @@ body.vk-mode .legal-links { display: none !important; }
 .troop-tray::-webkit-scrollbar { display: none; }
 .troop-card {
   position: relative;
-  width: 70px; min-width: 70px; height: 86px;
+  width: 70px; min-width: 70px; height: 88px;
   border-radius: 16px;
   border: 3px solid var(--line);
   background: linear-gradient(180deg, #46588a, #2b3a5b);
@@ -856,6 +966,11 @@ body.vk-mode .legal-links { display: none !important; }
   color: #fff; font-size: 15px;
   cursor: pointer;
   box-shadow: 0 4px 0 rgba(0,0,0,.3);
+}
+.troop-card:focus-visible,
+.hero-ab:focus-visible {
+  outline: 3px solid #ffe28a;
+  outline-offset: 2px;
 }
 .troop-card canvas { position: absolute; top: -4px; left: 50%; transform: translateX(-50%); width: 66px; height: 66px; }
 .troop-card.sel { outline: 3px solid var(--accent); outline-offset: 2px; }
@@ -929,7 +1044,13 @@ body.vk-mode .legal-links { display: none !important; }
 
 .place-bar {
   position: absolute;
-  left: 50%; transform: translateX(-50%);
+  left: env(safe-area-inset-left, 0px);
+  right: env(safe-area-inset-right, 0px);
+  margin-left: auto;
+  margin-right: auto;
+  width: max-content;
+  max-width: calc(100vw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px) - 16px);
+  transform: none;
   bottom: calc(100px + var(--safe-b));
   display: flex; gap: 8px; align-items: center;
   padding: 8px 10px;

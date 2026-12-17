@@ -355,23 +355,53 @@ ok('UI._progressBadges нормализует счётчики', uiBadges0.total
 ok('UI.openProgress(now) открывает модалку', Sky.UI.openProgress('now') === true && modalCalls.length === 1);
 const initOpts = modalCalls[0];
 ok('заголовок «Прогресс»', initOpts.title === 'Прогресс');
+ok('у модалки «Прогресс» нет лишней нижней кнопки «Понятно»',
+  Array.isArray(initOpts.actions) && initOpts.actions.length === 0, initOpts.actions);
 let html = bodyHTML();
-ok('4 вкладки с role=tab и aria-selected', (html.match(/role="tab"/g) || []).length === 4 &&
+ok('4 вкладки с role=tab и aria-selected + roving tabindex', (html.match(/role="tab"/g) || []).length === 4 &&
   /aria-selected="true"[^>]*data-pg-tab="now"/.test(html) && /data-pg-tab="quests"/.test(html) &&
-  /data-pg-tab="rewards"/.test(html) && /data-pg-tab="battles"/.test(html), html.slice(0, 400));
+  /data-pg-tab="rewards"/.test(html) && /data-pg-tab="battles"/.test(html) &&
+  /tabindex="0"[^>]*data-pg-tab="now"/.test(html) && /tabindex="-1"[^>]*data-pg-tab="quests"/.test(html), html.slice(0, 600));
+ok('бейджи вкладок скрыты от скринридера, а aria-label осмысленный',
+  /aria-label="Награды, доступно 5"/.test(html) && /aria-label="Задания, доступно 2"/.test(html) &&
+  /class="pg-tab-badge[^"]*" aria-hidden="true"/.test(html), html.slice(0, 900));
 ok('шапка: имя, уровень, XP, следующая награда',
   /Атлант/.test(html) && /Ур\. 4/.test(html) && /Следующая награда/.test(html));
 ok('блок «Готово к получению»: 7 наград и +37 алмазов',
   /Готово к получению/.test(html) && /Наград: 7/.test(html) && /\+37 алмазов/.test(html));
-ok('Приказ дня: 3 крупных варианта выбора', (html.match(/data-pg-action="order-pick"/g) || []).length === 3);
+ok('в «Сейчас» нет дубликата Приказа дня', !/data-pg-action="order-pick"/.test(html) && !/data-pg-sec="order"/.test(html));
 ok('карточка «Испытание Цитадели» с боссом и зданиями',
   /Испытание Цитадели/.test(html) && /К боссу/.test(html) && /К Цитадели/.test(html) &&
   /Здания на максимуме/.test(html));
+
+// --- 3b. Клавиатурная навигация по вкладкам (Left/Right/Home/End) ---
+function keydownTab(tab, key) {
+  ok('modal body keydown handler attached', !!(lastBody && lastBody._listeners.keydown && lastBody._listeners.keydown[0]));
+  if (!lastBody || !lastBody._listeners.keydown || !lastBody._listeners.keydown[0]) return;
+  const t = { closest() { return t; }, getAttribute(k) { return k === 'data-pg-tab' ? tab : null; } };
+  lastBody._listeners.keydown[0]({ key: key, target: t, preventDefault() {}, stopPropagation() {} });
+}
+keydownTab('now', 'ArrowRight');
+html = bodyHTML();
+ok('стрелка вправо переключает «Сейчас» → «Задания»', /aria-selected="true"[^>]*data-pg-tab="quests"/.test(html));
+keydownTab('quests', 'End');
+html = bodyHTML();
+ok('End переключает на последнюю вкладку «Бои»', /aria-selected="true"[^>]*data-pg-tab="battles"/.test(html));
+keydownTab('battles', 'Home');
+html = bodyHTML();
+ok('Home возвращает на «Сейчас»', /aria-selected="true"[^>]*data-pg-tab="now"/.test(html));
+keydownTab('now', 'ArrowLeft');
+html = bodyHTML();
+ok('стрелка влево зацикливает «Сейчас» → «Бои»', /aria-selected="true"[^>]*data-pg-tab="battles"/.test(html));
+click({ 'data-pg-tab': 'now' });
 
 // --- 4. Вкладка «Задания» ---
 click({ 'data-pg-tab': 'quests' });
 html = bodyHTML();
 ok('вкладка Задания активна', /aria-selected="true"[^>]*data-pg-tab="quests"/.test(html));
+ok('Приказ дня живёт в «Заданиях»: 3 крупных варианта выбора и один блок',
+  (html.match(/data-pg-action="order-pick"/g) || []).length === 3 &&
+  (html.match(/data-pg-sec="order"/g) || []).length === 1);
 ok('Дела Совета: 3 дневных + 1 недельное', (html.match(/class="pg-task/g) || []).length >= 4 &&
   /Дела Совета/.test(html) && /Забрать \+2/.test(html) && /В процессе/.test(html) && /Готово/.test(html));
 ok('Обучение: 5 шагов, пока не пройдено', /Обучение/.test(html) && /Шаг 1 из 5/.test(html) && /Шаг 5 из 5/.test(html));
@@ -451,9 +481,10 @@ ok('«Журнал бурь» вызывает UI.openDefense', defenseOpenCalls
 
 // --- 7. «Забрать всё» через Sky.Progress.claimAllRewards ---
 orderProgress = 2; // приказ готов
-Sky.UI.openProgress('now');
+Sky.UI.openProgress('quests');
 html = bodyHTML();
-ok('готовый приказ показывает кнопку «Забрать +12»', /data-pg-action="order-claim"/.test(html) && /Забрать \+12/.test(html));
+ok('готовый приказ показывает кнопку «Забрать +12» в «Заданиях»', /data-pg-action="order-claim"/.test(html) && /Забрать \+12/.test(html));
+Sky.UI.openProgress('now');
 const gemsBeforeAll = game.resources.gems;
 const xpBeforeAll = game.xp;
 click({ 'data-pg-action': 'claim-all' });

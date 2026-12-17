@@ -376,9 +376,9 @@
     ].join('');
   }
   UI._style('profile', [
-    '.sky-profile{position:absolute;left:0;right:0;bottom:0;top:calc(64px + var(--safe-t));',
+    '.sky-profile{position:absolute;left:0;right:0;bottom:0;top:calc(var(--hud-b, calc(152px + var(--safe-t))) + 8px);',
     '  z-index:37;display:flex;flex-direction:column;padding:0;border-radius:24px 24px 0 0;overflow:hidden;}',
-    '@media (max-width:520px){.sky-profile{top:calc(166px + var(--safe-t));}}',
+    '@media (max-width:520px){.sky-profile{top:calc(var(--hud-b, calc(152px + var(--safe-t))) + 8px);}}',
     '.prof-head{flex:none;display:flex;align-items:center;gap:8px;padding:10px 12px 8px;',
     '  border-bottom:2px solid rgba(0,0,0,.25);}',
     '.prof-title{flex:1;min-width:0;font-size:23px;font-weight:900;white-space:nowrap;overflow:hidden;',
@@ -409,11 +409,11 @@
     '.prof-name-row{display:flex;align-items:center;gap:7px;min-width:0;}',
     '.prof-name{font-size:25px;font-weight:900;line-height:1.1;overflow:hidden;text-overflow:ellipsis;',
     '  white-space:nowrap;min-width:0;}',
-    '.prof-name-btn{width:36px;height:36px;min-width:36px;padding:0;border-radius:50%;',
+    '.prof-name-btn{width:44px;height:44px;min-width:44px;padding:0;border-radius:50%;',
     '  border:2px solid #0f1729;background:linear-gradient(180deg,#46588a,#2b3a5b);',
     '  display:flex;align-items:center;justify-content:center;cursor:pointer;',
     '  box-shadow:0 3px 0 rgba(0,0,0,.3);}',
-    '.prof-name-btn svg{width:20px;height:20px;}',
+    '.prof-name-btn svg{width:22px;height:22px;}',
     '.prof-name-btn.is-disabled{opacity:.4;cursor:not-allowed;}',
     '.prof-xp-line{display:flex;align-items:center;justify-content:space-between;gap:8px;',
     '  font-size:13px;color:var(--dim);font-weight:800;margin-top:6px;line-height:1.1;}',
@@ -443,14 +443,14 @@
     '.prof-shield svg{width:30px;height:30px;flex:none;}',
     '.prof-shield b{color:#bfe0ff;}',
 
-    /* облачный статус и код восстановления */
-    '.prof-cloud-row{display:flex;align-items:stretch;gap:8px;margin:0 auto 10px;flex-wrap:wrap;}',
-    '.prof-cloud{flex:1;min-width:180px;display:flex;align-items:center;gap:9px;background:rgba(0,0,0,.22);',
-    '  border:2px solid rgba(255,255,255,.08);border-radius:16px;padding:9px 11px;line-height:1.2;}',
-    '.prof-cloud svg{width:28px;height:28px;flex:none;}',
-    '.prof-cloud-txt{min-width:0;display:flex;flex-direction:column;gap:2px;}',
-    '.prof-cloud-txt b{font-size:14px;font-weight:900;color:#dcecff;overflow-wrap:anywhere;}',
-    '.prof-cloud-txt span{font-size:12px;color:var(--dim);line-height:1.2;overflow-wrap:anywhere;}',
+    /* облачный статус и код восстановления (компактный блок «сохранено») */
+    '.prof-cloud-row{display:flex;align-items:center;gap:6px;margin:0 auto 10px;flex-wrap:wrap;}',
+    '.prof-cloud{flex:1;min-width:170px;display:flex;align-items:center;gap:7px;background:rgba(0,0,0,.22);',
+    '  border:2px solid rgba(255,255,255,.08);border-radius:14px;padding:6px 9px;line-height:1.15;}',
+    '.prof-cloud svg{width:22px;height:22px;flex:none;}',
+    '.prof-cloud-txt{min-width:0;display:flex;flex-direction:column;gap:1px;}',
+    '.prof-cloud-txt b{font-size:13px;font-weight:900;color:#dcecff;overflow-wrap:anywhere;}',
+    '.prof-cloud-txt span{font-size:11.5px;color:var(--dim);line-height:1.15;overflow-wrap:anywhere;}',
     '.prof-cloud[data-state="saved"]{border-color:rgba(84,201,107,.5);background:rgba(84,201,107,.12);}',
     '.prof-cloud[data-state="saved"] b{color:#b8f5c5;}',
     '.prof-cloud[data-state="saving"]{border-color:rgba(127,183,255,.45);background:rgba(127,183,255,.1);}',
@@ -472,8 +472,10 @@
     '.prof-recovery-warn-actions .btn{min-height:46px;padding:4px 8px;font-size:14px;line-height:1.1;gap:6px;white-space:normal;}',
     '.prof-recovery-warn-actions svg{width:22px;height:22px;flex:none;}',
     '.prof-recovery-code{width:100%;box-sizing:border-box;margin:0 0 10px;padding:10px 12px;border-radius:14px;',
-    '  border:2px solid rgba(255,255,255,.12);background:rgba(0,0,0,.35);color:#dbe6ff;font:inherit;font-size:13px;',
+    '  border:2px solid rgba(255,255,255,.12);background:rgba(0,0,0,.35);color:#dbe6ff;font:inherit;font-size:16px;',
     '  line-height:1.3;resize:vertical;word-break:break-all;}',
+    '.prof-recovery-input{font-size:16px;}',
+    '.modal .name-input{font-size:20px;}',
     '.prof-recovery-confirm[hidden]{display:none!important;}',
     '.prof-recovery-confirm .avatar-actions{margin-top:8px;}',
 
@@ -498,11 +500,21 @@
     '.prof-sec{display:flex;align-items:center;gap:7px;margin-top:10px;margin-bottom:7px;font-size:14px;',
     '  font-weight:900;color:#cdd8ee;letter-spacing:.3px;}',
     '.prof-sec svg{width:20px;height:20px;}',
-    '.prof-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}',
+    /* Второстепенные действия — компактный список, чтобы главные кнопки
+       («Прогресс», аватар, имя) оставались визуальными акцентами. */
+    '.prof-actions{display:grid;grid-template-columns:1fr;gap:6px;}',
+    '@media (min-width:640px){.prof-actions{grid-template-columns:repeat(2,minmax(0,1fr));}}',
     '.prof-actions .prof-action:last-child:nth-child(odd){grid-column:1/-1;}',
-    '.prof-action{min-height:64px;padding:4px 8px;font-size:15px;line-height:1.1;gap:6px;white-space:normal;}',
-    '.prof-action svg{width:26px;height:26px;flex:none;}',
-    '.prof-action span{min-width:0;overflow-wrap:anywhere;}',
+    '.prof-action{min-height:48px;padding:4px 12px;font-size:14px;line-height:1.1;gap:8px;white-space:normal;',
+    '  justify-content:flex-start;box-shadow:0 3px 0 rgba(0,0,0,.28);}',
+    '.prof-action svg{width:22px;height:22px;flex:none;}',
+    '.prof-action span{min-width:0;overflow-wrap:anywhere;text-align:left;}',
+    '.prof-danger{max-width:760px;margin:12px auto 0;padding-top:10px;border-top:2px solid rgba(255,255,255,.1);text-align:center;}',
+    '.prof-delete-link{appearance:none;-webkit-appearance:none;border:0;background:none;cursor:pointer;',
+    '  font:inherit;font-size:13px;font-weight:800;color:#d9a6a6;opacity:.85;min-height:44px;padding:0 14px;',
+    '  display:inline-flex;align-items:center;justify-content:center;gap:5px;text-decoration:underline;text-underline-offset:3px;}',
+    '.prof-delete-link:hover{opacity:1;}',
+    '.prof-delete-link svg{width:16px;height:16px;flex:none;opacity:.85;}',
     '.prof-note{display:flex;align-items:center;gap:9px;background:rgba(0,0,0,.2);',
     '  border-radius:14px;padding:9px 10px;margin:0 0 10px;font-size:14px;line-height:1.3;color:#c9d6ee;}',
     '.prof-note svg{width:28px;height:28px;flex:none;}',
@@ -536,8 +548,8 @@
     '  .prof-avatar{width:76px;height:76px;}',
     '  .prof-avatar > svg{width:48px;height:48px;}',
     '  .prof-name{font-size:21px;}',
-    '  .prof-action{font-size:14px;min-height:62px;}',
-    '  .prof-action svg{width:23px;height:23px;}',
+    '  .prof-action{font-size:14px;min-height:48px;}',
+    '  .prof-action svg{width:22px;height:22px;}',
     '  .avatar-cell img{height:48px;}',
     '}',
     '@media (max-width:340px){',
@@ -1326,9 +1338,12 @@
         : '',
       installBtn,
       fullscreenBtn,
-      '    <button type="button" class="btn btn-red prof-action" data-act="delete">' + icon('trash') + '<span>Удалить данные</span></button>',
       '  </div>',
       versionLabel() ? '  <div class="prof-version">' + esc(versionLabel()) + '</div>' : '',
+      '  <div class="prof-danger">',
+      '    <button type="button" class="prof-delete-link" data-act="delete">' +
+        icon('trash') + '<span>Удалить данные</span></button>',
+      '  </div>',
       '</div>'
     ].join('');
 
@@ -1545,6 +1560,41 @@
   let fromLoaderMode = false;
   let openerEl = null;
   let inertSaved = [];
+  let fsExitBtn = null;
+
+  /* Полноэкранный режим: после входа профиль закрывается, поэтому нужна
+     заметная плавающая кнопка выхода, не привязанная к открытому профилю. */
+  function syncFullscreenExit(on) {
+    try {
+      if (!on || isVkContext()) {
+        if (fsExitBtn && fsExitBtn.parentNode) fsExitBtn.parentNode.removeChild(fsExitBtn);
+        fsExitBtn = null;
+        return;
+      }
+      if (!fsExitBtn) {
+        fsExitBtn = document.createElement('button');
+        fsExitBtn.type = 'button';
+        fsExitBtn.id = 'fs-exit';
+        fsExitBtn.className = 'fs-exit btn btn-sm btn-dark';
+        fsExitBtn.setAttribute('aria-label', 'Выйти из полного экрана');
+        fsExitBtn.title = 'Выйти из полного экрана';
+        fsExitBtn.innerHTML = icon('x') + '<span>Выйти</span>';
+        fsExitBtn.addEventListener('click', function (ev) {
+          if (ev && ev.stopPropagation) ev.stopPropagation();
+          const P = Sky.PWA;
+          if (P && typeof P.toggleFullscreen === 'function') {
+            Promise.resolve(P.toggleFullscreen()).then(function (state) {
+              syncFullscreenExit(!!state);
+            }, function () { /* не критично */ });
+          }
+        });
+        const host = document.getElementById('app') || document.body;
+        if (host && host.appendChild) host.appendChild(fsExitBtn);
+      }
+      fsExitBtn.hidden = false;
+    } catch (e) { /* ignore */ }
+  }
+  UI._syncFullscreenExit = syncFullscreenExit;
 
   const INERT_SKIP_IDS = { 'modal-root': 1, 'toast-root': 1 };
 
@@ -1653,6 +1703,9 @@
     if (UI.closeShop) UI.closeShop(true);
     if (UI.closeSheet) UI.closeSheet(true);
     if (UI.closeArmy) UI.closeArmy();
+    if (typeof UI.syncHudBottom === 'function') {
+      try { UI.syncHudBottom(); } catch (e) { /* ignore */ }
+    }
 
     fromLoaderMode = fromLoader;
     openerEl = document.activeElement || null;
@@ -1741,8 +1794,10 @@
     Sky.Bus.on('save:status', refreshLocalSaveStatus);
     Sky.Bus.on('save:error', refreshLocalSaveStatus);
     Sky.Bus.on('pwa:fullscreen', function (ev) {
+      const fsOn = !!(ev && ev.fullscreen);
+      syncFullscreenExit(fsOn);
       if (!el) return;
-      const label = (ev && ev.fullscreen) ? 'Выйти из полного экрана' : 'Во весь экран';
+      const label = fsOn ? 'Выйти из полного экрана' : 'Во весь экран';
       const btn = el.querySelector('[data-act="fullscreen"]');
       if (!btn) return;
       const sp = btn.querySelector('span');
@@ -1762,6 +1817,15 @@
       }
     });
   }
+  /* Если страница уже в полноэкранном режиме — показываем кнопку выхода. */
+  setTimeout(function () {
+    try {
+      if (Sky.PWA && typeof Sky.PWA.isFullscreen === 'function' && Sky.PWA.isFullscreen()) {
+        syncFullscreenExit(true);
+      }
+    } catch (e) { /* ignore */ }
+  }, 0);
+
   /* Страховка для уже пройденного обучения (например, после перезагрузки):
      ждём закрытия других модалок и показываем предложение один раз. */
   if (typeof setInterval === 'function') {

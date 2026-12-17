@@ -280,6 +280,44 @@
     iso.clamp();
   });
 
+  /* ================= динамический theme-color по сценам ================= */
+  const THEME_COLORS = {
+    village: '#1e2942',
+    battle: '#3a2230',
+    campaign: '#17365c',
+    holiday: '#3d1f55'
+  };
+  function isHolidayNow(now) {
+    const d = now ? new Date(now) : new Date();
+    const m = d.getMonth() + 1;
+    const day = d.getDate();
+    return (m === 12 && day >= 20) || (m === 1 && day <= 10);
+  }
+  function applySceneTheme(sceneName) {
+    const scene = String(sceneName || Scenes.currentName || 'village');
+    const key = (scene === 'village' && isHolidayNow()) ? 'holiday'
+      : (THEME_COLORS[scene] ? scene : 'village');
+    const color = THEME_COLORS[key] || THEME_COLORS.village;
+    try {
+      let meta = document.querySelector ? document.querySelector('meta[name="theme-color"]') : null;
+      if (!meta && document.createElement && document.head) {
+        meta = document.createElement('meta');
+        meta.setAttribute('name', 'theme-color');
+        document.head.appendChild(meta);
+      }
+      if (meta) meta.setAttribute('content', color);
+      if (document.documentElement && document.documentElement.setAttribute) {
+        document.documentElement.setAttribute('data-theme', key);
+      }
+    } catch (e) { /* ignore */ }
+    return color;
+  }
+  Sky._themeColors = THEME_COLORS;
+  Sky._isHolidayNow = isHolidayNow;
+  Sky._applySceneTheme = applySceneTheme;
+  Sky.Bus.on('scene:changed', (name) => { applySceneTheme(name); });
+  applySceneTheme(Scenes.currentName || 'village');
+
   /* ================= звуковые события ================= */
   function sfx(name) {
     try { if (Sky.Audio && Sky.Audio.play) Sky.Audio.play(name); } catch (e) { /* mute */ }

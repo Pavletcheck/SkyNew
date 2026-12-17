@@ -85,6 +85,25 @@
   function syncPanelOpen() {
     const any = !!(shopEl || sheetEl || armyEl || (modalBG && modalBG.parentNode));
     document.body.classList.toggle('sky-panel-open', any);
+    /* Док под открытой панелью/модалкой не должен ловить тапы и фокус. */
+    const dock = document.getElementById('dock');
+    if (dock) {
+      try {
+        if (any) {
+          dock.setAttribute('inert', '');
+          dock.setAttribute('aria-hidden', 'true');
+          if ('inert' in dock) dock.inert = true;
+        } else {
+          dock.removeAttribute('inert');
+          dock.removeAttribute('aria-hidden');
+          if ('inert' in dock) dock.inert = false;
+        }
+      } catch (e) { /* ignore */ }
+    }
+    /* Панели стартуют от реальной высоты HUD; пересчитываем перед показом. */
+    if (typeof UI.syncHudBottom === 'function') {
+      try { UI.syncHudBottom(); } catch (e) { /* ignore */ }
+    }
     if (!any && typeof scheduleNoticePump === 'function') scheduleNoticePump(0, false);
   }
   function sfx(name) {
@@ -135,8 +154,12 @@
     '.modal{position:relative;}',
     '.modal-title{padding:0 56px;}',
     '.modal-actions{flex-wrap:wrap;}',
+    '.modal-actions:empty{display:none;}',
     '.modal-actions .btn{flex:1 1 128px;}',
     '.modal-body{line-height:1.35;}',
+    /* Поля в модалках — не меньше 16px, чтобы iOS Safari не зумил. */
+    '.modal input[type="text"]:not(.name-input),.modal input[type="search"],.modal input[type="email"],',
+    '.modal input[type="number"],.modal input:not([type]):not(.name-input),.modal textarea{font-size:16px;}',
     '.gem-hint{display:flex;align-items:center;gap:8px;background:rgba(0,0,0,.2);border-radius:14px;',
     '  padding:8px 10px;margin:0 0 12px;font-size:14px;line-height:1.25;color:#c9d6ee;text-align:left;}',
     '.gem-hint svg{width:26px;height:26px;flex:none;}',
@@ -151,7 +174,8 @@
 
     /* --- магазин --- */
     '.shop{z-index:34;padding:10px calc(10px + env(safe-area-inset-right,0px)) 10px calc(10px + env(safe-area-inset-left,0px));}',
-    '@media (max-width:520px){.shop{top:calc(158px + var(--safe-t));}}',
+    '.shop{top:calc(var(--hud-b, calc(152px + var(--safe-t))) + 8px);}',
+    '@media (max-width:520px){.shop{top:calc(var(--hud-b, calc(152px + var(--safe-t))) + 8px);}}',
     '.shop-head{display:flex;align-items:center;gap:8px;margin-bottom:8px;flex:none;}',
     '.shop-title{font-size:24px;flex:1;white-space:nowrap;}',
     '.sky-tabs{display:flex;gap:6px;margin-bottom:8px;flex:none;}',
@@ -163,7 +187,7 @@
     '@media (max-width:430px){.shop-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}}',
     '@media (max-width:520px){',
     '  .shop-grid{padding-bottom:40px;}',
-    '  .shop::after{content:"Листай ▼";position:absolute;left:0;right:0;bottom:0;height:36px;',
+    '  .shop.can-scroll::after{content:"Листай ▼";position:absolute;left:0;right:0;bottom:0;height:36px;',
     '    display:flex;align-items:flex-end;justify-content:center;padding-bottom:2px;',
     '    background:linear-gradient(180deg,rgba(30,41,66,0),rgba(30,41,66,.96));',
     '    font-size:12px;color:var(--dim);opacity:.95;pointer-events:none;z-index:2;',
@@ -197,12 +221,24 @@
     '  .sky-tabs .tab{min-height:58px;font-size:14px;}',
     '  .sky-tabs .tab svg{width:23px;height:23px;}',
     '}',
+    '@media (max-width:360px){',
+    '  .shop{padding:8px calc(8px + env(safe-area-inset-right,0px)) 8px calc(8px + env(safe-area-inset-left,0px));}',
+    '  .shop-head{gap:6px;margin-bottom:6px;}',
+    '  .shop-title{font-size:19px;}',
+    '  .shop-head .sky-close{width:48px;height:48px;min-width:48px;}',
+    '  .sky-tabs{gap:4px;margin-bottom:6px;}',
+    '  .sky-tabs .tab{min-height:54px;padding:3px 1px;font-size:11.5px;letter-spacing:-.2px;border-radius:12px;}',
+    '  .sky-tabs .tab svg{width:20px;height:20px;}',
+    '  .shop-grid{gap:6px;padding:2px 1px 30px;}',
+    '  .card{padding:6px;gap:4px;}',
+    '  .card .card-art{height:76px;}',
+    '}',
 
     /* --- армия --- */
-    '.sky-army{position:absolute;left:0;right:0;bottom:0;top:calc(64px + var(--safe-t));',
+    '.sky-army{position:absolute;left:0;right:0;bottom:0;top:calc(var(--hud-b, calc(152px + var(--safe-t))) + 8px);',
     '  z-index:35;display:flex;flex-direction:column;padding:10px calc(10px + env(safe-area-inset-right,0px)) calc(8px + var(--safe-b)) calc(10px + env(safe-area-inset-left,0px));',
     '  border-radius:24px 24px 0 0;}',
-    '@media (max-width:520px){.sky-army{top:calc(158px + var(--safe-t));}}',
+    '@media (max-width:520px){.sky-army{top:calc(var(--hud-b, calc(152px + var(--safe-t))) + 8px);}}',
     '.sky-army > *{width:100%;max-width:980px;margin-left:auto;margin-right:auto;}',
     '.army-head{display:flex;align-items:center;gap:8px;flex:none;}',
     '.army-h-title{display:flex;align-items:center;gap:6px;font-size:21px;white-space:nowrap;min-width:0;}',
@@ -886,8 +922,11 @@
     if (titleId) panel.setAttribute('aria-labelledby', titleId);
     else panel.setAttribute('aria-label', opts.ariaLabel || 'Окно');
 
-    let actions = Array.isArray(opts.actions) ? opts.actions.slice() : [];
-    if (!actions.length) actions = [{ label: 'Понятно', kind: 'primary' }];
+    /* Явный пустой массив actions: [] означает «без нижней кнопки»
+       (например, у хаба «Прогресс» есть крестик и Escape). Если actions
+       не передан вовсе — оставляем привычную кнопку «Понятно». */
+    let actions = Array.isArray(opts.actions) ? opts.actions.slice() : null;
+    if (actions === null) actions = [{ label: 'Понятно', kind: 'primary' }];
 
     panel.innerHTML = [
       '<button type="button" class="sky-close sky-modal-x" data-close aria-label="Закрыть">' + icon('x') + '</button>',
@@ -899,7 +938,7 @@
     ].join('');
 
     const row = panel.querySelector('.modal-actions');
-    actions.forEach(function (act) {
+    if (row) actions.forEach(function (act) {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'btn ' + (KIND_CLASS[act.kind] || '');
@@ -1476,6 +1515,16 @@
     ].join('');
   }
 
+  function updateShopScrollHint() {
+    if (!shopEl) return;
+    const grid = shopEl.querySelector('.shop-grid');
+    if (!grid) return;
+    const canScroll = grid.scrollHeight > grid.clientHeight + 2;
+    const atEnd = grid.scrollTop + grid.clientHeight >= grid.scrollHeight - 4;
+    shopEl.classList.toggle('can-scroll', canScroll && !atEnd);
+    shopEl.classList.toggle('at-end', atEnd);
+  }
+
   function renderShop() {
     if (!shopEl) return;
     const grid = shopEl.querySelector('.shop-grid');
@@ -1489,6 +1538,7 @@
     const list = shopList(shopCat);
     if (!list.length) {
       grid.innerHTML = '<div class="sky-empty">' + icon('lock') + '<div>Пока пусто</div></div>';
+      updateShopScrollHint();
       return;
     }
     grid.innerHTML = list.map(shopCardHTML).join('');
@@ -1526,6 +1576,10 @@
         }
       });
     });
+    updateShopScrollHint();
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(updateShopScrollHint);
+    }
   }
 
   UI.openShop = function (opts) {
@@ -1560,6 +1614,10 @@
           renderShop();
         });
       });
+      const grid = shopEl.querySelector('.shop-grid');
+      if (grid && grid.addEventListener) {
+        grid.addEventListener('scroll', updateShopScrollHint, { passive: true });
+      }
     }
     renderShop();
     syncPanelOpen();
@@ -3367,6 +3425,14 @@
   UI._initPanels = function () {
     if (panelsInited) return;
     panelsInited = true;
+
+    if (window && typeof window.addEventListener === 'function') {
+      window.addEventListener('resize', updateShopScrollHint);
+      window.addEventListener('orientationchange', function () {
+        updateShopScrollHint();
+        setTimeout(updateShopScrollHint, 200);
+      });
+    }
 
     document.addEventListener('keydown', function (ev) {
       if (ev.key === 'Escape' || ev.key === 'Esc') {

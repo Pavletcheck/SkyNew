@@ -45,6 +45,37 @@
   let inited = false;
   let buildersPanel = null;
   let buildersTimer = null;
+  let darkShown = null;
+
+  /* Реальная нижняя кромка HUD в пикселях (уже с safe-area внутри rect).
+     Пишем в CSS-переменную --hud-b, от которой стартуют магазин, армия,
+     профиль и другие панели — без пустой полосы, когда бар мрака скрыт. */
+  function syncHudBottom() {
+    const el = document.getElementById ? document.getElementById('hud') : null;
+    if (!el || typeof el.getBoundingClientRect !== 'function') return 0;
+    let r = null;
+    try { r = el.getBoundingClientRect(); } catch (e) { r = null; }
+    if (!r || !(r.height > 0) || !(r.bottom > 0)) return 0;
+    const bottom = Math.max(40, Math.round(r.bottom));
+    try {
+      const de = document.documentElement;
+      if (de && de.style && typeof de.style.setProperty === 'function') {
+        de.style.setProperty('--hud-b', bottom + 'px');
+      }
+    } catch (e) { /* ignore */ }
+    return bottom;
+  }
+  UI.syncHudBottom = syncHudBottom;
+
+  function bindHudMetrics() {
+    if (window && typeof window.addEventListener === 'function') {
+      window.addEventListener('resize', syncHudBottom);
+      window.addEventListener('orientationchange', function () {
+        syncHudBottom();
+        setTimeout(syncHudBottom, 200);
+      });
+    }
+  }
 
   UI._style('hud', [
     /* Стили верхней панели ресурсов живут в css/style.css.
@@ -340,7 +371,13 @@
       else openGems();
     });
     if (refs.trophyPill) refs.trophyPill.addEventListener('click', function () { openProgressHub('battles'); });
-    if (refs.rewardsBtn) refs.rewardsBtn.addEventListener('click', function () { openProgressHub('now'); });
+    refs.rewardsTarget = 'rewards';
+    if (refs.rewardsBtn) refs.rewardsBtn.addEventListener('click', function () {
+      /* Кнопка «Награды» ведёт туда, где есть что забрать: готовые дела
+         Совета/приказ — в «Задания», достижения — в «Награды». */
+      if (refs.rewardsTarget === 'quests') openProgressHub('quests');
+      else openProgressHub('rewards');
+    });
     const builders = root.querySelector('[data-pill="builders"]');
     if (builders) builders.addEventListener('click', openBuilders);
   }
@@ -405,11 +442,21 @@
       const parts = ['дела Совета: ' + councilN, 'достижения: ' + achN];
       if (orderN > 0) parts.push('приказ дня готов');
       else if (orderUnpicked) parts.push('приказ дня не выбран');
-      const title = has
+      /* Готовые дела Совета/приказ — в «Задания»; если готовы только
+         достижения — в «Награды»; невыбранный приказ ведёт в «Задания»
+         лишь когда других доступных наград нет. */
+      let target = 'rewards';
+      if (councilN > 0 || orderN > 0) target = 'quests';
+      else if (orderUnpicked && achN <= 0) target = 'quests';
+      refs.rewardsTarget = target;
+      const dest = target === 'quests' ? 'Открыть раздел «Задания»' : 'Открыть вкладку «Награды»';
+      const title = (has
         ? ('Награды: доступно ' + total + ' (' + parts.join(', ') + ')')
-        : (orderUnpicked ? 'Награды: выбери приказ дня (' + parts.join(', ') + ')' : 'Награды: всё получено');
+        : (orderUnpicked ? 'Награды: выбери приказ дня (' + parts.join(', ') + ')' : 'Награды: всё получено')) +
+        '. ' + dest;
       refs.rewardsBtn.title = title;
       refs.rewardsBtn.setAttribute('aria-label', title);
+      refs.rewardsBtn.setAttribute('aria-haspopup', 'dialog');
     }
 
     /* Медальон уровня: кольцо опыта и aria с опытом и следующей наградой. */
@@ -421,7 +468,7 @@
         ? (fmtFull(sm.xp) + ' опыта, максимальный уровень')
         : (fmtFull(sm.xp) + ' опыта, ' + fmtFull(sm.into) + ' из ' + fmtFull(sm.need) + ' до уровня ' + (sm.level + 1));
       const label = 'Уровень ' + sm.level + ', опыт ' + xpText +
-        '. Следующая награда: ' + sm.nextRewardText;
+        '. Следующая награда: ' + sm.nextRewardText + '. Открыть раздел «Сейчас»';
       refs.levelBtn.title = label;
       refs.levelBtn.setAttribute('aria-label', label);
     }
@@ -448,12 +495,18 @@
     } catch (e) { /* дефолтный цвет */ }
     if (refs.trophyPill) {
       refs.trophyPill.style.setProperty('--lg', leagueColor);
-      const tTitle = 'Кубки: ' + fmtFull(trophies) + (leagueName ? ' · ' + leagueName : '') + '. Открыть бои';
+      const tTitle = 'Кубки: ' + fmtFull(trophies) + (leagueName ? ' · ' + leagueName : '') + '. Открыть раздел «Бои»';
       refs.trophyPill.title = tTitle;
       refs.trophyPill.setAttribute('aria-label', tTitle);
     }
 
     if (refs.darkPill) refs.darkPill.style.display = th >= 7 ? '' : 'none';
+    const showDark = th >= 7;
+    if (darkShown !== showDark) {
+      darkShown = showDark;
+      /* Видимость бара мрака меняет высоту HUD — обновляем --hud-b. */
+      syncHudBottom();
+    }
 
     const totalBuilders = g.builders || 0;
     let free = totalBuilders;
@@ -793,16 +846,26 @@
   UI.init = function () {
     build();
     if (UI.refresh) UI.refresh();
+    syncHudBottom();
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(syncHudBottom);
+    }
     if (inited) {
       refresh();
+      syncHudBottom();
       if (UI._initPanels) UI._initPanels();
       return;
     }
     inited = true;
+    bindHudMetrics();
 
     if (Sky.Bus) {
-      Sky.Bus.on('game:changed', refresh);
+      Sky.Bus.on('game:changed', function () { refresh(); syncHudBottom(); });
       Sky.Bus.on('tick', refresh);
+      Sky.Bus.on('scene:changed', function () {
+        syncHudBottom();
+        setTimeout(syncHudBottom, 60);
+      });
       Sky.Bus.on('level:up', function (e) {
         const n = (e && e.level) || 0;
         if (n > 0) UI.toast('Новый уровень ' + n + '!', 'good', '#i-star');
@@ -816,6 +879,7 @@
       Sky.Bus.on('game:reset', function () {
         build();
         refresh();
+        syncHudBottom();
       });
     }
 

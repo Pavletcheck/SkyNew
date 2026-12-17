@@ -2846,9 +2846,14 @@
     S.selectedSpell = id;
     S.selected = null;
     S.selectedCard = null;
-    for (const k in S.cards) S.cards[k].card.classList.remove('sel');
+    for (const k in S.cards) {
+      S.cards[k].card.classList.remove('sel');
+      S.cards[k].card.setAttribute('aria-pressed', 'false');
+    }
     for (const k in S.spellCards) {
-      S.spellCards[k].card.classList.toggle('sel', k === id);
+      const on = k === id;
+      S.spellCards[k].card.classList.toggle('sel', on);
+      S.spellCards[k].card.setAttribute('aria-pressed', on ? 'true' : 'false');
     }
     updateHint();
     sfx('click');
@@ -2856,7 +2861,10 @@
 
   function clearSpellSelection() {
     S.selectedSpell = null;
-    for (const k in S.spellCards) S.spellCards[k].card.classList.remove('sel');
+    for (const k in S.spellCards) {
+      S.spellCards[k].card.classList.remove('sel');
+      S.spellCards[k].card.setAttribute('aria-pressed', 'false');
+    }
   }
 
   function setSpellTrayMode(mode) {
@@ -2872,7 +2880,10 @@
     } else {
       S.selected = null;
       S.selectedCard = null;
-      for (const k in S.cards) S.cards[k].card.classList.remove('sel');
+      for (const k in S.cards) {
+        S.cards[k].card.classList.remove('sel');
+        S.cards[k].card.setAttribute('aria-pressed', 'false');
+      }
       updateHint();
       if (!S.spellHintSeen && spellsAvailable()) {
         S.spellHintSeen = true;
@@ -2912,7 +2923,11 @@
       total += n;
       if (c.cnt) c.cnt.textContent = String(n);
       c.card.classList.toggle('empty', n <= 0);
-      c.card.classList.toggle('sel', S.selectedSpell === id && n > 0);
+      const isSel = S.selectedSpell === id && n > 0;
+      c.card.classList.toggle('sel', isSel);
+      c.card.setAttribute('aria-pressed', isSel ? 'true' : 'false');
+      c.card.setAttribute('aria-label', c.name + ', уровень ' + (c.level || 1) +
+        ', осталось ' + n);
     }
     if (S.ui && S.ui.spellBtn) {
       const badge = S.ui.spellBtn.querySelector('.spell-count');
@@ -3396,9 +3411,8 @@
     }
     for (const id in S.army) S.order.push(id);
 
-    // верхняя панель
+    // верхняя панель (слева; кнопки — отдельным правым столбиком)
     const top = el('div', 'battle-top');
-    top.style.top = 'calc(10px + var(--safe-t))';
     top.innerHTML =
       '<div class="stars-mini" id="b-stars">' + starSvg() + starSvg() + starSvg() + '</div>' +
       '<span class="battle-pct" id="b-pct">0%</span>' +
@@ -3414,29 +3428,8 @@
       if (!((lootTotals[cur] || 0) > 0)) continue;
       if (!lootBox) {
         lootBox = el('div', 'battle-loot');
-        lootBox.style.position = 'absolute';
-        lootBox.style.top = 'calc(52px + var(--safe-t))';
-        lootBox.style.left = '50%';
-        lootBox.style.transform = 'translateX(-50%)';
-        lootBox.style.display = 'flex';
-        lootBox.style.alignItems = 'center';
-        lootBox.style.gap = '12px';
-        lootBox.style.padding = '4px 12px';
-        lootBox.style.borderRadius = '999px';
-        lootBox.style.background = 'rgba(20,29,47,.82)';
-        lootBox.style.border = '2px solid rgba(0,0,0,.38)';
-        lootBox.style.zIndex = '25';
-        lootBox.style.fontSize = '14px';
-        lootBox.style.fontWeight = '800';
-        lootBox.style.color = '#fff';
-        lootBox.style.pointerEvents = 'none';
-        lootBox.style.boxShadow = '0 2px 0 rgba(0,0,0,.25)';
-        lootBox.style.whiteSpace = 'nowrap';
       }
       const item = el('span');
-      item.style.display = 'flex';
-      item.style.alignItems = 'center';
-      item.style.gap = '4px';
       item.innerHTML = '<svg aria-hidden="true" style="width:17px;height:17px;display:block">' +
         '<use href="#' + LOOT_ICON[cur] + '"></use></svg>';
       const num = el('span', '', '0');
@@ -3448,29 +3441,22 @@
     }
     if (lootBox) root.appendChild(lootBox);
 
-    // сдаться
-    const sur = el('button', 'btn btn-sm btn-dark', 'Сдаться');
-    sur.style.position = 'absolute';
-    sur.style.right = '8px';
-    sur.style.top = 'calc(10px + var(--safe-t))';
-    sur.style.zIndex = '26';
-    sur.style.minHeight = '42px';
+    // правый столбик: «Сдаться» и «Вся база» (тап-зона >= 44px)
+    const side = el('div', 'battle-side');
+    const sur = el('button', 'btn btn-sm btn-dark battle-btn', 'Сдаться');
+    sur.type = 'button';
     sur.addEventListener('click', confirmSurrender);
-    root.appendChild(sur);
+    side.appendChild(sur);
 
     // «Вся база» — быстрый fit на телефоне
-    const fitBtn = el('button', 'btn btn-sm btn-dark', 'Вся база');
-    fitBtn.style.position = 'absolute';
-    fitBtn.style.right = '8px';
-    fitBtn.style.top = lootBox ? 'calc(92px + var(--safe-t))' : 'calc(58px + var(--safe-t))';
-    fitBtn.style.zIndex = '26';
-    fitBtn.style.minHeight = '40px';
-    fitBtn.style.fontSize = '13px';
+    const fitBtn = el('button', 'btn btn-sm btn-dark battle-btn', 'Вся база');
+    fitBtn.type = 'button';
     fitBtn.addEventListener('click', function () {
       fitCamera(true);
       sfx('click');
     });
-    root.appendChild(fitBtn);
+    side.appendChild(fitBtn);
+    root.appendChild(side);
 
     // подсказка
     const hint = el('div', 'battle-hint', 'Выбери войско');
@@ -3495,10 +3481,17 @@
         const isHero = def.kind === 'hero';
         const card = el('div', 'troop-card' + (isHero ? ' hero-card' : ''));
         card.setAttribute('data-id', id);
+        card.setAttribute('role', 'button');
+        card.setAttribute('tabindex', '0');
+        card.setAttribute('aria-pressed', 'false');
         if (compact) {
-          card.style.width = '58px';
-          card.style.minWidth = '58px';
-          card.style.height = '78px';
+          card.style.width = isHero ? '78px' : '58px';
+          card.style.minWidth = isHero ? '78px' : '58px';
+          card.style.height = isHero ? '84px' : '82px';
+        } else if (isHero) {
+          card.style.width = '86px';
+          card.style.minWidth = '86px';
+          card.style.height = '88px';
         }
         if (isHero) {
           card.style.borderColor = '#ffcf57';
@@ -3512,12 +3505,18 @@
         card.appendChild(cv);
         const nm = el('span', '', def.name || id);
         nm.style.position = 'relative';
-        nm.style.fontSize = compact ? '9px' : '10px';
-        nm.style.maxWidth = compact ? '52px' : '64px';
+        nm.style.fontSize = compact ? '11px' : '12px';
+        nm.style.fontWeight = '900';
+        nm.style.maxWidth = isHero ? (compact ? '44px' : '52px') : (compact ? '52px' : '64px');
         nm.style.overflow = 'hidden';
         nm.style.textOverflow = 'ellipsis';
         nm.style.whiteSpace = 'nowrap';
         nm.style.zIndex = '2';
+        if (isHero) {
+          nm.style.alignSelf = 'flex-start';
+          nm.style.marginLeft = '4px';
+          nm.style.textAlign = 'left';
+        }
         card.appendChild(nm);
         const cnt = el('span', 'cnt', isHero ? '♛' : String(S.army[id] || 0));
         if (compact) cnt.style.fontSize = '12px';
@@ -3525,15 +3524,16 @@
         const lvl = unitLevelOf(id);
         const lv = el('span', '', 'Ур. ' + lvl);
         lv.style.position = 'absolute';
-        lv.style.left = '3px';
-        lv.style.top = '3px';
+        lv.style.left = compact ? '2px' : '3px';
+        lv.style.top = compact ? '2px' : '3px';
         lv.style.zIndex = '3';
-        lv.style.fontSize = compact ? '8px' : '9px';
+        lv.style.fontSize = compact ? '10px' : '10.5px';
+        lv.style.fontWeight = '900';
         lv.style.lineHeight = '1.3';
-        lv.style.padding = compact ? '0 3px' : '1px 5px';
+        lv.style.padding = compact ? '0 4px' : '1px 5px';
         lv.style.borderRadius = '999px';
-        lv.style.background = 'rgba(20,29,47,.78)';
-        lv.style.border = '1px solid rgba(255,255,255,.18)';
+        lv.style.background = 'rgba(20,29,47,.82)';
+        lv.style.border = '1px solid rgba(255,255,255,.22)';
         lv.style.color = '#ffe28a';
         lv.style.pointerEvents = 'none';
         card.appendChild(lv);
@@ -3541,13 +3541,13 @@
         if (isHero) {
           heroLabel = el('span', '', 'ГЕРОЙ');
           heroLabel.style.position = 'absolute';
-          heroLabel.style.left = '50%';
-          heroLabel.style.bottom = compact ? '14px' : '17px';
-          heroLabel.style.transform = 'translateX(-50%)';
+          heroLabel.style.left = '4px';
+          heroLabel.style.bottom = compact ? '20px' : '22px';
           heroLabel.style.zIndex = '3';
-          heroLabel.style.fontSize = compact ? '6px' : '7px';
-          heroLabel.style.lineHeight = '1.4';
-          heroLabel.style.padding = compact ? '0 2px' : '0 4px';
+          heroLabel.style.fontSize = compact ? '9px' : '9.5px';
+          heroLabel.style.fontWeight = '900';
+          heroLabel.style.lineHeight = '1.35';
+          heroLabel.style.padding = compact ? '0 3px' : '0 4px';
           heroLabel.style.borderRadius = '5px';
           heroLabel.style.background = '#ffcf57';
           heroLabel.style.color = '#3a2a00';
@@ -3556,41 +3556,74 @@
           card.appendChild(heroLabel);
         }
         let abBtn = null;
+        let abIco = null;
         const ab = isHero ? heroAbilityOf(id) : null;
         if (ab) {
-          abBtn = el('button', 'hero-ab', '⚡');
+          abBtn = el('button', 'hero-ab');
           abBtn.type = 'button';
           abBtn.title = (ab.name || 'Способность') + ': ' + (ab.desc || '');
           abBtn.setAttribute('aria-label', ab.name || 'Способность героя');
           abBtn.style.position = 'absolute';
-          abBtn.style.right = compact ? '2px' : '4px';
-          abBtn.style.bottom = compact ? '2px' : '4px';
-          abBtn.style.width = compact ? '21px' : '24px';
-          abBtn.style.height = compact ? '21px' : '24px';
-          abBtn.style.minWidth = '0';
-          abBtn.style.minHeight = '0';
+          abBtn.style.right = '-4px';
+          abBtn.style.bottom = '-4px';
+          /* Тап-зона 44×44, визуально — компактный круг 28px. */
+          abBtn.style.width = '44px';
+          abBtn.style.height = '44px';
+          abBtn.style.minWidth = '44px';
+          abBtn.style.minHeight = '44px';
           abBtn.style.padding = '0';
           abBtn.style.borderRadius = '50%';
-          abBtn.style.border = '2px solid rgba(0,0,0,.35)';
+          abBtn.style.border = '0';
+          abBtn.style.background = 'transparent';
           abBtn.style.zIndex = '5';
-          abBtn.style.fontSize = compact ? '11px' : '13px';
           abBtn.style.lineHeight = '1';
           abBtn.style.display = 'flex';
-          abBtn.style.alignItems = 'center';
-          abBtn.style.justifyContent = 'center';
-          abBtn.style.boxShadow = '0 2px 0 rgba(0,0,0,.3)';
+          abBtn.style.alignItems = 'flex-end';
+          abBtn.style.justifyContent = 'flex-end';
+          abBtn.style.boxShadow = 'none';
           abBtn.style.cursor = 'pointer';
+          abIco = el('span', 'hero-ab-ico', '⚡');
+          abIco.style.width = '28px';
+          abIco.style.height = '28px';
+          abIco.style.margin = '0 3px 3px 0';
+          abIco.style.borderRadius = '50%';
+          abIco.style.border = '2px solid rgba(0,0,0,.35)';
+          abIco.style.background = '#ffcf57';
+          abIco.style.color = '#3a2a00';
+          abIco.style.fontSize = compact ? '13px' : '14px';
+          abIco.style.fontWeight = '900';
+          abIco.style.display = 'flex';
+          abIco.style.alignItems = 'center';
+          abIco.style.justifyContent = 'center';
+          abIco.style.boxSizing = 'border-box';
+          abIco.style.pointerEvents = 'none';
+          abBtn.appendChild(abIco);
           abBtn.addEventListener('click', (ev) => {
             ev.stopPropagation();
             activateHeroAbility(id);
           });
           card.appendChild(abBtn);
         }
+        const cardLabel = function () {
+          const n = isHero ? (S.heroUsed[id] ? 0 : 1) : (S.army[id] || 0);
+          const state = isHero
+            ? (S.heroUsed[id] ? ', высажен' : ', герой')
+            : ', осталось ' + n;
+          return (def.name || id) + ', уровень ' + lvl + state;
+        };
+        card.setAttribute('aria-label', cardLabel());
         card.addEventListener('click', () => selectUnit(id));
+        card.addEventListener('keydown', function (ev) {
+          if (ev.target && ev.target.closest && ev.target.closest('.hero-ab')) return;
+          if (ev.key === 'Enter' || ev.key === ' ' || ev.key === 'Spacebar') {
+            ev.preventDefault();
+            selectUnit(id);
+          }
+        });
         tray.appendChild(card);
         S.cards[id] = {
           card, cnt, name: def.name || id, level: lvl,
-          hero: isHero, heroLabel, abBtn, ability: ab
+          hero: isHero, heroLabel, abBtn, abIco, ability: ab, cardLabel
         };
         drawThumb(cv, id);
       }
@@ -3608,7 +3641,7 @@
       spellBtn.setAttribute('aria-label', 'Заклинания');
       spellBtn.innerHTML =
         '<svg aria-hidden="true" style="width:24px;height:24px;display:block"><use href="#i-star"></use></svg>' +
-        '<span class="spell-label" style="font-size:9px;font-weight:800;line-height:1.1;position:relative;z-index:2">Заклинания</span>' +
+        '<span class="spell-label" style="font-size:11px;font-weight:900;line-height:1.1;position:relative;z-index:2">Заклинания</span>' +
         '<span class="spell-count" style="position:absolute;right:1px;top:1px;min-width:21px;height:21px;' +
         'padding:0 5px;border-radius:999px;background:#ffcf57;color:#3a2a00;font-size:12px;font-weight:800;' +
         'display:flex;align-items:center;justify-content:center;line-height:1;box-shadow:0 2px 0 rgba(0,0,0,.3)">' +
@@ -3644,9 +3677,12 @@
         const def = allSpells[id] || {};
         const card = el('div', 'troop-card');
         card.setAttribute('data-spell', id);
-        card.style.width = '66px';
-        card.style.minWidth = '66px';
-        card.style.height = '84px';
+        card.setAttribute('role', 'button');
+        card.setAttribute('tabindex', '0');
+        card.setAttribute('aria-pressed', 'false');
+        card.style.width = '70px';
+        card.style.minWidth = '70px';
+        card.style.height = '86px';
         card.style.borderColor = def.color || '#8a6ad0';
         const cv = document.createElement('canvas');
         cv.width = 132;
@@ -3656,8 +3692,9 @@
         card.appendChild(cv);
         const nm = el('span', '', def.name || id);
         nm.style.position = 'relative';
-        nm.style.fontSize = '10px';
-        nm.style.maxWidth = '58px';
+        nm.style.fontSize = '11px';
+        nm.style.fontWeight = '900';
+        nm.style.maxWidth = '62px';
         nm.style.overflow = 'hidden';
         nm.style.textOverflow = 'ellipsis';
         nm.style.whiteSpace = 'nowrap';
@@ -3666,23 +3703,33 @@
         const cnt = el('span', 'cnt', String(S.spells[id] || 0));
         cnt.style.fontSize = '13px';
         card.appendChild(cnt);
-        const lv = el('span', '', 'Ур. ' + ((spellStatsOf(id) || {}).lvl || 1));
+        const spellLvl = ((spellStatsOf(id) || {}).lvl || 1);
+        const lv = el('span', '', 'Ур. ' + spellLvl);
         lv.style.position = 'absolute';
         lv.style.left = '3px';
         lv.style.top = '3px';
         lv.style.zIndex = '3';
-        lv.style.fontSize = '8px';
+        lv.style.fontSize = '10px';
+        lv.style.fontWeight = '900';
         lv.style.lineHeight = '1.3';
         lv.style.padding = '0 4px';
         lv.style.borderRadius = '999px';
-        lv.style.background = 'rgba(20,29,47,.78)';
-        lv.style.border = '1px solid rgba(255,255,255,.18)';
+        lv.style.background = 'rgba(20,29,47,.82)';
+        lv.style.border = '1px solid rgba(255,255,255,.22)';
         lv.style.color = '#ffe28a';
         lv.style.pointerEvents = 'none';
         card.appendChild(lv);
         card.addEventListener('click', function () { selectSpell(id); });
+        card.addEventListener('keydown', function (ev) {
+          if (ev.key === 'Enter' || ev.key === ' ' || ev.key === 'Spacebar') {
+            ev.preventDefault();
+            selectSpell(id);
+          }
+        });
         spellTray.appendChild(card);
-        S.spellCards[id] = { card, cnt, name: def.name || id };
+        S.spellCards[id] = { card, cnt, name: def.name || id, level: spellLvl };
+        card.setAttribute('aria-label', (def.name || id) + ', уровень ' + spellLvl +
+          ', осталось ' + (S.spells[id] || 0));
         drawSpellIcon(cv, id);
       }
       root.appendChild(spellTray);
@@ -3779,7 +3826,11 @@
     }
     clearSpellSelection();
     S.selected = id;
-    for (const k in S.cards) S.cards[k].card.classList.toggle('sel', k === id && !S.heroUsed[k]);
+    for (const k in S.cards) {
+      const on = k === id && !S.heroUsed[k];
+      S.cards[k].card.classList.toggle('sel', on);
+      S.cards[k].card.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
     S.selectedCard = S.cards[id] ? S.cards[id].card : null;
     updateHint();
     sfx('click');
@@ -3795,7 +3846,10 @@
     }
     S.selected = null;
     S.selectedCard = null;
-    for (const k in S.cards) S.cards[k].card.classList.remove('sel');
+    for (const k in S.cards) {
+      S.cards[k].card.classList.remove('sel');
+      S.cards[k].card.setAttribute('aria-pressed', 'false');
+    }
     updateHint();
     return false;
   }
@@ -3808,7 +3862,10 @@
       const n = isHero ? (used ? 0 : 1) : (S.army[id] || 0);
       c.cnt.textContent = isHero ? (used ? '✓' : '♛') : String(n);
       c.card.classList.toggle('empty', used || (!isHero && n <= 0));
-      c.card.classList.toggle('sel', S.selected === id && !used);
+      const isSel = S.selected === id && !used;
+      c.card.classList.toggle('sel', isSel);
+      c.card.setAttribute('aria-pressed', isSel ? 'true' : 'false');
+      if (c.cardLabel) c.card.setAttribute('aria-label', c.cardLabel());
       if (c.heroLabel) {
         c.heroLabel.textContent = used ? 'ВЫСАЖЕН' : 'ГЕРОЙ';
         c.heroLabel.style.background = used ? 'rgba(20,29,47,.85)' : '#ffcf57';
@@ -3817,17 +3874,20 @@
       if (c.abBtn) {
         const abUsed = heroAbilityUsed(id);
         const active = S.heroFx.some(f => f.heroId === id && S.clock < f.until);
+        const abName = c.ability && c.ability.name ? c.ability.name : 'Способность';
         c.abBtn.disabled = abUsed;
-        c.abBtn.textContent = abUsed ? '✓' : '⚡';
-        c.abBtn.style.opacity = used ? '1' : '.5';
-        c.abBtn.style.background = abUsed ? 'rgba(20,29,47,.85)' : '#ffcf57';
-        c.abBtn.style.color = abUsed ? '#a9b6cf' : '#3a2a00';
-        c.abBtn.style.boxShadow = active ? '0 0 0 3px rgba(255,207,87,.55)' : '0 2px 0 rgba(0,0,0,.3)';
+        c.abBtn.style.opacity = used ? '1' : '.55';
         c.abBtn.style.cursor = (used && !abUsed) ? 'pointer' : 'default';
-        c.abBtn.title = abUsed
-          ? (c.ability && c.ability.name ? c.ability.name : 'Способность') + ': использована'
-          : (c.ability && c.ability.name ? c.ability.name : 'Способность') +
-            (used ? '' : ': сначала высади героя');
+        const label = abUsed ? abName + ': использована'
+          : abName + (used ? '' : ': сначала высади героя');
+        c.abBtn.title = label;
+        c.abBtn.setAttribute('aria-label', label);
+        if (c.abIco) {
+          c.abIco.textContent = abUsed ? '✓' : '⚡';
+          c.abIco.style.background = abUsed ? 'rgba(20,29,47,.85)' : '#ffcf57';
+          c.abIco.style.color = abUsed ? '#a9b6cf' : '#3a2a00';
+          c.abIco.style.boxShadow = active ? '0 0 0 3px rgba(255,207,87,.55)' : 'none';
+        }
       }
     }
     if (S.selected) {
