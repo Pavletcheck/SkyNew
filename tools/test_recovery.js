@@ -25,6 +25,7 @@ const ID_KEY = 'skyname_cloud_id_v1';
 const TOKEN_KEY = 'skyname_cloud_token_v1';
 const META_KEY = 'skyname_cloud_meta_v1';
 const BACKUP_KEY = 'skyname_cloud_backup_before_import_v1';
+const RECOVERY_ACK_KEY = 'skyname_cloud_recovery_ack_v1';
 
 let passed = 0;
 const failed = [];
@@ -134,15 +135,49 @@ function loadCloud(storage, options) {
         }
         return Promise.resolve(response(200, { ok: true }));
       }
-      const json = urlStr.indexOf('/save/get') >= 0
-        ? { ok: true, rev: 0, save: null }
-        : { ok: true, rev: 0 };
+      if (urlStr.indexOf('/save/rotate') >= 0) {
+        if (opts.rotate === 'offline') return Promise.reject(new Error('network down'));
+        if (typeof opts.rotate === 'function') {
+          const v = opts.rotate(body);
+          return Promise.resolve(response(v.status, v.json));
+        }
+        if (opts.rotate && typeof opts.rotate === 'object') {
+          return Promise.resolve(response(opts.rotate.status, opts.rotate.json));
+        }
+        return Promise.resolve(response(200, { ok: true, token: hex(32) }));
+      }
+      if (urlStr.indexOf('/save/put') >= 0) {
+        if (opts.put === 'offline') return Promise.reject(new Error('network down'));
+        if (typeof opts.put === 'function') {
+          const v = opts.put(body);
+          return Promise.resolve(response(v.status, v.json));
+        }
+        if (opts.put && typeof opts.put === 'object') {
+          return Promise.resolve(response(opts.put.status, opts.put.json));
+        }
+        return Promise.resolve(response(200, { ok: true, rev: 1, credited: 0, updated_at: 'now' }));
+      }
+      if (urlStr.indexOf('/save/get') >= 0) {
+        if (opts.get === 'offline') return Promise.reject(new Error('network down'));
+        if (typeof opts.get === 'function') {
+          const v = opts.get(body);
+          return Promise.resolve(response(v.status, v.json));
+        }
+        if (opts.get && typeof opts.get === 'object') {
+          return Promise.resolve(response(opts.get.status, opts.get.json));
+        }
+        return Promise.resolve(response(200, { ok: true, rev: 0, save: null }));
+      }
+      if (urlStr.indexOf('/save/register') >= 0) {
+        return Promise.resolve(response(200, { ok: true, rev: 0 }));
+      }
+      const json = { ok: true, rev: 0 };
       return Promise.resolve(response(200, json));
     }
   };
   win.window = win;
   vm.createContext(win);
-  for (const file of ['js/config.js', 'js/core/cloud.js']) {
+  for (const file of ['js/config.js', 'js/core/bus.js', 'js/core/cloud.js']) {
     vm.runInContext(fs.readFileSync(path.join(ROOT, file), 'utf8'), win, { filename: file });
   }
   return {
@@ -389,6 +424,166 @@ test('restoreImportBackup возвращает сохранённый сейв �
   assert.equal(storage.getItem(BACKUP_KEY), null);
   runPendingReloadTimers(env);
   assert.equal(env.location.reloaded, 1);
+});
+
+test('rotateRecovery: новый токен и код, подтверждение сброшено', async () => {
+  const id = hex(16);
+  const oldToken = hex(32);
+  const newToken = hex(32);
+  const save = JSON.stringify({ playerId: id, lastSeen: 1 });
+  const storage = makeStorage({
+    [ID_KEY]: id,
+    [TOKEN_KEY]: oldToken,
+    [SAVE_KEY]: save
+  });
+  const env = loadCloud(storage, {
+    rotate: { status: 200, json: { ok: true, token: newToken } }
+  });
+  await env.Cloud.init(save);
+  const exp1 = env.Cloud.exportRecovery();
+  assert.equal(exp1.ok, true);
+  env.Cloud.ackRecovery();
+  assert.equal(env.Cloud.recoveryAcknowledged(), true);
+  const out = await env.Cloud.rotateRecovery();
+  assert.equal(out.ok, true);
+  assert.equal(storage.getItem(TOKEN_KEY), newToken);
+  assert.equal(env.Cloud.recoveryAcknowledged(), false);
+  assert.ok(out.recovery.indexOf('SKYNEW1.') === 0);
+  const payload = JSON.parse(Buffer.from(out.recovery.slice(8), 'base64url').toString('utf8'));
+  assert.equal(payload.player, 'web:' + id);
+  assert.equal(payload.token, newToken);
+  const exp2 = env.Cloud.exportRecovery();
+  assert.equal(exp2.ok, true);
+  assert.ok(exp2.code !== exp1.code, 'код должен обновиться');
+  const req = env.requests.filter((r) => r.url.indexOf('/save/rotate') >= 0);
+  assert.equal(req.length, 1);
+  assert.equal(req[0].method, 'POST');
+  assert.deepEqual(req[0].body, { player: 'web:' + id, token: oldToken });
+});
+
+test('rotateRecovery: 403 token_mismatch не меняет токен', async () => {
+  const id = hex(16);
+  const oldToken = hex(32);
+  const save = JSON.stringify({ playerId: id, lastSeen: 1 });
+  const storage = makeStorage({
+    [ID_KEY]: id,
+    [TOKEN_KEY]: oldToken,
+    [SAVE_KEY]: save
+  });
+  const env = loadCloud(storage, {
+    rotate: { status: 403, json: { ok: false, error: 'token_mismatch' } }
+  });
+  await env.Cloud.init(save);
+  const out = await env.Cloud.rotateRecovery();
+  assert.equal(out.ok, false);
+  assert.equal(out.error, 'token_mismatch');
+  assert.equal(storage.getItem(TOKEN_KEY), oldToken);
+});
+
+test('rotateRecovery: офлайн не меняет токен и возвращает offline', async () => {
+  const id = hex(16);
+  const oldToken = hex(32);
+  const save = JSON.stringify({ playerId: id, lastSeen: 1 });
+  const storage = makeStorage({
+    [ID_KEY]: id,
+    [TOKEN_KEY]: oldToken,
+    [SAVE_KEY]: save
+  });
+  const env = loadCloud(storage, { rotate: 'offline' });
+  await env.Cloud.init(save);
+  const out = await env.Cloud.rotateRecovery();
+  assert.equal(out.ok, false);
+  assert.equal(out.error, 'offline');
+  assert.equal(out.offline, true);
+  assert.equal(storage.getItem(TOKEN_KEY), oldToken);
+});
+
+test('ВК: exportRecovery -> null, rotateRecovery -> web_only', async () => {
+  const id = hex(16);
+  const token = hex(32);
+  const save = JSON.stringify({ playerId: id, lastSeen: 1 });
+  const storage = makeStorage({
+    [ID_KEY]: id,
+    [TOKEN_KEY]: token,
+    [SAVE_KEY]: save
+  });
+  const env = loadCloud(storage);
+  await env.Cloud.init(save);
+  env.Cloud.mode = 'vk';
+  assert.equal(env.Cloud.exportRecovery(), null);
+  assert.equal(env.Cloud.recoveryAcknowledged(), true);
+  const out = await env.Cloud.rotateRecovery();
+  assert.equal(out.ok, false);
+  assert.equal(out.error, 'web_only');
+  assert.equal(env.requests.filter((r) => r.url.indexOf('/save/rotate') >= 0).length, 0);
+});
+
+test('статус облака: saved -> dirty -> saving -> saved и события cloud:status', async () => {
+  const id = hex(16);
+  const token = hex(32);
+  const storage = makeStorage({ [ID_KEY]: id, [TOKEN_KEY]: token });
+  const env = loadCloud(storage);
+  const events = [];
+  env.Sky.Bus.on('cloud:status', (e) => events.push(e));
+  await env.Cloud.init(null);
+  let st = env.Cloud.status();
+  assert.equal(st.state, 'saved');
+  assert.equal(st.mode, 'web');
+  assert.equal(st.pending, false);
+  assert.equal(st.lastError, '');
+  assert.equal(typeof st.lastSyncAt, 'number');
+  assert.equal(env.Cloud.hasUnsynced(), false);
+  const raw = JSON.stringify({ playerId: id, gold: 5 });
+  env.Cloud.queue(raw);
+  st = env.Cloud.status();
+  assert.equal(st.state, 'dirty');
+  assert.equal(st.pending, true);
+  assert.equal(env.Cloud.hasUnsynced(), true);
+  const res = await env.Cloud.flush();
+  assert.equal(res.ok, true);
+  st = env.Cloud.status();
+  assert.equal(st.state, 'saved');
+  assert.equal(st.pending, false);
+  assert.equal(env.Cloud.hasUnsynced(), false);
+  assert.ok(events.some((e) => e.state === 'dirty'));
+  assert.ok(events.some((e) => e.state === 'saving'));
+  assert.ok(events.some((e) => e.state === 'saved'));
+});
+
+test('офлайн init: локальный сейв не теряется, status offline, retry запланирован', async () => {
+  const id = hex(16);
+  const token = hex(32);
+  const save = JSON.stringify({ playerId: id, gold: 7, lastSeen: 1 });
+  const storage = makeStorage({
+    [ID_KEY]: id,
+    [TOKEN_KEY]: token,
+    [SAVE_KEY]: save
+  });
+  const env = loadCloud(storage, { get: 'offline' });
+  const res = await env.Cloud.init(save);
+  assert.equal(res.offline, true);
+  assert.ok(res.save && res.save.gold === 7, 'локальный сейв возвращён');
+  assert.equal(env.Cloud.localRaw, save, 'localRaw не перезаписан');
+  assert.equal(env.Cloud.enabled, false);
+  assert.equal(env.Cloud._deferred, true);
+  const st = env.Cloud.status();
+  assert.equal(st.state, 'offline');
+  assert.equal(st.pending, true);
+  assert.equal(env.Cloud.hasUnsynced(), true);
+  assert.ok(env.timers.length >= 1, 'retry запланирован');
+  assert.equal(env.location.reloaded, 0);
+});
+
+test('ackRecovery привязан к webId и хранится в localStorage', async () => {
+  const id = hex(16);
+  const token = hex(32);
+  const storage = makeStorage({ [ID_KEY]: id, [TOKEN_KEY]: token });
+  const env = loadCloud(storage);
+  await env.Cloud.init(null);
+  assert.equal(env.Cloud.recoveryAcknowledged(), false);
+  env.Cloud.ackRecovery();
+  assert.equal(storage.getItem(RECOVERY_ACK_KEY), id);
+  assert.equal(env.Cloud.recoveryAcknowledged(), true);
 });
 
 /* ------------------------------------------------------------------ */

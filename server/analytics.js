@@ -63,7 +63,20 @@ const EVENT_NAMES = new Set([
   'asset_error',
   'offline_return',
   'consent_accept',
-  'play_click'
+  'play_click',
+  'hub_open',
+  'hub_tab',
+  'reward_claim',
+  'reward_grant',
+  'daily_claim',
+  'order_claim',
+  'leaderboard_open',
+  'purchase',
+  'refund',
+  'charge',
+  'payout',
+  'subscription_activate',
+  'subscription_cancel'
 ]);
 
 /* Запрещённые ключи props. Сравниваем «плоскую» форму без подчёркиваний,
@@ -268,6 +281,30 @@ function appendEvents(config, events, cid, sid) {
   return written;
 }
 
+/* Серверное событие (покупка/возврат/списание/выплата/подписка) в тот же
+   дневной JSONL. Никогда не бросает: недоступный каталог аналитики не
+   должен ломать платёжный поток. Возвращает true только при записи. */
+function appendServerEvent(config, name, props) {
+  try {
+    if (config && config.analyticsEnabled === false) return false;
+    const normalized = typeof name === 'string' ? name.trim().toLowerCase() : '';
+    if (!NAME_RE.test(normalized) || !EVENT_NAMES.has(normalized)) return false;
+    const event = {
+      ts: Date.now(),
+      name: normalized,
+      props: sanitizeProps(props)
+    };
+    appendEvents(config || {}, [event], 'server', 'server');
+    return true;
+  } catch (err) {
+    try {
+      log('[analytics] server event "' + String(name) + '" не записано: ' +
+          (err && err.message ? err.message : String(err)));
+    } catch (e) { /* ignore */ }
+    return false;
+  }
+}
+
 /* ------------------------------------------------------------------ */
 /* HTTP                                                                */
 /* ------------------------------------------------------------------ */
@@ -400,6 +437,7 @@ module.exports = {
   analyticsDir,
   analyticsFile,
   appendEvents,
+  appendServerEvent,
   dayKey,
   rateAllow,
   requestIp,

@@ -64,9 +64,9 @@
     btn.onclick = () => { panel.style.display = panel.style.display === 'flex' ? 'none' : 'flex'; };
 
     add('Золото +50к', () => { Sky.State.game.resources.gold += 50000; Sky.State.changed(); });
-    add('Эликсир +50к', () => { Sky.State.game.resources.elixir += 50000; Sky.State.changed(); });
-    add('Т. эликсир +10к', () => { Sky.State.game.resources.dark += 10000; Sky.State.changed(); });
-    add('Гемы +100', () => { Sky.State.game.resources.gems += 100; Sky.State.changed(); });
+    add('Эфир +50к', () => { Sky.State.game.resources.elixir += 50000; Sky.State.changed(); });
+    add('Мрак +10к', () => { Sky.State.game.resources.dark += 10000; Sky.State.changed(); });
+    add('Алмазы +100', () => { Sky.State.game.resources.gems += 100; Sky.State.changed(); });
     add('Заполнить склады', () => {
       const S = Sky.State;
       for (const c of ['gold', 'elixir', 'dark']) S.game.resources[c] = S.capacity(c);

@@ -1,0 +1,10 @@
+[Unit]
+Description=SkyNew payments daily backup at 04:30
+
+[Timer]
+OnCalendar=*-*-* 04:30:00
+Persistent=true
+Unit=skynew-backup.service
+
+[Install]
+WantedBy=timers.target

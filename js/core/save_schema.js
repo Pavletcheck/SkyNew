@@ -490,6 +490,23 @@
     return total > 0 ? out : null;
   }
 
+  /* Косметические титулы/оформление: объект строк (ключ → id/название),
+     не больше 100 записей и 200 символов на значение. */
+  function normalizeCosmetics(raw) {
+    const out = {};
+    if (!isObj(raw)) return out;
+    let n = 0;
+    for (const k in raw) {
+      if (!hasOwn(raw, k) || !safeKey(k) || isBadKey(k)) continue;
+      if (n >= 100) break;
+      const v = raw[k];
+      if (typeof v !== 'string') continue;
+      out[k] = v.slice(0, 200);
+      n++;
+    }
+    return out;
+  }
+
   function normalizeGemShop(raw) {
     const s = isObj(raw) ? cloneValue(raw) : {};
     const adAt = isObj(s.adAt) ? s.adAt : {};
@@ -518,6 +535,12 @@
     g.lastSeen = clampNum(g.lastSeen, now, 1, MAX_TIMESTAMP);
     g.lastDaily = clampNum(g.lastDaily, 0, 0, MAX_TIMESTAMP);
     g.lastAd = clampNum(g.lastAd, 0, 0, MAX_TIMESTAMP);
+
+    // Additive-поля рекламы/косметики/сезона: безопасные дефолты и границы.
+    g.adDay = (typeof g.adDay === 'string') ? g.adDay.slice(0, 10) : '';
+    g.adCount = clampInt(g.adCount, 0, 0, 50);
+    g.cosmetics = normalizeCosmetics(g.cosmetics);
+    g.seasonSeen = (typeof g.seasonSeen === 'string') ? g.seasonSeen.slice(0, 32) : '';
 
     if (typeof g.playerId !== 'string' || !/^[0-9a-f]{32}$/.test(g.playerId)) {
       g.playerId = newPlayerId();
@@ -695,6 +718,31 @@
     if (raw.lastObstacle != null &&
         (typeof raw.lastObstacle !== 'number' || !Number.isFinite(raw.lastObstacle))) {
       return 'bad_obstacles';
+    }
+    if (raw.adDay != null &&
+        (typeof raw.adDay !== 'string' || raw.adDay.length > 10)) {
+      return 'bad_ad_day';
+    }
+    if (raw.adCount != null &&
+        (typeof raw.adCount !== 'number' || !Number.isFinite(raw.adCount) ||
+         Math.floor(raw.adCount) !== raw.adCount || raw.adCount < 0 || raw.adCount > 50)) {
+      return 'bad_ad_count';
+    }
+    if (raw.cosmetics != null) {
+      if (!isObj(raw.cosmetics)) return 'bad_cosmetics';
+      let entries = 0;
+      for (const k in raw.cosmetics) {
+        if (!hasOwn(raw.cosmetics, k)) continue;
+        if (!safeKey(k)) return 'bad_cosmetics';
+        const v = raw.cosmetics[k];
+        if (typeof v !== 'string' || v.length > 200) return 'bad_cosmetics';
+        entries += 1;
+        if (entries > 100) return 'bad_cosmetics';
+      }
+    }
+    if (raw.seasonSeen != null &&
+        (typeof raw.seasonSeen !== 'string' || raw.seasonSeen.length > 32)) {
+      return 'bad_season_seen';
     }
     for (const k of ['trophies', 'xp', 'shieldUntil', 'quietUntil']) {
       if (raw[k] != null &&

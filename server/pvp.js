@@ -6,9 +6,10 @@
  *      Ищет случайного чужого игрока с облачным сейвом:
  *      Цитадель >= 2, без активного щита, по возможности ближайший TH.
  *      Отдаёт только публичную часть базы (без токенов, аватара и заказов).
- *      Идентификатор соперника — непрозрачный opponentToken
- *      (base64url(playerKey) + HMAC), а не web:<id>/vk:<id>: клиент не
- *      должен узнавать внутренние ключи игроков.
+ *      Идентификатор соперника — непрозрачный opponentToken:
+ *      AES-256-GCM (случайный IV на каждый токен) от playerKey с ключом
+ *      sha256(секрет + domain-separation). Клиент не узнаёт внутренние
+ *      ключи игроков (web:<id>/vk:<id>) из токена.
  *
  *  POST /pvp/result  { opponentToken, attackId, stars, loot, attackerName, ...auth }
  *      Записывает реальный отчёт в defenseLog защитника, списывает лут
@@ -23,6 +24,7 @@
 'use strict';
 
 const crypto = require('crypto');
+const { serverDayKey } = require('./time.js');
 
 const WEB_PLAYER_RE = /^web:[a-f0-9]{32}$/;
 const VK_PLAYER_RE = /^vk:\d+$/;
@@ -31,6 +33,7 @@ const BUILDING_TYPE_RE = /^[a-z0-9_]{1,40}$/;
 
 const MAX_LOG = 20;
 const MAX_ATTACK_IDS = 200;
+const MAX_ATTACKS_PER_DAY = 40;
 const LOOT_SHARE = 0.2;
 /* Попутный ветер даёт до +5% к луту: база 20% (10% за ответную бурю). */
 const MAX_LOOT_BONUS = 1.05;
@@ -40,12 +43,17 @@ const MAX_BUILDINGS = 800;
 const BODY_LIMIT = 16 * 1024;
 const REVENGE_TTL_MS = 24 * 3600 * 1000;
 const REVENGE_COOLDOWN_MS = 12 * 3600 * 1000;
+const TROPHY_LOSS = 8;
+const TROPHY_OFFER_MIN = 20;
+const TROPHY_OFFER_MAX = 35;
+const TOKEN_AAD = 'skyname:pvp-opponent-token:v1';
+const TOKEN_IV_BYTES = 12;
+const TOKEN_TAG_BYTES = 16;
 
-/* Ответная буря: кто уже ответил и когда отвечал в последний раз.
-   Живёт в памяти процесса: после рестарта защита от повторов мягче,
-   зато не трогает ревизию облачного сейва (иначе клиент ловит 409). */
-const REVENGE_USED = new Map();
-const REVENGE_LAST = new Map();
+/* Ответная буря и дневной лимит атак живут в record.pvp облачной записи
+   игрока (переживают рестарт). Map ниже — только запасной путь для
+   игрока без облачной записи (сейв ещё не создан). */
+const FALLBACK_PVP = new Map();
 
 function isPlainObject(value) {
   return !!value && typeof value === 'object' && !Array.isArray(value);
@@ -73,44 +81,57 @@ function base64url(buffer) {
     .replace(/=+$/, '');
 }
 
-function fromBase64url(text) {
-  const s = String(text).replace(/-/g, '+').replace(/_/g, '/');
-  const pad = s.length % 4 === 0 ? '' : '='.repeat(4 - (s.length % 4));
-  return Buffer.from(s + pad, 'base64').toString('utf8');
+function fromBase64urlBuffer(text) {
+  const s = String(text == null ? '' : text);
+  if (!/^[A-Za-z0-9_-]+$/.test(s)) return null;
+  const base = s.replace(/-/g, '+').replace(/_/g, '/');
+  if (base.length % 4 === 1) return null;
+  const pad = base.length % 4 === 0 ? '' : '='.repeat(4 - (base.length % 4));
+  let buf;
+  try {
+    buf = Buffer.from(base + pad, 'base64');
+  } catch (e) {
+    return null;
+  }
+  /* Каноническая проверка: лишние символы/нестандартный паддинг не пройдут. */
+  if (base64url(buf) !== s) return null;
+  return buf;
 }
 
-function tokenSignature(payload, config) {
-  return base64url(
-    crypto.createHmac('sha256', tokenSecret(config)).update(payload, 'utf8').digest()
-  );
+function tokenKey(config) {
+  return crypto.createHash('sha256')
+    .update(TOKEN_AAD + '|' + tokenSecret(config), 'utf8')
+    .digest();
 }
 
-function safeEqualText(a, b) {
-  const left = Buffer.from(String(a), 'utf8');
-  const right = Buffer.from(String(b), 'utf8');
-  return left.length === right.length && crypto.timingSafeEqual(left, right);
-}
-
-/* web:<id>/vk:<id> → opaque token. Токен не раскрывает ключ без секрета. */
+/* web:<id>/vk:<id> → непрозрачный шифрованный токен (AES-256-GCM).
+   Случайный IV на каждый вызов: одинаковый игрок даёт разные токены. */
 function makeOpponentToken(playerKey, config) {
   const key = String(playerKey || '');
   if (!WEB_PLAYER_RE.test(key) && !VK_PLAYER_RE.test(key)) return '';
-  const payload = base64url(Buffer.from(key, 'utf8'));
-  return payload + '.' + tokenSignature(payload, config);
+  const iv = crypto.randomBytes(TOKEN_IV_BYTES);
+  const cipher = crypto.createCipheriv('aes-256-gcm', tokenKey(config), iv);
+  cipher.setAAD(Buffer.from(TOKEN_AAD, 'utf8'));
+  const ciphertext = Buffer.concat([cipher.update(key, 'utf8'), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return base64url(Buffer.concat([iv, tag, ciphertext]));
 }
 
-/* Обратная операция с проверкой HMAC. null — токен битый/поддельный. */
+/* Обратная операция с проверкой целостности GCM. null — токен битый/поддельный. */
 function decodeOpponentToken(token, config) {
   const text = token == null ? '' : String(token);
-  const dot = text.indexOf('.');
-  if (dot <= 0 || dot !== text.lastIndexOf('.')) return null;
-  const payload = text.slice(0, dot);
-  const signature = text.slice(dot + 1);
-  if (!/^[A-Za-z0-9_-]+$/.test(payload) || !/^[A-Za-z0-9_-]+$/.test(signature)) return null;
-  if (!safeEqualText(tokenSignature(payload, config), signature)) return null;
+  if (!text || text.length > 512) return null;
+  const raw = fromBase64urlBuffer(text);
+  if (!raw || raw.length < TOKEN_IV_BYTES + TOKEN_TAG_BYTES + 1) return null;
+  const iv = raw.subarray(0, TOKEN_IV_BYTES);
+  const tag = raw.subarray(TOKEN_IV_BYTES, TOKEN_IV_BYTES + TOKEN_TAG_BYTES);
+  const ciphertext = raw.subarray(TOKEN_IV_BYTES + TOKEN_TAG_BYTES);
   let key;
   try {
-    key = fromBase64url(payload);
+    const decipher = crypto.createDecipheriv('aes-256-gcm', tokenKey(config), iv);
+    decipher.setAAD(Buffer.from(TOKEN_AAD, 'utf8'));
+    decipher.setAuthTag(tag);
+    key = Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString('utf8');
   } catch (e) {
     return null;
   }
@@ -144,6 +165,144 @@ function isShielded(save, now) {
   if (isFinite(until) && until > now) return true;
   const quiet = Number(save && save.quietUntil);
   return isFinite(quiet) && quiet > now;
+}
+
+/* ---------- серверное состояние PvP в record.pvp ---------- */
+
+/* record.pvp = {
+ *   day: 'YYYY-MM-DD', dayCount: n,           — дневной лимит атак (Москва)
+ *   used: { '<revengeId>': ts }, lastTs: ts,  — ответные бури
+ *   offer: { day, value }                     — кубки за победу на сутки
+ * }
+ * Неизвестные поля сохраняем: запись может использоваться и другими
+ * серверными подсистемами. */
+function normalizePvpState(raw) {
+  const src = isPlainObject(raw) ? raw : {};
+  const state = Object.assign({}, src);
+  state.day = typeof src.day === 'string' ? src.day : '';
+  state.dayCount = clampInt(src.dayCount, 0, 100000000);
+  state.lastTs = clampInt(src.lastTs, 0, Number.MAX_SAFE_INTEGER);
+  const used = {};
+  if (isPlainObject(src.used)) {
+    for (const key of Object.keys(src.used)) {
+      if (!/^\d{1,12}$/.test(key)) continue;
+      const ts = clampInt(src.used[key], 0, Number.MAX_SAFE_INTEGER);
+      if (ts > 0) used[key] = ts;
+    }
+  }
+  state.used = used;
+  if (isPlainObject(src.offer) && typeof src.offer.day === 'string') {
+    state.offer = {
+      day: src.offer.day,
+      value: clampInt(src.offer.value, TROPHY_OFFER_MIN, TROPHY_OFFER_MAX)
+    };
+  } else {
+    delete state.offer;
+  }
+  return state;
+}
+
+/* Чтение record без записи: сначала публичный peekMeta (если появится в
+   CloudStore), затем приватный _read текущего cloud.js. */
+function readPvpState(cloud, player) {
+  if (cloud && typeof cloud === 'object') {
+    try {
+      if (typeof cloud.peekMeta === 'function') {
+        const meta = cloud.peekMeta(player);
+        if (meta && typeof meta === 'object') {
+          return {
+            state: normalizePvpState(meta.pvp),
+            save: isPlainObject(meta.save) ? meta.save : null,
+            found: true
+          };
+        }
+      }
+    } catch (e) { /* пробуем другие пути */ }
+    try {
+      if (typeof cloud._read === 'function') {
+        const record = cloud._read(player);
+        if (record && typeof record === 'object') {
+          return {
+            state: normalizePvpState(record.pvp),
+            save: isPlainObject(record.save) ? record.save : null,
+            found: true
+          };
+        }
+      }
+    } catch (e) { /* пробуем peek */ }
+    try {
+      if (typeof cloud.peek === 'function') {
+        const peeked = cloud.peek(player);
+        if (peeked && typeof peeked === 'object') {
+          return {
+            state: normalizePvpState(peeked.pvp),
+            save: isPlainObject(peeked.save) ? peeked.save : null,
+            found: true
+          };
+        }
+      }
+    } catch (e) { /* нет записи */ }
+  }
+  const fallback = FALLBACK_PVP.get(String(player || ''));
+  return {
+    state: normalizePvpState(fallback),
+    save: null,
+    found: false
+  };
+}
+
+/* Атомарное изменение record.pvp через cloud.update (ревизия растёт).
+   mutate(state) возвращает {ok:false,...} — запись не меняется. */
+function mutatePvpState(cloud, player, mutate) {
+  if (!cloud || typeof cloud.update !== 'function' || !player) {
+    return { ok: false, error: 'not_found' };
+  }
+  return cloud.update(player, function (save, record) {
+    const state = normalizePvpState(record.pvp);
+    const result = mutate(state, save, record);
+    if (!result || result.ok !== true) {
+      return result && typeof result === 'object'
+        ? result
+        : { ok: false, error: 'bad_pvp_state' };
+    }
+    record.pvp = state;
+    return result;
+  });
+}
+
+function fallbackMutatePvp(player, mutate) {
+  const key = String(player || '');
+  const state = normalizePvpState(FALLBACK_PVP.get(key));
+  const result = mutate(state);
+  if (!result || result.ok !== true) return result || { ok: false, error: 'bad_pvp_state' };
+  FALLBACK_PVP.set(key, state);
+  return result;
+}
+
+/* ---------- кубки: предложение 20..35 и серверная дельта ---------- */
+
+function trophyOfferFor(playerKey, now, pvp) {
+  const day = serverDayKey(now);
+  if (isPlainObject(pvp) && isPlainObject(pvp.offer) && pvp.offer.day === day) {
+    const value = Math.round(Number(pvp.offer.value));
+    if (Number.isFinite(value)) {
+      return Math.max(TROPHY_OFFER_MIN, Math.min(TROPHY_OFFER_MAX, value));
+    }
+  }
+  const digest = crypto.createHash('sha256')
+    .update(String(playerKey || '') + '|' + day + '|trophy-offer-v1', 'utf8')
+    .digest();
+  return TROPHY_OFFER_MIN + (digest[0] % (TROPHY_OFFER_MAX - TROPHY_OFFER_MIN + 1));
+}
+
+/* Та же формула, что в js/ui/pvp.js: 2–3★ +offer, 1★ max(1, floor(offer/2)),
+   0★ −8. Ответ всегда положительный или TROPHY_LOSS. */
+function trophyDelta(stars, offer) {
+  const s = clampInt(stars, 0, 3);
+  const n = clampInt(offer, TROPHY_OFFER_MIN, TROPHY_OFFER_MAX);
+  if (s >= 2) return n;
+  if (s === 1) return Math.max(1, Math.floor(n / 2));
+  return -TROPHY_LOSS;
 }
 
 /* ---------- авторизация (те же правила, что у /save/*) ---------- */
@@ -201,13 +360,15 @@ function publicOpponent(record, now, config) {
   const name = typeof save.name === 'string' && save.name.trim()
     ? save.name.trim().slice(0, 40)
     : 'Игрок';
+  const trophyOffer = trophyOfferFor(record.player, now, record.pvp);
 
   return {
-    /* Внутренний ключ (web:/vk:) наружу не отдаём — только HMAC-токен. */
+    /* Внутренний ключ (web:/vk:) наружу не отдаём — только GCM-токен. */
     token: makeOpponentToken(record.player, config),
     name: name,
     th: th,
     trophies: clampInt(save.trophies, 0, 10000000),
+    trophyOffer: trophyOffer,
     buildings: out,
     resources: {
       gold: clampInt(res.gold, 0, 1e12),
@@ -331,6 +492,10 @@ function applyAttack(save, opts) {
   }
 
   const stars = clampInt(opts.stars, 0, 3);
+  const offer = opts.trophyOffer == null
+    ? trophyOfferFor(opts.defenderKey || '', opts.now, opts.defenderPvp)
+    : clampInt(opts.trophyOffer, TROPHY_OFFER_MIN, TROPHY_OFFER_MAX);
+  const trophies = trophyDelta(stars, offer);
   const seq = clampInt(save.raidSeq, 0, Number.MAX_SAFE_INTEGER - 1) + 1;
   save.raidSeq = seq;
 
@@ -345,7 +510,8 @@ function applyAttack(save, opts) {
     real: true,
     attacker: opts.attackerName || 'Игрок',
     attackerToken: opts.attackerToken || '',
-    attackId: opts.attackId
+    attackId: opts.attackId,
+    trophies: trophies
   };
 
   save.defenseLog.unshift(entry);
@@ -362,7 +528,7 @@ function applyAttack(save, opts) {
   }
   save.raidPending = true;
 
-  return { ok: true, loss: loss, id: seq, stars: stars };
+  return { ok: true, loss: loss, id: seq, stars: stars, trophyOffer: offer, trophies: trophies };
 }
 
 /* ---------- HTTP ---------- */
@@ -508,12 +674,14 @@ async function handlePvpRequest(req, res, url, config, cloud, corsHeaders) {
       sendJson(res, 409, { ok: false, error: 'revenge_expired' }, jsonHeaders);
       return true;
     }
-    if (REVENGE_USED.get(auth.player + '|' + entry.id)) {
+    const pvpRead = readPvpState(cloud, auth.player);
+    const pvp = pvpRead.state;
+    if (pvp.used[String(entry.id)]) {
       sendJson(res, 409, { ok: false, error: 'revenge_used' }, jsonHeaders);
       return true;
     }
-    const last = REVENGE_LAST.get(auth.player) || 0;
-    if (now - last < REVENGE_COOLDOWN_MS) {
+    const last = pvp.lastTs || 0;
+    if (last && now - last < REVENGE_COOLDOWN_MS) {
       sendJson(res, 429, {
         ok: false, error: 'revenge_cooldown',
         retryIn: REVENGE_COOLDOWN_MS - (now - last)
@@ -590,34 +758,40 @@ async function handlePvpRequest(req, res, url, config, cloud, corsHeaders) {
       ? body.attackerName.trim().slice(0, 32)
       : 'Игрок';
     const loot = isPlainObject(body.loot) ? body.loot : {};
+    const now = Date.now();
+    const today = serverDayKey(now);
+    const pvpRead = readPvpState(cloud, auth.player);
+    const pvp = pvpRead.state;
+    const revengeToken = body.opponentToken == null ? '' : String(body.opponentToken);
 
     /* Ответная буря: проверяем, что это ответ на реальную запись из
        собственного журнала, не старше 24 часов, и что 12-часовой
-       кулдаун ещё не истёк. */
+       кулдаун ещё не истёк. Использование и время живут в record.pvp. */
     const revengeId = clampInt(body.revengeId, 0, 1000000000);
     let revengeEntry = null;
     if (revengeId > 0) {
       const self = cloud.peek(auth.player);
       const log = (self && self.save && Array.isArray(self.save.defenseLog)) ? self.save.defenseLog : [];
       revengeEntry = log.find(function (e) {
-        return e && e.real === true && Number(e.id) === revengeId &&
-          e.attackerToken === body.opponentToken;
+        if (!e || e.real !== true || Number(e.id) !== revengeId) return false;
+        if (revengeToken && e.attackerToken === revengeToken) return true;
+        /* Токены теперь случайные (AES-GCM IV), поэтому сверяем ключ. */
+        return decodeOpponentToken(e.attackerToken, config) === opponentKey;
       }) || null;
       if (!revengeEntry) {
         sendJson(res, 400, { ok: false, error: 'bad_revenge' }, jsonHeaders);
         return true;
       }
-      const now = Date.now();
       if (now - Number(revengeEntry.at || 0) > REVENGE_TTL_MS) {
         sendJson(res, 409, { ok: false, error: 'revenge_expired' }, jsonHeaders);
         return true;
       }
-      if (REVENGE_USED.get(auth.player + '|' + revengeId)) {
+      if (pvp.used[String(revengeId)]) {
         sendJson(res, 409, { ok: false, error: 'revenge_used' }, jsonHeaders);
         return true;
       }
-      const last = REVENGE_LAST.get(auth.player) || 0;
-      if (now - last < REVENGE_COOLDOWN_MS) {
+      const last = pvp.lastTs || 0;
+      if (last && now - last < REVENGE_COOLDOWN_MS) {
         sendJson(res, 429, {
           ok: false, error: 'revenge_cooldown',
           retryIn: REVENGE_COOLDOWN_MS - (now - last)
@@ -626,14 +800,25 @@ async function handlePvpRequest(req, res, url, config, cloud, corsHeaders) {
       }
     }
 
+    /* Дневной лимит атак по московскому дню: хранится в record.pvp. */
+    const usedToday = pvp.day === today ? pvp.dayCount : 0;
+    if (usedToday >= MAX_ATTACKS_PER_DAY) {
+      sendJson(res, 429, {
+        ok: false, error: 'attack_limit', day: today,
+        limit: MAX_ATTACKS_PER_DAY
+      }, jsonHeaders);
+      return true;
+    }
+
     const lootBonusRaw = Number(body.lootBonus);
     const lootBonus = isFinite(lootBonusRaw)
       ? Math.max(1, Math.min(MAX_LOOT_BONUS, lootBonusRaw)) : 1;
     const lootShare = LOOT_SHARE * (revengeEntry ? 0.5 : 1) * lootBonus;
 
-    const outcome = cloud.update(opponentKey, function (save) {
-      return applyAttack(save, {
-        now: Date.now(),
+    const outcome = cloud.update(opponentKey, function (save, record) {
+      const offer = trophyOfferFor(record.player || opponentKey, now, record.pvp);
+      const res = applyAttack(save, {
+        now: now,
         attackId: attackId,
         stars: clampInt(body.stars, 0, 3),
         loot: {
@@ -643,8 +828,18 @@ async function handlePvpRequest(req, res, url, config, cloud, corsHeaders) {
         },
         attackerName: attackerName,
         attackerToken: makeOpponentToken(auth.player, config),
-        lootShare: lootShare
+        lootShare: lootShare,
+        defenderKey: opponentKey,
+        trophyOffer: offer
       });
+      if (!res || res.ok !== true) return res;
+      /* Фиксируем предложение кубков защитника на сутки в его record.pvp. */
+      const defenderPvp = normalizePvpState(record.pvp);
+      if (!isPlainObject(defenderPvp.offer) || defenderPvp.offer.day !== today) {
+        defenderPvp.offer = { day: today, value: offer };
+      }
+      record.pvp = defenderPvp;
+      return res;
     });
 
     if (!outcome.ok) {
@@ -664,9 +859,29 @@ async function handlePvpRequest(req, res, url, config, cloud, corsHeaders) {
       return true;
     }
 
-    if (revengeEntry) {
-      REVENGE_USED.set(auth.player + '|' + revengeId, Date.now());
-      REVENGE_LAST.set(auth.player, Date.now());
+    /* Фиксируем лимит/ответную бурю атакующего в record.pvp. Если облачной
+       записи ещё нет — запасной in-memory счётчик (до перезапуска). */
+    const commitAttacker = function (state) {
+      if (state.day !== today) {
+        state.day = today;
+        state.dayCount = 0;
+      }
+      state.dayCount = clampInt(state.dayCount, 0, 100000000) + 1;
+      if (revengeEntry) {
+        const used = {};
+        for (const key of Object.keys(state.used)) {
+          const ts = Number(state.used[key]) || 0;
+          if (ts > 0 && now - ts <= REVENGE_TTL_MS) used[key] = ts;
+        }
+        used[String(revengeId)] = now;
+        state.used = used;
+        state.lastTs = now;
+      }
+      return { ok: true };
+    };
+    const saved = mutatePvpState(cloud, auth.player, commitAttacker);
+    if (!saved || saved.ok !== true) {
+      fallbackMutatePvp(auth.player, commitAttacker);
     }
 
     sendJson(res, 200, {
@@ -675,7 +890,10 @@ async function handlePvpRequest(req, res, url, config, cloud, corsHeaders) {
       rev: outcome.rev,
       revenge: !!revengeEntry,
       /* Фактически списанный лут — клиент обязан сверить локальные ресурсы. */
-      loss: outcome.result.loss
+      loss: outcome.result.loss,
+      /* Серверная дельта кубков (та же формула, что на клиенте). */
+      trophies: outcome.result.trophies,
+      trophyOffer: outcome.result.trophyOffer
     }, jsonHeaders);
     return true;
   }
@@ -697,5 +915,14 @@ module.exports = {
   MAX_LOOT_SHARE,
   SHIELD_MS,
   MAX_LOG,
-  MAX_ATTACK_IDS
+  MAX_ATTACK_IDS,
+  MAX_ATTACKS_PER_DAY,
+  TROPHY_LOSS,
+  TROPHY_OFFER_MIN,
+  TROPHY_OFFER_MAX,
+  trophyOfferFor,
+  trophyDelta,
+  REVENGE_TTL_MS,
+  REVENGE_COOLDOWN_MS,
+  resetFallbackPvp: function () { FALLBACK_PVP.clear(); }
 };

@@ -43,10 +43,111 @@
 
   function consentGate() { return document.getElementById('consent-gate'); }
 
+  let consentKeyHandler = null;
+  let consentLastFocus = null;
+  let consentInertPrev = null;
+  let consentOpen = false;
+
+  function consentFocusables(gate) {
+    if (!gate || typeof gate.querySelectorAll !== 'function') return [];
+    let nodes;
+    try {
+      nodes = gate.querySelectorAll(
+        'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),' +
+        'textarea:not([disabled]),[tabindex]:not([tabindex="-1"])'
+      );
+    } catch (e) { return []; }
+    const out = [];
+    for (let i = 0; i < nodes.length; i++) {
+      const el = nodes[i];
+      if (!el) continue;
+      if (el.hidden) continue;
+      if (el.getAttribute && el.getAttribute('aria-hidden') === 'true') continue;
+      if (typeof el.getClientRects === 'function' && el.getClientRects().length === 0 &&
+          el.offsetParent === null) continue;
+      out.push(el);
+    }
+    return out;
+  }
+
+  function setConsentBackgroundInert(on) {
+    const app = document.getElementById('app');
+    if (!app) return;
+    if (on) {
+      if (consentInertPrev) return;
+      let wasInert = false;
+      try { wasInert = app.hasAttribute('inert'); } catch (e) { wasInert = false; }
+      consentInertPrev = {
+        el: app,
+        inert: wasInert,
+        ariaHidden: app.getAttribute ? app.getAttribute('aria-hidden') : null
+      };
+      try { app.setAttribute('aria-hidden', 'true'); } catch (e) { /* ignore */ }
+      try { app.setAttribute('inert', ''); } catch (e) { /* ignore */ }
+      try { if ('inert' in app) app.inert = true; } catch (e) { /* ignore */ }
+    } else {
+      const prev = consentInertPrev;
+      consentInertPrev = null;
+      if (!prev || !prev.el) return;
+      if (prev.ariaHidden == null) {
+        try { prev.el.removeAttribute('aria-hidden'); } catch (e) { /* ignore */ }
+      } else {
+        try { prev.el.setAttribute('aria-hidden', prev.ariaHidden); } catch (e) { /* ignore */ }
+      }
+      if (!prev.inert) {
+        try { prev.el.removeAttribute('inert'); } catch (e) { /* ignore */ }
+        try { if ('inert' in prev.el) prev.el.inert = false; } catch (e) { /* ignore */ }
+      }
+    }
+  }
+
+  function focusConsentEntry(gate) {
+    const cb = document.getElementById('consent-check');
+    const btn = document.getElementById('consent-accept');
+    const target = cb || (btn && !btn.disabled ? btn : null) ||
+      (gate && (gate.querySelector('.consent-card') || gate));
+    if (!target || typeof target.focus !== 'function') return;
+    try { target.focus({ preventScroll: true }); }
+    catch (e) { try { target.focus(); } catch (e2) { /* ignore */ } }
+  }
+
   function hideConsentGate() {
     const gate = consentGate();
+    const wasOpen = consentOpen;
+    consentOpen = false;
+    if (consentKeyHandler) {
+      try { document.removeEventListener('keydown', consentKeyHandler, true); } catch (e) { /* ignore */ }
+      consentKeyHandler = null;
+    }
     if (gate) gate.classList.add('hidden');
+    setConsentBackgroundInert(false);
     try { document.body.classList.remove('sky-consent-open'); } catch (e) { /* ignore */ }
+    if (!wasOpen) return;
+    // Возвращаем фокус на элемент, с которого открыли гейт, иначе на «Играть».
+    const prev = consentLastFocus;
+    consentLastFocus = null;
+    const fallback = document.getElementById('btn-play');
+    let target = prev && prev !== document.body && typeof prev.focus === 'function' ? prev : null;
+    if (target && gate && typeof gate.contains === 'function' && gate.contains(target)) target = null;
+    let connected = true;
+    if (target) {
+      try {
+        connected = typeof document.body.contains === 'function'
+          ? document.body.contains(target) : !!target.isConnected;
+      } catch (e) { connected = false; }
+    }
+    const isHidden = function (el) {
+      return !!(el && el.classList && el.classList.contains('hidden'));
+    };
+    if (!target || !connected) target = fallback;
+    if (!target || isHidden(target)) {
+      const gear = document.getElementById('btn-settings');
+      target = (fallback && !isHidden(fallback)) ? fallback : (gear && !isHidden(gear) ? gear : null);
+    }
+    if (target && typeof target.focus === 'function') {
+      try { target.focus({ preventScroll: true }); }
+      catch (e) { try { target.focus(); } catch (e2) { /* ignore */ } }
+    }
   }
 
   function showConsentGate() {
@@ -58,8 +159,48 @@
     const cb = document.getElementById('consent-check');
     if (btn) btn.textContent = 'Продолжить';
     if (cb && btn) { cb.checked = false; btn.disabled = true; }
+    if (!consentOpen) {
+      consentLastFocus = (document.activeElement && document.activeElement !== document.body)
+        ? document.activeElement : document.getElementById('btn-play');
+    }
+    consentOpen = true;
     gate.classList.remove('hidden');
+    setConsentBackgroundInert(true);
     try { document.body.classList.add('sky-consent-open'); } catch (e) { /* ignore */ }
+
+    if (!consentKeyHandler) {
+      consentKeyHandler = function (ev) {
+        if (!consentOpen || !gate || gate.classList.contains('hidden')) return;
+        if (ev.key === 'Escape' || ev.key === 'Esc') {
+          // Без согласия гейт не закрывается — гасим событие, чтобы не
+          // дёргать нижележащие модалки.
+          ev.preventDefault();
+          if (typeof ev.stopPropagation === 'function') ev.stopPropagation();
+          return;
+        }
+        if (ev.key !== 'Tab') return;
+        const items = consentFocusables(gate);
+        if (!items.length) {
+          ev.preventDefault();
+          const card = gate.querySelector('.consent-card') || gate;
+          try { card.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+          return;
+        }
+        const active = document.activeElement;
+        const idx = items.indexOf(active);
+        if (ev.shiftKey) {
+          if (idx <= 0) {
+            ev.preventDefault();
+            try { items[items.length - 1].focus(); } catch (e) { /* ignore */ }
+          }
+        } else if (idx === -1 || idx === items.length - 1) {
+          ev.preventDefault();
+          try { items[0].focus(); } catch (e) { /* ignore */ }
+        }
+      };
+      try { document.addEventListener('keydown', consentKeyHandler, true); } catch (e) { /* ignore */ }
+    }
+    focusConsentEntry(gate);
   }
 
   function initConsent() {

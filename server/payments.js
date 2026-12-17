@@ -33,13 +33,14 @@ const fs = require('fs');
 const path = require('path');
 const querystring = require('querystring');
 const { CloudStore, handleCloudRequest } = require('./cloud.js');
-const { handlePvpRequest } = require('./pvp.js');
+const { handlePvpRequest, townHallLevel } = require('./pvp.js');
+const { serverNow, serverDayKey, serverWeekKey } = require('./time.js');
 
 /* Аналитика: модуль создаёт отдельный агент. Require ленивый и в try/catch —
    если server/analytics.js ещё нет, /e отвечает 200 {ok:true, disabled:true}
    и сервер платежей продолжает работать. */
 let analyticsModule;
-function loadAnalytics() {
+function loadAnalyticsModule() {
   if (analyticsModule === undefined) {
     try {
       analyticsModule = require('./analytics.js');
@@ -50,9 +51,27 @@ function loadAnalytics() {
       analyticsModule = null;
     }
   }
-  return analyticsModule && typeof analyticsModule.handleAnalytics === 'function'
-    ? analyticsModule
-    : null;
+  return analyticsModule || null;
+}
+
+function loadAnalytics() {
+  const mod = loadAnalyticsModule();
+  return mod && typeof mod.handleAnalytics === 'function' ? mod : null;
+}
+
+/* Серверное событие аналитики (покупка/возврат/списание/подписка).
+   Никогда не ломает платёжный поток: при любой ошибке — только warning. */
+function trackServerEvent(config, name, props) {
+  try {
+    if (!config || config.analyticsEnabled === false) return false;
+    const mod = loadAnalyticsModule();
+    if (!mod || typeof mod.appendServerEvent !== 'function') return false;
+    return mod.appendServerEvent(config, name, props) === true;
+  } catch (err) {
+    log('[analytics] server event "' + String(name) + '" не записано: ' +
+        (err && err.message ? err.message : String(err)));
+    return false;
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -173,12 +192,32 @@ function normalizeConfig(source) {
     prodamusTestMode: /^(1|true|yes|on)$/i.test(
       String(env.PRODAMUS_TEST_MODE == null ? '' : env.PRODAMUS_TEST_MODE).trim()
     ),
-    /* Секрет HMAC для непрозрачных PvP-токенов соперника. Отдельный
+    /* Секрет шифрования непрозрачных PvP-токенов соперника. Отдельный
        PVP_TOKEN_SECRET предпочтителен; иначе pvp.js берёт VK_APP_SECRET /
        PRODAMUS_SECRET, а без них — случайный секрет процесса. */
     pvpTokenSecret: env.PVP_TOKEN_SECRET == null ? '' : String(env.PVP_TOKEN_SECRET).trim(),
-    cloudMaxBytes: toInt(env.CLOUD_MAX_BYTES, 512 * 1024) || 512 * 1024
+    cloudMaxBytes: toInt(env.CLOUD_MAX_BYTES, 512 * 1024) || 512 * 1024,
+    /* Kill switch новых платежей по каналам: 1/true/on — канал выключен.
+       Возвраты и уже созданные платежи продолжают обрабатываться. */
+    killVkPayments: /^(1|true|yes|on)$/i.test(
+      String(env.KILL_VK_PAYMENTS == null ? '' : env.KILL_VK_PAYMENTS).trim()
+    ),
+    killWebPayments: /^(1|true|yes|on)$/i.test(
+      String(env.KILL_WEB_PAYMENTS == null ? '' : env.KILL_WEB_PAYMENTS).trim()
+    ),
+    /* Минимальный свободный объём диска для /health (МБ, по умолчанию 64). */
+    minFreeMb: parseNonNegativeInt(env.MIN_FREE_MB, 64),
+    /* ANALYTICS_DISABLED=1 — не писать серверные события аналитики. */
+    analyticsEnabled: !/^(1|true|yes|on)$/i.test(
+      String(env.ANALYTICS_DISABLED == null ? '' : env.ANALYTICS_DISABLED).trim()
+    )
   };
+}
+
+function parseNonNegativeInt(value, fallback) {
+  if (value == null || String(value).trim() === '') return fallback;
+  const n = Number(value);
+  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : fallback;
 }
 
 /* Признак результата normalizeConfig(), а не сырого env: в env таких
@@ -873,6 +912,168 @@ function flattenForm(data) {
 /* HTTP-утилиты                                                        */
 /* ------------------------------------------------------------------ */
 
+/* ------------------------------------------------------------------ */
+/* Health, лидерборд, статус платежей                                  */
+/* ------------------------------------------------------------------ */
+
+const HEALTH_TTL_MS = 5000;
+const DEFAULT_MIN_FREE_MB = 64;
+const HEALTH_CACHE = new WeakMap();
+const HEALTH_FALLBACK = { at: 0, result: null, lastLoggedError: '' };
+
+function healthCacheEntry(config) {
+  if (config && (typeof config === 'object' || typeof config === 'function')) {
+    let entry = HEALTH_CACHE.get(config);
+    if (!entry) {
+      entry = { at: 0, result: null, lastLoggedError: '' };
+      HEALTH_CACHE.set(config, entry);
+    }
+    return entry;
+  }
+  return HEALTH_FALLBACK;
+}
+
+function probeHealth(config) {
+  const dir = config && config.dataDir
+    ? String(config.dataDir)
+    : path.join(__dirname, 'data');
+  const probe = path.join(dir, '.health-' + process.pid + '-' +
+    crypto.randomBytes(4).toString('hex'));
+  try {
+    const fd = fs.openSync(probe, 'w');
+    try { fs.writeSync(fd, 'ok'); } finally { fs.closeSync(fd); }
+    try { fs.unlinkSync(probe); } catch (e) { /* не критично */ }
+  } catch (err) {
+    return { status: 503, payload: { ok: false, error: 'data_dir_unwritable' } };
+  }
+
+  try {
+    if (typeof fs.statfsSync === 'function') {
+      const st = fs.statfsSync(dir);
+      const bsize = Number(st && st.bsize);
+      const bavail = Number(st && (st.bavail != null ? st.bavail : st.bfree));
+      if (Number.isFinite(bsize) && bsize > 0 && Number.isFinite(bavail) && bavail >= 0) {
+        const freeMb = Math.floor((bavail * bsize) / (1024 * 1024));
+        const minFreeMb = config && config.minFreeMb != null &&
+          Number.isFinite(Number(config.minFreeMb))
+          ? Math.max(0, Math.floor(Number(config.minFreeMb)))
+          : DEFAULT_MIN_FREE_MB;
+        if (freeMb < minFreeMb) {
+          return {
+            status: 503,
+            payload: { ok: false, error: 'disk_low', freeMb: freeMb, minFreeMb: minFreeMb }
+          };
+        }
+      }
+    }
+  } catch (err) {
+    /* statfs недоступен на некоторых ФС — не валим health из-за этого. */
+  }
+
+  return { status: 200, payload: { ok: true } };
+}
+
+function healthResult(config) {
+  const entry = healthCacheEntry(config);
+  const now = Date.now();
+  if (entry.result && now - entry.at < HEALTH_TTL_MS) return entry.result;
+  const result = probeHealth(config);
+  entry.at = now;
+  entry.result = result;
+  return result;
+}
+
+function handleHealth(res, config, corsHeaders) {
+  const result = healthResult(config);
+  const entry = healthCacheEntry(config);
+  if (result.status === 200) {
+    entry.lastLoggedError = '';
+  } else {
+    const errorKey = String((result.payload && result.payload.error) || 'error');
+    if (entry.lastLoggedError !== errorKey) {
+      entry.lastLoggedError = errorKey;
+      log('[health] ' + errorKey +
+          (result.payload && result.payload.freeMb != null
+            ? ' freeMb=' + result.payload.freeMb + ' minFreeMb=' + result.payload.minFreeMb
+            : ''));
+    }
+  }
+  sendJson(res, result.status, result.payload, corsHeaders);
+}
+
+const LEADERBOARD_LIMIT = 50;
+const LEADERBOARD_LEAGUES = [
+  { min: 0, name: 'Лига Бриза' },
+  { min: 400, name: 'Лига Ветров' },
+  { min: 1000, name: 'Лига Гроз' },
+  { min: 1800, name: 'Небесная лига' },
+  { min: 3000, name: 'Легенды небес' }
+];
+
+function leaderboardLeague(trophies) {
+  let name = LEADERBOARD_LEAGUES[0].name;
+  for (let i = 0; i < LEADERBOARD_LEAGUES.length; i++) {
+    if (trophies >= LEADERBOARD_LEAGUES[i].min) name = LEADERBOARD_LEAGUES[i].name;
+  }
+  return name;
+}
+
+/* Топ-N (по умолчанию 50, не больше LEADERBOARD_LIMIT) только по публичным
+   полям: без player/token/сейва/ресурсов. */
+function buildLeaderboard(cloud, limit) {
+  const max = Number.isFinite(Number(limit))
+    ? Math.max(1, Math.min(LEADERBOARD_LIMIT, Math.floor(Number(limit))))
+    : LEADERBOARD_LIMIT;
+  let records = [];
+  try {
+    if (cloud && typeof cloud.saves === 'function') records = cloud.saves();
+  } catch (err) {
+    records = [];
+  }
+  const list = [];
+  if (Array.isArray(records)) {
+    for (let i = 0; i < records.length; i++) {
+      const record = records[i];
+      if (!record || !isPlainObject(record.save)) continue;
+      const save = record.save;
+      const trophiesRaw = save.trophies == null ? 0 : Number(save.trophies);
+      if (!Number.isFinite(trophiesRaw) || trophiesRaw < 0 || trophiesRaw > 10000000) continue;
+      const th = townHallLevel(save);
+      if (!Number.isFinite(th) || th < 1) continue;
+      const xpRaw = save.xp == null ? 0 : Number(save.xp);
+      const xp = Number.isFinite(xpRaw) && xpRaw >= 0 && xpRaw <= 1000000000
+        ? Math.floor(xpRaw) : 0;
+      const name = typeof save.name === 'string' && save.name.trim()
+        ? save.name.trim().slice(0, 32)
+        : 'Игрок';
+      const trophies = Math.floor(trophiesRaw);
+      list.push({
+        name: name,
+        th: Math.max(1, Math.min(100, Math.floor(th))),
+        trophies: trophies,
+        xp: xp,
+        league: leaderboardLeague(trophies)
+      });
+    }
+  }
+  list.sort(function (a, b) {
+    if (b.trophies !== a.trophies) return b.trophies - a.trophies;
+    if (b.xp !== a.xp) return b.xp - a.xp;
+    return a.name < b.name ? -1 : (a.name > b.name ? 1 : 0);
+  });
+  const players = list.slice(0, max).map(function (item, index) {
+    return {
+      rank: index + 1,
+      name: item.name,
+      th: item.th,
+      trophies: item.trophies,
+      xp: item.xp,
+      league: item.league
+    };
+  });
+  return { updatedAt: new Date().toISOString(), players: players };
+}
+
 function log(message) {
   console.log(new Date().toISOString() + ' ' + message);
 }
@@ -1026,7 +1227,7 @@ async function handlePayments(req, res, config, store, cors, cloud) {
     handleGetItem(res, params, config, cors);
     return;
   }
-  handleOrderStatusChange(res, params, store, cors, cloud);
+  handleOrderStatusChange(res, params, store, cors, cloud, config);
 }
 
 function handleGetItem(res, params, config, cors) {
@@ -1069,7 +1270,7 @@ function revokeCloudGems(cloud, playerKey, gems, orderId) {
   }
 }
 
-function handleOrderStatusChange(res, params, store, cors, cloud) {
+function handleOrderStatusChange(res, params, store, cors, cloud, config) {
   const status = params.status;
 
   /* VK присылает числовой order_id; строки вида __proto__ не пускаем. */
@@ -1079,6 +1280,13 @@ function handleOrderStatusChange(res, params, store, cors, cloud) {
   }
 
   if (status === 'chargeable') {
+    /* Kill switch: новые начисления VK выключены, но возвраты ниже
+       продолжают обрабатываться (бухгалтерия и откат баланса). */
+    if (config && config.killVkPayments) {
+      log('[payments] chargeable отклонён: KILL_VK_PAYMENTS order=' + String(params.order_id));
+      sendJson(res, 200, vkError(1, 'Приём платежей ВКонтакте временно приостановлен', false), cors);
+      return;
+    }
     const result = store.charge(params);
     if (result.error === 'unknown_item') {
       log('[payments] chargeable unknown item=' + String(params.item) + ' order=' + params.order_id);
@@ -1091,6 +1299,17 @@ function handleOrderStatusChange(res, params, store, cors, cloud) {
     }
 
     const order = result.order;
+    if (!result.duplicate) {
+      trackServerEvent(config, 'purchase', {
+        channel: 'vk',
+        order: order.order_id,
+        sku: order.item,
+        gems: order.gems,
+        price: order.price,
+        currency: 'votes',
+        test: order.test === true
+      });
+    }
     log('[payments] chargeable order=' + order.order_id + ' user=' + order.user_id +
         ' item=' + order.item + ' gems=' + order.gems +
         (result.duplicate ? ' duplicate=1' : '') + (order.test ? ' test=1' : ''));
@@ -1118,6 +1337,14 @@ function handleOrderStatusChange(res, params, store, cors, cloud) {
 
     if (!result.duplicate) {
       revokeCloudGems(cloud, 'vk:' + String(order.user_id), order.gems, order.order_id);
+      trackServerEvent(config, 'refund', {
+        channel: 'vk',
+        order: order.order_id,
+        sku: order.item,
+        gems: order.gems,
+        currency: 'votes',
+        test: order.test === true
+      });
     }
 
     log('[payments] refunded order=' + order.order_id + ' user=' + order.user_id +
@@ -1192,6 +1419,11 @@ function normalizePaymentDate(value) {
 }
 
 async function handlePayLink(req, res, config, store, cors) {
+  if (config.killWebPayments) {
+    log('[prodamus] /pay/link: KILL_WEB_PAYMENTS — новые платежи отключены');
+    sendJson(res, 503, { ok: false, error: 'payments_disabled' }, cors);
+    return;
+  }
   let body;
   try {
     const raw = (await readBody(req)).toString('utf8');
@@ -1396,6 +1628,12 @@ async function handleSubscriptionCancel(req, res, config, store, cloud, cors) {
      Если у Prodamus настроен API отмены, здесь же нужно дернуть его;
      пока внешний вызов не настроен — возвращаем состояние. */
   const record = store.webDeactivateSubscription(player);
+  trackServerEvent(config, 'subscription_cancel', {
+    channel: 'web',
+    kind: 'subscription',
+    action: 'cancel',
+    sku: 'sub_sky'
+  });
   sendJson(res, 200, {
     ok: true,
     subscription: store.webSubscription(player),
@@ -1477,6 +1715,14 @@ async function handleProdamusWebhook(req, res, config, store, cloud) {
     const refunded = store.webRefund(found.key);
     if (!refunded.duplicate) {
       revokeCloudGems(cloud, 'web:' + player, refunded.order.gems, found.key);
+      trackServerEvent(config, 'refund', {
+        channel: 'web',
+        order: found.key,
+        sku: refunded.order.item,
+        gems: refunded.order.gems,
+        currency: 'rub',
+        test: refunded.order.test === true
+      });
     }
     log('[prodamus] webhook refund order=' + found.key + ' player=' + player +
         ' gems=' + refunded.order.gems + (refunded.duplicate ? ' duplicate=1' : ''));
@@ -1486,6 +1732,12 @@ async function handleProdamusWebhook(req, res, config, store, cloud) {
 
   if (stopped) {
     store.webDeactivateSubscription(player);
+    trackServerEvent(config, 'subscription_cancel', {
+      channel: 'web',
+      kind: 'subscription',
+      action: 'cancel',
+      sku: 'sub_sky'
+    });
     log('[prodamus] webhook: подписка выключена player=' + player + ' action=' + action);
     sendText(res, 200, 'success');
     return;
@@ -1533,6 +1785,7 @@ async function handleProdamusWebhook(req, res, config, store, cloud) {
     gems = first ? SUB_FIRST_GEMS : SUB_RENEWAL_GEMS;
   }
 
+  const prevSubscription = item.kind === 'subscription' ? store.webSubscription(player) : null;
   const result = store.webCharge({
     key,
     order_id: orderId,
@@ -1545,6 +1798,18 @@ async function handleProdamusWebhook(req, res, config, store, cloud) {
     payment_num: paymentNum === '' ? null : paymentNum,
     created_at: fromUnixSeconds(data.date) || new Date().toISOString()
   });
+  if (!result.duplicate) {
+    trackServerEvent(config, 'charge', {
+      channel: 'web',
+      order: orderId,
+      sku: item.id,
+      gems: gems,
+      price: item.price,
+      currency: 'rub',
+      kind: item.kind,
+      test: test === true
+    });
+  }
 
   if (item.kind === 'subscription') {
     store.webSetSubscription(player, {
@@ -1553,6 +1818,15 @@ async function handleProdamusWebhook(req, res, config, store, cloud) {
       next_payment: normalizePaymentDate(sub && (sub.date_next_payment || sub.next_payment)),
       payment_num: paymentNum === '' ? null : Number(paymentNum)
     });
+    if (!result.duplicate && (!prevSubscription || prevSubscription.active === false)) {
+      trackServerEvent(config, 'subscription_activate', {
+        channel: 'web',
+        kind: 'subscription',
+        action: 'activate',
+        sku: item.id,
+        gems: gems
+      });
+    }
   }
 
   log('[prodamus] charged order=' + orderId + ' player=' + player + ' sku=' + item.id +
@@ -1637,7 +1911,65 @@ async function handleRequest(req, res, config, store, cloud) {
       sendJson(res, 405, { ok: false, error: 'method_not_allowed' }, corsHeaders);
       return;
     }
-    sendJson(res, 200, { ok: true }, corsHeaders);
+    handleHealth(res, config, corsHeaders);
+    return;
+  }
+
+  if (url.pathname === '/time') {
+    if (method !== 'GET') {
+      sendJson(res, 405, { ok: false, error: 'method_not_allowed' }, corsHeaders);
+      return;
+    }
+    if (!rateAllow('time:' + requestIp(req), 120, 60000)) {
+      rateLimited(res, corsHeaders);
+      return;
+    }
+    const now = serverNow();
+    sendJson(res, 200, {
+      ok: true,
+      now: now,
+      dayKey: serverDayKey(now),
+      weekKey: serverWeekKey(now)
+    }, corsHeaders);
+    return;
+  }
+
+  if (url.pathname === '/leaderboard') {
+    if (method !== 'GET') {
+      sendJson(res, 405, { ok: false, error: 'method_not_allowed' }, corsHeaders);
+      return;
+    }
+    if (!rateAllow('leaderboard:' + requestIp(req), 60, 60000)) {
+      rateLimited(res, corsHeaders);
+      return;
+    }
+    const limitRaw = Number(url.searchParams.get('limit'));
+    const limit = Number.isFinite(limitRaw) && limitRaw >= 1
+      ? Math.min(LEADERBOARD_LIMIT, Math.floor(limitRaw))
+      : LEADERBOARD_LIMIT;
+    const board = buildLeaderboard(cloud, limit);
+    sendJson(res, 200, {
+      ok: true,
+      updatedAt: board.updatedAt,
+      players: board.players
+    }, corsHeaders);
+    return;
+  }
+
+  if (url.pathname === '/payments/status') {
+    if (method !== 'GET') {
+      sendJson(res, 405, { ok: false, error: 'method_not_allowed' }, corsHeaders);
+      return;
+    }
+    if (!rateAllow('paystatus:' + requestIp(req), 60, 60000)) {
+      rateLimited(res, corsHeaders);
+      return;
+    }
+    sendJson(res, 200, {
+      ok: true,
+      vk: !config.killVkPayments,
+      web: !config.killWebPayments
+    }, corsHeaders);
     return;
   }
 
@@ -1745,6 +2077,45 @@ async function handleRequest(req, res, config, store, cloud) {
     if (handled === false) {
       sendJson(res, 200, { ok: true }, corsHeaders);
     }
+    return;
+  }
+
+  /* Экономика/хаб (server/economy.js — отдельный модуль): /economy/*.
+     Ленивый require в try/catch: если модуля ещё нет — 503 not_available.
+     Сигнатура: handleEconomyRequest(req, res, url, config, cloud, store, cors)
+       → Promise<boolean>; true — ответ отправлен, false — маршрут не найден. */
+  if (url.pathname.indexOf('/economy/') === 0) {
+    if (!rateAllow('economy:' + requestIp(req), 120, 60000)) {
+      rateLimited(res, corsHeaders);
+      return;
+    }
+    let economy = null;
+    try {
+      economy = require('./economy.js');
+    } catch (err) {
+      if (!err || err.code !== 'MODULE_NOT_FOUND') {
+        log('[economy] не удалось загрузить server/economy.js: ' + (err && err.message));
+      }
+      economy = null;
+    }
+    if (!economy || typeof economy.handleEconomyRequest !== 'function') {
+      sendJson(res, 503, { ok: false, error: 'not_available' }, corsHeaders);
+      return;
+    }
+    let handled = false;
+    try {
+      handled = await economy.handleEconomyRequest(
+        req, res, url, config, cloud, store, corsHeaders
+      );
+    } catch (err) {
+      log('[economy] ошибка обработчика: ' + (err && err.message ? err.message : String(err)));
+      if (!res.headersSent) {
+        sendJson(res, 500, { ok: false, error: 'economy_error' }, corsHeaders);
+      }
+      return;
+    }
+    if (handled === true) return;
+    sendJson(res, 404, { ok: false, error: 'not_found' }, corsHeaders);
     return;
   }
 

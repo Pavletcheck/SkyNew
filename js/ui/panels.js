@@ -537,6 +537,7 @@
   let modalKeyHandler = null;
   let modalInert = [];
   let modalSeq = 0;
+  let modalDismissible = true;
 
   function modalRoot() {
     let r = document.getElementById('modal-root');
@@ -674,6 +675,7 @@
       modalPanel = null;
     }
     modalReturnFocus = returnFocus;
+    modalDismissible = opts.dismissible !== false;
 
     const bg = document.createElement('div');
     bg.className = 'modal-bg';
@@ -737,7 +739,7 @@
       if (ev.key === 'Escape' || ev.key === 'Esc') {
         ev.preventDefault();
         if (typeof ev.stopPropagation === 'function') ev.stopPropagation();
-        UI.closeModal();
+        if (modalDismissible) UI.closeModal();
         return;
       }
       if (ev.key !== 'Tab') return;
@@ -1225,6 +1227,11 @@
     return best;
   }
 
+  function tutorialFreeCannon(type) {
+    const g = Sky.State && Sky.State.game;
+    return type === 'cannon' && !!g && (Number(g.tutorial) || 0) === 4;
+  }
+
   function shopCardHTML(type) {
     const d = defOf(type) || {};
     const ld = (Sky.State.levelDef && Sky.State.levelDef(type, 1)) || {};
@@ -1233,12 +1240,14 @@
     const unlockTH = d.unlockTH || 1;
     const locked = unlockTH > thLevel();
     const isTrap = d.category === 'trap';
+    const freeCannon = !locked && tutorialFreeCannon(type);
     // У ловушек один общий пул на всю базу — счётчик общий, не по типу.
     const limit = isTrap ? trapLimit() : limitOf(type);
     const have = isTrap ? trapCount() : countOf(type);
-    const maxed = limit > 0 && have >= limit;
+    const maxed = limit > 0 && have >= limit && !freeCannon;
     const myLvl = ownedLevel(type);
-    const cls = 'card' + (locked ? ' locked' : '') + (maxed ? ' maxed' : '');
+    const cls = 'card' + (locked ? ' locked' : '') + (maxed ? ' maxed' : '') +
+      (freeCannon ? ' tutorial-free' : '');
 
     let status = '';
     if (locked) {
@@ -1247,15 +1256,25 @@
       status = '<div class="status-badge maxed"><span>Все построены</span></div>';
     }
 
+    const costHtml = maxed
+      ? ''
+      : (freeCannon
+        ? '<div class="card-cost free">' + icon('check') + '<span>Бесплатно</span></div>'
+        : '<div class="card-cost ' + curClass(cur) + '">' + icon(curIcon(cur)) + '<span>' + fmt(cost) + '</span></div>');
+    const aria = buildingName(type, d) +
+      (locked ? ', нужно ' + thName() + ' ' + unlockTH
+        : (maxed ? ', все построены'
+          : (freeCannon ? ', бесплатно по обучению' : ', цена ' + fmt(cost))));
+
     return [
-      '<div class="' + cls + '" data-type="' + esc(type) + '" role="button" tabindex="0">',
+      '<div class="' + cls + '" data-type="' + esc(type) + '" role="button" tabindex="0" aria-label="' + esc(aria) + '">',
       '  <div class="card-name">' + esc(buildingName(type, d)) + '</div>',
       '  <div class="card-art"><canvas></canvas>' +
         (limit > 0 ? '<span class="cnt-badge">' + have + '/' + limit + '</span>' : '') +
         (myLvl > 0 ? '<span class="lvl-badge" title="Твой максимальный уровень">Ур. ' + myLvl + '</span>' : '') +
         status +
         '</div>',
-      maxed ? '' : '<div class="card-cost ' + curClass(cur) + '">' + icon(curIcon(cur)) + '<span>' + fmt(cost) + '</span></div>',
+      costHtml,
       '</div>'
     ].join('');
   }
@@ -1286,7 +1305,8 @@
       const unlockTH = d.unlockTH || 1;
       const isTrap = d.category === 'trap';
       const limit = isTrap ? trapLimit() : limitOf(type);
-      const maxed = limit > 0 && (isTrap ? trapCount() : countOf(type)) >= limit;
+      const freeCannon = tutorialFreeCannon(type);
+      const maxed = limit > 0 && (isTrap ? trapCount() : countOf(type)) >= limit && !freeCannon;
       card.addEventListener('click', function () {
         if (unlockTH > thLevel()) {
           UI.toast('Нужна ' + thName() + ' ' + unlockTH, 'bad', '#i-lock');
@@ -1302,6 +1322,12 @@
         }
         UI.closeShop();
       });
+      card.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter' || ev.key === ' ' || ev.key === 'Spacebar') {
+          ev.preventDefault();
+          card.click();
+        }
+      });
     });
   }
 
@@ -1313,6 +1339,8 @@
     if (!shopEl) {
       shopEl = document.createElement('div');
       shopEl.className = 'shop panel';
+      shopEl.setAttribute('role', 'dialog');
+      shopEl.setAttribute('aria-label', 'Магазин');
       shopEl.innerHTML = [
         '<div class="shop-head">',
         '  <div class="shop-title">Магазин</div>',
@@ -1959,6 +1987,7 @@
       if (document.body.contains(armyEl)) {
         const t = armyEl.querySelector('.army-h-title span');
         if (t) t.textContent = armyTitle;
+        armyEl.setAttribute('aria-label', armyTitle);
         renderArmy();
         return;
       }
@@ -1979,6 +2008,8 @@
 
     armyEl = document.createElement('div');
     armyEl.className = 'sky-army panel';
+    armyEl.setAttribute('role', 'dialog');
+    armyEl.setAttribute('aria-label', armyTitle);
     armyEl.innerHTML = [
       '<div class="army-head">',
       '  <div class="army-h-title">' + icon('shield') + '<span>' + esc(armyTitle) + '</span></div>',
@@ -2770,7 +2801,11 @@
     if (!sheetEl) {
       sheetEl = document.createElement('div');
       sheetEl.className = 'sheet panel sky-sheet';
+      sheetEl.setAttribute('role', 'dialog');
+      sheetEl.setAttribute('aria-label', 'Препятствие');
       sceneUI().appendChild(sheetEl);
+    } else {
+      sheetEl.setAttribute('aria-label', 'Препятствие');
     }
     renderObstacleSheet();
     syncPanelOpen();
@@ -2787,7 +2822,11 @@
     if (!sheetEl) {
       sheetEl = document.createElement('div');
       sheetEl.className = 'sheet panel sky-sheet';
+      sheetEl.setAttribute('role', 'dialog');
+      sheetEl.setAttribute('aria-label', 'Карточка здания');
       sceneUI().appendChild(sheetEl);
+    } else {
+      sheetEl.setAttribute('aria-label', 'Карточка здания');
     }
     renderSheet();
     syncPanelOpen();

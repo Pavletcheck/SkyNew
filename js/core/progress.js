@@ -50,6 +50,15 @@
     try { return fn(); } catch (e) { return fallback; }
   }
 
+  function economyOnline() {
+    try {
+      const E = root.Sky && root.Sky.Economy;
+      return !!(E && typeof E.ready === 'function' &&
+        typeof E.claimAll === 'function' &&
+        typeof E.tryClaim === 'function' && E.ready());
+    } catch (e) { return false; }
+  }
+
   function num(v, def) {
     const n = Number(v);
     return Number.isFinite(n) ? n : (def || 0);
@@ -434,7 +443,7 @@
     return S.dailyClaim(id, !!weekly);
   };
 
-  P.claimAllRewards = function () {
+  function localClaimAllRewards() {
     const S = stateApi();
     const g = game();
     if (!S || !g) {
@@ -498,6 +507,111 @@
 
     result.gems = Math.max(0, gemOf() - gemsBefore);
     return result;
+  }
+
+  function emptyClaimAllResult(error) {
+    return {
+      ok: false, error: error || 'Не удалось забрать награды', count: 0, gems: 0,
+      daily: [], weekly: [], order: null, achievements: null
+    };
+  }
+
+  function claimAllOnline() {
+    const S = stateApi();
+    const g = game();
+    if (!S || !g) return localClaimAllRewards();
+    const daily = dailyTasks(false).filter(function (t) { return t && t.ready && !t.claimed && t.id; });
+    const weekly = dailyTasks(true).filter(function (t) { return t && t.ready && !t.claimed && t.id; });
+    const order = rawOrder();
+    const orderReady = !!(order && order.picked && order.ready && !order.claimed &&
+      order.def && order.def.id);
+    const A = root.Sky && root.Sky.Achievements;
+    let achList = [];
+    if (A && typeof A.claimable === 'function') {
+      achList = safeCall(function () { return A.claimable(); }, []) || [];
+      if (!Array.isArray(achList)) achList = [];
+    }
+    achList = achList.filter(function (a) { return a && a.id; });
+    const requests = [];
+    const meta = [];
+    daily.forEach(function (t) {
+      requests.push({ kind: 'daily', id: t.id });
+      meta.push({ type: 'daily', id: t.id, reward: num(t.reward, 0), currency: t.currency || 'gems' });
+    });
+    weekly.forEach(function (t) {
+      requests.push({ kind: 'weekly', id: t.id });
+      meta.push({ type: 'weekly', id: t.id, reward: num(t.reward, 0), currency: t.currency || 'gems' });
+    });
+    if (orderReady) {
+      requests.push({ kind: 'order', id: order.def.id });
+      meta.push({ type: 'order', id: order.def.id, reward: num(order.def.reward, 0), def: order.def });
+    }
+    achList.forEach(function (a) {
+      requests.push({ kind: 'achievement', id: a.id });
+      meta.push({ type: 'ach', id: a.id, reward: num(a.reward, 0) });
+    });
+    if (!requests.length) return localClaimAllRewards();
+
+    let p;
+    try { p = root.Sky.Economy.claimAll(requests); }
+    catch (e) { return localClaimAllRewards(); }
+    if (!p || typeof p.then !== 'function') return localClaimAllRewards();
+    return p.then(function (res) {
+      if (!res || res.ok === false) {
+        if (res && res.network) return localClaimAllRewards();
+        const E = root.Sky && root.Sky.Economy;
+        const msg = (E && typeof E.errorText === 'function' && res && res.error)
+          ? E.errorText(res.error) : '';
+        return emptyClaimAllResult(msg);
+      }
+      const results = Array.isArray(res.results) ? res.results : [];
+      const result = {
+        ok: true, count: 0, gems: 0,
+        daily: [], weekly: [], order: null, achievements: 0
+      };
+      for (let i = 0; i < results.length; i++) {
+        const r = results[i];
+        const m = meta[i];
+        if (!r || !m || r.ok !== true) continue;
+        if (m.type === 'ach') {
+          const gg = game();
+          if (gg) {
+            if (!gg.achievements || typeof gg.achievements !== 'object') gg.achievements = {};
+            if (!gg.achievements[m.id]) gg.achievements[m.id] = Date.now();
+          }
+        }
+        if (r.already) continue;
+        const rw = r.reward || {};
+        const gems = num(rw.gems, 0);
+        result.gems += gems;
+        result.count += 1;
+        if (m.type === 'daily') {
+          result.daily.push({ id: m.id, reward: m.reward, currency: m.currency });
+        } else if (m.type === 'weekly') {
+          result.weekly.push({ id: m.id, reward: m.reward, currency: m.currency });
+        } else if (m.type === 'order') {
+          const bonusCur = m.def && m.def.bonus ? m.def.bonus.currency : '';
+          let bonus = 0;
+          if (bonusCur) bonus = num(rw[bonusCur], 0);
+          result.order = {
+            ok: true, reward: m.reward, bonus: bonus, bonusCurrency: bonusCur
+          };
+        } else if (m.type === 'ach') {
+          result.achievements += 1;
+        }
+      }
+      if (Sky.State && typeof Sky.State.changed === 'function' && result.count > 0) {
+        safeCall(function () { Sky.State.changed(); }, null);
+      }
+      return result;
+    }).catch(function () {
+      return localClaimAllRewards();
+    });
+  }
+
+  P.claimAllRewards = function () {
+    if (economyOnline()) return claimAllOnline();
+    return localClaimAllRewards();
   };
 
   /* Подарок дня — существующий ежедневный подарок State (2 алмаза/20ч).

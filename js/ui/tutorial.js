@@ -6,6 +6,10 @@
   Sky.UI = Sky.UI || {};
   const UI = Sky.UI;
 
+  // Шаг 2: 5 рыцарей = 125 эфира (старт: 1000 эфира, Дирижабль 1 ур. вмещает 20)
+  // — новичок закрывает шаг за пару минут, не дожидаясь 20 бойцов.
+  const TUTORIAL_KNIGHTS = 5;
+
   const STEPS = {
     1: {
       icon: 'gold',
@@ -14,8 +18,9 @@
     },
     2: {
       icon: 'shield',
-      title: 'Натренируй 20 рыцарей',
-      text: 'Нажми на Тренировочный двор на острове и выбери «Тренировать» — нужно 20 рыцарей.'
+      title: 'Натренируй ' + TUTORIAL_KNIGHTS + ' рыцарей',
+      text: 'Нажми на Тренировочный двор на острове и выбери «Тренировать» — нужно ' +
+        TUTORIAL_KNIGHTS + ' рыцарей.'
     },
     3: {
       icon: 'swords',
@@ -64,7 +69,11 @@
     '  font:inherit;font-size:12px;font-weight:800;color:#dfe7f5;cursor:pointer;',
     '  padding:8px 10px;min-height:40px;border-radius:12px;border:2px solid rgba(255,255,255,.16);',
     '  background:linear-gradient(180deg,#3b4f74,#1b2540);}',
-    '#tut-card .tut-skip:active{transform:translateY(1px);}'
+    '#tut-card .tut-skip:active{transform:translateY(1px);}',
+    '@media (prefers-reduced-motion:reduce){',
+    '  #tut-ring{animation:none;}',
+    '  #tut-card .tut-skip:active{transform:none;}',
+    '}'
   ].join('\n'));
 
   // Экранные координаты мировой точки: камеру применяет worldToScreen,
@@ -158,11 +167,12 @@
         if (n > 0) return { icon: base.icon, title: base.title, text: 'Собрано: ' + n + '/50 золота.' };
       }
       if (step === 2) {
-        const n = Math.min(20, (g && g.army && g.army.knight) || 0);
+        const n = Math.min(TUTORIAL_KNIGHTS, (g && g.army && g.army.knight) || 0);
         return {
           icon: base.icon,
           title: base.title,
-          text: 'Готово: ' + n + '/20. Нажми на Тренировочный двор и выбери «Тренировать».'
+          text: 'Готово: ' + n + '/' + TUTORIAL_KNIGHTS +
+            '. Нажми на Тренировочный двор и выбери «Тренировать».'
         };
       }
       if (step === 4) {
@@ -189,7 +199,7 @@
         this.advanceTo(2);
         return;
       }
-      if (t === 2 && ((g.army && g.army.knight) || 0) >= 20) {
+      if (t === 2 && ((g.army && g.army.knight) || 0) >= TUTORIAL_KNIGHTS) {
         this.advanceTo(3);
         return;
       }
@@ -427,8 +437,8 @@
       const ch = card.offsetHeight || 84;
 
       const hud = document.getElementById('hud');
-      const hudBottom = hud ? hud.getBoundingClientRect().bottom : 0;
-      const safeTop = Math.max(8, hudBottom + 8);
+      const hudBox = hud ? hud.getBoundingClientRect() : null;
+      const safeTop = Math.max(8, hudBox && hudBox.height > 0 ? hudBox.bottom + 8 : 8);
 
       let safeBottom = vh - 8;
       const dock = document.getElementById('dock');
@@ -436,28 +446,74 @@
         const dr = dock.getBoundingClientRect();
         if (dr.height > 4) safeBottom = Math.min(safeBottom, dr.top - 8);
       }
-      // Открытая карточка/панель — тоже не перекрываем.
       const panel = document.querySelector('#scene-ui .sky-sheet, #scene-ui .sky-army, #scene-ui .shop');
+      let panelRect = null;
       if (panel) {
         const pr = panel.getBoundingClientRect();
-        if (pr.height > 4) safeBottom = Math.min(safeBottom, pr.top - 8);
+        if (pr.height > 4) {
+          panelRect = { left: pr.left, top: pr.top, width: pr.width, height: pr.height,
+            right: pr.right, bottom: pr.bottom };
+        }
       }
 
-      let left, top;
-      if (target) {
-        const cx = target.left + target.width / 2;
-        left = cx - cw / 2;
-        top = target.top - ch - 14;
-        if (top < safeTop) top = target.top + target.height + 14;
-      } else {
-        left = vw / 2 - cw / 2;
-        top = safeTop + 8;
+      const clampX = function (x) { return clamp(x, 8, Math.max(8, vw - cw - 8)); };
+      const clampY = function (y) {
+        const maxTop = Math.max(safeTop, safeBottom - ch);
+        return clamp(y, safeTop, maxTop);
+      };
+      const overlaps = function (left, top, rect, gap) {
+        if (!rect) return false;
+        const g = gap || 0;
+        return left < rect.left + rect.width + g && left + cw > rect.left - g &&
+          top < rect.top + rect.height + g && top + ch > rect.top - g;
+      };
+      const overlapArea = function (left, top, rect) {
+        if (!rect) return 0;
+        const ox = Math.max(0, Math.min(left + cw, rect.left + rect.width) - Math.max(left, rect.left));
+        const oy = Math.max(0, Math.min(top + ch, rect.top + rect.height) - Math.max(top, rect.top));
+        return ox * oy;
+      };
+
+      if (!target) {
+        card.style.left = Math.round(clampX(vw / 2 - cw / 2)) + 'px';
+        card.style.top = Math.round(clampY(safeTop + 8)) + 'px';
+        return;
       }
-      left = clamp(left, 8, Math.max(8, vw - cw - 8));
-      const maxTop = Math.max(safeTop, safeBottom - ch);
-      top = clamp(top, safeTop, maxTop);
-      card.style.left = Math.round(left) + 'px';
-      card.style.top = Math.round(top) + 'px';
+
+      const targetCx = target.left + target.width / 2;
+      const targetCy = target.top + target.height / 2;
+      const left = clampX(targetCx - cw / 2);
+      const targetInPanel = !!(panelRect &&
+        targetCx >= panelRect.left && targetCx <= panelRect.right &&
+        targetCy >= panelRect.top && targetCy <= panelRect.bottom);
+
+      const rawTops = [];
+      // Цель внутри открытой панели — сначала пробуем встать над панелью,
+      // чтобы не заслонять её заголовок и соседние карточки.
+      if (targetInPanel) rawTops.push(panelRect.top - ch - 10);
+      rawTops.push(target.top - ch - 12);              // над целью
+      rawTops.push(target.top + target.height + 12);   // под целью
+      if (panelRect) rawTops.push(panelRect.top - ch - 10);
+      rawTops.push(safeBottom - ch - 8);               // низ доступной зоны
+      rawTops.push(safeTop + 8);                       // верх доступной зоны
+
+      let best = null;
+      for (let i = 0; i < rawTops.length; i++) {
+        const top = clampY(rawTops[i]);
+        // Карточка не должна перекрывать цель, которой учит шаг.
+        if (overlaps(left, top, target, 6)) continue;
+        let score = i;
+        if (panelRect && overlaps(left, top, panelRect, 0)) {
+          score += 50 + overlapArea(left, top, panelRect) / 50;
+        }
+        if (!best || score < best.score) best = { left: left, top: top, score: score };
+      }
+      if (!best) {
+        // Очень низкий экран: ставим под целью как можно ближе.
+        best = { left: left, top: clampY(target.top + target.height + 12) };
+      }
+      card.style.left = Math.round(best.left) + 'px';
+      card.style.top = Math.round(best.top) + 'px';
     }
   };
 

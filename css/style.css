@@ -1033,3 +1033,14 @@ button:disabled, [aria-disabled="true"], .locked, .card.locked,
 input[type="text"], input[type="search"], input[type="email"], input[type="number"], textarea {
   cursor: text;
 }
+
+/* Обучающий Ядрострел в магазине: подсветка и честная цена «Бесплатно». */
+.card.tutorial-free {
+  border-color: #ffd257;
+  box-shadow: 0 0 0 3px rgba(255, 210, 87, .5), 0 4px 0 rgba(0, 0, 0, .3);
+}
+.card.tutorial-free .card-cost.free { color: #b8f7c4; }
+.card.tutorial-free .card-cost.free svg { filter: none; }
+@media (prefers-reduced-motion: reduce) {
+  .card.tutorial-free, .card.tutorial-free .card-cost.free { animation: none !important; transition: none !important; }
+}

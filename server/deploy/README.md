@@ -24,16 +24,23 @@ Caddy слушает только 80/443. Node.js слушает только lo
 | `install.sh` | запускается на VPS (и при обновлениях) |
 | `Caddyfile` | `/etc/caddy/Caddyfile`, шаблон с `__DOMAIN__`, `__GAME_ROOT__`, `__EMAIL__` |
 | `skynew-pay.service` | `/etc/systemd/system/skynew-pay.service` |
+| `backup.sh` | `/usr/local/sbin/skynew-backup.sh` (`skynew-backup.timer`, 04:30) |
+| `restore_check.sh` | `/usr/local/sbin/skynew-restore-check.sh` |
+| `healthcheck.sh` | `/usr/local/sbin/skynew-healthcheck.sh` (`skynew-healthcheck.timer`, каждые 5 мин) |
+| `skynew-backup.service`, `skynew-backup.timer` | `/etc/systemd/system/` |
+| `skynew-healthcheck.service`, `skynew-healthcheck.timer` | `/etc/systemd/system/` |
 
 Что создаётся на сервере:
 
 ```
 /var/www/skynew/                      статика игры, caddy:caddy, a+rX
-/opt/skynew-pay/payments.js           root:root 0644
-/var/lib/skynew-pay/                  skynew:skynew 0750  (orders.json, players.json)
+/opt/skynew-pay/*.js                   ВСЕ server/*.js, root:root 0644 (бэкап .bak-<ts>)
+/var/lib/skynew-pay/                  skynew:skynew 0750  (orders.json, players.json, web.json, cloud/)
+/var/backups/skynew-pay/              архивы skynew-pay-*.tar.gz (600) + .sha256
 /etc/skynew-pay.env                   root:root 0600
 /etc/caddy/Caddyfile                  root:root 0644 (+ бэкап .bak-<дата>)
-/etc/systemd/system/skynew-pay.service
+/etc/systemd/system/skynew-*.service|timer
+/usr/local/sbin/skynew-{backup,restore-check,healthcheck}.sh
 /var/log/caddy/skynew.log             access-лог, ротация 20 МиБ × 5
 ```
 
@@ -186,7 +193,14 @@ GAME_ROOT=/srv/skynew GAME_ARCHIVE=/tmp/skynew/skynew-dist.tar.gz \
 - создаёт `/etc/skynew-pay.env` из `server/.env.example` с правами 600 и
   сразу подставляет `PUBLIC_URL=https://game.example.com` и
   `DATA_DIR=/var/lib/skynew-pay` (существующий файл **не** перезаписывает);
-- копирует `payments.js` и unit;
+- копирует **все** `server/*.js` (`payments.js`, `cloud.js`, `pvp.js`,
+  `analytics.js`, `time.js`, `economy.js` и будущие модули) через staging
+  `/opt/skynew-pay.new-<pid>`: старый каталог сохраняется как
+  `/opt/skynew-pay.bak-<ts>`, затем атомарная замена; при ошибке бэкап
+  возвращается. Env и `/var/lib/skynew-pay` не трогаются;
+- ставит systemd unit/timer (`skynew-pay`, `skynew-healthcheck.timer`,
+  `skynew-backup.timer`) и ops-скрипты в `/usr/local/sbin/`
+  (`skynew-backup.sh`, `skynew-restore-check.sh`, `skynew-healthcheck.sh`);
 - распаковывает архив игры (или копирует каталог) в `GAME_ROOT`, проверяет
   наличие `index.html`, выставляет `caddy:caddy` и `a+rX`; подменяет статику
   целиком, чтобы не оставалось старых файлов;
@@ -194,7 +208,13 @@ GAME_ROOT=/srv/skynew GAME_ARCHIVE=/tmp/skynew/skynew-dist.tar.gz \
   прошёл выпуск сертификата);
 - подставляет домен и `GAME_ROOT` в Caddyfile, делает бэкап старого,
   проверяет `caddy validate` и перезапускает Caddy;
-- поднимает `skynew-pay` и проверяет `http://127.0.0.1:8787/health`;
+- поднимает `skynew-pay`, включает таймеры (`enable --now`), проверяет
+  `http://127.0.0.1:8787/health`;
+- запускает smoke-тест: `skynew-backup.sh` (создаёт первый бэкап) и
+  `skynew-restore-check.sh` (распаковка во временный каталог + проверка
+  JSON). Если backup/restore_check упал — установка уже завершена, но
+  выводится явное предупреждение и скрипт завершается с кодом 1 (исправьте
+  причину и запустите оба скрипта вручную);
 - если DNS уже указывает на VPS, дополнительно проверяет
   `https://game.example.com/` и `/health`. Если DNS ещё не готов —
   предупреждает и завершается успешно.
@@ -219,6 +239,15 @@ PUBLIC_URL=https://game.example.com
 PORT=8787
 DATA_DIR=/var/lib/skynew-pay
 ALLOWED_ORIGINS=https://game.example.com
+# Опционально:
+# KILL_VK_PAYMENTS=1        # выключить приём новых VK-платежей (refunded работает)
+# KILL_WEB_PAYMENTS=1       # /pay/link -> 503 payments_disabled (webhook/refund работает)
+# MIN_FREE_MB=64            # порог свободного диска для /health (disk_low)
+# ANALYTICS_DISABLED=1      # не писать серверные события аналитики
+# ALERT_WEBHOOK_URL=https://hooks.example/...  # алерты skynew-healthcheck.sh
+# BACKUP_REMOTE=backup@host:/srv/skynew-backups  # офсайт-копия (rsync/cp)
+# BACKUP_KEEP_DAYS=14
+# PVP_TOKEN_SECRET=...      # отдельный секрет GCM-токенов PvP
 ```
 
 - `VK_APP_ID` — ID приложения/игры (Настройки → адрес приложения).
@@ -244,10 +273,31 @@ systemctl status skynew-pay --no-pager
 
 curl -fsS  http://127.0.0.1:8787/health     # {"ok":true} — локально
 curl -fsS  https://game.example.com/health  # то же самое через Caddy
+curl -fsS  http://127.0.0.1:8787/time       # {ok, now, dayKey, weekKey}
+curl -fsS  http://127.0.0.1:8787/leaderboard
+curl -fsS  http://127.0.0.1:8787/payments/status
 curl -sSI  https://game.example.com/        # 200, HSTS, nosniff, Cache-Control: no-cache
 curl -sSI  https://game.example.com/js/main.js   # Cache-Control: public, max-age=3600
 curl -sSI  https://game.example.com/assets3d/manifest.json | grep -i cache
 ```
+
+`/health` проверяет запись в `/var/lib/skynew-pay` и свободное место
+(`MIN_FREE_MB`, по умолчанию 64 МБ). Ошибки: `503 data_dir_unwritable` и
+`503 disk_low` с `freeMb`/`minFreeMb`; результат кэшируется ~5 секунд.
+
+Таймеры:
+
+```bash
+systemctl list-timers 'skynew-*' --all
+systemctl status skynew-healthcheck.timer skynew-backup.timer --no-pager
+journalctl -u skynew-backup -n 50 --no-pager
+journalctl -u skynew-healthcheck -n 50 --no-pager
+```
+
+`skynew-healthcheck.timer` запускает `/usr/local/sbin/skynew-healthcheck.sh`
+каждые 5 минут; при ошибке `/health` — запись в journal и (если задан
+`ALERT_WEBHOOK_URL` в `/etc/skynew-pay.env`) POST JSON `{"text":"..."}`.
+`skynew-backup.timer` делает бэкап ежедневно в 04:30 (`Persistent=true`).
 
 Заголовки не должны содержать `X-Frame-Options` — иначе ВК не покажет игру.
 
@@ -392,32 +442,54 @@ ssh root@203.0.113.10 'systemctl restart skynew-pay && curl -fsS http://127.0.0.
 ## 13. Бэкап данных, логи, firewall
 
 `orders.json` — источник истины (балансы пересчитываются из него при старте),
-`players.json` — кеш. Бэкапить нужно `/var/lib/skynew-pay` целиком (на
-локальной машине это `server/data/`).
+`players.json` — кеш. Бэкапится весь `/var/lib/skynew-pay` (включая
+`web.json` и `cloud/`).
 
 ```bash
-tar -czf /root/skynew-data-$(date +%F).tar.gz -C /var/lib skynew-pay
+# вручную (также ставится в /usr/local/sbin/skynew-backup.sh):
+/usr/local/sbin/skynew-backup.sh
+# архив skynew-pay-YYYYmmdd-HHMMSS.tar.gz (chmod 600) + .sha256 в /var/backups/skynew-pay
+# ротация старше BACKUP_KEEP_DAYS (по умолчанию 14 дней)
+
+# проверка восстановимости (во временный каталог, /var/lib/skynew-pay не трогает):
+/usr/local/sbin/skynew-restore-check.sh
+/usr/local/sbin/skynew-restore-check.sh --archive /var/backups/skynew-pay/skynew-pay-YYYYmmdd-HHMMSS.tar.gz
 ```
 
-Ежедневно в 04:00, хранить 14 дней:
+Офсайт задаётся переменной `BACKUP_REMOTE` в `/etc/skynew-pay.env`:
 
-```bash
-cat >/etc/cron.d/skynew-backup <<'EOF'
-0 4 * * * root tar -czf /root/skynew-data-$(date +\%F).tar.gz -C /var/lib skynew-pay && find /root -name 'skynew-data-*.tar.gz' -mtime +14 -delete
-EOF
-```
+- `BACKUP_REMOTE=backup@backup.example:/srv/skynew-backups/` — через `rsync`
+  (должен быть установлен; каталог на приёмнике должен существовать);
+- `BACKUP_REMOTE=/mnt/backup/skynew` — локальный/смонтированный каталог
+  (`rsync`, иначе `cp`).
+
+Если `BACKUP_REMOTE` задан, но копирование не удалось — `backup.sh`
+завершается с кодом 1 (локальный архив при этом уже создан). Секреты в
+логи не печатаются. Таймер `skynew-backup.timer` запускает скрипт
+ежедневно в 04:30 (`Persistent=true`), `skynew-healthcheck.timer` —
+проверку `/health` каждые 5 минут. Ставить cron больше не нужно.
 
 Восстановление:
 
 ```bash
 systemctl stop skynew-pay
-tar -xzf /root/skynew-data-2026-12-10.tar.gz -C /var/lib
+tar -xzf /var/backups/skynew-pay/skynew-pay-YYYYmmdd-HHMMSS.tar.gz -C /var/lib
 chown -R skynew:skynew /var/lib/skynew-pay
 systemctl start skynew-pay
+curl -fsS http://127.0.0.1:8787/health
 ```
 
-Копию бэкапов стоит забирать с VPS (`scp`) — на том же диске они не спасут
-от потери сервера.
+Копию бэкапов стоит забирать с VPS (`BACKUP_REMOTE`) — на том же диске они
+не спасут от потери сервера.
+
+Kill switch платежей (env-файл + `systemctl restart skynew-pay`):
+
+- `KILL_VK_PAYMENTS=1` — новые `chargeable` VK не начисляются (VK получает
+  `error`), `refunded` продолжает откатывать баланс;
+- `KILL_WEB_PAYMENTS=1` — `/pay/link` → `503 {ok:false,error:"payments_disabled"}`,
+  уже созданные web-платежи и возвраты через webhook продолжают работать,
+  `/pay/purchases` работает. Проверка статуса: `GET /payments/status`
+  (`{"ok":true,"vk":true,"web":true}`, `true` — приём новых включён).
 
 Логи:
 

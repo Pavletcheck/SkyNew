@@ -87,6 +87,19 @@
     '@media (max-width:520px){#toast-root{top:calc(192px + var(--safe-t));}}'
   ].join('\n'));
 
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  const XLINK_NS = 'http://www.w3.org/1999/xlink';
+
+  function makeIconSvg(href) {
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('aria-hidden', 'true');
+    const use = document.createElementNS(SVG_NS, 'use');
+    use.setAttribute('href', href);
+    try { use.setAttributeNS(XLINK_NS, 'xlink:href', href); } catch (e) { /* старые движки */ }
+    svg.appendChild(use);
+    return svg;
+  }
+
   UI.toast = function (text, kind, iconId) {
     if (text == null) return null;
     const root = ensureRoot();
@@ -102,10 +115,10 @@
     const el = document.createElement('div');
     el.className = 'toast' + (kind ? ' ' + kind : '');
     const href = UI._iconHref(iconId || KIND_ICON[kind] || '');
-    el.innerHTML = (href
-      ? '<svg aria-hidden="true"><use href="' + href + '"/></svg>'
-      : '') +
-      '<span>' + String(text) + '</span>';
+    if (href) el.appendChild(makeIconSvg(href));
+    const span = document.createElement('span');
+    span.textContent = String(text);
+    el.appendChild(span);
 
     root.appendChild(el);
 
@@ -121,7 +134,8 @@
 
   UI.clearToasts = function () {
     const root = document.getElementById('toast-root');
-    if (root) root.innerHTML = '';
+    if (!root) return;
+    while (root.firstChild) root.removeChild(root.firstChild);
   };
 
   // при смене сцены старые уведомления не должны висеть поверх боя/карты

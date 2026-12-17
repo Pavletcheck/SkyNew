@@ -27,6 +27,25 @@
     try { const r = fn(); return r == null ? dflt : r; } catch (e) { return dflt; }
   }
 
+  function economyOnline() {
+    try {
+      const E = Sky.Economy;
+      return !!(E && typeof E.ready === 'function' &&
+        typeof E.tryClaim === 'function' && typeof E.claimAll === 'function' && E.ready());
+    } catch (e) { return false; }
+  }
+  function economyErrorText(res) {
+    try {
+      if (Sky.Economy && typeof Sky.Economy.errorText === 'function') {
+        return Sky.Economy.errorText(res && res.error);
+      }
+    } catch (e) { /* ignore */ }
+    const code = res && res.error;
+    if (code === 'not_eligible') return 'Награда ещё не готова';
+    if (code === 'offline' || code === 'server_error') return 'Нет связи с сервером';
+    return 'Не удалось получить награду';
+  }
+
   /* ---------- вспомогательные подсчёты (только безопасные поля) ---------- */
   function builtCount(g) {
     let n = 0;
@@ -420,6 +439,110 @@
     return false;
   }
 
+  /* ---------- онлайн-выдача через сервер (Sky.Economy) ---------- */
+  function claimOneOnline(a, opts) {
+    const g = game();
+    if (!g || !a) return 0;
+    if (isEarned(g, a) || safeProgress(a, g) < a.goal) {
+      return grantList([a], opts).got;
+    }
+    const localGrant = function () { return grantList([a], opts).got; };
+    let p;
+    try { p = Sky.Economy.tryClaim('achievement', a.id, localGrant); }
+    catch (e) { return grantList([a], opts).got; }
+    if (!p || typeof p.then !== 'function') return p;
+    return p.then(function (res) {
+      if (res && res._fallback) {
+        if (res.ok === false) return 0;
+        if (typeof res.result === 'number') return res.result;
+        return num(res.got);
+      }
+      if (!res || res.ok === false) {
+        return { ok: false, got: 0, gems: 0, xp: 0, error: economyErrorText(res), code: res && res.error };
+      }
+      const reward = res.reward || {};
+      const got = res.already ? 0 : 1;
+      const gems = res.already ? 0 : num(reward.gems);
+      const xp = res.already ? 0 : num(reward.xp);
+      if (got > 0) {
+        if (!opts || !opts.silent) {
+          sfx('gem');
+          toast('+' + gems + ' алмазов!' + (xp ? ' +' + xp + ' опыта' : ''), 'gem', '#i-gem');
+        }
+        if (UI.refresh) { safe(function () { UI.refresh(); }, null); }
+        if (UI._progressRefresh) { safe(function () { UI._progressRefresh(); }, null); }
+        const all = earnedCount(game()) >= TOTAL;
+        if (all && !(opts && opts.silent)) {
+          setTimeout(function () {
+            sfx('levelup');
+            toast('Все достижения собраны!', 'gem', '#i-medal');
+          }, 350);
+        }
+      }
+      return { ok: true, got: got, gems: gems, xp: xp, already: !!res.already };
+    });
+  }
+
+  function claimManyOnline(list, opts) {
+    const g = game();
+    if (!g || !Array.isArray(list) || !list.length) return 0;
+    const eligible = [];
+    for (const raw of list) {
+      const a = resolveItem(raw);
+      if (!a || isEarned(g, a) || safeProgress(a, g) < a.goal) continue;
+      eligible.push(a);
+    }
+    if (!eligible.length) return 0;
+    const requests = eligible.map(function (a) { return { kind: 'achievement', id: a.id }; });
+    let p;
+    try { p = Sky.Economy.claimAll(requests); }
+    catch (e) { return grantList(eligible, opts).got; }
+    if (!p || typeof p.then !== 'function') return 0;
+    return p.then(function (res) {
+      if (!res || res.ok === false) {
+        if (res && res.network) return grantList(eligible, opts).got;
+        return { ok: false, got: 0, gems: 0, xp: 0, error: economyErrorText(res), code: res && res.error };
+      }
+      const results = Array.isArray(res.results) ? res.results : [];
+      let got = 0, gems = 0, xp = 0;
+      const g2 = game();
+      for (let i = 0; i < results.length; i++) {
+        const r = results[i];
+        if (!r || r.ok !== true) continue;
+        if (g2 && eligible[i]) {
+          if (!g2.achievements || typeof g2.achievements !== 'object') g2.achievements = {};
+          if (!g2.achievements[eligible[i].id]) g2.achievements[eligible[i].id] = Date.now();
+        }
+        if (r.already) continue;
+        got++;
+        const rw = r.reward || {};
+        gems += num(rw.gems);
+        xp += num(rw.xp);
+      }
+      if (got > 0) {
+        if (Sky.State && Sky.State.changed) safe(function () { Sky.State.changed(); }, null);
+        if (!opts || !opts.silent) {
+          sfx(got > 1 ? 'levelup' : 'gem');
+          if (got > 1) {
+            toast('Получено достижений: ' + got + ' · +' + gems + ' алмазов', 'gem', '#i-gem');
+          } else {
+            toast('+' + gems + ' алмазов!' + (xp ? ' +' + xp + ' опыта' : ''), 'gem', '#i-gem');
+          }
+        }
+        if (UI.refresh) { safe(function () { UI.refresh(); }, null); }
+        if (UI._progressRefresh) { safe(function () { UI._progressRefresh(); }, null); }
+        const all = earnedCount(game()) >= TOTAL;
+        if (all && !(opts && opts.silent)) {
+          setTimeout(function () {
+            sfx('levelup');
+            toast('Все достижения собраны!', 'gem', '#i-medal');
+          }, 350);
+        }
+      }
+      return { ok: true, got: got, gems: gems, xp: xp };
+    });
+  }
+
   /* ---------- публичный API ---------- */
   Sky.Achievements = {
     list: LIST,
@@ -434,13 +557,17 @@
     hint: hintFor,
     claim: function (aOrId, opts) {
       const a = resolveItem(aOrId);
-      return a ? grantList([a], opts).got : 0;
+      if (!a) return 0;
+      if (!economyOnline()) return grantList([a], opts).got;
+      return claimOneOnline(a, opts);
     },
     claimAll: function (opts) {
-      return grantList(claimableList(), opts).got;
+      if (!economyOnline()) return grantList(claimableList(), opts).got;
+      return claimManyOnline(claimableList(), opts);
     },
     claimAllReady: function () {
-      return grantList(claimableList(), { silent: true }).got;
+      if (!economyOnline()) return grantList(claimableList(), { silent: true }).got;
+      return claimManyOnline(claimableList(), { silent: true });
     },
     open: openAchievements
   };

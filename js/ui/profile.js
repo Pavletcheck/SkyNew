@@ -38,6 +38,235 @@
     return (d && d.name) || 'Цитадель';
   }
 
+  /* ---------- статус облака и код восстановления ---------- */
+  function cloudStatusInfo(st) {
+    const vk = isVkContext() || !!(st && st.mode === 'vk');
+    const state = (st && st.state) ? st.state : 'local';
+    if (state === 'saved') {
+      return {
+        state: state, icon: 'shield', label: vk ? 'Сохранено в облаке ВК' : 'Сохранено в облаке',
+        hint: 'Прогресс в безопасности'
+      };
+    }
+    if (state === 'saving') {
+      return { state: state, icon: 'clock', label: 'Сохранение…', hint: 'Отправляем прогресс в облако' };
+    }
+    if (state === 'dirty') {
+      return { state: state, icon: 'clock', label: 'Ожидает сохранения…', hint: 'Изменения скоро уйдут в облако' };
+    }
+    if (state === 'offline') {
+      return {
+        state: state, icon: 'x', label: 'Не отправлено — офлайн',
+        hint: 'Прогресс сохранён на устройстве и отправится при связи'
+      };
+    }
+    if (state === 'error') {
+      const err = (st && st.lastError) || '';
+      let hint = 'Попробуем отправить прогресс позже';
+      if (err === 'token_mismatch' || err === 'unauthorized') {
+        hint = 'Код восстановления устарел — войдите с новым кодом';
+      } else if (err === 'too_large') {
+        hint = 'Сейв слишком большой для облака';
+      } else if (err === 'conflict') {
+        hint = 'Прогресс обновлён с другого устройства';
+      }
+      return { state: state, icon: 'x', label: 'Ошибка синхронизации', hint: hint };
+    }
+    return {
+      state: 'local', icon: 'lock',
+      label: vk ? 'Сохранение в облаке ВК' : 'Локальное сохранение',
+      hint: vk ? 'Подключение к облаку ВК…' : 'Облако пока недоступно'
+    };
+  }
+
+  function cloudStatusInner(info) {
+    return icon(info.icon) + '<div class="prof-cloud-txt"><b data-cloud-label>' +
+      esc(info.label) + '</b>' +
+      (info.hint ? '<span data-cloud-hint>' + esc(info.hint) + '</span>' : '') +
+      '</div>';
+  }
+
+  function cloudRecoveryAvailable() {
+    const C = Sky.Cloud;
+    if (!C || isVkContext() || C.mode !== 'web') return false;
+    if (typeof C.exportRecovery !== 'function') return false;
+    const exp = C.exportRecovery();
+    return !!(exp && exp.ok && exp.code);
+  }
+
+  function shouldShowRecoveryReminder() {
+    const C = Sky.Cloud;
+    if (!C || isVkContext() || C.mode !== 'web') return false;
+    if (typeof C.recoveryAcknowledged === 'function' && C.recoveryAcknowledged()) return false;
+    return cloudRecoveryAvailable();
+  }
+
+  function recoveryReminderHTML() {
+    return [
+      '<div class="prof-recovery-warn" role="note">',
+      '  <div class="prof-recovery-warn-head">' + icon('shield') +
+        '<b>Сохраните код восстановления</b></div>',
+      '  <p>Без него при очистке кэша браузера прогресс не восстановить.</p>',
+      '  <div class="prof-recovery-warn-actions">',
+      '    <button type="button" class="btn btn-primary" data-recovery-show>' +
+        icon('shield') + '<span>Показать код</span></button>',
+      '    <button type="button" class="btn btn-dark" data-recovery-ack>' +
+        icon('check') + '<span>Я сохранил код</span></button>',
+      '  </div>',
+      '</div>'
+    ].join('');
+  }
+
+  function bindRecoverySlot(root) {
+    if (!root || !root.querySelector) return;
+    const show = root.querySelector('[data-recovery-show]');
+    if (show) {
+      show.addEventListener('click', function (ev) {
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+        sfx('click');
+        openRecovery();
+      });
+    }
+    const ack = root.querySelector('[data-recovery-ack]');
+    if (ack) {
+      ack.addEventListener('click', function (ev) {
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+        sfx('click');
+        const C = Sky.Cloud;
+        if (C && typeof C.ackRecovery === 'function') {
+          try { C.ackRecovery(); } catch (e) { /* ignore */ }
+        }
+        fillRecoverySlot(true);
+        UI.toast('Код сохранён — напоминание скрыто', 'good', '#i-check');
+      });
+    }
+  }
+
+  function fillRecoverySlot(force) {
+    if (!el || !el.querySelector) return;
+    const slot = el.querySelector('[data-recovery-slot]');
+    if (!slot) return;
+    const show = shouldShowRecoveryReminder();
+    const C = Sky.Cloud;
+    const key = show ? ('on:' + (C && C.webId ? C.webId : '')) : 'off';
+    if (!force && slot.getAttribute && slot.getAttribute('data-key') === key) return;
+    if (slot.setAttribute) slot.setAttribute('data-key', key);
+    slot.innerHTML = show ? recoveryReminderHTML() : '';
+    if (show) bindRecoverySlot(slot);
+  }
+
+  function applyCloudStatusUI(st) {
+    if (!el || !el.querySelector) return;
+    const chip = el.querySelector('[data-cloud-status]');
+    const info = cloudStatusInfo(st);
+    if (chip) {
+      if (chip.setAttribute) chip.setAttribute('data-state', info.state);
+      chip.innerHTML = cloudStatusInner(info);
+    }
+    fillRecoverySlot(false);
+  }
+
+  function cloudBlockHTML() {
+    const st = (Sky.Cloud && typeof Sky.Cloud.status === 'function')
+      ? Sky.Cloud.status() : null;
+    const info = cloudStatusInfo(st);
+    const codeBtn = isVkContext() ? '' :
+      '<button type="button" class="btn btn-dark prof-cloud-code" data-act="recovery">' +
+      icon('shield') + '<span>Код восстановления</span></button>';
+    return [
+      '<div class="prof-cloud-row">',
+      '  <div class="prof-cloud" data-cloud-status data-state="' + esc(info.state) +
+        '" role="status" aria-live="polite">' + cloudStatusInner(info) + '</div>',
+      codeBtn,
+      '</div>'
+    ].join('');
+  }
+
+  function recoverySlotHTML() {
+    if (isVkContext()) return '';
+    const show = shouldShowRecoveryReminder();
+    const C = Sky.Cloud;
+    const key = show ? ('on:' + (C && C.webId ? C.webId : '')) : 'off';
+    return '<div data-recovery-slot data-key="' + esc(key) + '">' +
+      (show ? recoveryReminderHTML() : '') + '</div>';
+  }
+
+  function setHidden(node, hide) {
+    if (!node) return;
+    try { node.hidden = !!hide; } catch (e) { /* ignore */ }
+    try {
+      if (hide) node.setAttribute('hidden', '');
+      else node.removeAttribute('hidden');
+    } catch (e) { /* ignore */ }
+  }
+
+  function copyCodeToClipboard(text, ta) {
+    if (!text) return;
+    const done = function () {
+      try { UI.toast('Код скопирован', 'good', '#i-check'); } catch (e) { /* ignore */ }
+    };
+    const fallback = function () {
+      if (ta && typeof ta.select === 'function') {
+        try { ta.focus(); ta.select(); document.execCommand('copy'); done(); return; }
+        catch (e) { /* ignore */ }
+      }
+      try { UI.toast('Выделите код и скопируйте вручную', 'bad', '#i-x'); } catch (e) { /* ignore */ }
+    };
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, fallback);
+        return;
+      }
+    } catch (e) { /* fallback ниже */ }
+    fallback();
+  }
+
+  /* ---------- уведомления ВК (P2) ---------- */
+  function vkNotificationsAvailable() {
+    try {
+      if (window.vkBridge && typeof window.vkBridge.send === 'function') return true;
+      if (Sky.Platform && typeof Sky.Platform.allowNotifications === 'function') return true;
+    } catch (e) { /* ignore */ }
+    return false;
+  }
+
+  function allowVkNotifications() {
+    let send = null;
+    try {
+      if (window.vkBridge && typeof window.vkBridge.send === 'function') {
+        send = function () { return window.vkBridge.send('VKWebAppAllowNotifications', {}); };
+      } else if (Sky.Platform && typeof Sky.Platform.allowNotifications === 'function') {
+        send = function () { return Sky.Platform.allowNotifications(); };
+      }
+    } catch (e) { send = null; }
+    if (!send) {
+      UI.toast('Уведомления ВК недоступны в этом окне', 'bad', '#i-x');
+      return;
+    }
+    let pending;
+    try { pending = send(); }
+    catch (e) { UI.toast('Не удалось запросить уведомления ВК', 'bad', '#i-x'); return; }
+    Promise.resolve(pending).then(function (res) {
+      const val = (res && typeof res === 'object' && 'result' in res) ? res.result : res;
+      if (val === true || val === 1 || val === 'true') {
+        UI.toast('Уведомления ВК включены', 'good', '#i-check');
+      } else if (val === false || val === 0 || val === 'false') {
+        UI.toast('Уведомления ВК выключены. Включить можно в настройках ВКонтакте', 'bad', '#i-x');
+      } else {
+        UI.toast('Уведомления ВК недоступны', 'bad', '#i-x');
+      }
+    }, function (err) {
+      let denied = false;
+      try {
+        const d = (err && err.error_data) || err || {};
+        const reason = String(err && (err.error_msg || err.message) ||
+          d.error_reason || d.error_msg || '').toLowerCase();
+        if (d.error_code === 6 || /denied|deny|отказ|отклон|запрещ/.test(reason)) denied = true;
+      } catch (e) { /* ignore */ }
+      UI.toast(denied ? 'Вы отклонили уведомления ВК' : 'Не удалось включить уведомления ВК', 'bad', '#i-x');
+    });
+  }
+
   function leagueInfo(trophies) {
     if (Sky.Leagues) return Sky.Leagues.progress(trophies);
     return {
@@ -150,6 +379,40 @@
     '  font-size:14px;line-height:1.2;color:#dcecff;}',
     '.prof-shield svg{width:30px;height:30px;flex:none;}',
     '.prof-shield b{color:#bfe0ff;}',
+
+    /* облачный статус и код восстановления */
+    '.prof-cloud-row{display:flex;align-items:stretch;gap:8px;margin:0 0 10px;flex-wrap:wrap;}',
+    '.prof-cloud{flex:1;min-width:180px;display:flex;align-items:center;gap:9px;background:rgba(0,0,0,.22);',
+    '  border:2px solid rgba(255,255,255,.08);border-radius:16px;padding:9px 11px;line-height:1.2;}',
+    '.prof-cloud svg{width:28px;height:28px;flex:none;}',
+    '.prof-cloud-txt{min-width:0;display:flex;flex-direction:column;gap:2px;}',
+    '.prof-cloud-txt b{font-size:14px;font-weight:900;color:#dcecff;overflow-wrap:anywhere;}',
+    '.prof-cloud-txt span{font-size:12px;color:var(--dim);line-height:1.2;overflow-wrap:anywhere;}',
+    '.prof-cloud[data-state="saved"]{border-color:rgba(84,201,107,.5);background:rgba(84,201,107,.12);}',
+    '.prof-cloud[data-state="saved"] b{color:#b8f5c5;}',
+    '.prof-cloud[data-state="saving"]{border-color:rgba(127,183,255,.45);background:rgba(127,183,255,.1);}',
+    '.prof-cloud[data-state="saving"] b{color:#cfe4ff;}',
+    '.prof-cloud[data-state="dirty"]{border-color:rgba(255,207,87,.45);background:rgba(255,207,87,.1);}',
+    '.prof-cloud[data-state="dirty"] b{color:#ffe9a8;}',
+    '.prof-cloud[data-state="offline"]{border-color:rgba(255,154,136,.5);background:rgba(255,154,136,.12);}',
+    '.prof-cloud[data-state="offline"] b{color:#ffd0c7;}',
+    '.prof-cloud[data-state="error"]{border-color:rgba(229,83,61,.55);background:rgba(229,83,61,.14);}',
+    '.prof-cloud[data-state="error"] b{color:#ffc2b8;}',
+    '.prof-cloud-code{min-height:44px;padding:4px 10px;font-size:13px;line-height:1.1;gap:6px;flex:none;}',
+    '.prof-cloud-code svg{width:20px;height:20px;flex:none;}',
+    '.prof-recovery-warn{background:linear-gradient(180deg,rgba(255,207,87,.16),rgba(0,0,0,.22));',
+    '  border:2px solid rgba(255,207,87,.55);border-radius:16px;padding:10px 12px;margin:0 0 10px;}',
+    '.prof-recovery-warn-head{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:900;color:#ffe9a8;}',
+    '.prof-recovery-warn-head svg{width:26px;height:26px;flex:none;}',
+    '.prof-recovery-warn p{margin:4px 0 8px;font-size:13px;line-height:1.3;color:#f2e6c4;}',
+    '.prof-recovery-warn-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}',
+    '.prof-recovery-warn-actions .btn{min-height:46px;padding:4px 8px;font-size:14px;line-height:1.1;gap:6px;white-space:normal;}',
+    '.prof-recovery-warn-actions svg{width:22px;height:22px;flex:none;}',
+    '.prof-recovery-code{width:100%;box-sizing:border-box;margin:0 0 10px;padding:10px 12px;border-radius:14px;',
+    '  border:2px solid rgba(255,255,255,.12);background:rgba(0,0,0,.35);color:#dbe6ff;font:inherit;font-size:13px;',
+    '  line-height:1.3;resize:vertical;word-break:break-all;}',
+    '.prof-recovery-confirm[hidden]{display:none!important;}',
+    '.prof-recovery-confirm .avatar-actions{margin-top:8px;}',
 
     '.prof-progress-btn{width:100%;min-height:64px;margin:0 0 10px;font-size:20px;border-radius:18px;}',
     '.prof-progress-btn svg{width:30px;height:30px;flex:none;}',
@@ -493,17 +756,28 @@
     }
 
     const exp = C.exportRecovery();
-    const code = (exp && exp.ok && exp.code) ? exp.code : '';
+    let currentCode = (exp && exp.ok && exp.code) ? exp.code : '';
+    const code = currentCode;
     const bodyHTML = [
       '<div class="prof-note">' + icon('shield') +
         '<span>Код восстановления открывает доступ к прогрессу и покупкам. ' +
         'Передавайте его только себе: любой, кто получил код, сможет войти в аккаунт.</span></div>',
       code
-        ? '<textarea class="prof-recovery-code" readonly rows="3" spellcheck="false">' + esc(code) + '</textarea>'
+        ? '<textarea class="prof-recovery-code" readonly rows="3" spellcheck="false" data-recovery-code>' + esc(code) + '</textarea>'
         : '<div class="prof-note">' + icon('x') + '<span>Код пока недоступен — облако ещё не подключилось. Попробуйте через минуту.</span></div>',
       code
         ? '<div class="avatar-actions"><button type="button" class="btn btn-green" data-recovery-copy>' +
-          icon('check') + '<span>Скопировать код</span></button></div>'
+          icon('check') + '<span>Скопировать код</span></button>' +
+          '<button type="button" class="btn btn-dark" data-recovery-rotate>' +
+          icon('shield') + '<span>Обновить код</span></button></div>' +
+          '<div class="prof-recovery-confirm" data-rotate-confirm hidden>' +
+          '<div class="prof-note">' + icon('shield') +
+          '<span>Старый код сразу перестанет работать. Если вы сохранили его на другом устройстве, ' +
+          'там нужно будет войти по новому коду.</span></div>' +
+          '<div class="avatar-actions">' +
+          '<button type="button" class="btn btn-dark" data-rotate-cancel><span>Отмена</span></button>' +
+          '<button type="button" class="btn btn-red" data-rotate-yes>' + icon('shield') +
+          '<span>Да, обновить код</span></button></div></div>'
         : '',
       '<div class="prof-note">' + icon('people') +
         '<span>Восстановление на другом устройстве: вставьте код и нажмите «Восстановить». ' +
@@ -530,23 +804,91 @@
     });
     if (!panel) return;
 
+    const ta = panel.querySelector('.prof-recovery-code');
     const copyBtn = panel.querySelector('[data-recovery-copy]');
     if (copyBtn && code) {
       copyBtn.addEventListener('click', function () {
-        const done = function () {
-          try { UI.toast('Код скопирован', 'good', '#i-check'); } catch (e) { /* ignore */ }
-        };
-        try {
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(code).then(done, function () { /* fallback ниже */ });
-            return;
-          }
-        } catch (e) { /* fallback */ }
-        const ta = panel.querySelector('.prof-recovery-code');
-        if (ta) {
-          try { ta.focus(); ta.select(); document.execCommand('copy'); done(); }
-          catch (e) { UI.toast('Выделите код и скопируйте вручную', 'bad', '#i-x'); }
+        copyCodeToClipboard(currentCode, ta);
+      });
+    }
+
+    /* Обновление кода восстановления: с подтверждением, старый код
+       сразу перестаёт действовать на сервере. */
+    const rotateBtn = panel.querySelector('[data-recovery-rotate]');
+    const confirmBox = panel.querySelector('[data-rotate-confirm]');
+    const rotateCancel = panel.querySelector('[data-rotate-cancel]');
+    const rotateYes = panel.querySelector('[data-rotate-yes]');
+    let rotating = false;
+    if (rotateBtn && confirmBox) {
+      rotateBtn.addEventListener('click', function () {
+        sfx('click');
+        setHidden(confirmBox, false);
+        try { rotateBtn.disabled = true; } catch (e) { /* ignore */ }
+        if (rotateYes && typeof rotateYes.focus === 'function') {
+          try { rotateYes.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
         }
+      });
+    }
+    if (rotateCancel) {
+      rotateCancel.addEventListener('click', function () {
+        sfx('click');
+        setHidden(confirmBox, true);
+        try { rotateBtn.disabled = false; } catch (e) { /* ignore */ }
+      });
+    }
+    if (rotateYes) {
+      rotateYes.addEventListener('click', function () {
+        if (rotating) return;
+        const CC = Sky.Cloud;
+        if (!CC || typeof CC.rotateRecovery !== 'function') {
+          UI.toast('Обновление кода недоступно', 'bad', '#i-x');
+          return;
+        }
+        rotating = true;
+        try { rotateYes.disabled = true; } catch (e) { /* ignore */ }
+        if (rotateCancel) { try { rotateCancel.disabled = true; } catch (e) { /* ignore */ } }
+        const unlock = function () {
+          rotating = false;
+          try { rotateYes.disabled = false; } catch (e) { /* ignore */ }
+          if (rotateCancel) { try { rotateCancel.disabled = false; } catch (e) { /* ignore */ } }
+        };
+        Promise.resolve()
+          .then(function () { return CC.rotateRecovery(); })
+          .then(function (r) {
+            unlock();
+            if (!r || !r.ok) {
+              const err = r && r.error;
+              let text = 'Не удалось обновить код. Попробуйте позже';
+              if (err === 'offline' || (r && r.offline)) {
+                text = 'Нет связи с сервером. Код не изменён — проверьте интернет и попробуйте снова';
+              } else if (err === 'token_mismatch' || err === 'unauthorized') {
+                text = 'Этот код уже устарел. Войдите по новому коду на устройстве, где он был обновлён';
+              } else if (err === 'web_only') {
+                text = 'Обновление кода доступно только на сайте';
+              } else if (err === 'not_supported') {
+                text = 'Сервер пока не поддерживает обновление кода. Попробуйте позже';
+              } else if (err === 'no_credentials') {
+                text = 'Код пока недоступен — облако ещё не подключилось';
+              } else if (err === 'server') {
+                text = 'Сервер недоступен. Код не изменён, попробуйте позже';
+              }
+              UI.toast(text, 'bad', '#i-x');
+              return;
+            }
+            currentCode = String(r.recovery || r.code || '');
+            if (!currentCode && typeof CC.exportRecovery === 'function') {
+              const fresh = CC.exportRecovery();
+              if (fresh && fresh.ok) currentCode = fresh.code || '';
+            }
+            if (ta && currentCode) ta.value = currentCode;
+            setHidden(confirmBox, true);
+            if (rotateBtn) { try { rotateBtn.disabled = false; } catch (e) { /* ignore */ } }
+            fillRecoverySlot(true);
+            UI.toast('Код обновлён. Старый код больше не действует', 'good', '#i-check');
+          }, function () {
+            unlock();
+            UI.toast('Нет связи с сервером. Код не изменён — проверьте интернет и попробуйте снова', 'bad', '#i-x');
+          });
       });
     }
 
@@ -604,6 +946,61 @@
     }
   }
 
+  let recoveryPromptShown = false;
+  function maybeShowRecoveryPrompt() {
+    if (recoveryPromptShown || !el) return;
+    if (!shouldShowRecoveryReminder()) return;
+    if (!UI.modal) return;
+    const C = Sky.Cloud;
+    const exp = (C && typeof C.exportRecovery === 'function') ? C.exportRecovery() : null;
+    if (!exp || !exp.ok || !exp.code) return;
+    let modalOpen = false;
+    try {
+      modalOpen = !!(document.querySelector && document.querySelector('#modal-root .modal-bg'));
+    } catch (e) { modalOpen = false; }
+    if (modalOpen) return;
+    recoveryPromptShown = true;
+    const code = exp.code;
+    const bodyHTML = [
+      '<div class="prof-recovery-warn">',
+      '  <div class="prof-recovery-warn-head">' + icon('shield') +
+        '<b>Сохраните код восстановления</b></div>',
+      '  <p>Без него при очистке кэша браузера или на другом устройстве прогресс не восстановить.</p>',
+      '</div>',
+      '<textarea class="prof-recovery-code" readonly rows="3" spellcheck="false" data-prompt-code>' +
+        esc(code) + '</textarea>',
+      '<div class="avatar-actions"><button type="button" class="btn btn-green" data-prompt-copy>' +
+        icon('check') + '<span>Скопировать код</span></button></div>',
+      '<div class="prof-note">' + icon('shield') +
+        '<span>Передавайте код только себе: любой, кто его получил, сможет войти в аккаунт. ' +
+        'В любой момент можно открыть новый код в профиле.</span></div>'
+    ].join('');
+    const panel = UI.modal({
+      title: 'Сохраните код восстановления',
+      icon: '#i-shield',
+      bodyHTML: bodyHTML,
+      dismissible: true,
+      actions: [
+        { label: 'Позже', kind: 'dark', icon: '#i-x' },
+        {
+          label: 'Я сохранил код', kind: 'green', icon: '#i-check',
+          onClick: function () {
+            try { if (C && C.ackRecovery) C.ackRecovery(); } catch (e) { /* ignore */ }
+            fillRecoverySlot(true);
+            UI.toast('Код сохранён — напоминание скрыто', 'good', '#i-check');
+          }
+        }
+      ]
+    });
+    if (!panel) return;
+    const copy = panel.querySelector('[data-prompt-copy]');
+    if (copy) {
+      copy.addEventListener('click', function () {
+        copyCodeToClipboard(code, panel.querySelector('.prof-recovery-code'));
+      });
+    }
+  }
+
   UI.openDocuments = openDocuments;
 
   function render() {
@@ -645,6 +1042,8 @@
       '  </div>',
       leagueBlock(m.trophies),
       shieldBlock(m.shield),
+      cloudBlockHTML(),
+      recoverySlotHTML(),
       '  <div class="prof-chips">',
       '    <div class="prof-chip">' + icon('home') + '<span>' + esc(m.citadelName) + '</span><b>' + m.citadel + '</b></div>',
       '    <div class="prof-chip">' + icon('star') + '<span>Кубки</span><b>' + fmt(m.trophies) + '</b></div>',
@@ -663,6 +1062,9 @@
       '    <button type="button" class="btn btn-dark prof-action" data-act="support">' + icon('people') + '<span>Поддержка</span></button>',
       isVkContext() ? '' : '    <button type="button" class="btn btn-dark prof-action" data-act="docs">' + icon('shield') + '<span>Документы</span></button>',
       isVkContext() ? '' : '    <button type="button" class="btn btn-dark prof-action" data-act="recovery">' + icon('shield') + '<span>Перенос аккаунта</span></button>',
+      (isVkContext() && vkNotificationsAvailable())
+        ? '    <button type="button" class="btn btn-dark prof-action" data-act="vk-notify">' + icon('people') + '<span>Уведомления ВК</span></button>'
+        : '',
       '    <button type="button" class="btn btn-red prof-action" data-act="delete">' + icon('trash') + '<span>Удалить данные</span></button>',
       '  </div>',
       versionLabel() ? '  <div class="prof-version">' + esc(versionLabel()) + '</div>' : '',
@@ -672,6 +1074,7 @@
     const closeBtn = el.querySelector('[data-close]');
     if (closeBtn) closeBtn.addEventListener('click', function () { closeProfile(); });
     startShieldTimer();
+    bindRecoverySlot(el.querySelector('[data-recovery-slot]'));
 
     const av = el.querySelector('[data-act="avatar"]');
     if (av) {
@@ -727,6 +1130,11 @@
         if (act === 'recovery') {
           sfx('click');
           openRecovery();
+          return;
+        }
+        if (act === 'vk-notify') {
+          sfx('click');
+          allowVkNotifications();
           return;
         }
         if (act === 'delete') {
@@ -931,6 +1339,10 @@
     setProfileBackgroundInert(true);
     try { el.focus({ preventScroll: true }); } catch (e) { try { el.focus(); } catch (e2) { /* ignore */ } }
     sfx('open');
+    setTimeout(function () {
+      if (!el) return;
+      try { maybeShowRecoveryPrompt(); } catch (e) { /* ignore */ }
+    }, 700);
   }
 
   function closeProfile(silent) {
@@ -969,6 +1381,7 @@
     Sky.Bus.on('game:changed', function () { if (el) render(); });
     Sky.Bus.on('scene:changed', function () { closeProfile(true); });
     Sky.Bus.on('game:reset', function () { closeProfile(true); });
+    Sky.Bus.on('cloud:status', function (st) { applyCloudStatusUI(st); });
   }
 
   document.addEventListener('keydown', function (ev) {

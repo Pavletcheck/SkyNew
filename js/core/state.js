@@ -3,6 +3,31 @@
   window.Sky = window.Sky || {};
   const C = Sky.Config;
 
+  /* Онлайн-экономика: серверные claim-начисления доступны только когда
+     Sky.Economy загружен, облако авторизовано и мы не в офлайн-паузе.
+     В тестах/офлайне всегда false → работает прежний синхронный код. */
+  function economyOnline() {
+    try {
+      const E = Sky.Economy;
+      return !!(E && typeof E.ready === 'function' && typeof E.tryClaim === 'function' && E.ready());
+    } catch (e) { return false; }
+  }
+
+  function economyErrorText(res) {
+    try {
+      const E = Sky.Economy;
+      if (E && typeof E.errorText === 'function') return E.errorText(res && res.error);
+    } catch (e) { /* ignore */ }
+    const code = res && res.error;
+    if (code === 'not_eligible') return 'Награда ещё не готова';
+    if (code === 'offline' || code === 'server_error') return 'Нет связи с сервером';
+    return 'Не удалось получить награду';
+  }
+
+  function scheduleEconomySave() {
+    try { if (Sky.State && typeof Sky.State.scheduleSave === 'function') Sky.State.scheduleSave(); } catch (e) { /* ignore */ }
+  }
+
   // препятствия: время уборки и респавн
   const OBSTACLE_SECONDS = { bush: 6, flower: 6, mushroom: 8, rock: 12, stump: 15 };
   const OBSTACLE_KINDS = Object.keys(OBSTACLE_SECONDS);
@@ -78,6 +103,9 @@
           if (this._dirty) this.save();
         });
       }
+      try {
+        if (Sky.Economy && typeof Sky.Economy.init === 'function') Sky.Economy.init();
+      } catch (e) { /* экономика необязательна */ }
     },
 
     newGame() {
@@ -99,6 +127,8 @@
         builders: 2,
         lastDaily: 0,
         lastAd: 0,
+        adDay: '',
+        adCount: 0,
         obstacles: [],
         lastObstacle: now,
         buildings: [],
@@ -510,6 +540,8 @@
           }
           g.lastDaily = g.lastDaily || 0;
           g.lastAd = g.lastAd || 0;
+          if (typeof g.adDay !== 'string' || g.adDay.length > 10) g.adDay = '';
+          g.adCount = Math.max(0, Math.min(50, Math.floor(Number(g.adCount) || 0)));
           // Обучение: старым сейвам не навязываем его заново (M2).
           this.migrateTutorial(g);
           // Окно паузы тренировки переживает перезапуск; битые значения чиним.
@@ -676,9 +708,35 @@
       const after = this.playerLevel(g.xp);
       let levelGems = 0;
       if (after > before && Sky.Rewards && typeof Sky.Rewards.grantOnce === 'function') {
+        const online = economyOnline();
         for (let lv = before + 1; lv <= after; lv++) {
           const gems = Math.max(0, Math.floor(Number(Sky.Rewards.levelReward(lv)) || 0));
           if (!gems) continue;
+          if (online) {
+            /* Онлайн: награду за уровень выдаёт сервер (claim 'level:N'),
+               локальный grantOnce — только офлайн-fallback при сбое сети. */
+            const fallback = function (level, rewardGems) {
+              return function () {
+                const r = Sky.Rewards.grantOnce('level:' + level, { gems: rewardGems },
+                  { level: level, source: 'level', silent: true });
+                if (r && r.ok && !r.already) scheduleEconomySave();
+                return r;
+              };
+            }(lv, gems);
+            try {
+              const pr = Sky.Economy.tryClaim('level', lv, fallback);
+              if (pr && typeof pr.then === 'function') {
+                pr.then(function () {}, function () {});
+              } else if (pr && pr.ok && !pr.already) {
+                levelGems += gems;
+              }
+            } catch (e) {
+              const r = Sky.Rewards.grantOnce('level:' + lv, { gems: gems },
+                { level: lv, source: 'level', silent: true });
+              if (r && r.ok && !r.already) levelGems += gems;
+            }
+            continue;
+          }
           const res = Sky.Rewards.grantOnce('level:' + lv, { gems: gems },
             { level: lv, source: 'level', silent: true });
           if (res && res.ok && !res.already) levelGems += gems;
@@ -1153,16 +1211,41 @@
       return { ok: true, gems: 2 };
     },
 
+    /* Дневной лимит рекламы: 5 показов в день (день — по серверному времени,
+       если Sky.Economy синхронизирован, иначе локальный). */
+    AD_DAILY_LIMIT: 5,
+
+    adUsedToday() {
+      const g = this.game;
+      if (!g) return 0;
+      if (String(g.adDay || '') !== this.dayKey()) return 0;
+      return Math.max(0, Math.floor(Number(g.adCount) || 0));
+    },
+
+    adRemaining() {
+      const limit = Math.max(1, Math.floor(Number(this.AD_DAILY_LIMIT) || 5));
+      return Math.max(0, limit - this.adUsedToday());
+    },
+
     adAvailable() {
+      if (this.adRemaining() <= 0) return false;
       return Date.now() - (this.game.lastAd || 0) >= 3600 * 1000;
     },
 
     claimAd() {
+      if (this.adRemaining() <= 0) return { ok: false, error: 'На сегодня реклама закончилась' };
       if (!this.adAvailable()) return { ok: false, error: 'Приходи через час' };
-      this.game.lastAd = Date.now();
-      this.game.resources.gems = (this.game.resources.gems || 0) + 2;
+      const g = this.game;
+      const today = this.dayKey();
+      if (String(g.adDay || '') !== today) {
+        g.adDay = today;
+        g.adCount = 0;
+      }
+      g.adCount = Math.max(0, Math.floor(Number(g.adCount) || 0)) + 1;
+      g.lastAd = Date.now();
+      g.resources.gems = (g.resources.gems || 0) + 2;
       this.changed();
-      return { ok: true, gems: 2 };
+      return { ok: true, gems: 2, remaining: this.adRemaining() };
     },
 
     /* Начисление по заказам сервера ВК. Берём только chargeable и только те
@@ -1192,13 +1275,26 @@
 
     /* ================= совет острова ================= */
     dayKey(date) {
+      try {
+        if (Sky.Economy && typeof Sky.Economy.dayKey === 'function') {
+          const k = Sky.Economy.dayKey(date);
+          if (typeof k === 'string' && k) return k;
+        }
+      } catch (e) { /* локальный fallback */ }
       const d = date ? new Date(date) : new Date();
       const p = n => (n < 10 ? '0' : '') + n;
       return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
     },
 
-    // ключ недели — понедельник этой недели
+    // ключ недели — понедельник этой недели (локально) или ISO-неделя
+    // серверного времени, когда Sky.Economy синхронизирован с /time.
     weekKey(date) {
+      try {
+        if (Sky.Economy && typeof Sky.Economy.weekKey === 'function') {
+          const k = Sky.Economy.weekKey(date);
+          if (typeof k === 'string' && k) return k;
+        }
+      } catch (e) { /* локальный fallback */ }
       const d = date ? new Date(date) : new Date();
       d.setHours(0, 0, 0, 0);
       const shift = (d.getDay() + 6) % 7;
@@ -1339,11 +1435,47 @@
       const slot = this._dailySlot(bag, def, this.game.stats || {});
       if (slot.claimed) return { ok: false, error: 'Уже получено' };
       if (slot.progress < def.goal) return { ok: false, error: 'Ещё не готово' };
-      slot.claimed = true;
-      this.game.resources[def.currency] =
-        (this.game.resources[def.currency] || 0) + def.reward;
-      this.changed();
-      return { ok: true, reward: def.reward, currency: def.currency };
+      const self = this;
+      const localGrant = function () {
+        slot.claimed = true;
+        self.game.resources[def.currency] =
+          (self.game.resources[def.currency] || 0) + def.reward;
+        self.changed();
+        return { ok: true, reward: def.reward, currency: def.currency };
+      };
+      if (economyOnline()) {
+        const kind = weekly ? 'weekly' : 'daily';
+        try {
+          const r = Sky.Economy.tryClaim(kind, def.id, localGrant);
+          if (r && typeof r.then === 'function') {
+            return r.then(function (res) {
+              if (res && res._fallback) {
+                if (res.ok && typeof res.reward === 'number') return res;
+                if (res.ok === false) return { ok: false, error: res.error || 'Не получилось' };
+                return { ok: true, already: false, reward: def.reward, currency: def.currency };
+              }
+              if (!res || res.ok === false) {
+                return { ok: false, error: economyErrorText(res), code: res && res.error };
+              }
+              const rw = res.reward && typeof res.reward === 'object' ? res.reward : {};
+              const gems = Number.isFinite(Number(rw.gems)) ? Math.max(0, Math.floor(Number(rw.gems))) : def.reward;
+              return {
+                ok: true, already: !!res.already,
+                reward: gems, currency: def.currency
+              };
+            });
+          }
+          if (r && r.ok && r.reward && typeof r.reward === 'object') {
+            return {
+              ok: true, already: !!r.already,
+              reward: Math.max(0, Math.floor(Number(r.reward.gems) || 0)) || def.reward,
+              currency: def.currency
+            };
+          }
+          return r;
+        } catch (e) { /* ниже локальный путь */ }
+      }
+      return localGrant();
     },
 
     /* ================= приказ дня =================
@@ -1464,16 +1596,55 @@
       if (cur.claimed) return { ok: false, error: 'Уже получено' };
       if (!cur.ready) return { ok: false, error: 'Ещё не готово' };
       const def = cur.def;
-      this.game.dailyOrder.claimed = true;
-      this.game.resources.gems = (this.game.resources.gems || 0) + def.reward;
-      let bonus = 0;
-      if (def.bonus && def.bonus.currency && def.bonus.amount > 0) {
-        bonus = this.gain(def.bonus.currency, def.bonus.amount);
+      const self = this;
+      const bonusCurrency = def.bonus && def.bonus.currency ? def.bonus.currency : '';
+      const localGrant = function () {
+        self.game.dailyOrder.claimed = true;
+        self.game.resources.gems = (self.game.resources.gems || 0) + def.reward;
+        let bonus = 0;
+        if (def.bonus && def.bonus.currency && def.bonus.amount > 0) {
+          bonus = self.gain(def.bonus.currency, def.bonus.amount);
+        }
+        self.scheduleSave();
+        self.changed();
+        try { Sky.Bus.emit('daily:order', { action: 'claim', id: def.id, reward: def.reward }); } catch (e) { /* ignore */ }
+        return { ok: true, reward: def.reward, bonus: bonus, bonusCurrency: bonusCurrency };
+      };
+      if (economyOnline()) {
+        try {
+          const r = Sky.Economy.tryClaim('order', def.id, localGrant);
+          if (r && typeof r.then === 'function') {
+            return r.then(function (res) {
+              if (res && res._fallback) {
+                if (res.ok && typeof res.reward === 'number') return res;
+                if (res.ok === false) return { ok: false, error: res.error || 'Не получилось' };
+                return { ok: true, already: false, reward: def.reward, bonus: 0, bonusCurrency: bonusCurrency };
+              }
+              if (!res || res.ok === false) {
+                return { ok: false, error: economyErrorText(res), code: res && res.error };
+              }
+              const rw = res.reward && typeof res.reward === 'object' ? res.reward : {};
+              const gems = Number.isFinite(Number(rw.gems)) ? Math.max(0, Math.floor(Number(rw.gems))) : def.reward;
+              let bonus = 0;
+              if (bonusCurrency) bonus = Math.max(0, Math.floor(Number(rw[bonusCurrency]) || 0));
+              try { Sky.Bus.emit('daily:order', { action: 'claim', id: def.id, reward: gems }); } catch (e) { /* ignore */ }
+              return {
+                ok: true, already: !!res.already,
+                reward: gems, bonus: bonus, bonusCurrency: bonusCurrency
+              };
+            });
+          }
+          if (r && r.ok && r.reward && typeof r.reward === 'object') {
+            const rw = r.reward;
+            const gems = Math.max(0, Math.floor(Number(rw.gems) || 0)) || def.reward;
+            let bonus = 0;
+            if (bonusCurrency) bonus = Math.max(0, Math.floor(Number(rw[bonusCurrency]) || 0));
+            return { ok: true, already: !!r.already, reward: gems, bonus: bonus, bonusCurrency: bonusCurrency };
+          }
+          return r;
+        } catch (e) { /* ниже локальный путь */ }
       }
-      this.scheduleSave();
-      this.changed();
-      try { Sky.Bus.emit('daily:order', { action: 'claim', id: def.id, reward: def.reward }); } catch (e) { /* ignore */ }
-      return { ok: true, reward: def.reward, bonus: bonus, bonusCurrency: def.bonus ? def.bonus.currency : '' };
+      return localGrant();
     },
 
     obstacleJobs() {
@@ -3422,6 +3593,11 @@
       return (isFinite(id) && id >= 1 && id <= 50) ? id : null;
     },
 
+    /* PvE-награды (звёзды/первое прохождение) остаются локальными прямыми
+       алмазами с флагами pve.gemStars/pve.firstGems в сейве — они не идут
+       через rewardLedger и намеренно не входят в серверный каталог claim
+       (иначе алмазы начислились бы дважды). */
+
     /* H1: алмазы за ПвЕ — только за новые звёзды конкретного уровня.
        Раньше res.gems = stars платило за каждый повтор, и 3★ можно было
        фармить бесконечно. Теперь за уровень платится максимум 3 алмаза
@@ -3587,9 +3763,33 @@
       if (!isPve && actualTrophies > 0 && Sky.Rewards &&
           typeof Sky.Rewards.grantOnce === 'function') {
         const leagues = Array.isArray(Sky.Rewards.leagues) ? Sky.Rewards.leagues : [];
+        const online = economyOnline();
         for (const lg of leagues) {
           if (!lg || !(lg.reward > 0)) continue;
           if (trophiesBefore < lg.min && g.trophies >= lg.min) {
+            if (online) {
+              const fallback = function (league) {
+                return function () {
+                  const gr = Sky.Rewards.grantOnce('league:' + league.id, { gems: league.reward },
+                    { league: league.id, source: 'league', silent: true });
+                  if (gr && gr.ok && !gr.already) scheduleEconomySave();
+                  return gr;
+                };
+              }(lg);
+              try {
+                const pr = Sky.Economy.tryClaim('league', lg.id, fallback);
+                if (pr && typeof pr.then === 'function') {
+                  pr.then(function () {}, function () {});
+                } else if (pr && pr.ok && !pr.already) {
+                  leagueGems += lg.reward;
+                }
+              } catch (e) {
+                const gr = Sky.Rewards.grantOnce('league:' + lg.id, { gems: lg.reward },
+                  { league: lg.id, source: 'league', silent: true });
+                if (gr && gr.ok && !gr.already) leagueGems += lg.reward;
+              }
+              continue;
+            }
             const gr = Sky.Rewards.grantOnce('league:' + lg.id, { gems: lg.reward },
               { league: lg.id, source: 'league', silent: true });
             if (gr && gr.ok && !gr.already) leagueGems += lg.reward;

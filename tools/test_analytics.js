@@ -824,6 +824,207 @@ test('клиент: consent_accept/play_click/tutorial_skip принимаютс
   assert.equal(client.Sky.Track.event('unknown_event', {}), false);
 });
 
+test('клиент: разведка (recon:true) не логирует battle_start/battle_end, обычные бои — да', () => {
+  const client = loadClient();
+  const Sky = client.Sky;
+  const calls = [];
+  Sky.Scenes = {
+    currentName: 'village',
+    go(name, params) { calls.push({ name: name, params: params }); }
+  };
+  Sky.State = {
+    applyBattleResult(res) { calls.push({ result: res }); return { ok: true }; }
+  };
+  client.docReady();
+  client.runTimers();
+
+  // Разведка: сцена боя с recon:true, боя нет.
+  Sky.Scenes.go('battle', { recon: true, th: 3, seed: 7, match: { pvp: true } });
+  // Даже если бы результат разведки случайно применился — battle_end не шлём.
+  Sky.State.applyBattleResult({ stars: 0, percent: 0, pvp: true });
+
+  Sky.Scenes.go('battle', { th: 4, pvp: { attackId: 'a1' } });
+  Sky.State.applyBattleResult({ stars: 2, percent: 60, th: 4, loot: { gold: 5 } });
+  Sky.Scenes.go('battle', { th: 2 });
+  Sky.State.applyBattleResult({ stars: 1, percent: 30, th: 2, loot: { gold: 1 } });
+  Sky.Scenes.go('battle', { th: 1, pve: { id: 1 } });
+  Sky.State.applyBattleResult({ stars: 3, percent: 100, th: 1, loot: { gold: 1 }, pvp: false });
+
+  assert.equal(calls.length, 8);
+  Sky.Track.flush();
+  const events = sentEvents(client);
+  const starts = events.filter((e) => e.name === 'battle_start');
+  const ends = events.filter((e) => e.name === 'battle_end');
+  assert.equal(starts.length, 3);
+  assert.deepEqual(starts.map((e) => e.props.mode), ['pvp', 'ai', 'pve']);
+  assert.equal(ends.length, 3);
+  assert.deepEqual(ends.map((e) => e.props.mode), ['pvp', 'ai', 'pve']);
+  assert.equal(ends[0].props.stars, 2);
+  assert.equal(ends[2].props.stars, 3);
+});
+
+test('клиент: события хаба/наград/рейтинга в каноне и принимаются сервером', async () => {
+  const NEW = ['hub_open', 'hub_tab', 'reward_claim', 'reward_grant',
+    'daily_claim', 'order_claim', 'leaderboard_open'];
+  const client = loadClient();
+  for (const name of NEW) {
+    assert.equal(client.Sky.Track.event(name, { ok: true }), true, name);
+  }
+  client.Sky.Track.flush();
+  const names = sentEvents(client).map((e) => e.name);
+  for (const name of NEW) assert.ok(names.includes(name), name);
+
+  await withServer(async (ctx) => {
+    const res = await ctx.post({ cid: SAMPLE_CID, events: NEW.map((n) => event(n, { ok: true })) });
+    assert.equal(res.status, 204);
+    assert.deepEqual(readEvents(ctx).map((e) => e.name), NEW);
+  });
+});
+
+test('клиент: hub_open (UI/ProgressUI), hub_tab по клику и leaderboard_open', () => {
+  const client = loadClient();
+  const Sky = client.Sky;
+  let opened = 0;
+  const calls = [];
+  Sky.Scenes = { currentName: 'village', go() {} };
+  Sky.UI = {
+    openProgress(view) { opened += 1; calls.push(view); return true; },
+    openLeaderboard() { calls.push('lb'); }
+  };
+  Sky.ProgressUI = {
+    normalizeView(v) { return v === 'council' ? 'quests' : String(v || 'now'); },
+    open(view) { opened += 1; calls.push('pui:' + view); return true; }
+  };
+  client.docReady();
+  client.runTimers();
+
+  assert.equal(Sky.UI.openProgress('rewards', {}), true);
+  assert.equal(Sky.UI.openProgress('council', {}), true);
+  assert.equal(Sky.ProgressUI.open('battles'), true);
+  Sky.UI.openLeaderboard();
+  assert.equal(opened, 3);
+
+  // Клик по неактивной вкладке хаба → hub_tab; по активной — нет.
+  const inactiveTab = {
+    getAttribute(n) {
+      if (n === 'data-pg-tab') return 'quests';
+      if (n === 'aria-selected') return 'false';
+      return null;
+    }
+  };
+  const activeTab = {
+    getAttribute(n) {
+      if (n === 'data-pg-tab') return 'quests';
+      if (n === 'aria-selected') return 'true';
+      return null;
+    }
+  };
+  client.emit('doc', 'click', {
+    target: { closest(sel) { return sel === '[data-pg-tab]' ? inactiveTab : null; } }
+  });
+  client.emit('doc', 'click', {
+    target: { closest(sel) { return sel === '[data-pg-tab]' ? activeTab : null; } }
+  });
+
+  Sky.Track.flush();
+  const events = sentEvents(client);
+  const opens = events.filter((e) => e.name === 'hub_open');
+  assert.equal(opens.length, 3);
+  assert.deepEqual(opens.map((e) => e.props.tab), ['rewards', 'quests', 'battles']);
+  assert.ok(opens.every((e) => e.props.from === 'village'));
+  const tabs = events.filter((e) => e.name === 'hub_tab');
+  assert.equal(tabs.length, 1);
+  assert.equal(tabs[0].props.tab, 'quests');
+  const lb = events.filter((e) => e.name === 'leaderboard_open');
+  assert.equal(lb.length, 1);
+  assert.equal(lb[0].props.from, 'village');
+});
+
+test('клиент: grantOnce → reward_claim (kind/source/key), already и ошибки не логируются', () => {
+  const client = loadClient();
+  const Sky = client.Sky;
+  let grants = 0;
+  Sky.Rewards = {
+    grantOnce(key) {
+      grants += 1;
+      if (key === 'fail:x') return { ok: false, already: false };
+      if (key === 'ach:done') return { ok: true, already: true };
+      return { ok: true, already: false, reward: { gems: 5 } };
+    }
+  };
+  Sky.State = {
+    game: { dailyOrder: { id: 'raid' } },
+    dailyClaim(id) { return { ok: id !== 'bad', reward: 3, currency: 'gems' }; },
+    claimDaily() { return { ok: true, gems: 2 }; },
+    claimDailyOrder() {
+      return this.game.dailyOrder.id === 'raid'
+        ? { ok: true, reward: 12, bonus: 2500, bonusCurrency: 'gold' }
+        : { ok: false };
+    }
+  };
+  client.docReady();
+  client.runTimers();
+
+  Sky.Rewards.grantOnce('ach:first_win', { gems: 5 }, { kind: 'ach' });
+  Sky.Rewards.grantOnce('level:2', { gems: 5 });
+  Sky.Rewards.grantOnce('quest:q1', { gems: 5 }, { kind: 'quest' });
+  Sky.Rewards.grantOnce('ach:done', { gems: 5 });
+  Sky.Rewards.grantOnce('fail:x', { gems: 5 });
+  assert.equal(grants, 5);
+
+  Sky.State.dailyClaim('win', false);
+  Sky.State.dailyClaim('bad', false);
+  Sky.State.dailyClaim('battles', true);
+  Sky.State.claimDaily();
+  Sky.State.claimDailyOrder();
+
+  Sky.Track.flush();
+  const events = sentEvents(client);
+  const claims = events.filter((e) => e.name === 'reward_claim');
+  assert.equal(claims.length, 3);
+  assert.deepEqual(claims.map((e) => e.props.kind), ['ach', 'level', 'other']);
+  assert.deepEqual(claims.map((e) => e.props.source), ['ach', 'level', 'quest']);
+  assert.equal(claims[0].props.key, 'ach:first_win');
+
+  const daily = events.filter((e) => e.name === 'daily_claim');
+  assert.equal(daily.length, 3);
+  assert.deepEqual(daily.map((e) => e.props.kind), ['daily', 'weekly', 'gift']);
+  assert.equal(daily[0].props.id, 'win');
+  assert.equal(daily[0].props.reward, 3);
+  assert.equal(daily[2].props.gems, 2);
+
+  const order = events.filter((e) => e.name === 'order_claim');
+  assert.equal(order.length, 1);
+  assert.equal(order[0].props.id, 'raid');
+  assert.equal(order[0].props.reward, 12);
+  assert.equal(order[0].props.bonus, 2500);
+});
+
+test('клиент: payment_start/payment_success после Track.ready несут платформу vk', async () => {
+  const client = loadClient({ readyState: 'loading' });
+  const Sky = client.Sky;
+  Sky.Platform = {
+    id: 'vk',
+    buyItem() { return Promise.resolve({ ok: true, orderId: '1' }); },
+    createWebPayment() { return Promise.resolve({ ok: true }); }
+  };
+  client.docReady();
+  client.runTimers();
+  Sky.Track.ready('vk');
+  const res = await Sky.Platform.buyItem('gems_80');
+  assert.equal(res.ok, true);
+  Sky.Track.flush();
+
+  const events = sentEvents(client);
+  const start = events.find((e) => e.name === 'payment_start');
+  const ok = events.find((e) => e.name === 'payment_success');
+  assert.ok(start && ok);
+  assert.equal(start.props.platform, 'vk');
+  assert.equal(ok.props.platform, 'vk');
+  assert.equal(start.props.sku, 'gems_80');
+  assert.equal(start.props.method, 'vk');
+});
+
 /* ------------------------------------------------------------------ */
 /* Запуск                                                              */
 /* ------------------------------------------------------------------ */

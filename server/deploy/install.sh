@@ -32,6 +32,10 @@ CADDYFILE="$CADDY_DIR/Caddyfile"
 CADDY_LOG_DIR="/var/log/caddy"
 CADDY_LOG_FILE="$CADDY_LOG_DIR/skynew.log"
 HEALTH_URL="http://127.0.0.1:8787/health"
+SBIN_DIR="/usr/local/sbin"
+SYSTEMD_DIR="/etc/systemd/system"
+OPS_SMOKE_FAILED=0
+BACKUP_KEEP_DAYS="${BACKUP_KEEP_DAYS:-14}"
 
 # Корень статики игры. Можно переопределить: GAME_ROOT=/srv/skynew ...
 GAME_ROOT="${GAME_ROOT:-/var/www/skynew}"
@@ -115,6 +119,11 @@ GAME_ROOT="${GAME_ROOT%/}"
 [ -f "$SRC_DIR/.env.example" ] || die "не найден $SRC_DIR/.env.example"
 [ -f "$SCRIPT_DIR/Caddyfile" ] || die "не найден $SCRIPT_DIR/Caddyfile"
 [ -f "$SCRIPT_DIR/skynew-pay.service" ] || die "не найден $SCRIPT_DIR/skynew-pay.service"
+for f in backup.sh restore_check.sh healthcheck.sh \
+         skynew-healthcheck.service skynew-healthcheck.timer \
+         skynew-backup.service skynew-backup.timer; do
+  [ -f "$SCRIPT_DIR/$f" ] || die "не найден $SCRIPT_DIR/$f"
+done
 command -v systemctl >/dev/null 2>&1 || die "systemd не найден — скрипт рассчитан на Ubuntu 24.04"
 
 log "Домен: $DOMAIN"
@@ -229,14 +238,73 @@ chown root:root "$ENV_FILE"
 chmod 0600 "$ENV_FILE"
 
 ###############################################################################
-# 4. Код сервера и systemd unit
+# 4. Код сервера (все server/*.js через staging + rollback) и systemd unit
 ###############################################################################
-log "Копирую payments.js в $APP_DIR"
-install -m 0644 -o root -g root "$SRC_DIR/payments.js" "$APP_DIR/payments.js"
-ok "$APP_DIR/payments.js"
+install_server_code() {
+  local stage backup ts count=0 src req
+  ts="$(date +%Y%m%d-%H%M%S)"
+  stage="${APP_DIR}.new-$$"
+  rm -rf -- "$stage"
+  install -d -m 0755 -o root -g root "$stage" || die "не удалось создать staging $stage"
 
-log "Устанавливаю $UNIT_FILE"
-install -m 0644 -o root -g root "$SCRIPT_DIR/skynew-pay.service" "$UNIT_FILE"
+  # Копируем ВСЕ server/*.js: payments.js, cloud.js, pvp.js, analytics.js,
+  # time.js, economy.js и любые будущие модули (без ручного списка).
+  for src in "$SRC_DIR"/*.js; do
+    [ -f "$src" ] || continue
+    if ! install -m 0644 -o root -g root "$src" "$stage/$(basename -- "$src")"; then
+      rm -rf -- "$stage"
+      die "не удалось скопировать $(basename -- "$src") в staging"
+    fi
+    count=$((count + 1))
+  done
+  if [ "$count" -eq 0 ]; then
+    rm -rf -- "$stage"
+    die "в $SRC_DIR не найдено ни одного *.js"
+  fi
+  for req in payments.js cloud.js pvp.js analytics.js time.js; do
+    if [ ! -f "$stage/$req" ]; then
+      rm -rf -- "$stage"
+      die "не найден обязательный модуль server/$req"
+    fi
+  done
+
+  backup="${APP_DIR}.bak-${ts}"
+  if [ -d "$APP_DIR" ]; then
+    if ! mv -- "$APP_DIR" "$backup"; then
+      rm -rf -- "$stage"
+      die "не удалось сохранить бэкап $APP_DIR в $backup"
+    fi
+  fi
+  if ! mv -- "$stage" "$APP_DIR"; then
+    rm -rf -- "$APP_DIR" 2>/dev/null || true
+    if [ -d "$backup" ]; then
+      mv -- "$backup" "$APP_DIR" || warn "не удалось вернуть бэкап $backup"
+    fi
+    rm -rf -- "$stage" 2>/dev/null || true
+    die "не удалось заменить $APP_DIR — возвращён бэкап"
+  fi
+  ok "код сервера ($count *.js) установлен в $APP_DIR (бэкап: $backup)"
+}
+log "Копирую все server/*.js в $APP_DIR (staging + rollback)"
+install_server_code
+
+log "Устанавливаю systemd unit/timer файлы в $SYSTEMD_DIR"
+for unit in skynew-pay.service \
+            skynew-healthcheck.service skynew-healthcheck.timer \
+            skynew-backup.service skynew-backup.timer; do
+  install -m 0644 -o root -g root "$SCRIPT_DIR/$unit" "$SYSTEMD_DIR/$unit" \
+    || die "не удалось установить $SYSTEMD_DIR/$unit"
+done
+ok "unit/timer установлены"
+
+install -d -m 0755 -o root -g root "$SBIN_DIR" || die "не удалось создать $SBIN_DIR"
+install -m 0755 -o root -g root "$SCRIPT_DIR/backup.sh" "$SBIN_DIR/skynew-backup.sh" \
+  || die "не удалось установить skynew-backup.sh"
+install -m 0755 -o root -g root "$SCRIPT_DIR/restore_check.sh" "$SBIN_DIR/skynew-restore-check.sh" \
+  || die "не удалось установить skynew-restore-check.sh"
+install -m 0755 -o root -g root "$SCRIPT_DIR/healthcheck.sh" "$SBIN_DIR/skynew-healthcheck.sh" \
+  || die "не удалось установить skynew-healthcheck.sh"
+ok "ops-скрипты установлены в $SBIN_DIR (skynew-backup/restore-check/healthcheck)"
 
 NODE_BIN="$(command -v node)"
 if [ "$NODE_BIN" != "/usr/bin/node" ]; then
@@ -421,6 +489,16 @@ systemctl enable skynew-pay >/dev/null
 systemctl restart skynew-pay
 ok "skynew-pay запущен"
 
+log "Включаю таймеры бэкапа и healthcheck"
+systemctl enable --now skynew-healthcheck.timer >/dev/null \
+  || warn "не удалось включить skynew-healthcheck.timer"
+systemctl enable --now skynew-backup.timer >/dev/null \
+  || warn "не удалось включить skynew-backup.timer"
+systemctl is-active --quiet skynew-healthcheck.timer && ok "skynew-healthcheck.timer активен" \
+  || warn "skynew-healthcheck.timer не активен"
+systemctl is-active --quiet skynew-backup.timer && ok "skynew-backup.timer активен" \
+  || warn "skynew-backup.timer не активен"
+
 ###############################################################################
 # 9. Health-check API (локальный, обязательный)
 ###############################################################################
@@ -440,6 +518,23 @@ if [ -z "$HEALTH_BODY" ]; then
   systemctl status skynew-pay --no-pager -l | sed 's/^/      /' >&2 || true
   journalctl -u skynew-pay -n 30 --no-pager | sed 's/^/      /' >&2 || true
   die "сервис не поднялся — смотрите вывод выше"
+fi
+
+###############################################################################
+# 9b. Smoke-тест бэкапа и проверки восстановления
+###############################################################################
+log "Smoke-тест: резервная копия и restore_check"
+if "$SBIN_DIR/skynew-backup.sh"; then
+  ok "skynew-backup.sh: бэкап создан"
+else
+  warn "skynew-backup.sh завершился с ошибкой — проверьте $DATA_DIR и /var/backups/skynew-pay"
+  OPS_SMOKE_FAILED=1
+fi
+if "$SBIN_DIR/skynew-restore-check.sh"; then
+  ok "skynew-restore-check.sh: архив читается и JSON валиден"
+else
+  warn "skynew-restore-check.sh завершился с ошибкой — архив повреждён или неполный"
+  OPS_SMOKE_FAILED=1
 fi
 
 ###############################################################################
@@ -497,6 +592,9 @@ $(printf '%s' "$C_OK")Установка завершена.$(printf '%s' "$C_OF
   Сервис:       systemctl status skynew-pay
   Логи API:     journalctl -u skynew-pay -f
   Access-лог:   $CADDY_LOG_FILE
+  Бэкапы:       /var/backups/skynew-pay (skynew-backup.timer, 04:30, хранить $BACKUP_KEEP_DAYS дн.)
+  Healthcheck:  skynew-healthcheck.timer (каждые 5 минут, ALERT_WEBHOOK_URL опционально)
+  Проверка бэкапа вручную: /usr/local/sbin/skynew-restore-check.sh
 
 Дальше вручную:
 
@@ -533,3 +631,8 @@ $(printf '%s' "$C_OK")Установка завершена.$(printf '%s' "$C_OF
      затем пересобрать dist/ и загрузить js/config.js (или весь dist) на VPS.
 
 EOF
+
+if [ "$OPS_SMOKE_FAILED" -ne 0 ]; then
+  warn "Установка завершена, но smoke-тест бэкапа/restore_check не прошёл — исправьте причину и запустите /usr/local/sbin/skynew-backup.sh и skynew-restore-check.sh вручную"
+  exit 1
+fi

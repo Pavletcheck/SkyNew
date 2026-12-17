@@ -62,7 +62,14 @@
     asset_error: 1,
     offline_return: 1,
     consent_accept: 1,
-    play_click: 1
+    play_click: 1,
+    hub_open: 1,
+    hub_tab: 1,
+    reward_claim: 1,
+    reward_grant: 1,
+    daily_claim: 1,
+    order_claim: 1,
+    leaderboard_open: 1
   };
 
   /* Имена шины, которые другие модули уже шлют или могут начать слать. */
@@ -92,7 +99,14 @@
     'offline:return': 'offline_return',
     'asset:error': 'asset_error',
     'assets:error': 'asset_error',
-    'js:error': 'js_error'
+    'js:error': 'js_error',
+    'hub:open': 'hub_open',
+    'hub:tab': 'hub_tab',
+    'reward:claim': 'reward_claim',
+    'reward:grant': 'reward_grant',
+    'daily:claim': 'daily_claim',
+    'order:claim': 'order_claim',
+    'leaderboard:open': 'leaderboard_open'
   };
 
   /* Ключи props, которые не пишем никогда (сравнение без подчёркиваний). */
@@ -675,10 +689,16 @@
       try {
         if (name === 'battle') {
           const p = params || {};
-          const mode = p.pve ? 'pve' : (p.pvp ? 'pvp' : 'ai');
-          const th = Math.max(0, Math.min(99, Number(p.th) || 0));
-          lastBattle = { mode: mode, at: Date.now() };
-          event('battle_start', { mode: mode, th: th });
+          /* Разведка (Арена → просмотр базы) открывает сцену боя с recon:true,
+             но боя не запускает: не логируем ни battle_start, ни battle_end. */
+          if (p.recon) {
+            lastBattle = { mode: 'recon', recon: true, at: Date.now() };
+          } else {
+            const mode = p.pve ? 'pve' : (p.pvp ? 'pvp' : 'ai');
+            const th = Math.max(0, Math.min(99, Number(p.th) || 0));
+            lastBattle = { mode: mode, at: Date.now() };
+            event('battle_start', { mode: mode, th: th });
+          }
         }
       } catch (e) { /* ignore */ }
       return orig.apply(this, arguments);
@@ -697,6 +717,10 @@
       try {
         const r = res || {};
         const fresh = lastBattle && (Date.now() - lastBattle.at) < 30 * 60 * 1000;
+        if (fresh && lastBattle.recon) {
+          lastBattle = null;
+          return out;
+        }
         const stars = Math.max(0, Math.min(3, Number(r.stars) || 0));
         const loot = r.loot && typeof r.loot === 'object'
           ? (Number(r.loot.gold) || 0) + (Number(r.loot.elixir) || 0) + (Number(r.loot.dark) || 0)
@@ -813,6 +837,182 @@
     return 0;
   }
 
+  /* ---------------- хаб, награды, рейтинг ---------------- */
+
+  const REWARD_KIND_MAP = {
+    level: 'level', league: 'league', ach: 'ach', achievement: 'ach',
+    daily: 'daily', order: 'order', pve: 'pve', quest: 'other'
+  };
+
+  function keyPrefix(key) {
+    const s = String(key == null ? '' : key).toLowerCase();
+    const i = s.indexOf(':');
+    const p = i >= 0 ? s.slice(0, i) : s;
+    return /^[a-z][a-z0-9_]{0,15}$/.test(p) ? p : '';
+  }
+
+  function rewardProps(key, meta) {
+    const prefix = keyPrefix(key);
+    const metaKind = meta && typeof meta === 'object' && typeof meta.kind === 'string'
+      ? scrub(meta.kind).toLowerCase().slice(0, 16) : '';
+    const kind = REWARD_KIND_MAP[prefix] || REWARD_KIND_MAP[metaKind] || 'other';
+    const source = prefix || (/^[a-z][a-z0-9_]{0,15}$/.test(metaKind) ? metaKind : kind);
+    return {
+      kind: kind,
+      source: source,
+      key: scrub(key).slice(0, 48)
+    };
+  }
+
+  function sceneName() {
+    try {
+      const sc = Sky.Scenes && Sky.Scenes.currentName;
+      if (sc) return scrub(sc).slice(0, 16);
+    } catch (e) { /* ignore */ }
+    return '';
+  }
+
+  function hubTabName(view) {
+    let raw = view;
+    const PUI = Sky.ProgressUI;
+    if (PUI && typeof PUI.normalizeView === 'function') {
+      try { raw = PUI.normalizeView(view); } catch (e) { /* как есть */ }
+    }
+    raw = String(raw == null || raw === '' ? 'now' : raw).toLowerCase();
+    return scrub(raw).slice(0, 24) || 'now';
+  }
+
+  function wrapHubOpener(owner, prop, marker) {
+    if (!owner || typeof owner[prop] !== 'function') return 1;
+    if (owner[marker]) return 0;
+    if (!mark(owner, marker)) return 1;
+    const orig = owner[prop];
+    owner[prop] = function (view) {
+      const out = orig.apply(this, arguments);
+      try {
+        if (out !== false) {
+          const props = { tab: hubTabName(view) };
+          const from = sceneName();
+          if (from) props.from = from;
+          event('hub_open', props);
+        }
+      } catch (e) { /* ignore */ }
+      return out;
+    };
+    return 0;
+  }
+
+  function bridgeHub() {
+    const UI = Sky.UI;
+    if (!UI) return 1;
+    let pending = wrapHubOpener(UI, 'openProgress', '__analytics_progress');
+    const PUI = Sky.ProgressUI;
+    if (PUI && typeof PUI.open === 'function' && PUI.open !== UI.openProgress) {
+      pending += wrapHubOpener(PUI, 'open', '__analytics_progress');
+    }
+    return pending;
+  }
+
+  function bridgeRewards() {
+    const R = Sky.Rewards;
+    if (!R || typeof R.grantOnce !== 'function') return 1;
+    if (R.__analytics_grant) return 0;
+    if (!mark(R, '__analytics_grant')) return 1;
+    const orig = R.grantOnce;
+    R.grantOnce = function (key, reward, meta) {
+      const res = orig.apply(this, arguments);
+      try {
+        if (res && res.ok && !res.already) {
+          event('reward_claim', rewardProps(key, meta));
+        }
+      } catch (e) { /* ignore */ }
+      return res;
+    };
+    return 0;
+  }
+
+  function bridgeClaims() {
+    const S = Sky.State;
+    if (!S) return 1;
+    let pending = 0;
+
+    function wrap(method, marker, onOk) {
+      if (typeof S[method] !== 'function') { pending += 1; return; }
+      if (S[marker]) return;
+      if (!mark(S, marker)) { pending += 1; return; }
+      const orig = S[method];
+      S[method] = function () {
+        const res = orig.apply(this, arguments);
+        try { if (res && res.ok) onOk(res, arguments, this); } catch (e) { /* ignore */ }
+        return res;
+      };
+    }
+
+    wrap('dailyClaim', '__analytics_daily', function (r, args) {
+      const props = { kind: args && args[1] ? 'weekly' : 'daily' };
+      const id = args && args[0] != null ? scrub(args[0]).slice(0, 16) : '';
+      if (id) props.id = id;
+      const reward = Number(r.reward);
+      if (isFinite(reward) && reward > 0) props.reward = Math.round(reward);
+      event('daily_claim', props);
+    });
+
+    wrap('claimDaily', '__analytics_daily_gift', function (r) {
+      const props = { kind: 'gift' };
+      const gems = Number(r.gems);
+      if (isFinite(gems) && gems > 0) props.gems = Math.round(gems);
+      event('daily_claim', props);
+    });
+
+    wrap('claimDailyOrder', '__analytics_order', function (r, args, self) {
+      const props = {};
+      try {
+        const o = self && self.game && self.game.dailyOrder;
+        const id = o && typeof o.id === 'string' ? scrub(o.id).slice(0, 16) : '';
+        if (id) props.id = id;
+      } catch (e) { /* ignore */ }
+      const reward = Number(r.reward);
+      if (isFinite(reward) && reward > 0) props.reward = Math.round(reward);
+      const bonus = Number(r.bonus);
+      if (isFinite(bonus) && bonus > 0) props.bonus = Math.round(bonus);
+      event('order_claim', props);
+    });
+
+    return pending;
+  }
+
+  function bridgeLeaderboard() {
+    const candidates = [
+      [Sky.UI, 'openLeaderboard'],
+      [Sky.UI, 'openRating'],
+      [Sky.Economy, 'openLeaderboard'],
+      [Sky.Economy, 'leaderboard'],
+      [Sky.Leaderboard, 'open']
+    ];
+    for (const pair of candidates) {
+      const owner = pair[0];
+      const prop = pair[1];
+      if (!owner || typeof owner[prop] !== 'function') continue;
+      const marker = '__analytics_lb_' + prop;
+      if (owner[marker]) continue;
+      if (!mark(owner, marker)) continue;
+      const orig = owner[prop];
+      owner[prop] = (function (original) {
+        return function () {
+          const out = original.apply(this, arguments);
+          try {
+            const props = {};
+            const from = sceneName();
+            if (from) props.from = from;
+            event('leaderboard_open', props);
+          } catch (e) { /* ignore */ }
+          return out;
+        };
+      })(orig);
+    }
+    return 0;
+  }
+
   function bridgeClicks() {
     const doc = window.document;
     if (!doc || typeof doc.addEventListener !== 'function') return;
@@ -826,6 +1026,19 @@
         const target = ev && ev.target;
         if (target && typeof target.closest === 'function' && target.closest('.tut-skip')) {
           event('tutorial_skip', { step: tutorialStep() });
+          return;
+        }
+        const tabEl = target && typeof target.closest === 'function'
+          ? target.closest('[data-pg-tab]')
+          : null;
+        if (tabEl) {
+          const selected = typeof tabEl.getAttribute === 'function'
+            ? tabEl.getAttribute('aria-selected') : null;
+          const tab = typeof tabEl.getAttribute === 'function'
+            ? tabEl.getAttribute('data-pg-tab') : '';
+          if (selected !== 'true' && tab) {
+            event('hub_tab', { tab: scrub(tab).slice(0, 24) });
+          }
           return;
         }
         const el = target && typeof target.closest === 'function'
@@ -851,7 +1064,8 @@
 
   function installBridges() {
     const pending = bindBus() + bridgeBattle() + bridgeBattleResult() + bridgeStore() +
-      bridgePayments() + bridgeCloud();
+      bridgePayments() + bridgeCloud() + bridgeHub() + bridgeRewards() + bridgeClaims() +
+      bridgeLeaderboard();
     if (pending > 0 && bridgeTries < 20) {
       bridgeTries += 1;
       setTimeout(installBridges, 500);

@@ -54,8 +54,8 @@
       ]
     },
     elixir_collector: {
-      id: 'elixir_collector', name: 'Коллектор эликсира', category: 'resource', size: [3, 3], unlockTH: 1,
-      color: '#b45fd4', desc: 'Добывает эликсир.',
+      id: 'elixir_collector', name: 'Ловец облаков', category: 'resource', size: [3, 3], unlockTH: 1,
+      color: '#b45fd4', desc: 'Добывает эфир.',
       levels: [
         { lvl: 1, th: 1, hp: 75, production: 200, capacity: 1000, cost: 150, currency: 'gold', time: 5 },
         { lvl: 2, th: 2, hp: 100, production: 400, capacity: 2000, cost: 1000, currency: 'gold', time: 60 }
@@ -67,8 +67,8 @@
       levels: [{ lvl: 1, th: 1, hp: 400, capacity: 2500, cost: 300, currency: 'elixir', time: 30 }]
     },
     elixir_storage: {
-      id: 'elixir_storage', name: 'Склад эликсира', category: 'storage', size: [3, 3], unlockTH: 1,
-      color: '#c06fe0', desc: 'Хранит эликсир.',
+      id: 'elixir_storage', name: 'Склад эфира', category: 'storage', size: [3, 3], unlockTH: 1,
+      color: '#c06fe0', desc: 'Хранит эфир.',
       levels: [{ lvl: 1, th: 1, hp: 400, capacity: 2500, cost: 300, currency: 'gold', time: 30 }]
     },
     army_camp: {
@@ -156,5 +156,5 @@
       }))
     };
   }
-  if (!Sky.Data.meta) Sky.Data.meta = { maxTH: 10, version: 1, comingSoon: ['TH11+'] };
+  if (!Sky.Data.meta) Sky.Data.meta = { maxTH: 10, version: 1, comingSoon: ['Цитадель 11+'] };
 })();

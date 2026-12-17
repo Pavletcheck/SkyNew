@@ -267,6 +267,8 @@
       b.resultApplied = true;
       b.actualTrophies = actual;
       b.intendedTrophies = intended;
+      b.trophiesBefore = before;
+      b.trophiesAfter = after;
       if (g1 && Array.isArray(g1.attackLog)) {
         const entry = g1.attackLog[0] || null;
         if (entry) {
@@ -555,6 +557,7 @@
       resultApplied: false,
       actualTrophies: 0,
       intendedTrophies: 0,
+      trophiesBefore: null,
       logEntry: null,
       opponentToken: '',
       name: '',
@@ -610,6 +613,7 @@
      ================================================================ */
   const OUTBOX_KEY = 'sky.pvp.outbox.v1';
   const OUTBOX_MAX = 10;
+  const OUTBOX_RETRY_MS = 30000;
   let outboxBusy = false;
 
   function pvpStorage() {
@@ -640,21 +644,37 @@
       return true;
     } catch (e) { return false; }
   }
-  function outboxPush(payload) {
-    if (!payload || !payload.attackId || !payload.opponentToken) return false;
-    const list = outboxRead().filter(function (it) { return it.attackId !== payload.attackId; });
+  function normalizeOutboxPayload(payload) {
+    if (!payload || !payload.attackId || !payload.opponentToken) return null;
+    const loot = payload.loot && typeof payload.loot === 'object' ? payload.loot : {};
     const copy = {
       opponentToken: String(payload.opponentToken),
       attackId: String(payload.attackId),
-      stars: payload.stars,
-      loot: payload.loot,
-      attackerName: payload.attackerName,
-      at: Date.now()
+      stars: clamp(Math.floor(Number(payload.stars) || 0), 0, 3),
+      loot: {
+        gold: Math.max(0, Math.round(Number(loot.gold) || 0)),
+        elixir: Math.max(0, Math.round(Number(loot.elixir) || 0)),
+        dark: Math.max(0, Math.round(Number(loot.dark) || 0))
+      },
+      attackerName: String(payload.attackerName || 'Игрок').slice(0, 32),
+      at: Number(payload.at) > 0 ? Math.round(Number(payload.at)) : Date.now()
     };
-    if (payload.revengeId) copy.revengeId = payload.revengeId;
-    if (payload.lootBonus) copy.lootBonus = payload.lootBonus;
+    if (payload.revengeId) {
+      const rid = Math.max(1, Math.floor(Number(payload.revengeId) || 0));
+      if (rid > 0) copy.revengeId = rid;
+    }
+    if (payload.lootBonus) {
+      const bonus = Number(payload.lootBonus);
+      if (isFinite(bonus) && bonus > 1) copy.lootBonus = Math.min(1.05, bonus);
+    }
+    return copy;
+  }
+  function outboxPush(payload) {
+    const copy = normalizeOutboxPayload(payload);
+    if (!copy) return false;
+    const list = outboxRead().filter(function (it) { return it.attackId !== copy.attackId; });
     list.push(copy);
-    return outboxWrite(list);
+    return outboxWrite(list.slice(-OUTBOX_MAX));
   }
   function pvpAuthReady() {
     try {
@@ -667,35 +687,55 @@
     const next = list.filter(function (it) { return it.attackId !== attackId; });
     if (next.length !== list.length) outboxWrite(next);
   }
-  /* Проигрывает очередь по одному отчёту. Ответ сервера (даже отказ
-     вроде shielded) — окончательный, убираем; null/ошибка сети — ждём. */
+  /* Проигрывает очередь по одному отчёту (single-flight busy). Ответ
+     сервера (даже окончательный отказ вроде shielded) — убираем запись;
+     null/исключение сети — оставляем до следующей попытки. */
   function flushOutbox() {
-    if (outboxBusy) return;
+    if (outboxBusy) return false;
     const P = Sky.Platform;
-    if (!P || typeof P.reportPvpResult !== 'function' || !pvpAuthReady()) return;
+    if (!P || typeof P.reportPvpResult !== 'function' || !pvpAuthReady()) return false;
     const list = outboxRead();
-    if (!list.length) return;
+    if (!list.length) return false;
     const item = list[0];
     outboxBusy = true;
+    let settled = false;
     const done = function (response) {
+      if (settled) return;
+      settled = true;
       outboxBusy = false;
-      if (response && typeof response === 'object') outboxDrop(item.attackId);
+      if (response && typeof response === 'object') {
+        outboxDrop(item.attackId);
+        /* Продолжить со следующей записью очереди, не блокируя поток. */
+        try {
+          if (typeof setTimeout === 'function') setTimeout(flushOutbox, 0);
+        } catch (e) { /* ignore */ }
+      }
     };
     try {
       const pending = P.reportPvpResult(item);
       if (pending && typeof pending.then === 'function') {
-        pending.then(done, function () { outboxBusy = false; });
+        pending.then(done, function () {
+          if (settled) return;
+          settled = true;
+          outboxBusy = false;
+        });
       } else {
         done(pending);
       }
     } catch (e) {
-      outboxBusy = false;
+      if (!settled) {
+        settled = true;
+        outboxBusy = false;
+      }
     }
+    return true;
   }
 
-  /* Сервер — источник истины по луту. Если он списал меньше, чем игрок
-     получил локально, лишнее списываем обратно; при отказе (щит/база
-     удалена) откатываем и лут, и применённые кубки. */
+  /* Сервер — источник истины по луту и кубкам. Если он списал меньше,
+     чем игрок получил локально, лишнее списываем обратно; при отказе
+     (щит/база удалена) откатываем и лут, и применённые кубки. При
+     успешном ответе с числовым trophies приводим локальные кубки к
+     before + response.trophies. */
   function reconcileLoot(payload, response, battle) {
     const g = game();
     if (!g || !response) return;
@@ -738,11 +778,52 @@
         entry.reverted = true;
         entry.serverError = response.error || 'error';
       }
+      if (battle) {
+        battle.actualTrophies = 0;
+        battle.reverted = true;
+      }
+      if (activeBattle === battle && battle) {
+        activeBattle.actualTrophies = 0;
+        activeBattle.reverted = true;
+      }
       try { if (Sky.State && Sky.State.changed) Sky.State.changed(); } catch (e) { /* ignore */ }
       if (response.error === 'shielded') {
         toast('База под щитом — лут и кубки возвращены', 'bad', '#i-shield');
       } else if (response.error === 'not_found') {
         toast('База уже недоступна — лут и кубки возвращены', 'bad', '#i-shield');
+      }
+      return;
+    }
+
+    /* Успешный ответ: сверяем кубки с серверной дельтой. */
+    if (typeof response.trophies === 'number' && isFinite(response.trophies)) {
+      const serverDelta = Math.round(response.trophies);
+      const cur = Math.max(0, Math.round(Number(g.trophies) || 0));
+      let before = (battle && typeof battle.trophiesBefore === 'number' && isFinite(battle.trophiesBefore))
+        ? Math.max(0, Math.round(battle.trophiesBefore))
+        : null;
+      if (before === null) {
+        const applied = (battle && typeof battle.actualTrophies === 'number' && isFinite(battle.actualTrophies))
+          ? battle.actualTrophies
+          : (Number(entry && entry.trophies) || 0);
+        before = Math.max(0, cur - applied);
+      }
+      const target = Math.max(0, before + serverDelta);
+      const actual = target - before;
+      if (target !== cur) {
+        g.trophies = target;
+        try { if (Sky.State && Sky.State.changed) Sky.State.changed(); } catch (e) { /* ignore */ }
+      }
+      if (entry) entry.trophies = actual;
+      if (battle) {
+        battle.trophiesBefore = before;
+        battle.actualTrophies = actual;
+        battle.serverTrophies = serverDelta;
+      }
+      if (activeBattle === battle && battle) {
+        activeBattle.trophiesBefore = before;
+        activeBattle.actualTrophies = actual;
+        activeBattle.serverTrophies = serverDelta;
       }
     }
   }
@@ -1661,14 +1742,41 @@
     _journalHTML: journalHTML,
     _activeBattle: function () { return activeBattle; },
     _outboxRead: outboxRead,
-    _outboxFlush: flushOutbox
+    _outboxWrite: outboxWrite,
+    _outboxPush: outboxPush,
+    _outboxDrop: outboxDrop,
+    _outboxFlush: flushOutbox,
+    _outboxBusy: function () { return outboxBusy; },
+    _outboxMax: OUTBOX_MAX,
+    _reconcileLoot: reconcileLoot
   };
 
+  function outboxFlushSafe() {
+    try { flushOutbox(); } catch (e) { /* ignore */ }
+  }
   if (Sky.Bus && typeof Sky.Bus.on === 'function') {
     Sky.Bus.on('scene:changed', function () {
       try { if (typeof setTimeout === 'function') setTimeout(flushOutbox, 0); } catch (e) { /* ignore */ }
     });
   }
+  /* Повтор отложенных отчётов: при возврате сети/фокуса/видимости и по
+     таймеру. Все обработчики безопасны в среде без DOM (тесты/vm). */
+  try {
+    if (typeof window !== 'undefined' && window && typeof window.addEventListener === 'function') {
+      window.addEventListener('online', outboxFlushSafe);
+      window.addEventListener('focus', outboxFlushSafe);
+    }
+  } catch (e) { /* ignore */ }
+  try {
+    if (typeof document !== 'undefined' && document && typeof document.addEventListener === 'function') {
+      document.addEventListener('visibilitychange', function () {
+        try { if (!document.hidden) outboxFlushSafe(); } catch (e) { /* ignore */ }
+      });
+    }
+  } catch (e) { /* ignore */ }
+  try {
+    if (typeof setInterval === 'function') setInterval(outboxFlushSafe, OUTBOX_RETRY_MS);
+  } catch (e) { /* ignore */ }
   try { if (typeof setTimeout === 'function') setTimeout(flushOutbox, 0); } catch (e) { /* ignore */ }
   ensureResultHook();
 })();

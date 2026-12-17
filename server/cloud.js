@@ -125,6 +125,27 @@ function saveProblem(save, maxBytes) {
   if (save.name != null && String(save.name).length > 64) return 'save_bad_name';
   if (save.avatar != null && String(save.avatar).length > 400000) return 'save_bad_avatar';
   if (save.gemOrders != null && !isPlainObject(save.gemOrders)) return 'save_bad_gem_orders';
+  /* Additive-поля v1: реклама/косметика/сезон. Проверяем только если заданы. */
+  if (save.adDay != null && (typeof save.adDay !== 'string' || save.adDay.length > 10)) {
+    return 'save_bad_ads';
+  }
+  if (save.adCount != null &&
+      (typeof save.adCount !== 'number' || !Number.isFinite(save.adCount) ||
+       save.adCount < 0 || save.adCount > 50)) {
+    return 'save_bad_ads';
+  }
+  if (save.seasonSeen != null && (typeof save.seasonSeen !== 'string' || save.seasonSeen.length > 32)) {
+    return 'save_bad_season';
+  }
+  if (save.cosmetics != null) {
+    if (!isPlainObject(save.cosmetics)) return 'save_bad_cosmetics';
+    const keys = Object.keys(save.cosmetics);
+    if (keys.length > 100) return 'save_bad_cosmetics';
+    for (const key of keys) {
+      const value = save.cosmetics[key];
+      if (typeof value !== 'string' || value.length > 200) return 'save_bad_cosmetics';
+    }
+  }
 
   const resources = save.resources;
   for (const key of ['gold', 'elixir', 'dark', 'gems']) {
@@ -305,6 +326,28 @@ class CloudStore {
     return { ok: true };
   }
 
+  /* Ротация токена восстановления: старый токен сразу становится
+     недействительным, сейв/ревизия/заказы не меняются. */
+  rotate(player, token) {
+    const auth = this.authWeb(player, token);
+    if (!auth.ok) return auth;
+    const key = String(player);
+    const existing = this.tokens.players[key];
+    if (!existing) return { ok: false, error: 'not_registered' };
+    let nextToken = '';
+    do {
+      nextToken = crypto.randomBytes(32).toString('hex');
+    } while (nextToken === String(token));
+    existing.token_hash = sha256(nextToken);
+    existing.rotated_at = new Date().toISOString();
+    writeJsonAtomic(this.tokensFile, this.tokens);
+    return { ok: true, token: nextToken, player: key };
+  }
+
+  rotateToken(player, token) {
+    return this.rotate(player, token);
+  }
+
   authVk(params, appId, appSecret) {
     if (!appSecret) return { ok: false, error: 'not_configured' };
     const userId = params && params.vk_user_id;
@@ -478,6 +521,21 @@ class CloudStore {
       rev: record.rev,
       updated_at: record.updated_at,
       save: record.save
+    };
+  }
+
+  /* Лёгкие метаданные записи без побочных эффектов и без записи на диск:
+     нужны модулям экономики/ПвП, которым не нужен полный сейв и которые
+     не должны видеть save/token. Возвращает null, если записи нет. */
+  peekMeta(player) {
+    const record = readJson(this._playerFile(String(player)), null);
+    if (!isPlainObject(record)) return null;
+    if (!Number.isInteger(record.rev) || !isPlainObject(record.save)) return null;
+    return {
+      rev: record.rev,
+      updated_at: record.updated_at || null,
+      economy: record.economy != null ? record.economy : null,
+      pvp: record.pvp != null ? record.pvp : null
     };
   }
 
@@ -689,6 +747,47 @@ async function handleCloudRequest(req, res, url, config, cloud, corsHeaders, for
       return true;
     }
     sendJson(res, 200, { ok: true }, jsonHeaders);
+    return true;
+  }
+
+  /* Обновление кода восстановления (только сайт). В ВК прогресс привязан
+     к аккаунту, отдельный токен не нужен — 400 not_supported. */
+  if (pathname === '/save/rotate') {
+    if (method !== 'POST') {
+      sendJson(res, 405, { ok: false, error: 'method_not_allowed' }, jsonHeaders);
+      return true;
+    }
+    let body;
+    try {
+      body = await readJsonBody(req, 4096);
+    } catch (err) {
+      sendJson(res, err.statusCode || 400, { ok: false, error: 'bad_json' }, jsonHeaders);
+      return true;
+    }
+    if (body.player == null) {
+      sendJson(res, 400, { ok: false, error: 'not_supported' }, jsonHeaders);
+      return true;
+    }
+    const web = webAuthFrom(body);
+    if (!web.ok) {
+      sendJson(res, 400, { ok: false, error: web.error }, jsonHeaders);
+      return true;
+    }
+    const result = cloud.rotate(web.player, web.token);
+    if (!result.ok) {
+      const status = result.error === 'token_mismatch' ? 403
+        : ((result.error === 'bad_player' || result.error === 'bad_token') ? 400 : 403);
+      sendJson(res, status, { ok: false, error: result.error }, jsonHeaders);
+      return true;
+    }
+    const payload = JSON.stringify({
+      v: 1,
+      player: result.player,
+      token: result.token,
+      at: Date.now()
+    });
+    const recovery = 'SKYNEW1.' + Buffer.from(payload, 'utf8').toString('base64url');
+    sendJson(res, 200, { ok: true, token: result.token, recovery }, jsonHeaders);
     return true;
   }
 

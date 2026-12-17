@@ -25,8 +25,10 @@
   const FORCE_SERVER_KEY = 'skyname_cloud_force_server_v1';
   const BACKUP_KEY = 'skyname_cloud_backup_before_import_v1';
   const BACKUP_PREV_KEY = 'skyname_cloud_backup_before_import_prev_v1';
+  const RECOVERY_ACK_KEY = 'skyname_cloud_recovery_ack_v1';
   const PUSH_DELAY = 12000;
   const RETRY_DELAY = 30000;
+  const RETRY_MAX_DELAY = 300000;
   const FETCH_TIMEOUT = 8000;
   const LOCK_NAME = 'skyname-cloud-sync';
   const CHANNEL_NAME = 'skyname-cloud-v1';
@@ -61,6 +63,15 @@
   Cloud._initAbort = null;
   Cloud._reconnectPromise = null;
   Cloud._conflictReason = '';
+  Cloud._saving = 0;
+  Cloud._lastSyncAt = null;
+  Cloud._lastError = '';
+  Cloud._statusKey = '';
+  Cloud._retryAttempt = 0;
+  Cloud._everSynced = false;
+  Cloud._noServer = false;
+  Cloud._authBlocked = false;
+  Cloud._needPull = false;
 
   /* Отмена запланированного retry (успешная отправка/импорт/восстановление). */
   function clearRetry() {
@@ -68,6 +79,63 @@
       try { clearTimeout(Cloud._retry); } catch (e) { /* ignore */ }
       Cloud._retry = 0;
     }
+  }
+
+  function resetRetryBackoff() {
+    clearRetry();
+    Cloud._retryAttempt = 0;
+  }
+
+  /* ---------- статус синхронизации для UI ---------- */
+
+  Cloud.hasUnsynced = function () {
+    if (Cloud._dirty) return true;
+    if (!Cloud.localRaw) return false;
+    return Cloud.localRaw !== Cloud._lastPushed;
+  };
+
+  Cloud.status = function () {
+    const mode = (Cloud.mode === 'web' || Cloud.mode === 'vk') ? Cloud.mode : null;
+    const pending = Cloud.hasUnsynced();
+    const online = (typeof navigator === 'undefined' || navigator.onLine !== false);
+    let state = 'local';
+    if (Cloud._saving > 0) state = 'saving';
+    else if (Cloud._noServer) state = 'local';
+    else if (Cloud.offline || (!online && mode)) state = 'offline';
+    else if (Cloud._lastError) state = 'error';
+    else if (pending) state = 'dirty';
+    else if (mode && Cloud._everSynced) state = 'saved';
+    else state = 'local';
+    return {
+      state: state,
+      lastSyncAt: Cloud._lastSyncAt || null,
+      lastError: Cloud._lastError || '',
+      rev: Cloud.rev,
+      pending: pending,
+      mode: mode
+    };
+  };
+
+  Cloud._emitStatus = function (force) {
+    let s;
+    try { s = Cloud.status(); } catch (e) { return null; }
+    const key = [
+      s.state, s.pending ? 1 : 0, s.rev, s.mode || '',
+      s.lastSyncAt || 0, s.lastError || ''
+    ].join('|');
+    if (force || key !== Cloud._statusKey) {
+      Cloud._statusKey = key;
+      try {
+        if (Sky.Bus && typeof Sky.Bus.emit === 'function') {
+          Sky.Bus.emit('cloud:status', s);
+        }
+      } catch (e) { /* ignore */ }
+    }
+    return s;
+  };
+
+  function emitStatus(force) {
+    try { Cloud._emitStatus(force); } catch (e) { /* ignore */ }
   }
 
   function clearQueueTimer() {
@@ -421,6 +489,7 @@
     };
     setDeferred(false);
     Cloud._connecting = true;
+    Cloud._needPull = true;
     clearRetry();
     clearQueueTimer();
     try { if (Cloud._initAbort) Cloud._initAbort.abort(); } catch (e) { /* ignore */ }
@@ -431,6 +500,7 @@
       Cloud._connecting = false;
       if (gen === Cloud._gen && Cloud._initAbort) Cloud._initAbort = null;
       Cloud._bind();
+      emitStatus();
       return res;
     };
 
@@ -442,14 +512,23 @@
     Cloud.pushLocal = false;
     Cloud.offline = false;
     Cloud.conflict = false;
+    Cloud._lastError = '';
+    Cloud._noServer = false;
+    Cloud._authBlocked = false;
 
     if (vk.vk_user_id && vk.sign) {
       Cloud.mode = 'vk';
       Cloud.playerKey = 'vk:' + vk.vk_user_id;
       Cloud.enabled = true;
+      emitStatus();
       return Cloud._pull({ gen: gen, signal: signal }).catch(function () {
         if (stale()) return staleResult();
         Cloud.offline = true;
+        Cloud._lastError = 'offline';
+        Cloud.enabled = false;
+        setDeferred(true);
+        Cloud._scheduleRetry(Cloud.localRaw);
+        emitStatus();
         return Cloud._offlineResult();
       }).then(finishBind);
     }
@@ -459,6 +538,7 @@
     Cloud.playerKey = 'web:' + id;
     const token = ensureToken();
     Cloud.enabled = true;
+    emitStatus();
 
     return requestJson('/save/register', {
       method: 'POST',
@@ -468,17 +548,39 @@
       if (stale()) return staleResult();
       if (res.status === 404 || res.status === 405) {
         Cloud.enabled = false;
+        Cloud._noServer = true;
+        Cloud.offline = false;
+        Cloud._lastError = '';
+        emitStatus();
         return Cloud._offlineResult();
       }
       if (!res.json || res.json.ok !== true) {
         Cloud.enabled = false;
+        const err = (res.json && res.json.error) || 'register_failed';
+        if (res.status === 403) {
+          Cloud.offline = false;
+          Cloud._authBlocked = true;
+          Cloud._lastError = err;
+        } else if (res.status >= 500 || res.status === 429) {
+          Cloud._lastError = 'server';
+          setDeferred(true);
+          Cloud._scheduleRetry(Cloud.localRaw);
+        } else {
+          Cloud._lastError = err;
+        }
         if (window.console) console.warn('[cloud] регистрация не удалась', res.status, res.json);
+        emitStatus();
         return Cloud._offlineResult();
       }
       return Cloud._pull({ gen: gen, signal: signal });
     }).catch(function () {
       if (stale()) return staleResult();
       Cloud.offline = true;
+      Cloud._lastError = 'offline';
+      Cloud.enabled = false;
+      setDeferred(true);
+      Cloud._scheduleRetry(Cloud.localRaw);
+      emitStatus();
       return Cloud._offlineResult();
     }).then(finishBind);
   };
@@ -493,10 +595,12 @@
     Cloud._initAbort = null;
     Cloud.enabled = false;
     Cloud.offline = true;
+    Cloud._lastError = 'offline';
     setDeferred(true);
-    clearRetry();
+    resetRetryBackoff();
     clearQueueTimer();
     Cloud._bind();
+    emitStatus();
   };
 
   Cloud.reconnect = function () {
@@ -508,15 +612,19 @@
       Cloud._reconnectPromise = null;
       if (!res || res.stale) {
         setDeferred(true);
+        emitStatus();
         return res || { ok: false, offline: true };
       }
       if (!Cloud.enabled) {
         setDeferred(true);
+        emitStatus();
         return res;
       }
       if (res.offline) {
         setDeferred(true);
         Cloud.enabled = false;
+        Cloud._scheduleRetry(Cloud.localRaw);
+        emitStatus();
         return res;
       }
       if (res.pushLocal) {
@@ -532,11 +640,16 @@
            перезагрузимся в безопасный момент на серверный сейв. */
         Cloud.resolveConflict();
       }
+      emitStatus();
       return res;
     }, function () {
       Cloud._reconnectPromise = null;
       setDeferred(true);
       Cloud.enabled = false;
+      Cloud.offline = true;
+      Cloud._lastError = 'offline';
+      Cloud._scheduleRetry(Cloud.localRaw);
+      emitStatus();
       return { ok: false, offline: true, error: 'reconnect_failed' };
     });
     return Cloud._reconnectPromise;
@@ -583,14 +696,40 @@
       if (stale()) return staleResult();
       if (res.status === 404 || res.status === 405) {
         Cloud.enabled = false;
+        Cloud._noServer = true;
+        Cloud.offline = false;
+        Cloud._lastError = '';
+        Cloud._needPull = false;
+        emitStatus();
         return Cloud._offlineResult();
       }
       if (res.status !== 200 || !res.json || res.json.ok !== true) {
-        Cloud.offline = true;
+        const errCode = (res.json && res.json.error) || '';
+        if (res.status === 403) {
+          /* Токен устарел (например, код обновили на другом устройстве):
+             локальный сейв не теряем, показываем понятную ошибку. */
+          Cloud.enabled = false;
+          Cloud.offline = false;
+          Cloud._authBlocked = true;
+          Cloud._lastError = errCode || 'unauthorized';
+          emitStatus();
+          return Cloud._offlineResult();
+        }
+        Cloud.enabled = false;
+        setDeferred(true);
+        Cloud._lastError = res.status >= 500 ? 'server' : (errCode || 'error');
+        Cloud._scheduleRetry(Cloud.localRaw);
+        emitStatus();
         return Cloud._offlineResult();
       }
 
       Cloud.offline = false;
+      Cloud._lastError = '';
+      Cloud._noServer = false;
+      Cloud._authBlocked = false;
+      Cloud._needPull = false;
+      Cloud._everSynced = true;
+      Cloud._lastSyncAt = Date.now();
       Cloud.rev = Number(res.json.rev) || 0;
       Cloud.updatedAt = res.json.updated_at || null;
       Cloud.credited = Math.max(0, Math.floor(Number(res.json.credited) || 0));
@@ -605,6 +744,7 @@
         if (forceServer) removeLS(FORCE_SERVER_KEY);
         Cloud.save = local;
         Cloud.pushLocal = !!local;
+        emitStatus();
         return {
           save: local,
           rev: 0,
@@ -618,8 +758,14 @@
          снова затрёт чужой прогресс. */
       if (forceServer) {
         removeLS(FORCE_SERVER_KEY);
+        const oldRaw = Cloud.localRaw;
+        if (oldRaw && !sameSave(parseSave(oldRaw), serverSave)) backupConflict(oldRaw);
         Cloud.save = serverSave;
+        const serverRaw = JSON.stringify(serverSave);
+        Cloud.localRaw = serverRaw;
+        Cloud._lastPushed = serverRaw;
         metaWrite(Cloud.rev, Cloud.updatedAt);
+        emitStatus();
         return {
           save: serverSave,
           rev: Cloud.rev,
@@ -645,6 +791,7 @@
       if (localNewer) {
         Cloud.save = local;
         Cloud.pushLocal = true;
+        emitStatus();
         return {
           save: local,
           rev: Cloud.rev,
@@ -664,7 +811,11 @@
       }
 
       Cloud.save = serverSave;
+      const serverRaw = JSON.stringify(serverSave);
+      Cloud.localRaw = serverRaw;
+      Cloud._lastPushed = serverRaw;
       metaWrite(Cloud.rev, Cloud.updatedAt);
+      emitStatus();
       return {
         save: serverSave,
         rev: Cloud.rev,
@@ -675,6 +826,11 @@
     }).catch(function () {
       if (stale()) return staleResult();
       Cloud.offline = true;
+      Cloud._lastError = 'offline';
+      Cloud.enabled = false;
+      setDeferred(true);
+      Cloud._scheduleRetry(Cloud.localRaw);
+      emitStatus();
       return Cloud._offlineResult();
     });
   };
@@ -696,17 +852,29 @@
       body.token = readLS(TOKEN_KEY);
     }
 
+    Cloud._saving += 1;
+    emitStatus();
+    const finish = function (result) {
+      Cloud._saving = Math.max(0, Cloud._saving - 1);
+      emitStatus();
+      return result;
+    };
+
     return requestJson('/save/put', { method: 'POST', body: body }).then(function (res) {
       if (res.status === 200 && res.json && res.json.ok === true) {
         Cloud.offline = false;
         Cloud.conflict = false;
+        Cloud._lastError = '';
+        Cloud._authBlocked = false;
+        Cloud._everSynced = true;
+        Cloud._lastSyncAt = Date.now();
         Cloud.rev = Number(res.json.rev) || Cloud.rev + 1;
         Cloud.updatedAt = res.json.updated_at || null;
         Cloud.credited = Math.max(0, Math.floor(Number(res.json.credited) || 0));
         Cloud._lastPushed = raw;
         Cloud._lastPushAt = Date.now();
         if (Cloud._dirty === raw) Cloud._dirty = null;
-        clearRetry();
+        resetRetryBackoff();
         metaWrite(Cloud.rev, Cloud.updatedAt);
         announceRev();
         if (Cloud.credited > 0) {
@@ -730,12 +898,13 @@
           }
           try { Sky.Bus.emit('cloud:credited', { gems: Cloud.credited }); } catch (e) { /* ignore */ }
         }
-        return { ok: true, rev: Cloud.rev, credited: Cloud.credited };
+        return finish({ ok: true, rev: Cloud.rev, credited: Cloud.credited });
       }
 
       if (res.status === 409) {
         Cloud.conflict = true;
         Cloud._conflictReason = 'conflict';
+        Cloud._lastError = 'conflict';
         Cloud.rev = Number(res.json && res.json.rev) || Cloud.rev;
         /* Не теряем ни отправленный снимок, ни более свежий локальный. */
         const latest = Cloud._dirty || Cloud.localRaw || raw;
@@ -748,23 +917,39 @@
             rev: Cloud.rev, backedUp: true, backupKey: CONFLICT_KEY
           });
         } catch (e) { /* ignore */ }
-        return { ok: false, reason: 'conflict', rev: Cloud.rev };
+        return finish({ ok: false, reason: 'conflict', rev: Cloud.rev });
+      }
+
+      if (res.status === 403) {
+        /* Старый токен после ротации кода на другом устройстве: не
+           затираем локальный прогресс и не долбим сервер повторами. */
+        Cloud.enabled = false;
+        Cloud.offline = false;
+        Cloud._authBlocked = true;
+        Cloud._lastError = (res.json && res.json.error) || 'unauthorized';
+        clearRetry();
+        clearQueueTimer();
+        return finish({ ok: false, reason: Cloud._lastError, status: 403 });
       }
 
       if (res.status === 413) {
         Cloud.enabled = false;
+        Cloud.offline = false;
+        Cloud._lastError = 'too_large';
         clearRetry();
         if (window.console) console.warn('[cloud] сейв больше лимита сервера');
-        return { ok: false, reason: 'too_large' };
+        return finish({ ok: false, reason: 'too_large' });
       }
 
-      Cloud.offline = true;
+      Cloud._lastError = res.status >= 500 ? 'server' : 'error';
+      Cloud.offline = (typeof navigator !== 'undefined' && navigator.onLine === false);
       Cloud._scheduleRetry(raw);
-      return { ok: false, reason: 'error', status: res.status };
+      return finish({ ok: false, reason: 'error', status: res.status });
     }).catch(function () {
       Cloud.offline = true;
+      Cloud._lastError = 'offline';
       Cloud._scheduleRetry(raw);
-      return { ok: false, reason: 'offline' };
+      return finish({ ok: false, reason: 'offline' });
     });
   };
 
@@ -772,7 +957,10 @@
      актуальный _dirty/localRaw (иначе терялись изменения после ошибки). */
   Cloud._scheduleRetry = function (raw) {
     if (Cloud._retry) return;
-    if (!(raw || Cloud._dirty || Cloud.localRaw)) return;
+    if (!(raw || Cloud._dirty || Cloud.localRaw || Cloud._deferred)) return;
+    const attempt = Cloud._retryAttempt || 0;
+    const delay = Math.min(RETRY_DELAY * Math.pow(2, attempt), RETRY_MAX_DELAY);
+    Cloud._retryAttempt = attempt + 1;
     Cloud._retry = setTimeout(function () {
       Cloud._retry = 0;
       if (!Cloud.enabled) {
@@ -782,7 +970,7 @@
       const latest = Cloud._dirty || Cloud.localRaw;
       if (!latest) return;
       Cloud.flush();
-    }, RETRY_DELAY);
+    }, delay);
   };
 
   Cloud.queue = function (raw) {
@@ -790,7 +978,10 @@
     /* localRaw обновляем всегда: даже при отложенном подключении или
        выключенном облаке актуальный снимок будет отправлен позже. */
     Cloud.localRaw = raw;
-    if (!Cloud.enabled) return;
+    if (!Cloud.enabled) {
+      emitStatus();
+      return;
+    }
     if (!Cloud._timer) {
       const since = Cloud._lastPushAt ? Date.now() - Cloud._lastPushAt : PUSH_DELAY;
       const wait = Math.max(1000, PUSH_DELAY - since);
@@ -799,6 +990,7 @@
         Cloud.flush();
       }, wait);
     }
+    emitStatus();
   };
 
   Cloud.flush = function () {
@@ -811,11 +1003,12 @@
     Cloud._dirty = null;
     if (!raw) return Promise.resolve({ ok: false });
     if (raw === Cloud._lastPushed) {
-      clearRetry();
+      resetRetryBackoff();
+      emitStatus();
       return Promise.resolve({ ok: true, skipped: true });
     }
     return Cloud.push(raw).then(function (res) {
-      if (res && (res.ok || res.skipped)) clearRetry();
+      if (res && (res.ok || res.skipped)) resetRetryBackoff();
       return res;
     });
   };
@@ -853,23 +1046,93 @@
   /* Код восстановления аккаунта: player + token в безопасном формате
      (не ссылка, без query). Только для web-режима. UI не трогаем —
      профиль вызывает эти функции сам. */
+  function currentWebId() {
+    if (isHex(Cloud.webId, 32)) return Cloud.webId;
+    const stored = readLS(ID_KEY);
+    return isHex(stored, 32) ? stored : '';
+  }
+
   Cloud.exportRecovery = function () {
-    if (Cloud.mode !== 'web' || !isHex(Cloud.webId, 32)) {
+    if (Cloud.mode === 'vk') return null;
+    const webId = currentWebId();
+    if (Cloud.mode !== 'web' || !webId) {
       return { ok: false, error: 'web_only' };
     }
     const token = readLS(TOKEN_KEY);
     if (!isHex(token, 64)) return { ok: false, error: 'no_credentials' };
     const payload = JSON.stringify({
       v: 1,
-      player: 'web:' + Cloud.webId,
+      player: 'web:' + webId,
       token: token,
       at: Date.now()
     });
     return {
       ok: true,
       code: RECOVERY_PREFIX + b64urlEncode(payload),
-      player: 'web:' + Cloud.webId
+      player: 'web:' + webId
     };
+  };
+
+  /* Флаг «игрок сохранил/подтвердил код восстановления». Привязан к
+     webId, чтобы после смены аккаунта напоминание снова появилось. */
+  Cloud.recoveryAcknowledged = function () {
+    if (Cloud.mode === 'vk') return true;
+    const webId = currentWebId();
+    if (!webId) return false;
+    return readLS(RECOVERY_ACK_KEY) === webId;
+  };
+
+  Cloud.ackRecovery = function () {
+    const webId = currentWebId();
+    if (webId) writeLS(RECOVERY_ACK_KEY, webId);
+    else writeLS(RECOVERY_ACK_KEY, '1');
+    return true;
+  };
+
+  /* Ротация кода восстановления: сервер меняет token_hash, старый код
+     сразу перестаёт работать. Сейв и ревизия не меняются. */
+  Cloud.rotateRecovery = function () {
+    if (Cloud.mode === 'vk') return Promise.resolve({ ok: false, error: 'web_only' });
+    const webId = currentWebId();
+    if (Cloud.mode !== 'web' || !webId) {
+      return Promise.resolve({ ok: false, error: 'web_only' });
+    }
+    const token = readLS(TOKEN_KEY);
+    if (!isHex(token, 64)) return Promise.resolve({ ok: false, error: 'no_credentials' });
+    const player = 'web:' + webId;
+    return requestJson('/save/rotate', {
+      method: 'POST',
+      body: { player: player, token: token }
+    }).then(function (res) {
+      if (res.status === 200 && res.json && res.json.ok === true &&
+          isHex(res.json.token, 64)) {
+        writeLS(TOKEN_KEY, res.json.token);
+        /* Новый код игрок ещё не сохранил — напоминание вернётся. */
+        removeLS(RECOVERY_ACK_KEY);
+        const exp = Cloud.exportRecovery();
+        const recovery = (exp && exp.ok && exp.code) ? exp.code
+          : (typeof res.json.recovery === 'string' ? res.json.recovery : '');
+        emitStatus();
+        return { ok: true, recovery: recovery, token: res.json.token, player: player };
+      }
+      if (res.status === 403) {
+        const err = (res.json && res.json.error) || '';
+        return {
+          ok: false,
+          error: err === 'token_mismatch' ? 'token_mismatch' : 'unauthorized',
+          status: 403
+        };
+      }
+      if (res.status === 400) {
+        return { ok: false, error: (res.json && res.json.error) || 'bad_request' };
+      }
+      if (res.status === 404 || res.status === 405) {
+        return { ok: false, error: 'not_supported' };
+      }
+      return { ok: false, error: 'server' };
+    }).catch(function () {
+      return { ok: false, error: 'offline', offline: true };
+    });
   };
 
   function saveKeyName() {
@@ -907,14 +1170,18 @@
     removeLS(META_KEY);
     removeLS(CONFLICT_KEY);
     removeLS(FORCE_SERVER_KEY);
+    removeLS(RECOVERY_ACK_KEY);
     Cloud.localRaw = b.save;
     Cloud._dirty = null;
     Cloud._lastPushed = '';
     Cloud._lastPushAt = 0;
-    clearRetry();
+    Cloud._lastError = '';
+    Cloud.offline = false;
+    resetRetryBackoff();
     clearQueueTimer();
     setDeferred(false);
     removeLS(BACKUP_KEY);
+    emitStatus();
     scheduleReload(400);
     return { ok: true, reload: true };
   };
@@ -986,6 +1253,7 @@
       removeLS(META_KEY);
       removeLS(CONFLICT_KEY);
       removeLS(FORCE_SERVER_KEY);
+      removeLS(RECOVERY_ACK_KEY);
       /* Локальный сейв мог принадлежать другому аккаунту: при следующем
          resolveWebId() он бы перебил импортированный playerId и облако
          отключилось бы с 403. Чистим сейв (он уже в бэкапе) и очередь
@@ -996,7 +1264,7 @@
       Cloud._dirty = null;
       Cloud._lastPushed = '';
       Cloud._lastPushAt = 0;
-      clearRetry();
+      resetRetryBackoff();
       clearQueueTimer();
       setDeferred(false);
       Cloud._connecting = false;
@@ -1011,6 +1279,9 @@
       Cloud.rev = 0;
       Cloud.updatedAt = null;
       Cloud.save = null;
+      Cloud._lastError = '';
+      Cloud.offline = false;
+      emitStatus();
       scheduleReload(400);
       return { ok: true, player: 'web:' + player, reload: true };
     });
@@ -1032,20 +1303,41 @@
       if (!Cloud.enabled) return;
       const raw = Cloud._dirty || Cloud.localRaw;
       if (!raw) return;
+      if (raw === Cloud._lastPushed) return;
       try {
         if (navigator.sendBeacon) {
           const body = { rev: Cloud.rev, save: parseSave(raw) };
           if (Cloud.mode === 'vk') body.vk = vkParams();
           else { body.player = Cloud.playerKey; body.token = readLS(TOKEN_KEY); }
-          navigator.sendBeacon(baseUrl() + '/save/put',
+          const sent = navigator.sendBeacon(baseUrl() + '/save/put',
             new Blob([JSON.stringify(body)], { type: 'application/json' }));
-          return;
+          if (sent) return;
         }
       } catch (e) { /* ignore */ }
       Cloud.flush();
     });
+    window.addEventListener('beforeunload', function (ev) {
+      /* Предупреждаем только на сайте и только при неотправленных
+         изменениях: потеря базы при закрытии вкладки офлайн. */
+      if (Cloud.mode !== 'web') return;
+      if (Cloud._noServer || Cloud._authBlocked) return;
+      if (!Cloud.hasUnsynced()) return;
+      try {
+        ev.preventDefault();
+        ev.returnValue = '';
+        return '';
+      } catch (e) { /* ignore */ }
+    });
+    window.addEventListener('offline', function () {
+      Cloud.offline = true;
+      Cloud._lastError = 'offline';
+      emitStatus();
+    });
     window.addEventListener('online', function () {
+      Cloud.offline = false;
+      if (Cloud._lastError === 'offline') Cloud._lastError = '';
       if (Cloud.enabled || Cloud._deferred) Cloud.flush();
+      emitStatus();
     });
   };
 
@@ -1077,14 +1369,18 @@
         removeLS(CONFLICT_PREV_KEY);
         removeLS(CONFLICT_ARCHIVE_KEY);
         removeLS(FORCE_SERVER_KEY);
+        removeLS(RECOVERY_ACK_KEY);
         removeLS(TOKEN_KEY);
         removeLS(ID_KEY);
-        clearRetry();
+        resetRetryBackoff();
         clearQueueTimer();
         setDeferred(false);
         Cloud.save = null;
         Cloud.rev = 0;
         Cloud.enabled = false;
+        Cloud._lastError = '';
+        Cloud.offline = false;
+        emitStatus();
         return { ok: true };
       }
       return { ok: false, status: res.status, error: (res.json && res.json.error) || 'error' };

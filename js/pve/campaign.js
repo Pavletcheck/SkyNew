@@ -678,6 +678,9 @@
     hudDisplay: '',
     offChanged: null,
     offWheel: null,
+    offPinch: null,
+    pinchPointers: new Map(),
+    pinch: null,
     lastW: 0,
     lastH: 0,
     cloudSprite: null,
@@ -1023,6 +1026,112 @@
     };
     cv.addEventListener('wheel', onWheel, { passive: false });
     return function () { cv.removeEventListener('wheel', onWheel); };
+  }
+
+  /* Два пальца на карте: расстояние → зум (0.62..maxZoom), середина между
+     пальцами — якорь. Жест живёт на канвасе параллельно с одиночным
+     drag/тапом из main.js Input; onPointer игнорирует события, пока активны
+     два указателя, поэтому панорамирование не удваивается и не прыгает. */
+  function pinchPointersClear() {
+    M.pinchPointers.clear();
+    M.pinch = null;
+  }
+
+  function pinchStart(cv) {
+    const pts = Array.from(M.pinchPointers.values());
+    if (pts.length < 2) return null;
+    const a = pts[0], b = pts[1];
+    const dist = Math.hypot(a.x - b.x, a.y - b.y);
+    if (!(dist > 0)) return null;
+    const rect = cv.getBoundingClientRect();
+    const cx = (a.x + b.x) / 2 - rect.left;
+    const cy = (a.y + b.y) / 2 - rect.top;
+    const z0 = M.cam.z;
+    M.pinch = {
+      dist0: dist,
+      z0: z0,
+      // Мировая точка под серединой пальцев в начале жеста.
+      wx: (cx - viewW() / 2) / z0 + M.cam.x,
+      wy: (cy - viewH() / 2) / z0 + M.cam.y
+    };
+    return M.pinch;
+  }
+
+  function attachPinch() {
+    const cv = Sky.Iso && Sky.Iso.canvas;
+    if (!cv || typeof cv.addEventListener !== 'function') return null;
+    pinchPointersClear();
+    M.drag = null;
+    const prevTouchAction = cv.style ? cv.style.touchAction : '';
+    if (cv.style) cv.style.touchAction = 'none';
+
+    const onDown = function (e) {
+      if (!M.entered) return;
+      if (e.pointerId == null) return;
+      M.pinchPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (M.pinchPointers.size === 2) {
+        pinchStart(cv);
+        M.drag = null;
+        try { if (e.cancelable !== false && e.preventDefault) e.preventDefault(); } catch (err) { /* ignore */ }
+      }
+    };
+
+    const onMove = function (e) {
+      if (!M.entered) return;
+      if (!M.pinchPointers.has(e.pointerId)) return;
+      M.pinchPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (M.pinchPointers.size < 2) return;
+      const p = M.pinch || pinchStart(cv);
+      if (!p) return;
+      try { if (e.cancelable !== false && e.preventDefault) e.preventDefault(); } catch (err) { /* ignore */ }
+      const pts = Array.from(M.pinchPointers.values());
+      const a = pts[0], b = pts[1];
+      const dist = Math.hypot(a.x - b.x, a.y - b.y);
+      if (!(dist > 0)) return;
+      const rect = cv.getBoundingClientRect();
+      const cx = (a.x + b.x) / 2 - rect.left;
+      const cy = (a.y + b.y) / 2 - rect.top;
+      const z = clamp(p.z0 * (dist / p.dist0), 0.62, maxZoom());
+      M.cam.z = z;
+      M.cam.x = p.wx - (cx - viewW() / 2) / z;
+      M.cam.y = p.wy - (cy - viewH() / 2) / z;
+      M.userMoved = true;
+      M.lastRenderTs = 0;
+      clampCam();
+    };
+
+    const onUp = function (e) {
+      if (!M.pinchPointers.has(e.pointerId)) return;
+      M.pinchPointers.delete(e.pointerId);
+      if (M.pinchPointers.size < 2) M.pinch = null;
+      // Сбрасываем одиночный drag: оставшийся палец начнёт панорамирование
+      // с текущей точки без скачка.
+      M.drag = null;
+    };
+
+    const onBlur = function () {
+      pinchPointersClear();
+      M.drag = null;
+    };
+
+    cv.addEventListener('pointerdown', onDown, { passive: false });
+    cv.addEventListener('pointermove', onMove, { passive: false });
+    cv.addEventListener('pointerup', onUp, { passive: true });
+    cv.addEventListener('pointercancel', onUp, { passive: true });
+    if (typeof window !== 'undefined' && window.addEventListener) {
+      window.addEventListener('blur', onBlur);
+    }
+    return function () {
+      cv.removeEventListener('pointerdown', onDown);
+      cv.removeEventListener('pointermove', onMove);
+      cv.removeEventListener('pointerup', onUp);
+      cv.removeEventListener('pointercancel', onUp);
+      if (typeof window !== 'undefined' && window.removeEventListener) {
+        window.removeEventListener('blur', onBlur);
+      }
+      pinchPointersClear();
+      if (cv.style) cv.style.touchAction = prevTouchAction || '';
+    };
   }
 
   function focusOnLevel(id) {
@@ -2121,6 +2230,8 @@
 
   function onPointer(ev) {
     if (!M.entered) return;
+    // Пока на карте два пальца, камерой управляет pinch-жест.
+    if (M.pinchPointers && M.pinchPointers.size >= 2) return;
     if (ev.type === 'down') {
       M.drag = { x: ev.x, y: ev.y, moved: false };
       return;
@@ -2198,6 +2309,8 @@
 
       if (M.offWheel) M.offWheel();
       M.offWheel = attachWheel();
+      if (M.offPinch) M.offPinch();
+      M.offPinch = attachPinch();
 
       const preId = (st.id || p.current || 1) + 1;
       if (preId >= 1 && preId <= 50) Pve.pregen(preId);
@@ -2222,6 +2335,8 @@
       if (M.toastTimer) { clearTimeout(M.toastTimer); M.toastTimer = 0; }
       if (M.offChanged) { M.offChanged(); M.offChanged = null; }
       if (M.offWheel) { M.offWheel(); M.offWheel = null; }
+      if (M.offPinch) { M.offPinch(); M.offPinch = null; }
+      pinchPointersClear();
       M.lastRenderTs = 0;
       restoreChrome();
     },

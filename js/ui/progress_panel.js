@@ -430,6 +430,11 @@
     const sm = progressSummary();
     const av = avatarSrc(g.avatar || '');
     const name = g.name || 'Вождь';
+    const si = seasonInfo();
+    const activeTitle = si && si.selected
+      ? si.items.find(function (it) { return it.id === si.selected; }) : null;
+    const titleHTML = activeTitle
+      ? '<span class="pg-hero-title">' + icon('star') + esc(activeTitle.title) + '</span>' : '';
     const xpLine = sm.max ? 'Максимальный уровень'
       : fmt(sm.into) + ' / ' + fmt(sm.need) + ' опыта';
     return '<section class="pg-hero">' +
@@ -438,7 +443,7 @@
         '<span class="pg-lvl-badge">Ур. ' + sm.level + '</span>' +
       '</div>' +
       '<div class="pg-hero-main">' +
-        '<div class="pg-hero-top"><b class="pg-hero-name">' + esc(name) + '</b>' +
+        '<div class="pg-hero-top"><b class="pg-hero-name">' + esc(name) + '</b>' + titleHTML +
           '<span class="pg-hero-xp">' + fmt(sm.xp) + ' опыта</span></div>' +
         '<div class="pg-bar xp"><i style="width:' + sm.pct + '%"></i></div>' +
         '<div class="pg-hero-line"><span>' + xpLine + '</span></div>' +
@@ -775,7 +780,7 @@
       '<div class="pg-bar big"><i style="width:' + pct + '%"></i></div>' +
       '<div class="pg-filters" role="group" aria-label="Фильтр достижений">' + filters + '</div>' +
       '<div class="pg-ach-list">' + cards + '</div>' +
-      '</section>';
+      '</section>' + seasonCardHTML();
   }
 
   /* ================================================================
@@ -993,6 +998,333 @@
   }
 
   /* ================================================================
+     P2: Рейтинг (GET /leaderboard через Sky.Economy) и Сезон
+     ================================================================ */
+  let leaderboardState = { loading: false, data: null, error: '' };
+
+  function leaderboardRowsHTML(players) {
+    const list = (Array.isArray(players) ? players : []).slice(0, 20);
+    if (!list.length) {
+      return '<div class="pg-note"><span>Пока никто не попал в рейтинг.</span></div>';
+    }
+    const rows = list.map(function (p, idx) {
+      const rank = Math.max(1, Math.floor(num(p && p.rank, idx + 1)));
+      const name = String((p && p.name) || 'Вождь').slice(0, 32);
+      const th = Math.max(1, Math.floor(num(p && (p.th != null ? p.th : p.townhall), 1)));
+      const cups = Math.max(0, Math.floor(num(p && p.trophies, 0)));
+      const top = rank <= 3 ? ' top' : '';
+      return '<div class="pg-lb-row' + top + '" data-rank="' + rank + '">' +
+        '<span class="pg-lb-rank">' + rank + '</span>' +
+        '<span class="pg-lb-name">' + esc(name) + '</span>' +
+        '<span class="pg-lb-th">' + icon('home') + 'Цитадель ' + th + '</span>' +
+        '<span class="pg-lb-cups">' + icon('cup') + fmt(cups) + '</span>' +
+        '</div>';
+    }).join('');
+    return '<div class="pg-lb-list">' + rows + '</div>';
+  }
+
+  function leaderboardHTML() {
+    const st = leaderboardState;
+    let body;
+    if (st && st.loading) {
+      body = '<div class="pg-note pg-lb-loading"><span>Загружаем рейтинг…</span></div>';
+    } else if (st && st.error) {
+      body = '<div class="pg-note"><span>' + esc(st.error) + '</span></div>';
+    } else if (st && Array.isArray(st.data)) {
+      body = leaderboardRowsHTML(st.data);
+    } else {
+      const can = !!(Sky.Economy && typeof Sky.Economy.leaderboard === 'function');
+      body = '<div class="pg-note"><span>' +
+        (can ? 'Нажми «Показать рейтинг», чтобы загрузить лучших игроков.'
+          : 'Рейтинг недоступен офлайн') + '</span></div>';
+    }
+    const btnLabel = (st && Array.isArray(st.data)) ? 'Обновить' : 'Показать рейтинг';
+    return '<section class="pg-card pg-leaderboard" data-pg-sec="leaderboard">' +
+      '<div class="pg-card-head"><span class="pg-card-ic">' + icon('cup') + '</span>' +
+        '<div class="pg-card-ttl"><b>Рейтинг</b><span>Лучшие игроки по кубкам</span></div>' +
+        '<button type="button" class="btn btn-dark pg-btn pg-lb-btn" data-pg-action="lb-refresh"' +
+          ' data-focus-key="lb-refresh">' + icon('cup') + '<span>' + btnLabel + '</span></button>' +
+      '</div>' + body + '</section>';
+  }
+
+  function handleLeaderboardResult(res) {
+    if (res && res.ok && Array.isArray(res.players)) {
+      leaderboardState = { loading: false, data: res.players.slice(0, 20), error: '' };
+    } else {
+      const offline = !res || res.offline || res.error === 'offline' || res.error === 'server_error';
+      leaderboardState = {
+        loading: false, data: null,
+        error: offline ? 'Рейтинг недоступен офлайн' : 'Не удалось загрузить рейтинг'
+      };
+    }
+    if (modalEl && modalEl.isConnected && bodyEl) refreshBody();
+  }
+
+  function loadLeaderboard() {
+    if (leaderboardState.loading) return;
+    const E = Sky.Economy;
+    if (!E || typeof E.leaderboard !== 'function') {
+      leaderboardState = { loading: false, data: null, error: 'Рейтинг недоступен офлайн' };
+      if (modalEl && modalEl.isConnected && bodyEl) refreshBody();
+      return;
+    }
+    leaderboardState = { loading: true, data: leaderboardState.data || null, error: '' };
+    if (modalEl && modalEl.isConnected && bodyEl) refreshBody();
+    let p;
+    try { p = E.leaderboard(20); } catch (e) { p = null; }
+    if (!p || typeof p.then !== 'function') {
+      handleLeaderboardResult(p);
+      return;
+    }
+    p.then(handleLeaderboardResult, function () {
+      handleLeaderboardResult({ ok: false, offline: true, error: 'offline' });
+    });
+  }
+
+  function seasonNumber(Sn, g) {
+    let v = Sn.number != null ? Sn.number
+      : (Sn.season != null ? Sn.season
+        : (Sn.currentSeason != null ? Sn.currentSeason
+          : (Sn.current != null ? Sn.current : 1)));
+    if (typeof v === 'function') v = safe(function () { return v.call(Sn, g); }, 1);
+    if (typeof v === 'function') v = safe(function () { return v(g); }, 1);
+    if (v && typeof v === 'object') v = v.number != null ? v.number : (v.id != null ? v.id : 1);
+    return v == null ? 1 : v;
+  }
+
+  function seasonItems(Sn, meta) {
+    if (!Sn) return [];
+    let arr = null;
+    if (meta && Array.isArray(meta.items)) arr = meta.items;
+    else if (meta && Array.isArray(meta.track)) arr = meta.track;
+    if (!arr) {
+      arr = Sn.items;
+      if (typeof arr === 'function') arr = safe(function () { return Sn.items(); }, []);
+      if (!Array.isArray(arr) && Array.isArray(Sn.list)) arr = Sn.list;
+    }
+    if (!Array.isArray(arr)) return [];
+    const out = [];
+    arr.forEach(function (x) {
+      if (!x || x.id == null) return;
+      const id = String(x.id);
+      const points = x.points != null ? x.points
+        : (x.threshold != null ? x.threshold : (x.need != null ? x.need : x.goal));
+      out.push({
+        id: id,
+        kind: x.kind ? String(x.kind) : 'title',
+        title: String(x.title || x.name || id),
+        desc: String(x.desc || x.description || ''),
+        icon: x.icon ? String(x.icon) : 'star',
+        need: points != null ? num(points, 0) : null,
+        points: points != null ? num(points, 0) : null
+      });
+    });
+    return out;
+  }
+
+  function seasonInfo() {
+    const Sn = Sky.Season;
+    if (!Sn || typeof Sn !== 'object') return null;
+    const g = game() || {};
+    const meta = (typeof Sn.seasonInfo === 'function')
+      ? safe(function () { return Sn.seasonInfo(); }, null) : null;
+    const items = seasonItems(Sn, meta);
+    const unlocked = new Set();
+    const addUnlocked = function (v) {
+      if (v == null) return;
+      if (typeof v === 'string' || typeof v === 'number') { unlocked.add(String(v)); return; }
+      if (Array.isArray(v)) {
+        v.forEach(function (x) {
+          if (x == null) return;
+          if (typeof x === 'object') { if (x.id != null) unlocked.add(String(x.id)); }
+          else unlocked.add(String(x));
+        });
+        return;
+      }
+      if (typeof v === 'object') {
+        if (typeof v.has === 'function') {
+          items.forEach(function (it) {
+            try { if (v.has(it.id)) unlocked.add(it.id); } catch (e) { /* ignore */ }
+          });
+          return;
+        }
+        for (const k in v) {
+          if (!Object.prototype.hasOwnProperty.call(v, k) || !v[k]) continue;
+          unlocked.add(typeof v[k] === 'string' ? v[k] : k);
+        }
+      }
+    };
+    if (typeof Sn.unlocked === 'function') {
+      addUnlocked(safe(function () { return Sn.unlocked(g); }, null));
+    }
+    if (typeof Sn.isUnlocked === 'function') {
+      items.forEach(function (it) {
+        if (unlocked.has(it.id)) return;
+        const ok = safe(function () { return Sn.isUnlocked(it.id, g); }, false) ||
+          safe(function () { return Sn.isUnlocked(it, g); }, false);
+        if (ok) unlocked.add(it.id);
+      });
+    }
+
+    let value = 0, goal = 0, pct = 0, hasTrack = false;
+    let track = null;
+    if (typeof Sn.progressFor === 'function') {
+      value = Math.max(0, num(safe(function () { return Sn.progressFor(g); }, 0), 0));
+      hasTrack = true;
+    } else if (typeof Sn.trackFor === 'function') {
+      track = safe(function () { return Sn.trackFor(g); }, null);
+      hasTrack = track != null;
+      if (typeof track === 'number') {
+        value = Math.max(0, num(track, 0));
+      } else if (track && typeof track === 'object') {
+        value = Math.max(0, num(
+          track.value != null ? track.value
+            : (track.score != null ? track.score
+              : (track.progress != null ? track.progress
+                : (track.points != null ? track.points : track.count))), 0));
+        goal = Math.max(0, num(
+          track.goal != null ? track.goal
+            : (track.max != null ? track.max
+              : (track.target != null ? track.target : track.next)), 0));
+        pct = track.pct != null ? clamp(num(track.pct, 0), 0, 100)
+          : (goal > 0 ? clamp(Math.round(value / goal * 100), 0, 100)
+            : (track.maxed ? 100 : 0));
+      }
+      let trackUnlocked = null;
+      if (track && typeof track === 'object' && track.unlocked != null) trackUnlocked = track.unlocked;
+      if (trackUnlocked != null) addUnlocked(trackUnlocked);
+    }
+    if (hasTrack && goal <= 0) {
+      const thresholds = items.map(function (it) { return it.points; })
+        .filter(function (n) { return n != null && n > 0; })
+        .sort(function (a, b) { return a - b; });
+      const maxPts = thresholds.length ? thresholds[thresholds.length - 1] : 0;
+      const nextPts = thresholds.find(function (n) { return n > value; });
+      goal = nextPts != null ? nextPts : maxPts;
+      pct = goal > 0 ? clamp(Math.round(value / goal * 100), 0, 100)
+        : (maxPts > 0 && value >= maxPts ? 100 : 0);
+    }
+    let sel = '';
+    if (typeof Sn.selectedTitle === 'function') {
+      const t = safe(function () { return Sn.selectedTitle(g); }, null);
+      if (typeof t === 'string') sel = t;
+    } else if (g && g.cosmetics && typeof g.cosmetics === 'object' &&
+               typeof g.cosmetics.title === 'string') {
+      const it = items.find(function (x) { return x.id === g.cosmetics.title; });
+      sel = (it && (!it.kind || it.kind === 'title')) ? g.cosmetics.title : '';
+    }
+    const seasonNum = (meta && meta.number != null && Sn.number == null && Sn.season == null)
+      ? meta.number : seasonNumber(Sn, g);
+    return {
+      number: seasonNum,
+      title: meta && meta.title ? String(meta.title) : '',
+      items: items,
+      unlocked: unlocked,
+      track: track,
+      value: value,
+      goal: goal,
+      pct: pct,
+      selected: sel,
+      hasTrack: hasTrack
+    };
+  }
+
+  function seasonCardHTML() {
+    const info = seasonInfo();
+    if (!info) return '';
+    const list = info.items.length
+      ? info.items.map(function (it) {
+        const open = info.unlocked.has(it.id);
+        const active = info.selected === it.id;
+        const isTitle = !it.kind || it.kind === 'title';
+        let side;
+        if (active) {
+          side = '<button type="button" class="btn btn-dark pg-claim-btn pg-season-btn" data-pg-action="season-select"' +
+            ' data-id="' + esc(it.id) + '" data-focus-key="season-' + esc(it.id) + '">' +
+            icon('check') + '<span>Снять</span></button>';
+        } else if (open && isTitle) {
+          side = '<button type="button" class="btn btn-green pg-claim-btn pg-season-btn" data-pg-action="season-select"' +
+            ' data-id="' + esc(it.id) + '" data-focus-key="season-' + esc(it.id) + '">' +
+            icon('star') + '<span>Выбрать</span></button>';
+        } else if (open) {
+          side = '<span class="pg-state got">' + icon('check') + '<span>Открыто</span></span>';
+        } else {
+          side = '<span class="pg-state lock">' + icon('lock') + '<span>Закрыто</span></span>';
+        }
+        return '<div class="pg-task pg-season-item' + (open ? ' ready' : '') + (active ? ' got' : '') + '">' +
+          '<span class="pg-task-ico">' + icon(it.icon || 'star') + '</span>' +
+          '<div class="pg-task-main">' +
+            '<div class="pg-task-name">' + esc(it.title) + '</div>' +
+            (it.desc ? '<div class="pg-meta"><span>' + esc(it.desc) + '</span></div>' : '') +
+          '</div>' +
+          '<div class="pg-task-side">' + side + '</div>' +
+          '</div>';
+      }).join('')
+      : '<div class="pg-note"><span>Косметические награды сезона появятся позже.</span></div>';
+    const trackLine = info.hasTrack
+      ? '<div class="pg-meta"><span>Активность: ' + fmt(info.value) +
+          (info.goal > 0 ? ' / ' + fmt(info.goal) : '') + '</span>' +
+          '<span>' + info.unlocked.size + ' / ' + info.items.length + ' открыто</span></div>' +
+        '<div class="pg-bar"><i style="width:' + clamp(info.pct, 0, 100) + '%"></i></div>'
+      : '<div class="pg-meta"><span>Открыто: ' + info.unlocked.size + ' / ' + info.items.length + '</span></div>';
+    const activeItem = info.selected
+      ? info.items.find(function (it) { return it.id === info.selected; }) : null;
+    return '<section class="pg-sec pg-season" data-pg-sec="season">' +
+      '<div class="pg-sec-head">' + icon('star') + '<b>Сезон ' + esc(String(info.number)) + '</b>' +
+        '<span>' + (info.title ? esc(info.title) : 'Бесплатная косметика') + '</span></div>' +
+      '<div class="pg-note good">' + icon('star') +
+        '<span>Титул — только украшение, он не даёт преимуществ в бою.' +
+        (activeItem ? ' Сейчас выбран: <b>' + esc(activeItem.title) + '</b>.' : '') + '</span></div>' +
+      trackLine +
+      '<div class="pg-list">' + list + '</div>' +
+      '</section>';
+  }
+
+  function selectSeasonTitle(id) {
+    const info = seasonInfo();
+    const g = game();
+    if (!info || !g) { toast('Сезон пока недоступен', 'bad', '#i-star'); return; }
+    const Sn = Sky.Season;
+    const it = info.items.find(function (x) { return x.id === id; }) || null;
+    if (id && !info.unlocked.has(id)) {
+      toast('Этот титул ещё не открыт', 'bad', '#i-lock');
+      return;
+    }
+    if (id && it && it.kind && it.kind !== 'title') {
+      toast('Выбрать можно только титул', 'bad', '#i-star');
+      return;
+    }
+    const clear = !id || info.selected === id;
+    if (Sn && typeof Sn.setTitle === 'function') {
+      const r = safe(function () { return Sn.setTitle(g, clear ? null : id); }, null);
+      if (!r || r.ok === false) {
+        const err = r && r.error;
+        toast(err === 'locked' ? 'Этот титул ещё не открыт'
+          : (err === 'unknown' || err === 'bad_id' ? 'Такого титула нет' : 'Не удалось выбрать титул'),
+          'bad', '#i-star');
+        return;
+      }
+      toast(clear ? 'Титул снят' : ('Титул выбран: ' + (it ? it.title : id)), 'good', '#i-star');
+    } else {
+      if (!g.cosmetics || typeof g.cosmetics !== 'object' || Array.isArray(g.cosmetics)) {
+        g.cosmetics = {};
+      }
+      if (clear) {
+        if (g.cosmetics.title) {
+          delete g.cosmetics.title;
+          toast('Титул снят', 'good', '#i-star');
+        }
+      } else {
+        g.cosmetics.title = id;
+        toast('Титул выбран: ' + (it ? it.title : id), 'good', '#i-star');
+      }
+    }
+    sfx('click');
+    try { if (Sky.State && typeof Sky.State.changed === 'function') Sky.State.changed(); } catch (e) { /* ignore */ }
+    afterClaim();
+  }
+
+  /* ================================================================
      Каркас модалки и вкладки
      ================================================================ */
   const TABS = [
@@ -1065,7 +1397,8 @@
     if (activeView === 'rewards') return rewardsHTML();
     if (activeView === 'battles') return battlesHTML();
     return profileHeroHTML() + readyBlockHTML() +
-      '<div class="pg-now-grid">' + orderCardHTML() + citadelCardHTML() + '</div>';
+      '<div class="pg-now-grid">' + orderCardHTML() + citadelCardHTML() + '</div>' +
+      leaderboardHTML();
   }
 
   function renderBodyHTML() {
@@ -1216,30 +1549,63 @@
     if (modalEl && modalEl.isConnected && bodyEl) refreshBody();
   }
 
+  function isThenable(v) { return !!(v && typeof v.then === 'function'); }
+
+  function actionErrorText(r, dflt) {
+    const code = r && (r.code || r.error);
+    if (r && typeof r.error === 'string' && r.error && /[А-Яа-яЁё]/.test(r.error)) {
+      return r.error;
+    }
+    try {
+      if (Sky.Economy && typeof Sky.Economy.errorText === 'function' && code) {
+        const t = Sky.Economy.errorText(code);
+        if (t) return t;
+      }
+    } catch (e) { /* ignore */ }
+    if (r && typeof r.error === 'string' && r.error &&
+        !/^(not_eligible|offline|server_error|bad_key|unknown_reward|not_found|not_configured)$/.test(r.error)) {
+      return r.error;
+    }
+    return dflt;
+  }
+
+  function applyClaimAllResult(r, before) {
+    const beforeInfo = before || { total: 0, gems: 0 };
+    if (r && r.ok === false) {
+      toast(actionErrorText(r, r.error || 'Не получилось забрать награды'), 'bad', '#i-x');
+      afterClaim();
+      return;
+    }
+    if (r && r._fallback && typeof r.result === 'number') r = r.result;
+    if (r != null && typeof r === 'number' && isFinite(r)) {
+      const count = Math.max(0, Math.floor(r));
+      if (count > 0 || beforeInfo.total > 0) {
+        sfx('gem');
+        toast('Получено наград: ' + (count || beforeInfo.total) + (beforeInfo.gems > 0 ? ' · +' + beforeInfo.gems + ' алмазов' : ''), 'gem', '#i-gem');
+      }
+    } else if (beforeInfo.total > 0) {
+      const count = (r && (Number(r.count) || Number(r.claimed))) || beforeInfo.total;
+      const gems = (r && r.gems != null ? Number(r.gems) : NaN);
+      const gemsShown = Number.isFinite(gems) && gems > 0 ? gems : beforeInfo.gems;
+      sfx('gem');
+      toast('Получено наград: ' + count + (gemsShown > 0 ? ' · +' + gemsShown + ' алмазов' : ''), 'gem', '#i-gem');
+    } else {
+      sfx('click');
+    }
+    afterClaim();
+  }
+
   function handleClaimAll() {
     const before = claimableSummary();
     if (Sky.Progress && typeof Sky.Progress.claimAllRewards === 'function') {
       let r = null;
       try { r = Sky.Progress.claimAllRewards(); } catch (e) { r = null; }
-      if (r && r.ok === false) {
-        toast(r.error || 'Не получилось забрать награды', 'bad', '#i-x');
+      if (isThenable(r)) {
+        r.then(function (res) { applyClaimAllResult(res, before); },
+          function () { toast('Не удалось забрать награды', 'bad', '#i-x'); afterClaim(); });
         return;
       }
-      if (r != null && typeof r === 'number' && isFinite(r)) {
-        const count = Math.max(0, Math.floor(r));
-        if (count > 0 || before.total > 0) {
-          sfx('gem');
-          toast('Получено наград: ' + (count || before.total) + (before.gems > 0 ? ' · +' + before.gems + ' алмазов' : ''), 'gem', '#i-gem');
-        }
-      } else if (before.total > 0) {
-        const count = (r && (Number(r.count) || Number(r.claimed))) || before.total;
-        const gems = (r && (Number(r.gems) || Number(r.total && r.total.gems))) || before.gems;
-        sfx('gem');
-        toast('Получено наград: ' + count + (gems > 0 ? ' · +' + gems + ' алмазов' : ''), 'gem', '#i-gem');
-      } else {
-        sfx('click');
-      }
-      afterClaim();
+      applyClaimAllResult(r, before);
       return;
     }
     let gems = 0;
@@ -1394,12 +1760,44 @@
       sfx('click');
       let sum = 0;
       let got = 0;
+      let r = null;
       try {
         const A = Sky.Achievements;
         const ready = (A && typeof A.claimable === 'function') ? (A.claimable() || []) : [];
         sum = ready.reduce(function (s, a) { return s + Math.max(0, num(a && a.reward, 0)); }, 0);
-        if (A && typeof A.claimAll === 'function') got = A.claimAll({ silent: true }) || 0;
-      } catch (e) { got = 0; }
+        if (A && typeof A.claimAll === 'function') r = A.claimAll({ silent: true });
+      } catch (e) { r = null; got = 0; }
+      if (isThenable(r)) {
+        r.then(function (res) {
+          if (res && res.ok === false) {
+            toast(actionErrorText(res, 'Не удалось получить награды'), 'bad', '#i-x');
+            afterClaim();
+            return;
+          }
+          const n = res && typeof res === 'object' ? num(res.got, 0) : num(res, 0);
+          const g = res && typeof res === 'object' ? num(res.gems, sum) : sum;
+          if (n > 0) {
+            sfx('gem');
+            toast('+' + (g || sum) + ' алмазов!', 'gem', '#i-gem');
+          }
+          afterClaim();
+        }, function () {
+          toast('Не удалось получить награды', 'bad', '#i-x');
+          afterClaim();
+        });
+        return;
+      }
+      if (r && typeof r === 'object') {
+        if (r.ok === false) {
+          toast(actionErrorText(r, 'Не удалось получить награды'), 'bad', '#i-x');
+          afterClaim();
+          return;
+        }
+        got = num(r.got, 0);
+        if (r.gems != null) sum = num(r.gems, sum);
+      } else {
+        got = r || 0;
+      }
       if (got > 0) {
         sfx('gem');
         toast('+' + sum + ' алмазов!', 'gem', '#i-gem');
@@ -1422,6 +1820,21 @@
     }
     if (action === 'order-claim') {
       const r = claimOrder();
+      if (isThenable(r)) {
+        r.then(function (res) {
+          if (!res || !res.ok) {
+            toast(actionErrorText(res, (res && res.error) || 'Не сейчас'), 'bad', '#i-x');
+          } else {
+            sfx('gem');
+            toast('Приказ выполнен: +' + num(res.reward, 0) + ' алмазов!', 'gem', '#i-gem');
+          }
+          afterClaim();
+        }, function () {
+          toast('Не сейчас', 'bad', '#i-x');
+          afterClaim();
+        });
+        return;
+      }
       if (!r || !r.ok) {
         toast((r && r.error) || 'Не сейчас', 'bad', '#i-x');
         return;
@@ -1435,6 +1848,21 @@
       const id = target.getAttribute('data-id');
       const weekly = target.getAttribute('data-weekly') === '1';
       const r = claimTask(id, weekly);
+      if (isThenable(r)) {
+        r.then(function (res) {
+          if (!res || !res.ok) {
+            toast(actionErrorText(res, (res && res.error) || 'Не сейчас'), 'bad', '#i-x');
+          } else {
+            sfx('gem');
+            toast('+' + num(res.reward, 0) + ' алмазов!', 'gem', '#i-gem');
+          }
+          afterClaim();
+        }, function () {
+          toast('Не сейчас', 'bad', '#i-x');
+          afterClaim();
+        });
+        return;
+      }
       if (!r || !r.ok) {
         toast((r && r.error) || 'Не сейчас', 'bad', '#i-x');
         return;
@@ -1447,7 +1875,70 @@
     if (action === 'claim-ach') {
       const id = target.getAttribute('data-id');
       const got = claimAch(id);
-      if (got === 0 && !(got && got.ok)) return;
+      if (isThenable(got)) {
+        got.then(function (res) {
+          if (res && res._fallback) {
+            res = (typeof res.result === 'number') ? res.result : res;
+          }
+          if (res && res.ok === false) {
+            toast(actionErrorText(res, 'Не удалось получить достижение'), 'bad', '#i-x');
+            afterClaim();
+            return;
+          }
+          let count = 0;
+          let reward = 0;
+          let xp = 10;
+          if (typeof res === 'number') {
+            count = res;
+          } else if (res && typeof res === 'object') {
+            count = num(res.got != null ? res.got : (res.already ? 0 : 1), 0);
+            if (res.reward && typeof res.reward === 'object') {
+              reward = num(res.reward.gems, 0);
+              if (res.reward.xp != null) xp = num(res.reward.xp, 10);
+            } else {
+              reward = num(res.gems, 0);
+              if (res.xp != null) xp = num(res.xp, 10);
+            }
+          }
+          if (count <= 0) { afterClaim(); return; }
+          if (!reward) {
+            try {
+              const A = Sky.Achievements;
+              const a = A && Array.isArray(A.list) ? A.list.find(function (x) { return x.id === id; }) : null;
+              if (a) reward = num(a.reward, 0);
+            } catch (e) { reward = 0; }
+          }
+          sfx('gem');
+          toast('+' + reward + ' алмазов!' + (xp ? ' +' + xp + ' опыта' : ''), 'gem', '#i-gem');
+          afterClaim();
+        }, function () {
+          toast('Не удалось получить достижение', 'bad', '#i-x');
+          afterClaim();
+        });
+        return;
+      }
+      if (got && typeof got === 'object') {
+        if (got.ok === false) {
+          toast(actionErrorText(got, 'Не удалось получить достижение'), 'bad', '#i-x');
+          afterClaim();
+          return;
+        }
+        const count = num(got.got != null ? got.got : (got.already ? 0 : 1), 0);
+        if (count <= 0) return;
+        let reward = num(got.gems, 0);
+        if (!reward) {
+          try {
+            const A = Sky.Achievements;
+            const a = A && Array.isArray(A.list) ? A.list.find(function (x) { return x.id === id; }) : null;
+            if (a) reward = num(a.reward, 0);
+          } catch (e) { reward = 0; }
+        }
+        sfx('gem');
+        toast('+' + reward + ' алмазов!' + (num(got.xp, 10) ? ' +' + num(got.xp, 10) + ' опыта' : ''), 'gem', '#i-gem');
+        afterClaim();
+        return;
+      }
+      if (got === 0) return;
       sfx('gem');
       let reward = 0;
       try {
@@ -1457,6 +1948,15 @@
       } catch (e) { reward = 0; }
       toast('+' + reward + ' алмазов! +10 опыта', 'gem', '#i-gem');
       afterClaim();
+      return;
+    }
+    if (action === 'lb-refresh') {
+      sfx('click');
+      loadLeaderboard();
+      return;
+    }
+    if (action === 'season-select') {
+      selectSeasonTitle(target.getAttribute('data-id') || '');
       return;
     }
     if (action === 'ach-filter') {
@@ -1502,6 +2002,9 @@
     if (Sky.State && typeof Sky.State.dailyRefresh === 'function') {
       try { Sky.State.dailyRefresh(); } catch (e) { /* ignore */ }
     }
+    try {
+      if (Sky.Economy && typeof Sky.Economy.init === 'function') Sky.Economy.init();
+    } catch (e) { /* economy необязательна */ }
     activeView = next;
     focusedSection = opts.section || (String(view) === 'council' ? 'council' : null);
     sfx('open');

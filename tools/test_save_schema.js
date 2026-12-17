@@ -319,5 +319,80 @@ function validSave() {
   }
 }
 
+/* ================= additive-поля: реклама/косметика/сезон ================= */
+{
+  const raw = Object.assign(validSave(), {
+    adDay: '2026-12-17',
+    adCount: 3,
+    cosmetics: { title: 'Небесный страж', frame: 'gold', junk: 5 },
+    seasonSeen: '2026-12'
+  });
+  const before = JSON.stringify(raw);
+  const g = Schema.normalize(raw);
+  ok('normalize сохраняет новые поля',
+    g.adDay === '2026-12-17' && g.adCount === 3 &&
+    g.cosmetics && g.cosmetics.title === 'Небесный страж' &&
+    g.cosmetics.frame === 'gold' && g.cosmetics.junk === undefined &&
+    g.seasonSeen === '2026-12',
+    { adDay: g.adDay, adCount: g.adCount, cosmetics: g.cosmetics, seasonSeen: g.seasonSeen });
+  ok('normalize не мутирует raw с новыми полями', JSON.stringify(raw) === before);
+
+  const g2 = Schema.normalize(Object.assign(validSave(), {
+    adDay: 'x'.repeat(30),
+    adCount: 999,
+    cosmetics: { a: 'y'.repeat(300), b: 7 },
+    seasonSeen: 'z'.repeat(80)
+  }));
+  ok('новые поля клэмпятся и санитизируются',
+    typeof g2.adDay === 'string' && g2.adDay.length <= 10 &&
+    g2.adCount === 50 &&
+    g2.cosmetics && g2.cosmetics.a && g2.cosmetics.a.length === 200 &&
+    g2.cosmetics.b === undefined &&
+    typeof g2.seasonSeen === 'string' && g2.seasonSeen.length <= 32,
+    { adDay: g2.adDay, adCount: g2.adCount, cosmetics: g2.cosmetics, seasonSeen: g2.seasonSeen });
+
+  const empty = Schema.normalize(validSave());
+  ok('дефолты новых полей безопасны',
+    empty.adDay === '' && empty.adCount === 0 &&
+    empty.cosmetics && typeof empty.cosmetics === 'object' && !Array.isArray(empty.cosmetics) &&
+    empty.seasonSeen === '',
+    { adDay: empty.adDay, adCount: empty.adCount, cosmetics: empty.cosmetics, seasonSeen: empty.seasonSeen });
+
+  const migrated = Schema.migrate(Object.assign(validSave(), {
+    adDay: '2026-12-17', adCount: 2, cosmetics: { title: 'A' }, seasonSeen: '2026-12'
+  }));
+  ok('migrate сохраняет новые поля',
+    migrated.adDay === '2026-12-17' && migrated.adCount === 2 &&
+    migrated.cosmetics.title === 'A' && migrated.seasonSeen === '2026-12', migrated);
+
+  const base = validSave();
+  ok('validate принимает новые поля', Schema.validate(Object.assign({}, base, {
+    adDay: '2026-12-17', adCount: 5,
+    cosmetics: { title: 'x'.repeat(200) }, seasonSeen: '2026-12'
+  })));
+  const badNew = [
+    ['adDay > 10', { adDay: '12345678901' }],
+    ['adDay не строка', { adDay: 123 }],
+    ['adCount > 50', { adCount: 51 }],
+    ['adCount < 0', { adCount: -1 }],
+    ['adCount строкой', { adCount: '5' }],
+    ['adCount дробный', { adCount: 2.5 }],
+    ['cosmetics не объект', { cosmetics: [] }],
+    ['cosmetics значение > 200', { cosmetics: { title: 'x'.repeat(201) } }],
+    ['cosmetics значение не строка', { cosmetics: { title: 5 } }],
+    ['seasonSeen не строка', { seasonSeen: 5 }],
+    ['seasonSeen > 32', { seasonSeen: 'z'.repeat(33) }]
+  ];
+  for (const [name, patch] of badNew) {
+    ok('validate отвергает: ' + name, !Schema.validate(Object.assign({}, base, patch)));
+  }
+
+  const { saveProblem } = require('../server/cloud.js');
+  ok('сервер принимает additive-поля', saveProblem(Object.assign({}, base, {
+    adDay: '2026-12-17', adCount: 5,
+    cosmetics: { title: 'A' }, seasonSeen: '2026-12'
+  }), 512 * 1024) === '');
+}
+
 console.log('\n' + (fail === 0 ? 'ВСЁ ОК' : 'ЕСТЬ ОШИБКИ') + ': ' + pass + ' ок, ' + fail + ' ошибок');
 process.exit(fail ? 1 : 0);

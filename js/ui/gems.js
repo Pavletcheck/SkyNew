@@ -7,6 +7,7 @@
   const DAILY_COOLDOWN = 20 * HOUR;
   const SMALL_COOLDOWN = 1 * HOUR;
   const BIG_COOLDOWN = 4 * HOUR;
+  const AD_DAILY_LIMIT = 5;
 
   /* Наборы: голоса ВКонтакте и рубли для standalone-сайта (Prodamus).
      Цены дублируются на сервере; клиентские значения — только для подписи
@@ -153,6 +154,91 @@
     return false;
   }
 
+  /* Дневной лимит рекламы: берём из State, если метод есть, иначе считаем
+     по полям game.adDay/adCount (лимит 5 в день). */
+  function adDayKey(now) {
+    const d = new Date(now || Date.now());
+    const p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  }
+  function adRemaining(g) {
+    const S = Sky.State;
+    try {
+      if (S && typeof S.adRemaining === 'function') {
+        const n = Number(S.adRemaining());
+        if (isFinite(n)) return Math.max(0, Math.floor(n));
+      }
+    } catch (e) { /* ниже — расчёт по полям */ }
+    const today = adDayKey();
+    let used = 0;
+    if (g && g.adDay != null) {
+      const match = typeof g.adDay === 'number'
+        ? adDayKey(g.adDay) === today
+        : String(g.adDay) === today;
+      if (match) used = Math.max(0, Math.floor(Number(g.adCount) || 0));
+    }
+    return Math.max(0, AD_DAILY_LIMIT - used);
+  }
+
+  /* Kill switch платежей: GET {API}/payments/status → {ok, vk, web}.
+     Ошибка/оффлайн/нет fetch — поведение как раньше, магазин не блокируем. */
+  const payStatus = { data: null, loading: false, checkedAt: 0 };
+  function isPayBlocked(state) {
+    const d = payStatus.data;
+    if (!d || d.ok !== true) return false;
+    const s = state || purchaseState();
+    if (s === 'web' && d.web === false) return true;
+    if ((s === 'ready' || s === 'soon') && d.vk === false) return true;
+    return false;
+  }
+  function checkPaymentsStatus(panel) {
+    if (payStatus.loading) return;
+    if (payStatus.data && Date.now() - payStatus.checkedAt < 60000) return;
+    if (typeof fetch !== 'function') return;
+    const base = (Sky.Config && Sky.Config.PAYMENTS && Sky.Config.PAYMENTS.url) || '';
+    if (!base) return;
+    const url = String(base).replace(/\/+$/, '') + '/payments/status';
+    payStatus.loading = true;
+    let done = false;
+    const finish = function (data) {
+      if (done) return;
+      done = true;
+      if (timer) clearTimeout(timer);
+      payStatus.loading = false;
+      if (!data || typeof data !== 'object' || data.ok !== true) return;
+      const wasBlocked = isPayBlocked();
+      payStatus.checkedAt = Date.now();
+      payStatus.data = {
+        ok: true,
+        vk: data.vk !== false,
+        web: data.web !== false
+      };
+      const nowBlocked = isPayBlocked();
+      if (wasBlocked !== nowBlocked && panel && panel.isConnected && UI.openGems) {
+        UI.openGems(true);
+      }
+    };
+    let timer = 0;
+    let controller = null;
+    try {
+      if (typeof AbortController === 'function') controller = new AbortController();
+      const opts = { credentials: 'omit', cache: 'no-store' };
+      if (controller) opts.signal = controller.signal;
+      const timeout = new Promise(function (resolve) {
+        timer = setTimeout(function () {
+          try { if (controller) controller.abort(); } catch (e) { /* ignore */ }
+          resolve(null);
+        }, 2500);
+      });
+      const req = Promise.resolve(fetch(url, opts))
+        .then(function (res) { return res && res.ok ? res.json() : null; })
+        .catch(function () { return null; });
+      Promise.race([req, timeout]).then(finish, function () { finish(null); });
+    } catch (e) {
+      payStatus.loading = false;
+    }
+  }
+
   function short(sec) {
     sec = Math.max(0, Math.ceil(sec));
     if (sec >= 3600) {
@@ -192,13 +278,15 @@
     if (web) return comma(p.rub / p.gems, 2) + ' ₽ / алмаз';
     return comma(p.gems / p.votes, 1) + ' алм. / голос';
   }
-  function packSavePct(p, web) {
-    const base = GEM_PACKS[0];
-    if (!base || p === base) return 0;
-    const baseRate = web ? (base.rub / base.gems) : (base.votes / base.gems);
-    const rate = web ? (p.rub / p.gems) : (p.votes / p.gems);
-    if (!isFinite(rate) || !isFinite(baseRate) || baseRate <= 0) return 0;
-    return Math.max(0, Math.round((1 - rate / baseRate) * 100));
+  function bestValuePackId(web) {
+    let id = '', best = -1;
+    for (let i = 0; i < GEM_PACKS.length; i++) {
+      const p = GEM_PACKS[i];
+      const price = web ? p.rub : p.votes;
+      const val = price > 0 ? p.gems / price : 0;
+      if (val > best) { best = val; id = p.id; }
+    }
+    return id;
   }
   function packValuePct(p, web) {
     let bestVal = 0;
@@ -331,8 +419,6 @@
     '.gs-badge.hit{background:linear-gradient(180deg,#ffe28a,#ff9d2e);color:#4a2600;}',
     '.gs-badge.best{background:linear-gradient(180deg,#b8ffc8,#4bc96a);color:#0c3a18;}',
     '.gs-badge.first{background:linear-gradient(180deg,#c9f4ff,#67d5ff 55%,#8ba7ff);color:#062a4c;}',
-    '.gs-save{padding:3px 6px;border-radius:999px;background:rgba(5,12,24,.55);border:1px solid rgba(255,255,255,.12);',
-    '  color:#ffe595;font-size:10.5px;font-weight:900;line-height:1;white-space:nowrap;}',
     '.gs-pack-art{display:flex;justify-content:center;padding-top:1px;}',
     '.gs-gem-orb{position:relative;width:66px;height:66px;border-radius:50%;display:flex;align-items:center;justify-content:center;',
     '  border:2px solid rgba(255,255,255,.12);',
@@ -595,25 +681,20 @@
     /* В ВК до подключения платежей и на сайте без эквайринга не показываем
        неработающие кнопки (правила ВК 2.3.6, 4.1.3). */
     if (state !== 'ready' && state !== 'web') return '';
+    if (isPayBlocked(state)) return '';
     const web = state === 'web';
-    const g = game();
-    const first = !hasPurchased(g);
+    const bestId = bestValuePackId(web);
 
     return GEM_PACKS.map(function (p) {
-      const save = packSavePct(p, web);
       const value = packValuePct(p, web);
-      const badge = p.best
-        ? '<span class="gs-badge best">Выгодно</span>'
-        : (p.hit
-          ? '<span class="gs-badge hit">Хит</span>'
-          : ((p.starter && first) ? '<span class="gs-badge first">Первый раз</span>' : ''));
-      const savePill = save > 0 ? '<span class="gs-save">−' + save + '%</span>' : '';
+      /* Честные метки: «Выгодно» — только реально лучший курс алмазов;
+         фиктивных скидок и меток «один раз» в каталоге нет. */
+      const isBest = p.id === bestId;
+      const badge = isBest ? '<span class="gs-badge best">Выгодно</span>' : '';
       const cls = [
         'gs-pack',
         'tone-' + p.tone,
-        p.hit ? 'is-hit' : '',
-        p.best ? 'is-best' : '',
-        (p.starter && first) ? 'is-starter' : ''
+        isBest ? 'is-best' : ''
       ].filter(Boolean).join(' ');
       const label = priceLabel(p, web);
       const title = web
@@ -622,12 +703,12 @@
 
       return [
         '<div class="' + cls + '">',
-        '  <div class="gs-pack-top">' + badge + savePill + '</div>',
+        '  <div class="gs-pack-top">' + badge + '</div>',
         '  <div class="gs-pack-art" aria-hidden="true"><div class="gs-gem-orb">' + icon('#i-gem') + '</div></div>',
         '  <div class="gs-pack-eyebrow">' + esc(p.title) + '</div>',
         '  <div class="gs-pack-amt"><b>' + fmtBig(p.gems) + '</b><span>' + gemWord(p.gems) + '</span></div>',
         '  <div class="gs-rate">',
-        '    <div class="gs-rate-top"><span>' + esc(rateLabel(p, web)) + '</span><em>' + (save > 0 ? 'выгода' : 'базовый') + '</em></div>',
+        '    <div class="gs-rate-top"><span>' + esc(rateLabel(p, web)) + '</span></div>',
         '    <div class="gs-rate-bar"><i style="width:' + value + '%"></i></div>',
         '  </div>',
         '  <button type="button" class="btn gs-buy btn-green" data-act="buy" data-item="' + esc(p.id) + '"' +
@@ -644,7 +725,7 @@
   function starterBannerHTML() {
     const state = purchaseState();
     if (state !== 'ready' && state !== 'web') return '';
-    if (hasPurchased(game())) return '';
+    if (isPayBlocked(state)) return '';
     const web = state === 'web';
     const pack = GEM_PACKS.filter(function (p) { return p.starter; })[0] || GEM_PACKS[1];
     if (!pack) return '';
@@ -652,9 +733,9 @@
       '<div class="gs-starter">',
       '  <div class="gs-starter-ico" aria-hidden="true">' + icon('#i-star') + '</div>',
       '  <div>',
-      '    <b>Первый раз здесь?</b>',
-      '    <span>Начни с ' + fmtBig(pack.gems) + ' ' + gemWord(pack.gems) + ' за ' + esc(priceLabel(pack, web)) +
-        ' — выгоднее маленького набора, хватит на ускорения, ресурсы и апгрейды.</span>',
+      '    <b>Набор для старта</b>',
+      '    <span>' + fmtBig(pack.gems) + ' ' + gemWord(pack.gems) + ' за ' + esc(priceLabel(pack, web)) +
+        ' — удобно начать: хватит на ускорения, ресурсы и апгрейды.</span>',
       '  </div>',
       '</div>'
     ].join('');
@@ -665,6 +746,7 @@
     /* В ВК подписки нет: карточка показывается только на сайте с
        включённой web-оплатой. */
     if (purchaseState() !== 'web') return '';
+    if (isPayBlocked('web')) return '';
     let sub = null;
     try { sub = Sky.Platform && Sky.Platform.webSubscription; } catch (e) { sub = null; }
     const active = !!(sub && sub.active);
@@ -837,7 +919,9 @@
       '      <div class="gs-gift-sub">' + esc(o.sub) + '</div>',
       '    </div>',
       '  </div>',
-      '  <div class="gs-gift-reward">' + icon('#i-gem') + '<b>+' + o.reward + '</b></div>',
+      (o.reward != null
+        ? '  <div class="gs-gift-reward">' + icon('#i-gem') + '<b>+' + o.reward + '</b></div>'
+        : ''),
       '  ' + o.btn,
       '</div>'
     ].join('');
@@ -850,6 +934,7 @@
   function buyWeb(item, panel) {
     const P = Sky.Platform;
     if (buying) return;
+    if (isPayBlocked('web')) { toast('Покупки временно недоступны', 'bad', '#i-lock'); return; }
     if (!payConsent) { toast('Сначала подтвердите согласие', 'bad', '#i-lock'); return; }
     if (!item) { toast('Товар не найден', 'bad', '#i-x'); return; }
     if (!P || typeof P.createWebPayment !== 'function') {
@@ -879,6 +964,7 @@
 
   function buy(item, panel) {
     const P = Sky.Platform;
+    if (isPayBlocked()) { toast('Покупки временно недоступны', 'bad', '#i-lock'); return; }
     if (!payConsent) { toast('Сначала подтвердите согласие', 'bad', '#i-lock'); return; }
     // Standalone-сайт: только ссылка Prodamus, без VK-текстов.
     if (purchaseMode() === 'web') {
@@ -958,6 +1044,11 @@
   function watchAd(kind, reward, panel) {
     if (busy) return;
     if (!hasAds()) { toast('Реклама недоступна', 'bad'); return; }
+    if (kind === 'ad' && adRemaining(game()) <= 0) {
+      toast('На сегодня реклама закончилась', 'bad', '#i-clock');
+      rerender(panel);
+      return;
+    }
     busy = true;
 
     const done = function (ok) {
@@ -968,7 +1059,12 @@
       const S = Sky.State;
       if (kind === 'ad') {
         const r = S.claimAd();
-        if (!r.ok) { toast(r.error || 'Не сейчас', 'bad'); rerender(panel); return; }
+        if (!r.ok) {
+          toast(r.error || (adRemaining(g) <= 0 ? 'На сегодня реклама закончилась' : 'Не сейчас'),
+            'bad', '#i-clock');
+          rerender(panel);
+          return;
+        }
       } else {
         g.resources = g.resources || {};
         g.resources.gems = (g.resources.gems || 0) + reward;
@@ -1072,16 +1168,46 @@
       btn: dailyBtn
     });
 
-    /* реклама +2 (кулдаун claimAd — час) */
-    const adReady = ads && (S.adAvailable ? S.adAvailable() : false);
+    /* реклама +2: кулдаун claimAd — час, дневной лимит 5 показов */
+    const adLeft = adRemaining(g);
     const adUntil = (g.lastAd || 0) + HOUR;
-    let adBtn;
-    if (adReady) adBtn = buttonHTML({ label: 'Смотреть', icon: '#i-gem', act: 'ad', enabled: true, kind: 'btn-primary', cls: 'gs-gift-btn' });
-    else adBtn = buttonHTML({ until: adUntil, enabled: false, kind: 'btn-dark', icon: '#i-clock', cls: 'gs-gift-btn' });
+    const adAvailableNow = ads && (S.adAvailable
+      ? !!S.adAvailable()
+      : (now - (g.lastAd || 0) >= HOUR));
+    const adBlockedDay = ads && (adLeft <= 0 || (!adAvailableNow && adUntil <= now));
+    const adReady = ads && !adBlockedDay && adAvailableNow && adLeft > 0;
+    let adBtn, adSub, adReward = 2;
+    if (adBlockedDay) {
+      adSub = 'На сегодня реклама закончилась';
+      adReward = null;
+      adBtn = buttonHTML({
+        label: 'Лимит на сегодня', icon: '#i-clock', enabled: false,
+        kind: 'btn-dark', cls: 'gs-gift-btn'
+      });
+    } else if (adLeft > 0) {
+      adSub = 'Короткое видео · осталось ' + adLeft + ' из ' + AD_DAILY_LIMIT;
+      if (adReady) {
+        adBtn = buttonHTML({
+          label: 'Смотреть · ' + adLeft + '/' + AD_DAILY_LIMIT, icon: '#i-gem', act: 'ad',
+          enabled: true, kind: 'btn-primary', cls: 'gs-gift-btn'
+        });
+      } else {
+        adBtn = buttonHTML({
+          until: adUntil, enabled: false, kind: 'btn-dark', icon: '#i-clock', cls: 'gs-gift-btn'
+        });
+      }
+    } else {
+      adSub = 'На сегодня реклама закончилась';
+      adReward = null;
+      adBtn = buttonHTML({
+        label: 'Лимит на сегодня', icon: '#i-clock', enabled: false,
+        kind: 'btn-dark', cls: 'gs-gift-btn'
+      });
+    }
     const adCard = ads ? giftCardHTML({
       icon: '#i-people', tone: 'blue', name: 'Реклама',
-      reward: 2, ready: adReady,
-      sub: 'Короткое видео',
+      reward: adReward, ready: adReady, off: adBlockedDay,
+      sub: adSub,
       btn: adBtn
     }) : '';
 
@@ -1163,20 +1289,28 @@
 
     const shopCards = packCards();
     const subCard = subscriptionCard();
-    const shopSection = shopCards ? [
+    const payBlocked = isPayBlocked();
+    const payOffNote = payBlocked
+      ? '  <div class="gs-note gs-pay-off">' + icon('#i-lock') +
+        '<span>Покупки временно недоступны. Заходи позже — бесплатные алмазы, подарок дня и задания остаются доступны.</span></div>'
+      : '';
+    const shopSection = (shopCards || payOffNote) ? [
       secHTML('#i-gem', 'Пополнить запас',
-        purchaseState() === 'web'
-          ? 'Картой или СБП · алмазы придут после оплаты'
-          : 'За голоса ВКонтакте · алмазы придут после подтверждения'),
-      starterBannerHTML(),
-      shopConsentHTML(),
+        payBlocked
+          ? 'Покупки временно недоступны'
+          : (purchaseState() === 'web'
+            ? 'Картой или СБП · алмазы придут после оплаты'
+            : 'За голоса ВКонтакте · алмазы придут после подтверждения')),
+      payBlocked ? '' : starterBannerHTML(),
+      payBlocked ? '' : shopConsentHTML(),
       '  <div class="gs-pack-grid">' + shopCards + '</div>',
       subCard,
-      '  <div class="gs-note">' + icon('#i-check') +
+      payOffNote,
+      shopCards ? ('  <div class="gs-note">' + icon('#i-check') +
         '<span>' + (purchaseState() === 'web'
           ? 'Оплата картой или СБП через Prodamus. Алмазы — виртуальная ценность; возврат денег — по закону и правилам игры. 12+, нужно согласие родителей.'
           : 'Покупка за голоса ВКонтакте. Алмазы — виртуальная ценность; возврат — по закону и правилам игры. Нужно согласие родителей.') +
-        '</span></div>'
+        '</span></div>') : ''
     ].join('') : '';
 
     const body = [
@@ -1287,5 +1421,7 @@
     startTimers(panel);
     // Догоняем покупки, оформленные вне игры (или до перезагрузки).
     syncGems(panel);
+    // Kill switch платежей: короткий запрос статуса, при ошибке — как раньше.
+    checkPaymentsStatus(panel);
   };
 })();

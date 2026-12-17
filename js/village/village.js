@@ -1565,8 +1565,8 @@
       // Не «докидываем» юнитов по одному — пересобираем патруль по составу
       // game.army. Повторные события не создают дублей (см. syncPatrol).
       this.syncPatrol();
-      // Шаг «20 рыцарей» завершается по реальному составу армии.
-      if ((S.game.tutorial || 0) === 2 && ((S.game.army && S.game.army.knight) || 0) >= 20) {
+      // Шаг «5 рыцарей» завершается по реальному составу армии (см. js/ui/tutorial.js).
+      if ((S.game.tutorial || 0) === 2 && ((S.game.army && S.game.army.knight) || 0) >= 5) {
         this.advanceTutorial(3, 'Теперь можно в бой!', 'i-swords');
       }
     },
@@ -2668,7 +2668,7 @@
       // Шаг 1 обучения закрывает state по собранному золоту (≥50) — в том
       // числе через «Собрать всё». Сбор эфира/мрака шаг не двигает (M1).
       if ((S.game.tutorial || 0) === 1 && (S.game.tutorialGold || 0) >= 50) {
-        this.advanceTutorial(2, 'Теперь натренируй 20 рыцарей', 'i-shield');
+        this.advanceTutorial(2, 'Теперь натренируй 5 рыцарей', 'i-shield');
       }
       return added;
     },

@@ -133,6 +133,45 @@ async function main() {
   const wrong = cloud.put(player, 2, makeSave(100));
   check('конфликт после ревизии', wrong.error === 'conflict' && wrong.rev === 3, wrong);
 
+  /* ---------- peekMeta и сохранение полей других модулей ---------- */
+  check('peekMeta неизвестного игрока -> null', cloud.peekMeta('web:' + hex(16)) === null);
+  {
+    const m0 = cloud.peekMeta(player);
+    check('peekMeta до метаданных: economy/pvp null и без save',
+      m0 && m0.rev === 3 && m0.economy === null && m0.pvp === null &&
+      !('save' in m0) && !('token' in m0), m0);
+    const updated = cloud.update(player, function (save, record) {
+      record.economy = { coins: 42, note: 'keep' };
+      record.pvp = { trophies: 77, shield: 0 };
+      record.customModule = { x: 1 };
+      return { ok: true };
+    });
+    check('update для полей других модулей', updated.ok && updated.rev === 4, updated);
+    const m1 = cloud.peekMeta(player);
+    check('peekMeta возвращает economy/pvp без save/token',
+      m1 && m1.rev === 4 && m1.economy && m1.economy.coins === 42 &&
+      m1.pvp && m1.pvp.trophies === 77 &&
+      m1.save === undefined && m1.token === undefined, m1);
+    const nextSave = makeSave(180);
+    const afterPut = cloud.put(player, 4, nextSave);
+    check('put поверх записи сохраняет economy/pvp',
+      afterPut.ok && afterPut.rev === 5, afterPut);
+    const m2 = cloud.peekMeta(player);
+    check('peekMeta после put: economy/pvp на месте',
+      m2 && m2.rev === 5 && m2.economy && m2.economy.coins === 42 &&
+      m2.pvp && m2.pvp.trophies === 77, m2);
+    const rawRecord = cloud._read(player);
+    check('прочее поле записи не потеряно', rawRecord && rawRecord.customModule &&
+      rawRecord.customModule.x === 1, rawRecord && rawRecord.customModule);
+    const listed = cloud.saves().find(function (r) { return r.player === player; });
+    check('saves() отдаёт запись с economy/pvp', !!(listed && listed.economy &&
+      listed.pvp && listed.customModule));
+    const fresh = new CloudStore({ dir, pending });
+    const m3 = fresh.peekMeta(player);
+    check('peekMeta читается после перезапуска',
+      !!(m3 && m3.economy && m3.pvp && m3.rev === 5), m3);
+  }
+
   /* ---------- лимит размера ---------- */
   const big = makeSave(100);
   big.padding = 'x'.repeat(600 * 1024);
@@ -240,6 +279,81 @@ async function main() {
     { token: httpToken });
   check('HTTP verify без player -> 400', verifyNoPlayer.status === 400, verifyNoPlayer);
 
+  /* ---------- /save/rotate: смена кода восстановления ---------- */
+  const rotateWrong = await request(port, 'POST', '/save/rotate',
+    { player: httpPlayer, token: hex(32) });
+  check('HTTP rotate чужой токен -> 403 token_mismatch',
+    rotateWrong.status === 403 && rotateWrong.json.ok === false &&
+    rotateWrong.json.error === 'token_mismatch', rotateWrong);
+
+  const rotateVkParams = { vk_app_id: '54902168', vk_user_id: '777', vk_platform: 'web' };
+  const rotateVkSigned = Object.assign({}, rotateVkParams, {
+    sign: launchSignature(rotateVkParams, secret)
+  });
+  const rotateVk = await request(port, 'POST', '/save/rotate', { vk: rotateVkSigned });
+  check('HTTP rotate VK -> 400 not_supported',
+    rotateVk.status === 400 && rotateVk.json.ok === false &&
+    rotateVk.json.error === 'not_supported', rotateVk);
+
+  const rotateGet = await request(port, 'GET',
+    '/save/rotate?player=' + encodeURIComponent(httpPlayer));
+  check('HTTP rotate GET -> 405', rotateGet.status === 405, rotateGet);
+
+  const beforeRotate = await request(port, 'GET',
+    '/save/get?player=' + encodeURIComponent(httpPlayer) + '&token=' + httpToken);
+  const rotated = await request(port, 'POST', '/save/rotate',
+    { player: httpPlayer, token: httpToken });
+  check('HTTP rotate успешен',
+    rotated.status === 200 && rotated.json.ok === true &&
+    typeof rotated.json.token === 'string' && /^[a-f0-9]{64}$/.test(rotated.json.token) &&
+    rotated.json.token !== httpToken, rotated.json);
+  const rotatedToken = rotated.json.token;
+  check('HTTP rotate возвращает код SKYNEW1',
+    typeof rotated.json.recovery === 'string' &&
+    rotated.json.recovery.indexOf('SKYNEW1.') === 0, rotated.json.recovery);
+  try {
+    const payload = JSON.parse(Buffer.from(
+      rotated.json.recovery.slice('SKYNEW1.'.length), 'base64url').toString('utf8'));
+    check('recovery после rotate содержит новый токен',
+      payload.player === httpPlayer && payload.token === rotatedToken, payload);
+  } catch (e) {
+    check('recovery после rotate содержит новый токен', false, String(e));
+  }
+
+  const oldTokenAfter = await request(port, 'GET',
+    '/save/get?player=' + encodeURIComponent(httpPlayer) + '&token=' + httpToken);
+  check('после rotate старый токен -> 403 token_mismatch',
+    oldTokenAfter.status === 403 && oldTokenAfter.json.error === 'token_mismatch', oldTokenAfter);
+
+  const newTokenGet = await request(port, 'GET',
+    '/save/get?player=' + encodeURIComponent(httpPlayer) + '&token=' + rotatedToken);
+  check('после rotate новый токен работает, сейв и rev на месте',
+    newTokenGet.status === 200 && newTokenGet.json.save &&
+    newTokenGet.json.save.resources.gems === 140 &&
+    newTokenGet.json.rev === beforeRotate.json.rev &&
+    newTokenGet.json.save.resources.gems === beforeRotate.json.save.resources.gems,
+    newTokenGet.json);
+
+  const oldTokenPut = await request(port, 'POST', '/save/put',
+    { player: httpPlayer, token: httpToken, rev: newTokenGet.json.rev, save: makeSave(100) });
+  check('после rotate put старым токеном -> 403',
+    oldTokenPut.status === 403 && oldTokenPut.json.error === 'token_mismatch', oldTokenPut);
+
+  const newTokenPut = await request(port, 'POST', '/save/put',
+    { player: httpPlayer, token: rotatedToken, rev: newTokenGet.json.rev, save: makeSave(150) });
+  check('после rotate put новым токеном работает',
+    newTokenPut.status === 200 && newTokenPut.json.ok === true &&
+    newTokenPut.json.rev === newTokenGet.json.rev + 1, newTokenPut.json);
+
+  const verifyOld = await request(port, 'POST', '/save/verify',
+    { player: httpPlayer, token: httpToken });
+  check('после rotate /save/verify старым токеном -> 403',
+    verifyOld.status === 403 && verifyOld.json.error === 'token_mismatch', verifyOld);
+  const verifyNew = await request(port, 'POST', '/save/verify',
+    { player: httpPlayer, token: rotatedToken });
+  check('после rotate /save/verify новым токеном -> 200',
+    verifyNew.status === 200 && verifyNew.json.ok === true, verifyNew);
+
   const vkPath = '/save/get?vk_app_id=54902168&vk_user_id=777&vk_platform=web&sign=' +
     encodeURIComponent(launchSignature(vkParams, secret));
   const vkGet = await request(port, 'GET', vkPath);
@@ -256,6 +370,11 @@ async function main() {
   check('HTTP VK плохая подпись', badVk.status === 403 && badVk.json.error === 'bad_sign', badVk);
 
   await close(server);
+
+  const reloadedHttpCloud = new CloudStore({ dir: httpDir });
+  check('rotate сохранён в tokens.json после перезапуска',
+    reloadedHttpCloud.authWeb(httpPlayer, rotatedToken).ok &&
+    reloadedHttpCloud.authWeb(httpPlayer, httpToken).error === 'token_mismatch');
 
   /* ---------- сквозной тест: webhook Prodamus → облачный сейв ---------- */
   const { createPaymentsServer, prodamusSignature, flattenForm } = require('../server/payments.js');

@@ -19,13 +19,22 @@
 
 ```
 server/
-  payments.js      # HTTP-сервер, хранилище, подписи (запускается напрямую)
+  payments.js      # HTTP-сервер, роутер, хранилище (запускается напрямую)
+  pvp.js           # реальные ПвП-атаки: GCM-токены, record.pvp, кубки
+  cloud.js         # облачные сейвы, ревизии, выдача покупок
+  analytics.js     # приём /e и серверные события (purchase/refund/charge/...)
+  time.js          # серверное время: Москва UTC+3, день/ISO-неделя
   .env.example     # переменные без секретов
   README.md        # этот файл
   deploy/          # готовый деплой на Ubuntu 24.04 (см. deploy/README.md)
-    install.sh     # идемпотентная установка на VPS
+    install.sh     # идемпотентная установка: все server/*.js, staging+rollback
     Caddyfile      # reverse proxy + автоматический HTTPS
     skynew-pay.service
+    backup.sh      # tar.gz + sha256 + ротация + офсайт (BACKUP_REMOTE)
+    restore_check.sh # проверка восстановимости архива во временном каталоге
+    healthcheck.sh # /health + webhook-алерт (ALERT_WEBHOOK_URL)
+    skynew-backup.service / skynew-backup.timer       # ежедневно 04:30
+    skynew-healthcheck.service / skynew-healthcheck.timer # каждые 5 минут
     README.md      # пошагово под reg.ru
   data/            # создаётся автоматически, в .gitignore
     players.json   # балансы VK (кеш, пересчитывается из заказов)
@@ -114,11 +123,26 @@ curl -fsS https://game.example.com/health
 ```
 
 `install.sh` создаёт `/etc/skynew-pay.env` из `.env.example` (600),
-`/opt/skynew-pay/payments.js`, `/var/lib/skynew-pay` (владелец `skynew`),
-распаковывает игру в `/var/www/skynew` (`caddy:caddy`, `a+rX`), ставит unit,
-подставляет домен и корень статики в `/etc/caddy/Caddyfile` (с бэкапом),
-включает ufw (22/80/443) и проверяет `/health`. Env, данные и уже
+копирует **все** `server/*.js` в `/opt/skynew-pay` со staging
+(`/opt/skynew-pay.new-<pid>`) и бэкапом (`/opt/skynew-pay.bak-<ts>`),
+создаёт `/var/lib/skynew-pay` (владелец `skynew`), ставит unit/timer
+(`skynew-pay`, `skynew-healthcheck.timer`, `skynew-backup.timer`) и
+ops-скрипты в `/usr/local/sbin/`, распаковывает игру в `/var/www/skynew`
+(`caddy:caddy`, `a+rX`), подставляет домен и корень статики в
+`/etc/caddy/Caddyfile` (с бэкапом), включает ufw (22/80/443), проверяет
+`/health` и прогоняет smoke-тест бэкапа/`restore_check` (при его ошибке
+установка завершается с кодом 1 и предупреждением). Env, данные и уже
 установленная статика при повторном запуске не перезаписываются.
+
+Бэкапы: `/usr/local/sbin/skynew-backup.sh` → `/var/backups/skynew-pay`
+(tar.gz + sha256, ротация 14 дней, офсайт через `BACKUP_REMOTE`/rsync);
+`/usr/local/sbin/skynew-restore-check.sh` проверяет свежий архив во
+временном каталоге. Healthcheck: `skynew-healthcheck.timer` каждые 5 минут
+(`/usr/local/sbin/skynew-healthcheck.sh`, алерт через `ALERT_WEBHOOK_URL`).
+Kill switch: `KILL_VK_PAYMENTS=1` / `KILL_WEB_PAYMENTS=1`. Публичные
+эндпоинты: `/time`, `/leaderboard`, `/payments/status`; `/health` проверяет
+запись `DATA_DIR` и свободное место (`MIN_FREE_MB`, ошибки
+`data_dir_unwritable`/`disk_low`).
 
 Без архива игры (`GAME_ARCHIVE`/`GAME_DIR`) скрипт ставит только API и
 предупреждает, что статика не установлена — установка не падает. Вручную
@@ -141,6 +165,11 @@ curl -fsS https://game.example.com/health
 | `PRODAMUS_SYS` | — | Необязательный код интеграции от поддержки Prodamus. Если задан — передаётся в платёжной ссылке. |
 | `PRODAMUS_SUBSCRIPTION_ID` | — | ID подписки из кабинета Prodamus. Обязателен для `sku: "sub_sky"` (иначе `/pay/link` → 503). |
 | `PRODAMUS_TEST_MODE` | `0` | `1` — принимать демо-подпись `PRODAMUS_SECRET + "demo"` и помечать заказы `test`. Только для тестового стенда. |
+| `PVP_TOKEN_SECRET` | — | Секрет шифрования PvP-токенов соперника (AES-256-GCM). Пусто — берётся `VK_APP_SECRET`/`PRODAMUS_SECRET` или случайный секрет процесса. |
+| `KILL_VK_PAYMENTS` | `0` | `1` — kill switch новых VK-платежей: `chargeable` отклоняется VK-совместимым `error` (200, `critical:false`), `refunded` и облако продолжают работать. |
+| `KILL_WEB_PAYMENTS` | `0` | `1` — kill switch новых Prodamus-платежей: `/pay/link` → `503 {ok:false,error:"payments_disabled"}`; webhook уже созданных платежей/возвратов и `/pay/purchases` работают. |
+| `MIN_FREE_MB` | `64` | Минимальный свободный объём диска для `/health`. Меньше — `503 {ok:false,error:"disk_low",freeMb,minFreeMb}`. |
+| `ANALYTICS_DISABLED` | `0` | `1` — не писать серверные события аналитики (`purchase`/`refund`/`charge`/подписки). Платежи работают. |
 
 Секреты не хардкодятся, не логируются, полные `sig`/`sign`/`Sign` в логи не
 пишутся.
@@ -363,6 +392,57 @@ GET /save/get?vk_app_id=...&vk_user_id=...&vk_platform=web&sign=...
 ```json
 { "ok": true }
 ```
+
+Проверяет, что `DATA_DIR` реально доступен на запись (создаёт/удаляет
+временный файл) и что свободного места не меньше `MIN_FREE_MB` (64 МБ по
+умолчанию, через `fs.statfsSync`). Результат кэшируется ~5 секунд, чтобы
+Caddy/мониторинг не дёргали диск на каждый запрос; ошибки пишутся в лог
+только при смене состояния. Успех — ровно `200 {"ok":true}`. Ошибки:
+
+- `503 {"ok":false,"error":"data_dir_unwritable"}` — каталог данных не пишется;
+- `503 {"ok":false,"error":"disk_low","freeMb":N,"minFreeMb":M}` — мало места.
+
+### `GET /time`
+
+Публичный (лимит 120/мин на IP, `Cache-Control: no-store`):
+
+```json
+{ "ok": true, "now": 1765900000000, "dayKey": "2026-12-17", "weekKey": "2026-W51" }
+```
+
+`dayKey` — `YYYY-MM-DD` по Москве (UTC+3, без DST); `weekKey` — ISO-неделя
+`YYYY-Www` по понедельникам/четвергу.
+
+### `GET /leaderboard`
+
+Публичный (лимит 60/мин на IP, `no-store`): топ-50 из облачных сейвов,
+только публичные поля `{rank,name,th,trophies,xp,league}` (имя обрезано до
+32 символов, без player-ключей/токенов/ресурсов). Ответ:
+`{ok:true, updatedAt, players:[...]}`.
+
+### `GET /payments/status`
+
+`{ "ok": true, "vk": true, "web": true }` — `true` означает, что приём
+новых платежей канала включён (`KILL_*` не выставлены). `no-store`, лимит
+60/мин на IP.
+
+### `/economy/*`
+
+Маршрут монтируется в `server/payments.js` до `/save/*` (лимит 120/мин на
+IP) и лениво подключает `server/economy.js`: если модуля/обработчика нет —
+`503 {"ok":false,"error":"not_available"}`; если
+`handleEconomyRequest(req, res, url, config, cloud, store, cors)` вернул
+`true` — ответ уже отправлен, иначе `404 not_found`.
+
+### Серверные события аналитики
+
+`server/analytics.js → appendServerEvent(config, name, props)` пишет
+событие в тот же дневной `analytics/YYYY-MM-DD.jsonl` с `cid:"server"`,
+`sid:"server"` и обычной очисткой props. `payments.js` вызывает его при
+VK `chargeable`/`refunded` (`purchase`/`refund`), Prodamus
+`webCharge`/`webRefund` (`charge`/`refund`) и активации/отмене подписки
+(`subscription_activate`/`subscription_cancel`). Недоступный каталог или
+`ANALYTICS_DISABLED=1` не ломают платёж — только warning в лог.
 
 ### `GET /static/gem.png`
 
@@ -636,9 +716,20 @@ curl -sS "$URL/vk/purchases?$QUERY"
 ## Тесты
 
 ```bash
-node tools/test_payments.js   # VK: 22 проверки
-node tools/test_prodamus.js   # Prodamus: 14 проверок
+node tools/test_payments.js   # VK: get_item, подписи, chargeable/refunded, /health
+node tools/test_prodamus.js   # Prodamus: ссылки, webhook, подписка
+node tools/test_pvp.js        # PvP: GCM-токены, record.pvp, лимиты, кубки, outbox
+node tools/test_server_ops.js # /health /time /leaderboard kill switch аналитика metrics deploy
+node tools/test_analytics.js  # аналитика
+node tools/test_cloud_saves.js # облачные сейвы
+node tools/metrics.js         # CLI-сводка: node tools/metrics.js [--dir server/data] [--json]
 ```
+
+`tools/metrics.js` читает `analytics/*.jsonl`, `orders.json`, `web.json` и
+`cloud/*.json` (по умолчанию `server/data` или ENV `DATA_DIR`) и печатает
+сводку по событиям, покупкам/возвратам VK (голоса) и Prodamus (рубли),
+подпискам и сохранениям; `--json` — машинный вывод. Битые строки/файлы не
+роняют CLI, а попадают в счётчики/`errors`.
 
 `test_payments.js` поднимает сервер на свободном порту (`listen(0)`) с временным
 `DATA_DIR`, прогоняет 22 проверки и удаляет данные:

@@ -3940,7 +3940,7 @@
     const parts = [];
     if (!p) return parts;
     if ((p.gold | 0) > 0) parts.push('+' + fmtNum(p.gold) + ' золота');
-    if ((p.elixir | 0) > 0) parts.push('+' + fmtNum(p.elixir) + ' эликсира');
+    if ((p.elixir | 0) > 0) parts.push('+' + fmtNum(p.elixir) + ' эфира');
     if ((p.gems | 0) > 0) parts.push('+' + (p.gems | 0) + ' алм.');
     return parts;
   }

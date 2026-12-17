@@ -16,7 +16,8 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const { createPaymentsServer } = require('../server/payments.js');
-const { decodeOpponentToken, makeOpponentToken, isShielded } = require('../server/pvp.js');
+const { decodeOpponentToken, makeOpponentToken, isShielded, MAX_ATTACKS_PER_DAY } = require('../server/pvp.js');
+const { serverDayKey } = require('../server/time.js');
 
 const APP_ID = '51234567';
 const SECRET = 'pvp-test-secret';
@@ -389,6 +390,174 @@ async function clientChecks() {
       { sends: sends, left: Sky.Pvp._outboxRead() });
     Sky.Battle.start = function (params) { battleStarts.push(params); };
   }
+
+  /* ---------- outbox: поля, лимит, busy, сеть ---------- */
+  {
+    Sky.Pvp._outboxWrite([]);
+    for (let i = 0; i < 12; i++) {
+      Sky.Pvp._outboxPush({
+        opponentToken: 'tok-' + i,
+        attackId: 'atk-' + String(i).padStart(8, '0'),
+        stars: i % 4,
+        loot: { gold: i, elixir: i * 2, dark: i * 3 },
+        attackerName: 'Имя' + i,
+        revengeId: i ? 7 : 0,
+        lootBonus: i ? 1.05 : 1
+      });
+    }
+    const q = Sky.Pvp._outboxRead();
+    const last = q[q.length - 1];
+    check('клиент: outbox хранит все поля и ограничен 10',
+      q.length === 10 && Sky.Pvp._outboxMax === 10 &&
+        last.opponentToken === 'tok-11' && last.stars === 3 &&
+        last.loot.gold === 11 && last.loot.elixir === 22 && last.loot.dark === 33 &&
+        last.attackerName === 'Имя11' && last.revengeId === 7 && last.lootBonus === 1.05,
+      last);
+    Sky.Pvp._outboxWrite([]);
+
+    const savedReport = Sky.Platform.reportPvpResult;
+    let reportCalls = 0;
+    let release = null;
+    Sky.Platform.reportPvpResult = function (p) {
+      reportCalls++;
+      return new Promise(function (resolve) {
+        release = function () { resolve({ ok: true, duplicate: false, loss: p.loot }); };
+      });
+    };
+    Sky.Pvp._outboxPush({
+      opponentToken: 'tok-busy', attackId: 'busy-attack-1', stars: 1,
+      loot: { gold: 1, elixir: 0, dark: 0 }, attackerName: 'Занято'
+    });
+    Sky.Pvp._outboxFlush();
+    Sky.Pvp._outboxFlush();
+    check('клиент: outbox не отправляет одновременно (busy)',
+      reportCalls === 1 && Sky.Pvp._outboxBusy() === true,
+      { calls: reportCalls, busy: Sky.Pvp._outboxBusy() });
+    release();
+    await new Promise(function (resolve) { setTimeout(resolve, 0); });
+    check('клиент: после успешного ответа запись удалена',
+      reportCalls === 1 && Sky.Pvp._outboxRead().length === 0 &&
+        Sky.Pvp._outboxBusy() === false,
+      { calls: reportCalls, left: Sky.Pvp._outboxRead() });
+
+    let failCalls = 0;
+    Sky.Platform.reportPvpResult = function () {
+      failCalls++;
+      return Promise.resolve(null);
+    };
+    Sky.Pvp._outboxPush({
+      opponentToken: 'tok-net', attackId: 'net-attack-1', stars: 2,
+      loot: { gold: 2, elixir: 1, dark: 0 }, attackerName: 'Сеть'
+    });
+    Sky.Pvp._outboxFlush();
+    await new Promise(function (resolve) { setTimeout(resolve, 0); });
+    check('клиент: при сетевой ошибке (null) отчёт остаётся в очереди',
+      failCalls >= 1 && Sky.Pvp._outboxRead().length === 1 &&
+        Sky.Pvp._outboxRead()[0].attackId === 'net-attack-1' &&
+        Sky.Pvp._outboxBusy() === false,
+      { calls: failCalls, left: Sky.Pvp._outboxRead() });
+    Sky.Pvp._outboxWrite([]);
+    Sky.Platform.reportPvpResult = savedReport;
+  }
+
+  /* ---------- сверка кубков/лута с сервером ---------- */
+  {
+    const g = {
+      name: 'Атакующий', trophies: 124,
+      resources: { gold: 110, elixir: 0, dark: 0 },
+      attackLog: [{ loot: { gold: 10, elixir: 0, dark: 0 }, trophies: 24 }]
+    };
+    Sky.State.game = g;
+    const entry = g.attackLog[0];
+    const battle = { trophiesBefore: 100, actualTrophies: 24, logEntry: entry };
+    Sky.Pvp._reconcileLoot(
+      { loot: { gold: 10, elixir: 0, dark: 0 } },
+      { ok: true, duplicate: false, loss: { gold: 5, elixir: 0, dark: 0 }, trophies: 30 },
+      battle
+    );
+    check('клиент: успешный ответ сверяет кубки (before + trophies) и лут',
+      g.trophies === 130 && entry.trophies === 30 &&
+        battle.actualTrophies === 30 && battle.serverTrophies === 30 &&
+        g.resources.gold === 105 && entry.loot.gold === 5,
+      { trophies: g.trophies, entry: entry, battle: battle, gold: g.resources.gold });
+
+    const g2 = {
+      name: 'Атакующий', trophies: 92,
+      resources: { gold: 110, elixir: 0, dark: 0 },
+      attackLog: [{ loot: { gold: 10, elixir: 0, dark: 0 }, trophies: -8 }]
+    };
+    Sky.State.game = g2;
+    const entry2 = g2.attackLog[0];
+    const battle2 = { trophiesBefore: 100, actualTrophies: -8, logEntry: entry2 };
+    Sky.Pvp._reconcileLoot(
+      { loot: { gold: 10, elixir: 0, dark: 0 } },
+      { ok: false, error: 'shielded' },
+      battle2
+    );
+    check('клиент: отказ сервера откатывает кубки и лут',
+      g2.trophies === 100 && entry2.trophies === 0 && entry2.reverted === true &&
+        entry2.serverError === 'shielded' && g2.resources.gold === 100 &&
+        entry2.loot.gold === 0 && battle2.actualTrophies === 0,
+      { trophies: g2.trophies, entry: entry2, gold: g2.resources.gold, battle: battle2 });
+  }
+}
+
+/* Ответная буря: record.pvp.used/lastTs переживает рестарт сервера. */
+async function revengePersistenceChecks() {
+  const dir = tmpDir();
+  const cfg = {
+    PORT: '0', HOST: '127.0.0.1', DATA_DIR: dir,
+    ALLOWED_ORIGINS: '*', VK_APP_ID: APP_ID, VK_APP_SECRET: SECRET
+  };
+  let srv = createPaymentsServer(cfg);
+  await listen(srv);
+  let port = srv.address().port;
+  const R1 = { player: 'web:' + hex(16), token: hex(32) };
+  const R2 = { player: 'web:' + hex(16), token: hex(32) };
+  for (const c of [R1, R2]) {
+    await register(port, c.player, c.token);
+    await putSave(port, c, makeSave({ th: 2, gold: 1000 }), 0);
+  }
+  const atk = await request(port, 'POST', '/pvp/result', {
+    player: R1.player, token: R1.token,
+    opponentToken: makeOpponentToken(R2.player, SECRET),
+    attackId: hex(16), stars: 2, loot: { gold: 1000, elixir: 0, dark: 0 }
+  }, { 'X-Real-IP': '10.50.0.1' });
+  check('pers.: R1 атакует R2', atk.status === 200 && atk.json.ok === true, atk.json);
+  const r2 = await getSave(port, R2);
+  const entry = r2.json.save.defenseLog[0];
+  const target = await request(port, 'POST', '/pvp/target', {
+    player: R2.player, token: R2.token, revengeToken: entry.attackerToken
+  }, { 'X-Real-IP': '10.50.0.2' });
+  check('pers.: /pvp/target выдаёт базу R1', target.status === 200 &&
+    target.json.ok === true && target.json.revengeId === entry.id, target.json);
+  const revenge = await request(port, 'POST', '/pvp/result', {
+    player: R2.player, token: R2.token,
+    opponentToken: target.json.opponentToken,
+    revengeId: target.json.revengeId,
+    attackId: hex(16), stars: 1, loot: { gold: 5000, elixir: 0, dark: 0 }
+  }, { 'X-Real-IP': '10.50.0.3' });
+  check('pers.: ответная буря R2 принята и записана в record.pvp',
+    revenge.status === 200 && revenge.json.ok === true && revenge.json.revenge === true,
+    revenge.json);
+  const r2rec = srv.cloud._read(R2.player);
+  check('pers.: record.pvp.used/lastTs на диске',
+    !!r2rec && !!r2rec.pvp && r2rec.pvp.used &&
+      r2rec.pvp.used[String(entry.id)] > 0 && r2rec.pvp.lastTs > 0,
+    r2rec && r2rec.pvp);
+
+  await close(srv);
+  srv = createPaymentsServer(cfg);
+  await listen(srv);
+  port = srv.address().port;
+  const repeat = await request(port, 'POST', '/pvp/target', {
+    player: R2.player, token: R2.token, revengeToken: entry.attackerToken
+  }, { 'X-Real-IP': '10.50.0.4' });
+  check('pers.: после рестарта повтор ответной бури запрещён (record.pvp)',
+    repeat.status === 409 && repeat.json.ok === false &&
+      repeat.json.error === 'revenge_used', repeat.json);
+  await close(srv);
+  try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { /* ignore */ }
 }
 
 async function main() {
@@ -450,7 +619,16 @@ async function main() {
   check('opponent: th и имя', !!picked && picked.th === 2 && picked.name === 'Защитник', picked);
   check('opponent: только публичные поля',
     !!picked && Object.keys(picked).sort().join(',') ===
-      'buildings,name,resources,shieldUntil,th,token,trophies', picked && Object.keys(picked));
+      'buildings,name,resources,shieldUntil,th,token,trophies,trophyOffer', picked && Object.keys(picked));
+  check('opponent: trophyOffer 20..35 и детерминирован на сутки',
+    !!picked && Number.isInteger(picked.trophyOffer) &&
+      picked.trophyOffer >= 20 && picked.trophyOffer <= 35,
+    picked && picked.trophyOffer);
+  const pickedAgain = await opponent(port, A, { 'X-Real-IP': '10.10.0.99' });
+  check('opponent: тот же соперник — тот же trophyOffer',
+    !!pickedAgain.json && !!pickedAgain.json.opponent &&
+      pickedAgain.json.opponent.trophyOffer === picked.trophyOffer,
+    pickedAgain.json && pickedAgain.json.opponent && pickedAgain.json.opponent.trophyOffer);
   check('opponent: нет playerId/токена/аватара/gemOrders',
     !!picked && String(picked.token).indexOf('web:') < 0 &&
       String(picked.token).indexOf('vk:') < 0 &&
@@ -458,8 +636,34 @@ async function main() {
       picked.resources.gems === undefined &&
       JSON.stringify(picked).indexOf('secret_order') < 0 &&
       JSON.stringify(picked).indexOf('base64') < 0);
-  check('opponent: opaque token проверяется HMAC',
-    !!picked && decodeOpponentToken(picked.token + 'x', SECRET) === null);
+  check('opponent: opaque token проверяется GCM (подделка/обрезка/старый формат)',
+    !!picked && decodeOpponentToken(picked.token + 'x', SECRET) === null &&
+      decodeOpponentToken(picked.token.slice(0, -2), SECRET) === null &&
+      decodeOpponentToken(picked.token, SECRET) === B.player &&
+      decodeOpponentToken(picked.token, 'wrong-secret') === null);
+  {
+    const sampleKeys = [A.player, 'vk:123456'];
+    let opaque = true;
+    for (const key of sampleKeys) {
+      const t1 = makeOpponentToken(key, SECRET);
+      const t2 = makeOpponentToken(key, SECRET);
+      const b64 = Buffer.from(key, 'utf8').toString('base64')
+        .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      if (!t1 || !/^[A-Za-z0-9_-]+$/.test(t1)) opaque = false;
+      if (t1 === t2) opaque = false; // случайный IV
+      if (t1.indexOf('web:') >= 0 || t1.indexOf('vk:') >= 0) opaque = false;
+      if (t1.indexOf(b64) >= 0 || t1.indexOf(b64.slice(0, 8)) >= 0) opaque = false;
+      if (decodeOpponentToken(t1, SECRET) !== key) opaque = false;
+      if (decodeOpponentToken(t1, SECRET + 'x') !== null) opaque = false;
+      /* Старый формат base64url(player)+.HMAC больше не декодируется. */
+      const legacy = b64 + '.' + crypto.createHmac('sha256', SECRET).update(b64).digest('hex');
+      if (decodeOpponentToken(legacy, SECRET) !== null) opaque = false;
+    }
+    opaque = opaque && makeOpponentToken('', SECRET) === '' &&
+      makeOpponentToken('web:not-hex', SECRET) === '' &&
+      makeOpponentToken('bad', SECRET) === '';
+    check('токен: шифрованный, случайный, без base64(playerKey) и старого формата', opaque);
+  }
   check('opponent: здания с x/y/level',
     !!picked && picked.buildings.length >= 3 &&
       picked.buildings.every(function (b) { return b && b.type && b.x != null && b.y != null && b.level >= 1; }),
@@ -505,6 +709,10 @@ async function main() {
   check('result: лут урезан до 20%',
     attack.json.loss && attack.json.loss.gold === 200 &&
       attack.json.loss.elixir === 100 && attack.json.loss.dark === 20, attack.json.loss);
+  check('result: серверная дельта кубков совпадает с формулой (2★ = +offer)',
+    attack.json.trophies === picked.trophyOffer &&
+      attack.json.trophyOffer === picked.trophyOffer,
+    { trophies: attack.json.trophies, offer: picked.trophyOffer });
 
   const gotAfter = await getSave(port, B);
   const saveAfter = gotAfter.json.save;
@@ -554,6 +762,8 @@ async function main() {
     attackerName: 'Атакующий'
   });
   check('3★: 200 ok', attack3.status === 200 && attack3.json.ok === true, attack3.json);
+  check('3★: trophies = +offer', attack3.json.trophies === picked.trophyOffer,
+    { got: attack3.json.trophies, offer: picked.trophyOffer });
   const got3 = await getSave(port, B);
   check('3★: defenseLog 2 записи',
     got3.json.save.defenseLog.length === 2 && got3.json.save.defenseLog[0].stars === 3,
@@ -573,6 +783,7 @@ async function main() {
     attackId: hex(16), stars: 0, loot: {}, attackerName: 'Слабый'
   });
   check('0★: ok', attack0.status === 200 && attack0.json.ok === true, attack0.json);
+  check('0★: серверная дельта кубков = -8', attack0.json.trophies === -8, attack0.json);
   const gotRepelled = await getSave(port, B);
   check('0★: запись отбита и raidsRepelled=1',
     gotRepelled.json.save.defenseLog[0].repelled === true &&
@@ -785,8 +996,93 @@ async function main() {
       windClamp.json);
   }
 
+  /* Сервер уже закрыт выше? Нет: блок VK ниже использует отдельный сервер,
+     а основной закрывается здесь; поэтому персистентность проверяем до
+     закрытия основного сервера в отдельной функции после его stop. */
+  /* ---------- PvP: тихий час / истёкший щит / 1★ ---------- */
+  {
+    const Q1 = { player: 'web:' + hex(16), token: hex(32) };
+    const Q2 = { player: 'web:' + hex(16), token: hex(32) };
+    check('тихий час: регистрация Q1/Q2',
+      (await register(port, Q1.player, Q1.token)).json.ok === true &&
+      (await register(port, Q2.player, Q2.token)).json.ok === true);
+    check('тихий час: сейвы Q1/Q2',
+      (await putSave(port, Q1, makeSave({ th: 2 }), 0)).json.ok === true &&
+      (await putSave(port, Q2, makeSave({ th: 2, gold: 1000 }), 0)).json.ok === true);
+    const q2Token = makeOpponentToken(Q2.player, SECRET);
+
+    let q2Got = await getSave(port, Q2);
+    const q2Quiet = q2Got.json.save;
+    q2Quiet.quietUntil = Date.now() + 60000;
+    await putSave(port, Q2, q2Quiet, q2Got.json.rev);
+    const quietAttack = await request(port, 'POST', '/pvp/result', {
+      player: Q1.player, token: Q1.token, opponentToken: q2Token,
+      attackId: hex(16), stars: 2, loot: { gold: 10000, elixir: 0, dark: 0 }
+    }, { 'X-Real-IP': '10.40.0.1' });
+    check('quietUntil: атака 409 shielded, лут не списан',
+      quietAttack.status === 409 && quietAttack.json.error === 'shielded' &&
+        quietAttack.json.loss.gold === 0,
+      quietAttack.json);
+
+    q2Got = await getSave(port, Q2);
+    const q2Free = q2Got.json.save;
+    q2Free.quietUntil = Date.now() - 1000;
+    q2Free.shieldUntil = Date.now() - 1000;
+    await putSave(port, Q2, q2Free, q2Got.json.rev);
+    const expiredAttack = await request(port, 'POST', '/pvp/result', {
+      player: Q1.player, token: Q1.token, opponentToken: q2Token,
+      attackId: hex(16), stars: 1, loot: { gold: 5000, elixir: 0, dark: 0 }
+    }, { 'X-Real-IP': '10.40.0.2' });
+    const halfOffer = expiredAttack.json.trophyOffer;
+    check('истёкшие quietUntil/щит не блокируют; 1★ = max(1, floor(offer/2))',
+      expiredAttack.status === 200 && expiredAttack.json.ok === true &&
+        halfOffer >= 20 && halfOffer <= 35 &&
+        expiredAttack.json.trophies === Math.max(1, Math.floor(halfOffer / 2)),
+      expiredAttack.json);
+  }
+
+  /* ---------- PvP: дневной лимит атак (40) и record.pvp ---------- */
+  {
+    const LMT = { player: 'web:' + hex(16), token: hex(32) };
+    const TGT = { player: 'web:' + hex(16), token: hex(32) };
+    await register(port, LMT.player, LMT.token);
+    await register(port, TGT.player, TGT.token);
+    await putSave(port, LMT, makeSave({ th: 2 }), 0);
+    await putSave(port, TGT, makeSave({ th: 2 }), 0);
+    const tgtToken = makeOpponentToken(TGT.player, SECRET);
+    let allOk = true;
+    for (let i = 0; i < MAX_ATTACKS_PER_DAY; i++) {
+      /* Уникальный X-Real-IP, чтобы не упереться в 30/мин на маршрут. */
+      const ip = '10.41.' + Math.floor(i / 250) + '.' + ((i % 250) + 1);
+      const res = await request(port, 'POST', '/pvp/result', {
+        player: LMT.player, token: LMT.token, opponentToken: tgtToken,
+        attackId: 'lim-' + i + '-' + hex(8), stars: 2, loot: { gold: 1, elixir: 0, dark: 0 }
+      }, { 'X-Real-IP': ip });
+      if (res.status !== 200 || !res.json || res.json.ok !== true) {
+        allOk = false;
+        break;
+      }
+    }
+    check('дневной лимит: первые ' + MAX_ATTACKS_PER_DAY + ' атак проходят', allOk);
+    const over = await request(port, 'POST', '/pvp/result', {
+      player: LMT.player, token: LMT.token, opponentToken: tgtToken,
+      attackId: 'lim-over-' + hex(8), stars: 2, loot: { gold: 1, elixir: 0, dark: 0 }
+    }, { 'X-Real-IP': '10.41.9.9' });
+    check('дневной лимит: 41-я атака -> 429 attack_limit с day',
+      over.status === 429 && over.json.ok === false &&
+        over.json.error === 'attack_limit' && over.json.day === serverDayKey(Date.now()),
+      over.json);
+    const rec = server.cloud._read(LMT.player);
+    check('дневной лимит сохранён в record.pvp (day/dayCount)',
+      !!rec && rec.pvp && rec.pvp.day === serverDayKey(Date.now()) &&
+        rec.pvp.dayCount === MAX_ATTACKS_PER_DAY,
+      rec && rec.pvp);
+  }
+
   await close(server);
   try { fs.rmSync(dataDir, { recursive: true, force: true }); } catch (e) { /* ignore */ }
+
+  await revengePersistenceChecks();
 
   /* ---------- VK-авторизация и пустой сервер ---------- */
   const emptyDir = tmpDir();

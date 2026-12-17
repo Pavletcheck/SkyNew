@@ -941,3 +941,119 @@
   .pg-tab-badge.remind { animation: none !important; }
   .pg-tab:active, .pg-order-choice:active { transform: none; }
 }
+
+/* ---------- Рейтинг (P2) ---------- */
+.pg-leaderboard .pg-card-head { align-items: center; }
+.pg-lb-btn { min-height: 40px; padding: 0 10px; font-size: 13px; white-space: nowrap; }
+.pg-lb-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.pg-lb-row {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto auto;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 8px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, .22);
+  border: 2px solid rgba(0, 0, 0, .16);
+  animation: pg-rise .22s ease both;
+}
+.pg-lb-row.top { border-color: rgba(255, 207, 87, .45); background: rgba(255, 207, 87, .10); }
+.pg-lb-rank {
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 900;
+  background: rgba(0, 0, 0, .28);
+  color: #ffe9a8;
+  font-variant-numeric: tabular-nums;
+}
+.pg-lb-row.top .pg-lb-rank { background: linear-gradient(180deg, #ffe9a8, #ffcf57); color: #3a2a00; }
+.pg-lb-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 900;
+}
+.pg-lb-th, .pg-lb-cups {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #cfe1ff;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.pg-lb-th svg, .pg-lb-cups svg { width: 15px; height: 15px; flex: none; }
+.pg-lb-cups { color: #ffe9a8; }
+.pg-lb-loading { animation: pg-pulse 1.2s ease-in-out infinite; }
+
+/* ---------- Сезон: бесплатная косметика ---------- */
+.pg-season { margin-top: 4px; }
+.pg-season-item.ready .pg-task-name { color: #c9f7d2; }
+.pg-season-item.got { border-color: rgba(255, 207, 87, .55); background: rgba(255, 207, 87, .10); }
+.pg-season-btn { min-height: 36px; padding: 0 10px; font-size: 13px; }
+.pg-hero-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 100%;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 207, 87, .55);
+  background: rgba(255, 207, 87, .14);
+  color: #ffe9a8;
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pg-hero-title svg { width: 13px; height: 13px; flex: none; }
+
+/* Мягкое появление карточек/секций хаба */
+.pg-panel > .pg-card,
+.pg-panel > .pg-sec,
+.pg-panel > .pg-hero,
+.pg-panel > .pg-ready,
+.pg-panel > .pg-list > * {
+  animation: pg-rise .22s ease both;
+}
+@keyframes pg-rise {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 430px) {
+  .pg-lb-row { grid-template-columns: 30px minmax(0, 1fr) auto; }
+  .pg-lb-th { grid-column: 2; grid-row: 2; font-size: 11px; }
+  .pg-lb-cups { grid-column: 3; grid-row: 1 / span 2; }
+  .pg-lb-th, .pg-lb-cups { justify-self: start; }
+  .pg-leaderboard .pg-card-head { flex-wrap: wrap; }
+  .pg-lb-btn { width: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pg-panel > .pg-card,
+  .pg-panel > .pg-sec,
+  .pg-panel > .pg-hero,
+  .pg-panel > .pg-ready,
+  .pg-panel > .pg-list > *,
+  .pg-lb-row,
+  .pg-lb-loading {
+    animation: none !important;
+    transition: none !important;
+  }
+  .pg-lb-row, .pg-season-btn, .pg-lb-btn { transition: none !important; }
+}

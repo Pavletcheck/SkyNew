@@ -1,0 +1,14 @@
+[Unit]
+Description=SkyNew payments backup
+After=local-fs.target
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+EnvironmentFile=-/etc/skynew-pay.env
+ExecStart=/usr/local/sbin/skynew-backup.sh
+TimeoutStartSec=600
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=skynew-backup

@@ -583,6 +583,7 @@
           ok: data.ok === true,
           duplicate: data.duplicate === true,
           loss: data.loss && typeof data.loss === 'object' ? data.loss : null,
+          trophies: typeof data.trophies === 'number' && isFinite(data.trophies) ? data.trophies : undefined,
           error: data.error || null,
           status: res ? res.status : 0
         };
