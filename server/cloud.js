@@ -22,6 +22,7 @@ const crypto = require('crypto');
 const { LEGACY_IDS, migrateLegacySave, migrateLegacyRecord } = require('./legacy_ids.js');
 const { validateName, nameKey } = require('./names.js');
 const eventsModule = require('./events.js');
+const cosmeticsModule = require('./cosmetics.js');
 
 const DEFAULT_MAX_BYTES = 512 * 1024;
 const CLOUD_VERSION = 1;
@@ -347,6 +348,7 @@ function buildIndexEntry(record, file, sig) {
     xp: xp,
     thPvp: indexTownHallPvp(save),
     thEco: indexTownHallEconomy(save),
+    cosmetics: cosmeticsModule.publicProjection(save),
     shieldUntil: Number.isFinite(shieldRaw) ? shieldRaw : NaN,
     quietUntil: Number.isFinite(quietRaw) ? quietRaw : NaN
   };
@@ -972,7 +974,8 @@ class CloudStore {
           th: Math.max(1, Math.min(100, Math.floor(entry.thPvp))),
           trophies: entry.trophies,
           xp: entry.xp,
-          league: leagueNameFor(entry.trophies)
+          league: leagueNameFor(entry.trophies),
+          cosmetics: entry.cosmetics || {}
         });
       } else {
         rows.push({
@@ -981,7 +984,8 @@ class CloudStore {
           trophies: entry.trophies,
           xp: entry.xp,
           level: playerLevelFor(entry.xp),
-          league: leagueNameFor(entry.trophies)
+          league: leagueNameFor(entry.trophies),
+          cosmetics: entry.cosmetics || {}
         });
       }
     }
