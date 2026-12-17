@@ -543,6 +543,7 @@
 .result.pve-result {
   max-width: min(560px, calc(100vw - 22px));
   max-height: calc(100vh - 24px);
+  max-height: calc(var(--vvh, 100dvh) - 24px - var(--safe-t) - var(--safe-b));
   overflow-y: auto;
   padding-bottom: 16px;
 }
@@ -648,6 +649,7 @@
   flex-direction: column;
   gap: 9px;
   max-height: 64vh;
+  max-height: min(64vh, calc(var(--vvh, 100dvh) - 220px));
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   padding: 2px 2px 4px;

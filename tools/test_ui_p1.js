@@ -475,6 +475,32 @@ class FakeEl {
     /tutorial:step/.test(prof) && /namePromptDone/.test(prof));
 }
 
+/* ================= 12. Смартфоны: ландшафтный док, скрытие +/−, модалки ================= */
+{
+  const css = read('css/style.css');
+  const panels = read('js/ui/panels.js');
+  const prof = read('js/ui/profile.js');
+  const main = read('js/main.js');
+  const prog = read('css/progress.css');
+  ok('landscape: «В бой» справа, «Меню» и «Строить» слева, +/− скрыты',
+    /@media \(orientation: landscape\) and \(max-height: 560px\) and \(max-width: 1024px\)/.test(css) &&
+    /#dock \.dock-btn\[data-id="shop"\]\s*\{\s*order:\s*1;?\s*\}/.test(css) &&
+    /#dock \.dock-btn\[data-id="profile"\]\s*\{\s*order:\s*2;?\s*\}/.test(css) &&
+    /#dock \.dock-btn\[data-id="attack"\]\s*\{\s*order:\s*3;\s*margin-left:\s*auto;/.test(css) &&
+    /#view-buttons \[data-view="in"\],[\s\S]*?#view-buttons \[data-view="out"\]\s*\{\s*display:\s*none !important;\s*\}/.test(css));
+  ok('модалки: крестик absolute (не уезжает при скролле), тело скроллится, --vvh',
+    /\.sky-modal-x\{position:absolute;top:8px;right:8px;width:48px;height:48px;min-width:48px;margin:0;z-index:6;\}/.test(panels) &&
+    /\.modal\s*\{[\s\S]*?overflow:\s*hidden;/.test(css) && /max-height:\s*min\(calc\(var\(--vvh/.test(css) &&
+    /\.modal-body\s*\{[\s\S]*?overflow-y:\s*auto;/.test(css) && /--vvh/.test(main) &&
+    /var\(--vvh/.test(prog));
+  ok('мобильные панели: safe-area и низкий ландшафт (профиль/магазин/армия/карточка)',
+    /\.sky-profile\{top:calc\(8px \+ var\(--safe-t\)\)/.test(prof) &&
+    /\.shop, \.sky-army\{top:calc\(8px \+ var\(--safe-t\)\)/.test(panels) &&
+    /\.sheet \{[\s\S]*?overflow:\s*hidden;/.test(css) && /sheet-body/.test(panels) &&
+    /\.sheet-body \{[\s\S]*?overflow-y:\s*auto;/.test(css) &&
+    /orientation: landscape/.test(prof) && /orientation: landscape/.test(panels));
+}
+
 if (fail) {
   console.log('\ntest_ui_p1: ' + pass + ' passed, ' + fail + ' failed');
   process.exit(1);

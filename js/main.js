@@ -3,6 +3,32 @@
   window.Sky = window.Sky || {};
   const C = Sky.Config;
 
+  /* Реальная видимая высота окна (без адресной строки/панелей мобильного
+     браузера) — используется в CSS через var(--vvh) для модалок/панелей,
+     чтобы на смартфонах в портрете и ландшафте низ не обрезался, а крестик
+     закрытия оставался на экране. */
+  function syncViewportHeight() {
+    try {
+      const vv = window.visualViewport;
+      const h = (vv && vv.height > 0) ? vv.height : window.innerHeight;
+      if (h > 0) {
+        document.documentElement.style.setProperty('--vvh', Math.round(h) + 'px');
+      }
+    } catch (e) { /* ignore */ }
+  }
+  syncViewportHeight();
+  try {
+    window.addEventListener('resize', syncViewportHeight);
+    window.addEventListener('orientationchange', function () {
+      setTimeout(syncViewportHeight, 80);
+      setTimeout(syncViewportHeight, 300);
+    });
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', syncViewportHeight);
+      window.visualViewport.addEventListener('scroll', syncViewportHeight);
+    }
+  } catch (e) { /* ignore */ }
+
   /* ================= возрастной гейт 12+ =================
      Первый запуск: пока игрок не подтвердит «мне 12+ / есть согласие
      родителей», игра не стартует. Принятие хранится в localStorage;

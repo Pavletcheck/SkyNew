@@ -420,9 +420,21 @@ textarea:focus-visible,
   bottom: calc(116px + var(--safe-b));
   transform: translateX(-50%);
   width: min(460px, calc(100vw - 20px));
+  max-height: calc(100vh - 136px - var(--safe-t) - var(--safe-b));
+  max-height: calc(var(--vvh, 100dvh) - 128px - var(--safe-t) - var(--safe-b));
   padding: 14px;
   z-index: 30;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   animation: sheet-in .18s ease-out;
+}
+.sheet > .sheet-head { flex: none; }
+.sheet-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
 }
 @keyframes sheet-in {
   from { opacity: 0; transform: translate(-50%, 16px); }
@@ -539,28 +551,47 @@ textarea:focus-visible,
   position: absolute; inset: 0;
   background: rgba(8, 12, 24, .62);
   display: flex; align-items: center; justify-content: center;
-  padding: calc(14px + var(--safe-t)) 14px calc(14px + var(--safe-b));
+  padding: calc(12px + var(--safe-t)) calc(12px + env(safe-area-inset-right, 0px)) calc(12px + var(--safe-b)) calc(12px + env(safe-area-inset-left, 0px));
   pointer-events: auto;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
   animation: fade-in .14s ease;
 }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 .modal {
+  position: relative;
   width: min(520px, calc(100vw - 24px));
   max-height: min(calc(100vh - 40px), calc(100vh - 28px - var(--safe-t) - var(--safe-b)));
-  overflow-y: auto;
+  max-height: min(calc(var(--vvh, 100dvh) - 24px - var(--safe-t) - var(--safe-b)), calc(var(--vvh, 100dvh) - 32px));
+  margin: auto;
+  overflow: hidden;
   padding: 18px;
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 auto;
   animation: pop-in .18s cubic-bezier(.2, 1.4, .5, 1);
 }
 @keyframes pop-in { from { transform: scale(.85); opacity: 0; } to { transform: scale(1); opacity: 1; } }
-.modal-title { font-size: 24px; text-align: center; margin-bottom: 4px; }
-.modal-icon { display: flex; justify-content: center; margin-bottom: 6px; }
+.modal-title { font-size: 24px; text-align: center; margin-bottom: 4px; flex: none; }
+.modal-icon { display: flex; justify-content: center; margin-bottom: 6px; flex: none; }
 .modal-icon svg { width: 54px; height: 54px; }
-.modal-text { color: var(--dim); text-align: center; font-size: 16px; font-weight: 700; line-height: 1.35; margin: 8px 0 14px; }
-.modal-actions { display: flex; gap: 10px; }
+.modal-text { color: var(--dim); text-align: center; font-size: 16px; font-weight: 700; line-height: 1.35; margin: 8px 0 14px; flex: none; }
+.modal-actions { display: flex; gap: 10px; flex: none; }
 .modal-actions .btn { flex: 1; }
+/* Тело модалки скроллится внутри, а крестик и заголовок остаются на месте. */
+.modal > .modal-body,
+.modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
 .modal.settings-modal {
   display: flex; flex-direction: column;
-  overflow: hidden; max-height: min(calc(100vh - 40px), calc(100vh - 28px - var(--safe-t) - var(--safe-b)));
+  overflow: hidden;
+  max-height: min(calc(100vh - 40px), calc(100vh - 28px - var(--safe-t) - var(--safe-b)));
+  max-height: min(calc(var(--vvh, 100dvh) - 24px - var(--safe-t) - var(--safe-b)), calc(var(--vvh, 100dvh) - 32px));
 }
 .modal.settings-modal .modal-body {
   flex: 1 1 auto; min-height: 0; overflow-y: auto;
@@ -628,7 +659,8 @@ textarea:focus-visible,
   gap: 14px;
   background: linear-gradient(180deg, #2f4f8f 0%, #6fae4f 100%);
   z-index: 100;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 .loader-sky { position: absolute; inset: 0; pointer-events: none; }
 .loader-cloud {
@@ -851,11 +883,18 @@ body.vk-mode .legal-links { display: none !important; }
 .result-wrap {
   position: absolute; inset: 0;
   display: flex; align-items: center; justify-content: center;
+  padding: calc(10px + var(--safe-t)) calc(10px + env(safe-area-inset-right, 0px)) calc(10px + var(--safe-b)) calc(10px + env(safe-area-inset-left, 0px));
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   background: rgba(8, 12, 24, .55);
   z-index: 40;
 }
 .result {
   width: min(460px, calc(100vw - 20px));
+  max-height: 100%;
+  overflow-y: auto;
+  margin: auto;
+  flex: 0 0 auto;
   padding: 20px;
   text-align: center;
   animation: pop-in .3s cubic-bezier(.2,1.4,.5,1);
@@ -897,7 +936,7 @@ body.vk-mode .legal-links { display: none !important; }
 
 .collect-all {
   position: absolute;
-  right: 10px;
+  right: calc(10px + env(safe-area-inset-right, 0px));
   bottom: calc(100px + var(--safe-b));
   z-index: 35;
   min-height: 48px;
@@ -917,7 +956,7 @@ body.vk-mode .legal-links { display: none !important; }
 
 #view-buttons {
   position: absolute;
-  right: 10px;
+  right: calc(10px + env(safe-area-inset-right, 0px));
   bottom: calc(158px + var(--safe-b));
   display: flex;
   flex-direction: column;
@@ -940,6 +979,29 @@ body.vk-mode .legal-links { display: none !important; }
   .dock-btn { width: 62px; height: 62px; }
   .dock-btn.big { width: 80px; height: 80px; }
   #hud { top: calc(4px + var(--safe-t)); }
+  .modal { padding: 14px; }
+  .modal-icon { margin-bottom: 2px; }
+  .modal-icon svg { width: 40px; height: 40px; }
+  .modal-title { font-size: 20px; margin-bottom: 2px; }
+  .modal-text { margin: 4px 0 8px; font-size: 14px; }
+}
+
+/* Смартфоны в горизонтальной ориентации: «В бой» справа, «Меню» и «Строить»
+   слева; кнопки масштаба +/− скрыты, чтобы не перекрывать HUD и не обрезаться. */
+@media (orientation: landscape) and (max-height: 560px) and (max-width: 1024px) {
+  #dock {
+    left: calc(10px + env(safe-area-inset-left, 0px));
+    right: calc(10px + env(safe-area-inset-right, 0px));
+    transform: none;
+    justify-content: flex-start;
+    gap: 8px;
+  }
+  #dock .dock-btn[data-id="shop"] { order: 1; }
+  #dock .dock-btn[data-id="profile"] { order: 2; }
+  #dock .dock-btn[data-id="attack"] { order: 3; margin-left: auto; margin-right: 0; }
+  #view-buttons [data-view="in"],
+  #view-buttons [data-view="out"] { display: none !important; }
+  #view-buttons { right: calc(10px + env(safe-area-inset-right, 0px)); bottom: calc(150px + var(--safe-b)); }
 }
 
 /* Меньше движения — отключаем тяжёлые анимации, но не ломаем вёрстку. */
@@ -958,7 +1020,7 @@ body.vk-mode .legal-links { display: none !important; }
 .consent-gate {
   position: fixed; inset: 0; z-index: 300;
   display: flex; align-items: center; justify-content: center;
-  padding: calc(16px + var(--safe-t)) 14px calc(16px + var(--safe-b));
+  padding: calc(16px + var(--safe-t)) calc(14px + env(safe-area-inset-right, 0px)) calc(16px + var(--safe-b)) calc(14px + env(safe-area-inset-left, 0px));
   background:
     radial-gradient(900px 520px at 50% 0%, rgba(51, 81, 143, .97), rgba(20, 29, 51, .98));
   overflow-y: auto;

@@ -129,9 +129,10 @@
     '  box-shadow:0 4px 0 rgba(0,0,0,.32);}',
     '.sky-close:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.32);}',
     '.sky-close svg{width:26px;height:26px;}',
-    '.sky-modal-x{position:sticky;top:0;margin-left:auto;margin-bottom:-56px;z-index:4;}',
+    '.sky-modal-x{position:absolute;top:8px;right:8px;width:48px;height:48px;min-width:48px;margin:0;z-index:6;}',
+    '.sky-modal-x svg{width:24px;height:24px;}',
     '.modal{position:relative;}',
-    '.modal-title{padding:0 46px;}',
+    '.modal-title{padding:0 56px;}',
     '.modal-actions{flex-wrap:wrap;}',
     '.modal-actions .btn{flex:1 1 128px;}',
     '.modal-body{line-height:1.35;}',
@@ -148,7 +149,7 @@
     '.sky-empty svg{width:48px;height:48px;opacity:.8;}',
 
     /* --- магазин --- */
-    '.shop{z-index:34;padding:10px;}',
+    '.shop{z-index:34;padding:10px calc(10px + env(safe-area-inset-right,0px)) 10px calc(10px + env(safe-area-inset-left,0px));}',
     '@media (max-width:520px){.shop{top:calc(158px + var(--safe-t));}}',
     '.shop-head{display:flex;align-items:center;gap:8px;margin-bottom:8px;flex:none;}',
     '.shop-title{font-size:24px;flex:1;white-space:nowrap;}',
@@ -198,7 +199,7 @@
 
     /* --- армия --- */
     '.sky-army{position:absolute;left:0;right:0;bottom:0;top:calc(64px + var(--safe-t));',
-    '  z-index:35;display:flex;flex-direction:column;padding:10px 10px calc(8px + var(--safe-b));',
+    '  z-index:35;display:flex;flex-direction:column;padding:10px calc(10px + env(safe-area-inset-right,0px)) calc(8px + var(--safe-b)) calc(10px + env(safe-area-inset-left,0px));',
     '  border-radius:24px 24px 0 0;}',
     '@media (max-width:520px){.sky-army{top:calc(158px + var(--safe-t));}}',
     '.sky-army > *{width:100%;max-width:980px;margin-left:auto;margin-right:auto;}',
@@ -525,7 +526,11 @@
     '  .dock-btn.big{width:96px;height:96px;}',
     '}',
     'body.sky-panel-open #collect-all{visibility:hidden !important;pointer-events:none !important;}',
-    '.how-row.hero-how{background:rgba(255,207,87,.12);}'
+    '.how-row.hero-how{background:rgba(255,207,87,.12);}',
+    /* Смартфон в горизонтали: панели занимают весь экран, крестик сверху виден. */
+    '@media (orientation: landscape) and (max-height: 560px) and (max-width: 1024px){',
+    '  .shop, .sky-army{top:calc(8px + var(--safe-t));border-radius:18px 18px 0 0;}',
+    '}'
   ].join('\n'));
 
   /* ================================================================
@@ -2509,10 +2514,12 @@
       '  </div>',
       '  <button type="button" class="sky-close" data-close aria-label="Закрыть">' + icon('x') + '</button>',
       '</div>',
+      '<div class="sheet-body">',
       sheetStatsHTML(b),
       citadelGateHTML(b),
       buildingDepsHTML(b),
-      '<div class="sheet-actions">' + tools.join('') + '<div class="sheet-main">' + sheetMainHTML(b, out) + '</div></div>'
+      '<div class="sheet-actions">' + tools.join('') + '<div class="sheet-main">' + sheetMainHTML(b, out) + '</div></div>',
+      '</div>'
     ].join('');
 
     drawBuilding(sheetEl.querySelector('canvas'), b.type, b.level || 1);
@@ -2758,11 +2765,13 @@
       '  </div>',
       '  <button type="button" class="sky-close" data-close aria-label="Закрыть">' + icon('x') + '</button>',
       '</div>',
+      '<div class="sheet-body">',
       '<div class="stat-row">',
       '  <div class="stat">Награда<b>+1 алмаз</b></div>',
       '  <div class="stat">Время<b>' + secs + 'с</b></div>',
       '</div>',
-      '<div class="sheet-actions"><div class="sheet-main">' + button + '</div></div>'
+      '<div class="sheet-actions"><div class="sheet-main">' + button + '</div></div>',
+      '</div>'
     ].join('');
 
     drawObstacle(sheetEl.querySelector('canvas'), o.kind);

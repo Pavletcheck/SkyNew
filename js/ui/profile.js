@@ -486,13 +486,21 @@
     'body.sky-profile-loading .sky-profile{position:fixed;left:50%;right:auto;bottom:auto;top:50%;',
     '  transform:translate(-50%,-50%);width:min(600px,calc(100vw - 24px));',
     '  max-height:calc(100vh - 24px - var(--safe-t) - var(--safe-b));',
+    '  max-height:calc(var(--vvh, 100dvh) - 24px - var(--safe-t) - var(--safe-b));',
     '  border-radius:22px;z-index:130;',
     '  background:linear-gradient(180deg,rgba(58,76,115,.9),rgba(30,41,66,.84));}',
     'body.sky-profile-loading #modal-root{z-index:140;}',
     'body.sky-profile-loading #toast-root{z-index:150;}',
     '@media (max-width:520px){',
     '  body.sky-profile-loading .sky-profile{left:0;right:0;bottom:0;top:auto;transform:none;',
-    '    width:100%;max-height:calc(86vh - var(--safe-b));border-radius:24px 24px 0 0;}',
+    '    width:100%;max-height:min(calc(86vh - var(--safe-b)), calc(var(--vvh, 100dvh) - 70px - var(--safe-b)));border-radius:24px 24px 0 0;}',
+    '}',
+    /* Безопасные зоны по бокам (вырез/скругления в горизонтали). */
+    '.prof-head{padding-left:calc(12px + env(safe-area-inset-left,0px));padding-right:calc(12px + env(safe-area-inset-right,0px));}',
+    '.prof-body{padding-left:calc(12px + env(safe-area-inset-left,0px));padding-right:calc(12px + env(safe-area-inset-right,0px));}',
+    /* Смартфон в горизонтали: профиль занимает почти весь экран, крестик всегда виден. */
+    '@media (orientation: landscape) and (max-height: 560px) and (max-width: 1024px){',
+    '  .sky-profile{top:calc(8px + var(--safe-t));border-radius:18px 18px 0 0;}',
     '}'
   ].join('\n'));
 

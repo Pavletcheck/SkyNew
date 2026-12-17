@@ -3,6 +3,7 @@
   position: relative;
   width: min(680px, calc(100vw - 16px));
   max-height: min(calc(100vh - 20px), calc(100vh - 16px - var(--safe-t) - var(--safe-b)));
+  max-height: min(calc(var(--vvh, 100dvh) - 16px - var(--safe-t) - var(--safe-b)), calc(var(--vvh, 100dvh) - 20px));
   display: flex;
   flex-direction: column;
   overflow: hidden;
