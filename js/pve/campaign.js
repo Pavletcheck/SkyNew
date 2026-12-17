@@ -4,6 +4,19 @@
   window.Sky = window.Sky || {};
   const TAU = Math.PI * 2;
 
+  function qAllows(kind) {
+    try {
+      if (Sky.Quality && typeof Sky.Quality.allows === 'function') return Sky.Quality.allows(kind);
+    } catch (e) { /* ignore */ }
+    return true;
+  }
+  function qReduced() {
+    try {
+      if (Sky.Quality && typeof Sky.Quality.reducedMotion === 'function') return Sky.Quality.reducedMotion();
+    } catch (e) { /* ignore */ }
+    return false;
+  }
+
   /* ================================================================
      Геометрия карты (мировые координаты, не изометрия деревни)
      ================================================================ */
@@ -1596,9 +1609,11 @@
     }
 
     if (!M.cloudSprite) return;
+    if (!qAllows('decor')) return;
     const span = W + 400;
+    const drift = qAllows('motion') && !qReduced() ? t : 0;
     for (const cl of M.clouds) {
-      const x = mod(cl.x * span + t * cl.sp - (M.cam.x - WORLD_CX) * 0.07 * cl.p, span) - 200;
+      const x = mod(cl.x * span + drift * cl.sp - (M.cam.x - WORLD_CX) * 0.07 * cl.p, span) - 200;
       const y = cl.y * H + 60;
       const w = 256 * cl.s, h = 132 * cl.s;
       ctx.globalAlpha = cl.a;
@@ -1609,11 +1624,12 @@
 
   function drawDecor(ctx, t, bounds) {
     const b = bounds || viewBounds(160);
+    const motion = qAllows('motion') && !qReduced();
     for (const d of M.decor) {
       if (d.x < b.minX - 40 || d.x > b.maxX + 40) continue;
       if (d.y < b.minY - 120 || d.y > b.maxY + 120) continue;
       const x = d.x;
-      const y = d.y + Math.sin(t * 0.5 + d.seed) * 7;
+      const y = d.y + (motion ? Math.sin(t * 0.5 + d.seed) * 7 : 0);
       const s = d.s;
       ctx.save();
       ctx.globalAlpha = d.a;

@@ -95,6 +95,16 @@
   function cloudStatusInfo(st) {
     const vk = isVkContext() || !!(st && st.mode === 'vk');
     const state = (st && st.state) ? st.state : 'local';
+    if (st && st.localState === 'failed') {
+      const cloudSaved = state === 'saved';
+      return {
+        state: 'error', icon: 'x',
+        label: 'Локальная копия не сохранена',
+        hint: cloudSaved
+          ? 'Прогресс сохранён в облаке'
+          : (st.localMessage || 'Прогресс в облаке или сохраните код восстановления')
+      };
+    }
     if (state === 'saved') {
       return {
         state: state, icon: 'shield', label: vk ? 'Сохранено в облаке ВК' : 'Сохранено в облаке',
@@ -1365,8 +1375,18 @@
                 label: 'Удалить', kind: 'red', icon: '#i-trash',
                 onClick: function () {
                   const done = function () {
-                    try { localStorage.clear(); } catch (e) { /* ignore */ }
-                    window.location.reload();
+                    let clear = Promise.resolve();
+                    try {
+                      if (Sky.SaveStore && typeof Sky.SaveStore.removeFallback === 'function') {
+                        clear = Promise.resolve(Sky.SaveStore.removeFallback(
+                          (Sky.Config && Sky.Config.SAVE_KEY) || 'skyname_save_v1'
+                        )).catch(function () {});
+                      }
+                    } catch (e) { /* ignore */ }
+                    clear.then(function () {
+                      try { localStorage.clear(); } catch (e) { /* ignore */ }
+                      window.location.reload();
+                    });
                   };
                   if (Sky.Cloud && typeof Sky.Cloud.deleteAll === 'function') {
                     Promise.resolve(Sky.Cloud.deleteAll()).then(function (r) {
@@ -1603,6 +1623,14 @@
     Sky.Bus.on('scene:changed', function () { closeProfile(true); });
     Sky.Bus.on('game:reset', function () { closeProfile(true); });
     Sky.Bus.on('cloud:status', function (st) { applyCloudStatusUI(st); });
+    const refreshLocalSaveStatus = function () {
+      if (!el) return;
+      const st = (Sky.Cloud && typeof Sky.Cloud.status === 'function')
+        ? Sky.Cloud.status() : null;
+      applyCloudStatusUI(st);
+    };
+    Sky.Bus.on('save:status', refreshLocalSaveStatus);
+    Sky.Bus.on('save:error', refreshLocalSaveStatus);
     Sky.Bus.on('pwa:fullscreen', function (ev) {
       if (!el) return;
       const label = (ev && ev.fullscreen) ? 'Выйти из полного экрана' : 'Во весь экран';

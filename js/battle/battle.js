@@ -8,6 +8,19 @@
   const MID = N / 2;
   const TAU = Math.PI * 2;
 
+  function qAllows(kind) {
+    try {
+      if (Sky.Quality && typeof Sky.Quality.allows === 'function') return Sky.Quality.allows(kind);
+    } catch (e) { /* ignore */ }
+    return true;
+  }
+  function qReduced() {
+    try {
+      if (Sky.Quality && typeof Sky.Quality.reducedMotion === 'function') return Sky.Quality.reducedMotion();
+    } catch (e) { /* ignore */ }
+    return false;
+  }
+
   /* лут: цвета/иконки ресурсов (как в результатах боя и HUD деревни) */
   const LOOT_CURS = ['gold', 'elixir', 'dark'];
   const LOOT_COLOR = { gold: '#f6c945', elixir: '#3FB8FF', dark: '#8c3fc0' };
@@ -2779,8 +2792,10 @@
 
   /* ================= эффекты ================= */
   function addEffect(kind, x, y, dur, size) {
+    if (!qAllows('particles')) return;
     if (kind === 'explosion' && fxExplosion(x, y, size || 30)) return;
-    if (S.effects.length > 90) return;
+    const cap = (Sky.Quality && Sky.Quality.level && Sky.Quality.level() === 'low') ? 30 : 90;
+    if (S.effects.length > cap) return;
     S.effects.push({
       kind, x, y,
       t: 0,
@@ -2800,6 +2815,7 @@
       if (e.t >= e.dur) S.effects.splice(i, 1);
     }
     // дым разрушенных зданий
+    if (!qAllows('particles')) return;
     for (let i = 0; i < S.buildings.length; i++) {
       const b = S.buildings[i];
       if (!b.destroyed) continue;
@@ -2925,6 +2941,7 @@
   }
 
   function triggerShake(mag, dur) {
+    if (qReduced() || !qAllows('motion')) return;
     S.shake = {
       t: 0,
       dur: Math.max(0.15, dur || 0.45),
@@ -2942,6 +2959,7 @@
   // Тряска доски: сдвигаем уже открытую изометрическую камеру.
   function applyShake(ctx) {
     if (!S.shake) return;
+    if (qReduced() || !qAllows('motion')) return;
     const k = 1 - clamp(S.shake.t / S.shake.dur, 0, 1);
     const z = Math.max(0.35, (Sky.Iso && Sky.Iso.cam && Sky.Iso.cam.zoom) || 1);
     const mag = S.shake.mag * k * k / z;
@@ -4737,13 +4755,15 @@
 
   function drawEnvDecor(ctx, now) {
     if (!Sky.Art || !Sky.Art.drawDecor) return;
+    if (!qAllows('decor')) return;
     if (!ENV_DECOR) buildEnvDecor();
     const list = ENV_DECOR;
     if (!list || !list.length) return;
+    const swayOn = qAllows('motion') && !qReduced();
     for (let i = 0; i < list.length; i++) {
       const d = list[i];
       const p = Sky.Iso.project(d.x, d.y);
-      const sway = Math.sin(now * 0.0013 + d.phase) * (d.kind === 'tree' ? 0.02 : 0.03);
+      const sway = swayOn ? Math.sin(now * 0.0013 + d.phase) * (d.kind === 'tree' ? 0.02 : 0.03) : 0;
       ctx.save();
       ctx.translate(p.x, p.y);
       ctx.rotate(sway);
@@ -6153,12 +6173,12 @@
     ctx.arc(sunX, sunY, 190, 0, Math.PI * 2);
     ctx.fill();
 
-    if (Sky.Village && Sky.Village.cloudSprite && Sky.Village.drawClouds) {
+    if (qAllows('decor') && Sky.Village && Sky.Village.cloudSprite && Sky.Village.drawClouds) {
       try { Sky.Village.drawClouds(ctx, now); } catch (e) { /* ignore */ }
     }
 
     // Пара дальних птиц — небо живое, но без нагрузки.
-    if (Sky.Art && Sky.Art.drawBird) {
+    if (qAllows('decor') && Sky.Art && Sky.Art.drawBird) {
       const t = (now || 0) * 0.001;
       for (let i = 0; i < 2; i++) {
         const f = ((t * (0.012 + i * 0.006) + i * 0.55) % 1 + 1) % 1;
@@ -6170,6 +6190,7 @@
   }
 
   function drawAtmosphere(ctx, now) {
+    if (!qAllows('glow')) return;
     const W = Sky.Iso.W, H = Sky.Iso.H;
     const key = W + 'x' + H;
     if (!ATMO || ATMO_KEY !== key) {
@@ -6274,7 +6295,7 @@
       drawProjectiles(ctx);
       drawFireFx(ctx);
       drawBeams(ctx);
-      drawEffects(ctx);
+      if (qAllows('particles')) drawEffects(ctx);
       drawSpellOverlay(ctx, now);
       if (S.invalid) {
         const p = Sky.Iso.project(S.invalid.x + 0.5, S.invalid.y + 0.5);
@@ -6292,8 +6313,12 @@
       drawLootPops(ctx);
       drawBuildingLevels(ctx);
       const fx = fxModule();
-      if (fx && typeof fx.draw === 'function') {
-        try { fx.draw(ctx); } catch (e) { /* ignore */ }
+      if (fx && qAllows('particles')) {
+        if (typeof fx.draw === 'function') {
+          try { fx.draw(ctx); } catch (e) { /* ignore */ }
+        }
+      } else if (fx && typeof fx.clear === 'function') {
+        try { fx.clear(); } catch (e) { /* ignore */ }
       }
     } catch (e) {
       console.error('[battle draw]', e);
@@ -6342,8 +6367,12 @@
       if (S.invalid.t <= 0) S.invalid = null;
     }
     const fx = fxModule();
-    if (fx && typeof fx.update === 'function') {
-      try { fx.update(dt); } catch (e) { /* ignore */ }
+    if (fx && qAllows('particles')) {
+      if (typeof fx.update === 'function') {
+        try { fx.update(dt); } catch (e) { /* ignore */ }
+      }
+    } else if (fx && typeof fx.clear === 'function') {
+      try { fx.clear(); } catch (e) { /* ignore */ }
     }
     S.timerAcc += dt;
     if (S.timerAcc > 0.1) {

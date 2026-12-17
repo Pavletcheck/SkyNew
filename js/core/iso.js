@@ -25,16 +25,28 @@
 
     resize() {
       if (!this.canvas) return;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = this.pickDpr();
       const w = window.innerWidth;
       const h = window.innerHeight;
+      const cw = Math.round(w * dpr);
+      const ch = Math.round(h * dpr);
       this.dpr = dpr;
       this.W = w;
       this.H = h;
-      this.canvas.width = Math.round(w * dpr);
-      this.canvas.height = Math.round(h * dpr);
+      if (this.canvas.width !== cw) this.canvas.width = cw;
+      if (this.canvas.height !== ch) this.canvas.height = ch;
       this.canvas.style.width = w + 'px';
       this.canvas.style.height = h + 'px';
+    },
+
+    pickDpr() {
+      try {
+        if (Sky.Quality && typeof Sky.Quality.dpr === 'function') {
+          const d = Number(Sky.Quality.dpr());
+          if (isFinite(d) && d > 0) return d;
+        }
+      } catch (e) { /* fallback */ }
+      return Math.min(window.devicePixelRatio || 1, 2);
     },
 
     /* ---------- проекция ---------- */
@@ -290,4 +302,13 @@
 
   Iso.applyCamera();
   Sky.Iso = Iso;
+  try {
+    if (Sky.Quality && typeof Sky.Quality.onChange === 'function') {
+      Sky.Quality.onChange(function () {
+        if (!Iso.canvas) return;
+        const d = Iso.pickDpr();
+        if (Math.abs(d - (Iso.dpr || 0)) > 0.001) Iso.resize();
+      });
+    }
+  } catch (e) { /* ignore */ }
 })();

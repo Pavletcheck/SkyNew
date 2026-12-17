@@ -499,6 +499,18 @@
     '.vol-range::-moz-range-thumb{width:32px;height:32px;border-radius:50%;border:3px solid #2b3a5b;',
     '  background:radial-gradient(circle at 35% 30%,#fff,#ffd257 60%,#d99a1b);box-shadow:0 3px 0 rgba(0,0,0,.35);}',
     '.vol-range:focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:12px;}',
+    '.set-quality{margin:2px 0 8px;}',
+    '.set-quality .set-section{margin-top:8px;}',
+    '.set-q-row{display:flex;gap:6px;align-items:stretch;}',
+    '.set-q-btn{flex:1 1 0;min-width:0;min-height:52px;padding:6px 4px;border-radius:14px;',
+    '  border:3px solid var(--line);background:linear-gradient(180deg,#46588a,#2b3a5b);color:#dbe4f7;',
+    '  font:inherit;font-size:14px;font-weight:800;line-height:1.1;cursor:pointer;',
+    '  display:flex;align-items:center;justify-content:center;text-align:center;',
+    '  box-shadow:0 4px 0 rgba(0,0,0,.3);}',
+    '.set-q-btn.active{background:linear-gradient(180deg,#ffe28a,#ffb01f);color:#3a2a00;',
+    '  box-shadow:0 4px 0 rgba(110,70,0,.35);}',
+    '.set-q-btn:focus-visible{outline:3px solid var(--accent);outline-offset:2px;}',
+    '.set-q-hint{margin-top:6px;font-size:14px;line-height:1.25;color:var(--dim);font-weight:700;text-align:center;}',
     '.set-wide{width:100%;margin-top:8px;}',
     '.how-list{display:flex;flex-direction:column;gap:10px;margin:4px 0 8px;}',
     '.how-row{display:flex;align-items:center;gap:10px;background:rgba(0,0,0,.2);border-radius:14px;padding:8px 10px;font-size:16px;}',
@@ -3147,6 +3159,41 @@
     else Sky.State.changed();
   }
 
+  const QUALITY_OPTIONS = [
+    { v: 'auto', label: 'Авто', hint: 'Подбирается по устройству и плавности кадров' },
+    { v: 'low', label: 'Экономия батареи', hint: 'Проще графика, меньше эффектов, 30 кадров/с' },
+    { v: 'high', label: 'Высокое', hint: 'Полные эффекты и чёткая картинка' }
+  ];
+
+  function qualityGet() {
+    const st = (Sky.State && Sky.State.game && Sky.State.game.settings) || {};
+    const q = st.quality;
+    return (q === 'low' || q === 'high' || q === 'auto') ? q : 'auto';
+  }
+
+  function qualityHintOf(v) {
+    const opt = QUALITY_OPTIONS.filter(function (o) { return o.v === v; })[0];
+    return opt ? opt.hint : QUALITY_OPTIONS[0].hint;
+  }
+
+  function qualitySectionHTML() {
+    const cur = qualityGet();
+    return [
+      '<div class="set-quality">',
+      '<div class="set-section">' + icon('star') + '<span>Качество и эффекты</span></div>',
+      '<div class="set-q-row" role="group" aria-label="Качество и эффекты">',
+      QUALITY_OPTIONS.map(function (o) {
+        const on = o.v === cur;
+        return '<button type="button" class="set-q-btn' + (on ? ' active' : '') +
+          '" data-quality="' + o.v + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
+          esc(o.label) + '</button>';
+      }).join(''),
+      '</div>',
+      '<div class="set-q-hint" data-quality-hint>' + esc(qualityHintOf(cur)) + '</div>',
+      '</div>'
+    ].join('');
+  }
+
   function comingSoonHTML() {
     const meta = (Sky.Data && Sky.Data.meta) || {};
     const raw = meta.comingSoon;
@@ -3209,6 +3256,7 @@
 
     const body = [
       '<div class="set-vols">' + VOL_ROWS.map(volumeRowHTML).join('') + '</div>',
+      qualitySectionHTML(),
       '<button type="button" class="btn btn-dark set-wide" data-act="how">' + icon('star') + '<span>Как играть</span></button>',
       comingSoonHTML()
     ].join('');
@@ -3256,6 +3304,26 @@
           sfx('click');
         });
       }
+    });
+
+    m.querySelectorAll('[data-quality]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const raw = btn.getAttribute('data-quality');
+        const val = (raw === 'low' || raw === 'high' || raw === 'auto') ? raw : 'auto';
+        if (Sky.State && typeof Sky.State.setSetting === 'function') {
+          Sky.State.setSetting('quality', val);
+        } else if (Sky.State && Sky.State.game) {
+          Sky.State.game.settings.quality = val;
+        }
+        m.querySelectorAll('[data-quality]').forEach(function (b) {
+          const on = b.getAttribute('data-quality') === val;
+          b.classList.toggle('active', on);
+          b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        const hint = m.querySelector('[data-quality-hint]');
+        if (hint) hint.textContent = qualityHintOf(val);
+        sfx('click');
+      });
     });
 
     m.querySelectorAll('[data-set]').forEach(function (btn) {

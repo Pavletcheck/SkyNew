@@ -3,6 +3,326 @@
   window.Sky = window.Sky || {};
   const C = Sky.Config;
 
+  /* ================= локальное хранилище: квоты и резерв =================
+     localStorage ограничен (~5 МБ). Сейв с аватаром, бэкапы и конфликтные
+     архивы могут упереться в квоту, поэтому:
+       - старые бэкапы/архивы ротируются (свежие важнее);
+       - при QuotaExceededError освобождаем место и повторяем запись;
+       - если всё равно не влезает — пишем в IndexedDB (асинхронно), а на
+         старте поднимаем оттуда более свежую копию;
+       - если не удалось никуда — явный статус save:error для UI.
+     Модуль самодостаточен (state.js подключается в тестах без доп. файлов). */
+  const SAVE_BACKUP_PREFIX = 'skyname_save_backup_';
+  const BACKUP_INDEX_KEY = 'skyname_local_backup_index_v1';
+  const CLOUD_CONFLICT_ARCHIVE_KEY = 'skyname_cloud_conflict_archive_v1';
+  const CLOUD_CONFLICT_PREV_KEY = 'skyname_cloud_conflict_prev_v1';
+  const CLOUD_IMPORT_PREV_KEY = 'skyname_cloud_backup_before_import_prev_v1';
+  const MAX_SAVE_BACKUPS = 3;
+  const IDB_NAME = 'skyname_local_fallback_v1';
+  const IDB_STORE = 'saves';
+
+  let lastBackupTs = 0;
+
+  function storageObj() {
+    try {
+      if (typeof localStorage !== 'undefined' && localStorage) return localStorage;
+      if (typeof window !== 'undefined' && window && window.localStorage) return window.localStorage;
+    } catch (e) { /* private mode / SecurityError */ }
+    return null;
+  }
+
+  function isQuotaError(e) {
+    if (!e) return false;
+    try {
+      const name = String(e.name || '');
+      const msg = String(e.message || '');
+      if (/quota/i.test(name) || /quota/i.test(msg)) return true;
+      const code = Number(e.code || e.number || 0);
+      if (code === 22 || code === 1014 || code === 1013) return true;
+    } catch (err) { /* ignore */ }
+    return false;
+  }
+
+  function lsRead(key) {
+    try {
+      const s = storageObj();
+      if (!s) return '';
+      const v = s.getItem(key);
+      return v == null ? '' : String(v);
+    } catch (e) { return ''; }
+  }
+
+  function lsRemove(key) {
+    try {
+      const s = storageObj();
+      if (s && typeof s.removeItem === 'function') s.removeItem(key);
+    } catch (e) { /* ignore */ }
+  }
+
+  function readBackupIndex() {
+    const raw = lsRead(BACKUP_INDEX_KEY);
+    if (!raw) return [];
+    try {
+      const arr = JSON.parse(raw);
+      return Array.isArray(arr) ? arr.filter(function (k) { return typeof k === 'string' && k; }) : [];
+    } catch (e) { return []; }
+  }
+
+  function writeBackupIndex(keys) {
+    try {
+      const s = storageObj();
+      if (!s) return;
+      const list = (keys || []).filter(function (k, i, a) { return k && a.indexOf(k) === i; });
+      if (list.length) s.setItem(BACKUP_INDEX_KEY, JSON.stringify(list));
+      else s.removeItem(BACKUP_INDEX_KEY);
+    } catch (e) { /* индекс — лишь подсказка для ротации */ }
+  }
+
+  function lsAllKeys() {
+    const out = [];
+    const seen = {};
+    const add = function (k) {
+      if (typeof k !== 'string' || !k || seen[k]) return;
+      seen[k] = 1;
+      out.push(k);
+    };
+    const s = storageObj();
+    if (s) {
+      try {
+        if (typeof s.length === 'number' && typeof s.key === 'function') {
+          for (let i = 0; i < s.length; i++) add(s.key(i));
+        }
+      } catch (e) { /* ignore */ }
+    }
+    try {
+      readBackupIndex().forEach(function (k) {
+        if (!s) { add(k); return; }
+        try { if (s.getItem(k) != null) add(k); } catch (e) { add(k); }
+      });
+    } catch (e) { /* ignore */ }
+    return out;
+  }
+
+  function backupSortDesc(a, b) {
+    const ta = Number(a.slice(SAVE_BACKUP_PREFIX.length)) || 0;
+    const tb = Number(b.slice(SAVE_BACKUP_PREFIX.length)) || 0;
+    if (tb !== ta) return tb - ta;
+    return a < b ? 1 : (a > b ? -1 : 0);
+  }
+
+  function backupKeysDesc() {
+    return lsAllKeys().filter(function (k) {
+      return k.indexOf(SAVE_BACKUP_PREFIX) === 0;
+    }).sort(backupSortDesc);
+  }
+
+  function syncBackupIndex() {
+    try { writeBackupIndex(backupKeysDesc()); } catch (e) { /* ignore */ }
+  }
+
+  /* Удаляем самый старый бэкап (кроме keepKey), чтобы освободить место. */
+  function dropOldestBackup(keepKey) {
+    const list = backupKeysDesc().filter(function (k) { return k !== keepKey; });
+    if (!list.length) return false;
+    lsRemove(list[list.length - 1]);
+    syncBackupIndex();
+    return true;
+  }
+
+  /* Сжимаем конфликтный архив на одну самую старую запись. */
+  function shrinkConflictArchive(keepKey) {
+    if (keepKey === CLOUD_CONFLICT_ARCHIVE_KEY) return false;
+    const raw = lsRead(CLOUD_CONFLICT_ARCHIVE_KEY);
+    if (!raw) return false;
+    try {
+      const arr = JSON.parse(raw);
+      if (Array.isArray(arr) && arr.length > 1) {
+        arr.shift();
+        try {
+          const s = storageObj();
+          if (s) {
+            s.setItem(CLOUD_CONFLICT_ARCHIVE_KEY, JSON.stringify(arr));
+            return true;
+          }
+        } catch (e) { /* не влезло — уберём целиком ниже */ }
+      }
+    } catch (e) { /* битый архив — удалим */ }
+    lsRemove(CLOUD_CONFLICT_ARCHIVE_KEY);
+    return true;
+  }
+
+  /* Один шаг освобождения места. Никогда не трогает keepKey и чужие
+     рабочие ключи (креды облака, согласие 12+, настройки PWA). */
+  function freeOneSlot(keepKey) {
+    if (dropOldestBackup(keepKey)) return true;
+    if (shrinkConflictArchive(keepKey)) return true;
+    const candidates = [
+      CLOUD_CONFLICT_PREV_KEY, CLOUD_IMPORT_PREV_KEY, CLOUD_CONFLICT_ARCHIVE_KEY,
+      BACKUP_INDEX_KEY
+    ];
+    for (let i = 0; i < candidates.length; i++) {
+      const k = candidates[i];
+      if (k === keepKey) continue;
+      if (lsRead(k)) { lsRemove(k); return true; }
+    }
+    return false;
+  }
+
+  /* Квота-safe запись. Возвращает { ok, pruned, error, quota }. */
+  function lsSetSafe(key, value) {
+    const s = storageObj();
+    if (!s) return { ok: false, pruned: false, error: 'no_storage', quota: false };
+    value = String(value);
+    const trySet = function () {
+      try { s.setItem(key, value); return null; }
+      catch (e) { return e; }
+    };
+    let err = trySet();
+    if (!err) return { ok: true, pruned: false, error: null, quota: false };
+    if (!isQuotaError(err)) {
+      return { ok: false, pruned: false, error: err, quota: false };
+    }
+    let pruned = false;
+    for (let i = 0; i < 64 && err; i++) {
+      if (!freeOneSlot(key)) break;
+      pruned = true;
+      err = trySet();
+    }
+    if (!err) return { ok: true, pruned: pruned, error: null, quota: false };
+    return { ok: false, pruned: pruned, error: err, quota: isQuotaError(err) };
+  }
+
+  /* Ротация локальных бэкапов: оставляем только самые свежие. */
+  function pruneBackups(keepKey, max) {
+    const limit = Math.max(1, Math.floor(Number(max) || MAX_SAVE_BACKUPS));
+    const all = backupKeysDesc();
+    const keep = [];
+    if (keepKey && keepKey.indexOf(SAVE_BACKUP_PREFIX) === 0 && all.indexOf(keepKey) >= 0) {
+      keep.push(keepKey);
+    }
+    for (let i = 0; i < all.length && keep.length < limit; i++) {
+      if (all[i] !== keepKey) keep.push(all[i]);
+    }
+    for (let i = 0; i < all.length; i++) {
+      if (keep.indexOf(all[i]) < 0) lsRemove(all[i]);
+    }
+    writeBackupIndex(keep);
+    return keep;
+  }
+
+  /* ---------- IndexedDB fallback ---------- */
+  let idbCache = null;
+  function idbFactory() {
+    try {
+      if (typeof indexedDB !== 'undefined' && indexedDB) return indexedDB;
+      if (typeof window !== 'undefined' && window && window.indexedDB) return window.indexedDB;
+    } catch (e) { /* ignore */ }
+    return null;
+  }
+
+  function idbAvailable() {
+    const f = idbFactory();
+    return !!(f && typeof f.open === 'function');
+  }
+
+  function idbOpen() {
+    if (idbCache) return idbCache;
+    const factory = idbFactory();
+    if (!factory || typeof factory.open !== 'function') {
+      return Promise.reject(new Error('no_indexeddb'));
+    }
+    idbCache = new Promise(function (resolve, reject) {
+      let req;
+      try { req = factory.open(IDB_NAME, 1); }
+      catch (e) { reject(e); return; }
+      req.onupgradeneeded = function () {
+        try {
+          const db = req.result;
+          if (db && !db.objectStoreNames.contains(IDB_STORE)) {
+            db.createObjectStore(IDB_STORE, { keyPath: 'key' });
+          }
+        } catch (e) { /* ignore */ }
+      };
+      req.onsuccess = function () { resolve(req.result); };
+      req.onerror = function () { reject(req.error || new Error('idb_open_failed')); };
+    }).catch(function (err) { idbCache = null; throw err; });
+    return idbCache;
+  }
+
+  function idbTx(mode, exec) {
+    return idbOpen().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        let tx;
+        try { tx = db.transaction(IDB_STORE, mode); }
+        catch (e) { reject(e); return; }
+        let req = null;
+        try {
+          const store = tx.objectStore(IDB_STORE);
+          req = exec(store);
+        } catch (e) { reject(e); return; }
+        let result;
+        let done = false;
+        const ok = function () { if (done) return; done = true; resolve(result); };
+        const bad = function (e) { if (done) return; done = true; reject(e || new Error('idb_tx_failed')); };
+        if (req) {
+          req.onsuccess = function () { result = req.result; };
+          req.onerror = function () { bad(req.error); };
+        }
+        tx.oncomplete = ok;
+        tx.onerror = function () { bad(tx.error); };
+        tx.onabort = function () { bad(tx.error || new Error('idb_abort')); };
+      });
+    }).catch(function (err) { idbCache = null; throw err; });
+  }
+
+  function idbPut(key, raw) {
+    const rec = { key: String(key), raw: String(raw), at: Date.now() };
+    return idbTx('readwrite', function (store) { return store.put(rec); })
+      .then(function () { return rec; });
+  }
+
+  function idbGet(key) {
+    return idbTx('readonly', function (store) { return store.get(String(key)); })
+      .then(function (rec) {
+        if (!rec || typeof rec !== 'object' || typeof rec.raw !== 'string') return null;
+        return rec;
+      });
+  }
+
+  function idbRemove(key) {
+    return idbTx('readwrite', function (store) { return store.delete(String(key)); })
+      .then(function () { return true; }, function () { return false; });
+  }
+
+  const SaveStore = {
+    SAVE_BACKUP_PREFIX: SAVE_BACKUP_PREFIX,
+    MAX_SAVE_BACKUPS: MAX_SAVE_BACKUPS,
+    CONFLICT_ARCHIVE_KEY: CLOUD_CONFLICT_ARCHIVE_KEY,
+    isQuotaError: isQuotaError,
+    keys: lsAllKeys,
+    get: lsRead,
+    remove: lsRemove,
+    setLocal: lsSetSafe,
+    pruneBackups: pruneBackups,
+    backupKeys: backupKeysDesc,
+    nextBackupTimestamp: function () {
+      const now = Date.now();
+      lastBackupTs = now > lastBackupTs ? now : lastBackupTs + 1;
+      return lastBackupTs;
+    },
+    idbAvailable: idbAvailable,
+    putFallback: idbPut,
+    getFallback: idbGet,
+    removeFallback: idbRemove
+  };
+  Sky.SaveStore = Sky.SaveStore || SaveStore;
+
+  function syncQualitySetting(v) {
+    try {
+      if (Sky.Quality && typeof Sky.Quality.setSetting === 'function') Sky.Quality.setSetting(v);
+    } catch (e) { /* модуль качества необязателен */ }
+  }
+
   /* Онлайн-экономика: серверные claim-начисления доступны только когда
      Sky.Economy загружен, облако авторизовано и мы не в офлайн-паузе.
      В тестах/офлайне всегда false → работает прежний синхронный код. */
@@ -86,6 +406,15 @@
     _saveTimer: null,
     _lastTick: 0,
     _dirty: false,
+    _localSave: {
+      ok: true, storage: 'localStorage', fallback: false, pending: false,
+      error: '', message: '', at: 0
+    },
+    _saveErrorNotified: false,
+    _hadFallback: false,
+    _fallbackSeq: 0,
+    _localSavePromise: null,
+    _fallbackChain: null,
 
     /* ================= жизненный цикл ================= */
     init(preloadRaw) {
@@ -184,6 +513,7 @@
         lootNotice: null
       };
       this.game = g;
+      syncQualitySetting(g.settings && g.settings.quality);
       this.ensureDaily(true);
 
       const start = [
@@ -261,13 +591,214 @@
     },
 
     backupSave(raw) {
+      if (raw == null) return null;
+      const key = SAVE_BACKUP_PREFIX + SaveStore.nextBackupTimestamp();
+      const res = lsSetSafe(key, raw);
+      if (!res.ok) return null; // best-effort: приватный режим / переполнение
+      pruneBackups(key, MAX_SAVE_BACKUPS);
+      return key;
+    },
+
+    /* ---------- статус локальной сохранности для UI/облака ---------- */
+    saveStatus() {
+      const s = this._localSave || {};
+      return {
+        ok: s.ok !== false,
+        storage: s.storage || 'localStorage',
+        fallback: !!s.fallback,
+        pending: !!s.pending,
+        error: s.error || '',
+        message: s.message || '',
+        at: s.at || 0
+      };
+    },
+
+    _saveErrorMessage() {
+      let cloudEnabled = false;
+      let mode = '';
       try {
-        const key = 'skyname_save_backup_' + Date.now();
-        localStorage.setItem(key, raw);
-        return key;
-      } catch (e) {
-        return null; // best-effort: приватный режим / переполнение
+        if (Sky.Cloud) {
+          cloudEnabled = !!Sky.Cloud.enabled;
+          mode = Sky.Cloud.mode || '';
+        }
+      } catch (e) { /* ignore */ }
+      if (cloudEnabled) {
+        return 'Локальная копия не сохранена — прогресс уходит в облако';
       }
+      if (mode === 'web') {
+        return 'Локальная копия не сохранена. Сохраните код восстановления в профиле.';
+      }
+      return 'Локальная копия не сохранена. Сохраните код восстановления в профиле — прогресс в облаке.';
+    },
+
+    _notifySaveStatusChange() {
+      try {
+        if (Sky.Cloud && typeof Sky.Cloud._emitStatus === 'function') Sky.Cloud._emitStatus(true);
+      } catch (e) { /* ignore */ }
+    },
+
+    _setLocalSaveState(next) {
+      const prev = this._localSave || {};
+      const merged = Object.assign({
+        ok: true, storage: 'localStorage', fallback: false, pending: false,
+        error: '', message: '', at: Date.now()
+      }, prev, next || {});
+      merged.at = Date.now();
+      this._localSave = merged;
+      const changed = prev.ok !== merged.ok || prev.storage !== merged.storage ||
+        prev.fallback !== merged.fallback || prev.pending !== merged.pending ||
+        prev.error !== merged.error;
+      if (changed) {
+        try {
+          if (Sky.Bus && typeof Sky.Bus.emit === 'function') {
+            Sky.Bus.emit('save:status', this.saveStatus());
+          }
+        } catch (e) { /* ignore */ }
+        this._notifySaveStatusChange();
+      }
+      return merged;
+    },
+
+    _markLocalOk(storage, pruned) {
+      const prev = this._localSave || {};
+      const wasError = prev.ok === false;
+      if (storage === 'localStorage' && this._hadFallback) {
+        this._hadFallback = false;
+        try { SaveStore.removeFallback(C.SAVE_KEY).catch(function () {}); } catch (e) { /* ignore */ }
+      }
+      const merged = this._setLocalSaveState({
+        ok: true, storage: storage || 'localStorage',
+        fallback: storage === 'indexeddb', pending: false, error: '', message: ''
+      });
+      if (pruned) merged.pruned = true;
+      if (wasError) {
+        this._saveErrorNotified = false;
+        try {
+          if (Sky.Bus && typeof Sky.Bus.emit === 'function') {
+            Sky.Bus.emit('save:recovered', this.saveStatus());
+          }
+        } catch (e) { /* ignore */ }
+      }
+      return merged;
+    },
+
+    _markLocalFailed(err) {
+      const reason = (err && (err.name || err.message)) ? String(err.name || err.message) : String(err || 'quota');
+      const message = this._saveErrorMessage();
+      this._setLocalSaveState({
+        ok: false, storage: 'none', fallback: false, pending: false,
+        error: reason, message: message
+      });
+      if (!this._saveErrorNotified) {
+        this._saveErrorNotified = true;
+        const payload = {
+          reason: reason,
+          message: message,
+          storage: this._localSave.storage,
+          cloud: !!(Sky.Cloud && Sky.Cloud.enabled),
+          at: this._localSave.at
+        };
+        try {
+          if (Sky.Bus && typeof Sky.Bus.emit === 'function') {
+            Sky.Bus.emit('save:error', payload);
+          }
+        } catch (e) { /* ignore */ }
+        try {
+          if (Sky.UI && typeof Sky.UI.toast === 'function') Sky.UI.toast(message, 'bad', '#i-x');
+        } catch (e) { /* ignore */ }
+      }
+      return this._localSave;
+    },
+
+    _startFallbackSave(raw, origResult) {
+      const seq = ++this._fallbackSeq;
+      const wasError = !!(this._localSave && this._localSave.ok === false);
+      if (!idbAvailable()) {
+        const err = (origResult && origResult.error) || new Error('quota_exceeded');
+        this._markLocalFailed(err);
+        this._localSavePromise = Promise.resolve(this.saveStatus());
+        return { ok: false, storage: 'none', fallback: false, error: err };
+      }
+      this._hadFallback = true;
+      this._setLocalSaveState({
+        ok: true, storage: 'indexeddb', fallback: true, pending: true,
+        error: '', message: ''
+      });
+      const store = SaveStore;
+      const run = function () { return store.putFallback(C.SAVE_KEY, raw); };
+      const chain = (this._fallbackChain || Promise.resolve()).catch(function () {}).then(run);
+      this._fallbackChain = chain.catch(function () {});
+      this._localSavePromise = chain.then(function () {
+        if (seq !== S._fallbackSeq) return S.saveStatus();
+        S._markLocalOk('indexeddb', false);
+        if (wasError) {
+          S._saveErrorNotified = false;
+          try {
+            if (Sky.Bus && typeof Sky.Bus.emit === 'function') Sky.Bus.emit('save:recovered', S.saveStatus());
+          } catch (e) { /* ignore */ }
+        }
+        return S.saveStatus();
+      }, function (err) {
+        if (seq !== S._fallbackSeq) return S.saveStatus();
+        S._markLocalFailed(err);
+        return S.saveStatus();
+      });
+      return { ok: true, storage: 'indexeddb', fallback: true, pending: true };
+    },
+
+    flushLocalSave() {
+      if (this._localSavePromise && typeof this._localSavePromise.then === 'function') {
+        return this._localSavePromise.then(() => this.saveStatus(), () => this.saveStatus());
+      }
+      return Promise.resolve(this.saveStatus());
+    },
+
+    _writeLocal(raw) {
+      const res = lsSetSafe(C.SAVE_KEY, raw);
+      if (res.ok) {
+        this._fallbackSeq++;
+        this._markLocalOk('localStorage', res.pruned);
+        return { ok: true, storage: 'localStorage', pruned: !!res.pruned };
+      }
+      return this._startFallbackSave(raw, res);
+    },
+
+    /* На старте: поднять асинхронную копию из IndexedDB, если она свежее
+       localStorage. Возвращает актуальный raw для облака/State.init. */
+    recoverLocalRaw(localRaw) {
+      if (!idbAvailable()) return Promise.resolve(localRaw);
+      return SaveStore.getFallback(C.SAVE_KEY).catch(function () { return null; }).then((rec) => {
+        if (!rec || typeof rec.raw !== 'string' || !rec.raw) return localRaw;
+        this._hadFallback = true;
+        const fbPending = this._parseSaveObject(rec.raw);
+        const fbValid = !!(fbPending && this._validSaveObject(fbPending));
+        if (!fbValid) return localRaw;
+        const locPending = localRaw ? this._parseSaveObject(localRaw) : null;
+        const locValid = !!(locPending && this._validSaveObject(locPending));
+        let useFb = !localRaw || !locValid;
+        if (!useFb) {
+          const fbSeen = Number(fbPending.lastSeen) || Number(rec.at) || 0;
+          const locSeen = Number(locPending.lastSeen) || 0;
+          if (fbSeen >= locSeen) useFb = true;
+        }
+        if (!useFb) {
+          this._hadFallback = false;
+          try { SaveStore.removeFallback(C.SAVE_KEY).catch(function () {}); } catch (e) { /* ignore */ }
+          return localRaw;
+        }
+        const copied = lsSetSafe(C.SAVE_KEY, rec.raw);
+        if (copied.ok) {
+          this._hadFallback = false;
+          try { SaveStore.removeFallback(C.SAVE_KEY).catch(function () {}); } catch (e) { /* ignore */ }
+          this._markLocalOk('localStorage', copied.pruned);
+        } else {
+          this._setLocalSaveState({
+            ok: true, storage: 'indexeddb', fallback: true, pending: false,
+            error: '', message: ''
+          });
+        }
+        return rec.raw;
+      });
     },
 
     // Версия формата сейва. Сервер хранит v как есть и принимает и число,
@@ -584,8 +1115,9 @@
           if ((Number(g.tutorial) || 0) < 6) g.offlineSummary = null;
           this.tick(true);
           this.syncBuilders();
+          syncQualitySetting(g.settings && g.settings.quality);
           if (usedPreload) {
-            try { localStorage.setItem(C.SAVE_KEY, JSON.stringify(g)); } catch (e) { /* ignore */ }
+            this._writeLocal(JSON.stringify(g));
           }
           this._dirty = false;
           // Старому сейву без playerId выдали новый — сохраняем.
@@ -599,7 +1131,7 @@
       if (!this.game) return;
       this.game.lastSeen = Date.now();
       const raw = JSON.stringify(this.game);
-      try { localStorage.setItem(C.SAVE_KEY, raw); } catch (e) { /* ignore */ }
+      const local = this._writeLocal(raw);
       this._dirty = false;
       if (Sky.Platform && Sky.Platform.save) Sky.Platform.save(raw);
       /* Облако — отдельный слой: локальный сейв остаётся кэшем,
@@ -607,6 +1139,7 @@
       if (Sky.Cloud && Sky.Cloud.queue) {
         try { Sky.Cloud.queue(raw); } catch (e) { /* ignore */ }
       }
+      return local;
     },
 
     /* Интервал 15с: пишем только при реальных изменениях. Без изменений
@@ -632,6 +1165,8 @@
 
     reset() {
       try { localStorage.removeItem(C.SAVE_KEY); } catch (e) { /* ignore */ }
+      this._hadFallback = false;
+      try { SaveStore.removeFallback(C.SAVE_KEY).catch(function () {}); } catch (e) { /* ignore */ }
       this.newGame();
       Sky.Bus.emit('game:reset');
     },
@@ -3509,6 +4044,7 @@
     /* ================= настройки ================= */
     setSetting(k, v) {
       this.game.settings[k] = v;
+      if (k === 'quality') syncQualitySetting(v);
       this.changed();
     },
 

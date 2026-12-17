@@ -5,6 +5,19 @@
   const Iso = Sky.Iso;
   const C = Sky.Config;
 
+  function qAllows(kind) {
+    try {
+      if (Sky.Quality && typeof Sky.Quality.allows === 'function') return Sky.Quality.allows(kind);
+    } catch (e) { /* ignore */ }
+    return true;
+  }
+  function qReduced() {
+    try {
+      if (Sky.Quality && typeof Sky.Quality.reducedMotion === 'function') return Sky.Quality.reducedMotion();
+    } catch (e) { /* ignore */ }
+    return false;
+  }
+
   // Здания с полностью статичным артом (без b.t, без ранговых вымпелов)
   // и только на 1 уровне: с 2 уровня арт рисует анимированный флаг ранга.
   const STATIC_BUILDING_MAX_LV = { yadrostrel: 1, rock_thrower: 1, masters_house: 1 };
@@ -1341,10 +1354,15 @@
 
     /* ================= цикл ================= */
     update(dt, now) {
+      const motion = qAllows('motion') && !qReduced();
       this._t += dt;
-      this.bob = Math.sin(this._t * 2.2);
-      if (Sky.Art && Sky.Art.FX) Sky.Art.FX.update(dt);
-      this.updateSmoke(dt);
+      this.bob = motion ? Math.sin(this._t * 2.2) : 0;
+      if (Sky.Art && Sky.Art.FX) {
+        if (qAllows('particles')) Sky.Art.FX.update(dt);
+        else if (typeof Sky.Art.FX.clear === 'function') Sky.Art.FX.clear();
+      }
+      if (qAllows('particles')) this.updateSmoke(dt);
+      else if (this._smoke && this._smoke.length) this._smoke.length = 0;
       this.updatePatrol(dt);
       this._stumpT = (this._stumpT || 0) + dt;
       if (this._stumpT > 2) { this._stumpT = 0; this.stripStumps(); }
@@ -1354,6 +1372,7 @@
 
     drawClouds(ctx, now) {
       if (!this.cloudSprite) return;
+      if (!qAllows('decor')) return;
       const t = now * 0.000009;
       const span = Iso.W + 520;
       const camDX = (Iso.cam.x - 22) * 12;
@@ -1417,6 +1436,7 @@
     },
 
     drawSmoke(ctx) {
+      if (!qAllows('particles')) return;
       const list = this._smoke;
       if (!list || !list.length) return;
       ctx.save();
@@ -1815,7 +1835,7 @@
             A.unitDirIndex(u.id, dirDeg),
             moving ? Math.floor(now / 1000 * 10 + u.seed) % 6 : Math.floor(now / 1000 * 4 + u.seed) % 2)
         : null;
-      const bob = Math.sin(now * 0.004 + u.seed) * 1.2;
+      const bob = (qAllows('motion') && !qReduced()) ? Math.sin(now * 0.004 + u.seed) * 1.2 : 0;
       if (rec) {
         const sh = rec.w * 0.15;
         ctx.save();
@@ -1961,7 +1981,10 @@
           const p = Iso.project(d.x, d.y);
           const spr = this.decorSprite(d);
           const amp = d.kind === 'flowers' ? 0.035 : d.kind === 'grass' ? 0.03 : d.kind === 'tree' ? 0.022 : 0.016;
-          const sway = Math.sin(now * 0.0013 + d.phase) * amp + Math.sin(now * 0.0027 + d.phase * 1.9) * amp * 0.4;
+          const swayOn = qAllows('motion') && !qReduced();
+          const sway = swayOn
+            ? (Math.sin(now * 0.0013 + d.phase) * amp + Math.sin(now * 0.0027 + d.phase * 1.9) * amp * 0.4)
+            : 0;
           ctx.save();
           ctx.translate(p.x, p.y);
           ctx.rotate(sway);
@@ -1989,7 +2012,7 @@
 
       this.drawSmoke(ctx);
 
-      if (Sky.Art && Sky.Art.FX) Sky.Art.FX.draw(ctx);
+      if (Sky.Art && Sky.Art.FX && qAllows('particles')) Sky.Art.FX.draw(ctx);
 
       Iso.end(ctx);
 
@@ -2239,6 +2262,7 @@
 
     drawBirds(ctx, now) {
       if (!Sky.Art || !Sky.Art.drawBird) return;
+      if (!qAllows('decor')) return;
       if (!this._birds) {
         let seed = 505;
         const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
@@ -2267,6 +2291,7 @@
 
     drawButterflies(ctx, now) {
       if (!Sky.Art || !Sky.Art.drawButterfly) return;
+      if (!qAllows('decor')) return;
       if (!this._flies) {
         this._flies = (this.decor || [])
           .filter(d => d.kind === 'flowers')

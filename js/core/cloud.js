@@ -33,6 +33,8 @@
   const LOCK_NAME = 'skyname-cloud-sync';
   const CHANNEL_NAME = 'skyname-cloud-v1';
   const RECOVERY_PREFIX = 'SKYNEW1.';
+  const ARCHIVE_MAX_ENTRIES = 3;
+  const ARCHIVE_MAX_CHARS = 900 * 1024;
 
   Cloud.enabled = false;
   Cloud.mode = '';
@@ -106,13 +108,28 @@
     else if (pending) state = 'dirty';
     else if (mode && Cloud._everSynced) state = 'saved';
     else state = 'local';
+    let localState = 'ok';
+    let localError = '';
+    let localMessage = '';
+    try {
+      const S = Sky.State;
+      if (S && typeof S.saveStatus === 'function') {
+        const ls = S.saveStatus();
+        localState = ls.ok ? (ls.storage || 'localStorage') : 'failed';
+        localError = ls.ok ? '' : (ls.error || 'save_failed');
+        localMessage = ls.ok ? '' : (ls.message || '');
+      }
+    } catch (e) { /* ignore */ }
     return {
       state: state,
       lastSyncAt: Cloud._lastSyncAt || null,
       lastError: Cloud._lastError || '',
       rev: Cloud.rev,
       pending: pending,
-      mode: mode
+      mode: mode,
+      localState: localState,
+      localError: localError,
+      localMessage: localMessage
     };
   };
 
@@ -121,7 +138,8 @@
     try { s = Cloud.status(); } catch (e) { return null; }
     const key = [
       s.state, s.pending ? 1 : 0, s.rev, s.mode || '',
-      s.lastSyncAt || 0, s.lastError || ''
+      s.lastSyncAt || 0, s.lastError || '',
+      s.localState || '', s.localError || '', s.localMessage || ''
     ].join('|');
     if (force || key !== Cloud._statusKey) {
       Cloud._statusKey = key;
@@ -182,18 +200,41 @@
   }
 
   /* Сохранение конфликтного бэкапа без безвозвратной потери старых:
-     предыдущий CONFLICT_KEY уходит в CONFLICT_PREV_KEY (и архив до 5). */
+     предыдущий CONFLICT_KEY уходит в CONFLICT_PREV_KEY и в ротируемый
+     архив (не больше ARCHIVE_MAX_ENTRIES записей и ARCHIVE_MAX_CHARS). */
+  function trimConflictArchive(list) {
+    const out = Array.isArray(list) ? list.filter(function (x) {
+      return typeof x === 'string' && x;
+    }) : [];
+    while (out.length > ARCHIVE_MAX_ENTRIES) out.shift();
+    let chars = 0;
+    for (let i = 0; i < out.length; i++) chars += out[i].length;
+    while (out.length && chars > ARCHIVE_MAX_CHARS) {
+      const dropped = out.shift();
+      chars -= dropped.length;
+    }
+    return out;
+  }
+
   function pushConflictArchive(raw) {
-    if (!raw) return;
+    if (!raw || typeof raw !== 'string') return;
     let archive = [];
     try {
       const parsed = JSON.parse(readLS(CONFLICT_ARCHIVE_KEY) || '[]');
-      if (Array.isArray(parsed)) archive = parsed;
+      if (Array.isArray(parsed)) archive = parsed.filter(function (x) { return typeof x === 'string'; });
     } catch (e) { archive = []; }
     if (archive[archive.length - 1] === raw) return;
+    archive = archive.filter(function (x) { return x !== raw; });
     archive.push(raw);
-    while (archive.length > 5) archive.shift();
-    writeLS(CONFLICT_ARCHIVE_KEY, JSON.stringify(archive));
+    archive = trimConflictArchive(archive);
+    while (true) {
+      if (!archive.length) {
+        removeLS(CONFLICT_ARCHIVE_KEY);
+        return;
+      }
+      if (lsSetSafe(CONFLICT_ARCHIVE_KEY, JSON.stringify(archive))) return;
+      archive.shift();
+    }
   }
 
   function backupConflict(raw) {
@@ -234,8 +275,38 @@
     try { return localStorage.getItem(key) || ''; } catch (e) { return ''; }
   }
 
+  function lsSetSafe(key, value) {
+    try {
+      const SS = Sky.SaveStore;
+      if (SS && typeof SS.setLocal === 'function') {
+        const res = SS.setLocal(key, value);
+        return !!(res && res.ok);
+      }
+    } catch (e) { /* fallback ниже */ }
+    try { localStorage.setItem(key, String(value)); return true; } catch (e) { return false; }
+  }
+
   function writeLS(key, value) {
-    try { localStorage.setItem(key, String(value)); } catch (e) { /* ignore */ }
+    lsSetSafe(key, value);
+  }
+
+  /* Локальная копия сейва: при переполнении localStorage — IndexedDB. */
+  function writeSaveLocal(key, raw) {
+    try {
+      const SS = Sky.SaveStore;
+      if (SS && typeof SS.setLocal === 'function') {
+        const res = SS.setLocal(key, raw);
+        if (res && res.ok) return true;
+        if (typeof SS.putFallback === 'function' && typeof SS.idbAvailable === 'function' && SS.idbAvailable()) {
+          try {
+            const p = SS.putFallback(key, raw);
+            if (p && typeof p.catch === 'function') p.catch(function () {});
+          } catch (e) { /* ignore */ }
+        }
+        return false;
+      }
+    } catch (e) { /* ignore */ }
+    return lsSetSafe(key, raw);
   }
 
   function removeLS(key) {
@@ -461,7 +532,7 @@
         g.playerId = id;
         try {
           raw = JSON.stringify(g);
-          if (Sky.Config && Sky.Config.SAVE_KEY) writeLS(Sky.Config.SAVE_KEY, raw);
+          if (Sky.Config && Sky.Config.SAVE_KEY) writeSaveLocal(Sky.Config.SAVE_KEY, raw);
         } catch (e) { /* ignore */ }
       }
     }
@@ -1173,7 +1244,7 @@
       return { ok: false, error: 'no_backup' };
     }
     const saveKey = saveKeyName();
-    writeLS(saveKey, b.save);
+    writeSaveLocal(saveKey, b.save);
     const player = String(b.player || '').toLowerCase();
     const token = String(b.token || '').toLowerCase();
     if (isHex(player, 32)) writeLS(ID_KEY, player); else removeLS(ID_KEY);
@@ -1271,6 +1342,13 @@
          отправки — после reload серверный сейв импортированного игрока
          станет источником истины. */
       removeLS(saveKeyName());
+      try {
+        const SS = Sky.SaveStore;
+        if (SS && typeof SS.removeFallback === 'function') {
+          const p = SS.removeFallback(saveKeyName());
+          if (p && typeof p.catch === 'function') p.catch(function () {});
+        }
+      } catch (e) { /* ignore */ }
       Cloud.localRaw = null;
       Cloud._dirty = null;
       Cloud._lastPushed = '';
@@ -1383,6 +1461,14 @@
         removeLS(RECOVERY_ACK_KEY);
         removeLS(TOKEN_KEY);
         removeLS(ID_KEY);
+        removeLS(saveKeyName());
+        try {
+          const SS = Sky.SaveStore;
+          if (SS && typeof SS.removeFallback === 'function') {
+            const p = SS.removeFallback(saveKeyName());
+            if (p && typeof p.catch === 'function') p.catch(function () {});
+          }
+        } catch (e) { /* ignore */ }
         resetRetryBackoff();
         clearQueueTimer();
         setDeferred(false);
@@ -1399,6 +1485,11 @@
       return { ok: false, error: 'offline' };
     });
   };
+
+  /* Внутренние помощники для тестов сохранности локальных бэкапов. */
+  Cloud._backupConflict = backupConflict;
+  Cloud._pushConflictArchive = pushConflictArchive;
+  Cloud._trimConflictArchive = trimConflictArchive;
 
   /* Ответ на cloud:conflict в main.js. */
   if (Sky.Bus && Sky.Bus.on) {

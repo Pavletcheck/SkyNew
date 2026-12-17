@@ -521,13 +521,19 @@
 
   function frame(ts) {
     requestAnimationFrame(frame);
+    const Q = Sky.Quality;
     // Вкладка/окно скрыто — не тратим батарею и не греем устройство.
-    if (document.hidden) { lastDraw = 0; last = ts; return; }
+    if (document.hidden) {
+      lastDraw = 0; last = ts;
+      if (Q && typeof Q.setHidden === 'function') Q.setHidden(true);
+      return;
+    }
+    if (Q && typeof Q.setHidden === 'function') Q.setHidden(false);
     // Сцена ещё не открыта (лоадер/гейт 12+): рисовать нечего.
     if (!Scenes.current) { last = ts; return; }
-    /* Все сцены, включая деревню, — до 60 fps; 120-герцовые экраны
-       ограничиваем, чтобы не жечь батарею впустую. */
-    const capFps = 60;
+    /* Целевая частота зависит от качества: high/auto — до 60 fps,
+       low/auto-degraded — 30 fps. 120-герцовые экраны ограничиваем. */
+    const capFps = (Q && typeof Q.targetFps === 'function') ? Q.targetFps() : 60;
     if (lastDraw && ts - lastDraw < (1000 / capFps) - 2) return;
     lastDraw = ts;
     // реальное время кадра — для метра FPS (без потолка 0.05)
@@ -540,6 +546,9 @@
     const sc = Scenes.current;
     const iso = Sky.Iso;
     if (!iso.ctx) return;
+    const perf = (typeof performance !== 'undefined' && performance && typeof performance.now === 'function')
+      ? performance : null;
+    const workStart = perf ? perf.now() : ts;
 
     if (sc && sc.update) {
       try { sc.update(dt, ts); } catch (e) { console.error('[update]', e); }
@@ -550,6 +559,15 @@
     ctx.clearRect(0, 0, iso.W, iso.H);
     if (sc && sc.draw) {
       try { sc.draw(ctx, ts); } catch (e) { console.error('[draw]', e); }
+    }
+
+    if (Q && typeof Q.sampleFrame === 'function') {
+      try {
+        const workMs = (perf ? perf.now() : ts) - workStart;
+        // Если кадры явно проваливаются (ниже ~20 fps), учитываем и интервал.
+        const sample = (rawDt > 0.05) ? Math.max(workMs, rawDt * 1000) : workMs;
+        Q.sampleFrame(sample);
+      } catch (e) { /* ignore */ }
     }
 
     frameCount++;
@@ -721,6 +739,23 @@
     let localRaw = null;
     try { localRaw = localStorage.getItem(C.SAVE_KEY); } catch (e) { /* ignore */ }
 
+    /* Если в прошлый раз localStorage не вместил сейв, он лежит в IndexedDB.
+       Поднимаем его до Cloud.init/State.init; не блокируем запуск дольше 1.6 с. */
+    if (Sky.State && typeof Sky.State.recoverLocalRaw === 'function') {
+      let fbTimer = 0;
+      try {
+        const rec = Sky.State.recoverLocalRaw(localRaw);
+        const picked = await Promise.race([
+          Promise.resolve(rec).catch(function () { return localRaw; }),
+          new Promise(function (resolve) {
+            fbTimer = setTimeout(function () { resolve(localRaw); }, 1600);
+          })
+        ]);
+        if (typeof picked === 'string' && picked) localRaw = picked;
+      } catch (e) { /* работаем с тем, что есть */ }
+      if (fbTimer) clearTimeout(fbTimer);
+    }
+
     if (Sky.Cloud && Sky.Cloud.init) {
       const initPromise = Sky.Cloud.init(localRaw);
       initPromise.catch(function () { /* ошибка уже отражена в offlineResult */ });
@@ -747,7 +782,11 @@
       }
     }
 
-    Sky.State.init(cloud && cloud.save ? JSON.stringify(cloud.save) : null);
+    Sky.State.init(cloud && cloud.save ? JSON.stringify(cloud.save) : localRaw);
+
+    try {
+      if (Sky.Quality && typeof Sky.Quality.refresh === 'function') Sky.Quality.refresh();
+    } catch (e) { /* ignore */ }
 
     /* Идентификатор для платежей должен совпадать с облачным. */
     if (cloud && cloud.mode !== 'vk' && Sky.Cloud.webId && Sky.State.game) {
