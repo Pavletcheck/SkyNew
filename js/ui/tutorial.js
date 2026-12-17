@@ -178,10 +178,10 @@
       if (step === 4) {
         const placing = Sky.Village && Sky.Village.placing;
         const shop = document.querySelector('#scene-ui .shop');
-        const cannonCard = document.querySelector('#scene-ui .shop [data-type="cannon"]');
+        const yadrostrelCard = document.querySelector('#scene-ui .shop [data-type="yadrostrel"]');
         let text = base.text;
         if (placing) text = 'Поставь Ядрострел и нажми «Готово».';
-        else if (shop && cannonCard) text = 'Выбери Ядрострел в магазине — он бесплатен.';
+        else if (shop && yadrostrelCard) text = 'Выбери Ядрострел в магазине — он бесплатен.';
         return { icon: base.icon, title: base.title, text };
       }
       return base;
@@ -205,7 +205,7 @@
       }
       // M2: шаг 4 не зависает, если Ядрострел уже стоит/лимит выбран —
       // считаем шаг выполненным по факту наличия Ядрострела.
-      if (t === 4 && S.countOf && S.countOf('cannon') > 0) {
+      if (t === 4 && S.countOf && S.countOf('yadrostrel') > 0) {
         this.advanceTo(5);
         return;
       }
@@ -376,7 +376,7 @@
     },
 
     resolveTarget(step) {
-      if (step === 1) return this.buildingTarget('gold_mine');
+      if (step === 1) return this.buildingTarget('gold_vein');
       if (step === 2) {
         // Открыта панель армии — ведём на карточку Рыцаря.
         const knight = document.querySelector('#scene-ui .sky-army .unit-card[data-unit="knight"]') ||
@@ -387,12 +387,12 @@
         const train = document.querySelector('#scene-ui .sky-sheet [data-act="train"]');
         const trainT = visibleRect(train, 6);
         if (trainT) return trainT;
-        return this.buildingTarget('barracks');
+        return this.buildingTarget('training_yard');
       }
       if (step === 3) return this.dockTarget('attack');
       if (step === 4) {
-        const cannonCard = document.querySelector('#scene-ui .shop [data-type="cannon"]');
-        const cardT = visibleRect(cannonCard, 6);
+        const yadrostrelCard = document.querySelector('#scene-ui .shop [data-type="yadrostrel"]');
+        const cardT = visibleRect(yadrostrelCard, 6);
         if (cardT) return cardT;
         const ok = document.getElementById('pb-ok');
         if (ok && Sky.Village && Sky.Village.placing) {
@@ -405,7 +405,7 @@
         const up = document.querySelector('#scene-ui .sky-sheet [data-act="upgrade"]');
         const upT = visibleRect(up, 6);
         if (upT) return upT;
-        return this.buildingTarget('townhall');
+        return this.buildingTarget('citadel');
       }
       return null;
     },

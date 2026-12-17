@@ -16,7 +16,7 @@
   const BG_BUDGET_MOBILE = 20 * 1024 * 1024;
   const BG_BUDGET_MOBILE_LOW = 12 * 1024 * 1024;
   const VILLAGE_ANGLED = {
-    air_defense: 1, xbow: 1, inferno_tower: 1
+    sky_shield: 1, ballista: 1, sun_lighthouse: 1
   };
 
   function num(v, def) {
@@ -123,7 +123,7 @@
   }
 
   /* Пути в манифесте бывают и от корня сайта (assets3d/...), и рядом
-     с манифестом (cannon/...). Пробуем оба варианта без лишних ошибок. */
+     с манифестом (yadrostrel/...). Пробуем оба варианта без лишних ошибок. */
   function resolveCandidates(path, manifestAbs) {
     const p = String(path);
     const out = [];
@@ -927,7 +927,7 @@
           pushLv(lv + 1);
           const part = this._collectBuildingPaths(b.type, levels, {
             angle: this._villageAngle(b.type),
-            states: b.type === 'hidden_tesla' ? ['main', 'hidden'] : null
+            states: b.type === 'lightning_rod' ? ['main', 'hidden'] : null
           });
           for (let k = 0; k < part.length; k++) out.push(part[k]);
         }
@@ -940,7 +940,7 @@
           const part = this._collectBuildingPaths(type, [1], {
             angle: 0,
             thumbOnly: true,
-            states: type === 'hidden_tesla' ? ['main', 'hidden'] : null
+            states: type === 'lightning_rod' ? ['main', 'hidden'] : null
           });
           for (let k = 0; k < part.length; k++) out.push(part[k]);
         }
@@ -1106,7 +1106,7 @@
           const lv = Math.max(1, Math.round(num(b.level, 1)) || 1);
           push(this._collectBuildingPaths(b.type, [lv + 1, lv + 2], {
             angle: this._villageAngle(b.type),
-            states: b.type === 'hidden_tesla' ? ['main', 'hidden'] : null
+            states: b.type === 'lightning_rod' ? ['main', 'hidden'] : null
           }));
         }
       }
@@ -1142,7 +1142,7 @@
           levels.sort((a, b2) => a - b2);
           push(this._collectBuildingPaths(b.type, levels, {
             angle: this._villageAngle(b.type),
-            states: b.type === 'hidden_tesla' ? ['main', 'hidden'] : null
+            states: b.type === 'lightning_rod' ? ['main', 'hidden'] : null
           }));
         }
         // 5) все визуальные тиры текущей армии
@@ -1365,7 +1365,7 @@
 
     /*
      * Кадр здания.
-     * type  — 'cannon', 'wall', ...
+     * type  — 'yadrostrel', 'wall', ...
      * level — уровень (если нет — ближайший доступный)
      * angle — градусы для вращающихся (0 = +X), выбирается ближайший
      * shape — 'single'|'end'|'straight'|'corner'|'tee'|'cross'
@@ -1464,7 +1464,7 @@
 
     /*
      * Кадр разрушенного здания (низкая проходимая куча обломков).
-     * type  — 'cannon', 'townhall', 'wall', ...
+     * type  — 'yadrostrel', 'citadel', 'wall', ...
      * level — ближайший доступный (в пилоте только 1 и 10)
      * angle — ближайший ракурс из files (0, если ракурсов нет)
      * -> { img, ax, ay, w, h, scale } | null

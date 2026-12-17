@@ -23,7 +23,7 @@ vm.createContext(ctx);
 const files = [
   'js/config.js', 'js/core/iso.js', 'js/core/bus.js', 'js/core/scenes.js',
   'js/core/save_schema.js', 'js/core/rewards.js',
-  'js/data/buildings.js', 'js/data/traps.js', 'js/data/units.js', 'js/data/townhall.js',
+  'js/data/buildings.js', 'js/data/traps.js', 'js/data/units.js', 'js/data/citadel.js',
   'js/data/spells.js', 'js/data/index.js', 'js/data/econ.js',
   'js/pve/levels.js', 'js/pve/layouts_data.js', 'js/pve/layouts.js', 'js/pve/campaign.js',
   'js/core/state.js', 'js/core/progress.js',
@@ -47,7 +47,7 @@ function satisfyCitadelGate(targetTH) {
   if (!S.game.pve.stars) S.game.pve.stars = {};
   S.game.pve.stars[gate.bossId] = 3;
   for (const b of S.game.buildings) {
-    if (b.type === 'townhall' || b.type === 'wall' || b.type === 'builder_hut') continue;
+    if (b.type === 'citadel' || b.type === 'wall' || b.type === 'masters_house') continue;
     if (!b.level || b.level <= 0) continue;
     const max = S.maxLevelFor(b.type);
     if (max > b.level) b.level = max;
@@ -81,7 +81,7 @@ function setStorages(type, count, level, x0) {
 
 // Стартовой пушки больше нет — тестам она нужна явно (бесплатно и сразу).
 function placeCannon(x, y) {
-  return S.place('cannon', x == null ? 24 : x, y == null ? 17 : y, true);
+  return S.place('yadrostrel', x == null ? 24 : x, y == null ? 17 : y, true);
 }
 
 S.newGame();
@@ -91,8 +91,8 @@ g.obstacles = [];
 g.lastObstacle = Date.now();
 
 ok('стартовых зданий 9', g.buildings.length === 9, g.buildings.length);
-ok('на старте нет пушки', !g.buildings.some(b => b.type === 'cannon'));
-const startMine = g.buildings.find(b => b.type === 'gold_mine');
+ok('на старте нет пушки', !g.buildings.some(b => b.type === 'yadrostrel'));
+const startMine = g.buildings.find(b => b.type === 'gold_vein');
 const startMinePending = S.pendingLoot(startMine);
 ok('стартовая жила копит 50 золота', startMine.stored === 50 &&
   startMinePending >= 50 && startMinePending <= 51, { stored: startMine.stored, pending: startMinePending });
@@ -100,8 +100,8 @@ ok('TH = 1', S.thLevel() === 1);
 ok('ёмкость золота 2500', S.capacity('gold') === 2500, S.capacity('gold'));
 ok('армия 20', S.armyCap() === 20, S.armyCap());
 ok('бригад 2', S.game.builders === 2);
-ok('лимит пушек на TH1 = 1', S.limitOf('cannon') === 1);
-ok('башня лучников закрыта', S.unlocked('archer_tower') === false);
+ok('лимит пушек на TH1 = 1', S.limitOf('yadrostrel') === 1);
+ok('башня лучников закрыта', S.unlocked('arbalest_tower') === false);
 
 /* ================= ПвЕ: 50 уровней, регионы, звёзды ================= */
 {
@@ -168,7 +168,7 @@ ok('башня лучников закрыта', S.unlocked('archer_tower') === 
 
 // добыча
 g.resources.gold = 0;
-const mine = g.buildings.find(b => b.type === 'gold_mine');
+const mine = g.buildings.find(b => b.type === 'gold_vein');
 mine.lastCollect = Date.now() - 3600 * 1000;
 const pending = S.pendingLoot(mine);
 ok('шахта накопила > 0', pending > 0, pending);
@@ -177,15 +177,15 @@ ok('сбор добавил золото', got > 0 && S.amount('gold') === got, 
 
 // улучшение
 g.resources.gold = 100000;
-const cannon = placeCannon().building;
+const yadrostrel = placeCannon().building;
 const before = S.amount('gold');
-const up = S.upgrade(cannon.uid);
+const up = S.upgrade(yadrostrel.uid);
 ok('пушка улучшается', up.ok, up);
 ok('списано золото', S.amount('gold') < before);
 ok('бригада занят', S.freeBuilders() === 1, S.freeBuilders());
-cannon.upEnd = Date.now() - 1;
+yadrostrel.upEnd = Date.now() - 1;
 S.tick(true);
-ok('пушка стала 2 ур.', cannon.level === 2, cannon.level);
+ok('пушка стала 2 ур.', yadrostrel.level === 2, yadrostrel.level);
 ok('бригада освободился', S.freeBuilders() === 2);
 
 // ратуша
@@ -202,12 +202,12 @@ for (let i = 0; i < 9; i++) {
 }
 ok('TH = 10', S.thLevel() === 10, S.thLevel());
 ok('бригад на TH10 = 2 (два домика)', S.game.builders === 2, S.game.builders);
-ok('лимит пушек на TH10 = 6', S.limitOf('cannon') === 6, S.limitOf('cannon'));
+ok('лимит пушек на TH10 = 6', S.limitOf('yadrostrel') === 6, S.limitOf('yadrostrel'));
 ok('стены открыты', S.limitOf('wall') === 275, S.limitOf('wall'));
 ok('TH11 недоступен', !S.upgrade(S.th().uid).ok);
 
 // размещение
-const p = S.place('archer_tower', 30, 26);
+const p = S.place('arbalest_tower', 30, 26);
 ok('башня лучников строится', p.ok, p);
 if (p.ok) {
   p.building.upEnd = Date.now() - 1;
@@ -262,7 +262,7 @@ ok('гемы за звёзды (1 за звезду)', S.amount('gems') === gems
 // все здания имеют уровни и лимиты
 for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   ok('уровни ' + id, def.levels.length > 0 && def.levels[0].lvl === 1, def.levels.length);
-  ok('лимит ' + id, S.limitOf(id) > 0 || id === 'townhall', S.limitOf(id));
+  ok('лимит ' + id, S.limitOf(id) > 0 || id === 'citadel', S.limitOf(id));
 }
 
 /* ================= регрессии по BUG_AUDIT ================= */
@@ -270,7 +270,7 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
 // №20: улучшение героя идёт по таймеру и занимает бригаду
 {
   S.game.resources.dark = 1e6;
-  const altar = S.place('hero_altar', 10, 4);
+  const altar = S.place('heroes_hall', 10, 4);
   ok('№20 алтарь героев ставится', altar.ok, altar);
   if (altar.ok) { altar.building.upEnd = Date.now() - 1; S.tick(true); }
   ok('№20 алтарь достроен', S.heroAltarLevel() > 0, S.heroAltarLevel());
@@ -278,8 +278,8 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   const hire = S.upgradeHero('king');
   ok('№20 герой нанят (1 ур. мгновенно)', hire.ok && S.heroLevel('king') === 1, hire);
 
-  const cannon10 = S.game.buildings.find(b => b.type === 'cannon');
-  const mine10 = S.game.buildings.find(b => b.type === 'gold_mine');
+  const cannon10 = S.game.buildings.find(b => b.type === 'yadrostrel');
+  const mine10 = S.game.buildings.find(b => b.type === 'gold_vein');
   const j1 = S.upgrade(cannon10.uid);
   const j2 = S.upgrade(mine10.uid);
   ok('№20 все бригады заняты', j1.ok && j2.ok && S.freeBuilders() === 0, { j1, j2, free: S.freeBuilders() });
@@ -346,7 +346,7 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   S.newGame();
   const cap = S.capacity('gold');
   S.game.resources.gold = cap;
-  const mine = S.game.buildings.find(b => b.type === 'gold_mine');
+  const mine = S.game.buildings.find(b => b.type === 'gold_vein');
   mine.lastCollect = Date.now() - 3 * 3600 * 1000;
   const before = S.pendingLoot(mine);
   let full = 0;
@@ -387,7 +387,7 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
     S.tick(true);
   }
   ok('№7 TH = 3', S.thLevel() === 3, S.thLevel());
-  const hut = S.place('builder_hut', 5, 5);
+  const hut = S.place('masters_house', 5, 5);
   ok('№7 третий домик ставится', hut.ok, hut);
   if (hut.ok) hut.building.upEnd = Date.now() - 1;
   S.tick(true);
@@ -402,25 +402,25 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
 {
   S.game.resources.gold = 100000;
   S.game.resources.elixir = 100000;
-  const cannon = placeCannon().building;
-  const mine = S.game.buildings.find(b => b.type === 'gold_mine');
-  const j1 = S.upgrade(cannon.uid);
+  const yadrostrel = placeCannon().building;
+  const mine = S.game.buildings.find(b => b.type === 'gold_vein');
+  const j1 = S.upgrade(yadrostrel.uid);
   const j2 = S.upgrade(mine.uid);
   ok('№7 доп.: 2 бригады заняты', j1.ok && j2.ok && S.freeBuilders() === 0, { j1, j2, free: S.freeBuilders() });
 
-  const hut = S.place('builder_hut', 5, 5);
+  const hut = S.place('masters_house', 5, 5);
   ok('№7 доп.: домик ставится без свободного бригады', hut.ok && hut.building.level === 1 && hut.building.upEnd == null, hut);
   ok('№7 доп.: третий домик дал 3 бригады', S.game.builders === 3 && S.buildersForTH() === 3, { builders: S.game.builders, calc: S.buildersForTH() });
 
   S.sell(hut.building.uid);
   ok('№7 доп.: продажа домика уменьшает бригад', S.game.builders === 2, S.game.builders);
-  for (const b of S.game.buildings.filter(x => x.type === 'builder_hut')) S.sell(b.uid);
+  for (const b of S.game.buildings.filter(x => x.type === 'masters_house')) S.sell(b.uid);
   ok('№7 доп.: бригад не меньше 1', S.game.builders === 1, S.game.builders);
 }
 
 // №9: тренировка требует достроенную казарму
 {
-  S.game.buildings = S.game.buildings.filter(b => b.type !== 'barracks');
+  S.game.buildings = S.game.buildings.filter(b => b.type !== 'training_yard');
   ok('№9 без казармы canTrain = false', S.canTrain('knight', 1) === false);
   const r = S.train('knight', 1);
   ok('№9 без казармы «Нужна казарма 1»', !r.ok && r.error === 'Нужен Тренировочный двор 1', r);
@@ -482,32 +482,32 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   S.game.obstacles = [];
   S.game.lastObstacle = Date.now();
   const normal = [
-    'cannon', 'archer_tower', 'mortar', 'air_defense', 'wizard_tower', 'air_sweeper',
-    'bomb_tower', 'xbow', 'gold_mine', 'elixir_collector', 'dark_drill',
-    'gold_storage', 'elixir_storage', 'dark_storage', 'barracks', 'laboratory', 'hero_altar'
+    'yadrostrel', 'arbalest_tower', 'rock_thrower', 'sky_shield', 'charodey_tower', 'windmill',
+    'bomb_thrower', 'ballista', 'gold_vein', 'cloud_catcher', 'deep_drill',
+    'gold_barn', 'ether_storage', 'mrak_storage', 'training_yard', 'troop_workshop', 'heroes_hall'
   ];
   for (const id of normal) {
     const size = Sky.Data.buildings[id].size;
     ok('размер ' + id + ' 3×3', size[0] === 3 && size[1] === 3, size);
   }
-  for (const id of ['hidden_tesla', 'inferno_tower', 'builder_hut']) {
+  for (const id of ['lightning_rod', 'sun_lighthouse', 'masters_house']) {
     const size = Sky.Data.buildings[id].size;
     ok('размер ' + id + ' 2×2', size[0] === 2 && size[1] === 2, size);
   }
-  for (const id of ['townhall', 'army_camp', 'clan_castle']) {
+  for (const id of ['citadel', 'airship', 'sky_fortress']) {
     const size = Sky.Data.buildings[id].size;
     ok('размер ' + id + ' 4×4', size[0] === 4 && size[1] === 4, size);
   }
   ok('размер wall 1×1', Sky.Data.buildings.wall.size[0] === 1 && Sky.Data.buildings.wall.size[1] === 1, Sky.Data.buildings.wall.size);
-  ok('пушка 3×3', Sky.Data.buildings.cannon.size[0] === 3, Sky.Data.buildings.cannon.size);
-  ok('хижина бригады 2×2', Sky.Data.buildings.builder_hut.size[0] === 2, Sky.Data.buildings.builder_hut.size);
-  ok('Цитадель 4×4', Sky.Data.buildings.townhall.size[0] === 4, Sky.Data.buildings.townhall.size);
+  ok('пушка 3×3', Sky.Data.buildings.yadrostrel.size[0] === 3, Sky.Data.buildings.yadrostrel.size);
+  ok('хижина бригады 2×2', Sky.Data.buildings.masters_house.size[0] === 2, Sky.Data.buildings.masters_house.size);
+  ok('Цитадель 4×4', Sky.Data.buildings.citadel.size[0] === 4, Sky.Data.buildings.citadel.size);
 
-  const cannon = S.place('cannon', 0, 0, true);
-  ok('пушка 3×3 ставится', cannon.ok, cannon);
-  ok('перекрытие 3×3 запрещено', S.canPlace('cannon', 1, 0) === false);
-  ok('вплотную 3×3 разрешено', S.canPlace('cannon', 3, 0) === true);
-  ok('лимит пушек на TH1 не сломан', S.limitOf('cannon') === 1, S.limitOf('cannon'));
+  const yadrostrel = S.place('yadrostrel', 0, 0, true);
+  ok('пушка 3×3 ставится', yadrostrel.ok, yadrostrel);
+  ok('перекрытие 3×3 запрещено', S.canPlace('yadrostrel', 1, 0) === false);
+  ok('вплотную 3×3 разрешено', S.canPlace('yadrostrel', 3, 0) === true);
+  ok('лимит пушек на TH1 не сломан', S.limitOf('yadrostrel') === 1, S.limitOf('yadrostrel'));
 }
 
 // реальные времена строительства/улучшений из таблицы (без сжатия ×0.12)
@@ -515,19 +515,19 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   const B = Sky.Data.buildings;
   const TH_TIMES = [0, 10, 1800, 10800, 21600, 43200, 64800, 86400, 172800, 259200];
   ok('время Цитадели TH1–10 совпадает с таблицей',
-    B.townhall.levels.every(function (l, i) { return l.time === TH_TIMES[i]; }),
-    B.townhall.levels.map(function (l) { return l.time; }));
+    B.citadel.levels.every(function (l, i) { return l.time === TH_TIMES[i]; }),
+    B.citadel.levels.map(function (l) { return l.time; }));
   ok('Пушка: 5с / 30с / 2м / 20м / 30м',
-    B.cannon.levels.slice(0, 5).map(function (l) { return l.time; }).join(',') === '5,30,120,1200,1800',
-    B.cannon.levels.slice(0, 5).map(function (l) { return l.time; }));
-  ok('Золотая жила: 5с / 15с / 1м', B.gold_mine.levels[0].time === 5 &&
-    B.gold_mine.levels[1].time === 15 && B.gold_mine.levels[2].time === 60,
-    B.gold_mine.levels.slice(0, 3).map(function (l) { return l.time; }));
+    B.yadrostrel.levels.slice(0, 5).map(function (l) { return l.time; }).join(',') === '5,30,120,1200,1800',
+    B.yadrostrel.levels.slice(0, 5).map(function (l) { return l.time; }));
+  ok('Золотая жила: 5с / 15с / 1м', B.gold_vein.levels[0].time === 5 &&
+    B.gold_vein.levels[1].time === 15 && B.gold_vein.levels[2].time === 60,
+    B.gold_vein.levels.slice(0, 3).map(function (l) { return l.time; }));
   ok('Тренировочный двор: последний уровень TH10 = 4 дня',
-    B.barracks.levels[B.barracks.levels.length - 1].time === 345600,
-    B.barracks.levels[B.barracks.levels.length - 1].time);
-  ok('Цитадель TH10 строится 3 дня', TH_TIMES[9] === 3 * 86400 && B.townhall.levels[9].time === 3 * 86400,
-    B.townhall.levels[9].time);
+    B.training_yard.levels[B.training_yard.levels.length - 1].time === 345600,
+    B.training_yard.levels[B.training_yard.levels.length - 1].time);
+  ok('Цитадель TH10 строится 3 дня', TH_TIMES[9] === 3 * 86400 && B.citadel.levels[9].time === 3 * 86400,
+    B.citadel.levels[9].time);
   ok('Стены остаются мгновенными (в CSV времени нет)',
     B.wall.levels.every(function (l) { return l.time === 0; }),
     B.wall.levels.map(function (l) { return l.time; }));
@@ -536,22 +536,22 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
     { l1: Sky.Data.units.king.levels[0].time, l2: Sky.Data.units.king.levels[1].time });
   ok('Исследования: время из таблицы (рыцарь 2 ур. — 30 мин, дракон 5 ур. — 3 дня)',
     Sky.Data.units.knight.levels[1].researchTime === 1800 &&
-    Sky.Data.units.dragon.levels[4].researchTime === 259200,
-    { knight: Sky.Data.units.knight.levels[1].researchTime, dragon: Sky.Data.units.dragon.levels[4].researchTime });
+    Sky.Data.units.sky_serpent.levels[4].researchTime === 259200,
+    { knight: Sky.Data.units.knight.levels[1].researchTime, sky_serpent: Sky.Data.units.sky_serpent.levels[4].researchTime });
   ok('formatTime показывает дни и часы', S.formatTime(2 * 86400 + 4 * 3600) === '2д 4ч',
     S.formatTime(2 * 86400 + 4 * 3600));
   ok('formatTime показывает часы и минуты', S.formatTime(3 * 3600 + 30 * 60) === '3ч 30м',
     S.formatTime(3 * 3600 + 30 * 60));
-  ok('buildCost Пушки берёт время из данных', S.buildCost('cannon').time === 5,
-    S.buildCost('cannon'));
+  ok('buildCost Пушки берёт время из данных', S.buildCost('yadrostrel').time === 5,
+    S.buildCost('yadrostrel'));
 
   S.newGame();
   S.game.obstacles = [];
-  const cannon = S.place('cannon', 0, 0, true);
-  const upCannon = S.upgrade(cannon.building.uid);
+  const yadrostrel = S.place('yadrostrel', 0, 0, true);
+  const upCannon = S.upgrade(yadrostrel.building.uid);
   ok('улучшение Пушки 2 ур. занимает 30 с из таблицы',
-    upCannon.ok && cannon.building.upTime === 30 * 1000,
-    { upCannon, upTime: cannon.building.upTime });
+    upCannon.ok && yadrostrel.building.upTime === 30 * 1000,
+    { upCannon, upTime: yadrostrel.building.upTime });
 }
 
 // миграция сейва: старые позиции с шагом 2 после роста зданий до 3×3
@@ -559,8 +559,8 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   S.newGame();
   S.game.obstacles = [];
   S.game.lastObstacle = Date.now();
-  const a = S.place('cannon', 0, 0, true);
-  const b = S.place('cannon', 2, 0, true);
+  const a = S.place('yadrostrel', 0, 0, true);
+  const b = S.place('yadrostrel', 2, 0, true);
   ok('старый сейв: пушки стоят вплотную', a.ok && b.ok, { a, b });
   ok('до миграции пересечение есть', S.buildingOverlaps(b.building) === true);
   S.game.obstacles.push({ uid: S.game.nextUid++, kind: 'bush', x: 2, y: 0, end: null });
@@ -568,7 +568,7 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
 
   S.game = null;
   S.load();
-  const cannons = S.game.buildings.filter(x => x.type === 'cannon');
+  const cannons = S.game.buildings.filter(x => x.type === 'yadrostrel');
   ok('после миграции обе пушки на месте', cannons.length >= 2, cannons.length);
   ok('после миграции нет пересечений зданий', S.game.buildings.every(x => !S.buildingOverlaps(x)), true);
   ok('препятствия не под зданиями', S.game.obstacles.every(o => !S.at(o.x, o.y)), true);
@@ -590,10 +590,10 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   raiseTH(5);
   ok('TH = 5', S.thLevel() === 5, S.thLevel());
   ok('на TH5 3-й бригада стоит 250', S.builderPrice() === 250, S.builderPrice());
-  const hutsBefore = S.countOf('builder_hut');
+  const hutsBefore = S.countOf('masters_house');
   const gems3 = S.amount('gems');
   const buy3 = S.buyBuilder();
-  ok('3-й бригада куплен', buy3.ok && S.game.builders === 3 && S.countOf('builder_hut') === hutsBefore + 1, { buy3, builders: S.game.builders, huts: S.countOf('builder_hut') });
+  ok('3-й бригада куплен', buy3.ok && S.game.builders === 3 && S.countOf('masters_house') === hutsBefore + 1, { buy3, builders: S.game.builders, huts: S.countOf('masters_house') });
   ok('гемы за 3-го списаны', S.amount('gems') === gems3 - 250, { before: gems3, after: S.amount('gems') });
   ok('домик поставлен целым и на свободное место', !!buy3.building && buy3.building.level === 1 && S.at(buy3.building.x, buy3.building.y) === buy3.building, buy3.building);
 
@@ -614,7 +614,7 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
 
   const gems4 = S.amount('gems');
   const buy4 = S.buyBuilder();
-  ok('4-й бригада куплен', buy4.ok && S.game.builders === 4 && S.countOf('builder_hut') === hutsBefore + 2, { buy4, builders: S.game.builders, huts: S.countOf('builder_hut') });
+  ok('4-й бригада куплен', buy4.ok && S.game.builders === 4 && S.countOf('masters_house') === hutsBefore + 2, { buy4, builders: S.game.builders, huts: S.countOf('masters_house') });
   ok('гемы за 4-го списаны', S.amount('gems') === gems4 - 500, { before: gems4, after: S.amount('gems') });
   ok('максимум 4 бригады', S.builderPrice() === 0 && !S.buyBuilder().ok && S.game.builders === 4, S.game.builders);
 }
@@ -632,7 +632,7 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   const first = S.game.obstacles[0];
   ok('obstacleAt находит препятствие', S.obstacleAt(first.x, first.y) === first);
   ok('время уборки по видам', S.obstacleSeconds('bush') === 6 && S.obstacleSeconds('mushroom') === 8 && S.obstacleSeconds('rock') === 12 && S.obstacleSeconds('stump') === 15, [S.obstacleSeconds('bush'), S.obstacleSeconds('rock')]);
-  ok('canPlace запрещает клетку с препятствием', S.canPlace('cannon', first.x, first.y) === false);
+  ok('canPlace запрещает клетку с препятствием', S.canPlace('yadrostrel', first.x, first.y) === false);
 
   const list = S.game.obstacles.slice(0, 3);
   const gems0 = S.amount('gems');
@@ -670,28 +670,28 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   S.game.obstacles = [];
   S.game.lastObstacle = Date.now();
   S.game.resources.elixir = 1e6;
-  const barracks = S.game.buildings.find(b => b.type === 'barracks');
+  const training_yard = S.game.buildings.find(b => b.type === 'training_yard');
   ok('казарма 1: рыцарь доступен', S.canTrain('knight', 1) === true);
-  ok('казарма 1: арбалетчик закрыт', S.canTrain('archer', 1) === false);
-  ok('казарма 1: великан закрыт', S.canTrain('giant', 1) === false);
-  const blocked = S.train('archer', 1);
+  ok('казарма 1: арбалетчик закрыт', S.canTrain('arbalest', 1) === false);
+  ok('казарма 1: великан закрыт', S.canTrain('velikan', 1) === false);
+  const blocked = S.train('arbalest', 1);
   ok('казарма 1: «Нужна казарма 2»', !blocked.ok && blocked.error === 'Нужен Тренировочный двор 2', blocked);
 
   raiseTH(5);
-  barracks.level = 5;
-  ok('казарма 5: маг ещё закрыт', S.canTrain('wizard', 1) === false,
-    { lvl: barracks.level, th: S.thLevel() });
-  ok('казарма 5: громобой доступен', S.canTrain('wall_breaker', 1) === true);
+  training_yard.level = 5;
+  ok('казарма 5: маг ещё закрыт', S.canTrain('charoplet', 1) === false,
+    { lvl: training_yard.level, th: S.thLevel() });
+  ok('казарма 5: громобой доступен', S.canTrain('gromoboy', 1) === true);
 
   raiseTH(9);
-  barracks.level = 7;
-  ok('казарма 7: маг доступен', S.canTrain('wizard', 1) === true);
-  ok('казарма 7: целитель закрыт', S.canTrain('healer', 1) === false);
-  barracks.level = 8;
-  ok('казарма 8: целитель доступен', S.canTrain('healer', 1) === true);
-  ok('казарма 8: дракон закрыт', S.canTrain('dragon', 1) === false);
-  barracks.level = 9;
-  ok('казарма 9: дракон доступен', S.canTrain('dragon', 1) === true);
+  training_yard.level = 7;
+  ok('казарма 7: маг доступен', S.canTrain('charoplet', 1) === true);
+  ok('казарма 7: целитель закрыт', S.canTrain('tselitel', 1) === false);
+  training_yard.level = 8;
+  ok('казарма 8: целитель доступен', S.canTrain('tselitel', 1) === true);
+  ok('казарма 8: дракон закрыт', S.canTrain('sky_serpent', 1) === false);
+  training_yard.level = 9;
+  ok('казарма 9: дракон доступен', S.canTrain('sky_serpent', 1) === true);
 }
 
 // тёмные войска нанимаются только в Логове, светлые — только в казарме
@@ -702,11 +702,11 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   S.game.resources.elixir = 1e6;
   S.game.resources.dark = 1e6;
 
-  const darkIds = ['minion', 'hog', 'valkyrie', 'golem', 'witch', 'lava_hound', 'bowler', 'ice_golem'];
-  ok('unitIsDark: все 8 тёмных и не knight/archer',
+  const darkIds = ['bes', 'kavaleriya', 'vihrevaya', 'stone_guard', 'zaklinatelnitsa', 'flame_hound', 'valunshchik', 'frost_guard'];
+  ok('unitIsDark: все 8 тёмных и не knight/arbalest',
     darkIds.every(id => S.unitIsDark(id) === true) &&
-    !S.unitIsDark('knight') && !S.unitIsDark('archer') &&
-    S.barracksNeedFor('ice_golem') === 7 && S.barracksNeedFor('knight') === 1);
+    !S.unitIsDark('knight') && !S.unitIsDark('arbalest') &&
+    S.training_yardNeedFor('frost_guard') === 7 && S.training_yardNeedFor('knight') === 1);
 
   raiseTH(7);
   S.game.resources.elixir = 1e6;
@@ -721,38 +721,38 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
     lightList.length > 0 && lightList.every(u => !S.unitIsDark(u.id)) &&
     [...darkSet].every(id => !lightSet.has(id)));
 
-  const barracks = S.game.buildings.find(b => b.type === 'barracks');
-  ok('без Логова: миньон закрыт, уровень 0', S.canTrain('minion', 1) === false && S.barracksLevelFor('minion') === 0);
-  ok('без Логова: понятная ошибка', S.train('minion', 1).error === 'Нужно Логово 1', S.train('minion', 1));
+  const training_yard = S.game.buildings.find(b => b.type === 'training_yard');
+  ok('без Логова: миньон закрыт, уровень 0', S.canTrain('bes', 1) === false && S.training_yardLevelFor('bes') === 0);
+  ok('без Логова: понятная ошибка', S.train('bes', 1).error === 'Нужно Логово 1', S.train('bes', 1));
 
-  const darkBar = S.place('dark_barracks', 0, 0, true);
+  const darkBar = S.place('lair', 0, 0, true);
   ok('Логово 1: поставлено, миньон доступен, хог закрыт',
     darkBar.ok && S.darkBarracksLevel() === 1 &&
-    S.canTrain('minion', 1) === true && S.canTrain('hog', 1) === false);
-  ok('Логово 1: хог требует Логово 2', S.train('hog', 1).error === 'Нужно Логово 2', S.train('hog', 1));
+    S.canTrain('bes', 1) === true && S.canTrain('kavaleriya', 1) === false);
+  ok('Логово 1: хог требует Логово 2', S.train('kavaleriya', 1).error === 'Нужно Логово 2', S.train('kavaleriya', 1));
 
   const dark0 = S.amount('dark');
   const beforeQ = S.game.training.length;
-  const tr = S.train('minion', 1);
-  const minionCost = S.unitStats('minion').cost;
+  const tr = S.train('bes', 1);
+  const besCost = S.unitStats('bes').cost;
   ok('найм миньона: списан мрак и добавлена очередь',
-    tr.ok && S.game.training.length === beforeQ + 1 && S.amount('dark') === dark0 - minionCost,
-    { tr, before: dark0, after: S.amount('dark'), cost: minionCost, q: S.game.training });
+    tr.ok && S.game.training.length === beforeQ + 1 && S.amount('dark') === dark0 - besCost,
+    { tr, before: dark0, after: S.amount('dark'), cost: besCost, q: S.game.training });
   const cancel = S.cancelTrain(S.game.training.length - 1);
   ok('отмена найма: мрак возвращён, очередь пуста',
     cancel.ok && S.game.training.length === beforeQ && S.amount('dark') === dark0,
     { cancel, q: S.game.training, dark: S.amount('dark') });
 
   // высокий Тренировочный двор не открывает тёмных, высокое Логово — светлых
-  const darkBarRec = S.game.buildings.find(b => b.type === 'dark_barracks');
+  const darkBarRec = S.game.buildings.find(b => b.type === 'lair');
   darkBarRec.level = 0;
-  barracks.level = 12;
-  ok('казарма 12 не открывает миньона', S.canTrain('minion', 1) === false);
-  barracks.level = 1;
+  training_yard.level = 12;
+  ok('казарма 12 не открывает миньона', S.canTrain('bes', 1) === false);
+  training_yard.level = 1;
   darkBarRec.level = 7;
   ok('Логово 7: светлый арчер всё ещё закрыт',
-    S.canTrain('archer', 1) === false && S.train('archer', 1).error === 'Нужен Тренировочный двор 2',
-    { can: S.canTrain('archer', 1), err: S.train('archer', 1) });
+    S.canTrain('arbalest', 1) === false && S.train('arbalest', 1).error === 'Нужен Тренировочный двор 2',
+    { can: S.canTrain('arbalest', 1), err: S.train('arbalest', 1) });
 }
 
 // миграция старого сейва: obstacles есть, но пустой
@@ -778,7 +778,7 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
 
   raiseTH(5);
   S.game.resources.elixir = 1e6;
-  const spellFac = S.place('spell_factory', 0, 0, true);
+  const spellFac = S.place('spell_cauldron', 0, 0, true);
   ok('заклинания: фабрика даёт 2 места, молния и лечение 1 ур., прыжок закрыт', spellFac.ok && S.spellFactoryLevel() === 1 && S.spellCap() === 2 && S.spellLevel('lightning') === 1 && S.spellLevel('heal') === 1 && S.spellLevel('jump') === 0, { fac: S.spellFactoryLevel(), cap: S.spellCap() });
 
   const elixir0 = S.amount('elixir');
@@ -808,7 +808,7 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   S.game.spellQueue = [];
   S.game.spells = {};
   raiseTH(8);
-  const darkFac8 = S.place('dark_spell_factory', 6, 0, true);
+  const darkFac8 = S.place('dark_cauldron', 6, 0, true);
   const poisonThs = Sky.Data.spells.poison.levels.map(l => l.th);
   ok('заклинания: на TH8 тёмная фабрика уже не пустая — яд 1 ур.',
     darkFac8.ok && Sky.Data.spells.poison.unlockTH === 8 &&
@@ -859,7 +859,7 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   raiseTH(5);
   S.game.resources.elixir = 1e6;
   S.game.resources.gems = 50;
-  S.place('spell_factory', 0, 0, true);
+  S.place('spell_cauldron', 0, 0, true);
   S.game.spellQueue = [];
   S.game.spells = {};
 
@@ -897,9 +897,9 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   S.game.resources.dark = 1e9;
   S.game.resources.gems = 10000;
 
-  const lab = S.place('laboratory', 0, 0, true);
-  const fac = S.place('spell_factory', 4, 0, true);
-  const dfac = S.place('dark_spell_factory', 8, 0, true);
+  const lab = S.place('troop_workshop', 0, 0, true);
+  const fac = S.place('spell_cauldron', 4, 0, true);
+  const dfac = S.place('dark_cauldron', 8, 0, true);
   lab.building.level = 1;
   fac.building.level = 2;
   dfac.building.level = 2;
@@ -1067,8 +1067,8 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   ok('ловушки: на TH3 общий лимит 2', S.trapLimit() === 2 && S.limitOf('trap_mushroom') === 2 && S.limitOf('trap_tar') === 2, { limit: S.trapLimit(), mus: S.limitOf('trap_mushroom'), tar: S.limitOf('trap_tar') });
 
   S.game.resources.gold = 100000;
-  const cannonT = placeCannon().building;
-  const mineT = S.game.buildings.find(function (b) { return b.type === 'gold_mine'; });
+  const yadrostrelT = placeCannon().building;
+  const mineT = S.game.buildings.find(function (b) { return b.type === 'gold_vein'; });
   const freeBeforeTraps = S.freeBuilders();
   const trap1 = S.place('trap_mushroom', 0, 0);
   const trap2 = S.place('trap_tar', 3, 0);
@@ -1081,7 +1081,7 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   ok('ловушки: общий пул 2/2, третий тип не влезает', S.trapCount() === 2 && S.trapLimit() === 2 && !trap3.ok && trap3.error === 'Достигнут лимит ловушек', { count: S.trapCount(), limit: S.trapLimit(), trap3: trap3 });
 
   // 2-й уровень гриба открывается на TH5 — завершаем работы и поднимаем Цитадель.
-  cannonT.upEnd = Date.now() - 1;
+  yadrostrelT.upEnd = Date.now() - 1;
   mineT.upEnd = Date.now() - 1;
   S.tick(true);
   raiseTH(5);
@@ -1179,7 +1179,7 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   const B = Sky.Battle.state;
   const BT = Sky.Battle._test;
   const NN = Sky.Config.GRID;
-  const airUnit = { id: 'balloon', flying: true, x: 10.5, y: 10.5, hp: 100, maxHp: 100, dead: false, atkCd: 0, hitT: 0 };
+  const airUnit = { id: 'dirizhablik', flying: true, x: 10.5, y: 10.5, hp: 100, maxHp: 100, dead: false, atkCd: 0, hitT: 0 };
   const groundUnit = { id: 'knight', flying: false, x: 10.5, y: 10.5, hp: 100, maxHp: 100, dead: false, atkCd: 0, hitT: 0 };
   function resetBattleState() {
     B.clock = 10;
@@ -1284,7 +1284,7 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   // 2. Мастерская даёт потолок 2, данные ограничивают 7, сама лаборатория войска не качает
   raiseTH(3);
   S.game.resources.elixir = 1e6;
-  const labRes = S.place('laboratory', 0, 0, true);
+  const labRes = S.place('troop_workshop', 0, 0, true);
   const labB = labRes.building;
   const capLow = S.maxResearchLevel('knight');
   labB.level = 8;
@@ -1298,11 +1298,11 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   // 3. цена и время от следующего уровня: исследование заметно дороже обучения
   const knightCost = S.researchCost('knight');
   const knightSec = S.researchSeconds('knight');
-  const dragonCost = S.researchCost('dragon');
+  const sky_serpentCost = S.researchCost('sky_serpent');
   ok('исследования: рыцарь 2 ур. стоит 9 600 и пишется 30 мин (таблица), дракон дороже в разы',
-    knightCost === 9600 && knightSec === 30 * 60 && dragonCost >= knightCost * 20 &&
-    dragonCost >= 100000,
-    { cost: knightCost, sec: knightSec, dragon: dragonCost });
+    knightCost === 9600 && knightSec === 30 * 60 && sky_serpentCost >= knightCost * 20 &&
+    sky_serpentCost >= 100000,
+    { cost: knightCost, sec: knightSec, sky_serpent: sky_serpentCost });
 
   // 3б. поздние уровни дороже и дольше по таблице
   S.game.research.levels.knight = 6;
@@ -1323,7 +1323,7 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
     { rs, job, spent: elixir0 - S.amount('elixir'), cost: knightCost });
 
   // 5. второй свиток не встаёт, пока занято
-  const rsBusy = S.researchStart('archer');
+  const rsBusy = S.researchStart('arbalest');
   ok('исследования: один слот — «Мастерская занята»',
     !rsBusy.ok && rsBusy.error === 'Мастерская занята', rsBusy);
 
@@ -1365,14 +1365,14 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
 
   // 9. прогресс и активный свиток сохраняются
   S.game.resources.elixir = 1e6;
-  const savedJob = S.researchStart('archer');
+  const savedJob = S.researchStart('arbalest');
   S.save();
   S.game = null;
   S.load();
   ok('исследования: уровни и активная очередь сохраняются',
     savedJob.ok && !!S.game.research && S.researchLevel('knight') === 3 &&
     S.unitLevel('knight') === 3 && !!S.game.research.job &&
-    S.game.research.job.unitId === 'archer' && S.unitLevel('archer') === 1,
+    S.game.research.job.unitId === 'arbalest' && S.unitLevel('arbalest') === 1,
     S.game.research);
 
   // 10. миграция старого сейва без research: уровень из лаборатории не теряется
@@ -1380,7 +1380,7 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   S.game.obstacles = [];
   S.game.lastObstacle = Date.now();
   raiseTH(4);
-  const oldLab = S.place('laboratory', 0, 0, true);
+  const oldLab = S.place('troop_workshop', 0, 0, true);
   oldLab.building.level = 2;
   const legacyKnight = S._legacyUnitLevel('knight');
   const oldSave = JSON.parse(JSON.stringify(S.game));
@@ -1399,7 +1399,7 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   S.game.obstacles = [];
   S.game.lastObstacle = Date.now();
   raiseTH(5);
-  const oldSpellFac = S.place('spell_factory', 0, 0, true);
+  const oldSpellFac = S.place('spell_cauldron', 0, 0, true);
   oldSpellFac.building.level = 3;
   const legacyLightning = S._legacySpellLevel('lightning');
   const oldSpellSave = JSON.parse(JSON.stringify(S.game));
@@ -1441,7 +1441,7 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   raiseTH(4);
   S.game.resources.gold = 1e6;
   S.game.pve = { stars: { 20: 3 } };
-  S.game.buildings = S.game.buildings.filter(b => b.type === 'townhall');
+  S.game.buildings = S.game.buildings.filter(b => b.type === 'citadel');
   const gateNoBuild = S.citadelGate(5);
   const upNoBuild = S.upgrade(S.th().uid);
   ok('Цитадель: без зданий на максимуме нельзя',
@@ -1450,7 +1450,7 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
     { upNoBuild, gateNoBuild });
 
   // 13. когда условия выполнены — апгрейд проходит
-  for (const [type, x] of [['cannon', 0], ['gold_mine', 4], ['elixir_collector', 8], ['barracks', 12]]) {
+  for (const [type, x] of [['yadrostrel', 0], ['gold_vein', 4], ['cloud_catcher', 8], ['training_yard', 12]]) {
     const p = S.place(type, x, 0, true);
     if (p.ok) p.building.level = S.maxLevelFor(type);
   }
@@ -1465,10 +1465,10 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   S.game.obstacles = [];
   S.game.lastObstacle = Date.now();
   S.game.resources.gold = 1e6;
-  const cannonFree = placeCannon().building;
-  const upCannon = S.upgrade(cannonFree.uid);
+  const yadrostrelFree = placeCannon().building;
+  const upCannon = S.upgrade(yadrostrelFree.uid);
   ok('Цитадель: обычные здания не заблокированы',
-    upCannon.ok && S.isUpgrading(cannonFree), upCannon);
+    upCannon.ok && S.isUpgrading(yadrostrelFree), upCannon);
 }
 
 // ================= журнал бурь =================
@@ -1637,11 +1637,11 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   S.newGame();
   const g = S.game;
   const r0 = S.defenseRating();
-  const cannonTest = {
-    uid: g.nextUid++, type: 'cannon', x: 0, y: 0, level: 3,
+  const yadrostrelTest = {
+    uid: g.nextUid++, type: 'yadrostrel', x: 0, y: 0, level: 3,
     upTo: null, upEnd: null, lastCollect: Date.now(), stored: 0
   };
-  g.buildings.push(cannonTest);
+  g.buildings.push(yadrostrelTest);
   const r1 = S.defenseRating();
   g.buildings.push({
     uid: g.nextUid++, type: 'wall', x: 2, y: 0, level: 3,
@@ -1651,15 +1651,15 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   ok('бури: рейтинг растёт от обороны и стен', r0 > 0 && r1 > r0 && r2 > r1, { r0, r1, r2 });
 
   // улучшающаяся пушка временно не приносит старой силы
-  cannonTest.upTo = 4;
-  cannonTest.upEnd = Date.now() + 60000;
-  cannonTest.upTime = 120000;
+  yadrostrelTest.upTo = 4;
+  yadrostrelTest.upEnd = Date.now() + 60000;
+  yadrostrelTest.upTime = 120000;
   const rUp = S.defenseRating();
   ok('бури: улучшающееся здание не даёт старый рейтинг обороны',
-    S.isUpgrading(cannonTest) && rUp < r1 && rUp >= r0,
+    S.isUpgrading(yadrostrelTest) && rUp < r1 && rUp >= r0,
     { rUp, r1, r2, r0 });
-  cannonTest.upTo = null;
-  cannonTest.upEnd = null;
+  yadrostrelTest.upTo = null;
+  yadrostrelTest.upEnd = null;
 }
 
 /* ================= здания на улучшении не работают ================= */
@@ -1669,7 +1669,7 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   const g = S.game;
   g.obstacles = [];
   g.resources.gold = 100000;
-  const mine = g.buildings.find(b => b.type === 'gold_mine');
+  const mine = g.buildings.find(b => b.type === 'gold_vein');
   mine.lastCollect = Date.now() - 3600 * 1000;
   mine.stored = 0;
   const beforeUpgrade = S.pendingLoot(mine);
@@ -1706,7 +1706,7 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   raiseTH(2);
   g.resources.gold = 1e6;
   g.resources.elixir = 1e5;
-  const camp = g.buildings.find(b => b.type === 'army_camp');
+  const camp = g.buildings.find(b => b.type === 'airship');
   const capBefore = S.armyCap();
   const up = S.upgrade(camp.uid);
   ok('улучшение лагеря: вместимость 0, тренировка блокируется',
@@ -1726,7 +1726,7 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   g.obstacles = [];
   g.resources.gold = 100000;
   g.resources.elixir = 100000;
-  const bar = g.buildings.find(b => b.type === 'barracks');
+  const bar = g.buildings.find(b => b.type === 'training_yard');
   const tr = S.train('knight', 1);
   ok('казарма: тренировка поставлена до улучшения',
     tr.ok && g.training.length === 1, { tr, q: g.training });
@@ -1735,8 +1735,8 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   job.endAt = Date.now() - 1000; // партия уже «готова», но казарма уходит на работы
   const up = S.upgrade(bar.uid);
   ok('казарма: улучшение блокирует тренировку',
-    up.ok && S.barracksLevel() === 0 && S.isBarracksUpgradingFor('knight') &&
-    !S.canTrain('knight', 1), { up, lvl: S.barracksLevel() });
+    up.ok && S.training_yardLevel() === 0 && S.isBarracksUpgradingFor('knight') &&
+    !S.canTrain('knight', 1), { up, lvl: S.training_yardLevel() });
 
   S.tick(true);
   ok('во время улучшения очередь стоит и войска не начисляются',
@@ -1750,8 +1750,8 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   bar.upEnd = Date.now() - 1;
   S.tick(true);
   ok('после улучшения казарма снова тренирует',
-    S.barracksLevel() === 2 && S.canTrain('knight', 1),
-    { lvl: S.barracksLevel(), can: S.canTrain('knight', 1) });
+    S.training_yardLevel() === 2 && S.canTrain('knight', 1),
+    { lvl: S.training_yardLevel(), can: S.canTrain('knight', 1) });
 
   job.endAt = Date.now() - 1;
   S.tick(true);
@@ -1768,10 +1768,10 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   raiseTH(4);
   g.resources.gold = 1e6;
   g.resources.elixir = 1e6;
-  const lab = S.place('laboratory', 0, 0, true).building;
+  const lab = S.place('troop_workshop', 0, 0, true).building;
   const up = S.upgrade(lab.uid);
   ok('Мастерская: улучшение блокирует исследование',
-    up.ok && S.isBuildingUpgrading('laboratory') &&
+    up.ok && S.isBuildingUpgrading('troop_workshop') &&
     S.researchError('knight') === 'Мастерская улучшается' &&
     !S.canResearch('knight'), { up, err: S.researchError('knight') });
 
@@ -1791,10 +1791,10 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   g.resources.gold = 1e6;
   g.resources.elixir = 1e6;
   g.resources.gems = 1000;
-  const fac = S.place('spell_factory', 0, 0, true).building;
+  const fac = S.place('spell_cauldron', 0, 0, true).building;
   const up = S.upgrade(fac.uid);
   ok('Котёл чар: улучшение блокирует варку',
-    up.ok && S.isBuildingUpgrading('spell_factory') &&
+    up.ok && S.isBuildingUpgrading('spell_cauldron') &&
     S.brewError('lightning') === 'Котёл чар улучшается' &&
     !S.canBrew('lightning', 1), { up, err: S.brewError('lightning') });
 
@@ -1814,12 +1814,12 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   g.resources.gold = 1e9;
   g.resources.elixir = 1e9;
   g.resources.dark = 1e6;
-  const altar = S.place('hero_altar', 0, 0, true).building;
+  const altar = S.place('heroes_hall', 0, 0, true).building;
   const hire = S.upgradeHero('king');
   const up = S.upgrade(altar.uid);
   const blockedHero = S.upgradeHero('king');
   ok('Алтарь: улучшение блокирует найм/улучшение героя',
-    hire.ok && up.ok && S.isBuildingUpgrading('hero_altar') &&
+    hire.ok && up.ok && S.isBuildingUpgrading('heroes_hall') &&
     !blockedHero.ok && blockedHero.error === 'Зал героев улучшается',
     { hire, up, blockedHero });
 
@@ -1977,19 +1977,19 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   S.game = prevGame;
 }
 
-/* ================= кавалерия (hog) и прыжки через стены ================= */
+/* ================= кавалерия (kavaleriya) и прыжки через стены ================= */
 {
-  const hog = Sky.Data.units.hog;
+  const kavaleriya = Sky.Data.units.kavaleriya;
   const BT = Sky.Battle && Sky.Battle._test;
-  ok('кавалерия: переименована из Кабанщика', !!hog && hog.name === 'Кавалерия',
-    hog && hog.name);
-  ok('кавалерия: флаг jumpWalls', !!hog && hog.jumpWalls === true, hog && hog.jumpWalls);
+  ok('кавалерия: переименована из Кабанщика', !!kavaleriya && kavaleriya.name === 'Кавалерия',
+    kavaleriya && kavaleriya.name);
+  ok('кавалерия: флаг jumpWalls', !!kavaleriya && kavaleriya.jumpWalls === true, kavaleriya && kavaleriya.jumpWalls);
   ok('кавалерия: описание про прыжок через стены',
-    !!hog && /прыг|перепрыг/i.test(hog.desc) && /стен|частокол/i.test(hog.desc),
-    hog && hog.desc);
+    !!kavaleriya && /прыг|перепрыг/i.test(kavaleriya.desc) && /стен|частокол/i.test(kavaleriya.desc),
+    kavaleriya && kavaleriya.desc);
   ok('кавалерия: не всадник-танк, скорость и урон сохранены',
-    !!hog && hog.role === 'melee' && hog.speed === 24 && hog.levels[0].dps === 66,
-    hog && { role: hog.role, speed: hog.speed, dps: hog.levels[0].dps });
+    !!kavaleriya && kavaleriya.role === 'melee' && kavaleriya.speed === 24 && kavaleriya.levels[0].dps === 66,
+    kavaleriya && { role: kavaleriya.role, speed: kavaleriya.speed, dps: kavaleriya.levels[0].dps });
 
   const N = Sky.Config.GRID;
   const makeGrid = () => ({
@@ -2018,7 +2018,7 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
     crosses(pJump, 22, 20), pJump && pJump.map(p => p.x + ',' + p.y).join(' '));
 
   // Поведение у стены: обычный юнит останавливается бить, кавалерия — прыгает.
-  const rider = { id: 'hog', def: hog, jumpWalls: true };
+  const rider = { id: 'kavaleriya', def: kavaleriya, jumpWalls: true };
   const knight = { id: 'knight', def: Sky.Data.units.knight, jumpWalls: false };
   ok('стена: обычный юнит останавливается и ломает её', BT.shouldStopAtWall(knight, wall) === true);
   ok('стена: кавалерия не бьёт стену, а перепрыгивает',
@@ -2033,8 +2033,8 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   S.game.lastObstacle = Date.now();
 
   ok('старт: по одному складу золота и эфира 1 ур.',
-    S.countOf('gold_storage') === 1 && S.countOf('elixir_storage') === 1 &&
-    S.game.buildings.filter(b => b.type === 'gold_storage' || b.type === 'elixir_storage')
+    S.countOf('gold_barn') === 1 && S.countOf('ether_storage') === 1 &&
+    S.game.buildings.filter(b => b.type === 'gold_barn' || b.type === 'ether_storage')
       .every(b => b.level === 1),
     S.game.buildings.filter(b => /storage/.test(b.type)).map(b => [b.type, b.level]));
 
@@ -2050,7 +2050,7 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
     S.gain('gold', 5000) === 0 && S.amount('gold') === 2500,
     { gold: S.amount('gold'), cap: S.capacity('gold') });
 
-  S.game.buildings = S.game.buildings.filter(b => b.type !== 'gold_storage');
+  S.game.buildings = S.game.buildings.filter(b => b.type !== 'gold_barn');
   ok('склады: Цитадель без склада не хранит золото (0)',
     S.capacity('gold') === 0 && S.gain('gold', 100) === 0,
     { cap: S.capacity('gold') });
@@ -2060,13 +2060,13 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   S.game.obstacles = [];
   S.game.lastObstacle = Date.now();
   raiseTH(2);
-  setStorages('gold_storage', 1, 2);
-  const goldStack2 = S.game.buildings.find(b => b.type === 'gold_storage');
+  setStorages('gold_barn', 1, 2);
+  const goldStack2 = S.game.buildings.find(b => b.type === 'gold_barn');
   ok('склады: TH2 — склад 2 ур. хранит 3 000, общий потолок 2 500 + 3 000 = 5 500',
     S.storageEffective(goldStack2) === 3000 && S.capacity('gold') === 5500,
     { eff: S.storageEffective(goldStack2), cap: S.capacity('gold') });
-  setStorages('gold_storage', 1, 3);
-  const goldStack3 = S.game.buildings.find(b => b.type === 'gold_storage');
+  setStorages('gold_barn', 1, 3);
+  const goldStack3 = S.game.buildings.find(b => b.type === 'gold_barn');
   ok('склады: TH2 — склад 3 ур. хранит 6 000, общий потолок 8 500',
     S.storageEffective(goldStack3) === 6000 && S.capacity('gold') === 8500,
     { eff: S.storageEffective(goldStack3), cap: S.capacity('gold') });
@@ -2076,25 +2076,25 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   S.game.obstacles = [];
   S.game.lastObstacle = Date.now();
   raiseTH(3);
-  setStorages('gold_storage', 2, 6);
-  setStorages('elixir_storage', 2, 6);
+  setStorages('gold_barn', 2, 6);
+  setStorages('ether_storage', 2, 6);
   ok('склады: TH3 — максимум складов 2×45К даёт ровно 100 000',
     S.capacity('gold') === 100000 && S.capacity('elixir') === 100000 &&
     S.storageMaxForTH('gold') === 90000 && S.capacity('dark') === 0,
     { gold: S.capacity('gold'), max: S.storageMaxForTH('gold') });
 
-  setStorages('gold_storage', 1, 6);
+  setStorages('gold_barn', 1, 6);
   ok('склады: TH3 — один склад 6 ур. даёт базу 10К + 45К = 55 000',
     S.capacity('gold') === 55000, S.capacity('gold'));
 
-  setStorages('gold_storage', 1, 4);
+  setStorages('gold_barn', 1, 4);
   const weakTH3 = S.capacity('gold');
-  setStorages('gold_storage', 1, 6);
+  setStorages('gold_barn', 1, 6);
   ok('склады: TH3 — апгрейд склада 12К → 45К увеличивает ёмкость 22 000 → 55 000',
     weakTH3 === 22000 && S.capacity('gold') === 55000,
     { weak: weakTH3, strong: S.capacity('gold') });
 
-  setStorages('gold_storage', 0);
+  setStorages('gold_barn', 0);
   const noStoreGain = S.gain('gold', 1000);
   ok('склады: TH3 без складов ёмкость 0, gain молчит, запас не удаляется',
     S.capacity('gold') === 0 && noStoreGain === 0 && S.amount('gold') > 0,
@@ -2105,12 +2105,12 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   S.game.obstacles = [];
   S.game.lastObstacle = Date.now();
   raiseTH(4);
-  setStorages('gold_storage', 2, 8);
-  setStorages('elixir_storage', 2, 8);
+  setStorages('gold_barn', 2, 8);
+  setStorages('ether_storage', 2, 8);
   ok('склады: TH4 — максимум складов 2×225К даёт ровно 500 000',
     S.capacity('gold') === 500000 && S.capacity('elixir') === 500000,
     { gold: S.capacity('gold') });
-  setStorages('gold_storage', 1, 8);
+  setStorages('gold_barn', 1, 8);
   ok('склады: TH4 — один склад 8 ур. даёт базу 50К + 225К = 275 000',
     S.capacity('gold') === 275000, S.capacity('gold'));
 
@@ -2119,8 +2119,8 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   S.game.obstacles = [];
   S.game.lastObstacle = Date.now();
   raiseTH(5);
-  setStorages('gold_storage', 2, 9);
-  setStorages('elixir_storage', 2, 9);
+  setStorages('gold_barn', 2, 9);
+  setStorages('ether_storage', 2, 9);
   ok('склады: TH5 — 2×450К даёт 1 000 000',
     S.capacity('gold') === 1000000 && S.capacity('elixir') === 1000000,
     { gold: S.capacity('gold') });
@@ -2129,9 +2129,9 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   S.game.obstacles = [];
   S.game.lastObstacle = Date.now();
   raiseTH(8);
-  setStorages('gold_storage', 3, 11);
-  setStorages('elixir_storage', 3, 11);
-  setStorages('dark_storage', 1, 4);
+  setStorages('gold_barn', 3, 11);
+  setStorages('ether_storage', 3, 11);
+  setStorages('mrak_storage', 1, 4);
   ok('склады: TH8 — 3×1,75М даёт 6 000 000, тёмный склад 75К → 80 000',
     S.capacity('gold') === 6000000 && S.capacity('elixir') === 6000000 &&
     S.capacity('dark') === 80000,
@@ -2142,25 +2142,25 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   S.game.obstacles = [];
   S.game.lastObstacle = Date.now();
   raiseTH(7);
-  setStorages('gold_storage', 2, 11);
-  setStorages('elixir_storage', 2, 11);
-  setStorages('dark_storage', 1, 2);
+  setStorages('gold_barn', 2, 11);
+  setStorages('ether_storage', 2, 11);
+  setStorages('mrak_storage', 1, 2);
   ok('склады: TH7 — 2×1,75М даёт 4 000 000, тёмный 17,5К → 20 000',
     S.capacity('gold') === 4000000 && S.capacity('elixir') === 4000000 &&
     S.capacity('dark') === 20000,
     { gold: S.capacity('gold'), dark: S.capacity('dark') });
-  const darkStack2 = S.game.buildings.find(b => b.type === 'dark_storage');
+  const darkStack2 = S.game.buildings.find(b => b.type === 'mrak_storage');
   ok('склады: TH7 — 2 ур. тёмного склада без масштабирования 17 500, потолок 20 000',
     S.storageEffective(darkStack2) === 17500 && S.capacity('dark') === 20000,
     { eff: S.storageEffective(darkStack2), cap: S.capacity('dark') });
-  setStorages('gold_storage', 1, 11);
-  setStorages('dark_storage', 1, 1);
-  const darkStack1 = S.game.buildings.find(b => b.type === 'dark_storage');
+  setStorages('gold_barn', 1, 11);
+  setStorages('mrak_storage', 1, 1);
+  const darkStack1 = S.game.buildings.find(b => b.type === 'mrak_storage');
   ok('склады: TH7 — половина золотых складов 2 250 000, мрак 1 ур. 10К → 12 500',
     S.capacity('gold') === 2250000 && S.capacity('dark') === 12500 &&
     S.storageEffective(darkStack1) === 10000,
     { gold: S.capacity('gold'), dark: S.capacity('dark'), eff: S.storageEffective(darkStack1) });
-  setStorages('dark_storage', 0);
+  setStorages('mrak_storage', 0);
   ok('склады: TH7 без тёмного склада мрак не хранится',
     S.capacity('dark') === 0, S.capacity('dark'));
 
@@ -2169,9 +2169,9 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   S.game.obstacles = [];
   S.game.lastObstacle = Date.now();
   raiseTH(10);
-  setStorages('gold_storage', 4, 11, 0);
-  setStorages('elixir_storage', 4, 11, 16);
-  setStorages('dark_storage', 1, 6, 32);
+  setStorages('gold_barn', 4, 11, 0);
+  setStorages('ether_storage', 4, 11, 16);
+  setStorages('mrak_storage', 1, 6, 32);
   ok('склады: TH10 — 4×1,75М даёт ровно 8 500 000, мрак 180К → 200 000',
     S.capacity('gold') === 8500000 && S.capacity('elixir') === 8500000 &&
     S.capacity('dark') === 200000 &&
@@ -2180,14 +2180,14 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
     { gold: S.capacity('gold'), dark: S.capacity('dark'),
       max: S.storageMaxForTH('gold') });
 
-  setStorages('gold_storage', 2, 11, 0);
+  setStorages('gold_barn', 2, 11, 0);
   ok('склады: TH10 — половина комплекта даёт базу 1,5М + 3,5М = 5 000 000',
     S.capacity('gold') === 5000000, S.capacity('gold'));
-  setStorages('gold_storage', 0);
+  setStorages('gold_barn', 0);
   ok('склады: TH10 без складов — 0, хотя у Цитадели storageCap 8,5М',
     S.capacity('gold') === 0, S.capacity('gold'));
 
-  setStorages('gold_storage', 4, 11, 0);
+  setStorages('gold_barn', 4, 11, 0);
   S.game.resources.gold = 0;
   const addedToFull = S.gain('gold', 20000000);
   ok('склады: gain на TH10 заполняет ровно до 8 500 000 и остаток не добавляет',
@@ -2242,7 +2242,7 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   S.game.obstacles = [];
   S.game.lastObstacle = Date.now();
   raiseTH(7);
-  setStorages('dark_storage', 1, 1);
+  setStorages('mrak_storage', 1, 1);
   S.game.resources.dark = 0;
   S.game.resources.gems = 100;
   const darkBuy = S.buyResource('dark', 100);
@@ -2257,17 +2257,17 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   S.newGame();
   S.game.obstacles = [];
   S.game.lastObstacle = Date.now();
-  const cannon = placeCannon().building;
+  const yadrostrel = placeCannon().building;
   S.game.resources.gems = 100;
   S.game.resources.gold = 0;
 
-  const top = S.topUpForUpgrade(cannon.uid);
+  const top = S.topUpForUpgrade(yadrostrel.uid);
   ok('докупка на апгрейд: недостающие 400 золота за 4 алмаза',
     top.ok && top.cur === 'gold' && top.missing === 400 && top.gems === 4 &&
     top.added === 400 && S.amount('gold') === 400 && S.amount('gems') === 96,
     { top, gold: S.amount('gold'), gems: S.amount('gems') });
 
-  const enough = S.topUpForUpgrade(cannon.uid);
+  const enough = S.topUpForUpgrade(yadrostrel.uid);
   ok('докупка на апгрейд: если хватает — отказ без списания',
     !enough.ok && enough.error === 'Уже хватает' && enough.needed === false &&
     S.amount('gold') === 400 && S.amount('gems') === 96,
@@ -2275,7 +2275,7 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
 
   S.game.resources.gold = 0;
   S.game.resources.gems = 1;
-  const poor = S.topUpForUpgrade(cannon.uid);
+  const poor = S.topUpForUpgrade(yadrostrel.uid);
   ok('докупка на апгрейд: нехватка алмазов — отказ с ценой и недостачей',
     !poor.ok && poor.error === 'Не хватает алмазов' && poor.gems === 4 &&
     poor.missing === 400 && poor.cur === 'gold' &&
@@ -2283,17 +2283,17 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
     { poor, gold: S.amount('gold'), gems: S.amount('gems') });
 
   // следующий уровень Пушки 4 требует 6 000 — больше склада TH1 (2 500)
-  cannon.level = 3;
+  yadrostrel.level = 3;
   S.game.resources.gold = 0;
   S.game.resources.gems = 100;
-  const full = S.topUpForUpgrade(cannon.uid);
+  const full = S.topUpForUpgrade(yadrostrel.uid);
   ok('докупка на апгрейд: цена выше склада — «Склады полны»',
     !full.ok && full.error === 'Склады полны' && S.amount('gold') === 0 &&
     S.amount('gems') === 100,
     { full, cap: S.capacity('gold'), gold: S.amount('gold'), gems: S.amount('gems') });
 
-  cannon.level = 13;
-  const maxed = S.topUpForUpgrade(cannon.uid);
+  yadrostrel.level = 13;
+  const maxed = S.topUpForUpgrade(yadrostrel.uid);
   ok('докупка на апгрейд: максимальный уровень — отказ',
     !maxed.ok && maxed.error === 'Максимальный уровень', maxed);
 }
@@ -2304,9 +2304,9 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   S.game.obstacles = [];
   S.game.lastObstacle = Date.now();
   raiseTH(10);
-  setStorages('gold_storage', 4, 11, 0);
-  setStorages('elixir_storage', 4, 11, 16);
-  setStorages('dark_storage', 1, 6, 32);
+  setStorages('gold_barn', 4, 11, 0);
+  setStorages('ether_storage', 4, 11, 16);
+  setStorages('mrak_storage', 1, 6, 32);
   // «Старый» сейв с багом: ресурсов больше нового потолка, 30 одинаковых грибов.
   S.game.resources.gold = 15500000;
   S.game.resources.elixir = 15500000;
@@ -2370,11 +2370,11 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   const makeEnemy = () => ({
     th: 10, seed: 7, size: Sky.Config.GRID,
     buildings: [
-      { type: 'townhall', level: 1, x: 10, y: 10 },
-      { type: 'xbow', level: 4, x: 20, y: 20 },
-      { type: 'inferno_tower', level: 3, x: 24, y: 20 },
-      { type: 'bomb_tower', level: 4, x: 28, y: 20 },
-      { type: 'mortar', level: 8, x: 32, y: 20 }
+      { type: 'citadel', level: 1, x: 10, y: 10 },
+      { type: 'ballista', level: 4, x: 20, y: 20 },
+      { type: 'sun_lighthouse', level: 3, x: 24, y: 20 },
+      { type: 'bomb_thrower', level: 4, x: 28, y: 20 },
+      { type: 'rock_thrower', level: 8, x: 32, y: 20 }
     ],
     walls: [], traps: [],
     loot: { gold: 0, elixir: 0, dark: 0 }
@@ -2383,21 +2383,21 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
 
   // --- X-Bow / Баллиста ---
   BT.resetCombat(makeEnemy());
-  const xbow = defOf('xbow');
-  const mortar = defOf('mortar');
+  const ballista = defOf('ballista');
+  const rock_thrower = defOf('rock_thrower');
   ok('X-Bow: в данных и в бою целится и по земле, и по воздуху',
-    Sky.Data.buildings.xbow.targets === 'both' &&
-    !!xbow && xbow.meta.targets === 'both',
-    xbow && xbow.meta.targets);
+    Sky.Data.buildings.ballista.targets === 'both' &&
+    !!ballista && ballista.meta.targets === 'both',
+    ballista && ballista.meta.targets);
   ok('X-Bow: canHit пропускает воздушные войска',
-    !!xbow && BT.canHit(xbow, { flying: true }) === true &&
-    BT.canHit(xbow, { flying: false }) === true);
+    !!ballista && BT.canHit(ballista, { flying: true }) === true &&
+    BT.canHit(ballista, { flying: false }) === true);
   ok('Камнеброс остаётся только по земле',
-    BT.canHit(mortar, { flying: true }) === false &&
-    BT.canHit(mortar, { flying: false }) === true);
+    BT.canHit(rock_thrower, { flying: true }) === false &&
+    BT.canHit(rock_thrower, { flying: false }) === true);
 
   // --- Бомбовая башня: взрыв при разрушении войсками ---
-  const bomb = defOf('bomb_tower');
+  const bomb = defOf('bomb_thrower');
   const blastDmg = BT.deathBombDamage(bomb.ld.dps);
   const blastR = BT.deathBombRadius(bomb.def.splashRadius);
   const near = unit(bomb.cx + 0.4, bomb.cy + 0.4, false);
@@ -2419,7 +2419,7 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
 
   // --- Бомбовая башня, снесённая заклинанием: взрыва нет ---
   BT.resetCombat(makeEnemy());
-  const bomb2 = defOf('bomb_tower');
+  const bomb2 = defOf('bomb_thrower');
   const near2 = unit(bomb2.cx, bomb2.cy, false);
   st.units = [near2];
   BT.destroyBuilding(bomb2, 'spell');
@@ -2429,7 +2429,7 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
 
   // --- Инферно: одиночный луч → перегрев в мультицель ---
   BT.resetCombat(makeEnemy());
-  const inf = defOf('inferno_tower');
+  const inf = defOf('sun_lighthouse');
   st.clock = 0;
   const u1 = unit(inf.cx + 1, inf.cy, false);
   const u2 = unit(inf.cx - 1, inf.cy + 0.5, false);
@@ -2455,7 +2455,7 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
 
   // --- pickDefenseTargets: только подходящие цели, не больше лимита ---
   BT.resetCombat(makeEnemy());
-  const mortar2 = defOf('mortar');
+  const mortar2 = defOf('rock_thrower');
   const flyNear = unit(mortar2.cx + 0.5, mortar2.cy, true);
   const gr1 = unit(mortar2.cx + 5, mortar2.cy, false);
   const gr2 = unit(mortar2.cx + 6, mortar2.cy, false);
@@ -2496,7 +2496,7 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   g.resources.elixir = 1e6;
   g.resources.dark = 1e9;
   const baseRating = S.defenseRating();
-  const altar = S.place('hero_altar', 10, 4);
+  const altar = S.place('heroes_hall', 10, 4);
   if (altar.ok) { altar.building.upEnd = Date.now() - 1; S.tick(true); }
   const hirePrince = S.upgradeHero('prince');
   const hireKing = S.upgradeHero('king');
@@ -2547,9 +2547,9 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   const makeEnemy = () => ({
     th: 9, seed: 11, size: Sky.Config.GRID,
     buildings: [
-      { type: 'townhall', level: 1, x: 16, y: 16 },
-      { type: 'cannon', level: 5, x: 12, y: 12 },
-      { type: 'archer_tower', level: 5, x: 13, y: 12 }
+      { type: 'citadel', level: 1, x: 16, y: 16 },
+      { type: 'yadrostrel', level: 5, x: 12, y: 12 },
+      { type: 'arbalest_tower', level: 5, x: 13, y: 12 }
     ],
     walls: [], traps: [], loot: { gold: 0, elixir: 0, dark: 0 }
   });
@@ -2585,13 +2585,13 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   setupHeroes();
   const queen = mkHero('queen', 10, 10);
   st.units = [queen];
-  const cannon = st.defenses.filter(d => d.type === 'cannon')[0];
-  const cannonHp = cannon ? cannon.hp : 0;
+  const yadrostrel = st.defenses.filter(d => d.type === 'yadrostrel')[0];
+  const yadrostrelHp = yadrostrel ? yadrostrel.hp : 0;
   const rain = BT.activateHeroAbility('queen');
   BT.updateHeroAbilities(1);
   ok('способности: «Ливень стрел» бьёт оборону по области',
-    rain.ok && !!cannon && cannon.hp < cannonHp,
-    { ok: rain.ok, before: cannonHp, after: cannon && cannon.hp });
+    rain.ok && !!yadrostrel && yadrostrel.hp < yadrostrelHp,
+    { ok: rain.ok, before: yadrostrelHp, after: yadrostrel && yadrostrel.hp });
 
   BT.resetCombat(makeEnemy());
   setupHeroes();
@@ -2615,21 +2615,21 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   g.resources.dark = 1e6;
   g.resources.elixir = 1e6;
   g.buildings.push({
-    uid: g.nextUid++, type: 'laboratory', x: 2, y: 2, level: 5,
+    uid: g.nextUid++, type: 'troop_workshop', x: 2, y: 2, level: 5,
     upTo: null, upEnd: null, lastCollect: Date.now(), stored: 0
   });
-  g.research.levels.minion = 1;
+  g.research.levels.bes = 1;
   g.research.levels.knight = 1;
-  const darkIds = ['minion', 'hog', 'golem', 'witch', 'lava_hound', 'ice_golem'];
+  const darkIds = ['bes', 'kavaleriya', 'stone_guard', 'zaklinatelnitsa', 'flame_hound', 'frost_guard'];
   ok('тёмная валюта: тёмные войска качаются за мрак, обычные — за эфир',
     darkIds.every(id => S.researchCurrency(id) === 'dark') &&
     S.researchCurrency('knight') === 'elixir' &&
-    S.researchCurrency('dragon') === 'elixir',
+    S.researchCurrency('sky_serpent') === 'elixir',
     darkIds.map(id => [id, S.researchCurrency(id)]));
 
   const darkBefore = S.amount('dark');
   const elixirBefore = S.amount('elixir');
-  const darkStart = S.researchStart('minion');
+  const darkStart = S.researchStart('bes');
   const darkAfter = S.amount('dark');
   const elixirAfterDark = S.amount('elixir');
 
@@ -2708,7 +2708,7 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   S.newGame();
   const g = S.game;
   g.obstacles = [];
-  const thB = g.buildings.find(b => b.type === 'townhall');
+  const thB = g.buildings.find(b => b.type === 'citadel');
   thB.level = 10;
   g.buildings = [thB];
   g.lastRaid = 1000000;
@@ -2855,10 +2855,10 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   }
 
   const expectedLevels = {
-    barracks: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
-    dark_barracks: [0, 0, 0, 0, 0, 0, 2, 4, 6, 7],
-    spell_factory: [0, 0, 0, 0, 1, 2, 3, 3, 4, 5],
-    dark_spell_factory: [0, 0, 0, 0, 0, 0, 0, 2, 4, 5]
+    training_yard: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+    lair: [0, 0, 0, 0, 0, 0, 2, 4, 6, 7],
+    spell_cauldron: [0, 0, 0, 0, 1, 2, 3, 3, 4, 5],
+    dark_cauldron: [0, 0, 0, 0, 0, 0, 0, 2, 4, 5]
   };
   const badLevels = [];
   for (const type in expectedLevels) {
@@ -2873,10 +2873,10 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
     !badLevels.length, badLevels);
 
   const expectedCounts = {
-    barracks: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
-    dark_barracks: [0, 0, 0, 0, 0, 0, 1, 1, 1, 1],
-    spell_factory: [0, 0, 0, 0, 1, 1, 1, 1, 1, 1],
-    dark_spell_factory: [0, 0, 0, 0, 0, 0, 0, 1, 1, 1]
+    training_yard: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+    lair: [0, 0, 0, 0, 0, 0, 1, 1, 1, 1],
+    spell_cauldron: [0, 0, 0, 0, 1, 1, 1, 1, 1, 1],
+    dark_cauldron: [0, 0, 0, 0, 0, 0, 0, 1, 1, 1]
   };
   const badCounts = [];
   for (const type in expectedCounts) {
@@ -2891,10 +2891,10 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
     !badCounts.length, badCounts);
 
   const expectedUnlock = {
-    knight: 1, archer: 2, giant: 3, goblin: 4, wall_breaker: 5, balloon: 6,
-    wizard: 7, healer: 8, dragon: 9, lancer: 10, baby_dragon: 11, miner: 12,
-    minion: 1, hog: 2, valkyrie: 3, golem: 4, witch: 5, lava_hound: 6,
-    bowler: 7, ice_golem: 8
+    knight: 1, arbalest: 2, velikan: 3, skripun: 4, gromoboy: 5, dirizhablik: 6,
+    charoplet: 7, tselitel: 8, sky_serpent: 9, lancer: 10, young_serpent: 11, zemlekop: 12,
+    bes: 1, kavaleriya: 2, vihrevaya: 3, stone_guard: 4, zaklinatelnitsa: 5, flame_hound: 6,
+    valunshchik: 7, frost_guard: 8
   };
   const badUnlock = [];
   const badReach = [];
@@ -2905,8 +2905,8 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
       badUnlock.push(id + ': ' + u.unlockBarracks + '≠' + expectedUnlock[id]);
     }
     const dark = !!(u.levels && u.levels[0] && u.levels[0].currency === 'dark');
-    const type = dark ? 'dark_barracks' : 'barracks';
-    const need = S.barracksNeedFor(id);
+    const type = dark ? 'lair' : 'training_yard';
+    const need = S.training_yardNeedFor(id);
     const max = maxAt(type, u.unlockTH || 1);
     if (need > max) {
       badReach.push(id + ': нужен ' + type + ' ' + need + ', максимум на TH' + u.unlockTH + ' = ' + max);
@@ -2919,24 +2919,24 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   // Апгрейд двора должен реально открывать новый вид войск.
   S.newGame();
   S.game.resources.elixir = 1e6;
-  const bar2 = S.game.buildings.find(b => b.type === 'barracks');
+  const bar2 = S.game.buildings.find(b => b.type === 'training_yard');
   bar2.level = 1;
   bar2.upTo = null; bar2.upEnd = null; bar2.upTime = 0;
-  const archerBefore = S.canTrain('archer', 1);
+  const arbalestBefore = S.canTrain('arbalest', 1);
   const bar2Up = S.upgrade(bar2.uid);
   if (bar2Up.ok) {
     bar2.upEnd = Date.now() - 1;
     S.tick(true);
   }
-  const archerAfter = S.canTrain('archer', 1);
+  const arbalestAfter = S.canTrain('arbalest', 1);
   ok('Зависимости: апгрейд двора открывает Арбалетчика',
-    !archerBefore && bar2Up.ok && S.barracksLevel() === 2 && archerAfter,
-    { archerBefore, bar2Up, level: S.barracksLevel(), archerAfter });
+    !arbalestBefore && bar2Up.ok && S.training_yardLevel() === 2 && arbalestAfter,
+    { arbalestBefore, bar2Up, level: S.training_yardLevel(), arbalestAfter });
 
   // Апгрейд на максимуме текущей Цитадели должен прямо говорить, какая
   // Цитадель нужна, а не показывать «максимум».
   S.newGame();
-  const bar = S.game.buildings.find(b => b.type === 'barracks');
+  const bar = S.game.buildings.find(b => b.type === 'training_yard');
   bar.level = 3; bar.upTo = null; bar.upEnd = null; bar.upTime = 0;
   const barUp = S.upgrade(bar.uid);
   ok('Зависимости: двор 3 на TH1 требует Цитадель 2',
@@ -2944,8 +2944,8 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
 
   S.newGame();
   raiseTH(7);
-  const dbSpot = S.nearestFreeSpot('dark_barracks', 20, 20);
-  const db = S.place('dark_barracks', dbSpot.x, dbSpot.y, true);
+  const dbSpot = S.nearestFreeSpot('lair', 20, 20);
+  const db = S.place('lair', dbSpot.x, dbSpot.y, true);
   if (db && db.building) db.building.level = 2;
   const dbUp = S.upgrade(db.building.uid);
   ok('Зависимости: Логово 2 на TH7 требует Цитадель 8',
@@ -2953,8 +2953,8 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
 
   S.newGame();
   raiseTH(5);
-  const sfSpot = S.nearestFreeSpot('spell_factory', 20, 20);
-  const sf = S.place('spell_factory', sfSpot.x, sfSpot.y, true);
+  const sfSpot = S.nearestFreeSpot('spell_cauldron', 20, 20);
+  const sf = S.place('spell_cauldron', sfSpot.x, sfSpot.y, true);
   if (sf && sf.building) sf.building.level = 1;
   const sfUp = S.upgrade(sf.building.uid);
   ok('Зависимости: Котёл чар 1 на TH5 требует Цитадель 6',
@@ -2962,8 +2962,8 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
 
   S.newGame();
   raiseTH(8);
-  const dsfSpot = S.nearestFreeSpot('dark_spell_factory', 20, 20);
-  const dsf = S.place('dark_spell_factory', dsfSpot.x, dsfSpot.y, true);
+  const dsfSpot = S.nearestFreeSpot('dark_cauldron', 20, 20);
+  const dsf = S.place('dark_cauldron', dsfSpot.x, dsfSpot.y, true);
   if (dsf && dsf.building) dsf.building.level = 2;
   const dsfUp = S.upgrade(dsf.building.uid);
   ok('Зависимости: Котёл Мрака 2 на TH8 требует Цитадель 9',
@@ -3074,13 +3074,13 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
 {
   S.newGame();
   const tg = S.game;
-  ok('обучение: старт без пушки', !tg.buildings.some(b => b.type === 'cannon'));
-  const tm = tg.buildings.find(b => b.type === 'gold_mine');
+  ok('обучение: старт без пушки', !tg.buildings.some(b => b.type === 'yadrostrel'));
+  const tm = tg.buildings.find(b => b.type === 'gold_vein');
   ok('обучение: в золотой жиле лежит 50 золота',
     tm.stored === 50 && S.pendingLoot(tm) >= 50, { stored: tm.stored, pending: S.pendingLoot(tm) });
   const gold0 = S.amount('gold');
   const elixir0 = S.amount('elixir');
-  const free = S.place('cannon', 0, 0, true);
+  const free = S.place('yadrostrel', 0, 0, true);
   ok('обучение: пушка на шаге 4 ставится бесплатно и сразу',
     free.ok && free.building.level === 1 && S.amount('gold') === gold0 &&
     S.amount('elixir') === elixir0,
@@ -3136,8 +3136,8 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   S.newGame();
   const g = S.game;
   g.obstacles = [];
-  const mine = g.buildings.find(b => b.type === 'gold_mine');
-  const elix = g.buildings.find(b => b.type === 'elixir_collector');
+  const mine = g.buildings.find(b => b.type === 'gold_vein');
+  const elix = g.buildings.find(b => b.type === 'cloud_catcher');
   ok('M1: новый сейв начинает обучение с шага 1', g.tutorial === 1, g.tutorial);
 
   elix.lastCollect = Date.now() - 3600 * 1000;
@@ -3181,7 +3181,7 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
 
   sg = roundTrip(s => {
     delete s.tutorial;
-    s.buildings.find(b => b.type === 'townhall').level = 2;
+    s.buildings.find(b => b.type === 'citadel').level = 2;
   });
   ok('M2: сейв без tutorial с Цитаделью 2 получает tutorial=6', sg.tutorial === 6, sg.tutorial);
 
@@ -3220,7 +3220,7 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   batch.startAt = t;
   batch.endAt = t + 60000; // минута на партию
 
-  const bar = g.buildings.find(b => b.type === 'barracks');
+  const bar = g.buildings.find(b => b.type === 'training_yard');
   const up = S.upgrade(bar.uid);
   const pause = g.trainingPause;
   ok('M3: улучшение казармы открывает окно паузы',
@@ -3260,7 +3260,7 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   g.obstacles = [];
   const cap = S.capacity('gold');
   g.resources.gold = cap - 10;
-  const mine = g.buildings.find(b => b.type === 'gold_mine');
+  const mine = g.buildings.find(b => b.type === 'gold_vein');
   mine.stored = 100;
   mine.lastCollect = Date.now();
 
@@ -3294,7 +3294,7 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
 
   // Защитник получает щит за разгром своей базы на 3★ (журнал бурь
   // открывается со 2-й Цитадели).
-  g.buildings.find(b => b.type === 'townhall').level = 2;
+  g.buildings.find(b => b.type === 'citadel').level = 2;
   const raid = S.recordDefense({ at: Date.now(), stars: 3, rating: 10, power: 99 });
   ok('L7: щит за 3★ остаётся у защитника',
     !!raid && S.shieldLeft() > 0 && g.shieldUntil > Date.now(), { raid, until: g.shieldUntil });
@@ -3441,7 +3441,7 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
 
   /* Жила копит и офлайн, но на склад попадает только после сбора игроком. */
   S.newGame();
-  const mine = S.game.buildings.find(b => b.type === 'gold_mine');
+  const mine = S.game.buildings.find(b => b.type === 'gold_vein');
   const goldBefore = S.amount('gold');
   mine.lastCollect = Date.now() - 3 * 3600 * 1000;
   const pending = S.pendingLoot(mine);

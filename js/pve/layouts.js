@@ -406,7 +406,7 @@
     }
 
     /* ---------- Цитадель ---------- */
-    const thSize = Math.max(sizeOf('townhall')[0], 4);
+    const thSize = Math.max(sizeOf('citadel')[0], 4);
     let thx = CX - 2, thy = CY - 2;
 
     function areaClearOfWalls(x, y, s) {
@@ -496,7 +496,7 @@
         }
       }
     }
-    const thObj = { type: 'townhall', level: levelFor('townhall', th), x: thx, y: thy };
+    const thObj = { type: 'citadel', level: levelFor('citadel', th), x: thx, y: thy };
     buildings.push(thObj);
     for (let yy = thy; yy < thy + 4; yy++) {
       for (let xx = thx; xx < thx + 4; xx++) bldG[idx(xx, yy)] = 1;
@@ -958,19 +958,19 @@
       const cat = categoryOf(type);
       if (th === 1) {
         if (cat === 'storage' || cat === 'defense' ||
-            type === 'clan_castle' || type === 'laboratory' || type === 'hero_altar') {
+            type === 'sky_fortress' || type === 'troop_workshop' || type === 'heroes_hall') {
           return ['core', 'outside'];
         }
         return ['outside'];
       }
       if (cat === 'storage') return ['core', 'mid'];
-      if (type === 'clan_castle' || type === 'laboratory' || type === 'hero_altar') {
+      if (type === 'sky_fortress' || type === 'troop_workshop' || type === 'heroes_hall') {
         return ['core', 'mid'];
       }
       if (cat === 'defense') {
-        if (type === 'air_defense') return ['mid', 'core'];
-        if (type === 'hidden_tesla' || type === 'air_sweeper' ||
-            type === 'cannon' || type === 'archer_tower') return ['mid', 'core'];
+        if (type === 'sky_shield') return ['mid', 'core'];
+        if (type === 'lightning_rod' || type === 'windmill' ||
+            type === 'yadrostrel' || type === 'arbalest_tower') return ['mid', 'core'];
         return ['core', 'mid'];
       }
       return ['outside'];
@@ -988,7 +988,7 @@
       if (rI > 0) {
         if (zone === 'core') {
           if (cat === 'storage') return Math.min(rI - 2.2, 3.0 + rI * 0.32);
-          if (type === 'clan_castle' || type === 'laboratory' || type === 'hero_altar') {
+          if (type === 'sky_fortress' || type === 'troop_workshop' || type === 'heroes_hall') {
             return Math.min(rI - 2.5, 2.4 + rI * 0.20);
           }
           return Math.min(rI - 1.8, 3.2 + rI * 0.42);
@@ -1000,7 +1000,7 @@
         }
       }
       if (cat === 'storage') return Math.max(3.3, rO * 0.43);
-      if (type === 'clan_castle' || type === 'laboratory' || type === 'hero_altar') {
+      if (type === 'sky_fortress' || type === 'troop_workshop' || type === 'heroes_hall') {
         return Math.max(3.4, rO * 0.40);
       }
       if (cat === 'defense') return Math.max(4.0, rO * 0.66);
@@ -1066,7 +1066,7 @@
         }
         // ПВО и ветряные мельницы тянем к углам/диагоналям, чтобы две
         // установки не вставали рядом на одной грани.
-        if (type === 'air_defense' || type === 'air_sweeper') {
+        if (type === 'sky_shield' || type === 'windmill') {
           const diag = [Math.PI / 4, 3 * Math.PI / 4, -3 * Math.PI / 4, -Math.PI / 4];
           let dd = Math.PI;
           for (let i = 0; i < diag.length; i++) dd = Math.min(dd, angDiff(ang, diag[i]));
@@ -1111,7 +1111,7 @@
     function tryPlaceGroup(type, k, zones, symUse, totalCount, dense) {
       const s = sizeOf(type)[0];
       const opposite = (symUse === 4) ||
-        (spec.airSpread && type === 'air_defense' && symUse === 2);
+        (spec.airSpread && type === 'sky_shield' && symUse === 2);
       const useSym = k > 1 ? symUse : 1;
       let best = null, bestScore = 1e9;
       for (let y = MARGIN; y + s <= N - MARGIN; y++) {
@@ -1174,7 +1174,7 @@
         for (let i = 0; i < sizes.length; i++) {
           const k = sizes[i];
           if (left < k) continue;
-          if (k > 1 && symUse === 2 && type === 'air_defense' && spec.airSpread) {
+          if (k > 1 && symUse === 2 && type === 'sky_shield' && spec.airSpread) {
             // пара ПВО — в противоположные углы
           }
           if (tryPlaceGroup(type, k, zones, symUse, totalCount, dense)) {
@@ -1192,22 +1192,22 @@
     }
 
     const BUILD_ORDER_PROTECTED_FIRST = [
-      'clan_castle', 'hero_altar', 'laboratory',
-      'gold_storage', 'elixir_storage', 'dark_storage',
-      'inferno_tower', 'xbow', 'air_defense', 'wizard_tower', 'mortar',
-      'bomb_tower', 'hidden_tesla', 'air_sweeper', 'cannon', 'archer_tower',
-      'army_camp', 'gold_mine', 'elixir_collector', 'dark_drill',
-      'barracks', 'dark_barracks',
-      'spell_factory', 'dark_spell_factory', 'builder_hut'
+      'sky_fortress', 'heroes_hall', 'troop_workshop',
+      'gold_barn', 'ether_storage', 'mrak_storage',
+      'sun_lighthouse', 'ballista', 'sky_shield', 'charodey_tower', 'rock_thrower',
+      'bomb_thrower', 'lightning_rod', 'windmill', 'yadrostrel', 'arbalest_tower',
+      'airship', 'gold_vein', 'cloud_catcher', 'deep_drill',
+      'training_yard', 'lair',
+      'spell_cauldron', 'dark_cauldron', 'masters_house'
     ];
     const BUILD_ORDER_TH2 = [
-      'gold_storage', 'elixir_storage', 'dark_storage',
-      'clan_castle', 'hero_altar', 'laboratory',
-      'inferno_tower', 'xbow', 'air_defense', 'wizard_tower', 'mortar',
-      'bomb_tower', 'hidden_tesla', 'air_sweeper', 'cannon', 'archer_tower',
-      'army_camp', 'gold_mine', 'elixir_collector', 'dark_drill',
-      'barracks', 'dark_barracks',
-      'spell_factory', 'dark_spell_factory', 'builder_hut'
+      'gold_barn', 'ether_storage', 'mrak_storage',
+      'sky_fortress', 'heroes_hall', 'troop_workshop',
+      'sun_lighthouse', 'ballista', 'sky_shield', 'charodey_tower', 'rock_thrower',
+      'bomb_thrower', 'lightning_rod', 'windmill', 'yadrostrel', 'arbalest_tower',
+      'airship', 'gold_vein', 'cloud_catcher', 'deep_drill',
+      'training_yard', 'lair',
+      'spell_cauldron', 'dark_cauldron', 'masters_house'
     ];
     const BUILD_ORDER = th === 2 ? BUILD_ORDER_TH2 : BUILD_ORDER_PROTECTED_FIRST;
     const missing = [];
@@ -1230,11 +1230,11 @@
       let placed = 0;
       // TH2: два склада ставим в заранее выбранные камеры, чтобы они
       // гарантированно поместились внутри единственного кольца.
-      if (th === 2 && (type === 'gold_storage' || type === 'elixir_storage') && total === 1) {
+      if (th === 2 && (type === 'gold_barn' || type === 'ether_storage') && total === 1) {
         const spots = spec.id === 'th2_two_cell'
           ? [[CX - 3, CY - 3], [CX, CY - 3]]
           : [[CX - 5, CY - 2], [CX + 2, CY - 2]];
-        const sp = spots[type === 'gold_storage' ? 0 : 1];
+        const sp = spots[type === 'gold_barn' ? 0 : 1];
         if (rectFree(sp[0], sp[1], 3) && allowedZone(sp[0], sp[1], 3, zones)) {
           markBuilding(type, sp[0], sp[1]);
           rebuildSolid();
@@ -1242,15 +1242,15 @@
         }
       }
       const denseFirst = th >= 3 && (cat === 'defense' || cat === 'storage' ||
-        type === 'clan_castle' || type === 'laboratory' || type === 'hero_altar') &&
-        type !== 'air_defense' && type !== 'air_sweeper';
+        type === 'sky_fortress' || type === 'troop_workshop' || type === 'heroes_hall') &&
+        type !== 'sky_shield' && type !== 'windmill';
       if (placed < total) placed += placeType(type, total - placed, [zones[0]], symUse, total, denseFirst);
       if (placed < total && zones[1]) {
         placed += placeType(type, total - placed, [zones[1]], 1, total, false);
       }
       if (placed < total) {
         const protectedType = cat === 'defense' || cat === 'storage' ||
-          type === 'clan_castle' || type === 'laboratory' || type === 'hero_altar';
+          type === 'sky_fortress' || type === 'troop_workshop' || type === 'heroes_hall';
         if (protectedType && hasWalls) {
           // Сначала пробуем любую внутреннюю зону без симметрии, затем —
           // плотнее (вплотную), но всё ещё внутри стен.
@@ -1310,7 +1310,7 @@
       for (let i = 0; i < passageCells.length; i++) {
         passageSet[passageCells[i][0] + ',' + passageCells[i][1]] = 1;
       }
-      const adBuildings = buildings.filter(function (b) { return b.type === 'air_defense'; });
+      const adBuildings = buildings.filter(function (b) { return b.type === 'sky_shield'; });
       const coreLimit = rI > 0 ? interiorMax(rI) : interiorMax(rO);
       const outerLimit = interiorMax(rO);
 
@@ -1426,9 +1426,9 @@
       if (!d || d.category !== 'storage') continue;
       const ld = levelDataOf(b.type, b.level) || {};
       const cap = ld.capacity || 0;
-      if (b.type === 'gold_storage') capG += cap;
-      else if (b.type === 'elixir_storage') capE += cap;
-      else if (b.type === 'dark_storage') capD += cap;
+      if (b.type === 'gold_barn') capG += cap;
+      else if (b.type === 'ether_storage') capE += cap;
+      else if (b.type === 'mrak_storage') capD += cap;
     }
     const thCap = (thData && thData.storageCap) || { gold: 0, elixir: 0, dark: 0 };
     capG = Math.max(capG, (thCap.gold || 0) * 0.5);

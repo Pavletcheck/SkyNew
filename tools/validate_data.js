@@ -15,34 +15,34 @@ const path = require('path');
 const vm = require('vm');
 
 const DATA_DIR = path.join(__dirname, '..', 'js', 'data');
-const FILES = ['buildings', 'units', 'townhall', 'spells', 'index'];
+const FILES = ['buildings', 'units', 'citadel', 'spells', 'index'];
 const MAX_TH = 10;
 
 const BUILDING_IDS = [
-    'townhall', 'wall', 'cannon', 'archer_tower', 'mortar', 'air_defense',
-    'wizard_tower', 'air_sweeper', 'hidden_tesla', 'bomb_tower', 'xbow',
-    'inferno_tower', 'gold_mine', 'elixir_collector', 'dark_drill',
-    'gold_storage', 'elixir_storage', 'dark_storage', 'army_camp', 'barracks',
-    'dark_barracks', 'spell_factory', 'dark_spell_factory', 'laboratory',
-    'clan_castle', 'builder_hut', 'hero_altar',
+    'citadel', 'wall', 'yadrostrel', 'arbalest_tower', 'rock_thrower', 'sky_shield',
+    'charodey_tower', 'windmill', 'lightning_rod', 'bomb_thrower', 'ballista',
+    'sun_lighthouse', 'gold_vein', 'cloud_catcher', 'deep_drill',
+    'gold_barn', 'ether_storage', 'mrak_storage', 'airship', 'training_yard',
+    'lair', 'spell_cauldron', 'dark_cauldron', 'troop_workshop',
+    'sky_fortress', 'masters_house', 'heroes_hall',
 ];
 const UNIT_IDS = [
-    'knight', 'archer', 'giant', 'goblin', 'wall_breaker', 'balloon', 'wizard',
-    'healer', 'dragon', 'lancer', 'baby_dragon', 'miner', 'minion', 'hog',
-    'valkyrie', 'golem', 'witch', 'lava_hound', 'bowler', 'ice_golem',
+    'knight', 'arbalest', 'velikan', 'skripun', 'gromoboy', 'dirizhablik', 'charoplet',
+    'tselitel', 'sky_serpent', 'lancer', 'young_serpent', 'zemlekop', 'bes', 'kavaleriya',
+    'vihrevaya', 'stone_guard', 'zaklinatelnitsa', 'flame_hound', 'valunshchik', 'frost_guard',
 ];
 const HERO_IDS = ['king', 'queen', 'prince'];
 const SPELL_IDS = ['lightning', 'heal', 'rage', 'jump', 'freeze', 'poison', 'curse', 'quake', 'tailwind', 'bones', 'double', 'bats'];
 
 const SIZES = {
-    townhall: [4, 4], clan_castle: [4, 4], army_camp: [4, 4], hero_altar: [3, 3],
-    barracks: [3, 3], dark_barracks: [3, 3], spell_factory: [3, 3],
-    dark_spell_factory: [3, 3], laboratory: [3, 3], builder_hut: [2, 2],
-    hidden_tesla: [2, 2], inferno_tower: [2, 2], xbow: [3, 3],
-    cannon: [3, 3], archer_tower: [3, 3], mortar: [3, 3], air_defense: [3, 3],
-    wizard_tower: [3, 3], air_sweeper: [3, 3], bomb_tower: [3, 3],
-    gold_mine: [3, 3], elixir_collector: [3, 3], dark_drill: [3, 3],
-    gold_storage: [3, 3], elixir_storage: [3, 3], dark_storage: [3, 3],
+    citadel: [4, 4], sky_fortress: [4, 4], airship: [4, 4], heroes_hall: [3, 3],
+    training_yard: [3, 3], lair: [3, 3], spell_cauldron: [3, 3],
+    dark_cauldron: [3, 3], troop_workshop: [3, 3], masters_house: [2, 2],
+    lightning_rod: [2, 2], sun_lighthouse: [2, 2], ballista: [3, 3],
+    yadrostrel: [3, 3], arbalest_tower: [3, 3], rock_thrower: [3, 3], sky_shield: [3, 3],
+    charodey_tower: [3, 3], windmill: [3, 3], bomb_thrower: [3, 3],
+    gold_vein: [3, 3], cloud_catcher: [3, 3], deep_drill: [3, 3],
+    gold_barn: [3, 3], ether_storage: [3, 3], mrak_storage: [3, 3],
     wall: [1, 1],
 };
 
@@ -151,7 +151,7 @@ for (const [key, b] of Object.entries(buildings)) {
         ok(isNum(lv.cost) && lv.cost >= 0, `${ltag}: cost должен быть >= 0`);
         ok(CURRENCIES.includes(lv.currency), `${ltag}: неизвестная валюта "${lv.currency}"`);
         ok(isNum(lv.time) && lv.time >= 0, `${ltag}: time должен быть >= 0`);
-        if (key !== 'wall' && key !== 'builder_hut') {
+        if (key !== 'wall' && key !== 'masters_house') {
             ok(lv.time <= 30 * 86400, `${ltag}: time ${lv.time}с больше 30 дней`);
         }
 
@@ -207,8 +207,8 @@ for (const [key, b] of Object.entries(buildings)) {
         ok(b.levels[9].hp === 5000 && b.levels[9].cost === 500000,
             'buildings.wall: 10 уровень должен быть 5000 HP / 500000');
     }
-    if (key === 'townhall') {
-        ok(b.levels.length === MAX_TH, `buildings.townhall: ожидалось ${MAX_TH} уровней`);
+    if (key === 'citadel') {
+        ok(b.levels.length === MAX_TH, `buildings.citadel: ожидалось ${MAX_TH} уровней`);
     }
 }
 
@@ -270,7 +270,7 @@ for (const [key, u] of Object.entries(units)) {
         ok(isNum(lv.trainTime) && lv.trainTime >= 0, `${ltag}: trainTime должен быть >= 0`);
         ok(isInt(lv.labLevel) && lv.labLevel >= 0, `${ltag}: labLevel должен быть >= 0`);
 
-        if (key === 'healer') {
+        if (key === 'tselitel') {
             ok(isNum(lv.healPerSec) && lv.healPerSec > 0, `${ltag}: healPerSec должен быть > 0`);
         } else {
             ok(isNum(lv.dps) && lv.dps > 0, `${ltag}: dps должен быть > 0`);
@@ -333,7 +333,7 @@ for (const [key, s] of Object.entries(spells)) {
             ok(isNum(lv.researchCost) && lv.researchCost > 0, `${ltag}: researchCost должен быть > 0`);
             ok(isNum(lv.researchTime) && lv.researchTime > 0, `${ltag}: researchTime должен быть > 0`);
             ok(isInt(lv.researchLab) && lv.researchLab > 0, `${ltag}: researchLab должен быть > 0`);
-            const lab = buildings.laboratory;
+            const lab = buildings.troop_workshop;
             if (lab && isInt(lv.researchLab)) {
                 const labMax = Math.max(0, ...lab.levels.filter((l) => l.th <= lv.th).map((l) => l.lvl));
                 ok(lv.researchLab <= labMax,
@@ -409,7 +409,7 @@ if (Array.isArray(townHall.levels)) {
             `${tag}: limits.wall ${th.limits.wall} != maxWalls ${th.maxWalls}`);
 
         // уровень лаборатории должен совпадать с доступным уровнем лаборатории
-        const lab = buildings.laboratory;
+        const lab = buildings.troop_workshop;
         if (lab) {
             const labMax = Math.max(0, ...lab.levels.filter((l) => l.th <= expectedLvl).map((l) => l.lvl));
             ok(th.labLevel === labMax, `${tag}: labLevel ${th.labLevel} != доступному уровню лаборатории ${labMax}`);
@@ -462,10 +462,10 @@ for (const c of usedCurrencies) {
 }
 
 // Алтарь героя открывается вместе с Королём.
-ok(buildings.hero_altar && buildings.hero_altar.unlockTH === 7,
-    `buildings.hero_altar: unlockTH должен быть 7, получено ${buildings.hero_altar && buildings.hero_altar.unlockTH}`);
-ok(buildings.hero_altar && buildings.hero_altar.levels[0].th === 7,
-    'buildings.hero_altar: первый уровень должен требовать TH7');
+ok(buildings.heroes_hall && buildings.heroes_hall.unlockTH === 7,
+    `buildings.heroes_hall: unlockTH должен быть 7, получено ${buildings.heroes_hall && buildings.heroes_hall.unlockTH}`);
+ok(buildings.heroes_hall && buildings.heroes_hall.levels[0].th === 7,
+    'buildings.heroes_hall: первый уровень должен требовать TH7');
 
 // Герои: уровни подряд с 1 без пропусков, валюта dark.
 for (const id of HERO_IDS) {
@@ -480,14 +480,14 @@ for (const id of HERO_IDS) {
     ok(hero.levels[0].cost === 0, `units.${id}: 1 уровень должен открываться бесплатно (cost 0)`);
 }
 
-for (const id of ['cannon', 'archer_tower', 'mortar', 'air_defense', 'wizard_tower',
-    'hidden_tesla', 'bomb_tower', 'xbow', 'inferno_tower', 'air_sweeper']) {
+for (const id of ['yadrostrel', 'arbalest_tower', 'rock_thrower', 'sky_shield', 'charodey_tower',
+    'lightning_rod', 'bomb_thrower', 'ballista', 'sun_lighthouse', 'windmill']) {
     ok(buildings[id] && buildings[id].category === 'defense', `buildings.${id}: ожидалась оборона`);
 }
-for (const id of ['gold_mine', 'elixir_collector', 'dark_drill']) {
+for (const id of ['gold_vein', 'cloud_catcher', 'deep_drill']) {
     ok(buildings[id] && buildings[id].category === 'resource', `buildings.${id}: ожидался добытчик`);
 }
-for (const id of ['gold_storage', 'elixir_storage', 'dark_storage']) {
+for (const id of ['gold_barn', 'ether_storage', 'mrak_storage']) {
     ok(buildings[id] && buildings[id].category === 'storage', `buildings.${id}: ожидался склад`);
 }
 
@@ -513,14 +513,14 @@ townHall.levels.forEach((th, i) => {
 });
 
 const TIME_SAMPLES = {
-    cannon: [5, 30, 120, 1200, 1800, 3600, 7200, 10800, 12600, 14400, 16200, 18000, 21600],
-    archer_tower: [15, 120, 1200, 3600, 5400, 7200, 10800, 14400, 18000, 21600, 25200, 28800, 36000],
-    mortar: [1800, 3600, 7200, 10800, 21600, 28800, 43200, 64800],
-    gold_mine: [5, 15, 60, 120, 300, 900, 1800, 3600, 5400, 7200, 10800, 14400, 18000],
-    gold_storage: [10, 120, 300, 900, 1800, 3600, 7200, 10800, 14400, 18000, 21600],
-    army_camp: [60, 300, 1800, 7200, 21600, 43200, 172800, 259200],
-    barracks: [10, 15, 120, 1800, 7200, 14400, 21600, 43200, 86400, 129600, 172800, 345600],
-    laboratory: [60, 1800, 7200, 14400, 28800, 57600, 86400, 151200],
+    yadrostrel: [5, 30, 120, 1200, 1800, 3600, 7200, 10800, 12600, 14400, 16200, 18000, 21600],
+    arbalest_tower: [15, 120, 1200, 3600, 5400, 7200, 10800, 14400, 18000, 21600, 25200, 28800, 36000],
+    rock_thrower: [1800, 3600, 7200, 10800, 21600, 28800, 43200, 64800],
+    gold_vein: [5, 15, 60, 120, 300, 900, 1800, 3600, 5400, 7200, 10800, 14400, 18000],
+    gold_barn: [10, 120, 300, 900, 1800, 3600, 7200, 10800, 14400, 18000, 21600],
+    airship: [60, 300, 1800, 7200, 21600, 43200, 172800, 259200],
+    training_yard: [10, 15, 120, 1800, 7200, 14400, 21600, 43200, 86400, 129600, 172800, 345600],
+    troop_workshop: [60, 1800, 7200, 14400, 28800, 57600, 86400, 151200],
 };
 for (const [id, expected] of Object.entries(TIME_SAMPLES)) {
     const b = buildings[id];
@@ -552,10 +552,10 @@ if (knightUnit) {
     ok(knightUnit.levels[6] && knightUnit.levels[6].researchTime === 43200,
         `units.knight.levels[6]: researchTime != 43200 (12ч)`);
 }
-const dragonUnit = units.dragon;
-if (dragonUnit) {
-    ok(dragonUnit.levels[4] && dragonUnit.levels[4].researchTime === 259200,
-        `units.dragon.levels[4]: researchTime != 259200 (3д)`);
+const sky_serpentUnit = units.sky_serpent;
+if (sky_serpentUnit) {
+    ok(sky_serpentUnit.levels[4] && sky_serpentUnit.levels[4].researchTime === 259200,
+        `units.sky_serpent.levels[4]: researchTime != 259200 (3д)`);
 }
 
 // ничего из TH11+ не просочилось

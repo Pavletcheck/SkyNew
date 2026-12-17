@@ -157,8 +157,8 @@
   }
 
   const buildings = {
-    townhall: {
-      id: 'townhall', name: 'Цитадель', category: 'other', size: [4, 4], unlockTH: 1,
+    citadel: {
+      id: 'citadel', name: 'Цитадель', category: 'other', size: [4, 4], unlockTH: 1,
       color: '#d9b46a', maxLevel: 10, desc: '',
       levels: (function () {
         const lv = [];
@@ -171,30 +171,30 @@
         return lv;
       })()
     },
-    cannon: B('cannon', 'Пушка', 'defense', [2, 2], 1, '#8e99ad', 6, 300, 420, { dps: 42 }),
-    archer_tower: B('archer_tower', 'Башня арбалетчиков', 'defense', [2, 2], 2, '#b98a5a', 5, 1000, 380, { dps: 38 }),
-    mortar: B('mortar', 'Мортира', 'defense', [3, 3], 3, '#7d879b', 5, 1600, 450, { dps: 36, splashRadius: 1.5 }),
-    air_defense: B('air_defense', 'Противовоздушка', 'defense', [2, 2], 4, '#7fa88e', 5, 2500, 500, { dps: 60 }),
-    wizard_tower: B('wizard_tower', 'Башня магов', 'defense', [2, 2], 5, '#9b7bc4', 4, 4000, 620, { dps: 70, splashRadius: 1 }),
-    hidden_tesla: B('hidden_tesla', 'Тесла', 'defense', [2, 2], 7, '#8f7fd0', 4, 6000, 600, { dps: 80 }),
+    yadrostrel: B('yadrostrel', 'Пушка', 'defense', [2, 2], 1, '#8e99ad', 6, 300, 420, { dps: 42 }),
+    arbalest_tower: B('arbalest_tower', 'Башня арбалетчиков', 'defense', [2, 2], 2, '#b98a5a', 5, 1000, 380, { dps: 38 }),
+    rock_thrower: B('rock_thrower', 'Мортира', 'defense', [3, 3], 3, '#7d879b', 5, 1600, 450, { dps: 36, splashRadius: 1.5 }),
+    sky_shield: B('sky_shield', 'Противовоздушка', 'defense', [2, 2], 4, '#7fa88e', 5, 2500, 500, { dps: 60 }),
+    charodey_tower: B('charodey_tower', 'Башня магов', 'defense', [2, 2], 5, '#9b7bc4', 4, 4000, 620, { dps: 70, splashRadius: 1 }),
+    lightning_rod: B('lightning_rod', 'Тесла', 'defense', [2, 2], 7, '#8f7fd0', 4, 6000, 600, { dps: 80 }),
     x_bow: B('x_bow', 'Арбалет', 'defense', [3, 3], 9, '#a5704f', 3, 12000, 900, { dps: 100 }),
     wall: B('wall', 'Стена', 'wall', [1, 1], 1, '#b9b3a3', 8, 50, 500),
 
-    gold_mine: B('gold_mine', 'Золотая шахта', 'resource', [3, 3], 1, '#d8b04a', 7, 300, 400, { production: 400, capacity: 1000 }),
-    elixir_collector: B('elixir_collector', 'Сборщик эликсира', 'resource', [3, 3], 1, '#b56fce', 7, 300, 400, { production: 400, capacity: 1000 }),
+    gold_vein: B('gold_vein', 'Золотая шахта', 'resource', [3, 3], 1, '#d8b04a', 7, 300, 400, { production: 400, capacity: 1000 }),
+    cloud_catcher: B('cloud_catcher', 'Сборщик эликсира', 'resource', [3, 3], 1, '#b56fce', 7, 300, 400, { production: 400, capacity: 1000 }),
     dark_elixir_drill: B('dark_elixir_drill', 'Бур тёмного', 'resource', [3, 3], 7, '#6f50a8', 5, 5000, 600, { production: 120, capacity: 400, currency: 'dark' }),
 
-    gold_storage: B('gold_storage', 'Хранилище золота', 'storage', [3, 3], 1, '#caa23e', 6, 600, 700, { capacity: 4000 }),
-    elixir_storage: B('elixir_storage', 'Хранилище эликсира', 'storage', [3, 3], 1, '#a25fc2', 6, 600, 700, { capacity: 4000 }),
-    dark_elixir_storage: B('dark_elixir_storage', 'Тёмное хранилище', 'storage', [3, 3], 7, '#5b3f8f', 4, 4000, 800, { capacity: 1000, currency: 'dark' }),
+    gold_barn: B('gold_barn', 'Хранилище золота', 'storage', [3, 3], 1, '#caa23e', 6, 600, 700, { capacity: 4000 }),
+    ether_storage: B('ether_storage', 'Хранилище эликсира', 'storage', [3, 3], 1, '#a25fc2', 6, 600, 700, { capacity: 4000 }),
+    dark_ether_storage: B('dark_ether_storage', 'Тёмное хранилище', 'storage', [3, 3], 7, '#5b3f8f', 4, 4000, 800, { capacity: 1000, currency: 'dark' }),
 
-    barracks: B('barracks', 'Казарма', 'army', [3, 3], 1, '#b06a4a', 6, 400, 450),
-    army_camp: B('army_camp', 'Дирижабль', 'army', [3, 3], 1, '#7e9c4a', 6, 500, 350, { capacity: 20 }),
-    laboratory: B('laboratory', 'Лаборатория', 'army', [3, 3], 3, '#5e8fb0', 5, 2000, 500),
-    spell_factory: B('spell_factory', 'Фабрика заклинаний', 'army', [3, 3], 5, '#7a52c7', 4, 3000, 500),
+    training_yard: B('training_yard', 'Казарма', 'army', [3, 3], 1, '#b06a4a', 6, 400, 450),
+    airship: B('airship', 'Дирижабль', 'army', [3, 3], 1, '#7e9c4a', 6, 500, 350, { capacity: 20 }),
+    troop_workshop: B('troop_workshop', 'Лаборатория', 'army', [3, 3], 3, '#5e8fb0', 5, 2000, 500),
+    spell_cauldron: B('spell_cauldron', 'Фабрика заклинаний', 'army', [3, 3], 5, '#7a52c7', 4, 3000, 500),
 
-    builder_hut: B('builder_hut', 'Домик строителя', 'other', [2, 2], 1, '#b98a5a', 1, 0, 300),
-    hero_altar: B('hero_altar', 'Алтарь героев', 'other', [3, 3], 7, '#8a6fd0', 1, 0, 500)
+    masters_house: B('masters_house', 'Домик строителя', 'other', [2, 2], 1, '#b98a5a', 1, 0, 300),
+    heroes_hall: B('heroes_hall', 'Алтарь героев', 'other', [3, 3], 7, '#8a6fd0', 1, 0, 500)
   };
 
   function U(id, name, kind, housing, unlockTH, color, base) {
@@ -220,14 +220,14 @@
 
   const units = {
     knight: U('knight', 'Рыцарь', 'troop', 1, 1, '#e0b25c', { dps: 22, hp: 130, cost: 25, role: 'melee' }),
-    archer: U('archer', 'Арбалетчик', 'troop', 1, 1, '#e08a8a', { dps: 20, hp: 90, cost: 50, role: 'ranged' }),
-    giant: U('giant', 'Великан', 'troop', 5, 2, '#d09a5a', { dps: 30, hp: 620, cost: 250, role: 'tank' }),
-    goblin: U('goblin', 'Гоблин', 'troop', 1, 2, '#7fb36a', { dps: 26, hp: 100, cost: 40, role: 'loot' }),
-    wall_breaker: U('wall_breaker', 'Громобой', 'troop', 2, 3, '#c7c2b2', { dps: 18, hp: 80, cost: 120, role: 'wall' }),
-    balloon: U('balloon', 'Аэростат', 'troop', 5, 4, '#d07850', { dps: 48, hp: 300, cost: 500, role: 'air' }),
-    wizard: U('wizard', 'Волшебник', 'troop', 4, 5, '#9b7bc4', { dps: 60, hp: 180, cost: 600, role: 'ranged' }),
-    healer: U('healer', 'Целитель', 'troop', 4, 5, '#e8e2f2', { dps: 0, hp: 220, cost: 800, healPerSec: 40, role: 'heal' }),
-    dragon: U('dragon', 'Дракон', 'troop', 20, 7, '#c05a5a', { dps: 110, hp: 1200, cost: 3000, role: 'air' }),
+    arbalest: U('arbalest', 'Арбалетчик', 'troop', 1, 1, '#e08a8a', { dps: 20, hp: 90, cost: 50, role: 'ranged' }),
+    velikan: U('velikan', 'Великан', 'troop', 5, 2, '#d09a5a', { dps: 30, hp: 620, cost: 250, role: 'tank' }),
+    skripun: U('skripun', 'Гоблин', 'troop', 1, 2, '#7fb36a', { dps: 26, hp: 100, cost: 40, role: 'loot' }),
+    gromoboy: U('gromoboy', 'Громобой', 'troop', 2, 3, '#c7c2b2', { dps: 18, hp: 80, cost: 120, role: 'wall' }),
+    dirizhablik: U('dirizhablik', 'Аэростат', 'troop', 5, 4, '#d07850', { dps: 48, hp: 300, cost: 500, role: 'air' }),
+    charoplet: U('charoplet', 'Волшебник', 'troop', 4, 5, '#9b7bc4', { dps: 60, hp: 180, cost: 600, role: 'ranged' }),
+    tselitel: U('tselitel', 'Целитель', 'troop', 4, 5, '#e8e2f2', { dps: 0, hp: 220, cost: 800, healPerSec: 40, role: 'heal' }),
+    sky_serpent: U('sky_serpent', 'Дракон', 'troop', 20, 7, '#c05a5a', { dps: 110, hp: 1200, cost: 3000, role: 'air' }),
 
     king: {
       id: 'king', name: 'Король', kind: 'hero', role: 'tank', housing: 0, unlockTH: 7, color: '#e0a83c',
@@ -265,25 +265,25 @@
       armyCap: 20 + l * 5,
       labLevel: Math.max(0, l - 2),
       limits: {
-        cannon: 3 + Math.floor(l / 2),
-        archer_tower: 2 + Math.floor(l / 3),
-        mortar: 1 + Math.floor(l / 2),
-        air_defense: l >= 3 ? 1 + Math.floor(l / 4) : 0,
-        wizard_tower: l >= 5 ? 1 + Math.floor(l / 5) : 0,
-        hidden_tesla: l >= 7 ? 1 : 0,
+        yadrostrel: 3 + Math.floor(l / 2),
+        arbalest_tower: 2 + Math.floor(l / 3),
+        rock_thrower: 1 + Math.floor(l / 2),
+        sky_shield: l >= 3 ? 1 + Math.floor(l / 4) : 0,
+        charodey_tower: l >= 5 ? 1 + Math.floor(l / 5) : 0,
+        lightning_rod: l >= 7 ? 1 : 0,
         x_bow: l >= 9 ? 1 : 0,
-        gold_mine: 2 + Math.floor(l / 2),
-        elixir_collector: 2 + Math.floor(l / 2),
+        gold_vein: 2 + Math.floor(l / 2),
+        cloud_catcher: 2 + Math.floor(l / 2),
         dark_elixir_drill: l >= 7 ? 1 : 0,
-        gold_storage: l >= 2 ? 1 + Math.floor(l / 5) : 0,
-        elixir_storage: l >= 2 ? 1 + Math.floor(l / 5) : 0,
-        dark_elixir_storage: l >= 7 ? 1 : 0,
-        barracks: 2,
-        army_camp: 2 + Math.floor(l / 6),
-        laboratory: l >= 3 ? 1 : 0,
-        spell_factory: l >= 5 ? 1 : 0,
-        builder_hut: Math.min(3, 1 + Math.floor(l / 3)),
-        hero_altar: l >= 7 ? 1 : 0
+        gold_barn: l >= 2 ? 1 + Math.floor(l / 5) : 0,
+        ether_storage: l >= 2 ? 1 + Math.floor(l / 5) : 0,
+        dark_ether_storage: l >= 7 ? 1 : 0,
+        training_yard: 2,
+        airship: 2 + Math.floor(l / 6),
+        troop_workshop: l >= 3 ? 1 : 0,
+        spell_cauldron: l >= 5 ? 1 : 0,
+        masters_house: Math.min(3, 1 + Math.floor(l / 3)),
+        heroes_hall: l >= 7 ? 1 : 0
       }
     });
   }
@@ -380,7 +380,7 @@
       ctx.fill();
 
       // флажок / ресурс
-      if (type === 'townhall') {
+      if (type === 'citadel') {
         ctx.strokeStyle = '#6b4a1e';
         ctx.lineWidth = lw;
         ctx.beginPath();
@@ -428,7 +428,7 @@
       ctx.fill();
 
       // крылья дракона
-      if (id === 'dragon') {
+      if (id === 'sky_serpent') {
         ctx.fillStyle = shade(col, -30);
         ctx.beginPath();
         ctx.moveTo(cx - r * 0.4, cy - r * 0.2);
@@ -459,7 +459,7 @@
       ctx.stroke();
 
       // шлем/шляпа
-      if (id === 'wizard') {
+      if (id === 'charoplet') {
         poly(ctx, [[cx - r * 0.8, cy - r * 0.75], [cx, cy - r * 1.95], [cx + r * 0.8, cy - r * 0.75]], col, 'rgba(0,0,0,.45)');
       } else if (u.kind === 'hero') {
         ctx.fillStyle = '#ffd257';
@@ -497,7 +497,7 @@
         ctx.moveTo(cx + r * 0.9, cy - r * 0.1);
         ctx.lineTo(cx + r * 1.4, cy - r * 1.2);
         ctx.stroke();
-      } else if (id === 'archer' || id === 'queen') {
+      } else if (id === 'arbalest' || id === 'queen') {
         ctx.strokeStyle = '#8a5a2b';
         ctx.lineWidth = lw * 1.6;
         ctx.beginPath();
@@ -517,21 +517,21 @@
   g.stats = { attacks: 14, wins: 9, stars: 27, lootGold: 18400, lootElixir: 12200 };
   g.builders = 2;
   g.heroes = { king: { level: 1 }, queen: { level: 0 } };
-  g.army = { knight: 3, archer: 2 };
+  g.army = { knight: 3, arbalest: 2 };
   g.training = [
     { unitId: 'knight', count: 2, startAt: now - 4000, endAt: now + 16000 },
-    { unitId: 'archer', count: 3, startAt: now + 16000, endAt: now + 46000 }
+    { unitId: 'arbalest', count: 3, startAt: now + 16000, endAt: now + 46000 }
   ];
 
   const used = {};
   g.buildings.forEach(function (b) {
     used[b.type] = (used[b.type] || 0) + 1;
-    if (b.type === 'townhall') b.level = 7;
-    if (b.type === 'cannon') b.level = 4;
-    if (b.type === 'gold_mine') { b.level = 5; b.lastCollect = now - 2.5 * 3600 * 1000; }
-    if (b.type === 'elixir_collector') { b.level = 5; b.lastCollect = now - 1.2 * 3600 * 1000; }
-    if (b.type === 'barracks') b.level = 4;
-    if (b.type === 'army_camp') b.level = 3;
+    if (b.type === 'citadel') b.level = 7;
+    if (b.type === 'yadrostrel') b.level = 4;
+    if (b.type === 'gold_vein') { b.level = 5; b.lastCollect = now - 2.5 * 3600 * 1000; }
+    if (b.type === 'cloud_catcher') { b.level = 5; b.lastCollect = now - 1.2 * 3600 * 1000; }
+    if (b.type === 'training_yard') b.level = 4;
+    if (b.type === 'airship') b.level = 3;
   });
 
   function add(type, x, y, level, extra) {
@@ -543,16 +543,16 @@
     return b;
   }
 
-  add('archer_tower', 27, 20, 3);
-  add('mortar', 17, 26, 2);
-  add('gold_storage', 15, 19, 4);
-  add('elixir_storage', 27, 26, 4);
-  add('hero_altar', 22, 27, 1);
+  add('arbalest_tower', 27, 20, 3);
+  add('rock_thrower', 17, 26, 2);
+  add('gold_barn', 15, 19, 4);
+  add('ether_storage', 27, 26, 4);
+  add('heroes_hall', 22, 27, 1);
   add('wall', 19, 17, 3);
   add('wall', 20, 17, 3);
   add('wall', 21, 17, 3);
   // стройка «в процессе»
-  add('cannon', 30, 23, 2, { upTo: 3, upEnd: now + 125000, upTime: 180000 });
+  add('yadrostrel', 30, 23, 2, { upTo: 3, upEnd: now + 125000, upTime: 180000 });
 
   Sky.UI.init();
 
@@ -597,8 +597,8 @@
     const t = btn.getAttribute('data-t');
     if (t === 'shop') openShop();
     else if (t === 'army') Sky.UI.openArmy();
-    else if (t === 'sheet') openSheetFor('cannon');
-    else if (t === 'mine') openSheetFor('gold_mine');
+    else if (t === 'sheet') openSheetFor('yadrostrel');
+    else if (t === 'mine') openSheetFor('gold_vein');
     else if (t === 'modal') {
       Sky.UI.modal({
         title: 'Награда!',
@@ -681,11 +681,11 @@
     // домики
     const small = W < 520;
     const layout = [
-      ['townhall', 0.50, 0.44, small ? 170 : 240, small ? 130 : 176],
-      ['gold_mine', 0.19, 0.58, small ? 110 : 160, small ? 92 : 132],
-      ['elixir_collector', 0.80, 0.58, small ? 110 : 160, small ? 92 : 132],
-      ['barracks', 0.70, 0.30, small ? 92 : 132, small ? 78 : 110],
-      ['archer_tower', 0.31, 0.30, small ? 92 : 132, small ? 78 : 110]
+      ['citadel', 0.50, 0.44, small ? 170 : 240, small ? 130 : 176],
+      ['gold_vein', 0.19, 0.58, small ? 110 : 160, small ? 92 : 132],
+      ['cloud_catcher', 0.80, 0.58, small ? 110 : 160, small ? 92 : 132],
+      ['training_yard', 0.70, 0.30, small ? 92 : 132, small ? 78 : 110],
+      ['arbalest_tower', 0.31, 0.30, small ? 92 : 132, small ? 78 : 110]
     ];
     layout.forEach(function (it) {
       const off = document.createElement('canvas');
@@ -717,8 +717,8 @@
         const t = document.querySelector('.atab[data-tab="heroes"]');
         if (t) t.click();
       }
-      else if (panel === 'sheet') openSheetFor('cannon');
-      else if (panel === 'mine') openSheetFor('gold_mine');
+      else if (panel === 'sheet') openSheetFor('yadrostrel');
+      else if (panel === 'mine') openSheetFor('gold_vein');
       else if (panel === 'boost') {
         const b = Sky.State.game.buildings.filter(function (x) {
           return x.upEnd && x.upEnd > Date.now();

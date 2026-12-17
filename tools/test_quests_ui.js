@@ -81,7 +81,7 @@ const allQuestsClaimed = {};
 const game = {
   tutorial: 6,
   quests: { claimed: allQuestsClaimed },
-  buildings: Array.from({ length: 9 }, function (_, i) { return { type: i ? 'mine' : 'townhall', level: i ? 2 : 2 }; }),
+  buildings: Array.from({ length: 9 }, function (_, i) { return { type: i ? 'mine' : 'citadel', level: i ? 2 : 2 }; }),
   army: { knight: 3 },
   attackLog: [{ stars: 1 }],
   resources: { gems: 0, gold: 0, elixir: 0, dark: 0 },
@@ -108,7 +108,7 @@ const state = {
 const busHandlers = {};
 const Sky = {
   State: state,
-  Data: { buildings: { townhall: { name: 'Цитадель' } } },
+  Data: { buildings: { citadel: { name: 'Цитадель' } } },
   Bus: {
     on(name, fn) { (busHandlers[name] = busHandlers[name] || []).push(fn); },
     emit(name, e) { (busHandlers[name] || []).forEach(function (fn) { fn(e); }); }

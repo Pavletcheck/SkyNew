@@ -38,7 +38,7 @@ function richSave() {
     stats: { attacks: 12, wins: 8 },
     pve: { stars: { 1: 3, 2: 2, 3: 1 } },
     achievements: { first: 1, second: true, third: 0 },
-    buildings: [{ type: 'townhall', level: 3 }, { type: 'cannon', level: 2 },
+    buildings: [{ type: 'citadel', level: 3 }, { type: 'yadrostrel', level: 2 },
       { type: 'wall', level: 1 }, { type: 'wall', level: 1 }],
     daily: { day: '2026-12-17' },
     settings: { sound: true }
@@ -46,7 +46,7 @@ function richSave() {
 }
 
 const FORBIDDEN = [
-  'clash', 'supercell', 'town hall', 'townhall', 'кристалл', 'эликсир'
+  'clash', 'supercell', 'town hall', 'citadel', 'кристалл', 'эликсир'
 ];
 
 function hasForbidden(text) {

@@ -18,7 +18,7 @@
   "notes": "тот же ракурс/масштаб/якорь, что у обычных спрайтов; высота обломков ~0.25 тайла, юнит идёт поверх"
  },
  "types": {
-  "air_defense": {
+  "sky_shield": {
    "footprint": [
     3,
     3
@@ -39,7 +39,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/air_defense/lvl01/main.webp",
+       "path": "assets3d/_destroyed/sky_shield/lvl01/main.webp",
        "angle": 0
       }
      }
@@ -59,7 +59,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/air_defense/lvl02/main.webp",
+       "path": "assets3d/_destroyed/sky_shield/lvl02/main.webp",
        "angle": 0
       }
      }
@@ -79,7 +79,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/air_defense/lvl03/main.webp",
+       "path": "assets3d/_destroyed/sky_shield/lvl03/main.webp",
        "angle": 0
       }
      }
@@ -99,7 +99,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/air_defense/lvl04/main.webp",
+       "path": "assets3d/_destroyed/sky_shield/lvl04/main.webp",
        "angle": 0
       }
      }
@@ -119,7 +119,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/air_defense/lvl05/main.webp",
+       "path": "assets3d/_destroyed/sky_shield/lvl05/main.webp",
        "angle": 0
       }
      }
@@ -139,7 +139,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/air_defense/lvl06/main.webp",
+       "path": "assets3d/_destroyed/sky_shield/lvl06/main.webp",
        "angle": 0
       }
      }
@@ -159,7 +159,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/air_defense/lvl07/main.webp",
+       "path": "assets3d/_destroyed/sky_shield/lvl07/main.webp",
        "angle": 0
       }
      }
@@ -179,7 +179,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/air_defense/lvl08/main.webp",
+       "path": "assets3d/_destroyed/sky_shield/lvl08/main.webp",
        "angle": 0
       }
      }
@@ -199,7 +199,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/air_defense/lvl09/main.webp",
+       "path": "assets3d/_destroyed/sky_shield/lvl09/main.webp",
        "angle": 0
       }
      }
@@ -219,7 +219,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/air_defense/lvl10/main.webp",
+       "path": "assets3d/_destroyed/sky_shield/lvl10/main.webp",
        "angle": 0
       }
      }
@@ -229,7 +229,7 @@
     0
    ]
   },
-  "air_sweeper": {
+  "windmill": {
    "footprint": [
     3,
     3
@@ -250,7 +250,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/air_sweeper/lvl01/main.webp",
+       "path": "assets3d/_destroyed/windmill/lvl01/main.webp",
        "angle": 0
       }
      }
@@ -270,7 +270,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/air_sweeper/lvl02/main.webp",
+       "path": "assets3d/_destroyed/windmill/lvl02/main.webp",
        "angle": 0
       }
      }
@@ -290,7 +290,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/air_sweeper/lvl03/main.webp",
+       "path": "assets3d/_destroyed/windmill/lvl03/main.webp",
        "angle": 0
       }
      }
@@ -310,7 +310,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/air_sweeper/lvl04/main.webp",
+       "path": "assets3d/_destroyed/windmill/lvl04/main.webp",
        "angle": 0
       }
      }
@@ -330,7 +330,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/air_sweeper/lvl05/main.webp",
+       "path": "assets3d/_destroyed/windmill/lvl05/main.webp",
        "angle": 0
       }
      }
@@ -350,7 +350,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/air_sweeper/lvl06/main.webp",
+       "path": "assets3d/_destroyed/windmill/lvl06/main.webp",
        "angle": 0
       }
      }
@@ -370,7 +370,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/air_sweeper/lvl07/main.webp",
+       "path": "assets3d/_destroyed/windmill/lvl07/main.webp",
        "angle": 0
       }
      }
@@ -390,7 +390,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/air_sweeper/lvl08/main.webp",
+       "path": "assets3d/_destroyed/windmill/lvl08/main.webp",
        "angle": 0
       }
      }
@@ -410,7 +410,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/air_sweeper/lvl09/main.webp",
+       "path": "assets3d/_destroyed/windmill/lvl09/main.webp",
        "angle": 0
       }
      }
@@ -430,7 +430,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/air_sweeper/lvl10/main.webp",
+       "path": "assets3d/_destroyed/windmill/lvl10/main.webp",
        "angle": 0
       }
      }
@@ -440,7 +440,7 @@
     0
    ]
   },
-  "archer_tower": {
+  "arbalest_tower": {
    "footprint": [
     3,
     3
@@ -461,7 +461,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/archer_tower/lvl01/main.webp",
+       "path": "assets3d/_destroyed/arbalest_tower/lvl01/main.webp",
        "angle": 0
       }
      }
@@ -481,7 +481,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/archer_tower/lvl02/main.webp",
+       "path": "assets3d/_destroyed/arbalest_tower/lvl02/main.webp",
        "angle": 0
       }
      }
@@ -501,7 +501,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/archer_tower/lvl03/main.webp",
+       "path": "assets3d/_destroyed/arbalest_tower/lvl03/main.webp",
        "angle": 0
       }
      }
@@ -521,7 +521,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/archer_tower/lvl04/main.webp",
+       "path": "assets3d/_destroyed/arbalest_tower/lvl04/main.webp",
        "angle": 0
       }
      }
@@ -541,7 +541,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/archer_tower/lvl05/main.webp",
+       "path": "assets3d/_destroyed/arbalest_tower/lvl05/main.webp",
        "angle": 0
       }
      }
@@ -561,7 +561,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/archer_tower/lvl06/main.webp",
+       "path": "assets3d/_destroyed/arbalest_tower/lvl06/main.webp",
        "angle": 0
       }
      }
@@ -581,7 +581,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/archer_tower/lvl07/main.webp",
+       "path": "assets3d/_destroyed/arbalest_tower/lvl07/main.webp",
        "angle": 0
       }
      }
@@ -601,7 +601,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/archer_tower/lvl08/main.webp",
+       "path": "assets3d/_destroyed/arbalest_tower/lvl08/main.webp",
        "angle": 0
       }
      }
@@ -621,7 +621,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/archer_tower/lvl09/main.webp",
+       "path": "assets3d/_destroyed/arbalest_tower/lvl09/main.webp",
        "angle": 0
       }
      }
@@ -641,7 +641,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/archer_tower/lvl10/main.webp",
+       "path": "assets3d/_destroyed/arbalest_tower/lvl10/main.webp",
        "angle": 0
       }
      }
@@ -651,7 +651,7 @@
     0
    ]
   },
-  "army_camp": {
+  "airship": {
    "footprint": [
     4,
     4
@@ -672,7 +672,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/army_camp/lvl01/main.webp",
+       "path": "assets3d/_destroyed/airship/lvl01/main.webp",
        "angle": 0
       }
      }
@@ -692,7 +692,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/army_camp/lvl02/main.webp",
+       "path": "assets3d/_destroyed/airship/lvl02/main.webp",
        "angle": 0
       }
      }
@@ -712,7 +712,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/army_camp/lvl03/main.webp",
+       "path": "assets3d/_destroyed/airship/lvl03/main.webp",
        "angle": 0
       }
      }
@@ -732,7 +732,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/army_camp/lvl04/main.webp",
+       "path": "assets3d/_destroyed/airship/lvl04/main.webp",
        "angle": 0
       }
      }
@@ -752,7 +752,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/army_camp/lvl05/main.webp",
+       "path": "assets3d/_destroyed/airship/lvl05/main.webp",
        "angle": 0
       }
      }
@@ -772,7 +772,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/army_camp/lvl06/main.webp",
+       "path": "assets3d/_destroyed/airship/lvl06/main.webp",
        "angle": 0
       }
      }
@@ -792,7 +792,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/army_camp/lvl07/main.webp",
+       "path": "assets3d/_destroyed/airship/lvl07/main.webp",
        "angle": 0
       }
      }
@@ -812,7 +812,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/army_camp/lvl08/main.webp",
+       "path": "assets3d/_destroyed/airship/lvl08/main.webp",
        "angle": 0
       }
      }
@@ -832,7 +832,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/army_camp/lvl09/main.webp",
+       "path": "assets3d/_destroyed/airship/lvl09/main.webp",
        "angle": 0
       }
      }
@@ -852,7 +852,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/army_camp/lvl10/main.webp",
+       "path": "assets3d/_destroyed/airship/lvl10/main.webp",
        "angle": 0
       }
      }
@@ -862,7 +862,7 @@
     0
    ]
   },
-  "barracks": {
+  "training_yard": {
    "footprint": [
     3,
     3
@@ -883,7 +883,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/barracks/lvl01/main.webp",
+       "path": "assets3d/_destroyed/training_yard/lvl01/main.webp",
        "angle": 0
       }
      }
@@ -903,7 +903,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/barracks/lvl02/main.webp",
+       "path": "assets3d/_destroyed/training_yard/lvl02/main.webp",
        "angle": 0
       }
      }
@@ -923,7 +923,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/barracks/lvl03/main.webp",
+       "path": "assets3d/_destroyed/training_yard/lvl03/main.webp",
        "angle": 0
       }
      }
@@ -943,7 +943,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/barracks/lvl04/main.webp",
+       "path": "assets3d/_destroyed/training_yard/lvl04/main.webp",
        "angle": 0
       }
      }
@@ -963,7 +963,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/barracks/lvl05/main.webp",
+       "path": "assets3d/_destroyed/training_yard/lvl05/main.webp",
        "angle": 0
       }
      }
@@ -983,7 +983,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/barracks/lvl06/main.webp",
+       "path": "assets3d/_destroyed/training_yard/lvl06/main.webp",
        "angle": 0
       }
      }
@@ -1003,7 +1003,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/barracks/lvl07/main.webp",
+       "path": "assets3d/_destroyed/training_yard/lvl07/main.webp",
        "angle": 0
       }
      }
@@ -1023,7 +1023,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/barracks/lvl08/main.webp",
+       "path": "assets3d/_destroyed/training_yard/lvl08/main.webp",
        "angle": 0
       }
      }
@@ -1043,7 +1043,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/barracks/lvl09/main.webp",
+       "path": "assets3d/_destroyed/training_yard/lvl09/main.webp",
        "angle": 0
       }
      }
@@ -1063,7 +1063,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/barracks/lvl10/main.webp",
+       "path": "assets3d/_destroyed/training_yard/lvl10/main.webp",
        "angle": 0
       }
      }
@@ -1073,7 +1073,7 @@
     0
    ]
   },
-  "bomb_tower": {
+  "bomb_thrower": {
    "footprint": [
     3,
     3
@@ -1094,7 +1094,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/bomb_tower/lvl01/main.webp",
+       "path": "assets3d/_destroyed/bomb_thrower/lvl01/main.webp",
        "angle": 0
       }
      }
@@ -1114,7 +1114,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/bomb_tower/lvl02/main.webp",
+       "path": "assets3d/_destroyed/bomb_thrower/lvl02/main.webp",
        "angle": 0
       }
      }
@@ -1134,7 +1134,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/bomb_tower/lvl03/main.webp",
+       "path": "assets3d/_destroyed/bomb_thrower/lvl03/main.webp",
        "angle": 0
       }
      }
@@ -1154,7 +1154,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/bomb_tower/lvl04/main.webp",
+       "path": "assets3d/_destroyed/bomb_thrower/lvl04/main.webp",
        "angle": 0
       }
      }
@@ -1174,7 +1174,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/bomb_tower/lvl05/main.webp",
+       "path": "assets3d/_destroyed/bomb_thrower/lvl05/main.webp",
        "angle": 0
       }
      }
@@ -1194,7 +1194,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/bomb_tower/lvl06/main.webp",
+       "path": "assets3d/_destroyed/bomb_thrower/lvl06/main.webp",
        "angle": 0
       }
      }
@@ -1214,7 +1214,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/bomb_tower/lvl07/main.webp",
+       "path": "assets3d/_destroyed/bomb_thrower/lvl07/main.webp",
        "angle": 0
       }
      }
@@ -1234,7 +1234,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/bomb_tower/lvl08/main.webp",
+       "path": "assets3d/_destroyed/bomb_thrower/lvl08/main.webp",
        "angle": 0
       }
      }
@@ -1254,7 +1254,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/bomb_tower/lvl09/main.webp",
+       "path": "assets3d/_destroyed/bomb_thrower/lvl09/main.webp",
        "angle": 0
       }
      }
@@ -1274,7 +1274,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/bomb_tower/lvl10/main.webp",
+       "path": "assets3d/_destroyed/bomb_thrower/lvl10/main.webp",
        "angle": 0
       }
      }
@@ -1284,7 +1284,7 @@
     0
    ]
   },
-  "builder_hut": {
+  "masters_house": {
    "footprint": [
     2,
     2
@@ -1305,7 +1305,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/builder_hut/lvl01/main.webp",
+       "path": "assets3d/_destroyed/masters_house/lvl01/main.webp",
        "angle": 0
       }
      }
@@ -1315,7 +1315,7 @@
     0
    ]
   },
-  "cannon": {
+  "yadrostrel": {
    "footprint": [
     3,
     3
@@ -1336,11 +1336,11 @@
      ],
      "files": {
       "ang000": {
-       "path": "assets3d/_destroyed/cannon/lvl01/ang000.webp",
+       "path": "assets3d/_destroyed/yadrostrel/lvl01/ang000.webp",
        "angle": 0.0
       },
       "ang090": {
-       "path": "assets3d/_destroyed/cannon/lvl01/ang090.webp",
+       "path": "assets3d/_destroyed/yadrostrel/lvl01/ang090.webp",
        "angle": 90.0
       }
      }
@@ -1360,11 +1360,11 @@
      ],
      "files": {
       "ang000": {
-       "path": "assets3d/_destroyed/cannon/lvl02/ang000.webp",
+       "path": "assets3d/_destroyed/yadrostrel/lvl02/ang000.webp",
        "angle": 0.0
       },
       "ang090": {
-       "path": "assets3d/_destroyed/cannon/lvl02/ang090.webp",
+       "path": "assets3d/_destroyed/yadrostrel/lvl02/ang090.webp",
        "angle": 90.0
       }
      }
@@ -1384,11 +1384,11 @@
      ],
      "files": {
       "ang000": {
-       "path": "assets3d/_destroyed/cannon/lvl03/ang000.webp",
+       "path": "assets3d/_destroyed/yadrostrel/lvl03/ang000.webp",
        "angle": 0.0
       },
       "ang090": {
-       "path": "assets3d/_destroyed/cannon/lvl03/ang090.webp",
+       "path": "assets3d/_destroyed/yadrostrel/lvl03/ang090.webp",
        "angle": 90.0
       }
      }
@@ -1408,11 +1408,11 @@
      ],
      "files": {
       "ang000": {
-       "path": "assets3d/_destroyed/cannon/lvl04/ang000.webp",
+       "path": "assets3d/_destroyed/yadrostrel/lvl04/ang000.webp",
        "angle": 0.0
       },
       "ang090": {
-       "path": "assets3d/_destroyed/cannon/lvl04/ang090.webp",
+       "path": "assets3d/_destroyed/yadrostrel/lvl04/ang090.webp",
        "angle": 90.0
       }
      }
@@ -1432,11 +1432,11 @@
      ],
      "files": {
       "ang000": {
-       "path": "assets3d/_destroyed/cannon/lvl05/ang000.webp",
+       "path": "assets3d/_destroyed/yadrostrel/lvl05/ang000.webp",
        "angle": 0.0
       },
       "ang090": {
-       "path": "assets3d/_destroyed/cannon/lvl05/ang090.webp",
+       "path": "assets3d/_destroyed/yadrostrel/lvl05/ang090.webp",
        "angle": 90.0
       }
      }
@@ -1456,11 +1456,11 @@
      ],
      "files": {
       "ang000": {
-       "path": "assets3d/_destroyed/cannon/lvl06/ang000.webp",
+       "path": "assets3d/_destroyed/yadrostrel/lvl06/ang000.webp",
        "angle": 0.0
       },
       "ang090": {
-       "path": "assets3d/_destroyed/cannon/lvl06/ang090.webp",
+       "path": "assets3d/_destroyed/yadrostrel/lvl06/ang090.webp",
        "angle": 90.0
       }
      }
@@ -1480,11 +1480,11 @@
      ],
      "files": {
       "ang000": {
-       "path": "assets3d/_destroyed/cannon/lvl07/ang000.webp",
+       "path": "assets3d/_destroyed/yadrostrel/lvl07/ang000.webp",
        "angle": 0.0
       },
       "ang090": {
-       "path": "assets3d/_destroyed/cannon/lvl07/ang090.webp",
+       "path": "assets3d/_destroyed/yadrostrel/lvl07/ang090.webp",
        "angle": 90.0
       }
      }
@@ -1504,11 +1504,11 @@
      ],
      "files": {
       "ang000": {
-       "path": "assets3d/_destroyed/cannon/lvl08/ang000.webp",
+       "path": "assets3d/_destroyed/yadrostrel/lvl08/ang000.webp",
        "angle": 0.0
       },
       "ang090": {
-       "path": "assets3d/_destroyed/cannon/lvl08/ang090.webp",
+       "path": "assets3d/_destroyed/yadrostrel/lvl08/ang090.webp",
        "angle": 90.0
       }
      }
@@ -1528,11 +1528,11 @@
      ],
      "files": {
       "ang000": {
-       "path": "assets3d/_destroyed/cannon/lvl09/ang000.webp",
+       "path": "assets3d/_destroyed/yadrostrel/lvl09/ang000.webp",
        "angle": 0.0
       },
       "ang090": {
-       "path": "assets3d/_destroyed/cannon/lvl09/ang090.webp",
+       "path": "assets3d/_destroyed/yadrostrel/lvl09/ang090.webp",
        "angle": 90.0
       }
      }
@@ -1552,11 +1552,11 @@
      ],
      "files": {
       "ang000": {
-       "path": "assets3d/_destroyed/cannon/lvl10/ang000.webp",
+       "path": "assets3d/_destroyed/yadrostrel/lvl10/ang000.webp",
        "angle": 0.0
       },
       "ang090": {
-       "path": "assets3d/_destroyed/cannon/lvl10/ang090.webp",
+       "path": "assets3d/_destroyed/yadrostrel/lvl10/ang090.webp",
        "angle": 90.0
       }
      }
@@ -1567,7 +1567,7 @@
     90.0
    ]
   },
-  "clan_castle": {
+  "sky_fortress": {
    "footprint": [
     4,
     4
@@ -1588,7 +1588,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/clan_castle/lvl01/main.webp",
+       "path": "assets3d/_destroyed/sky_fortress/lvl01/main.webp",
        "angle": 0
       }
      }
@@ -1608,7 +1608,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/clan_castle/lvl02/main.webp",
+       "path": "assets3d/_destroyed/sky_fortress/lvl02/main.webp",
        "angle": 0
       }
      }
@@ -1628,7 +1628,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/clan_castle/lvl03/main.webp",
+       "path": "assets3d/_destroyed/sky_fortress/lvl03/main.webp",
        "angle": 0
       }
      }
@@ -1648,7 +1648,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/clan_castle/lvl04/main.webp",
+       "path": "assets3d/_destroyed/sky_fortress/lvl04/main.webp",
        "angle": 0
       }
      }
@@ -1668,7 +1668,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/clan_castle/lvl05/main.webp",
+       "path": "assets3d/_destroyed/sky_fortress/lvl05/main.webp",
        "angle": 0
       }
      }
@@ -1688,7 +1688,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/clan_castle/lvl06/main.webp",
+       "path": "assets3d/_destroyed/sky_fortress/lvl06/main.webp",
        "angle": 0
       }
      }
@@ -1708,7 +1708,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/clan_castle/lvl07/main.webp",
+       "path": "assets3d/_destroyed/sky_fortress/lvl07/main.webp",
        "angle": 0
       }
      }
@@ -1728,7 +1728,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/clan_castle/lvl08/main.webp",
+       "path": "assets3d/_destroyed/sky_fortress/lvl08/main.webp",
        "angle": 0
       }
      }
@@ -1748,7 +1748,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/clan_castle/lvl09/main.webp",
+       "path": "assets3d/_destroyed/sky_fortress/lvl09/main.webp",
        "angle": 0
       }
      }
@@ -1768,7 +1768,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/clan_castle/lvl10/main.webp",
+       "path": "assets3d/_destroyed/sky_fortress/lvl10/main.webp",
        "angle": 0
       }
      }
@@ -1778,7 +1778,7 @@
     0
    ]
   },
-  "dark_barracks": {
+  "lair": {
    "footprint": [
     3,
     3
@@ -1799,7 +1799,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/dark_barracks/lvl01/main.webp",
+       "path": "assets3d/_destroyed/lair/lvl01/main.webp",
        "angle": 0
       }
      }
@@ -1819,7 +1819,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/dark_barracks/lvl02/main.webp",
+       "path": "assets3d/_destroyed/lair/lvl02/main.webp",
        "angle": 0
       }
      }
@@ -1839,7 +1839,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/dark_barracks/lvl03/main.webp",
+       "path": "assets3d/_destroyed/lair/lvl03/main.webp",
        "angle": 0
       }
      }
@@ -1859,7 +1859,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/dark_barracks/lvl04/main.webp",
+       "path": "assets3d/_destroyed/lair/lvl04/main.webp",
        "angle": 0
       }
      }
@@ -1879,7 +1879,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/dark_barracks/lvl05/main.webp",
+       "path": "assets3d/_destroyed/lair/lvl05/main.webp",
        "angle": 0
       }
      }
@@ -1899,7 +1899,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/dark_barracks/lvl06/main.webp",
+       "path": "assets3d/_destroyed/lair/lvl06/main.webp",
        "angle": 0
       }
      }
@@ -1919,7 +1919,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/dark_barracks/lvl07/main.webp",
+       "path": "assets3d/_destroyed/lair/lvl07/main.webp",
        "angle": 0
       }
      }
@@ -1939,7 +1939,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/dark_barracks/lvl08/main.webp",
+       "path": "assets3d/_destroyed/lair/lvl08/main.webp",
        "angle": 0
       }
      }
@@ -1959,7 +1959,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/dark_barracks/lvl09/main.webp",
+       "path": "assets3d/_destroyed/lair/lvl09/main.webp",
        "angle": 0
       }
      }
@@ -1979,7 +1979,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/dark_barracks/lvl10/main.webp",
+       "path": "assets3d/_destroyed/lair/lvl10/main.webp",
        "angle": 0
       }
      }
@@ -1989,7 +1989,7 @@
     0
    ]
   },
-  "dark_drill": {
+  "deep_drill": {
    "footprint": [
     3,
     3
@@ -2010,7 +2010,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/dark_drill/lvl01/main.webp",
+       "path": "assets3d/_destroyed/deep_drill/lvl01/main.webp",
        "angle": 0
       }
      }
@@ -2030,7 +2030,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/dark_drill/lvl02/main.webp",
+       "path": "assets3d/_destroyed/deep_drill/lvl02/main.webp",
        "angle": 0
       }
      }
@@ -2050,7 +2050,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/dark_drill/lvl03/main.webp",
+       "path": "assets3d/_destroyed/deep_drill/lvl03/main.webp",
        "angle": 0
       }
      }
@@ -2070,7 +2070,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/dark_drill/lvl04/main.webp",
+       "path": "assets3d/_destroyed/deep_drill/lvl04/main.webp",
        "angle": 0
       }
      }
@@ -2090,7 +2090,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/dark_drill/lvl05/main.webp",
+       "path": "assets3d/_destroyed/deep_drill/lvl05/main.webp",
        "angle": 0
       }
      }
@@ -2110,7 +2110,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/dark_drill/lvl06/main.webp",
+       "path": "assets3d/_destroyed/deep_drill/lvl06/main.webp",
        "angle": 0
       }
      }
@@ -2130,7 +2130,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/dark_drill/lvl07/main.webp",
+       "path": "assets3d/_destroyed/deep_drill/lvl07/main.webp",
        "angle": 0
       }
      }
@@ -2150,7 +2150,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/dark_drill/lvl08/main.webp",
+       "path": "assets3d/_destroyed/deep_drill/lvl08/main.webp",
        "angle": 0
       }
      }
@@ -2170,7 +2170,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/dark_drill/lvl09/main.webp",
+       "path": "assets3d/_destroyed/deep_drill/lvl09/main.webp",
        "angle": 0
       }
      }
@@ -2190,7 +2190,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/dark_drill/lvl10/main.webp",
+       "path": "assets3d/_destroyed/deep_drill/lvl10/main.webp",
        "angle": 0
       }
      }
@@ -2200,7 +2200,7 @@
     0
    ]
   },
-  "dark_spell_factory": {
+  "dark_cauldron": {
    "footprint": [
     3,
     3
@@ -2221,7 +2221,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/dark_spell_factory/lvl01/main.webp",
+       "path": "assets3d/_destroyed/dark_cauldron/lvl01/main.webp",
        "angle": 0
       }
      }
@@ -2241,7 +2241,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/dark_spell_factory/lvl02/main.webp",
+       "path": "assets3d/_destroyed/dark_cauldron/lvl02/main.webp",
        "angle": 0
       }
      }
@@ -2261,7 +2261,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/dark_spell_factory/lvl03/main.webp",
+       "path": "assets3d/_destroyed/dark_cauldron/lvl03/main.webp",
        "angle": 0
       }
      }
@@ -2281,7 +2281,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/dark_spell_factory/lvl04/main.webp",
+       "path": "assets3d/_destroyed/dark_cauldron/lvl04/main.webp",
        "angle": 0
       }
      }
@@ -2301,7 +2301,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/dark_spell_factory/lvl05/main.webp",
+       "path": "assets3d/_destroyed/dark_cauldron/lvl05/main.webp",
        "angle": 0
       }
      }
@@ -2321,7 +2321,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/dark_spell_factory/lvl06/main.webp",
+       "path": "assets3d/_destroyed/dark_cauldron/lvl06/main.webp",
        "angle": 0
       }
      }
@@ -2341,7 +2341,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/dark_spell_factory/lvl07/main.webp",
+       "path": "assets3d/_destroyed/dark_cauldron/lvl07/main.webp",
        "angle": 0
       }
      }
@@ -2361,7 +2361,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/dark_spell_factory/lvl08/main.webp",
+       "path": "assets3d/_destroyed/dark_cauldron/lvl08/main.webp",
        "angle": 0
       }
      }
@@ -2381,7 +2381,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/dark_spell_factory/lvl09/main.webp",
+       "path": "assets3d/_destroyed/dark_cauldron/lvl09/main.webp",
        "angle": 0
       }
      }
@@ -2401,7 +2401,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/dark_spell_factory/lvl10/main.webp",
+       "path": "assets3d/_destroyed/dark_cauldron/lvl10/main.webp",
        "angle": 0
       }
      }
@@ -2411,7 +2411,7 @@
     0
    ]
   },
-  "dark_storage": {
+  "mrak_storage": {
    "footprint": [
     3,
     3
@@ -2432,7 +2432,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/dark_storage/lvl01/main.webp",
+       "path": "assets3d/_destroyed/mrak_storage/lvl01/main.webp",
        "angle": 0
       }
      }
@@ -2452,7 +2452,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/dark_storage/lvl02/main.webp",
+       "path": "assets3d/_destroyed/mrak_storage/lvl02/main.webp",
        "angle": 0
       }
      }
@@ -2472,7 +2472,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/dark_storage/lvl03/main.webp",
+       "path": "assets3d/_destroyed/mrak_storage/lvl03/main.webp",
        "angle": 0
       }
      }
@@ -2492,7 +2492,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/dark_storage/lvl04/main.webp",
+       "path": "assets3d/_destroyed/mrak_storage/lvl04/main.webp",
        "angle": 0
       }
      }
@@ -2512,7 +2512,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/dark_storage/lvl05/main.webp",
+       "path": "assets3d/_destroyed/mrak_storage/lvl05/main.webp",
        "angle": 0
       }
      }
@@ -2532,7 +2532,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/dark_storage/lvl06/main.webp",
+       "path": "assets3d/_destroyed/mrak_storage/lvl06/main.webp",
        "angle": 0
       }
      }
@@ -2552,7 +2552,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/dark_storage/lvl07/main.webp",
+       "path": "assets3d/_destroyed/mrak_storage/lvl07/main.webp",
        "angle": 0
       }
      }
@@ -2572,7 +2572,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/dark_storage/lvl08/main.webp",
+       "path": "assets3d/_destroyed/mrak_storage/lvl08/main.webp",
        "angle": 0
       }
      }
@@ -2592,7 +2592,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/dark_storage/lvl09/main.webp",
+       "path": "assets3d/_destroyed/mrak_storage/lvl09/main.webp",
        "angle": 0
       }
      }
@@ -2612,7 +2612,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/dark_storage/lvl10/main.webp",
+       "path": "assets3d/_destroyed/mrak_storage/lvl10/main.webp",
        "angle": 0
       }
      }
@@ -2622,7 +2622,7 @@
     0
    ]
   },
-  "elixir_collector": {
+  "cloud_catcher": {
    "footprint": [
     3,
     3
@@ -2643,7 +2643,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/elixir_collector/lvl01/main.webp",
+       "path": "assets3d/_destroyed/cloud_catcher/lvl01/main.webp",
        "angle": 0
       }
      }
@@ -2663,7 +2663,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/elixir_collector/lvl02/main.webp",
+       "path": "assets3d/_destroyed/cloud_catcher/lvl02/main.webp",
        "angle": 0
       }
      }
@@ -2683,7 +2683,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/elixir_collector/lvl03/main.webp",
+       "path": "assets3d/_destroyed/cloud_catcher/lvl03/main.webp",
        "angle": 0
       }
      }
@@ -2703,7 +2703,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/elixir_collector/lvl04/main.webp",
+       "path": "assets3d/_destroyed/cloud_catcher/lvl04/main.webp",
        "angle": 0
       }
      }
@@ -2723,7 +2723,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/elixir_collector/lvl05/main.webp",
+       "path": "assets3d/_destroyed/cloud_catcher/lvl05/main.webp",
        "angle": 0
       }
      }
@@ -2743,7 +2743,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/elixir_collector/lvl06/main.webp",
+       "path": "assets3d/_destroyed/cloud_catcher/lvl06/main.webp",
        "angle": 0
       }
      }
@@ -2763,7 +2763,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/elixir_collector/lvl07/main.webp",
+       "path": "assets3d/_destroyed/cloud_catcher/lvl07/main.webp",
        "angle": 0
       }
      }
@@ -2783,7 +2783,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/elixir_collector/lvl08/main.webp",
+       "path": "assets3d/_destroyed/cloud_catcher/lvl08/main.webp",
        "angle": 0
       }
      }
@@ -2803,7 +2803,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/elixir_collector/lvl09/main.webp",
+       "path": "assets3d/_destroyed/cloud_catcher/lvl09/main.webp",
        "angle": 0
       }
      }
@@ -2823,7 +2823,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/elixir_collector/lvl10/main.webp",
+       "path": "assets3d/_destroyed/cloud_catcher/lvl10/main.webp",
        "angle": 0
       }
      }
@@ -2833,7 +2833,7 @@
     0
    ]
   },
-  "elixir_storage": {
+  "ether_storage": {
    "footprint": [
     3,
     3
@@ -2854,7 +2854,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/elixir_storage/lvl01/main.webp",
+       "path": "assets3d/_destroyed/ether_storage/lvl01/main.webp",
        "angle": 0
       }
      }
@@ -2874,7 +2874,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/elixir_storage/lvl02/main.webp",
+       "path": "assets3d/_destroyed/ether_storage/lvl02/main.webp",
        "angle": 0
       }
      }
@@ -2894,7 +2894,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/elixir_storage/lvl03/main.webp",
+       "path": "assets3d/_destroyed/ether_storage/lvl03/main.webp",
        "angle": 0
       }
      }
@@ -2914,7 +2914,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/elixir_storage/lvl04/main.webp",
+       "path": "assets3d/_destroyed/ether_storage/lvl04/main.webp",
        "angle": 0
       }
      }
@@ -2934,7 +2934,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/elixir_storage/lvl05/main.webp",
+       "path": "assets3d/_destroyed/ether_storage/lvl05/main.webp",
        "angle": 0
       }
      }
@@ -2954,7 +2954,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/elixir_storage/lvl06/main.webp",
+       "path": "assets3d/_destroyed/ether_storage/lvl06/main.webp",
        "angle": 0
       }
      }
@@ -2974,7 +2974,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/elixir_storage/lvl07/main.webp",
+       "path": "assets3d/_destroyed/ether_storage/lvl07/main.webp",
        "angle": 0
       }
      }
@@ -2994,7 +2994,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/elixir_storage/lvl08/main.webp",
+       "path": "assets3d/_destroyed/ether_storage/lvl08/main.webp",
        "angle": 0
       }
      }
@@ -3014,7 +3014,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/elixir_storage/lvl09/main.webp",
+       "path": "assets3d/_destroyed/ether_storage/lvl09/main.webp",
        "angle": 0
       }
      }
@@ -3034,7 +3034,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/elixir_storage/lvl10/main.webp",
+       "path": "assets3d/_destroyed/ether_storage/lvl10/main.webp",
        "angle": 0
       }
      }
@@ -3044,7 +3044,7 @@
     0
    ]
   },
-  "gold_mine": {
+  "gold_vein": {
    "footprint": [
     3,
     3
@@ -3065,7 +3065,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/gold_mine/lvl01/main.webp",
+       "path": "assets3d/_destroyed/gold_vein/lvl01/main.webp",
        "angle": 0
       }
      }
@@ -3085,7 +3085,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/gold_mine/lvl02/main.webp",
+       "path": "assets3d/_destroyed/gold_vein/lvl02/main.webp",
        "angle": 0
       }
      }
@@ -3105,7 +3105,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/gold_mine/lvl03/main.webp",
+       "path": "assets3d/_destroyed/gold_vein/lvl03/main.webp",
        "angle": 0
       }
      }
@@ -3125,7 +3125,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/gold_mine/lvl04/main.webp",
+       "path": "assets3d/_destroyed/gold_vein/lvl04/main.webp",
        "angle": 0
       }
      }
@@ -3145,7 +3145,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/gold_mine/lvl05/main.webp",
+       "path": "assets3d/_destroyed/gold_vein/lvl05/main.webp",
        "angle": 0
       }
      }
@@ -3165,7 +3165,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/gold_mine/lvl06/main.webp",
+       "path": "assets3d/_destroyed/gold_vein/lvl06/main.webp",
        "angle": 0
       }
      }
@@ -3185,7 +3185,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/gold_mine/lvl07/main.webp",
+       "path": "assets3d/_destroyed/gold_vein/lvl07/main.webp",
        "angle": 0
       }
      }
@@ -3205,7 +3205,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/gold_mine/lvl08/main.webp",
+       "path": "assets3d/_destroyed/gold_vein/lvl08/main.webp",
        "angle": 0
       }
      }
@@ -3225,7 +3225,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/gold_mine/lvl09/main.webp",
+       "path": "assets3d/_destroyed/gold_vein/lvl09/main.webp",
        "angle": 0
       }
      }
@@ -3245,7 +3245,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/gold_mine/lvl10/main.webp",
+       "path": "assets3d/_destroyed/gold_vein/lvl10/main.webp",
        "angle": 0
       }
      }
@@ -3255,7 +3255,7 @@
     0
    ]
   },
-  "gold_storage": {
+  "gold_barn": {
    "footprint": [
     3,
     3
@@ -3276,7 +3276,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/gold_storage/lvl01/main.webp",
+       "path": "assets3d/_destroyed/gold_barn/lvl01/main.webp",
        "angle": 0
       }
      }
@@ -3296,7 +3296,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/gold_storage/lvl02/main.webp",
+       "path": "assets3d/_destroyed/gold_barn/lvl02/main.webp",
        "angle": 0
       }
      }
@@ -3316,7 +3316,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/gold_storage/lvl03/main.webp",
+       "path": "assets3d/_destroyed/gold_barn/lvl03/main.webp",
        "angle": 0
       }
      }
@@ -3336,7 +3336,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/gold_storage/lvl04/main.webp",
+       "path": "assets3d/_destroyed/gold_barn/lvl04/main.webp",
        "angle": 0
       }
      }
@@ -3356,7 +3356,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/gold_storage/lvl05/main.webp",
+       "path": "assets3d/_destroyed/gold_barn/lvl05/main.webp",
        "angle": 0
       }
      }
@@ -3376,7 +3376,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/gold_storage/lvl06/main.webp",
+       "path": "assets3d/_destroyed/gold_barn/lvl06/main.webp",
        "angle": 0
       }
      }
@@ -3396,7 +3396,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/gold_storage/lvl07/main.webp",
+       "path": "assets3d/_destroyed/gold_barn/lvl07/main.webp",
        "angle": 0
       }
      }
@@ -3416,7 +3416,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/gold_storage/lvl08/main.webp",
+       "path": "assets3d/_destroyed/gold_barn/lvl08/main.webp",
        "angle": 0
       }
      }
@@ -3436,7 +3436,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/gold_storage/lvl09/main.webp",
+       "path": "assets3d/_destroyed/gold_barn/lvl09/main.webp",
        "angle": 0
       }
      }
@@ -3456,7 +3456,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/gold_storage/lvl10/main.webp",
+       "path": "assets3d/_destroyed/gold_barn/lvl10/main.webp",
        "angle": 0
       }
      }
@@ -3466,7 +3466,7 @@
     0
    ]
   },
-  "hero_altar": {
+  "heroes_hall": {
    "footprint": [
     3,
     3
@@ -3487,7 +3487,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/hero_altar/lvl01/main.webp",
+       "path": "assets3d/_destroyed/heroes_hall/lvl01/main.webp",
        "angle": 0
       }
      }
@@ -3507,7 +3507,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/hero_altar/lvl02/main.webp",
+       "path": "assets3d/_destroyed/heroes_hall/lvl02/main.webp",
        "angle": 0
       }
      }
@@ -3527,7 +3527,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/hero_altar/lvl03/main.webp",
+       "path": "assets3d/_destroyed/heroes_hall/lvl03/main.webp",
        "angle": 0
       }
      }
@@ -3547,7 +3547,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/hero_altar/lvl04/main.webp",
+       "path": "assets3d/_destroyed/heroes_hall/lvl04/main.webp",
        "angle": 0
       }
      }
@@ -3567,7 +3567,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/hero_altar/lvl05/main.webp",
+       "path": "assets3d/_destroyed/heroes_hall/lvl05/main.webp",
        "angle": 0
       }
      }
@@ -3587,7 +3587,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/hero_altar/lvl06/main.webp",
+       "path": "assets3d/_destroyed/heroes_hall/lvl06/main.webp",
        "angle": 0
       }
      }
@@ -3607,7 +3607,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/hero_altar/lvl07/main.webp",
+       "path": "assets3d/_destroyed/heroes_hall/lvl07/main.webp",
        "angle": 0
       }
      }
@@ -3627,7 +3627,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/hero_altar/lvl08/main.webp",
+       "path": "assets3d/_destroyed/heroes_hall/lvl08/main.webp",
        "angle": 0
       }
      }
@@ -3647,7 +3647,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/hero_altar/lvl09/main.webp",
+       "path": "assets3d/_destroyed/heroes_hall/lvl09/main.webp",
        "angle": 0
       }
      }
@@ -3667,7 +3667,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/hero_altar/lvl10/main.webp",
+       "path": "assets3d/_destroyed/heroes_hall/lvl10/main.webp",
        "angle": 0
       }
      }
@@ -3677,7 +3677,7 @@
     0
    ]
   },
-  "hidden_tesla": {
+  "lightning_rod": {
    "footprint": [
     2,
     2
@@ -3698,7 +3698,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/hidden_tesla/lvl01/main.webp",
+       "path": "assets3d/_destroyed/lightning_rod/lvl01/main.webp",
        "angle": 0
       }
      }
@@ -3718,7 +3718,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/hidden_tesla/lvl02/main.webp",
+       "path": "assets3d/_destroyed/lightning_rod/lvl02/main.webp",
        "angle": 0
       }
      }
@@ -3738,7 +3738,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/hidden_tesla/lvl03/main.webp",
+       "path": "assets3d/_destroyed/lightning_rod/lvl03/main.webp",
        "angle": 0
       }
      }
@@ -3758,7 +3758,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/hidden_tesla/lvl04/main.webp",
+       "path": "assets3d/_destroyed/lightning_rod/lvl04/main.webp",
        "angle": 0
       }
      }
@@ -3778,7 +3778,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/hidden_tesla/lvl05/main.webp",
+       "path": "assets3d/_destroyed/lightning_rod/lvl05/main.webp",
        "angle": 0
       }
      }
@@ -3798,7 +3798,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/hidden_tesla/lvl06/main.webp",
+       "path": "assets3d/_destroyed/lightning_rod/lvl06/main.webp",
        "angle": 0
       }
      }
@@ -3818,7 +3818,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/hidden_tesla/lvl07/main.webp",
+       "path": "assets3d/_destroyed/lightning_rod/lvl07/main.webp",
        "angle": 0
       }
      }
@@ -3838,7 +3838,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/hidden_tesla/lvl08/main.webp",
+       "path": "assets3d/_destroyed/lightning_rod/lvl08/main.webp",
        "angle": 0
       }
      }
@@ -3858,7 +3858,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/hidden_tesla/lvl09/main.webp",
+       "path": "assets3d/_destroyed/lightning_rod/lvl09/main.webp",
        "angle": 0
       }
      }
@@ -3878,7 +3878,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/hidden_tesla/lvl10/main.webp",
+       "path": "assets3d/_destroyed/lightning_rod/lvl10/main.webp",
        "angle": 0
       }
      }
@@ -3888,7 +3888,7 @@
     0
    ]
   },
-  "inferno_tower": {
+  "sun_lighthouse": {
    "footprint": [
     2,
     2
@@ -3909,7 +3909,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/inferno_tower/lvl01/main.webp",
+       "path": "assets3d/_destroyed/sun_lighthouse/lvl01/main.webp",
        "angle": 0
       }
      }
@@ -3929,7 +3929,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/inferno_tower/lvl02/main.webp",
+       "path": "assets3d/_destroyed/sun_lighthouse/lvl02/main.webp",
        "angle": 0
       }
      }
@@ -3949,7 +3949,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/inferno_tower/lvl03/main.webp",
+       "path": "assets3d/_destroyed/sun_lighthouse/lvl03/main.webp",
        "angle": 0
       }
      }
@@ -3969,7 +3969,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/inferno_tower/lvl04/main.webp",
+       "path": "assets3d/_destroyed/sun_lighthouse/lvl04/main.webp",
        "angle": 0
       }
      }
@@ -3989,7 +3989,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/inferno_tower/lvl05/main.webp",
+       "path": "assets3d/_destroyed/sun_lighthouse/lvl05/main.webp",
        "angle": 0
       }
      }
@@ -4009,7 +4009,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/inferno_tower/lvl06/main.webp",
+       "path": "assets3d/_destroyed/sun_lighthouse/lvl06/main.webp",
        "angle": 0
       }
      }
@@ -4029,7 +4029,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/inferno_tower/lvl07/main.webp",
+       "path": "assets3d/_destroyed/sun_lighthouse/lvl07/main.webp",
        "angle": 0
       }
      }
@@ -4049,7 +4049,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/inferno_tower/lvl08/main.webp",
+       "path": "assets3d/_destroyed/sun_lighthouse/lvl08/main.webp",
        "angle": 0
       }
      }
@@ -4069,7 +4069,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/inferno_tower/lvl09/main.webp",
+       "path": "assets3d/_destroyed/sun_lighthouse/lvl09/main.webp",
        "angle": 0
       }
      }
@@ -4089,7 +4089,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/inferno_tower/lvl10/main.webp",
+       "path": "assets3d/_destroyed/sun_lighthouse/lvl10/main.webp",
        "angle": 0
       }
      }
@@ -4099,7 +4099,7 @@
     0
    ]
   },
-  "laboratory": {
+  "troop_workshop": {
    "footprint": [
     3,
     3
@@ -4120,7 +4120,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/laboratory/lvl01/main.webp",
+       "path": "assets3d/_destroyed/troop_workshop/lvl01/main.webp",
        "angle": 0
       }
      }
@@ -4140,7 +4140,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/laboratory/lvl02/main.webp",
+       "path": "assets3d/_destroyed/troop_workshop/lvl02/main.webp",
        "angle": 0
       }
      }
@@ -4160,7 +4160,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/laboratory/lvl03/main.webp",
+       "path": "assets3d/_destroyed/troop_workshop/lvl03/main.webp",
        "angle": 0
       }
      }
@@ -4180,7 +4180,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/laboratory/lvl04/main.webp",
+       "path": "assets3d/_destroyed/troop_workshop/lvl04/main.webp",
        "angle": 0
       }
      }
@@ -4200,7 +4200,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/laboratory/lvl05/main.webp",
+       "path": "assets3d/_destroyed/troop_workshop/lvl05/main.webp",
        "angle": 0
       }
      }
@@ -4220,7 +4220,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/laboratory/lvl06/main.webp",
+       "path": "assets3d/_destroyed/troop_workshop/lvl06/main.webp",
        "angle": 0
       }
      }
@@ -4240,7 +4240,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/laboratory/lvl07/main.webp",
+       "path": "assets3d/_destroyed/troop_workshop/lvl07/main.webp",
        "angle": 0
       }
      }
@@ -4260,7 +4260,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/laboratory/lvl08/main.webp",
+       "path": "assets3d/_destroyed/troop_workshop/lvl08/main.webp",
        "angle": 0
       }
      }
@@ -4280,7 +4280,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/laboratory/lvl09/main.webp",
+       "path": "assets3d/_destroyed/troop_workshop/lvl09/main.webp",
        "angle": 0
       }
      }
@@ -4300,7 +4300,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/laboratory/lvl10/main.webp",
+       "path": "assets3d/_destroyed/troop_workshop/lvl10/main.webp",
        "angle": 0
       }
      }
@@ -4310,7 +4310,7 @@
     0
    ]
   },
-  "mortar": {
+  "rock_thrower": {
    "footprint": [
     3,
     3
@@ -4331,7 +4331,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/mortar/lvl01/main.webp",
+       "path": "assets3d/_destroyed/rock_thrower/lvl01/main.webp",
        "angle": 0
       }
      }
@@ -4351,7 +4351,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/mortar/lvl02/main.webp",
+       "path": "assets3d/_destroyed/rock_thrower/lvl02/main.webp",
        "angle": 0
       }
      }
@@ -4371,7 +4371,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/mortar/lvl03/main.webp",
+       "path": "assets3d/_destroyed/rock_thrower/lvl03/main.webp",
        "angle": 0
       }
      }
@@ -4391,7 +4391,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/mortar/lvl04/main.webp",
+       "path": "assets3d/_destroyed/rock_thrower/lvl04/main.webp",
        "angle": 0
       }
      }
@@ -4411,7 +4411,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/mortar/lvl05/main.webp",
+       "path": "assets3d/_destroyed/rock_thrower/lvl05/main.webp",
        "angle": 0
       }
      }
@@ -4431,7 +4431,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/mortar/lvl06/main.webp",
+       "path": "assets3d/_destroyed/rock_thrower/lvl06/main.webp",
        "angle": 0
       }
      }
@@ -4451,7 +4451,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/mortar/lvl07/main.webp",
+       "path": "assets3d/_destroyed/rock_thrower/lvl07/main.webp",
        "angle": 0
       }
      }
@@ -4471,7 +4471,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/mortar/lvl08/main.webp",
+       "path": "assets3d/_destroyed/rock_thrower/lvl08/main.webp",
        "angle": 0
       }
      }
@@ -4491,7 +4491,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/mortar/lvl09/main.webp",
+       "path": "assets3d/_destroyed/rock_thrower/lvl09/main.webp",
        "angle": 0
       }
      }
@@ -4511,7 +4511,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/mortar/lvl10/main.webp",
+       "path": "assets3d/_destroyed/rock_thrower/lvl10/main.webp",
        "angle": 0
       }
      }
@@ -4521,7 +4521,7 @@
     0
    ]
   },
-  "spell_factory": {
+  "spell_cauldron": {
    "footprint": [
     3,
     3
@@ -4542,7 +4542,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/spell_factory/lvl01/main.webp",
+       "path": "assets3d/_destroyed/spell_cauldron/lvl01/main.webp",
        "angle": 0
       }
      }
@@ -4562,7 +4562,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/spell_factory/lvl02/main.webp",
+       "path": "assets3d/_destroyed/spell_cauldron/lvl02/main.webp",
        "angle": 0
       }
      }
@@ -4582,7 +4582,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/spell_factory/lvl03/main.webp",
+       "path": "assets3d/_destroyed/spell_cauldron/lvl03/main.webp",
        "angle": 0
       }
      }
@@ -4602,7 +4602,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/spell_factory/lvl04/main.webp",
+       "path": "assets3d/_destroyed/spell_cauldron/lvl04/main.webp",
        "angle": 0
       }
      }
@@ -4622,7 +4622,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/spell_factory/lvl05/main.webp",
+       "path": "assets3d/_destroyed/spell_cauldron/lvl05/main.webp",
        "angle": 0
       }
      }
@@ -4642,7 +4642,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/spell_factory/lvl06/main.webp",
+       "path": "assets3d/_destroyed/spell_cauldron/lvl06/main.webp",
        "angle": 0
       }
      }
@@ -4662,7 +4662,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/spell_factory/lvl07/main.webp",
+       "path": "assets3d/_destroyed/spell_cauldron/lvl07/main.webp",
        "angle": 0
       }
      }
@@ -4682,7 +4682,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/spell_factory/lvl08/main.webp",
+       "path": "assets3d/_destroyed/spell_cauldron/lvl08/main.webp",
        "angle": 0
       }
      }
@@ -4702,7 +4702,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/spell_factory/lvl09/main.webp",
+       "path": "assets3d/_destroyed/spell_cauldron/lvl09/main.webp",
        "angle": 0
       }
      }
@@ -4722,7 +4722,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/spell_factory/lvl10/main.webp",
+       "path": "assets3d/_destroyed/spell_cauldron/lvl10/main.webp",
        "angle": 0
       }
      }
@@ -4732,7 +4732,7 @@
     0
    ]
   },
-  "townhall": {
+  "citadel": {
    "footprint": [
     4,
     4
@@ -4753,7 +4753,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/townhall/lvl01/main.webp",
+       "path": "assets3d/_destroyed/citadel/lvl01/main.webp",
        "angle": 0
       }
      }
@@ -4773,7 +4773,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/townhall/lvl02/main.webp",
+       "path": "assets3d/_destroyed/citadel/lvl02/main.webp",
        "angle": 0
       }
      }
@@ -4793,7 +4793,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/townhall/lvl03/main.webp",
+       "path": "assets3d/_destroyed/citadel/lvl03/main.webp",
        "angle": 0
       }
      }
@@ -4813,7 +4813,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/townhall/lvl04/main.webp",
+       "path": "assets3d/_destroyed/citadel/lvl04/main.webp",
        "angle": 0
       }
      }
@@ -4833,7 +4833,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/townhall/lvl05/main.webp",
+       "path": "assets3d/_destroyed/citadel/lvl05/main.webp",
        "angle": 0
       }
      }
@@ -4853,7 +4853,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/townhall/lvl06/main.webp",
+       "path": "assets3d/_destroyed/citadel/lvl06/main.webp",
        "angle": 0
       }
      }
@@ -4873,7 +4873,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/townhall/lvl07/main.webp",
+       "path": "assets3d/_destroyed/citadel/lvl07/main.webp",
        "angle": 0
       }
      }
@@ -4893,7 +4893,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/townhall/lvl08/main.webp",
+       "path": "assets3d/_destroyed/citadel/lvl08/main.webp",
        "angle": 0
       }
      }
@@ -4913,7 +4913,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/townhall/lvl09/main.webp",
+       "path": "assets3d/_destroyed/citadel/lvl09/main.webp",
        "angle": 0
       }
      }
@@ -4933,7 +4933,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/townhall/lvl10/main.webp",
+       "path": "assets3d/_destroyed/citadel/lvl10/main.webp",
        "angle": 0
       }
      }
@@ -5154,7 +5154,7 @@
     0
    ]
   },
-  "wizard_tower": {
+  "charodey_tower": {
    "footprint": [
     3,
     3
@@ -5175,7 +5175,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/wizard_tower/lvl01/main.webp",
+       "path": "assets3d/_destroyed/charodey_tower/lvl01/main.webp",
        "angle": 0
       }
      }
@@ -5195,7 +5195,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/wizard_tower/lvl02/main.webp",
+       "path": "assets3d/_destroyed/charodey_tower/lvl02/main.webp",
        "angle": 0
       }
      }
@@ -5215,7 +5215,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/wizard_tower/lvl03/main.webp",
+       "path": "assets3d/_destroyed/charodey_tower/lvl03/main.webp",
        "angle": 0
       }
      }
@@ -5235,7 +5235,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/wizard_tower/lvl04/main.webp",
+       "path": "assets3d/_destroyed/charodey_tower/lvl04/main.webp",
        "angle": 0
       }
      }
@@ -5255,7 +5255,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/wizard_tower/lvl05/main.webp",
+       "path": "assets3d/_destroyed/charodey_tower/lvl05/main.webp",
        "angle": 0
       }
      }
@@ -5275,7 +5275,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/wizard_tower/lvl06/main.webp",
+       "path": "assets3d/_destroyed/charodey_tower/lvl06/main.webp",
        "angle": 0
       }
      }
@@ -5295,7 +5295,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/wizard_tower/lvl07/main.webp",
+       "path": "assets3d/_destroyed/charodey_tower/lvl07/main.webp",
        "angle": 0
       }
      }
@@ -5315,7 +5315,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/wizard_tower/lvl08/main.webp",
+       "path": "assets3d/_destroyed/charodey_tower/lvl08/main.webp",
        "angle": 0
       }
      }
@@ -5335,7 +5335,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/wizard_tower/lvl09/main.webp",
+       "path": "assets3d/_destroyed/charodey_tower/lvl09/main.webp",
        "angle": 0
       }
      }
@@ -5355,7 +5355,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/wizard_tower/lvl10/main.webp",
+       "path": "assets3d/_destroyed/charodey_tower/lvl10/main.webp",
        "angle": 0
       }
      }
@@ -5365,7 +5365,7 @@
     0
    ]
   },
-  "xbow": {
+  "ballista": {
    "footprint": [
     3,
     3
@@ -5386,7 +5386,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/xbow/lvl01/main.webp",
+       "path": "assets3d/_destroyed/ballista/lvl01/main.webp",
        "angle": 0
       }
      }
@@ -5406,7 +5406,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/xbow/lvl02/main.webp",
+       "path": "assets3d/_destroyed/ballista/lvl02/main.webp",
        "angle": 0
       }
      }
@@ -5426,7 +5426,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/xbow/lvl03/main.webp",
+       "path": "assets3d/_destroyed/ballista/lvl03/main.webp",
        "angle": 0
       }
      }
@@ -5446,7 +5446,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/xbow/lvl04/main.webp",
+       "path": "assets3d/_destroyed/ballista/lvl04/main.webp",
        "angle": 0
       }
      }
@@ -5466,7 +5466,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/xbow/lvl05/main.webp",
+       "path": "assets3d/_destroyed/ballista/lvl05/main.webp",
        "angle": 0
       }
      }
@@ -5486,7 +5486,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/xbow/lvl06/main.webp",
+       "path": "assets3d/_destroyed/ballista/lvl06/main.webp",
        "angle": 0
       }
      }
@@ -5506,7 +5506,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/xbow/lvl07/main.webp",
+       "path": "assets3d/_destroyed/ballista/lvl07/main.webp",
        "angle": 0
       }
      }
@@ -5526,7 +5526,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/xbow/lvl08/main.webp",
+       "path": "assets3d/_destroyed/ballista/lvl08/main.webp",
        "angle": 0
       }
      }
@@ -5546,7 +5546,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/xbow/lvl09/main.webp",
+       "path": "assets3d/_destroyed/ballista/lvl09/main.webp",
        "angle": 0
       }
      }
@@ -5566,7 +5566,7 @@
      ],
      "files": {
       "main": {
-       "path": "assets3d/_destroyed/xbow/lvl10/main.webp",
+       "path": "assets3d/_destroyed/ballista/lvl10/main.webp",
        "angle": 0
       }
      }

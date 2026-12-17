@@ -1,5 +1,5 @@
 """
-SkyNew citadel (townhall) — 4x4, 10 levels, one view, no detached platform.
+SkyNew citadel (citadel) — 4x4, 10 levels, one view, no detached platform.
 
 Big and low at level 1 (3.2-3.4 tiles wide, ~2.6 units tall), growing mostly in
 mass to 3.8-3.9 tiles at level 10. Every level changes the silhouette:

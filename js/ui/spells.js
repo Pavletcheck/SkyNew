@@ -29,7 +29,7 @@
   function store() { return (Sky.State && Sky.State.game) || null; }
   function defs() { return (Sky.Data && Sky.Data.spells) || {}; }
   function thName() {
-    const d = Sky.Data && Sky.Data.buildings && Sky.Data.buildings.townhall;
+    const d = Sky.Data && Sky.Data.buildings && Sky.Data.buildings.citadel;
     return (d && d.name) || 'Цитадель';
   }
   function spellList() {

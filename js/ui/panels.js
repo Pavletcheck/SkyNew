@@ -61,11 +61,11 @@
   }
   function buildingName(type, d) {
     // «Мастерская войск» — своё название вместо лаборатории из классики.
-    if (type === 'laboratory') return 'Мастерская войск';
+    if (type === 'troop_workshop') return 'Мастерская войск';
     return (d && d.name) || type;
   }
   function thName() {
-    const d = defOf('townhall');
+    const d = defOf('citadel');
     return (d && d.name) || 'Цитадель';
   }
   function thWhere() {
@@ -270,9 +270,9 @@
     '  padding:6px;display:flex;flex-direction:column;align-items:center;gap:3px;box-shadow:0 4px 0 rgba(0,0,0,.3);}',
     '.uc-art{position:relative;width:100%;height:74px;}',
     '.uc-art canvas{width:100%;height:100%;display:block;}',
-    '.unit-card.locked-barracks .uc-art canvas{filter:grayscale(.85) brightness(.72);}',
-    '.unit-card.locked-barracks .uc-cost{opacity:.55;}',
-    '.unit-card.locked-barracks .uc-btns .btn{filter:grayscale(.8) brightness(.85);opacity:.7;}',
+    '.unit-card.locked-training_yard .uc-art canvas{filter:grayscale(.85) brightness(.72);}',
+    '.unit-card.locked-training_yard .uc-cost{opacity:.55;}',
+    '.unit-card.locked-training_yard .uc-btns .btn{filter:grayscale(.8) brightness(.85);opacity:.7;}',
     '.uc-lock{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;',
     '  justify-content:center;gap:2px;padding:2px;border-radius:10px;background:rgba(12,18,32,.5);',
     '  color:#fff;font-size:12px;font-weight:800;text-align:center;line-height:1.1;}',
@@ -1197,7 +1197,7 @@
     const list = [];
     Object.keys(all).forEach(function (type) {
       const d = all[type];
-      if (!d || d.hidden || type === 'townhall' || type === 'builder_hut') return;
+      if (!d || d.hidden || type === 'citadel' || type === 'masters_house') return;
       const c = d.category || 'other';
       // неизвестную категорию показываем в «Прочее»
       const known = SHOP_CATS.some(function (x) { return x.match.indexOf(c) >= 0; });
@@ -1229,7 +1229,7 @@
 
   function tutorialFreeCannon(type) {
     const g = Sky.State && Sky.State.game;
-    return type === 'cannon' && !!g && (Number(g.tutorial) || 0) === 4;
+    return type === 'yadrostrel' && !!g && (Number(g.tutorial) || 0) === 4;
   }
 
   function shopCardHTML(type) {
@@ -1403,9 +1403,9 @@
     return out;
   }
 
-  function barracksNeed(u) {
+  function training_yardNeed(u) {
     if (!u) return 1;
-    if (Sky.State && Sky.State.barracksNeedFor) return Sky.State.barracksNeedFor(u.id);
+    if (Sky.State && Sky.State.training_yardNeedFor) return Sky.State.training_yardNeedFor(u.id);
     return u.unlockBarracks != null ? u.unlockBarracks : (u.unlockTH || 1);
   }
 
@@ -1417,15 +1417,15 @@
     const maxResearch = (Sky.State.maxResearchLevel && Sky.State.maxResearchLevel(u.id)) || lvl;
     const nextDef = lvl < maxResearch && Sky.State.nextResearchDef ? Sky.State.nextResearchDef(u.id) : null;
     const nextLvl = nextDef ? nextDef.lvl : 0;
-    const need = barracksNeed(u);
+    const need = training_yardNeed(u);
     const dark = !!(Sky.State.unitIsDark && Sky.State.unitIsDark(u.id));
-    const bLvl = (Sky.State.barracksLevelFor && Sky.State.barracksLevelFor(u.id)) || 0;
+    const bLvl = (Sky.State.training_yardLevelFor && Sky.State.training_yardLevelFor(u.id)) || 0;
     const barrUp = !!(Sky.State.isBarracksUpgradingFor && Sky.State.isBarracksUpgradingFor(u.id));
     const locked = bLvl < need;
     const lockName = dark ? 'Логово ' : 'Тренировочный двор ';
     const lockText = barrUp ? 'Улучшается' : (lockName + need);
     return [
-      '<div class="unit-card' + (locked ? ' locked-barracks' : '') + '" data-unit="' + esc(u.id) + '">',
+      '<div class="unit-card' + (locked ? ' locked-training_yard' : '') + '" data-unit="' + esc(u.id) + '">',
       '  <div class="uc-art"><canvas></canvas>' +
         (have > 0 ? '<span class="uc-count">×' + have + '</span>' : '') +
         (locked ? '<div class="uc-lock">' + icon('lock') + '<b>' + lockText + '</b></div>' : '') +
@@ -1454,7 +1454,7 @@
     const lvl = (Sky.State.heroLevel && Sky.State.heroLevel(u.id)) || 0;
     const next = (u.levels && u.levels[lvl]) || null;
     const altar = opts.altar != null ? opts.altar : heroAltarLvl();
-    const altarUp = !!(Sky.State.isBuildingUpgrading && Sky.State.isBuildingUpgrading('hero_altar'));
+    const altarUp = !!(Sky.State.isBuildingUpgrading && Sky.State.isBuildingUpgrading('heroes_hall'));
     const th = opts.th != null ? opts.th : thLevel();
     const thNeed = Math.max((u.unlockTH || 1), next ? (next.th || 1) : 0);
     const altarLocked = altar <= 0;
@@ -1564,8 +1564,8 @@
   function train(id, n) {
     if (!Sky.State || !Sky.State.train) return;
     const u = unitOf(id);
-    const need = barracksNeed(u);
-    const bLvl = (Sky.State.barracksLevelFor && Sky.State.barracksLevelFor(id)) || 0;
+    const need = training_yardNeed(u);
+    const bLvl = (Sky.State.training_yardLevelFor && Sky.State.training_yardLevelFor(id)) || 0;
     if (bLvl < need) {
       const dark = !!(Sky.State.unitIsDark && Sky.State.unitIsDark(id));
       UI.toast((dark ? 'Нужно Логово ' : 'Нужен Тренировочный двор ') + need, 'bad', '#i-lock');
@@ -1657,12 +1657,12 @@
       const card = grid.querySelector('[data-unit="' + u.id + '"]');
       if (!card) return;
       drawUnit(card.querySelector('canvas'), u.id);
-      const bLvl = (Sky.State.barracksLevelFor && Sky.State.barracksLevelFor(u.id)) || 0;
-      if (bLvl < barracksNeed(u)) {
+      const bLvl = (Sky.State.training_yardLevelFor && Sky.State.training_yardLevelFor(u.id)) || 0;
+      if (bLvl < training_yardNeed(u)) {
         card.addEventListener('click', function (ev) {
           if (ev.target.closest('button')) return;
           const dark = !!(Sky.State.unitIsDark && Sky.State.unitIsDark(u.id));
-          UI.toast((dark ? 'Нужно Логово ' : 'Нужен Тренировочный двор ') + barracksNeed(u), 'bad', '#i-lock');
+          UI.toast((dark ? 'Нужно Логово ' : 'Нужен Тренировочный двор ') + training_yardNeed(u), 'bad', '#i-lock');
         });
         return;
       }
@@ -1778,7 +1778,7 @@
     const capEl = armyEl.querySelector('.army-cap');
     const overflow = used > cap;
     if (capEl) {
-      const ships = (Sky.State.countOf && Sky.State.countOf('army_camp')) || 0;
+      const ships = (Sky.State.countOf && Sky.State.countOf('airship')) || 0;
       const shipsEl = capEl.querySelector('.cap-ships');
       if (shipsEl) shipsEl.textContent = String(ships);
       const warn = capEl.querySelector('.cap-warn');
@@ -2270,7 +2270,7 @@
   }
 
   function citadelGateHTML(b) {
-    if (!b || b.type !== 'townhall' || !Sky.State || !Sky.State.citadelGate) return '';
+    if (!b || b.type !== 'citadel' || !Sky.State || !Sky.State.citadelGate) return '';
     if (!byLvl(b.type, (b.level || 0) + 1)) return '';
     const gate = Sky.State.citadelGate((b.level || 0) + 1);
     if (!gate || gate.enforced === false) return '';
@@ -2301,16 +2301,16 @@
     const type = b.type;
     /* У Цитадели своя карточка «Испытание Цитадели» (citadelGateHTML);
        не показываем самоссылку «Нужна Цитадель N» в её же окне. */
-    if (type === 'townhall') return '';
+    if (type === 'citadel') return '';
     const lvl = b.level || 0;
     const next = byLvl(type, lvl + 1);
     const th = thLevel();
     const parts = [];
-    const isBarracks = type === 'barracks' || type === 'dark_barracks';
-    const isSpellFactory = type === 'spell_factory' || type === 'dark_spell_factory';
+    const isBarracks = type === 'training_yard' || type === 'lair';
+    const isSpellFactory = type === 'spell_cauldron' || type === 'dark_cauldron';
 
     if (isBarracks) {
-      const dark = type === 'dark_barracks';
+      const dark = type === 'lair';
       const all = (Sky.Data && Sky.Data.units) || {};
       const current = [];
       const upcoming = [];
@@ -2320,8 +2320,8 @@
         const uDark = !!(u.levels && u.levels[0] && u.levels[0].currency === 'dark');
         if (uDark !== dark || u.unlockBarracks == null) continue;
         // Для Ледяного голема источник требует Логово 8, но в SkyNew он
-        // бонусный TH10-боец и barracksNeedFor ограничивает требование до 7.
-        const need = (Sky.State.barracksNeedFor ? Sky.State.barracksNeedFor(id) : u.unlockBarracks);
+        // бонусный TH10-боец и training_yardNeedFor ограничивает требование до 7.
+        const need = (Sky.State.training_yardNeedFor ? Sky.State.training_yardNeedFor(id) : u.unlockBarracks);
         if (need === lvl) current.push(u.name || id);
         if (next && need === next.lvl && (u.unlockTH || 1) <= th) {
           upcoming.push(u.name || id);
@@ -2382,7 +2382,7 @@
       parts.push('<button type="button" class="btn btn-green sheet-train" data-act="train">' +
         icon('swords') + '<span>Тренировать</span></button>');
     }
-    if (!out.upgrading && b.type === 'hero_altar' && (b.level || 0) > 0) {
+    if (!out.upgrading && b.type === 'heroes_hall' && (b.level || 0) > 0) {
       parts.push('<button type="button" class="btn btn-green sheet-train" data-act="heroes">' +
         icon('people') + '<span>Герои</span></button>');
     }
@@ -2401,10 +2401,10 @@
 
     if (!next || lvl >= maxLvl) {
       parts.push('<button type="button" class="btn" disabled>' + icon('up') + '<span>Максимум</span></button>');
-    } else if (b.type !== 'townhall' && (next.th || 1) > thLevel()) {
+    } else if (b.type !== 'citadel' && (next.th || 1) > thLevel()) {
       parts.push('<button type="button" class="btn" disabled>' + icon('lock') +
         '<span>' + esc(thName()) + ' ' + (next.th || 1) + '</span></button>');
-    } else if (b.type === 'townhall' && Sky.State.citadelGate && (function () {
+    } else if (b.type === 'citadel' && Sky.State.citadelGate && (function () {
       const gate = Sky.State.citadelGate(lvl + 1);
       return gate.enforced !== false && !gate.ok;
     })()) {
@@ -2449,7 +2449,7 @@
       ? (Sky.State.canAfford(next.cost || 0, next.currency || 'gold') ? 1 : 0)
       : 0;
     let gateSig = '';
-    if (b.type === 'townhall' && Sky.State.citadelGate) {
+    if (b.type === 'citadel' && Sky.State.citadelGate) {
       const gate = Sky.State.citadelGate((b.level || 0) + 1);
       gateSig = gate ? (gate.ok ? 'g' : 'x') + gate.stars + ':' + gate.maxed : '';
     }
@@ -2495,7 +2495,7 @@
       tools.push('<button type="button" class="btn btn-icon" data-act="move" aria-label="Перенести" title="Перенести">' +
         icon('move') + '</button>');
     }
-    if (!upgrading && typeof sheetOpts.onSell === 'function' && b.type !== 'townhall') {
+    if (!upgrading && typeof sheetOpts.onSell === 'function' && b.type !== 'citadel') {
       tools.push('<button type="button" class="btn btn-icon" data-act="sell" aria-label="Продать" title="Продать">' +
         icon('trash') + '</button>');
     }

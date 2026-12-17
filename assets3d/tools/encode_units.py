@@ -2,7 +2,7 @@
 SkyNew unit sprites encoder: raw PNG -> flipped WebP + manifest.units + sheets.
 
     python assets3d/tools/encode_units.py                  # everything + manifest
-    python assets3d/tools/encode_units.py --units knight,archer --no-manifest
+    python assets3d/tools/encode_units.py --units knight,arbalest --no-manifest
     python assets3d/tools/encode_units.py --merge-only     # only rebuild manifest.units
 
 Each tier writes a sidecar `_raw/units/<unit>/t<NN>/out.json` with its record, so

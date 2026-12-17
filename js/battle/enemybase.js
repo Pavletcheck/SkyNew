@@ -7,63 +7,63 @@
 
   /* Имена зданий в данных могут отличаться — ищем по нескольким вариантам */
   const ALIASES = {
-    townhall: ['townhall', 'town_hall', 'th'],
+    citadel: ['citadel', 'town_hall', 'th'],
     wall: ['wall', 'walls', 'wall_1'],
-    cannon: ['cannon'],
-    archer_tower: ['archer_tower', 'archertower', 'archer'],
-    mortar: ['mortar'],
-    air_defense: ['air_defense', 'airdefense', 'air_defence', 'airdef'],
-    wizard_tower: ['wizard_tower', 'wizardtower', 'wizard'],
-    air_sweeper: ['air_sweeper', 'airsweeper'],
-    hidden_tesla: ['hidden_tesla', 'tesla'],
-    bomb_tower: ['bomb_tower', 'bombtower'],
-    xbow: ['xbow', 'x_bow', 'x-bow'],
-    inferno_tower: ['inferno_tower', 'inferno'],
+    yadrostrel: ['yadrostrel'],
+    arbalest_tower: ['arbalest_tower', 'archertower', 'arbalest'],
+    rock_thrower: ['rock_thrower'],
+    sky_shield: ['sky_shield', 'airdefense', 'air_defence', 'airdef'],
+    charodey_tower: ['charodey_tower', 'wizardtower', 'charoplet'],
+    windmill: ['windmill', 'airsweeper'],
+    lightning_rod: ['lightning_rod', 'lightning_rod'],
+    bomb_thrower: ['bomb_thrower', 'bombtower'],
+    ballista: ['ballista', 'x_bow', 'x-bow'],
+    sun_lighthouse: ['sun_lighthouse', 'inferno'],
     eagle: ['eagle_artillery', 'eagle'],
-    gold_mine: ['gold_mine', 'goldmine'],
-    elixir_collector: ['elixir_collector', 'elixircollector', 'elixir_pump'],
-    dark_drill: ['dark_drill', 'dark_elixir_drill', 'darkelixirdrill'],
-    gold_storage: ['gold_storage', 'goldstorage'],
-    elixir_storage: ['elixir_storage', 'elixirstorage'],
-    dark_storage: ['dark_storage', 'dark_elixir_storage'],
-    army_camp: ['army_camp', 'armycamp'],
-    barracks: ['barracks'],
-    dark_barracks: ['dark_barracks'],
-    spell_factory: ['spell_factory'],
-    dark_spell_factory: ['dark_spell_factory'],
-    laboratory: ['laboratory', 'lab'],
-    clan_castle: ['clan_castle', 'clancastle'],
-    builder_hut: ['builder_hut', 'builders_hut'],
-    hero_altar: ['hero_altar', 'hero_hall']
+    gold_vein: ['gold_vein', 'goldmine'],
+    cloud_catcher: ['cloud_catcher', 'elixircollector', 'elixir_pump'],
+    deep_drill: ['deep_drill', 'dark_elixir_drill', 'darkelixirdrill'],
+    gold_barn: ['gold_barn', 'goldstorage'],
+    ether_storage: ['ether_storage', 'elixirstorage'],
+    mrak_storage: ['mrak_storage', 'dark_ether_storage'],
+    airship: ['airship', 'armycamp'],
+    training_yard: ['training_yard'],
+    lair: ['lair'],
+    spell_cauldron: ['spell_cauldron'],
+    dark_cauldron: ['dark_cauldron'],
+    troop_workshop: ['troop_workshop', 'lab'],
+    sky_fortress: ['sky_fortress', 'clancastle'],
+    masters_house: ['masters_house', 'builders_hut'],
+    heroes_hall: ['heroes_hall', 'hero_hall']
   };
 
   /* Запасные количества, если в данных нет limits */
   const FALLBACK_COUNT = {
-    cannon: [1, 2, 2, 2, 3, 3, 5, 5, 5, 6],
-    archer_tower: [0, 1, 1, 2, 3, 3, 4, 5, 6, 7],
-    mortar: [0, 0, 1, 1, 1, 2, 3, 4, 4, 4],
-    air_defense: [0, 0, 0, 1, 1, 2, 3, 3, 4, 4],
-    wizard_tower: [0, 0, 0, 0, 1, 2, 2, 3, 4, 4],
-    air_sweeper: [0, 0, 0, 0, 0, 1, 1, 1, 2, 2],
-    hidden_tesla: [0, 0, 0, 0, 0, 0, 2, 3, 4, 4],
-    bomb_tower: [0, 0, 0, 0, 0, 0, 0, 1, 1, 2],
-    xbow: [0, 0, 0, 0, 0, 0, 0, 0, 2, 3],
-    inferno_tower: [0, 0, 0, 0, 0, 0, 0, 0, 0, 2],
-    gold_mine: [1, 2, 3, 4, 5, 6, 6, 6, 7, 7],
-    elixir_collector: [1, 2, 3, 4, 5, 6, 6, 6, 7, 7],
-    dark_drill: [0, 0, 0, 0, 0, 0, 1, 2, 3, 3],
-    gold_storage: [1, 1, 2, 2, 2, 2, 2, 3, 4, 4],
-    elixir_storage: [1, 1, 2, 2, 2, 2, 2, 3, 4, 4],
-    dark_storage: [0, 0, 0, 0, 0, 0, 1, 1, 1, 1],
-    army_camp: [1, 1, 2, 2, 3, 3, 4, 4, 4, 4],
-    barracks: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
-    dark_barracks: [0, 0, 0, 0, 0, 0, 1, 1, 1, 1],
-    spell_factory: [0, 0, 0, 0, 1, 1, 1, 1, 1, 1],
-    dark_spell_factory: [0, 0, 0, 0, 0, 0, 0, 1, 1, 1],
-    laboratory: [0, 0, 1, 1, 1, 1, 1, 1, 1, 1],
-    clan_castle: [0, 1, 1, 1, 1, 1, 1, 1, 1, 1],
-    builder_hut: [2, 2, 3, 3, 3, 3, 4, 4, 5, 5],
-    hero_altar: [0, 0, 0, 0, 0, 0, 1, 1, 1, 1]
+    yadrostrel: [1, 2, 2, 2, 3, 3, 5, 5, 5, 6],
+    arbalest_tower: [0, 1, 1, 2, 3, 3, 4, 5, 6, 7],
+    rock_thrower: [0, 0, 1, 1, 1, 2, 3, 4, 4, 4],
+    sky_shield: [0, 0, 0, 1, 1, 2, 3, 3, 4, 4],
+    charodey_tower: [0, 0, 0, 0, 1, 2, 2, 3, 4, 4],
+    windmill: [0, 0, 0, 0, 0, 1, 1, 1, 2, 2],
+    lightning_rod: [0, 0, 0, 0, 0, 0, 2, 3, 4, 4],
+    bomb_thrower: [0, 0, 0, 0, 0, 0, 0, 1, 1, 2],
+    ballista: [0, 0, 0, 0, 0, 0, 0, 0, 2, 3],
+    sun_lighthouse: [0, 0, 0, 0, 0, 0, 0, 0, 0, 2],
+    gold_vein: [1, 2, 3, 4, 5, 6, 6, 6, 7, 7],
+    cloud_catcher: [1, 2, 3, 4, 5, 6, 6, 6, 7, 7],
+    deep_drill: [0, 0, 0, 0, 0, 0, 1, 2, 3, 3],
+    gold_barn: [1, 1, 2, 2, 2, 2, 2, 3, 4, 4],
+    ether_storage: [1, 1, 2, 2, 2, 2, 2, 3, 4, 4],
+    mrak_storage: [0, 0, 0, 0, 0, 0, 1, 1, 1, 1],
+    airship: [1, 1, 2, 2, 3, 3, 4, 4, 4, 4],
+    training_yard: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+    lair: [0, 0, 0, 0, 0, 0, 1, 1, 1, 1],
+    spell_cauldron: [0, 0, 0, 0, 1, 1, 1, 1, 1, 1],
+    dark_cauldron: [0, 0, 0, 0, 0, 0, 0, 1, 1, 1],
+    troop_workshop: [0, 0, 1, 1, 1, 1, 1, 1, 1, 1],
+    sky_fortress: [0, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+    masters_house: [2, 2, 3, 3, 3, 3, 4, 4, 5, 5],
+    heroes_hall: [0, 0, 0, 0, 0, 0, 1, 1, 1, 1]
   };
 
   /* Радиус стены по TH (кольцо из 1×1 блоков) */
@@ -172,7 +172,7 @@
     }
 
     /* ---------- ратуша ---------- */
-    const thDef = defFor('townhall');
+    const thDef = defFor('citadel');
     let thB = null;
     if (thDef) {
       const [tw, thh] = defSize(thDef);
@@ -368,35 +368,35 @@
 
     /* ---------- оборона: прикрывает ратушу ---------- */
     const DEF_ORDER = [
-      'inferno_tower', 'xbow', 'eagle', 'bomb_tower', 'hidden_tesla',
-      'air_defense', 'wizard_tower', 'mortar', 'archer_tower', 'cannon', 'air_sweeper'
+      'sun_lighthouse', 'ballista', 'eagle', 'bomb_thrower', 'lightning_rod',
+      'sky_shield', 'charodey_tower', 'rock_thrower', 'arbalest_tower', 'yadrostrel', 'windmill'
     ];
     const DEF_REGIONS = STYLE === 1 ? ['core', 'band'] : STYLE === 2 ? ['band', 'core', 'outside'] : ['core', 'band', 'outside'];
     const STORE_REGIONS = STYLE === 1 ? ['core', 'band'] : STYLE === 2 ? ['band', 'core', 'outside'] : ['band', 'core', 'outside'];
     for (let i = 0; i < DEF_ORDER.length; i++) placeFamily(DEF_ORDER[i], DEF_REGIONS);
 
     /* ---------- склады: внутри/в поясе, часть снаружи ---------- */
-    placeFamily('dark_storage', STORE_REGIONS);
-    placeFamily('gold_storage', STORE_REGIONS);
-    placeFamily('elixir_storage', STORE_REGIONS);
+    placeFamily('mrak_storage', STORE_REGIONS);
+    placeFamily('gold_barn', STORE_REGIONS);
+    placeFamily('ether_storage', STORE_REGIONS);
 
     /* ---------- прочие здания ---------- */
-    placeFamily('clan_castle', ['core', 'band', 'outside']);
-    placeFamily('laboratory', ['band', 'core', 'outside']);
-    placeFamily('hero_altar', ['core', 'band', 'outside']);
+    placeFamily('sky_fortress', ['core', 'band', 'outside']);
+    placeFamily('troop_workshop', ['band', 'core', 'outside']);
+    placeFamily('heroes_hall', ['core', 'band', 'outside']);
 
     /* ---------- добыча — снаружи стен ---------- */
-    placeFamily('gold_mine', ['outside']);
-    placeFamily('elixir_collector', ['outside']);
-    placeFamily('dark_drill', ['outside']);
+    placeFamily('gold_vein', ['outside']);
+    placeFamily('cloud_catcher', ['outside']);
+    placeFamily('deep_drill', ['outside']);
 
     /* ---------- армия снаружи ---------- */
-    placeFamily('army_camp', ['outside']);
-    placeFamily('barracks', ['outside']);
-    placeFamily('dark_barracks', ['outside']);
-    placeFamily('spell_factory', ['outside']);
-    placeFamily('dark_spell_factory', ['outside']);
-    placeFamily('builder_hut', ['outside']);
+    placeFamily('airship', ['outside']);
+    placeFamily('training_yard', ['outside']);
+    placeFamily('lair', ['outside']);
+    placeFamily('spell_cauldron', ['outside']);
+    placeFamily('dark_cauldron', ['outside']);
+    placeFamily('masters_house', ['outside']);
 
     /* ---------- ловушки: отдельный список, не мешают ходьбе ---------- */
     const trapDefs = [];
@@ -452,9 +452,9 @@
       if (cat !== 'storage') continue;
       const cap = b.ld && b.ld.capacity;
       if (!cap) continue;
-      if (b.type === 'gold_storage') capGold += cap;
-      else if (b.type === 'elixir_storage') capElixir += cap;
-      else if (b.type === 'dark_storage') capDark += cap;
+      if (b.type === 'gold_barn') capGold += cap;
+      else if (b.type === 'ether_storage') capElixir += cap;
+      else if (b.type === 'mrak_storage') capDark += cap;
     }
     const thCap = (thData && thData.storageCap) || { gold: 0, elixir: 0, dark: 0 };
     capGold = Math.max(capGold, (thCap.gold || 0) * 0.5);

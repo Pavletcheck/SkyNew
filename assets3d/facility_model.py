@@ -1,14 +1,14 @@
 """
 SkyNew support buildings — 8 types, 10 levels, style-matched to the pipeline.
 
-  elixir_storage      3x3  10 levels x 5 fills  (glass vat, blue elixir)
-  dark_storage        3x3  10 levels x 5 fills  (dark urn, purple dark elixir)
-  dark_drill          3x3  10 levels x 5 fills  (derrick, drill + dark tank)
-  laboratory          3x3  10 levels            (workshop: bench, gears, blueprints)
-  spell_factory       3x3  10 levels            (floating cauldron, steam)
-  dark_spell_factory  3x3  10 levels            (same, purple flame)
-  dark_barracks       3x3  10 levels            (cave mouth in a rock with steps)
-  hero_altar          3x3  10 levels            (stepped platform + statues)
+  ether_storage      3x3  10 levels x 5 fills  (glass vat, blue elixir)
+  mrak_storage        3x3  10 levels x 5 fills  (dark urn, purple dark elixir)
+  deep_drill          3x3  10 levels x 5 fills  (derrick, drill + dark tank)
+  troop_workshop          3x3  10 levels            (workshop: bench, gears, blueprints)
+  spell_cauldron       3x3  10 levels            (floating cauldron, steam)
+  dark_cauldron  3x3  10 levels            (same, purple flame)
+  lair       3x3  10 levels            (cave mouth in a rock with steps)
+  heroes_hall          3x3  10 levels            (stepped platform + statues)
 
 Design rules (same as the rest of assets3d):
   * no ground plates / pads — the game draws the grass trail;
@@ -26,7 +26,7 @@ from mathutils import Vector
 
 import template_scene as T
 
-FILL_KINDS = ("elixir_storage", "dark_storage", "dark_drill")
+FILL_KINDS = ("ether_storage", "mrak_storage", "deep_drill")
 
 # extra colours on top of template_scene.HEX (kept in one place so materials
 # stay identical across the eight builders)
@@ -269,7 +269,7 @@ def _assemble(coll, groups, cfg, prefix, rot_z=0.0, smoke=None):
 
 
 # ================================================================ 1. elixir storage
-def build_elixir_storage(level, fill, coll):
+def build_ether_storage(level, fill, coll):
     _mats()
     c = _cfg(level)
     d = _det(level)
@@ -384,7 +384,7 @@ def build_elixir_storage(level, fill, coll):
 
 
 # ================================================================ 2. dark storage
-def build_dark_storage(level, fill, coll):
+def build_mrak_storage(level, fill, coll):
     _mats()
     c = _dark_cfg(level)
     d = _det(level)
@@ -494,7 +494,7 @@ def build_dark_storage(level, fill, coll):
 
 
 # ================================================================ 3. dark drill
-def build_dark_drill(level, fill, coll):
+def build_deep_drill(level, fill, coll):
     _mats()
     c = _dark_cfg(level)
     d = _det(level)
@@ -627,8 +627,8 @@ def build_dark_drill(level, fill, coll):
     return _assemble(coll, [T.join(p, "SFB_rig")], c, "SFB")
 
 
-# ================================================================ 4. laboratory
-def build_laboratory(level, coll):
+# ================================================================ 4. troop_workshop
+def build_troop_workshop(level, coll):
     _mats()
     c = _cfg(level)
     d = _det(level)
@@ -976,16 +976,16 @@ def _build_spell(level, coll, dark):
                      smoke=(0.0, 0.0, 1.42))
 
 
-def build_spell_factory(level, coll):
+def build_spell_cauldron(level, coll):
     return _build_spell(level, coll, dark=False)
 
 
-def build_dark_spell_factory(level, coll):
+def build_dark_cauldron(level, coll):
     return _build_spell(level, coll, dark=True)
 
 
-# ================================================================ 7. dark barracks
-def build_dark_barracks(level, coll):
+# ================================================================ 7. dark training_yard
+def build_lair(level, coll):
     _mats()
     c = _dark_cfg(level)
     d = _det(level)
@@ -1153,7 +1153,7 @@ def _statue(p, x, y, z, body, body_d, body_l, cape, s=1.0, gold=False,
               sub=1, mat="goldL" if gold else body_l)
 
 
-def build_hero_altar(level, coll):
+def build_heroes_hall(level, coll):
     _mats()
     c = _cfg(level)
     d = _det(level)
@@ -1264,14 +1264,14 @@ def build_hero_altar(level, coll):
 
 # ================================================================ dispatch
 BUILDERS = {
-    "elixir_storage": build_elixir_storage,
-    "dark_storage": build_dark_storage,
-    "dark_drill": build_dark_drill,
-    "laboratory": build_laboratory,
-    "spell_factory": build_spell_factory,
-    "dark_spell_factory": build_dark_spell_factory,
-    "dark_barracks": build_dark_barracks,
-    "hero_altar": build_hero_altar,
+    "ether_storage": build_ether_storage,
+    "mrak_storage": build_mrak_storage,
+    "deep_drill": build_deep_drill,
+    "troop_workshop": build_troop_workshop,
+    "spell_cauldron": build_spell_cauldron,
+    "dark_cauldron": build_dark_cauldron,
+    "lair": build_lair,
+    "heroes_hall": build_heroes_hall,
 }
 
 

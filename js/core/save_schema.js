@@ -29,6 +29,88 @@
   };
   const BAD_KEYS = { __proto__: true, constructor: true, prototype: true };
 
+  /* Легаси-id внутренних ассетов до релиза 20261217-4: старые сейвы
+     мигрируют при загрузке, чтобы прогресс игроков не потерялся. */
+  const LEGACY_IDS = Object.freeze({
+    townhall: 'citadel', tesla: 'lightning_rod', cannon: 'yadrostrel',
+    archer: 'arbalest', giant: 'velikan', goblin: 'skripun',
+    wall_breaker: 'gromoboy', balloon: 'dirizhablik', wizard: 'charoplet',
+    healer: 'tselitel', dragon: 'sky_serpent', baby_dragon: 'young_serpent',
+    miner: 'zemlekop', minion: 'bes', hog: 'kavaleriya',
+    valkyrie: 'vihrevaya', golem: 'stone_guard', witch: 'zaklinatelnitsa',
+    lava_hound: 'flame_hound', bowler: 'valunshchik', ice_golem: 'frost_guard',
+    archer_tower: 'arbalest_tower', mortar: 'rock_thrower',
+    air_defense: 'sky_shield', wizard_tower: 'charodey_tower',
+    air_sweeper: 'windmill', hidden_tesla: 'lightning_rod',
+    bomb_tower: 'bomb_thrower', xbow: 'ballista', inferno_tower: 'sun_lighthouse',
+    gold_mine: 'gold_vein', elixir_collector: 'cloud_catcher',
+    dark_drill: 'deep_drill', gold_storage: 'gold_barn',
+    elixir_storage: 'ether_storage', dark_storage: 'mrak_storage',
+    army_camp: 'airship', barracks: 'training_yard', dark_barracks: 'lair',
+    spell_factory: 'spell_cauldron', dark_spell_factory: 'dark_cauldron',
+    laboratory: 'troop_workshop', clan_castle: 'sky_fortress',
+    builder_hut: 'masters_house', hero_altar: 'heroes_hall'
+  });
+  const LEGACY_KEY_RE = new RegExp(
+    '(^|[^a-z0-9])(' + Object.keys(LEGACY_IDS).sort((a, b) => b.length - a.length).join('|') + ')(?![a-z0-9])',
+    'g'
+  );
+  function mapLegacyKey(key) {
+    if (typeof key !== 'string' || !key) return key;
+    LEGACY_KEY_RE.lastIndex = 0;
+    return key.replace(LEGACY_KEY_RE, function (_m, pre, id) {
+      return pre + (LEGACY_IDS[id] || id);
+    });
+  }
+  function remapLegacyKeys(obj, maxEntries) {
+    if (!isObj(obj)) return obj;
+    const out = {};
+    let n = 0;
+    for (const k in obj) {
+      if (!hasOwn(obj, k) || isBadKey(k)) continue;
+      const nk = mapLegacyKey(k);
+      if (!safeKey(nk) || isBadKey(nk)) continue;
+      if (n >= (maxEntries || 10000)) break;
+      if (!hasOwn(out, nk)) out[nk] = obj[k];
+      n++;
+    }
+    return out;
+  }
+  Schema.LEGACY_IDS = LEGACY_IDS;
+  Schema.migrateLegacyIds = function (g) {
+    if (!isObj(g)) return g;
+    if (Array.isArray(g.buildings)) {
+      for (const b of g.buildings) {
+        if (isObj(b) && typeof b.type === 'string' && hasOwn(LEGACY_IDS, b.type)) {
+          b.type = LEGACY_IDS[b.type];
+        }
+      }
+    }
+    if (isObj(g.army)) g.army = remapLegacyKeys(g.army, 2000);
+    if (Array.isArray(g.training)) {
+      for (const t of g.training) {
+        if (isObj(t) && typeof t.unitId === 'string' && hasOwn(LEGACY_IDS, t.unitId)) {
+          t.unitId = LEGACY_IDS[t.unitId];
+        }
+      }
+    }
+    if (isObj(g.research) && isObj(g.research.levels)) {
+      g.research.levels = remapLegacyKeys(g.research.levels, 2000);
+    }
+    if (Array.isArray(g.presets)) {
+      for (const p of g.presets) {
+        if (isObj(p) && isObj(p.army)) p.army = remapLegacyKeys(p.army, 2000);
+      }
+    }
+    if (isObj(g.achievements)) g.achievements = remapLegacyKeys(g.achievements, 5000);
+    if (isObj(g.rewardLedger)) g.rewardLedger = remapLegacyKeys(g.rewardLedger, 10000);
+    if (isObj(g.xpAwards)) g.xpAwards = remapLegacyKeys(g.xpAwards, 10000);
+    if (isObj(g.quests) && isObj(g.quests.claimed)) {
+      g.quests.claimed = remapLegacyKeys(g.quests.claimed, 5000);
+    }
+    return g;
+  };
+
   function isObj(v) {
     return !!v && typeof v === 'object' && !Array.isArray(v);
   }
@@ -521,6 +603,8 @@
      Неизвестные/будущие поля сохраняются (additive-совместимость). */
   Schema.normalize = function (raw) {
     if (!isObj(raw)) return null;
+    raw = cloneValue(raw);
+    Schema.migrateLegacyIds(raw);
     const now = Date.now();
     const g = cloneValue(raw);
 
@@ -698,12 +782,12 @@
       if (typeof b.y !== 'number' || !Number.isFinite(b.y)) return 'bad_buildings';
       if (typeof b.level !== 'number' || !Number.isFinite(b.level)) return 'bad_buildings';
       if (b.uid > maxUid) maxUid = b.uid;
-      if (b.type === 'townhall') {
+      if (b.type === 'citadel' || LEGACY_IDS[b.type] === 'citadel') {
         hasTownHall = true;
         if (!(b.level >= 1)) return 'bad_buildings';
       }
     }
-    if (!hasTownHall) return 'missing_townhall';
+    if (!hasTownHall) return 'missing_citadel';
     if (!(raw.nextUid > maxUid)) return 'bad_next_uid';
     if (raw.obstacles != null) {
       if (!Array.isArray(raw.obstacles)) return 'bad_obstacles';

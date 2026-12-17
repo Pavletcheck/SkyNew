@@ -201,7 +201,7 @@ function achClamp(v, a, b) {
 function thLevelOf(save) {
   if (!isPlainObject(save) || !Array.isArray(save.buildings)) return 1;
   for (const b of save.buildings) {
-    if (!b || b.type !== 'townhall') continue;
+    if (!b || b.type !== 'citadel') continue;
     const level = Number(b.level) || 1;
     if (b.upTo) return Math.min(level || 1, Number(b.upTo) || 1);
     return level || 1;
@@ -246,10 +246,10 @@ function isBuildingUpgrading(b, now) {
 }
 
 const UNIT_HOUSING = {
-  knight: 1, archer: 1, giant: 5, goblin: 1, wall_breaker: 2,
-  balloon: 5, wizard: 4, healer: 14, dragon: 20, lancer: 25,
-  baby_dragon: 10, miner: 6, minion: 2, hog: 5, valkyrie: 8,
-  golem: 30, witch: 12, lava_hound: 30, bowler: 6, ice_golem: 15
+  knight: 1, arbalest: 1, velikan: 5, skripun: 1, gromoboy: 2,
+  dirizhablik: 5, charoplet: 4, tselitel: 14, sky_serpent: 20, lancer: 25,
+  young_serpent: 10, zemlekop: 6, bes: 2, kavaleriya: 5, vihrevaya: 8,
+  stone_guard: 30, zaklinatelnitsa: 12, flame_hound: 30, valunshchik: 6, frost_guard: 15
 };
 const ARMY_CAMP_CAP = [20, 30, 35, 40, 45, 50, 55, 60];
 
@@ -257,7 +257,7 @@ function armyCapOf(save, now) {
   let cap = 0;
   const list = (save && Array.isArray(save.buildings)) ? save.buildings : [];
   for (const b of list) {
-    if (!b || b.type !== 'army_camp' || !(Number(b.level) > 0)) continue;
+    if (!b || b.type !== 'airship' || !(Number(b.level) > 0)) continue;
     if (isBuildingUpgrading(b, now)) continue;
     const lvl = Math.max(1, Math.min(ARMY_CAMP_CAP.length, Math.floor(Number(b.level) || 1)));
     cap += ARMY_CAMP_CAP[lvl - 1];
@@ -301,7 +301,7 @@ function spellFactoryLevelOf(save, now) {
   let l = 0;
   const list = (save && Array.isArray(save.buildings)) ? save.buildings : [];
   for (const b of list) {
-    if (!b || b.type !== 'spell_factory') continue;
+    if (!b || b.type !== 'spell_cauldron') continue;
     if (isBuildingUpgrading(b, now)) continue;
     const lvl = Number(b.level) || 0;
     if (lvl > l) l = lvl;
@@ -349,7 +349,7 @@ const ACHIEVEMENT_LIST = [
   { id: 'troops50', goal: 50, gems: 2, xp: 10, progress: function (s) { return achNum(s && s.stats && s.stats.troopsTrained); } },
   { id: 'troops250', goal: 250, gems: 3, xp: 10, progress: function (s) { return achNum(s && s.stats && s.stats.troopsTrained); } },
   { id: 'army_full', goal: 1, gems: 5, xp: 10, progress: function (s) { return armyFullOf(s, Date.now()); } },
-  { id: 'spell_factory', goal: 1, gems: 3, xp: 10, progress: function (s) { return spellFactoryLevelOf(s, Date.now()); } },
+  { id: 'spell_cauldron', goal: 1, gems: 3, xp: 10, progress: function (s) { return spellFactoryLevelOf(s, Date.now()); } },
   { id: 'hero1', goal: 1, gems: 3, xp: 10, progress: function (s) { return heroBestOf(s); } },
 
   { id: 'obst10', goal: 10, gems: 2, xp: 10, progress: function (s) { return achNum(s && s.stats && s.stats.obstacles); } },

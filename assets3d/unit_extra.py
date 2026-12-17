@@ -4,7 +4,7 @@ SkyNew troops — data-driven units on the knight's rig.
 Every unit here reuses `unit_model` (joints, materials, outline, poses pipeline)
 and only adds geometry + a spec row:
 
-    SPEC[id] = dict(kind="human"|"flyer"|"balloon"|"cavalry", scale=1.0, ortho=1.95,
+    SPEC[id] = dict(kind="human"|"flyer"|"dirizhablik"|"cavalry", scale=1.0, ortho=1.95,
                     attack="swing"|"shoot"|"cast"|"throw"|"fist"|"breath"|"heal",
                     palette..., hat=..., weapon=..., off=..., tiers={2:{...}})
 
@@ -42,7 +42,7 @@ U.PAL.update({
     "white": "#f4f7ff", "whiteD": "#cfd8e8",
     "bone": "#f2e3c4", "teal": "#7fbfc9", "tealD": "#5b9aa5",
     "skinG": "#e8b98a", "purpS": "#a67ae0", "lavaS": "#c9552e",
-    "dragonG": "#5aa860", "dragonD": "#3f7a46", "belly": "#e2f2b8",
+    "sky_serpentG": "#5aa860", "sky_serpentD": "#3f7a46", "belly": "#e2f2b8",
     "babyB": "#6fc9e8", "babyBD": "#3f8fb8", "babyL": "#b8f0ff",
     "scale": "#6f9f7a", "scaleD": "#4a7355",
     "pale": "#ffe6cf", "paleD": "#e9c3aa",
@@ -71,28 +71,28 @@ def tier_cfg(uid, tier):
 
 # ---------------------------------------------------------------- spec table
 SPEC = {
-    "archer": dict(kind="human", scale=1.0, ortho=1.95, attack="shoot",
+    "arbalest": dict(kind="human", scale=1.0, ortho=1.95, attack="shoot",
                    skin="skin", cloth="grn", cloth2="grnD", pants="woodD", boot="leatherD",
                    hair="hairO", hat="hood", weapon="crossbow", off="quiver",
                    tabard="leather", dress=False),
-    "goblin": dict(kind="human", scale=0.90, ortho=1.85, attack="swing",
+    "skripun": dict(kind="human", scale=0.90, ortho=1.85, attack="swing",
                    skin="gskin", cloth="gcloth", cloth2="gclothD", pants="woodD",
                    boot="leatherD", hair="hairO", hat="leprechaun", weapon="pot",
                    off=None, tabard="leather", beard="hairO", bushy=True, ears=True,
                    dress=False),
-    "giant": dict(kind="human", scale=1.42, ortho=2.75, attack="fist",
+    "velikan": dict(kind="human", scale=1.42, ortho=2.75, attack="fist",
                   skin="skinG", cloth="woodD", cloth2="wood", pants="woodD", boot="leatherD",
                   hair="hairB", hat="none", weapon="none", off=None, tabard="leather",
                   beard="hairB", bushy=True, dress=False, wide=0.52),
-    "wall_breaker": dict(kind="human", scale=0.86, ortho=1.80, attack="throw",
+    "gromoboy": dict(kind="human", scale=0.86, ortho=1.80, attack="throw",
                          skin="skin", cloth="woodD", cloth2="woodDD", pants="leatherD",
                          boot="leatherD", hair="hairB", hat="hardhat", weapon="bomb",
                          off=None, tabard="leather", dress=False),
-    "wizard": dict(kind="human", scale=1.0, ortho=1.95, attack="cast",
+    "charoplet": dict(kind="human", scale=1.0, ortho=1.95, attack="cast",
                    skin="skin", cloth="blue", cloth2="blueD", pants="blueD", boot="leatherD",
-                   hair="hairW", hat="wizard", weapon="staff", off=None, tabard="blueD",
+                   hair="hairW", hat="charoplet", weapon="staff", off=None, tabard="blueD",
                    beard="hairW", dress=True),
-    "healer": dict(kind="human", scale=1.0, ortho=1.95, attack="heal",
+    "tselitel": dict(kind="human", scale=1.0, ortho=1.95, attack="heal",
                    skin="skin", cloth="white", cloth2="whiteD", pants="whiteD",
                    boot="whiteD", hair="goldL", hat="none", weapon="staff", off="halo",
                    tabard="goldL", dress=True, feather=True),
@@ -100,27 +100,27 @@ SPEC = {
                    skin="steelL", cloth="ironD", cloth2="gun", pants="ironD", boot="ironD",
                    hat="horns", weapon="bigsword", off=None, tabard="redD", visor=True,
                    dress=False),
-    "miner": dict(kind="human", scale=0.94, ortho=1.88, attack="swing",
+    "zemlekop": dict(kind="human", scale=0.94, ortho=1.88, attack="swing",
                   skin="skinG", cloth="blueD", cloth2="gun", pants="woodD", boot="leatherD",
-                  hair="hairB", hat="miner", weapon="pick", off=None, tabard="woodD",
+                  hair="hairB", hat="zemlekop", weapon="pick", off=None, tabard="woodD",
                   dress=False),
-    "valkyrie": dict(kind="human", scale=1.02, ortho=1.98, attack="swing",
+    "vihrevaya": dict(kind="human", scale=1.02, ortho=1.98, attack="swing",
                      skin="skin", cloth="wood", cloth2="woodD", pants="woodD", boot="leatherD",
                      hair="hairR", hat="horns", weapon="axe", off=None, tabard="woodD",
                      dress=True),
-    "golem": dict(kind="human", scale=1.30, ortho=2.55, attack="fist",
+    "stone_guard": dict(kind="human", scale=1.30, ortho=2.55, attack="fist",
                   skin="stoneS", cloth="stoneSD", cloth2="stoneS", pants="stoneSD",
                   boot="stoneSD", hat="none", weapon="none", off=None, tabard="stoneSL",
                   dress=False, wide=0.52, stone=True),
-    "witch": dict(kind="human", scale=1.0, ortho=1.95, attack="cast",
+    "zaklinatelnitsa": dict(kind="human", scale=1.0, ortho=1.95, attack="cast",
                   skin="white", cloth="purp", cloth2="purpD", pants="purpD", boot="purpD",
-                  hair="hairB", hat="witch", weapon="staff", off=None, tabard="purpD",
+                  hair="hairB", hat="zaklinatelnitsa", weapon="staff", off=None, tabard="purpD",
                   dress=True),
-    "bowler": dict(kind="human", scale=1.30, ortho=2.55, attack="throw",
+    "valunshchik": dict(kind="human", scale=1.30, ortho=2.55, attack="throw",
                    skin="teal", cloth="purp", cloth2="purpD", pants="purpD", boot="leatherD",
                    hat="none", weapon="boulder", off=None, tabard="purpD", dress=False,
                    wide=0.50, hair="hairB"),
-    "ice_golem": dict(kind="human", scale=1.30, ortho=2.55, attack="fist",
+    "frost_guard": dict(kind="human", scale=1.30, ortho=2.55, attack="fist",
                       skin="ice", cloth="iceD", cloth2="ice", pants="iceD", boot="iceD",
                       hat="crystal", weapon="none", off=None, tabard="iceL",
                       dress=False, wide=0.52, stone=True),
@@ -139,25 +139,25 @@ SPEC = {
                   dress=True, cape=True),
 
     # ------------------------------------------------------------ flyers
-    "dragon": dict(kind="flyer", scale=1.05, ortho=2.75, attack="breath",
-                   skin="dragonG", cloth="dragonD", cloth2="scale", belly="belly",
+    "sky_serpent": dict(kind="flyer", scale=1.05, ortho=2.75, attack="breath",
+                   skin="sky_serpentG", cloth="sky_serpentD", cloth2="scale", belly="belly",
                    horn="bone", wing="fire", fire="fire", fireL="fireL", tail=True),
-    "baby_dragon": dict(kind="flyer", scale=0.74, ortho=2.0, attack="breath",
+    "young_serpent": dict(kind="flyer", scale=0.74, ortho=2.0, attack="breath",
                         skin="babyB", cloth="babyBD", cloth2="babyL", belly="babyL",
                         horn="bone", wing="purpL", fire="fire", fireL="fireL", tail=True),
-    "minion": dict(kind="flyer", scale=0.80, ortho=1.95, attack="swing",
+    "bes": dict(kind="flyer", scale=0.80, ortho=1.95, attack="swing",
                    skin="purpS", cloth="purpD", cloth2="purp", belly="purpL",
                    horn="bone", wing="purpD", tail=False),
-    "lava_hound": dict(kind="flyer", scale=0.95, ortho=2.2, attack="breath",
+    "flame_hound": dict(kind="flyer", scale=0.95, ortho=2.2, attack="breath",
                        skin="lavaS", cloth="lavaRock", cloth2="lava", belly="lavaL",
                        horn="lavaL", wing="lavaRock", fire="fire", fireL="fireL", tail=True),
 
     # ------------------------------------------------------------ specials
-    "balloon": dict(kind="balloon", scale=1.12, ortho=3.15, attack="bomb",
+    "dirizhablik": dict(kind="dirizhablik", scale=1.12, ortho=3.15, attack="bomb",
                     cloth="red", cloth2="wood", metal="iron", trim="gold"),
-    # "hog" keeps its id (saves, battle tables) but is built as cavalry:
+    # "kavaleriya" keeps its id (saves, battle tables) but is built as cavalry:
     # a warhorse + armoured rider with a lance.  Same rig, same 5 tiers.
-    "hog": dict(kind="cavalry", scale=0.80, ortho=2.25, attack="lance",
+    "kavaleriya": dict(kind="cavalry", scale=0.80, ortho=2.25, attack="lance",
                 skin="skin", cloth="wood", cloth2="woodD", metal="steel", trim="gold"),
 }
 
@@ -197,10 +197,10 @@ def ears(p, cfg):
 def put_hat(p, cfg, t):
     kind = cfg.get("hat")
     helm = cfg.get("helm", "iron")
-    if kind in ("helm", "cap", "horns", "hardhat", "miner"):
+    if kind in ("helm", "cap", "horns", "hardhat", "zemlekop"):
         r = 0.252 if kind != "hardhat" else 0.272
         z = 0.420
-        sph(p, r, (0, 0, z), "gold" if kind in ("miner", "hardhat") else helm,
+        sph(p, r, (0, 0, z), "gold" if kind in ("zemlekop", "hardhat") else helm,
             scale=(1, 1, 0.86), seg=18, ring=10)
         cyl(p, r - 0.012, 0.038, (0, 0, z - 0.104), cfg["metal"], verts=18)
         if kind == "helm":
@@ -223,7 +223,7 @@ def put_hat(p, cfg, t):
             for sy in (1, -1):
                 box(p, (0.055, 0.085, 0.055), (0.250, sy * 0.075, 0.268), "steelL",
                     bevel=0.014)
-        elif kind == "miner":
+        elif kind == "zemlekop":
             sph(p, 0.052, (0.255, 0, 0.395), "crystal", seg=10, ring=8)
             box(p, (0.045, 0.075, 0.045), (0.238, 0, 0.418), cfg["metal"], bevel=0.010)
     elif kind == "hood":
@@ -232,9 +232,9 @@ def put_hat(p, cfg, t):
         cyl(p, 0.244, 0.034, (0, 0, 0.318), cfg["cloth"], verts=18)
         cone(p, 0.120, 0.008, 0.190, (-0.170, 0, 0.360), cfg["cloth"],
              rot=(0, math.radians(-122), 0), verts=8)
-    elif kind in ("wizard", "witch"):
+    elif kind in ("charoplet", "zaklinatelnitsa"):
         cyl(p, 0.330, 0.035, (0, 0, 0.420), cfg["cloth2"], verts=18)
-        if kind == "wizard":
+        if kind == "charoplet":
             cone(p, 0.200, 0.014, 0.430, (-0.020, 0, 0.640), cfg["cloth"],
                  rot=(0, math.radians(-8), 0), verts=14)
             for x, z in ((0.02, 0.60), (-0.03, 0.70), (0.01, 0.78)):
@@ -612,7 +612,7 @@ def build_flyer(uid, tier, coll):
     return rig
 
 
-def fx_dragon(rig, anim, frame):
+def fx_sky_serpent(rig, anim, frame):
     if anim != "attack" or frame < 2:
         return None
     mats = rig.get("_mats") or {}
@@ -854,10 +854,10 @@ def fx_prince(rig, anim, frame):
     return root @ Matrix.Translation((0.22, 0.02, 0.58)) @ Matrix.Scale(s, 4)
 
 
-# ---------------------------------------------------------------- balloon
-# The old hot-air balloon is now a compact mini airship: elongated rounded
+# ---------------------------------------------------------------- dirizhablik
+# The old hot-air dirizhablik is now a compact mini airship: elongated rounded
 # hull, wooden/metal gondola, tail fins + rudder, two side propellers and a
-# visible bomb rack under the gondola.  The id stays `balloon`.
+# visible bomb rack under the gondola.  The id stays `dirizhablik`.
 BAL_HULL = ["red", "red", "redD", "redD", "red"]
 BAL_HULL2 = ["cream", "bone", "goldD", "gold", "crystalD"]
 BAL_BAND = ["cream", "bone", "gold", "goldL", "crystalL"]
@@ -868,7 +868,7 @@ BAL_PROP_R = [0.225, 0.255, 0.285, 0.315, 0.345]
 BAL_BOMBS = [2, 2, 3, 3, 3]
 
 
-def build_balloon(uid, tier, coll):
+def build_dirizhablik(uid, tier, coll):
     t = tier
     sp = SPEC[uid]
     cfg = tier_cfg(uid, t)
@@ -1025,7 +1025,7 @@ def build_balloon(uid, tier, coll):
     return rig
 
 
-def fx_balloon(rig, anim, frame):
+def fx_dirizhablik(rig, anim, frame):
     if anim != "death" or frame < 2:
         return None
     mats = rig.get("_mats") or {}
@@ -1039,8 +1039,8 @@ def fx_balloon(rig, anim, frame):
 
 
 
-# ---------------------------------------------------------------- cavalry (hog)
-# `hog` keeps its id, but the model is now a warhorse + armoured rider with a
+# ---------------------------------------------------------------- cavalry (kavaleriya)
+# `kavaleriya` keeps its id, but the model is now a warhorse + armoured rider with a
 # lance.  Same rig / height across tiers; only materials and swappable gear move.
 CAV_CLOTH = [("redD", "red"), ("redD", "red"), ("red", "redD"),
              ("red", "redD"), ("red", "gold")]
@@ -1320,9 +1320,9 @@ PR_DEATH = [(0.000, 0.180, 0.0, -10.0, -35.0, 38.0, -20.0, 0.0),
             (-0.090, -0.020, -125.0, 24.0, 18.0, 10.0, 24.0, -14.0),
             (-0.110, -0.070, -170.0, 30.0, 24.0, 6.0, 28.0, -16.0)]
 
-# balloon (airship): (hip_ry, hip_rz) on attack
+# dirizhablik (airship): (hip_ry, hip_rz) on attack
 BAL_ATK = [(-2.0, -1.0), (-9.0, -5.0), (11.0, 7.0), (9.0, 6.0), (1.0, 0.0)]
-# balloon death: (root_rz, root_dz, hip_ry, hip_rz)
+# dirizhablik death: (root_rz, root_dz, hip_ry, hip_rz)
 BAL_DEATH = [(0.0, 0.120, 0.0, 0.0),
              (-14.0, 0.060, 9.0, -4.0),
              (-38.0, -0.010, 22.0, -8.0),
@@ -1398,7 +1398,7 @@ def pose_unit(rig, anim, frame):
     flier = kind == "flyer"
     cav = kind == "cavalry"
     hover = 0.42 if flier else 0.0
-    if kind == "balloon":
+    if kind == "dirizhablik":
         hover = 0.0
         # side propellers ride the arm joints; they spin with rx
         D("arm_l", dy=0.440, dz=0.400)
@@ -1424,7 +1424,7 @@ def pose_unit(rig, anim, frame):
             R("head", ry=1.0, rz=(3.0 if frame else -2.0))
             R("arm_l", rx=-16.0 if frame else -8.0)
             R("arm_r", rx=16.0 if frame else 8.0)
-        elif kind == "balloon":
+        elif kind == "dirizhablik":
             D("root", dz=0.120 + (0.030 if frame else -0.010))
             R("hip", ry=1.0, rz=(1.5 if frame else -1.0))
         elif cav:
@@ -1456,7 +1456,7 @@ def pose_unit(rig, anim, frame):
             R("head", ry=-7.0, rz=-3.0 * s)
             R("arm_l", rx=-38.0 * s, ry=6.0)
             R("arm_r", rx=38.0 * s, ry=-6.0)
-        elif kind == "balloon":
+        elif kind == "dirizhablik":
             D("root", dz=0.120 + 0.020 + 0.045 * math.sin(ph))
             R("hip", ry=7.0, rz=2.5 * s)
         elif cav:
@@ -1478,7 +1478,7 @@ def pose_unit(rig, anim, frame):
             R("arm_r", ry=-22.0 + 14.0 * s, rx=-3.0)
             R("weapon", ry=18.0 - 8.0 * s)
 
-    elif anim == "attack" and kind == "balloon":
+    elif anim == "attack" and kind == "dirizhablik":
         # 0 hover, 1 pitch up / bay opens, 2-4 bombs release and fall
         hy, hz = BAL_ATK[frame]
         R("hip", ry=hy, rz=hz)
@@ -1518,7 +1518,7 @@ def pose_unit(rig, anim, frame):
             R("leg_r", ry=-14.0 if frame in (2, 3) else 8.0)
 
     elif anim == "death":
-        if kind == "balloon":
+        if kind == "dirizhablik":
             rz_, dz, hy, hz = BAL_DEATH[frame]
             D("root", dz=dz)
             R("root", rz=rz_)
@@ -1555,8 +1555,8 @@ def _bind(uid):
         kind = SPEC[uid]["kind"]
         if kind == "flyer":
             return build_flyer(uid, tier, coll)
-        if kind == "balloon":
-            return build_balloon(uid, tier, coll)
+        if kind == "dirizhablik":
+            return build_dirizhablik(uid, tier, coll)
         if kind == "prince":
             return build_prince(uid, tier, coll)
         if kind == "cavalry":
@@ -1571,15 +1571,15 @@ for _uid in SPEC:
     U.POSERS[_uid] = pose_prince if _uid == "prince" else pose_unit
     U.ORTHO[_uid] = SPEC[_uid]["ortho"]
     if SPEC[_uid]["kind"] == "flyer":
-        U.FX_FN[_uid] = fx_dragon
+        U.FX_FN[_uid] = fx_sky_serpent
     elif _uid == "prince":
         U.FX_FN[_uid] = fx_prince
-    elif _uid == "balloon":
-        U.FX_FN[_uid] = fx_balloon
+    elif _uid == "dirizhablik":
+        U.FX_FN[_uid] = fx_dirizhablik
 
 # camera framing height for the floating units
 U.TARGET_Z["prince"] = 0.845
-U.TARGET_Z["balloon"] = 1.170
+U.TARGET_Z["dirizhablik"] = 1.170
 
 
 

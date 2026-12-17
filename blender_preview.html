@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:,">
-<title>SkyNew — Blender cannon sprite test</title>
+<title>SkyNew — Blender yadrostrel sprite test</title>
 <style>
   :root {
     --bg: #16203a;
@@ -129,7 +129,7 @@
   .cell .img {
     width: 100%; aspect-ratio: 1; border-radius: 9px;
     background-color: #101a2e;
-    background-image: url("assets/blender/cannon/sheet.png");
+    background-image: url("assets/blender/yadrostrel/sheet.png");
     background-size: 800% 100%;
     background-repeat: no-repeat;
     border: 2px solid #0b1120;
@@ -151,7 +151,7 @@
   <div class="head-actions">
     <div class="pill">ствол: <b id="hud-angle">0°</b></div>
     <div class="pill">кадр <b id="hud-frame">1</b>/8</div>
-    <a class="pill" style="text-decoration:none" href="assets/blender/cannon/sheet.png" target="_blank">sheet.png ↗</a>
+    <a class="pill" style="text-decoration:none" href="assets/blender/yadrostrel/sheet.png" target="_blank">sheet.png ↗</a>
   </div>
 </header>
 
@@ -219,7 +219,7 @@
       <div class="card">
         <h3>Что смотреть</h3>
         <p class="note">
-          Слева — <b>3D-спрайт</b>, справа — <b>Sky.Art.drawBuilding('cannon', 1)</b>.
+          Слева — <b>3D-спрайт</b>, справа — <b>Sky.Art.drawBuilding('yadrostrel', 1)</b>.
           Одинаковая площадка 3×3, один тайл 64×40. Тень под 3D-пушкой добавлена превью —
           в игре её рисует <b>groundShadow</b>. Контур на спрайтах уже запечён (inverted hull).
         </p>
@@ -239,7 +239,7 @@
   const TH = (window.Sky && Sky.Iso && Sky.Iso.TH) || 40;
   const COLS = 8, CELL = 512, N = 20;
   const SHEET = new Image();
-  SHEET.src = 'assets/blender/cannon/sheet.png';
+  SHEET.src = 'assets/blender/yadrostrel/sheet.png';
 
   // measured in Blender: world (0,0) -> pixel in the 512 cell
   const ANCHOR = { x: 273.2, y: 325.1 };
@@ -432,7 +432,7 @@
 
     // pair at equal depth (x+y) so they stand on the same screen row
     const a = proj(6, 12, ox, oy, z);   // blender sprite
-    const b = proj(16, 2, ox, oy, z);   // procedural cannon
+    const b = proj(16, 2, ox, oy, z);   // procedural yadrostrel
     const spriteTop = a.y - ANCHOR.y / CELL * SPRITE_W * z;
 
     drawFootprint(bctx, a.x, a.y, z, 0.5);
@@ -441,7 +441,7 @@
     bctx.translate(b.x, b.y);
     bctx.scale(z, z);
     if (window.Sky && Sky.Art && Sky.Art.drawBuilding) {
-      Sky.Art.drawBuilding(bctx, { type: 'cannon', level: 1, w: 3, h: 3, time: 1200 });
+      Sky.Art.drawBuilding(bctx, { type: 'yadrostrel', level: 1, w: 3, h: 3, time: 1200 });
     }
     bctx.restore();
 
@@ -455,7 +455,7 @@
     bctx.font = '600 10px "Segoe UI", Roboto, sans-serif';
     bctx.textAlign = 'center';
     bctx.fillStyle = 'rgba(22,40,20,.55)';
-    bctx.fillText('assets/blender/cannon', a.x, a.y + 112 * z);
+    bctx.fillText('assets/blender/yadrostrel', a.x, a.y + 112 * z);
     bctx.fillText('js/art/buildings.js', b.x, b.y + 112 * z);
     bctx.restore();
   }

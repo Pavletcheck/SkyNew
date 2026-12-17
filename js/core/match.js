@@ -68,7 +68,7 @@
           return b && b.def && b.def.category === 'defense';
         }).length;
         const thB = enemy.thBuilding;
-        const hasTH = !!(thB && thB.type === 'townhall');
+        const hasTH = !!(thB && thB.type === 'citadel');
         if (enemy.buildings.length < 5 || !hasTH || defenses < 1) continue;
         // TH1 без стен — нормально; выше TH2 пустая база без обороны не предлагается.
         if (th > 2 && defenses < 2) continue;

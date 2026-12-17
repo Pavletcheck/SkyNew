@@ -100,7 +100,7 @@ const Sky = {
     emit(name, e) { (busHandlers[name] || []).forEach(function (fn) { fn(e); }); }
   },
   Data: {
-    buildings: { townhall: { name: 'Цитадель' } },
+    buildings: { citadel: { name: 'Цитадель' } },
     units: { king: { name: 'Король' } }
   },
   UI: {
@@ -188,7 +188,7 @@ const game = {
   avatar: 'unit:king',
   xp: 250,
   resources: { gems: 0, gold: 0, elixir: 0, dark: 0 },
-  buildings: [{ type: 'townhall', level: 5, uid: 1 }],
+  buildings: [{ type: 'citadel', level: 5, uid: 1 }],
   army: {},
   attackLog: [],
   stats: { attacks: 2, wins: 2, stars: 4, lootGold: 100, lootElixir: 50, troopsTrained: 10, obstacles: 0 },
@@ -330,7 +330,7 @@ ok('старые ID в сейве игнорируются (earnedCount=0)', A.e
 ok('stars100 считает звёзды Похода', A.progress('stars100') === 4, A.progress('stars100'));
 ok('perfect = 3★ на уровне Похода из pve.stars', A.progress('perfect') === 3, A.progress('perfect'));
 ok('army_full = armyUsed+trainingUsed >= armyCap', A.progress('army_full') === 1, A.progress('army_full'));
-const spell = A.list.find(function (a) { return a.id === 'spell_factory'; });
+const spell = A.list.find(function (a) { return a.id === 'spell_cauldron'; });
 ok('«Фабрика чар» переименована в «Котёл чар»', spell && spell.title === 'Котёл чар', spell && spell.title);
 const builderAch = A.list.find(function (a) { return a.id === 'builder1'; });
 ok('builder1 = «Третья бригада»', builderAch && builderAch.title === 'Третья бригада' &&
@@ -480,7 +480,7 @@ ok('Sky.openAchievements() открывает «Награды»',
   Sky.openAchievements() === true && /aria-selected="true"[^>]*data-pg-tab="rewards"/.test(bodyHTML()));
 
 // --- 9. Обучение: выполненные шаги и сворачивание после прохождения ---
-game.buildings = Array.from({ length: 9 }, function (_, i) { return { type: i ? 'mine' : 'townhall', level: 2 }; });
+game.buildings = Array.from({ length: 9 }, function (_, i) { return { type: i ? 'mine' : 'citadel', level: 2 }; });
 game.army = { knight: 3 };
 game.attackLog = [{ stars: 1 }];
 Sky.Bus.emit('game:changed');

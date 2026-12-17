@@ -790,7 +790,7 @@ def sfx_deploy():
     return out
 
 
-def sfx_cannon():
+def sfx_yadrostrel():
     d = 0.95
     n = n_of(d)
     t = np.arange(n) / SR
@@ -897,7 +897,7 @@ def sfx_wall_break():
     return out
 
 
-def sfx_tesla():
+def sfx_lightning_rod():
     d = 0.62
     n = n_of(d)
     t = np.arange(n) / SR
@@ -1012,13 +1012,13 @@ SFX = [
     ("build_done", sfx_build_done, -18.0),
     ("upgrade",    sfx_upgrade,    -19.0),
     ("deploy",     sfx_deploy,     -18.0),
-    ("cannon",     sfx_cannon,     -15.0),
+    ("yadrostrel",     sfx_yadrostrel,     -15.0),
     ("arrow",      sfx_arrow,      -19.0),
     ("magic",      sfx_magic,      -19.0),
     ("boom",       sfx_boom,       -14.0),
     ("hit",        sfx_hit,        -17.0),
     ("wall_break", sfx_wall_break, -15.0),
-    ("tesla",      sfx_tesla,      -18.0),
+    ("lightning_rod",      sfx_lightning_rod,      -18.0),
     ("star",       sfx_star,       -19.0),
     ("quest",      sfx_quest,      -19.0),
     ("levelup",    sfx_levelup,    -19.0),

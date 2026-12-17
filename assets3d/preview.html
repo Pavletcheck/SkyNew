@@ -363,10 +363,10 @@
 
     <div class="card cmp">
       <h2>Сравнение с текущим артом</h2>
-      <img src="../assets/blender/cannon/sheet.png" alt="текущий арт пушки (8 углов)">
-      <div class="cap">Текущий арт игры: <code>assets/blender/cannon/sheet.png</code></div>
+      <img src="../assets/blender/yadrostrel/sheet.png" alt="текущий арт пушки (8 углов)">
+      <div class="cap">Текущий арт игры: <code>assets/blender/yadrostrel/sheet.png</code></div>
       <div style="height:12px"></div>
-      <img src="../assets/blender/cannon/level_variants.png" alt="текущие варианты уровней">
+      <img src="../assets/blender/yadrostrel/level_variants.png" alt="текущие варианты уровней">
       <div class="cap">Текущие варианты уровней (2D-отрисовка)</div>
     </div>
 
@@ -376,7 +376,7 @@
       <div style="height:8px"></div>
       <div class="cap">
         <code>assets3d/manifest.json</code><br>
-        <code>assets3d/cannon/lvlNN/angNNN.webp</code><br>
+        <code>assets3d/yadrostrel/lvlNN/angNNN.webp</code><br>
         <code>assets3d/fire_lvlNN/angNNN_0..2.webp</code><br>
         <code>assets3d/wall/lvlNN/straight.webp</code>
       </div>
@@ -420,12 +420,12 @@ async function boot(){
       'и открой <code>http://localhost:8000/assets3d/preview.html</code></div>';
     return;
   }
-  const nc = Object.values(M.cannon.levels).reduce((a,l)=>a+Object.keys(l.files).length,0);
+  const nc = Object.values(M.yadrostrel.levels).reduce((a,l)=>a+Object.keys(l.files).length,0);
   const nw = Object.values(M.wall.levels).reduce((a,l)=>a+Object.keys(l.files).length,0);
-  const nt = M.archer_tower ? Object.values(M.archer_tower.levels).reduce((a,l)=>a+Object.keys(l.files).length,0) : 0;
-  const ns = M.gold_storage ? Object.values(M.gold_storage.levels).reduce((a,l)=>a+Object.keys(l.files).length,0) : 0;
+  const nt = M.arbalest_tower ? Object.values(M.arbalest_tower.levels).reduce((a,l)=>a+Object.keys(l.files).length,0) : 0;
+  const ns = M.gold_barn ? Object.values(M.gold_barn.levels).reduce((a,l)=>a+Object.keys(l.files).length,0) : 0;
   $("#mstat").innerHTML = `пушка: <b>${nc}</b> · стены: <b>${nw}</b> · башня: <b>${nt}</b> · склад: <b>${ns}</b><br>` +
-    `тайл <b>${TILE_W}×${TILE_H}</b> · ${(M.cannon.levels["1"].px_per_tile).toFixed(2)} px/тайл`;
+    `тайл <b>${TILE_W}×${TILE_H}</b> · ${(M.yadrostrel.levels["1"].px_per_tile).toFixed(2)} px/тайл`;
   preload();
   drawAll();
   refreshSoon();
@@ -436,20 +436,20 @@ function lvlKey(l){ return String(l); }
 function angKey(i){ return "ang" + String(Math.floor(i*22.5)).padStart(3,"0"); }
 
 function preload(){
-  const c = M.cannon.levels[lvlKey(state.lv)];
+  const c = M.yadrostrel.levels[lvlKey(state.lv)];
   for (const k in c.files) img("../" + c.files[k].path);
   const f = M.fire.levels["1"];
   for (const k in f.frames) f.frames[k].frames.forEach(p => img("../" + p));
   for (let l=1;l<=10;l++){
     const w = M.wall.levels[lvlKey(l)];
     for (const k in w.files) img("../" + w.files[k].path);
-    const t = M.archer_tower && M.archer_tower.levels[lvlKey(l)];
+    const t = M.arbalest_tower && M.arbalest_tower.levels[lvlKey(l)];
     if (t) for (const k in t.files) img("../" + t.files[k].path);
-    const s = M.gold_storage && M.gold_storage.levels[lvlKey(l)];
+    const s = M.gold_barn && M.gold_barn.levels[lvlKey(l)];
     if (s) for (const k in s.files) img("../" + s.files[k].path);
-    const th = M.townhall && M.townhall.levels[lvlKey(l)];
+    const th = M.citadel && M.citadel.levels[lvlKey(l)];
     if (th) for (const k in th.files) img("../" + th.files[k].path);
-    for (const kind of ["gold_mine", "elixir_collector", "mortar", "builder_hut", "barracks", "army_camp", "clan_castle", "wizard_tower", "air_defense", "air_sweeper", "hidden_tesla", "bomb_tower", "xbow", "inferno_tower"]) {
+    for (const kind of ["gold_vein", "cloud_catcher", "rock_thrower", "masters_house", "training_yard", "airship", "sky_fortress", "charodey_tower", "sky_shield", "windmill", "lightning_rod", "bomb_thrower", "ballista", "sun_lighthouse"]) {
       const b = M[kind] && M[kind].levels[lvlKey(l)];
       if (b) for (const k in b.files) {
         const f = b.files[k];
@@ -459,13 +459,13 @@ function preload(){
   }
 }
 
-/* ---------- cannon stage ---------- */
+/* ---------- yadrostrel stage ---------- */
 const cvC = $("#cvCannon"), ctxC = cvC.getContext("2d");
 
-function cannonScale(){ return (TILE_W * state.zoom) / M.cannon.levels[lvlKey(state.lv)].px_per_tile; }
+function yadrostrelScale(){ return (TILE_W * state.zoom) / M.yadrostrel.levels[lvlKey(state.lv)].px_per_tile; }
 
 function drawCannon(){
-  const lvl = M.cannon.levels[lvlKey(state.lv)];
+  const lvl = M.yadrostrel.levels[lvlKey(state.lv)];
   const W = cvC.width, H = cvC.height;
   ctxC.clearRect(0,0,W,H);
   const cx = W/2, cy = H/2 + 40;
@@ -496,7 +496,7 @@ function drawCannon(){
 
   // footprint centre = sprite anchor
   const [px,py] = iso(0,0);
-  const s = cannonScale();
+  const s = yadrostrelScale();
   const key = angKey(state.ang);
   const fr = lvl.files[key];
   const im = img("../" + fr.path);
@@ -651,7 +651,7 @@ function drawUnit(sel, kind, lvl, key, zoom, pathOverride){
 
 function drawTower(){
   const key = angKey(state.tang);
-  const r = drawUnit("#cvTower", "archer_tower", state.tlv, key, 2);
+  const r = drawUnit("#cvTower", "arbalest_tower", state.tlv, key, 2);
   if (!r) return;
   $("#tlvVal").textContent = state.tlv;
   $("#tangVal").textContent = (state.tang*22.5) + "°";
@@ -659,9 +659,9 @@ function drawTower(){
 }
 
 function drawStore(){
-  const fills = M.gold_storage.fills;
+  const fills = M.gold_barn.fills;
   const key = "fill" + String(Math.round(fills[state.sfill]*100)).padStart(3,"0");
-  const r = drawUnit("#cvStore", "gold_storage", state.slv, key, 2);
+  const r = drawUnit("#cvStore", "gold_barn", state.slv, key, 2);
   if (!r) return;
   $("#slvVal").textContent = state.slv;
   $("#sfillVal").textContent = Math.round(fills[state.sfill]*100) + "%";
@@ -670,9 +670,9 @@ function drawStore(){
 
 /* ---------- mine & collector ---------- */
 function drawMine(){
-  const fills = M.gold_mine.fills;
+  const fills = M.gold_vein.fills;
   const key = "fill" + String(Math.round(fills[state.mfill]*100)).padStart(3,"0");
-  const r = drawUnit("#cvMine", "gold_mine", state.mlv, key, 2);
+  const r = drawUnit("#cvMine", "gold_vein", state.mlv, key, 2);
   if (!r) return;
   $("#mlvVal").textContent = state.mlv;
   $("#mfillVal").textContent = Math.round(fills[state.mfill]*100) + "%";
@@ -680,16 +680,16 @@ function drawMine(){
 }
 
 function drawCollector(){
-  const fills = M.elixir_collector.fills;
+  const fills = M.cloud_catcher.fills;
   const key = "fill" + String(Math.round(fills[state.cfill]*100)).padStart(3,"0");
-  const L = M.elixir_collector.levels[lvlKey(state.clv)];
+  const L = M.cloud_catcher.levels[lvlKey(state.clv)];
   if (!L) return;
   const fr = L.files[key];
   // spin frames: swap the image path, same anchor
   const spinList = fr.spin || [fr.path];
   const spinIdx = state.spinOn ? (state.spinPhase % spinList.length) : 0;
   const path = spinList[spinIdx];
-  const r = drawUnit("#cvColl", "elixir_collector", state.clv, key, 2, path);
+  const r = drawUnit("#cvColl", "cloud_catcher", state.clv, key, 2, path);
   if (!r) return;
   $("#clvVal").textContent = state.clv;
   $("#cfillVal").textContent = Math.round(fills[state.cfill]*100) + "%";
@@ -698,10 +698,10 @@ function drawCollector(){
     `мениск <b style="color:#9FE6FF">#9FE6FF</b> · ротор: <b>${spinList.length}</b> кадра × ${fr.spin_step_deg || 0}°`;
 }
 
-/* ---------- xbow & inferno ---------- */
+/* ---------- ballista & inferno ---------- */
 function drawXbow(){
   const key = angKey(state.xbang);
-  const r = drawUnit("#cvXbow", "xbow", state.xblv, key, 2);
+  const r = drawUnit("#cvXbow", "ballista", state.xblv, key, 2);
   if (!r) return;
   $("#xblvVal").textContent = state.xblv;
   $("#xbangVal").textContent = (state.xbang*22.5) + "°";
@@ -710,17 +710,17 @@ function drawXbow(){
 
 function drawInf(){
   const key = "ang" + String(Math.round(state.ifang * 45)).padStart(3, "0");
-  const r = drawUnit("#cvInf", "inferno_tower", state.iflv, key, 2);
+  const r = drawUnit("#cvInf", "sun_lighthouse", state.iflv, key, 2);
   if (!r) return;
   $("#iflvVal").textContent = state.iflv;
   $("#ifangVal").textContent = (state.ifang*45) + "°";
   $("#ifcap").innerHTML = `<code>${r.f.path}</code> · луч из <b>${r.f.beam.map(v=>v.toFixed(0)).join(",")}</b>`;
 }
 
-/* ---------- tesla & bomb tower ---------- */
+/* ---------- lightning_rod & bomb tower ---------- */
 function drawTesla(){
   const key = state.tsHidden ? "hidden" : "main";
-  const r = drawUnit("#cvTesla", "hidden_tesla", state.tslv, key, 3);
+  const r = drawUnit("#cvTesla", "lightning_rod", state.tslv, key, 3);
   if (!r) return;
   $("#tslvVal").textContent = state.tslv;
   $("#tsState").textContent = state.tsHidden ? "спрятан (холмик)" : "развёрнут";
@@ -728,7 +728,7 @@ function drawTesla(){
 }
 
 function drawBomb(){
-  const r = drawUnit("#cvBomb", "bomb_tower", state.bmlv, "main", 2);
+  const r = drawUnit("#cvBomb", "bomb_thrower", state.bmlv, "main", 2);
   if (!r) return;
   $("#bmlvVal").textContent = state.bmlv;
   $("#bmcap").innerHTML = `<code>${r.f.path}</code> · бомба статична`;
@@ -737,7 +737,7 @@ function drawBomb(){
 /* ---------- air defense & sweeper ---------- */
 function drawDef(){
   const key = "ang" + String(Math.round(state.adang * 45)).padStart(3, "0");
-  const r = drawUnit("#cvDef", "air_defense", state.adlv, key, 2);
+  const r = drawUnit("#cvDef", "sky_shield", state.adlv, key, 2);
   if (!r) return;
   $("#adlvVal").textContent = state.adlv;
   $("#adangVal").textContent = (state.adang * 45) + "°";
@@ -745,12 +745,12 @@ function drawDef(){
 }
 
 function drawSweep(){
-  const L = M.air_sweeper && M.air_sweeper.levels[lvlKey(state.swlv)];
+  const L = M.windmill && M.windmill.levels[lvlKey(state.swlv)];
   if (!L) return;
   const fr = L.files.main;
   const spin = fr.spin || [fr.path];
   const idx = state.swOn ? (state.swPhase % spin.length) : 0;
-  const r = drawUnit("#cvSweep", "air_sweeper", state.swlv, "main", 2, spin[idx]);
+  const r = drawUnit("#cvSweep", "windmill", state.swlv, "main", 2, spin[idx]);
   if (!r) return;
   $("#swlvVal").textContent = state.swlv;
   $("#swSpinVal").textContent = (idx * (fr.spin_step_deg || 0)) + "°";
@@ -759,12 +759,12 @@ function drawSweep(){
 
 function drawAirStrip(){
   const cv = document.getElementById("cvAirStrip"), ctx = cv && cv.getContext("2d");
-  if (!ctx || !M.army_camp) return;
+  if (!ctx || !M.airship) return;
   const cell = cv.width / 10;
   ctx.clearRect(0,0,cv.width,cv.height);
   ctx.fillStyle = "#9aa3bb"; ctx.font = "600 15px Segoe UI, sans-serif"; ctx.textAlign = "center";
   for (let l=1;l<=10;l++){
-    const L = M.army_camp.levels[lvlKey(l)];
+    const L = M.airship.levels[lvlKey(l)];
     if (!L) continue;
     const im = img("../" + (L.files.main.spin || [L.files.main.path])[0]);
     const sc = cell / L.cell * 1.05;
@@ -775,45 +775,45 @@ function drawAirStrip(){
   }
 }
 
-/* ---------- clan castle & wizard tower ---------- */
+/* ---------- clan castle & charoplet tower ---------- */
 function drawCastle(){
-  const r = drawUnit("#cvCastle", "clan_castle", state.cclv, "main", 2);
+  const r = drawUnit("#cvCastle", "sky_fortress", state.cclv, "main", 2);
   if (!r) return;
   $("#cclvVal").textContent = state.cclv;
   $("#cccap").innerHTML = `<code>${r.f.path}</code> · замок на скале + причальная мачта`;
 }
 
 function drawWizard(){
-  const r = drawUnit("#cvWiz", "wizard_tower", state.wzlv, "main", 2);
+  const r = drawUnit("#cvWiz", "charodey_tower", state.wzlv, "main", 2);
   if (!r) return;
   $("#wzlvVal").textContent = state.wzlv;
   $("#wzcap").innerHTML = `<code>${r.f.path}</code> · кристалл статичен`;
 }
 
-/* ---------- barracks & airship ---------- */
+/* ---------- training_yard & airship ---------- */
 function drawBarracks(){
-  const r = drawUnit("#cvBarr", "barracks", state.krlv, "main", 2);
+  const r = drawUnit("#cvBarr", "training_yard", state.krlv, "main", 2);
   if (!r) return;
   $("#krlvVal").textContent = state.krlv;
   $("#krcap").innerHTML = `<code>${r.f.path}</code> · 1 угол`;
 }
 
 function drawAir(){
-  const L = M.army_camp && M.army_camp.levels[lvlKey(state.arlv)];
+  const L = M.airship && M.airship.levels[lvlKey(state.arlv)];
   if (!L) return;
   const fr = L.files.main;
   const spin = fr.spin || [fr.path];
   const idx = state.airOn ? (state.airPhase % spin.length) : 0;
-  const r = drawUnit("#cvAir", "army_camp", state.arlv, "main", 2, spin[idx]);
+  const r = drawUnit("#cvAir", "airship", state.arlv, "main", 2, spin[idx]);
   if (!r) return;
   $("#arlvVal").textContent = state.arlv;
   $("#airSpinVal").textContent = (idx * (fr.spin_step_deg || 0)) + "°";
   $("#arcap").innerHTML = `<code>${spin[idx]}</code> · пропеллер: <b>${spin.length}</b> кадра × ${fr.spin_step_deg || 0}°`;
 }
 
-/* ---------- hut & mortar ---------- */
+/* ---------- hut & rock_thrower ---------- */
 function drawHut(){
-  const L = M.builder_hut && M.builder_hut.levels["1"];
+  const L = M.masters_house && M.masters_house.levels["1"];
   if (!L) return;
   const cv = $("#cvHut"), ctx = cv.getContext("2d");
   const W = cv.width, H = cv.height;
@@ -835,7 +835,7 @@ function drawHut(){
 
 function drawMortar(){
   const key = angKey(state.boang);
-  const r = drawUnit("#cvMortar", "mortar", state.bolv, key, 2);
+  const r = drawUnit("#cvMortar", "rock_thrower", state.bolv, key, 2);
   if (!r) return;
   $("#bolvVal").textContent = state.bolv;
   $("#boangVal").textContent = (state.boang*22.5) + "°";
@@ -845,14 +845,14 @@ function drawMortar(){
 /* ---------- citadel strip ---------- */
 const cvT = document.getElementById("cvTown"), ctxT = cvT && cvT.getContext("2d");
 function drawTown(){
-  if (!ctxT || !M.townhall) return;
+  if (!ctxT || !M.citadel) return;
   const cell = cvT.width / 10;
   ctxT.clearRect(0,0,cvT.width,cvT.height);
   ctxT.fillStyle = "#9aa3bb";
   ctxT.font = "600 16px Segoe UI, sans-serif";
   ctxT.textAlign = "center";
   for (let l=1;l<=10;l++){
-    const L = M.townhall.levels[lvlKey(l)];
+    const L = M.citadel.levels[lvlKey(l)];
     if (!L) continue;
     const f = L.files.main;
     const im = img("../" + f.path);
@@ -882,7 +882,7 @@ function drawStrip(){
   ctxS.clearRect(0,0,cvS.width,cvS.height);
   const cellW = 180, cellH = 240;
   for (let l=1;l<=10;l++){
-    const lvl = M.cannon.levels[lvlKey(l)];
+    const lvl = M.yadrostrel.levels[lvlKey(l)];
     const s = (TILE_W*2.4) / lvl.px_per_tile;
     const im = img("../" + lvl.files["ang180"].path);
     const x = (l-1)*cellW + cellW/2;

@@ -14,7 +14,7 @@ sys.path.insert(0, OUT)
 import template_scene as T
 import wall_model as W
 import storage_model as S
-import archer_model as A
+import arbalest_model as A
 import citadel_model as CT
 import importlib
 for m in (T, W, S, A, CT):

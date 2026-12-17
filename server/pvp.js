@@ -151,7 +151,7 @@ function townHallLevel(save) {
   let best = 0;
   for (let i = 0; i < save.buildings.length; i++) {
     const b = save.buildings[i];
-    if (!b || b.type !== 'townhall') continue;
+    if (!b || b.type !== 'citadel') continue;
     const level = Math.floor(Number(b.level) || 0);
     if (level > best) best = level;
   }

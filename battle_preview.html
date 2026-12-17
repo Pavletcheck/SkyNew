@@ -82,7 +82,7 @@
 <script src="js/core/iso.js"></script>
 <script src="js/data/buildings.js"></script>
 <script src="js/data/units.js"></script>
-<script src="js/data/townhall.js"></script>
+<script src="js/data/citadel.js"></script>
 <script src="js/data/spells.js"></script>
 <script src="js/data/index.js"></script>
 <script src="js/data/dev-fallback.js"></script>
@@ -105,18 +105,18 @@
 <script src="js/main.js"></script>
 <script>
 (function () {
-  const FAKE_ARMY = { knight: 20, archer: 10, giant: 3, wall_breaker: 4, goblin: 8 };
+  const FAKE_ARMY = { knight: 20, arbalest: 10, velikan: 3, gromoboy: 4, skripun: 8 };
   let started = false;
 
   // Для превью: поднимаем деревню до выбранного TH, чтобы у войск были уровни
   function preparePlayer(th) {
     const g = Sky.State.game;
-    const thB = g.buildings.find(b => b.type === 'townhall');
+    const thB = g.buildings.find(b => b.type === 'citadel');
     if (thB) { thB.level = th; thB.upTo = null; thB.upEnd = null; }
-    let lab = g.buildings.find(b => b.type === 'laboratory');
+    let lab = g.buildings.find(b => b.type === 'troop_workshop');
     if (!lab) {
       lab = {
-        uid: g.nextUid++, type: 'laboratory', level: 8,
+        uid: g.nextUid++, type: 'troop_workshop', level: 8,
         x: 38, y: 38, upTo: null, upEnd: null,
         lastCollect: Date.now(), stored: 0
       };

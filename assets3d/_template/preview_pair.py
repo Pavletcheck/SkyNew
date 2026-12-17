@@ -1,4 +1,4 @@
-"""Live style check for the archer tower and gold storage."""
+"""Live style check for the arbalest tower and gold storage."""
 
 import bpy
 import sys
@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.join(OUT, "_template"))
 sys.path.insert(0, OUT)
 
 import template_scene as T
-import archer_model as A
+import arbalest_model as A
 import storage_model as S
 import importlib
 importlib.reload(T)
@@ -29,7 +29,7 @@ for lvl in [int(x) for x in os.environ.get("SN_ALV", "1,5,10").split(",")]:
     T.hide_all_except("SkyNew_Archer")
     for a in [int(x) for x in os.environ.get("SN_ANG", "0,315").split(",")]:
         A.set_angle(info["rig"], a)
-        T.render_still(os.path.join(TMP, "archer_L%02d_%03d.png" % (lvl, a)))
+        T.render_still(os.path.join(TMP, "arbalest_L%02d_%03d.png" % (lvl, a)))
     print("ARCHER", lvl, "K", round(info["K"], 3), "muzzle", T.anchor_px(cam, A.muzzle_world(info["rig"], info["muzzle_local"])))
 
 for lvl in [int(x) for x in os.environ.get("SN_SLV", "1,5,10").split(",")]:

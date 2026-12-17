@@ -98,8 +98,8 @@
       }
     ]
   },
-  "archer": {
-    "id": "archer",
+  "arbalest": {
+    "id": "arbalest",
     "name": "Лучница",
     "kind": "troop",
     "role": "ranged",
@@ -193,8 +193,8 @@
       }
     ]
   },
-  "giant": {
-    "id": "giant",
+  "velikan": {
+    "id": "velikan",
     "name": "Гигант",
     "kind": "troop",
     "role": "tank",
@@ -288,8 +288,8 @@
       }
     ]
   },
-  "goblin": {
-    "id": "goblin",
+  "skripun": {
+    "id": "skripun",
     "name": "Гоблин",
     "kind": "troop",
     "role": "melee",
@@ -383,8 +383,8 @@
       }
     ]
   },
-  "wall_breaker": {
-    "id": "wall_breaker",
+  "gromoboy": {
+    "id": "gromoboy",
     "name": "Стенобой",
     "kind": "troop",
     "role": "melee",
@@ -467,8 +467,8 @@
       }
     ]
   },
-  "balloon": {
-    "id": "balloon",
+  "dirizhablik": {
+    "id": "dirizhablik",
     "name": "Шар",
     "kind": "troop",
     "role": "air",
@@ -551,8 +551,8 @@
       }
     ]
   },
-  "wizard": {
-    "id": "wizard",
+  "charoplet": {
+    "id": "charoplet",
     "name": "Маг",
     "kind": "troop",
     "role": "ranged",
@@ -646,8 +646,8 @@
       }
     ]
   },
-  "healer": {
-    "id": "healer",
+  "tselitel": {
+    "id": "tselitel",
     "name": "Лекарь",
     "kind": "troop",
     "role": "support",
@@ -708,8 +708,8 @@
       }
     ]
   },
-  "dragon": {
-    "id": "dragon",
+  "sky_serpent": {
+    "id": "sky_serpent",
     "name": "Дракон",
     "kind": "troop",
     "role": "air",
@@ -865,8 +865,8 @@
       }
     ]
   },
-  "baby_dragon": {
-    "id": "baby_dragon",
+  "young_serpent": {
+    "id": "young_serpent",
     "name": "Дракончик",
     "kind": "troop",
     "role": "air",
@@ -927,8 +927,8 @@
       }
     ]
   },
-  "miner": {
-    "id": "miner",
+  "zemlekop": {
+    "id": "zemlekop",
     "name": "Шахтёр",
     "kind": "troop",
     "role": "melee",
@@ -978,8 +978,8 @@
       }
     ]
   },
-  "minion": {
-    "id": "minion",
+  "bes": {
+    "id": "bes",
     "name": "Бес",
     "kind": "troop",
     "role": "air",
@@ -1062,8 +1062,8 @@
       }
     ]
   },
-  "hog": {
-    "id": "hog",
+  "kavaleriya": {
+    "id": "kavaleriya",
     "name": "Кавалерия",
     "kind": "troop",
     "role": "melee",
@@ -1147,8 +1147,8 @@
     ],
     "jumpWalls": true
   },
-  "valkyrie": {
-    "id": "valkyrie",
+  "vihrevaya": {
+    "id": "vihrevaya",
     "name": "Валькирия",
     "kind": "troop",
     "role": "melee",
@@ -1220,8 +1220,8 @@
       }
     ]
   },
-  "golem": {
-    "id": "golem",
+  "stone_guard": {
+    "id": "stone_guard",
     "name": "Голем",
     "kind": "troop",
     "role": "tank",
@@ -1293,8 +1293,8 @@
       }
     ]
   },
-  "witch": {
-    "id": "witch",
+  "zaklinatelnitsa": {
+    "id": "zaklinatelnitsa",
     "name": "Ведьма",
     "kind": "troop",
     "role": "ranged",
@@ -1344,8 +1344,8 @@
       }
     ]
   },
-  "lava_hound": {
-    "id": "lava_hound",
+  "flame_hound": {
+    "id": "flame_hound",
     "name": "Лавовый гончий",
     "kind": "troop",
     "role": "air",
@@ -1395,8 +1395,8 @@
       }
     ]
   },
-  "bowler": {
-    "id": "bowler",
+  "valunshchik": {
+    "id": "valunshchik",
     "name": "Камнемёт",
     "kind": "troop",
     "role": "ranged",
@@ -1435,8 +1435,8 @@
       }
     ]
   },
-  "ice_golem": {
-    "id": "ice_golem",
+  "frost_guard": {
+    "id": "frost_guard",
     "name": "Ледяной голем",
     "kind": "troop",
     "role": "tank",

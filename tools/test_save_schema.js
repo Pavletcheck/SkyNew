@@ -36,8 +36,8 @@ function validSave() {
     playerId: 'a'.repeat(32),
     nextUid: 3,
     buildings: [
-      { uid: 1, type: 'townhall', x: 20, y: 20, level: 1, upTo: null, upEnd: null },
-      { uid: 2, type: 'gold_mine', x: 17, y: 17, level: 1, upTo: null, upEnd: null }
+      { uid: 1, type: 'citadel', x: 20, y: 20, level: 1, upTo: null, upEnd: null },
+      { uid: 2, type: 'gold_vein', x: 17, y: 17, level: 1, upTo: null, upEnd: null }
     ],
     resources: { gold: 1000, elixir: 1000, dark: 0, gems: 100 },
     stats: {},
@@ -61,8 +61,8 @@ function validSave() {
     stats: { attacks: -4, wins: '7', stars: 2.8, collected: NaN, custom: 5, bad: 'x' },
     xpAwards: { a: 1, b: 0, '': 1 },
     buildings: [
-      { uid: 1, type: 'townhall', x: 20, y: 20, level: 1 },
-      { uid: 1, type: 'gold_mine', x: '3', y: 4, level: 1 },
+      { uid: 1, type: 'citadel', x: 20, y: 20, level: 1 },
+      { uid: 1, type: 'gold_vein', x: '3', y: 4, level: 1 },
       { uid: 0, type: 'bush_hut', x: 1, y: 1, level: '2' },
       { type: 'no_uid', x: 0, y: 0, level: 1 },
       { uid: 9, type: '', x: 0, y: 0, level: 1 },
@@ -191,7 +191,7 @@ function validSave() {
     trophies: 1e9, xp: -5, builders: -3, shieldUntil: 1e15, quietUntil: 'abc',
     resources: { gold: 1e20, elixir: 5, dark: 0, gems: -1 },
     nextUid: 0,
-    buildings: [{ uid: 10, type: 'townhall', x: 1, y: 2, level: 1 }],
+    buildings: [{ uid: 10, type: 'citadel', x: 1, y: 2, level: 1 }],
     pve: []
   });
   ok('trophies max 1e7', g.trophies === 1e7, g.trophies);
@@ -212,7 +212,7 @@ function validSave() {
       vm.createContext(c2);
       vm.runInContext(fs.readFileSync(path.join(root, 'js/core/save_schema.js'), 'utf8'), c2, { filename: 'save_schema' });
       const out = c2.window.Sky.SaveSchema.normalize({
-        buildings: [{ uid: 1, type: 'townhall', x: 0, y: 0, level: 1 }],
+        buildings: [{ uid: 1, type: 'citadel', x: 0, y: 0, level: 1 }],
         nextUid: 2,
         resources: { gold: 0, elixir: 0, dark: 0, gems: 0 },
         pve: { stars: { 55: 2, 61: 2 } }
@@ -236,13 +236,13 @@ function validSave() {
     ['пустые здания', Object.assign({}, base, { buildings: [] })],
     ['ресурсы строкой', Object.assign({}, base, { resources: { gold: '5', elixir: 0, dark: 0, gems: 0 } })],
     ['ресурсы NaN', Object.assign({}, base, { resources: { gold: NaN, elixir: 0, dark: 0, gems: 0 } })],
-    ['uid строкой', Object.assign({}, base, { buildings: [{ uid: '1', type: 'townhall', x: 0, y: 0, level: 1 }] })],
-    ['нет x/y', Object.assign({}, base, { buildings: [{ uid: 1, type: 'townhall', level: 1 }] })],
-    ['level NaN', Object.assign({}, base, { buildings: [{ uid: 1, type: 'townhall', x: 0, y: 0, level: NaN }] })],
+    ['uid строкой', Object.assign({}, base, { buildings: [{ uid: '1', type: 'citadel', x: 0, y: 0, level: 1 }] })],
+    ['нет x/y', Object.assign({}, base, { buildings: [{ uid: 1, type: 'citadel', level: 1 }] })],
+    ['level NaN', Object.assign({}, base, { buildings: [{ uid: 1, type: 'citadel', x: 0, y: 0, level: NaN }] })],
     ['nextUid <= max', Object.assign({}, base, { nextUid: 2 })],
     ['nextUid NaN', Object.assign({}, base, { nextUid: NaN })],
-    ['нет Цитадели', Object.assign({}, base, { buildings: [{ uid: 1, type: 'gold_mine', x: 0, y: 0, level: 1 }] })],
-    ['Цитадель 0 ур.', Object.assign({}, base, { buildings: [{ uid: 1, type: 'townhall', x: 0, y: 0, level: 0 }] })],
+    ['нет Цитадели', Object.assign({}, base, { buildings: [{ uid: 1, type: 'gold_vein', x: 0, y: 0, level: 1 }] })],
+    ['Цитадель 0 ур.', Object.assign({}, base, { buildings: [{ uid: 1, type: 'citadel', x: 0, y: 0, level: 0 }] })],
     ['obstacles не массив', Object.assign({}, base, { obstacles: {} })],
     ['obstacle без kind', Object.assign({}, base, { obstacles: [{ uid: 1, x: 0, y: 0 }] })],
     ['lastObstacle NaN', Object.assign({}, base, { lastObstacle: NaN })]
@@ -254,7 +254,7 @@ function validSave() {
 
 /* ================= migrate ================= */
 {
-  const old = { v: '1', buildings: [{ uid: 1, type: 'townhall', x: 1, y: 1, level: 1 }],
+  const old = { v: '1', buildings: [{ uid: 1, type: 'citadel', x: 1, y: 1, level: 1 }],
     nextUid: 2, resources: { gold: 5, elixir: 5, dark: 0, gems: 5 } };
   const before = JSON.stringify(old);
   const migrated = Schema.migrate(old);
@@ -285,10 +285,10 @@ function validSave() {
     ['отрицательные ресурсы', Object.assign({}, good, { resources: { gold: -1, elixir: 0, dark: 0, gems: 0 } }), true],
     ['нет ресурса', Object.assign({}, good, { resources: { gold: 1 } })],
     ['нет зданий', Object.assign({}, good, { buildings: [] })],
-    ['нет Цитадели', Object.assign({}, good, { buildings: [{ uid: 1, type: 'gold_mine', x: 0, y: 0, level: 1 }] })],
-    ['здание без uid', Object.assign({}, good, { buildings: [{ type: 'townhall', x: 0, y: 0, level: 1 }] })],
-    ['здание без x', Object.assign({}, good, { buildings: [{ uid: 1, type: 'townhall', y: 0, level: 1 }] })],
-    ['здание level строкой', Object.assign({}, good, { buildings: [{ uid: 1, type: 'townhall', x: 0, y: 0, level: '1' }] })],
+    ['нет Цитадели', Object.assign({}, good, { buildings: [{ uid: 1, type: 'gold_vein', x: 0, y: 0, level: 1 }] })],
+    ['здание без uid', Object.assign({}, good, { buildings: [{ type: 'citadel', x: 0, y: 0, level: 1 }] })],
+    ['здание без x', Object.assign({}, good, { buildings: [{ uid: 1, type: 'citadel', y: 0, level: 1 }] })],
+    ['здание level строкой', Object.assign({}, good, { buildings: [{ uid: 1, type: 'citadel', x: 0, y: 0, level: '1' }] })],
     ['nextUid <= max uid', Object.assign({}, good, { nextUid: 2 })],
     ['nextUid строкой', Object.assign({}, good, { nextUid: '3' })],
     ['nextUid NaN', Object.assign({}, good, { nextUid: NaN })],

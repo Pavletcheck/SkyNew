@@ -12,7 +12,7 @@
   // Хижина бригады в арте крупнее своей площадки 2×2 — уменьшаем её.
   // Индивидуальный масштаб 3D-арта относительно футпринта.
   // Цитадель на 4×4 сидит чуть меньше своих клеток, чтобы не «расползалась».
-  const SPRITE_SCALE = { builder_hut: 0.82, townhall: 0.87 };
+  const SPRITE_SCALE = { masters_house: 0.82, citadel: 0.87 };
 
   const P = {
     ol: OL,
@@ -665,8 +665,8 @@
     const ph = 24 + (b.w + b.h) * 2.2;
 
     // у этих зданий уже есть свои флаги — не дублируем
-    if (b.type === 'archer_tower' || b.type === 'townhall' || b.type === 'clan_castle' ||
-        b.type === 'barracks' || b.type === 'dark_barracks') return;
+    if (b.type === 'arbalest_tower' || b.type === 'citadel' || b.type === 'sky_fortress' ||
+        b.type === 'training_yard' || b.type === 'lair') return;
 
     rankPennant(ctx, -halfW, 8, ph, col, b.t, -1, tier >= 3);
     if (tier >= 3) rankPennant(ctx, halfW, 7, ph * 0.94, col, b.t + 500, 1, true);
@@ -1212,7 +1212,7 @@
   /* ============================ ЗДАНИЯ ============================ */
   const B = {};
 
-  B.townhall = function (b) {
+  B.citadel = function (b) {
     const ctx = b.ctx, E = 7;
     groundPad(b);
     const fw = Math.min(b.w * 0.68, 3.05), fh = Math.min(b.h * 0.68, 3.05);
@@ -1418,7 +1418,7 @@
 
   /* Единый силуэт на всех уровнях: плита → лафет на двух колёсах → чугунный ствол.
      Меняются только материалы (дерево → сталь → золото → элита) и мелкие детали. */
-  B.cannon = function (b) {
+  B.yadrostrel = function (b) {
     const ctx = b.ctx, E = 7, G = -6;
     groundPad(b);
     const cs = Math.min(1, 0.6 + (b.w + b.h) * 0.065);
@@ -1670,7 +1670,7 @@
     if (tier >= 4) glow(ctx, 0, -platE - 50, 36, 'rgba(255,215,110,0.16)');
   }
 
-  B.archer_tower = function (b) {
+  B.arbalest_tower = function (b) {
     const ctx = b.ctx, E = 7;
     groundPad(b);
     const fw = Math.min(b.w * 0.35, 1.04), fh = Math.min(b.h * 0.35, 1.04);
@@ -1711,7 +1711,7 @@
     b.topY = -platE - 86;
   };
 
-  B.mortar = function (b) {
+  B.rock_thrower = function (b) {
     const ctx = b.ctx, E = 7;
     groundPad(b);
     prism(ctx, 0, 0, Math.min(b.w * 0.62, 2.1), Math.min(b.h * 0.62, 2.1), 15, {
@@ -1754,7 +1754,7 @@
     b.topY = -66;
   };
 
-  B.air_defense = function (b) {
+  B.sky_shield = function (b) {
     const ctx = b.ctx, E = 7;
     groundPad(b);
     const base = prism(ctx, 0, 0, Math.min(b.w * 0.6, 2), Math.min(b.h * 0.6, 2), 12, {
@@ -1804,7 +1804,7 @@
     b.topY = -rack - 60;
   };
 
-  B.wizard_tower = function (b) {
+  B.charodey_tower = function (b) {
     const ctx = b.ctx, E = 7;
     groundPad(b);
     const fw = Math.min(b.w * 0.4, 1.3), fh = Math.min(b.h * 0.4, 1.3);
@@ -1851,7 +1851,7 @@
     b.topY = cy0 - 40;
   };
 
-  B.air_sweeper = function (b) {
+  B.windmill = function (b) {
     const ctx = b.ctx, E = 7;
     groundPad(b);
     cylinder(ctx, 0, -8, 24, 12, 14, { side: P.stoneM, top: P.stoneL, dark: 'rgba(0,0,0,0.12)' });
@@ -1900,7 +1900,7 @@
     b.topY = fy - 50;
   };
 
-  B.hidden_tesla = function (b) {
+  B.lightning_rod = function (b) {
     const ctx = b.ctx, E = 7;
     groundPad(b, 'dark');
     cylinder(ctx, 0, -8, 28, 13, 15, { side: '#3f4657', top: '#5a6377', dark: 'rgba(0,0,0,0.25)' });
@@ -1951,7 +1951,7 @@
     b.topY = orbY - 30;
   };
 
-  B.bomb_tower = function (b) {
+  B.bomb_thrower = function (b) {
     const ctx = b.ctx, E = 7;
     groundPad(b);
     const fw = Math.min(b.w * 0.44, 1.5), fh = Math.min(b.h * 0.44, 1.5);
@@ -2005,7 +2005,7 @@
     b.topY = bombY - 45;
   };
 
-  B.xbow = function (b) {
+  B.ballista = function (b) {
     const ctx = b.ctx, E = 7;
     groundPad(b, 'wood');
     // основание
@@ -2057,7 +2057,7 @@
     b.topY = -80;
   };
 
-  B.inferno_tower = function (b) {
+  B.sun_lighthouse = function (b) {
     const ctx = b.ctx, E = 7;
     groundPad(b, 'dark');
     const fw = Math.min(b.w * 0.36, 1.15), fh = Math.min(b.h * 0.36, 1.15);
@@ -2142,7 +2142,7 @@
 
   /* ШАХТА: скала со входом + крепь + рельсы + вагонетка.
      Силуэт один на всех уровнях; меняются порода, металл крепи и блеск руды. */
-  B.gold_mine = function (b) {
+  B.gold_vein = function (b) {
     const ctx = b.ctx, E = 7, G = -6;
     groundPad(b, 'dirt');
     const ms = Math.min(1, 0.55 + (b.w + b.h) * 0.075);
@@ -2292,7 +2292,7 @@
   };
 
   /* КОЛЛЕКТОР: металлическая станина + стеклянный бак с 5 ступенями эликсира. */
-  B.elixir_collector = function (b) {
+  B.cloud_catcher = function (b) {
     const ctx = b.ctx, E = 7, G = -7;
     groundPad(b);
     const tier = b.tier;
@@ -2427,7 +2427,7 @@
   };
 
   /* БУР: вышка с блоком, вращающийся бур и бак тёмного эликсира с окном-шкалой. */
-  B.dark_drill = function (b) {
+  B.deep_drill = function (b) {
     const ctx = b.ctx, E = 7, G = -7;
     groundPad(b, 'dark');
     const tier = b.tier;
@@ -2551,7 +2551,7 @@
   }
 
   /* СКЛАД ЗОЛОТА: сундук-хранилище с полосами, замком и открытой крышкой. */
-  B.gold_storage = function (b) {
+  B.gold_barn = function (b) {
     const ctx = b.ctx, E = 7, G = -7;
     groundPad(b);
     const fs = Math.min(1, 0.58 + (b.w + b.h) * 0.07);
@@ -2662,7 +2662,7 @@
   };
 
   /* СКЛАД ЭЛИКСИРА: пузатый бак на цоколе; 5 ступеней жидкости видны через стекло. */
-  B.elixir_storage = function (b) {
+  B.ether_storage = function (b) {
     const ctx = b.ctx, E = 7, G = -7;
     groundPad(b);
     const tier = b.tier, st = b.fillStep, fl = st / 4;
@@ -2769,7 +2769,7 @@
   };
 
   /* СКЛАД ТЁМНОГО ЭЛИКСИРА: тот же силуэт-бак, но тёмный металл, шипы и окно-шкала. */
-  B.dark_storage = function (b) {
+  B.mrak_storage = function (b) {
     const ctx = b.ctx, E = 7, G = -7;
     groundPad(b, 'dark');
     const tier = b.tier, st = b.fillStep, fl = st / 4;
@@ -2867,7 +2867,7 @@
   };
 
   /* ------------------------- армия ------------------------- */
-  B.army_camp = function (b) {
+  B.airship = function (b) {
     const ctx = b.ctx;
     const t = b.t || 0;
     groundPad(b, 'wood', 0.95);
@@ -2976,7 +2976,7 @@
     b.topY = -110;
   };
 
-  function barracks(b, dark) {
+  function training_yard(b, dark) {
     const ctx = b.ctx, E = 7;
     groundPad(b, dark ? 'dark' : 'wood');
     cottage(b, {
@@ -3024,10 +3024,10 @@
     }
     b.topY = -100;
   }
-  B.barracks = function (b) { barracks(b, false); };
-  B.dark_barracks = function (b) { barracks(b, true); };
+  B.training_yard = function (b) { training_yard(b, false); };
+  B.lair = function (b) { training_yard(b, true); };
 
-  B.clan_castle = function (b) {
+  B.sky_fortress = function (b) {
     const ctx = b.ctx, E = 7;
     groundPad(b);
     const fw = Math.min(b.w * 0.5, 2.2), fh = Math.min(b.h * 0.5, 2.2);
@@ -3080,8 +3080,8 @@
   };
 
   /* ------------------------- прочее ------------------------- */
-  B.spell_factory = function (b) { spellFactory(b, false); };
-  B.dark_spell_factory = function (b) { spellFactory(b, true); };
+  B.spell_cauldron = function (b) { spellFactory(b, false); };
+  B.dark_cauldron = function (b) { spellFactory(b, true); };
 
   function spellFactory(b, dark) {
     const ctx = b.ctx, E = 7;
@@ -3153,7 +3153,7 @@
     b.topY = -110;
   }
 
-  B.laboratory = function (b) {
+  B.troop_workshop = function (b) {
     const ctx = b.ctx, E = 7;
     groundPad(b);
     cottage(b, {
@@ -3221,7 +3221,7 @@
     ctx.restore();
   }
 
-  B.builder_hut = function (b) {
+  B.masters_house = function (b) {
     const ctx = b.ctx, E = 7;
     groundPad(b, 'wood', 0.88);
     cottage(b, {
@@ -3250,7 +3250,7 @@
     b.topY = -70;
   };
 
-  B.hero_altar = function (b) {
+  B.heroes_hall = function (b) {
     const ctx = b.ctx, E = 7;
     groundPad(b);
     // ступени
@@ -3376,9 +3376,9 @@
   /* Заполнение складов, когда в спрайтах нет кадров с fill: небольшой
      процедурный индикатор у переднего края основания. */
   const STORAGE_FILL_COLOR = {
-    gold_storage: '#f6c945',
-    elixir_storage: '#c96ff0',
-    dark_storage: '#7a52c7'
+    gold_barn: '#f6c945',
+    ether_storage: '#c96ff0',
+    mrak_storage: '#7a52c7'
   };
 
   function drawStorageFill(ctx, type, w, h, fill) {

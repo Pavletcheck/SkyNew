@@ -19,7 +19,7 @@ vm.createContext(ctx);
 
 const files = [
   'js/config.js',
-  'js/data/buildings.js', 'js/data/traps.js', 'js/data/units.js', 'js/data/townhall.js',
+  'js/data/buildings.js', 'js/data/traps.js', 'js/data/units.js', 'js/data/citadel.js',
   'js/data/spells.js', 'js/data/index.js', 'js/data/econ.js',
   'js/pve/levels.js', 'js/pve/layouts_data.js', 'js/pve/layouts.js'
 ];
@@ -97,7 +97,7 @@ for (const lv of levels) {
   const build = base.buildings.filter(b => !b.wall);
   const walls = base.walls;
   const traps = base.traps || [];
-  const thB = build.filter(b => b.type === 'townhall');
+  const thB = build.filter(b => b.type === 'citadel');
   const meta = base.meta || {};
   const geom = meta.geometry || 'square';
   const metric = metricFn(geom);
@@ -200,8 +200,8 @@ for (const lv of levels) {
     ok(tag + ' склады внутри стен', outStore.length === 0,
       outStore.map(b => [b.type, b.x, b.y]));
     const outsideReq = geom === 'diamond' ? rO + 1 : rO + 0.5;
-    const resources = build.filter(b => b.type === 'gold_mine' ||
-      b.type === 'elixir_collector' || b.type === 'dark_drill');
+    const resources = build.filter(b => b.type === 'gold_vein' ||
+      b.type === 'cloud_catcher' || b.type === 'deep_drill');
     const badRes = resources.filter(b => {
       const r = rectRange(metric, b.x, b.y, b.w, b.h);
       return r.min < outsideReq - 0.01;
@@ -232,7 +232,7 @@ for (const lv of levels) {
 
   // ПВО и распределение обороны
   const defs = build.filter(b => b.def && b.def.category === 'defense');
-  const ads = defs.filter(b => b.type === 'air_defense');
+  const ads = defs.filter(b => b.type === 'sky_shield');
   if (lv.th >= 4) {
     ok(tag + ' есть ПВО', ads.length >= 1, ads.length);
     const badAD = ads.filter(b => {

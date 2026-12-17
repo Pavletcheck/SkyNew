@@ -21,7 +21,7 @@ tools/audio_gen.py  генератор (детерминированный, с �
 | UI | `click, open, close, toggle, error` | 0.2–0.52 с |
 | Экономика | `coin, elixir, gem, full` | 0.42–0.85 с |
 | Стройка | `place, build_start, build_done, upgrade` | 0.42–1.35 с |
-| Бой | `deploy, cannon, arrow, magic, boom, hit, wall_break, tesla` | 0.3–1.35 с |
+| Бой | `deploy, yadrostrel, arrow, magic, boom, hit, wall_break, lightning_rod` | 0.3–1.35 с |
 | Прогресс | `star, quest, levelup, win, lose` | 1.15–1.48 с |
 | Музыка | `music_menu` (68.6 с), `music_battle` (73.8 с) | 60–120 с |
 | Амбиент | `ambient_day` | 84 с |
@@ -44,7 +44,7 @@ tools/audio_gen.py  генератор (детерминированный, с �
 ```js
 Sky.Audio.play('coin');          // один эффект
 Sky.Audio.play('build');         // алиас build_start
-Sky.Audio.play('shoot');         // алиас cannon
+Sky.Audio.play('shoot');         // алиас yadrostrel
 
 Sky.Audio.music('menu');         // кроссфейд 1.6 с
 Sky.Audio.music('battle');
@@ -99,8 +99,8 @@ Sky.Audio.status();              // loaded / failed / music / ambient
 - Для музыки/амбиента после смены трека старый декодированный буфер удаляется,
   чтобы не держать в памяти ~50–80 МБ.
 - Старые игровые имена `build` и `shoot` автоматически мапятся на
-  `build_start` и `cannon`. Остальные новые звуки (`place`, `arrow`, `magic`,
-  `wall_break`, `tesla`, `quest`, `levelup`, `elixir`, `gem`, `full`, `close`,
+  `build_start` и `yadrostrel`. Остальные новые звуки (`place`, `arrow`, `magic`,
+  `wall_break`, `lightning_rod`, `quest`, `levelup`, `elixir`, `gem`, `full`, `close`,
   `toggle`) готовы к точечной привязке в игровых событиях — они уже в движке и
   на странице приёмки.
 

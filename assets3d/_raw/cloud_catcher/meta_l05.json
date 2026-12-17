@@ -1,0 +1,66 @@
+{
+ "kind": "cloud_catcher",
+ "level": 5,
+ "cell": 512,
+ "px_per_tile": 164.56,
+ "footprint": [
+  3,
+  3
+ ],
+ "frames": {
+  "fill000": {
+   "fill": 0.0,
+   "files": [
+    "assets3d/_raw/cloud_catcher/lvl05/fill000_s0.png",
+    "assets3d/_raw/cloud_catcher/lvl05/fill000_s1.png",
+    "assets3d/_raw/cloud_catcher/lvl05/fill000_s2.png",
+    "assets3d/_raw/cloud_catcher/lvl05/fill000_s3.png"
+   ],
+   "file": "assets3d/_raw/cloud_catcher/lvl05/fill000_s0.png"
+  },
+  "fill025": {
+   "fill": 0.25,
+   "files": [
+    "assets3d/_raw/cloud_catcher/lvl05/fill025_s0.png",
+    "assets3d/_raw/cloud_catcher/lvl05/fill025_s1.png",
+    "assets3d/_raw/cloud_catcher/lvl05/fill025_s2.png",
+    "assets3d/_raw/cloud_catcher/lvl05/fill025_s3.png"
+   ],
+   "file": "assets3d/_raw/cloud_catcher/lvl05/fill025_s0.png"
+  },
+  "fill050": {
+   "fill": 0.5,
+   "files": [
+    "assets3d/_raw/cloud_catcher/lvl05/fill050_s0.png",
+    "assets3d/_raw/cloud_catcher/lvl05/fill050_s1.png",
+    "assets3d/_raw/cloud_catcher/lvl05/fill050_s2.png",
+    "assets3d/_raw/cloud_catcher/lvl05/fill050_s3.png"
+   ],
+   "file": "assets3d/_raw/cloud_catcher/lvl05/fill050_s0.png"
+  },
+  "fill075": {
+   "fill": 0.75,
+   "files": [
+    "assets3d/_raw/cloud_catcher/lvl05/fill075_s0.png",
+    "assets3d/_raw/cloud_catcher/lvl05/fill075_s1.png",
+    "assets3d/_raw/cloud_catcher/lvl05/fill075_s2.png",
+    "assets3d/_raw/cloud_catcher/lvl05/fill075_s3.png"
+   ],
+   "file": "assets3d/_raw/cloud_catcher/lvl05/fill075_s0.png"
+  },
+  "fill100": {
+   "fill": 1.0,
+   "files": [
+    "assets3d/_raw/cloud_catcher/lvl05/fill100_s0.png",
+    "assets3d/_raw/cloud_catcher/lvl05/fill100_s1.png",
+    "assets3d/_raw/cloud_catcher/lvl05/fill100_s2.png",
+    "assets3d/_raw/cloud_catcher/lvl05/fill100_s3.png"
+   ],
+   "file": "assets3d/_raw/cloud_catcher/lvl05/fill100_s0.png"
+  }
+ },
+ "anchor": [
+  256.0,
+  399.98
+ ]
+}

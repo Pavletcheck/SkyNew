@@ -1,7 +1,7 @@
 """
 SkyNew 3D sprite builder (runs inside Blender).
 
-    blender -b --factory-startup --python assets3d/build.py -- --job cannon --levels 1-5
+    blender -b --factory-startup --python assets3d/build.py -- --job yadrostrel --levels 1-5
     blender -b --factory-startup --python assets3d/build.py -- --job wall  --levels 1-5
     blender -b --factory-startup --python assets3d/build.py -- --job fire
 
@@ -26,25 +26,25 @@ sys.path.insert(0, os.path.join(ASSETS, "_template"))
 sys.path.insert(0, ASSETS)
 
 import template_scene as T
-import cannon_model as C
+import yadrostrel_model as C
 import wall_model as W
 import fire_model as F
-import archer_model as A
+import arbalest_model as A
 import storage_model as S
 import citadel_model as CT
 import mine_model as M
 import collector_model as CL
 import hut_model as H
-import mortar_model as MO
-import barracks_model as BK
+import rock_thrower_model as MO
+import training_yard_model as BK
 import armycamp_model as AC
 import castle_model as CA
-import wizard_model as WZ
+import charoplet_model as WZ
 import airdef_model as AD
 import sweeper_model as SW
-import tesla_model as TS
+import lightning_rod_model as TS
 import bombtower_model as BT
-import xbow_model as XB
+import ballista_model as XB
 import inferno_model as IF
 import facility_model as FM
 
@@ -96,7 +96,7 @@ def fmt_angle(a):
     return "ang%03d" % int(round(a)) if a % 1 == 0 else "ang%05.1f" % a
 
 
-def job_cannon(levels, angles=None):
+def job_yadrostrel(levels, angles=None):
     angles = angles or ANGLES
     for level in levels:
         t0 = time.time()
@@ -108,11 +108,11 @@ def job_cannon(levels, angles=None):
         px_tile = round(CANVAS / ORTHO * math.sqrt(2.0), 2)
         anchor = T.anchor_px(cam, (0, 0, 0))
         entry = {
-            "kind": "cannon", "level": level, "cell": CANVAS,
+            "kind": "yadrostrel", "level": level, "cell": CANVAS,
             "px_per_tile": px_tile, "anchor": list(anchor),
             "footprint": [3, 3], "frames": {},
         }
-        outdir = os.path.join(RAW, "cannon", "lvl%02d" % level)
+        outdir = os.path.join(RAW, "yadrostrel", "lvl%02d" % level)
         os.makedirs(outdir, exist_ok=True)
         for a in angles:
             C.set_angle(info["rig"], a)
@@ -124,7 +124,7 @@ def job_cannon(levels, angles=None):
                 "file": os.path.relpath(path, ROOT).replace("\\", "/"),
                 "angle": a, "muzzle": list(muzzle),
             }
-        save_meta("cannon", "l%02d" % level, entry)
+        save_meta("yadrostrel", "l%02d" % level, entry)
         print("CANNON lvl%02d %d frames in %.1fs" % (level, len(angles), time.time() - t0))
 
 
@@ -173,7 +173,7 @@ def job_fire(levels=(1,)):
                       resolution=FIRE_CANVAS, samples=16)
     flash = F.build(coll, bpy.data.objects["SNC_barrel"], info["muzzle_local"],
                     C.BARREL_TILT)
-    cannon_meshes = [o for o in coll.objects if o.type == "MESH" and not o.name.startswith("SNF_")]
+    yadrostrel_meshes = [o for o in coll.objects if o.type == "MESH" and not o.name.startswith("SNF_")]
     entry = {
         "kind": "fire", "level": level, "cell": FIRE_CANVAS,
         "px_per_tile": round(FIRE_CANVAS / FIRE_ORTHO * math.sqrt(2.0), 2),
@@ -186,7 +186,7 @@ def job_fire(levels=(1,)):
         C.set_angle(info["rig"], a)
         bpy.context.view_layer.update()
         mw = C.muzzle_world(info["rig"], info["muzzle_local"])
-        for m in cannon_meshes:
+        for m in yadrostrel_meshes:
             m.hide_render = True
         for f in flash:
             f.hide_render = True
@@ -204,7 +204,7 @@ def job_fire(levels=(1,)):
     print("FIRE lvl%02d 48 frames in %.1fs" % (level, time.time() - t0))
 
 
-def job_archer(levels, angles=None):
+def job_arbalest(levels, angles=None):
     """Archer tower: 16 ballista angles per level."""
     angles = angles or ANGLES
     for level in levels:
@@ -215,12 +215,12 @@ def job_archer(levels, angles=None):
                           resolution=ARCHER_CANVAS, samples=24)
         T.hide_all_except("SkyNew_Archer")
         entry = {
-            "kind": "archer_tower", "level": level, "cell": ARCHER_CANVAS,
+            "kind": "arbalest_tower", "level": level, "cell": ARCHER_CANVAS,
             "px_per_tile": round(ARCHER_CANVAS / ARCHER_ORTHO * math.sqrt(2.0), 2),
             "anchor": list(T.anchor_px(cam, (0, 0, 0))),
             "footprint": [3, 3], "frames": {},
         }
-        outdir = os.path.join(RAW, "archer", "lvl%02d" % level)
+        outdir = os.path.join(RAW, "arbalest", "lvl%02d" % level)
         os.makedirs(outdir, exist_ok=True)
         for a in angles:
             A.set_angle(info["rig"], a)
@@ -232,7 +232,7 @@ def job_archer(levels, angles=None):
                 "file": os.path.relpath(path, ROOT).replace("\\", "/"),
                 "angle": a, "muzzle": list(muzzle),
             }
-        save_meta("archer", "l%02d" % level, entry)
+        save_meta("arbalest", "l%02d" % level, entry)
         print("ARCHER lvl%02d %d frames in %.1fs" % (level, len(angles), time.time() - t0))
 
 
@@ -242,7 +242,7 @@ def job_storage(levels):
     for level in levels:
         t0 = time.time()
         entry = {
-            "kind": "gold_storage", "level": level, "cell": CANVAS,
+            "kind": "gold_barn", "level": level, "cell": CANVAS,
             "px_per_tile": round(CANVAS / ORTHO * math.sqrt(2.0), 2),
             "footprint": [3, 3], "frames": {},
         }
@@ -307,14 +307,14 @@ def job_fillable(kind, module, levels, coll_name, target=None, spins=None):
 
 
 FACILITY_TARGETS = {
-    "elixir_storage": (0, 0, 1.02),
-    "dark_storage": (0, 0, 0.86),
-    "dark_drill": (0, 0, 0.95),
-    "laboratory": (0, 0, 0.66),
-    "spell_factory": (0, 0, 0.88),
-    "dark_spell_factory": (0, 0, 0.88),
-    "dark_barracks": (0, 0, 0.66),
-    "hero_altar": (0, 0, 0.96),
+    "ether_storage": (0, 0, 1.02),
+    "mrak_storage": (0, 0, 0.86),
+    "deep_drill": (0, 0, 0.95),
+    "troop_workshop": (0, 0, 0.66),
+    "spell_cauldron": (0, 0, 0.88),
+    "dark_cauldron": (0, 0, 0.88),
+    "lair": (0, 0, 0.66),
+    "heroes_hall": (0, 0, 0.96),
 }
 FACILITY_FILL = [0.0, 0.25, 0.5, 0.75, 1.0]
 
@@ -379,7 +379,7 @@ def job_citadel(levels):
         path = os.path.join(outdir, "main.png")
         T.render_still(path)
         entry = {
-            "kind": "townhall", "level": level, "cell": CITADEL_CANVAS,
+            "kind": "citadel", "level": level, "cell": CITADEL_CANVAS,
             "px_per_tile": round(CITADEL_CANVAS / CITADEL_ORTHO * math.sqrt(2.0), 2),
             "anchor": list(T.anchor_px(cam, (0, 0, 0))),
             "footprint": [4, 4], "frames": {},
@@ -394,7 +394,7 @@ def job_citadel(levels):
         print("CITADEL lvl%02d in %.1fs" % (level, time.time() - t0))
 
 
-def job_xbow(levels):
+def job_ballista(levels):
     """Ballista: 16 turret angles per level, muzzle per frame."""
     for level in levels:
         t0 = time.time()
@@ -404,12 +404,12 @@ def job_xbow(levels):
                           resolution=CANVAS, samples=24)
         T.hide_all_except("SkyNew_Xbow")
         entry = {
-            "kind": "xbow", "level": level, "cell": CANVAS,
+            "kind": "ballista", "level": level, "cell": CANVAS,
             "px_per_tile": round(CANVAS / ORTHO * math.sqrt(2.0), 2),
             "anchor": list(T.anchor_px(cam, (0, 0, 0))),
             "footprint": [3, 3], "frames": {},
         }
-        outdir = os.path.join(RAW, "xbow", "lvl%02d" % level)
+        outdir = os.path.join(RAW, "ballista", "lvl%02d" % level)
         os.makedirs(outdir, exist_ok=True)
         for a in ANGLES:
             XB.set_angle(info["rig"], a)
@@ -421,7 +421,7 @@ def job_xbow(levels):
                 "file": os.path.relpath(path, ROOT).replace("\\", "/"),
                 "angle": a, "muzzle": list(muzzle),
             }
-        save_meta("xbow", "l%02d" % level, entry)
+        save_meta("ballista", "l%02d" % level, entry)
         print("XBOW lvl%02d 16 frames in %.1fs" % (level, time.time() - t0))
 
 
@@ -435,12 +435,12 @@ def job_inferno(levels):
                           resolution=CITADEL_CANVAS, samples=24)
         T.hide_all_except("SkyNew_Inferno")
         entry = {
-            "kind": "inferno_tower", "level": level, "cell": CITADEL_CANVAS,
+            "kind": "sun_lighthouse", "level": level, "cell": CITADEL_CANVAS,
             "px_per_tile": round(CITADEL_CANVAS / CITADEL_ORTHO * math.sqrt(2.0), 2),
             "anchor": list(T.anchor_px(cam, (0, 0, 0))),
             "footprint": [2, 2], "frames": {},
         }
-        outdir = os.path.join(RAW, "inferno_tower", "lvl%02d" % level)
+        outdir = os.path.join(RAW, "sun_lighthouse", "lvl%02d" % level)
         os.makedirs(outdir, exist_ok=True)
         for a in [i * 45.0 for i in range(8)]:
             IF.set_angle(info["rig"], a)
@@ -452,20 +452,20 @@ def job_inferno(levels):
                 "file": os.path.relpath(path, ROOT).replace("\\", "/"),
                 "angle": a, "beam": list(beam),
             }
-        save_meta("inferno_tower", "l%02d" % level, entry)
+        save_meta("sun_lighthouse", "l%02d" % level, entry)
         print("INFERNO lvl%02d 8 frames in %.1fs" % (level, time.time() - t0))
 
 
-def job_tesla(levels):
-    """Hidden tesla: deployed + hidden frame per level (2x2)."""
+def job_lightning_rod(levels):
+    """Hidden lightning_rod: deployed + hidden frame per level (2x2)."""
     for level in levels:
         t0 = time.time()
         entry = {
-            "kind": "hidden_tesla", "level": level, "cell": CANVAS,
+            "kind": "lightning_rod", "level": level, "cell": CANVAS,
             "px_per_tile": round(CANVAS / ORTHO * math.sqrt(2.0), 2),
             "footprint": [2, 2], "frames": {},
         }
-        outdir = os.path.join(RAW, "hidden_tesla", "lvl%02d" % level)
+        outdir = os.path.join(RAW, "lightning_rod", "lvl%02d" % level)
         os.makedirs(outdir, exist_ok=True)
         for name, hidden in (("main", False), ("hidden", True)):
             coll = T.new_collection("SkyNew_Tesla")
@@ -479,7 +479,7 @@ def job_tesla(levels):
             T.render_still(path)
             entry["frames"][name] = {
                 "file": os.path.relpath(path, ROOT).replace("\\", "/"), "angle": 0}
-        save_meta("hidden_tesla", "l%02d" % level, entry)
+        save_meta("lightning_rod", "l%02d" % level, entry)
         print("TESLA lvl%02d 2 frames in %.1fs" % (level, time.time() - t0))
 
 
@@ -492,19 +492,19 @@ def job_bombtower(levels):
         cam = T.setup_rig(coll, ortho_scale=ORTHO, target=CANNON_TARGET,
                           resolution=CANVAS, samples=24)
         T.hide_all_except("SkyNew_BombTower")
-        outdir = os.path.join(RAW, "bomb_tower", "lvl%02d" % level)
+        outdir = os.path.join(RAW, "bomb_thrower", "lvl%02d" % level)
         os.makedirs(outdir, exist_ok=True)
         path = os.path.join(outdir, "main.png")
         T.render_still(path)
         entry = {
-            "kind": "bomb_tower", "level": level, "cell": CANVAS,
+            "kind": "bomb_thrower", "level": level, "cell": CANVAS,
             "px_per_tile": round(CANVAS / ORTHO * math.sqrt(2.0), 2),
             "anchor": list(T.anchor_px(cam, (0, 0, 0))),
             "footprint": [3, 3], "frames": {},
         }
         entry["frames"]["main"] = {
             "file": os.path.relpath(path, ROOT).replace("\\", "/"), "angle": 0}
-        save_meta("bomb_tower", "l%02d" % level, entry)
+        save_meta("bomb_thrower", "l%02d" % level, entry)
         print("BOMB_TOWER lvl%02d in %.1fs" % (level, time.time() - t0))
 
 
@@ -518,12 +518,12 @@ def job_airdef(levels):
                           resolution=CANVAS, samples=24)
         T.hide_all_except("SkyNew_AirDef")
         entry = {
-            "kind": "air_defense", "level": level, "cell": CANVAS,
+            "kind": "sky_shield", "level": level, "cell": CANVAS,
             "px_per_tile": round(CANVAS / ORTHO * math.sqrt(2.0), 2),
             "anchor": list(T.anchor_px(cam, (0, 0, 0))),
             "footprint": [3, 3], "frames": {},
         }
-        outdir = os.path.join(RAW, "air_defense", "lvl%02d" % level)
+        outdir = os.path.join(RAW, "sky_shield", "lvl%02d" % level)
         os.makedirs(outdir, exist_ok=True)
         for a in [i * 45.0 for i in range(8)]:
             AD.set_angle(info["rig"], a)
@@ -535,7 +535,7 @@ def job_airdef(levels):
                 "file": os.path.relpath(path, ROOT).replace("\\", "/"),
                 "angle": a, "beam": list(beam),
             }
-        save_meta("air_defense", "l%02d" % level, entry)
+        save_meta("sky_shield", "l%02d" % level, entry)
         print("AIRDEF lvl%02d 8 angles in %.1fs" % (level, time.time() - t0))
 
 
@@ -544,11 +544,11 @@ def job_sweeper(levels, spins=(0.0, 22.5, 45.0, 67.5)):
     for level in levels:
         t0 = time.time()
         entry = {
-            "kind": "air_sweeper", "level": level, "cell": CITADEL_CANVAS,
+            "kind": "windmill", "level": level, "cell": CITADEL_CANVAS,
             "px_per_tile": round(CITADEL_CANVAS / CITADEL_ORTHO * math.sqrt(2.0), 2),
             "footprint": [3, 3], "frames": {},
         }
-        outdir = os.path.join(RAW, "air_sweeper", "lvl%02d" % level)
+        outdir = os.path.join(RAW, "windmill", "lvl%02d" % level)
         os.makedirs(outdir, exist_ok=True)
         paths = []
         for i, spin in enumerate(spins):
@@ -564,7 +564,7 @@ def job_sweeper(levels, spins=(0.0, 22.5, 45.0, 67.5)):
             paths.append(os.path.relpath(path, ROOT).replace("\\", "/"))
         entry["frames"]["main"] = {
             "file": paths[0], "files": paths, "angle": 0, "spin_step_deg": 22.5}
-        save_meta("air_sweeper", "l%02d" % level, entry)
+        save_meta("windmill", "l%02d" % level, entry)
         print("SWEEPER lvl%02d %d spins in %.1fs" % (level, len(spins), time.time() - t0))
 
 
@@ -577,23 +577,23 @@ def job_castle(levels):
         cam = T.setup_rig(coll, ortho_scale=CITADEL_ORTHO, target=(0, 0, 1.10),
                           resolution=CITADEL_CANVAS, samples=24)
         T.hide_all_except("SkyNew_Castle")
-        outdir = os.path.join(RAW, "clan_castle", "lvl%02d" % level)
+        outdir = os.path.join(RAW, "sky_fortress", "lvl%02d" % level)
         os.makedirs(outdir, exist_ok=True)
         path = os.path.join(outdir, "main.png")
         T.render_still(path)
         entry = {
-            "kind": "clan_castle", "level": level, "cell": CITADEL_CANVAS,
+            "kind": "sky_fortress", "level": level, "cell": CITADEL_CANVAS,
             "px_per_tile": round(CITADEL_CANVAS / CITADEL_ORTHO * math.sqrt(2.0), 2),
             "anchor": list(T.anchor_px(cam, (0, 0, 0))),
             "footprint": [4, 4], "frames": {},
         }
         entry["frames"]["main"] = {
             "file": os.path.relpath(path, ROOT).replace("\\", "/"), "angle": 0}
-        save_meta("clan_castle", "l%02d" % level, entry)
+        save_meta("sky_fortress", "l%02d" % level, entry)
         print("CLAN_CASTLE lvl%02d in %.1fs" % (level, time.time() - t0))
 
 
-def job_wizard(levels):
+def job_charoplet(levels):
     """Wizard tower: 3x3, one view per level, 640 canvas (tall)."""
     for level in levels:
         t0 = time.time()
@@ -602,23 +602,23 @@ def job_wizard(levels):
         cam = T.setup_rig(coll, ortho_scale=ARCHER_ORTHO, target=(0, 0, 1.95),
                           resolution=ARCHER_CANVAS, samples=24)
         T.hide_all_except("SkyNew_Wizard")
-        outdir = os.path.join(RAW, "wizard_tower", "lvl%02d" % level)
+        outdir = os.path.join(RAW, "charodey_tower", "lvl%02d" % level)
         os.makedirs(outdir, exist_ok=True)
         path = os.path.join(outdir, "main.png")
         T.render_still(path)
         entry = {
-            "kind": "wizard_tower", "level": level, "cell": ARCHER_CANVAS,
+            "kind": "charodey_tower", "level": level, "cell": ARCHER_CANVAS,
             "px_per_tile": round(ARCHER_CANVAS / ARCHER_ORTHO * math.sqrt(2.0), 2),
             "anchor": list(T.anchor_px(cam, (0, 0, 0))),
             "footprint": [3, 3], "frames": {},
         }
         entry["frames"]["main"] = {
             "file": os.path.relpath(path, ROOT).replace("\\", "/"), "angle": 0}
-        save_meta("wizard_tower", "l%02d" % level, entry)
+        save_meta("charodey_tower", "l%02d" % level, entry)
         print("WIZARD lvl%02d in %.1fs" % (level, time.time() - t0))
 
 
-def job_barracks(levels):
+def job_training_yard(levels):
     """Barracks: one view per level."""
     for level in levels:
         t0 = time.time()
@@ -627,19 +627,19 @@ def job_barracks(levels):
         cam = T.setup_rig(coll, ortho_scale=ORTHO, target=CANNON_TARGET,
                           resolution=CANVAS, samples=24)
         T.hide_all_except("SkyNew_Barracks")
-        outdir = os.path.join(RAW, "barracks", "lvl%02d" % level)
+        outdir = os.path.join(RAW, "training_yard", "lvl%02d" % level)
         os.makedirs(outdir, exist_ok=True)
         path = os.path.join(outdir, "main.png")
         T.render_still(path)
         entry = {
-            "kind": "barracks", "level": level, "cell": CANVAS,
+            "kind": "training_yard", "level": level, "cell": CANVAS,
             "px_per_tile": round(CANVAS / ORTHO * math.sqrt(2.0), 2),
             "anchor": list(T.anchor_px(cam, (0, 0, 0))),
             "footprint": [3, 3], "frames": {},
         }
         entry["frames"]["main"] = {
             "file": os.path.relpath(path, ROOT).replace("\\", "/"), "angle": 0}
-        save_meta("barracks", "l%02d" % level, entry)
+        save_meta("training_yard", "l%02d" % level, entry)
         print("BARRACKS lvl%02d in %.1fs" % (level, time.time() - t0))
 
 
@@ -648,11 +648,11 @@ def job_armycamp(levels, spins=(0.0, 22.5, 45.0, 67.5)):
     for level in levels:
         t0 = time.time()
         entry = {
-            "kind": "army_camp", "level": level, "cell": CITADEL_CANVAS,
+            "kind": "airship", "level": level, "cell": CITADEL_CANVAS,
             "px_per_tile": round(CITADEL_CANVAS / CITADEL_ORTHO * math.sqrt(2.0), 2),
             "footprint": [4, 4], "frames": {},
         }
-        outdir = os.path.join(RAW, "army_camp", "lvl%02d" % level)
+        outdir = os.path.join(RAW, "airship", "lvl%02d" % level)
         os.makedirs(outdir, exist_ok=True)
         paths = []
         for i, spin in enumerate(spins):
@@ -670,7 +670,7 @@ def job_armycamp(levels, spins=(0.0, 22.5, 45.0, 67.5)):
             "file": paths[0], "files": paths, "angle": 0,
             "spin_step_deg": 22.5,
         }
-        save_meta("army_camp", "l%02d" % level, entry)
+        save_meta("airship", "l%02d" % level, entry)
         print("ARMY_CAMP lvl%02d %d spins in %.1fs" % (level, len(spins), time.time() - t0))
 
 
@@ -682,12 +682,12 @@ def job_hut():
     cam = T.setup_rig(coll, ortho_scale=ORTHO, target=CANNON_TARGET,
                       resolution=CANVAS, samples=24)
     T.hide_all_except("SkyNew_Hut")
-    outdir = os.path.join(RAW, "builder_hut", "lvl01")
+    outdir = os.path.join(RAW, "masters_house", "lvl01")
     os.makedirs(outdir, exist_ok=True)
     path = os.path.join(outdir, "main.png")
     T.render_still(path)
     entry = {
-        "kind": "builder_hut", "level": 1, "cell": CANVAS,
+        "kind": "masters_house", "level": 1, "cell": CANVAS,
         "px_per_tile": round(CANVAS / ORTHO * math.sqrt(2.0), 2),
         "anchor": list(T.anchor_px(cam, (0, 0, 0))),
         "footprint": [2, 2], "frames": {},
@@ -696,11 +696,11 @@ def job_hut():
         "file": os.path.relpath(path, ROOT).replace("\\", "/"),
         "angle": 0,
     }
-    save_meta("builder_hut", "l01", entry)
+    save_meta("masters_house", "l01", entry)
     print("BUILDER_HUT 1 frame in %.1fs" % (time.time() - t0))
 
 
-def job_mortar(levels):
+def job_rock_thrower(levels):
     """Mortar: 16 turret angles per level, muzzle per frame."""
     for level in levels:
         t0 = time.time()
@@ -710,12 +710,12 @@ def job_mortar(levels):
                           resolution=CANVAS, samples=24)
         T.hide_all_except("SkyNew_Mortar")
         entry = {
-            "kind": "mortar", "level": level, "cell": CANVAS,
+            "kind": "rock_thrower", "level": level, "cell": CANVAS,
             "px_per_tile": round(CANVAS / ORTHO * math.sqrt(2.0), 2),
             "anchor": list(T.anchor_px(cam, (0, 0, 0))),
             "footprint": [3, 3], "frames": {},
         }
-        outdir = os.path.join(RAW, "mortar", "lvl%02d" % level)
+        outdir = os.path.join(RAW, "rock_thrower", "lvl%02d" % level)
         os.makedirs(outdir, exist_ok=True)
         for a in ANGLES:
             MO.set_angle(info["rig"], a)
@@ -727,7 +727,7 @@ def job_mortar(levels):
                 "file": os.path.relpath(path, ROOT).replace("\\", "/"),
                 "angle": a, "muzzle": list(muzzle),
             }
-        save_meta("mortar", "l%02d" % level, entry)
+        save_meta("rock_thrower", "l%02d" % level, entry)
         print("MORTAR lvl%02d %d frames in %.1fs" % (level, len(ANGLES), time.time() - t0))
 
 
@@ -792,29 +792,29 @@ def job_units(unit="knight", tiers=(1, 2, 3, 4, 5), dirs=None, anims=None):
 def run(job, levels, forms=None, opts=None):
     opts = opts or {}
     print("JOB", job, levels, forms)
-    if job == "cannon":
-        job_cannon(levels)
+    if job == "yadrostrel":
+        job_yadrostrel(levels)
     elif job == "wall":
         job_wall(levels, forms)
     elif job == "fire":
         job_fire(levels)
-    elif job == "archer":
-        job_archer(levels)
+    elif job == "arbalest":
+        job_arbalest(levels)
     elif job == "storage":
         job_storage(levels)
     elif job == "citadel":
         job_citadel(levels)
     elif job == "mine":
-        job_fillable("gold_mine", M, levels, "SkyNew_Mine")
+        job_fillable("gold_vein", M, levels, "SkyNew_Mine")
     elif job == "collector":
-        job_fillable("elixir_collector", CL, levels, "SkyNew_Collector",
+        job_fillable("cloud_catcher", CL, levels, "SkyNew_Collector",
                   (0, 0, 1.585), spins=[0.0, 22.5, 45.0, 67.5])
-    elif job == "xbow":
-        job_xbow(levels)
+    elif job == "ballista":
+        job_ballista(levels)
     elif job == "inferno":
         job_inferno(levels)
-    elif job == "tesla":
-        job_tesla(levels)
+    elif job == "lightning_rod":
+        job_lightning_rod(levels)
     elif job == "bombtower":
         job_bombtower(levels)
     elif job == "airdef":
@@ -823,16 +823,16 @@ def run(job, levels, forms=None, opts=None):
         job_sweeper(levels)
     elif job == "castle":
         job_castle(levels)
-    elif job == "wizard":
-        job_wizard(levels)
-    elif job == "barracks":
-        job_barracks(levels)
+    elif job == "charoplet":
+        job_charoplet(levels)
+    elif job == "training_yard":
+        job_training_yard(levels)
     elif job == "armycamp":
         job_armycamp(levels)
     elif job == "hut":
         job_hut()
-    elif job == "mortar":
-        job_mortar(levels)
+    elif job == "rock_thrower":
+        job_rock_thrower(levels)
     elif job == "facility":
         for kind in FM.BUILDERS:
             job_facility(kind, levels)
@@ -853,16 +853,16 @@ def run(job, levels, forms=None, opts=None):
         else:
             job_units(unit, tiers, dirs, anims)
     elif job == "all":
-        job_cannon(levels)
+        job_yadrostrel(levels)
         job_wall(levels)
         job_fire([1])
-        job_archer(levels)
+        job_arbalest(levels)
         job_storage(levels)
         job_citadel(levels)
-        job_fillable("gold_mine", M, levels, "SkyNew_Mine")
-        job_fillable("elixir_collector", CL, levels, "SkyNew_Collector",
+        job_fillable("gold_vein", M, levels, "SkyNew_Mine")
+        job_fillable("cloud_catcher", CL, levels, "SkyNew_Collector",
                   (0, 0, 1.585), spins=[0.0, 22.5, 45.0, 67.5])
-        job_barracks(levels)
+        job_training_yard(levels)
         job_armycamp(levels)
     print("DONE", job)
 

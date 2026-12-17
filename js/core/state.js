@@ -45,9 +45,9 @@
   const ATTACK_LOG_MAX = 30;
   const SHIELD_HOURS = 4;
   const DEFENSE_WEIGHT = {
-    cannon: 10, archer_tower: 11, mortar: 12, air_defense: 12,
-    wizard_tower: 14, air_sweeper: 10, hidden_tesla: 14,
-    bomb_tower: 14, xbow: 16, inferno_tower: 18, eagle: 20
+    yadrostrel: 10, arbalest_tower: 11, rock_thrower: 12, sky_shield: 12,
+    charodey_tower: 14, windmill: 10, lightning_rod: 14,
+    bomb_thrower: 14, ballista: 16, sun_lighthouse: 18, eagle: 20
   };
 
   function mulberry32(a) {
@@ -181,16 +181,16 @@
       this.ensureDaily(true);
 
       const start = [
-        ['townhall', 20, 20, 1],
-        ['gold_mine', 17, 17, 1],
-        ['elixir_collector', 24, 24, 1],
-        ['barracks', 17, 24, 1],
-        ['army_camp', 20, 24, 1],
-        ['builder_hut', 24, 21, 1],
-        ['builder_hut', 17, 21, 1],
+        ['citadel', 20, 20, 1],
+        ['gold_vein', 17, 17, 1],
+        ['cloud_catcher', 24, 24, 1],
+        ['training_yard', 17, 24, 1],
+        ['airship', 20, 24, 1],
+        ['masters_house', 24, 21, 1],
+        ['masters_house', 17, 21, 1],
         // Склады — единственный источник ёмкости: без них на старте было бы 0.
-        ['gold_storage', 17, 27, 1],
-        ['elixir_storage', 24, 27, 1]
+        ['gold_barn', 17, 27, 1],
+        ['ether_storage', 24, 27, 1]
       ];
       for (const [type, x, y, lvl] of start) {
         if (!Sky.Data.buildings[type]) continue;
@@ -203,7 +203,7 @@
       }
       // Обучение: первая золотая жила уже копит 50 золота — первый сбор
       // сразу завершает шаг «Собери 50 золота».
-      const startMine = g.buildings.find(b => b.type === 'gold_mine');
+      const startMine = g.buildings.find(b => b.type === 'gold_vein');
       if (startMine) startMine.stored = 50;
       this.syncBuilders();
       // стартовые заросли: 14–16 препятствий на свободных клетках
@@ -249,7 +249,7 @@
       }
       if (g.lastObstacle != null &&
           (typeof g.lastObstacle !== 'number' || !Number.isFinite(g.lastObstacle))) return false;
-      const th = g.buildings.find(b => b.type === 'townhall');
+      const th = g.buildings.find(b => b.type === 'citadel');
       if (!th || !(th.level >= 1)) return false;
       return true;
     },
@@ -751,7 +751,7 @@
 
     /* ================= ратуша ================= */
     th() {
-      const b = this.game.buildings.find(b => b.type === 'townhall');
+      const b = this.game.buildings.find(b => b.type === 'citadel');
       return b || null;
     },
 
@@ -785,7 +785,7 @@
       let n = 0;
       for (const b of this.game.buildings) {
         if (!b) continue;
-        if (b.type === 'townhall' || b.type === 'wall' || b.type === 'builder_hut') continue;
+        if (b.type === 'citadel' || b.type === 'wall' || b.type === 'masters_house') continue;
         // Ловушки не считаются «зданиями на максимуме» для испытания Цитадели.
         if (this.isTrap(b.type)) continue;
         if (!b.level || b.level <= 0) continue;
@@ -841,7 +841,7 @@
       const d = this.def(type);
       if (!d) return 1;
       const th = this.thLevel();
-      if (type === 'townhall') return Math.min(C.MAX_TH, d.levels.length);
+      if (type === 'citadel') return Math.min(C.MAX_TH, d.levels.length);
       let best = 1;
       for (const l of d.levels) {
         if ((l.th || 1) <= th) best = l.lvl;
@@ -931,9 +931,9 @@
       const d = this.def(type);
       if (!d) return null;
       if (d.resource) return d.resource;
-      if (type === 'gold_mine' || type === 'gold_storage') return 'gold';
-      if (type === 'elixir_collector' || type === 'elixir_storage') return 'elixir';
-      if (type === 'dark_drill' || type === 'dark_storage') return 'dark';
+      if (type === 'gold_vein' || type === 'gold_barn') return 'gold';
+      if (type === 'cloud_catcher' || type === 'ether_storage') return 'elixir';
+      if (type === 'deep_drill' || type === 'mrak_storage') return 'dark';
       return null;
     },
 
@@ -1112,7 +1112,7 @@
       // бригады дают только реально построенные хижины бригад
       let huts = 0;
       for (const b of this.game.buildings) {
-        if (b.type === 'builder_hut' && b.level > 0) huts++;
+        if (b.type === 'masters_house' && b.level > 0) huts++;
       }
       return Math.max(1, Math.min(5, huts));
     },
@@ -1148,7 +1148,7 @@
 
     // свободное место под хижину бригады: спираль от центра базы
     findBuilderHutSpot() {
-      const def = this.def('builder_hut');
+      const def = this.def('masters_house');
       if (!def) return null;
       const [w, h] = def.size;
       const th = this.th();
@@ -1161,7 +1161,7 @@
             if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
             const x = cx + dx - Math.floor(w / 2);
             const y = cy + dy - Math.floor(h / 2);
-            if (this.canPlace('builder_hut', x, y)) return { x, y };
+            if (this.canPlace('masters_house', x, y)) return { x, y };
           }
         }
       }
@@ -1184,7 +1184,7 @@
       const now = this.now();
       const hut = {
         uid: this.game.nextUid++,
-        type: 'builder_hut', x: spot.x, y: spot.y,
+        type: 'masters_house', x: spot.x, y: spot.y,
         level: 1, upTo: null, upEnd: null, upTime: 0,
         lastCollect: now, stored: 0
       };
@@ -1779,7 +1779,7 @@
       }
       let progress = false;
       const buildings = Array.isArray(g.buildings) ? g.buildings : [];
-      const th = buildings.find(b => b && b.type === 'townhall');
+      const th = buildings.find(b => b && b.type === 'citadel');
       if (th && (th.level || 0) > 1) progress = true;
       if (!progress && buildings.length > START_BUILDINGS) progress = true;
       if (!progress && g.stats && (g.stats.attacks || 0) > 0) progress = true;
@@ -1821,7 +1821,7 @@
       if (!d) return { ok: false, error: 'Неизвестное здание' };
       // стены, хижина бригады и ловушки не занимают бригаду и ставятся мгновенно
       const isTrap = d.category === 'trap';
-      const instant = type === 'wall' || type === 'builder_hut' || isTrap;
+      const instant = type === 'wall' || type === 'masters_house' || isTrap;
       if (!free) {
         if (!this.unlocked(type)) return { ok: false, error: 'Ещё не открыто' };
         if (isTrap) {
@@ -1859,8 +1859,8 @@
       if (!b) return { ok: false, error: 'Здание не найдено' };
       if (this.isUpgrading(b)) return { ok: false, error: 'Уже улучшается' };
       if (this.isUnderConstruction(b)) return { ok: false, error: 'Сначала достройте' };
-      if (b.type === 'townhall') {
-        const next = this.levelDef('townhall', b.level + 1);
+      if (b.type === 'citadel') {
+        const next = this.levelDef('citadel', b.level + 1);
         if (!next) return { ok: false, error: 'Скоро здесь будет Цитадель 11!' };
       }
       const nextLevel = b.level + 1;
@@ -1876,7 +1876,7 @@
         }
         return { ok: false, error: 'Максимальный уровень' };
       }
-      if (b.type === 'townhall') {
+      if (b.type === 'citadel') {
         const gate = this.citadelGate(nextLevel);
         if (!gate.ok) return { ok: false, error: gate.error, gate: gate };
       }
@@ -1957,7 +1957,7 @@
 
     sell(uid) {
       const b = this.byUid(uid);
-      if (!b || b.type === 'townhall') return { ok: false, error: 'Цитадель продать нельзя' };
+      if (!b || b.type === 'citadel') return { ok: false, error: 'Цитадель продать нельзя' };
       const ld = this.levelDef(b.type, b.level);
       if (ld && ld.cost) {
         this.game.resources[ld.currency || 'gold'] = this.amount(ld.currency || 'gold') + Math.floor(ld.cost * 0.5);
@@ -2174,7 +2174,7 @@
     armyCap() {
       let cap = 0;
       for (const b of this.game.buildings) {
-        if (b.type !== 'army_camp' || b.level <= 0) continue;
+        if (b.type !== 'airship' || b.level <= 0) continue;
         // Улучшающийся лагерь/дирижабль не вмещает войска, пока идут работы.
         if (this.isUpgrading(b)) continue;
         const ld = this.levelDef(b.type, b.level);
@@ -2350,7 +2350,7 @@
       if (!u || !u.levels || !u.levels.length) return 'Неизвестное войско';
       if (u.kind === 'hero') return 'Герои не исследуются';
       if (this.labLevel() <= 0) {
-        return this.isBuildingUpgrading('laboratory') ? 'Мастерская улучшается' : 'Нужна Мастерская';
+        return this.isBuildingUpgrading('troop_workshop') ? 'Мастерская улучшается' : 'Нужна Мастерская';
       }
       const r = this._researchState();
       if (r.job) {
@@ -2437,7 +2437,7 @@
     },
 
     labLevel() {
-      const b = this.game.buildings.find(b => b.type === 'laboratory' && b.level > 0 && !this.isUpgrading(b));
+      const b = this.game.buildings.find(b => b.type === 'troop_workshop' && b.level > 0 && !this.isUpgrading(b));
       return b ? b.level : 0;
     },
 
@@ -2461,11 +2461,11 @@
     _noteTrainingPause(b) {
       const g = this.game;
       if (!g || !b || !b.upEnd) return;
-      if (b.type !== 'barracks' && b.type !== 'dark_barracks') return;
+      if (b.type !== 'training_yard' && b.type !== 'lair') return;
       const first = (g.training || [])[0];
       if (!first) return; // очередь пуста — тренировать нечего
       // Пауза нужна, только если первая партия ждёт именно эту казарму.
-      if (this.unitIsDark(first.unitId) !== (b.type === 'dark_barracks')) return;
+      if (this.unitIsDark(first.unitId) !== (b.type === 'lair')) return;
       const now = this.now();
       const prev = g.trainingPause;
       const active = !!(prev && typeof prev === 'object' && Number(prev.until) > now);
@@ -2482,7 +2482,7 @@
       const g = this.game;
       if (!g || !id) return;
       if (g.trainingPause && Number(g.trainingPause.until) > this.now()) return;
-      const type = this.unitIsDark(id) ? 'dark_barracks' : 'barracks';
+      const type = this.unitIsDark(id) ? 'lair' : 'training_yard';
       const b = (g.buildings || []).find(x => x && x.type === type && this.isUpgrading(x));
       if (b) this._noteTrainingPause(b);
     },
@@ -2553,10 +2553,10 @@
       return Math.max(0, (t.endAt - this.now()) / 1000);
     },
 
-    barracksLevel() {
+    training_yardLevel() {
       let lvl = 0;
       for (const b of this.game.buildings) {
-        if (b.type !== 'barracks') continue;
+        if (b.type !== 'training_yard') continue;
         // Улучшающаяся казарма не тренирует.
         if (this.isUpgrading(b)) continue;
         if (b.level > lvl) lvl = b.level;
@@ -2567,7 +2567,7 @@
     darkBarracksLevel() {
       let lvl = 0;
       for (const b of this.game.buildings) {
-        if (b.type !== 'dark_barracks') continue;
+        if (b.type !== 'lair') continue;
         // Улучшающееся Логово не тренирует.
         if (this.isUpgrading(b)) continue;
         if (b.level > lvl) lvl = b.level;
@@ -2579,30 +2579,30 @@
     // очередь тренировки стоит на паузе, новые войска не начисляются.
     isBarracksUpgradingFor(id) {
       if (!this.game) return false;
-      const type = this.unitIsDark(id) ? 'dark_barracks' : 'barracks';
-      return this.barracksLevelFor(id) <= 0 && this.isBuildingUpgrading(type);
+      const type = this.unitIsDark(id) ? 'lair' : 'training_yard';
+      return this.training_yardLevelFor(id) <= 0 && this.isBuildingUpgrading(type);
     },
 
-    // Тёмные войска — те, что обучаются за тёмный эликсир (minion, hog, ...).
+    // Тёмные войска — те, что обучаются за тёмный эликсир (bes, kavaleriya, ...).
     unitIsDark(id) {
       const u = Sky.Data.units[id];
       return !!(u && u.levels && u.levels[0] && u.levels[0].currency === 'dark');
     },
 
     // Уровень нужной казармы: Логова для тёмных, Тренировочного двора для светлых.
-    barracksLevelFor(id) {
-      return this.unitIsDark(id) ? this.darkBarracksLevel() : this.barracksLevel();
+    training_yardLevelFor(id) {
+      return this.unitIsDark(id) ? this.darkBarracksLevel() : this.training_yardLevel();
     },
 
     // Требуемый уровень казармы. Для тёмных не требуем больше, чем есть
-    // уровней у Логова (иначе ice_golem с unlockBarracks 8 недостижим при
+    // уровней у Логова (иначе frost_guard с unlockBarracks 8 недостижим при
     // максимальном уровне Логова 7).
-    barracksNeedFor(id) {
+    training_yardNeedFor(id) {
       const u = Sky.Data.units[id];
       if (!u) return 1;
       let need = Math.max(1, u.unlockBarracks || 1);
       if (this.unitIsDark(id)) {
-        const db = Sky.Data.buildings && Sky.Data.buildings.dark_barracks;
+        const db = Sky.Data.buildings && Sky.Data.buildings.lair;
         const max = (db && db.maxLevel) || 0;
         if (max > 0 && need > max) need = max;
       }
@@ -2642,8 +2642,8 @@
       n = n || 1;
       const u = Sky.Data.units[id];
       if (!u || u.kind === 'hero') return false;
-      const needBarracks = this.barracksNeedFor(id);
-      if (this.barracksLevelFor(id) < needBarracks) return false;
+      const needBarracks = this.training_yardNeedFor(id);
+      if (this.training_yardLevelFor(id) < needBarracks) return false;
       if ((u.unlockTH || 1) > this.thLevel()) return false;
       const ld = u.levels[Math.min(this.unitLevel(id), u.levels.length) - 1];
       if (!ld) return false;
@@ -2656,8 +2656,8 @@
       n = n || 1;
       const unit = Sky.Data.units[id];
       if (unit && unit.kind !== 'hero') {
-        const need = this.barracksNeedFor(id);
-        if (this.barracksLevelFor(id) < need) {
+        const need = this.training_yardNeedFor(id);
+        if (this.training_yardLevelFor(id) < need) {
           if (this.isBarracksUpgradingFor(id)) {
             return {
               ok: false,
@@ -2865,8 +2865,8 @@
         let missing = want - have;
         if (missing <= 0) return;
 
-        const needBar = this.barracksNeedFor(id);
-        if (this.barracksLevelFor(id) < needBar) {
+        const needBar = this.training_yardNeedFor(id);
+        if (this.training_yardLevelFor(id) < needBar) {
           skipped[id] = {
             count: missing,
             reason: (this.unitIsDark(id) ? 'Нужно Логово ' : 'Нужен Тренировочный двор ') + needBar
@@ -2956,7 +2956,7 @@
     },
 
     heroAltarLevel() {
-      const b = this.game.buildings.find(b => b.type === 'hero_altar' && b.level > 0 && !this.isUpgrading(b));
+      const b = this.game.buildings.find(b => b.type === 'heroes_hall' && b.level > 0 && !this.isUpgrading(b));
       return b ? b.level : 0;
     },
 
@@ -3049,7 +3049,7 @@
       if (!this.heroAltarLevel()) {
         return {
           ok: false,
-          error: this.isBuildingUpgrading('hero_altar') ? 'Зал героев улучшается' : 'Нужен Зал героев'
+          error: this.isBuildingUpgrading('heroes_hall') ? 'Зал героев улучшается' : 'Нужен Зал героев'
         };
       }
       const h = this._heroState(id);
@@ -3098,7 +3098,7 @@
     spellFactoryLevel() {
       let l = 0;
       for (const b of this.game.buildings) {
-        if (b.type !== 'spell_factory' || this.isUpgrading(b)) continue;
+        if (b.type !== 'spell_cauldron' || this.isUpgrading(b)) continue;
         if (b.level > l) l = b.level;
       }
       return l;
@@ -3107,7 +3107,7 @@
     darkSpellFactoryLevel() {
       let l = 0;
       for (const b of this.game.buildings) {
-        if (b.type !== 'dark_spell_factory' || this.isUpgrading(b)) continue;
+        if (b.type !== 'dark_cauldron' || this.isUpgrading(b)) continue;
         if (b.level > l) l = b.level;
       }
       return l;
@@ -3117,14 +3117,14 @@
     spellCap() {
       const lvl = this.spellFactoryLevel();
       if (lvl <= 0) return 0;
-      const ld = this.levelDef('spell_factory', lvl);
+      const ld = this.levelDef('spell_cauldron', lvl);
       return (ld && ld.capacity) || 0;
     },
 
     darkSpellCap() {
       const lvl = this.darkSpellFactoryLevel();
       if (lvl <= 0) return 0;
-      const ld = this.levelDef('dark_spell_factory', lvl);
+      const ld = this.levelDef('dark_cauldron', lvl);
       return (ld && ld.capacity) || 0;
     },
 
@@ -3231,7 +3231,7 @@
       if (!d || !d.levels || !d.levels.length) return 'Неизвестное заклинание';
       const isDark = this.spellCurrency(id) === 'dark';
       if (this.spellFactoryFor(id) <= 0) {
-        if (this.isBuildingUpgrading(isDark ? 'dark_spell_factory' : 'spell_factory')) {
+        if (this.isBuildingUpgrading(isDark ? 'dark_cauldron' : 'spell_cauldron')) {
           return isDark ? 'Котёл Мрака улучшается' : 'Котёл чар улучшается';
         }
         return isDark ? 'Нужен Котёл Мрака' : 'Нужен Котёл чар';
@@ -3252,7 +3252,7 @@
       if ((next.lvl || 0) > facCap) return 'Нужна фабрика выше';
       const needLab = this.spellResearchLab(id);
       if (this.labLevel() < needLab) {
-        if (this.isBuildingUpgrading('laboratory')) return 'Мастерская улучшается';
+        if (this.isBuildingUpgrading('troop_workshop')) return 'Мастерская улучшается';
         return 'Нужна Мастерская ' + needLab;
       }
       const payCur = this.spellResearchCurrency(id);
@@ -3350,7 +3350,7 @@
       if (!d) return 'Неизвестное заклинание';
       const isDark = this.spellCurrency(id) === 'dark';
       if (this.spellFactoryFor(id) <= 0) {
-        if (this.isBuildingUpgrading(isDark ? 'dark_spell_factory' : 'spell_factory')) {
+        if (this.isBuildingUpgrading(isDark ? 'dark_cauldron' : 'spell_cauldron')) {
           return isDark ? 'Котёл Мрака улучшается' : 'Котёл чар улучшается';
         }
         return isDark ? 'Нужен Котёл Мрака' : 'Нужен Котёл чар';
@@ -4269,7 +4269,7 @@
           const wasNew = !b.level || b.level <= 0;
           if (b.upTo != null) {
             b.level = b.upTo;
-            if (b.type === 'townhall') this.syncBuilders();
+            if (b.type === 'citadel') this.syncBuilders();
           }
           b.upTo = null;
           b.upEnd = null;

@@ -43,7 +43,7 @@ vm.createContext(ctx);
 const files = [
   'js/config.js', 'js/core/iso.js', 'js/core/bus.js', 'js/core/scenes.js',
   'js/core/save_schema.js', 'js/core/rewards.js',
-  'js/data/buildings.js', 'js/data/traps.js', 'js/data/units.js', 'js/data/townhall.js',
+  'js/data/buildings.js', 'js/data/traps.js', 'js/data/units.js', 'js/data/citadel.js',
   'js/data/spells.js', 'js/data/index.js', 'js/data/econ.js',
   'js/pve/levels.js',
   'js/core/state.js', 'js/core/progress.js'
@@ -391,7 +391,7 @@ function fresh() {
   ok('State.changed эмитит game:changed и progress:changed',
     events.join(',') === 'game,progress', events);
   events.length = 0;
-  const b = S.place('cannon', 0, 0, true);
+  const b = S.place('yadrostrel', 0, 0, true);
   ok('обычное изменение эмитит события', b.ok &&
     events.indexOf('game') >= 0 && events.indexOf('progress') >= 0, events);
   offGame(); offProg();

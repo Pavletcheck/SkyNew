@@ -7,29 +7,29 @@
 
   // Здания с полностью статичным артом (без b.t, без ранговых вымпелов)
   // и только на 1 уровне: с 2 уровня арт рисует анимированный флаг ранга.
-  const STATIC_BUILDING_MAX_LV = { cannon: 1, mortar: 1, builder_hut: 1 };
+  const STATIC_BUILDING_MAX_LV = { yadrostrel: 1, rock_thrower: 1, masters_house: 1 };
 
   // Сколько фигурок войск держим на плацу (производительность).
   const PATROL_MAX = 28;
 
   // Типы, у которых в манифесте может быть точка smoke (труба/фабрика).
   const SMOKE_TYPES = {
-    townhall: 1, laboratory: 1, spell_factory: 1,
-    dark_spell_factory: 1, dark_barracks: 1
+    citadel: 1, troop_workshop: 1, spell_cauldron: 1,
+    dark_cauldron: 1, lair: 1
   };
 
   // Ресурсные здания: у них больше нет значка уровня, полосы заполнения и
   // старого бейджа — добычу показываем отдельной collect-иконкой над зданием.
   const RESOURCE_LABEL_TYPES = {
-    gold_mine: 1, elixir_collector: 1, dark_drill: 1,
-    gold_storage: 1, elixir_storage: 1, dark_storage: 1
+    gold_vein: 1, cloud_catcher: 1, deep_drill: 1,
+    gold_barn: 1, ether_storage: 1, mrak_storage: 1
   };
 
   // Добытчики и валюта, которую собирает иконка над ними.
   const COLLECT_TYPES = {
-    gold_mine: 'gold',
-    elixir_collector: 'elixir',
-    dark_drill: 'dark'
+    gold_vein: 'gold',
+    cloud_catcher: 'elixir',
+    deep_drill: 'dark'
   };
 
   // Мировой bbox спрайта стены относительно центра основания (1×1).
@@ -979,7 +979,7 @@
       }
       if (!isFinite(x0)) {
         const th = S.th();
-        const td = S.def('townhall');
+        const td = S.def('citadel');
         const cx = th ? th.x + (td ? td.size[0] / 2 : 2) : C.GRID / 2;
         const cy = th ? th.y + (td ? td.size[1] / 2 : 2) : C.GRID / 2;
         x0 = cx - 4; y0 = cy - 4; x1 = cx + 4; y1 = cy + 4;
@@ -1000,8 +1000,8 @@
         const level = b.level || 1;
         const mask = b.type === 'wall' ? wallMaskAt(b.x, b.y) : null;
         const shape = mask != null ? wallShapeFromMask(mask) : null;
-        const angle = (b.type === 'air_defense' || b.type === 'xbow' ||
-          b.type === 'inferno_tower') ? 135 : 0;
+        const angle = (b.type === 'sky_shield' || b.type === 'ballista' ||
+          b.type === 'sun_lighthouse') ? 135 : 0;
         const finfo = this.resourceFill(b);
         const fill = finfo ? finfo.fill : null;
         A.get(b.type, level, angle, shape, mask, fill);
@@ -1010,7 +1010,7 @@
           // spin-кадров для выбранного заполнения/угла.
           for (let f = 0; f < 4; f++) A.getSpin(b.type, level, fill, f, angle);
         }
-        if (b.type === 'hidden_tesla') A.get(b.type, level, 0, null, null, null, 'hidden');
+        if (b.type === 'lightning_rod') A.get(b.type, level, 0, null, null, null, 'hidden');
       }
     },
 
@@ -1058,7 +1058,7 @@
       }
       if (!isFinite(minX)) {
         const th = S.th();
-        const td = S.def('townhall');
+        const td = S.def('citadel');
         const cx = th ? th.x + (td ? td.size[0] / 2 : 2) : C.GRID / 2;
         const cy = th ? th.y + (td ? td.size[1] / 2 : 2) : C.GRID / 2;
         return this.boundsFromTiles(cx - 4, cy - 4, cx + 4, cy + 4);
@@ -1069,7 +1069,7 @@
 
     citadelScreenBounds() {
       const th = S.th();
-      const td = S.def('townhall');
+      const td = S.def('citadel');
       if (!th || !td) return null;
       const cx = th.x + td.size[0] / 2;
       const cy = th.y + td.size[1] / 2;
@@ -1700,9 +1700,9 @@
       if (Sky.Scenes && Sky.Scenes.currentName && Sky.Scenes.currentName !== 'village') return;
       if (!S.game) return;
       const roster = this.patrolRoster();
-      const camps = this.patrolAnchors('army_camp');
+      const camps = this.patrolAnchors('airship');
       const hasHero = roster.some((r) => r.hero);
-      const altar = hasHero ? this.patrolAnchor('hero_altar') : null;
+      const altar = hasHero ? this.patrolAnchor('heroes_hall') : null;
       const sig = roster.map((r) => r.id + ':' + r.level).join('|') +
         '|' + camps.map((c) => c.uid + ':' + c.x + ':' + c.y + ':' + c.level).join(',') +
         '|' + (altar ? altar.uid + ':' + altar.x + ':' + altar.y : '-');
@@ -1910,14 +1910,14 @@
         if (!def) continue;
         if (!this.onScreen(b, def)) continue;
         // Глубина по основанию футпринта — это точка, к которой привязан
-        // спрайт (центр основания). Раньше army_camp вручную сдвигали на
+        // спрайт (центр основания). Раньше airship вручную сдвигали на
         // -0.5 назад, из-за чего дирижабль прятался за Цитаделью, хотя
         // площадка стоит перед ней. Сортировка по переднему углу ломает
         // юнитов, стоящих перед широкими зданиями, поэтому используем якорь.
         const depth = b.x + def.size[0] / 2 + b.y + def.size[1] / 2;
         // Плац и дирижабль рисуем раздельно: площадка под юнитами,
         // корпус дирижабля — над ними. Иначе юниты уходят под плац.
-        if (b.type === 'army_camp') {
+        if (b.type === 'airship') {
           list.push({ b, def, depth: b.x + b.y - 0.8, campLayer: 'base' });
           list.push({ b, def, depth: b.x + def.size[0] + b.y + def.size[1] + 0.7, campLayer: 'ship' });
         } else {
@@ -1981,7 +1981,7 @@
         ctx.translate(p.x, p.y);
         ctx.globalAlpha = 0.75;
         this.drawBuildingArt(ctx, ghostItem.type, ghostItem.level || 1, ghostItem.def, null,
-          ghostItem.type === 'air_defense' || ghostItem.type === 'xbow' || ghostItem.type === 'inferno_tower' ? 135 : 0,
+          ghostItem.type === 'sky_shield' || ghostItem.type === 'ballista' || ghostItem.type === 'sun_lighthouse' ? 135 : 0,
           ghostItem.type === 'wall' ? 'single' : null,
           ghostItem.type === 'wall' ? 0 : null);
         ctx.restore();
@@ -2019,11 +2019,11 @@
 
       // «Полный» — над каждым дирижаблем, по центру его спрайта.
       if (cap > 0 && Math.min(used + training, cap) >= cap) {
-        for (const camp of this.patrolAnchors('army_camp')) {
+        for (const camp of this.patrolAnchors('airship')) {
           const cdef = S.def(camp.type);
           if (!cdef) continue;
           this.drawSpritePlaque(ctx, {
-            type: 'army_camp', level: camp.level || 1, angle: 0, def: cdef,
+            type: 'airship', level: camp.level || 1, angle: 0, def: cdef,
             bx: camp.x, by: camp.y, label: 'Полный',
             fill: 'rgba(54,38,30,.9)', border: 'rgba(255,178,110,.8)', color: '#ffe2b8',
             left, right, top, bottom
@@ -2036,7 +2036,7 @@
       // «Нанять» над Тренировочным двором и Логовом — только когда в армии
       // есть свободное место.
       if (canPlaque && free > 0) {
-        ['barracks', 'dark_barracks'].forEach((type) => {
+        ['training_yard', 'lair'].forEach((type) => {
           const b = this.bestBuilding(type);
           const bdef = b ? S.def(b.type) : null;
           if (!b || !bdef) return;
@@ -2051,7 +2051,7 @@
 
       // «Исследовать» над Мастерской, если она не занята.
       if (canPlaque) {
-        const lab = this.bestBuilding('laboratory');
+        const lab = this.bestBuilding('troop_workshop');
         const ldef = lab ? S.def(lab.type) : null;
         const job = S.game.research && S.game.research.job;
         if (lab && ldef && !job) {
@@ -2066,7 +2066,7 @@
 
       // «Варить» над Котлами, если есть свободное место и очередь не полна.
       if (canPlaque) {
-        ['spell_factory', 'dark_spell_factory'].forEach((type) => {
+        ['spell_cauldron', 'dark_cauldron'].forEach((type) => {
           if (!this.spellFactoryHasRoom(type)) return;
           const b = this.bestBuilding(type);
           const bdef = b ? S.def(b.type) : null;
@@ -2096,13 +2096,13 @@
 
     // Казарма для метки «Нанять»: выбранная игроком, иначе лучшая по уровню.
     hireBarracks() {
-      return this.bestBuilding('barracks');
+      return this.bestBuilding('training_yard');
     },
 
     // Есть ли у Котла свободное место под заклинания и очередь.
     spellFactoryHasRoom(type) {
       if (!S.game) return false;
-      const dark = type === 'dark_spell_factory';
+      const dark = type === 'dark_cauldron';
       const lvl = dark ? S.darkSpellFactoryLevel() : S.spellFactoryLevel();
       if (!(lvl > 0)) return false;
       if (((S.game.spellQueue || []).length) >= 2) return false;
@@ -2322,17 +2322,17 @@
       const A = Sky.Assets;
       let rec = null;
       if (A) {
-        const spin = A.hasSpin && A.hasSpin('army_camp');
+        const spin = A.hasSpin && A.hasSpin('airship');
         const fr = spin ? Math.floor(performance.now() / 1000 * 9) : null;
-        rec = spin && A.getSpin ? A.getSpin('army_camp', lvl, null, fr, 0)
-          : (A.get ? A.get('army_camp', lvl, 0) : null);
+        rec = spin && A.getSpin ? A.getSpin('airship', lvl, null, fr, 0)
+          : (A.get ? A.get('airship', lvl, 0) : null);
       }
       if (!rec || !rec.img) {
         // Нет спрайта — рисуем один раз процедурный/полный арт.
         if (layer === 'base') {
           ctx.save();
           ctx.translate(p.x, p.y);
-          this.drawBuildingArt(ctx, 'army_camp', lvl, def, null, 0, null, null, null);
+          this.drawBuildingArt(ctx, 'airship', lvl, def, null, 0, null, null, null);
           ctx.restore();
         }
         return;
@@ -2388,7 +2388,7 @@
       const finfo = this.resourceFill(b);
       const mask = b.type === 'wall' ? wallMaskAt(b.x, b.y) : null;
       const shape = mask != null ? wallShapeFromMask(mask) : null;
-      const angle = (b.type === 'air_defense' || b.type === 'xbow' || b.type === 'inferno_tower') ? 135 : 0;
+      const angle = (b.type === 'sky_shield' || b.type === 'ballista' || b.type === 'sun_lighthouse') ? 135 : 0;
       const spin = !!(Sky.Assets && Sky.Assets.hasSpin && Sky.Assets.hasSpin(b.type));
       const spinFrame = spin ? Math.floor(performance.now() / 1000 * 9) : null;
       const sprite = spin ? null : (b.type === 'wall'
@@ -2524,8 +2524,8 @@
 
     resourceFill(b) {
       if (!b) return null;
-      const collectors = { gold_mine: 'gold', elixir_collector: 'elixir', dark_drill: 'dark' };
-      const stores = { gold_storage: 'gold', elixir_storage: 'elixir', dark_storage: 'dark' };
+      const collectors = { gold_vein: 'gold', cloud_catcher: 'elixir', deep_drill: 'dark' };
+      const stores = { gold_barn: 'gold', ether_storage: 'elixir', mrak_storage: 'dark' };
       const colRes = collectors[b.type];
       if (colRes) {
         const info = S.collectorInfo(b);
@@ -2657,7 +2657,7 @@
       const added = S.collect(b.uid);
       if (added <= 0) return 0;
       const currency = info.currency || 'gold';
-      const sound = currency === 'gold' ? 'coin' : currency === 'dark' ? 'gem' : 'elixir';
+      const sound = currency === 'gold' ? 'coin' : currency === 'dark' ? 'gem' : 'ether';
       Sky.Audio.play(added < info.amount ? 'full' : sound);
       const def = S.def(b.type);
       if (def && Sky.Art && Sky.Art.FX) {
@@ -2938,7 +2938,7 @@
         return false;
       }
       // В обучении Ядрострел не оплачиваем и ставим сразу готовым.
-      const freeCannon = (S.game.tutorial || 0) === 4 && st.type === 'cannon';
+      const freeCannon = (S.game.tutorial || 0) === 4 && st.type === 'yadrostrel';
       const cost = S.buildCost(st.type);
       if (!freeCannon && cost && !S.canAfford(cost.cost, cost.currency)) {
         Sky.Audio.play('error');
@@ -2981,7 +2981,7 @@
       centers.push({ x: Math.round(Iso.cam.x || C.GRID / 2), y: Math.round(Iso.cam.y || C.GRID / 2) });
       const th = S.th();
       if (th) {
-        const td = S.def('townhall');
+        const td = S.def('citadel');
         const ts = td ? td.size : [4, 4];
         centers.push({ x: Math.round(th.x + ts[0] / 2), y: Math.round(th.y + ts[1] / 2) });
       }
@@ -3051,19 +3051,19 @@
       if (Sky.UI && Sky.UI.buildingSheet) {
         Sky.UI.buildingSheet(b, {
           onClose: () => { this.selected = null; },
-          onTrain: b.type === 'barracks'
+          onTrain: b.type === 'training_yard'
             ? () => { this.selected = null; Sky.UI.openArmy({ title: 'Тренировочный двор', dark: false }); }
-            : b.type === 'dark_barracks'
+            : b.type === 'lair'
             ? () => { this.selected = null; Sky.UI.openArmy({ title: 'Логово', dark: true }); }
             : undefined,
-          onLab: b.type === 'laboratory'
+          onLab: b.type === 'troop_workshop'
             ? () => { this.selected = null; this.openLab(); }
             : undefined,
-          onBrew: (b.type === 'spell_factory' || b.type === 'dark_spell_factory')
+          onBrew: (b.type === 'spell_cauldron' || b.type === 'dark_cauldron')
             ? () => {
               this.selected = null;
               if (Sky.UI && typeof Sky.UI.openSpells === 'function') {
-                Sky.UI.openSpells({ dark: b.type === 'dark_spell_factory' });
+                Sky.UI.openSpells({ dark: b.type === 'dark_cauldron' });
               }
             }
             : undefined,
@@ -3125,9 +3125,9 @@
       const def = S.def(type);
       if (!def) return;
       const isTrap = def.category === 'trap';
-      const instant = type === 'wall' || type === 'builder_hut' || isTrap;
+      const instant = type === 'wall' || type === 'masters_house' || isTrap;
       // В обучении Ядрострел бесплатен и ставится даже при исчерпанном лимите TH1.
-      const freeCannon = (S.game.tutorial || 0) === 4 && type === 'cannon';
+      const freeCannon = (S.game.tutorial || 0) === 4 && type === 'yadrostrel';
       if (!S.unlocked(type)) { toast('Сначала улучши Цитадель', 'bad'); return; }
       if (isTrap) {
         if (S.trapCount() >= S.trapLimit()) { toast('Все ловушки расставлены', 'bad'); return; }
@@ -3190,7 +3190,7 @@
       const costEl = document.getElementById('pb-cost');
       if (!costEl || !this.placing) return;
       // Ядрострел в обучении бесплатен — не пугаем ценой 250 золота.
-      if ((S.game.tutorial || 0) === 4 && this.placing.type === 'cannon') {
+      if ((S.game.tutorial || 0) === 4 && this.placing.type === 'yadrostrel') {
         costEl.textContent = 'Бесплатно';
         costEl.style.color = '#9fe6a0';
         return;

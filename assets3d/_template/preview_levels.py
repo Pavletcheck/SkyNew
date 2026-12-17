@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.join(OUT, "_template"))
 sys.path.insert(0, OUT)
 
 import template_scene as T
-import cannon_model as C
+import yadrostrel_model as C
 import importlib
 importlib.reload(T)
 importlib.reload(C)
@@ -29,7 +29,7 @@ for lvl in LEVELS:
     T.hide_all_except("SkyNew_Cannon")
     for a in ANGLES:
         C.set_angle(info["rig"], a)
-        T.render_still(os.path.join(TMP, "cannon_L%02d_%03d.png" % (lvl, a)))
+        T.render_still(os.path.join(TMP, "yadrostrel_L%02d_%03d.png" % (lvl, a)))
     mw = C.muzzle_world(info["rig"], info["muzzle_local"])
     print("L%02d ANCHOR" % lvl, T.anchor_px(cam, (0, 0, 0)), "MUZZLE", T.anchor_px(cam, mw),
           "K", round(info["K"], 3))

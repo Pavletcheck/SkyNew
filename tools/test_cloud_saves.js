@@ -35,7 +35,7 @@ function makeSave(gems) {
     v: 1,
     nextUid: 2,
     buildings: [
-      { uid: 1, type: 'townhall', x: 20, y: 20, level: 1, upTo: null, upEnd: null }
+      { uid: 1, type: 'citadel', x: 20, y: 20, level: 1, upTo: null, upEnd: null }
     ],
     resources: { gems: gems == null ? 100 : gems, gold: 1000, elixir: 0, dark: 0 },
     gemOrders: {}

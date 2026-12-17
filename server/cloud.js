@@ -19,6 +19,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { LEGACY_IDS, migrateLegacySave, migrateLegacyRecord } = require('./legacy_ids.js');
 
 const DEFAULT_MAX_BYTES = 512 * 1024;
 const CLOUD_VERSION = 1;
@@ -173,12 +174,12 @@ function saveProblem(save, maxBytes) {
       return 'save_bad_buildings';
     }
     if (b.uid > maxUid) maxUid = b.uid;
-    if (b.type === 'townhall') {
+    if (b.type === 'citadel' || LEGACY_IDS[b.type] === 'citadel') {
       hasTownHall = true;
       if (!(b.level >= 1)) return 'save_bad_buildings';
     }
   }
-  if (!hasTownHall) return 'save_missing_townhall';
+  if (!hasTownHall) return 'save_missing_citadel';
 
   if (typeof save.nextUid !== 'number' || !Number.isFinite(save.nextUid) ||
       Math.floor(save.nextUid) !== save.nextUid || save.nextUid < 1) {
@@ -282,6 +283,7 @@ class CloudStore {
     if (!isPlainObject(record.delivered)) record.delivered = {};
     if (!isPlainObject(record.revoked)) record.revoked = {};
     record.player = String(player);
+    migrateLegacyRecord(record);
     return record;
   }
 
@@ -528,9 +530,8 @@ class CloudStore {
      нужны модулям экономики/ПвП, которым не нужен полный сейв и которые
      не должны видеть save/token. Возвращает null, если записи нет. */
   peekMeta(player) {
-    const record = readJson(this._playerFile(String(player)), null);
-    if (!isPlainObject(record)) return null;
-    if (!Number.isInteger(record.rev) || !isPlainObject(record.save)) return null;
+    const record = this._read(String(player));
+    if (!record) return null;
     return {
       rev: record.rev,
       updated_at: record.updated_at || null,
@@ -555,6 +556,7 @@ class CloudStore {
       if (!isPlainObject(record)) continue;
       if (!Number.isInteger(record.rev) || !isPlainObject(record.save)) continue;
       if (!record.player) continue;
+      migrateLegacyRecord(record);
       out.push(record);
     }
     return out;
@@ -581,6 +583,7 @@ class CloudStore {
   }
 
   put(player, rev, save) {
+    migrateLegacySave(save);
     const problem = saveProblem(save, this.maxBytes);
     if (problem) return { ok: false, error: problem };
 

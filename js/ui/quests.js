@@ -8,7 +8,7 @@
   const UI = Sky.UI;
 
   function thName() {
-    const d = Sky.Data && Sky.Data.buildings && Sky.Data.buildings.townhall;
+    const d = Sky.Data && Sky.Data.buildings && Sky.Data.buildings.citadel;
     return (d && d.name) || 'Цитадель';
   }
 

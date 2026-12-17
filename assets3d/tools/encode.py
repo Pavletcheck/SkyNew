@@ -96,9 +96,9 @@ def main():
             "outline_px_at_native": 3,
             "palette": "js/art/buildings.js",
         },
-        "cannon": {"footprint": [3, 3], "angles": [i * 22.5 for i in range(16)],
+        "yadrostrel": {"footprint": [3, 3], "angles": [i * 22.5 for i in range(16)],
                    "levels": {}},
-        "fire": {"note": "muzzle-centred overlay, draw centred on the cannon's muzzle px",
+        "fire": {"note": "muzzle-centred overlay, draw centred on the yadrostrel's muzzle px",
                  "frames_per_angle": 3, "levels": {}},
         "wall": {"footprint": [1, 1],
                  "forms": ["single",
@@ -112,51 +112,51 @@ def main():
                              "end_y": "end_py"},
                  "joins_note": "+x = east (screen right-down), +y = south (screen left-down)",
                  "levels": {}},
-        "archer_tower": {"footprint": [3, 3], "angles": [i * 22.5 for i in range(16)],
+        "arbalest_tower": {"footprint": [3, 3], "angles": [i * 22.5 for i in range(16)],
                          "levels": {}},
-        "gold_storage": {"footprint": [3, 3], "fills": [0, 0.25, 0.5, 0.75, 1.0],
+        "gold_barn": {"footprint": [3, 3], "fills": [0, 0.25, 0.5, 0.75, 1.0],
                          "levels": {}},
-        "townhall": {"footprint": [4, 4], "levels": {}},
-        "gold_mine": {"footprint": [3, 3], "fills": [0, 0.25, 0.5, 0.75, 1.0],
+        "citadel": {"footprint": [4, 4], "levels": {}},
+        "gold_vein": {"footprint": [3, 3], "fills": [0, 0.25, 0.5, 0.75, 1.0],
                       "levels": {}},
-        "elixir_collector": {"footprint": [3, 3], "fills": [0, 0.25, 0.5, 0.75, 1.0],
+        "cloud_catcher": {"footprint": [3, 3], "fills": [0, 0.25, 0.5, 0.75, 1.0],
                              "levels": {}},
-        "builder_hut": {"footprint": [2, 2], "levels": {}},
-        "mortar": {"footprint": [3, 3], "angles": [i * 22.5 for i in range(16)],
+        "masters_house": {"footprint": [2, 2], "levels": {}},
+        "rock_thrower": {"footprint": [3, 3], "angles": [i * 22.5 for i in range(16)],
                        "levels": {}},
-        "barracks": {"footprint": [3, 3], "levels": {}},
-        "air_defense": {"footprint": [3, 3], "angles": [i * 45.0 for i in range(8)],
+        "training_yard": {"footprint": [3, 3], "levels": {}},
+        "sky_shield": {"footprint": [3, 3], "angles": [i * 45.0 for i in range(8)],
                         "levels": {}},
-        "air_sweeper": {"footprint": [3, 3], "levels": {}},
-        "hidden_tesla": {"footprint": [2, 2], "levels": {}},
-        "bomb_tower": {"footprint": [3, 3], "levels": {}},
-        "xbow": {"footprint": [3, 3], "angles": [i * 22.5 for i in range(16)],
+        "windmill": {"footprint": [3, 3], "levels": {}},
+        "lightning_rod": {"footprint": [2, 2], "levels": {}},
+        "bomb_thrower": {"footprint": [3, 3], "levels": {}},
+        "ballista": {"footprint": [3, 3], "angles": [i * 22.5 for i in range(16)],
                  "levels": {}},
-        "inferno_tower": {"footprint": [2, 2], "angles": [i * 45.0 for i in range(8)],
+        "sun_lighthouse": {"footprint": [2, 2], "angles": [i * 45.0 for i in range(8)],
                           "levels": {}},
-        "clan_castle": {"footprint": [4, 4], "levels": {}},
-        "wizard_tower": {"footprint": [3, 3], "levels": {}},
-        "army_camp": {"footprint": [4, 4], "levels": {}},
-        "elixir_storage": {"footprint": [3, 3], "fills": [0, 0.25, 0.5, 0.75, 1.0],
+        "sky_fortress": {"footprint": [4, 4], "levels": {}},
+        "charodey_tower": {"footprint": [3, 3], "levels": {}},
+        "airship": {"footprint": [4, 4], "levels": {}},
+        "ether_storage": {"footprint": [3, 3], "fills": [0, 0.25, 0.5, 0.75, 1.0],
                            "levels": {}},
-        "dark_storage": {"footprint": [3, 3], "fills": [0, 0.25, 0.5, 0.75, 1.0],
+        "mrak_storage": {"footprint": [3, 3], "fills": [0, 0.25, 0.5, 0.75, 1.0],
                          "levels": {}},
-        "dark_drill": {"footprint": [3, 3], "fills": [0, 0.25, 0.5, 0.75, 1.0],
+        "deep_drill": {"footprint": [3, 3], "fills": [0, 0.25, 0.5, 0.75, 1.0],
                        "levels": {}},
-        "laboratory": {"footprint": [3, 3], "levels": {}},
-        "spell_factory": {"footprint": [3, 3], "levels": {}},
-        "dark_spell_factory": {"footprint": [3, 3], "levels": {}},
-        "dark_barracks": {"footprint": [3, 3], "levels": {}},
-        "hero_altar": {"footprint": [3, 3], "levels": {}},
+        "troop_workshop": {"footprint": [3, 3], "levels": {}},
+        "spell_cauldron": {"footprint": [3, 3], "levels": {}},
+        "dark_cauldron": {"footprint": [3, 3], "levels": {}},
+        "lair": {"footprint": [3, 3], "levels": {}},
+        "heroes_hall": {"footprint": [3, 3], "levels": {}},
     }
     WALL_ORDER = list(manifest["wall"]["forms"])
 
-    # ---------------- cannon
+    # ---------------- yadrostrel
     sheets = {}
-    for meta in load_metas("cannon"):
+    for meta in load_metas("yadrostrel"):
         lvl = meta["level"]
         key = "lvl%02d" % lvl
-        outdir = os.path.join(ASSETS, "cannon", key)
+        outdir = os.path.join(ASSETS, "yadrostrel", key)
         files = {}
         imgs = []
         for name, fr in meta["frames"].items():
@@ -169,7 +169,7 @@ def main():
                 "muzzle": [round(meta["cell"] - fr["muzzle"][0], 2), fr["muzzle"][1]],
             }
         bbox = bbox_union(imgs)
-        manifest["cannon"]["levels"][str(lvl)] = {
+        manifest["yadrostrel"]["levels"][str(lvl)] = {
             "cell": meta["cell"],
             "px_per_tile": meta["px_per_tile"],
             "anchor": [round(meta["cell"] - meta["anchor"][0], 2), meta["anchor"][1]],
@@ -178,7 +178,7 @@ def main():
         }
         sheets[lvl] = contact_sheet(
             [os.path.join(ROOT, files[k]["path"]) for k in sorted(files)],
-            128, 4, os.path.join(ASSETS, "atlas", "cannon_%s.webp" % key))
+            128, 4, os.path.join(ASSETS, "atlas", "yadrostrel_%s.webp" % key))
 
     # ---------------- fire
     for meta in load_metas("fire"):
@@ -231,11 +231,11 @@ def main():
         paths = [os.path.join(ROOT, files[f]["path"]) for f in WALL_ORDER if f in files]
         contact_sheet(paths, 128, 4, os.path.join(ASSETS, "atlas", "wall_%s.webp" % key))
 
-    # ---------------- archer tower
-    for meta in load_metas("archer"):
+    # ---------------- arbalest tower
+    for meta in load_metas("arbalest"):
         lvl = meta["level"]
         key = "lvl%02d" % lvl
-        outdir = os.path.join(ASSETS, "archer_tower", key)
+        outdir = os.path.join(ASSETS, "arbalest_tower", key)
         files = {}
         imgs = []
         for name, fr in meta["frames"].items():
@@ -247,7 +247,7 @@ def main():
                 "angle": fr["angle"],
                 "muzzle": [round(meta["cell"] - fr["muzzle"][0], 2), fr["muzzle"][1]],
             }
-        manifest["archer_tower"]["levels"][str(lvl)] = {
+        manifest["arbalest_tower"]["levels"][str(lvl)] = {
             "cell": meta["cell"],
             "px_per_tile": meta["px_per_tile"],
             "anchor": [round(meta["cell"] - meta["anchor"][0], 2), meta["anchor"][1]],
@@ -255,13 +255,13 @@ def main():
             "files": files,
         }
         contact_sheet([os.path.join(ROOT, files[k]["path"]) for k in sorted(files)],
-                      128, 4, os.path.join(ASSETS, "atlas", "archer_%s.webp" % key))
+                      128, 4, os.path.join(ASSETS, "atlas", "arbalest_%s.webp" % key))
 
     # ---------------- gold storage
     for meta in load_metas("storage"):
         lvl = meta["level"]
         key = "lvl%02d" % lvl
-        outdir = os.path.join(ASSETS, "gold_storage", key)
+        outdir = os.path.join(ASSETS, "gold_barn", key)
         files = {}
         imgs = []
         for fname, fr in meta["frames"].items():
@@ -269,7 +269,7 @@ def main():
             out = save_webp(im, os.path.join(outdir, fname + ".webp"))
             imgs.append(im)
             files[fname] = {"path": rel(out), "fill": fr["fill"]}
-        manifest["gold_storage"]["levels"][str(lvl)] = {
+        manifest["gold_barn"]["levels"][str(lvl)] = {
             "cell": meta["cell"],
             "px_per_tile": meta["px_per_tile"],
             "anchor": [round(meta["cell"] - meta["anchor"][0], 2), meta["anchor"][1]],
@@ -279,11 +279,11 @@ def main():
         contact_sheet([os.path.join(ROOT, files[k]["path"]) for k in sorted(files)],
                       160, 5, os.path.join(ASSETS, "atlas", "storage_%s.webp" % key))
 
-    # ---------------- citadel (townhall)
+    # ---------------- citadel (citadel)
     for meta in load_metas("citadel"):
         lvl = meta["level"]
         key = "lvl%02d" % lvl
-        outdir = os.path.join(ASSETS, "townhall", key)
+        outdir = os.path.join(ASSETS, "citadel", key)
         files = {}
         imgs = []
         for name, fr in meta["frames"].items():
@@ -296,7 +296,7 @@ def main():
                 "smoke": [round(meta["cell"] - fr["smoke"][0], 2), fr["smoke"][1]],
                 "flag": [round(meta["cell"] - fr["flag"][0], 2), fr["flag"][1]],
             }
-        manifest["townhall"]["levels"][str(lvl)] = {
+        manifest["citadel"]["levels"][str(lvl)] = {
             "cell": meta["cell"],
             "px_per_tile": meta["px_per_tile"],
             "anchor": [round(meta["cell"] - meta["anchor"][0], 2), meta["anchor"][1]],
@@ -304,13 +304,13 @@ def main():
             "files": files,
         }
         contact_sheet([os.path.join(ROOT, files[k]["path"]) for k in sorted(files)],
-                      160, 1, os.path.join(ASSETS, "atlas", "townhall_%s.webp" % key))
+                      160, 1, os.path.join(ASSETS, "atlas", "citadel_%s.webp" % key))
 
-    # ---------------- mortar (16 turret angles)
-    for meta in load_metas("mortar"):
+    # ---------------- rock_thrower (16 turret angles)
+    for meta in load_metas("rock_thrower"):
         lvl = meta["level"]
         key = "lvl%02d" % lvl
-        outdir = os.path.join(ASSETS, "mortar", key)
+        outdir = os.path.join(ASSETS, "rock_thrower", key)
         files = {}
         imgs = []
         for name, fr in meta["frames"].items():
@@ -321,7 +321,7 @@ def main():
                 "path": rel(out), "angle": fr["angle"],
                 "muzzle": [round(meta["cell"] - fr["muzzle"][0], 2), fr["muzzle"][1]],
             }
-        manifest["mortar"]["levels"][str(lvl)] = {
+        manifest["rock_thrower"]["levels"][str(lvl)] = {
             "cell": meta["cell"],
             "px_per_tile": meta["px_per_tile"],
             "anchor": [round(meta["cell"] - meta["anchor"][0], 2), meta["anchor"][1]],
@@ -329,14 +329,14 @@ def main():
             "files": files,
         }
         contact_sheet([os.path.join(ROOT, files[k]["path"]) for k in sorted(files)],
-                      128, 4, os.path.join(ASSETS, "atlas", "mortar_%s.webp" % key))
+                      128, 4, os.path.join(ASSETS, "atlas", "rock_thrower_%s.webp" % key))
 
     # ---------------- gold mine / elixir collector (fill-driven)
 
-    for kind, folder in (("gold_mine", "gold_mine"), ("elixir_collector", "elixir_collector"),
-                         ("elixir_storage", "elixir_storage"),
-                         ("dark_storage", "dark_storage"),
-                         ("dark_drill", "dark_drill")):
+    for kind, folder in (("gold_vein", "gold_vein"), ("cloud_catcher", "cloud_catcher"),
+                         ("ether_storage", "ether_storage"),
+                         ("mrak_storage", "mrak_storage"),
+                         ("deep_drill", "deep_drill")):
         for meta in load_metas(kind):
             lvl = meta["level"]
             key = "lvl%02d" % lvl
@@ -367,10 +367,10 @@ def main():
                           160, 5, os.path.join(ASSETS, "atlas", "%s_%s.webp" % (folder, key)))
 
     # ---------------- air defense (8 crystal angles)
-    for meta in load_metas("air_defense"):
+    for meta in load_metas("sky_shield"):
         lvl = meta["level"]
         key = "lvl%02d" % lvl
-        outdir = os.path.join(ASSETS, "air_defense", key)
+        outdir = os.path.join(ASSETS, "sky_shield", key)
         files = {}
         imgs = []
         for name, fr in meta["frames"].items():
@@ -381,7 +381,7 @@ def main():
                 "path": rel(out), "angle": fr["angle"],
                 "beam": [round(meta["cell"] - fr["beam"][0], 2), fr["beam"][1]],
             }
-        manifest["air_defense"]["levels"][str(lvl)] = {
+        manifest["sky_shield"]["levels"][str(lvl)] = {
             "cell": meta["cell"],
             "px_per_tile": meta["px_per_tile"],
             "anchor": [round(meta["cell"] - meta["anchor"][0], 2), meta["anchor"][1]],
@@ -389,13 +389,13 @@ def main():
             "files": files,
         }
         contact_sheet([os.path.join(ROOT, files[k]["path"]) for k in sorted(files)],
-                      128, 4, os.path.join(ASSETS, "atlas", "air_defense_%s.webp" % key))
+                      128, 4, os.path.join(ASSETS, "atlas", "sky_shield_%s.webp" % key))
 
     # ---------------- air sweeper (4 propeller frames)
-    for meta in load_metas("air_sweeper"):
+    for meta in load_metas("windmill"):
         lvl = meta["level"]
         key = "lvl%02d" % lvl
-        outdir = os.path.join(ASSETS, "air_sweeper", key)
+        outdir = os.path.join(ASSETS, "windmill", key)
         files = {}
         imgs = []
         for name, fr in meta["frames"].items():
@@ -409,7 +409,7 @@ def main():
             files[name] = {"path": paths[0], "angle": 0, "spin": paths,
                            "spin_step_deg": fr.get("spin_step_deg", 22.5),
                            "spin_count": len(paths)}
-        manifest["air_sweeper"]["levels"][str(lvl)] = {
+        manifest["windmill"]["levels"][str(lvl)] = {
             "cell": meta["cell"],
             "px_per_tile": meta["px_per_tile"],
             "anchor": [round(meta["cell"] - meta["anchor"][0], 2), meta["anchor"][1]],
@@ -417,11 +417,11 @@ def main():
             "files": files,
         }
         contact_sheet([os.path.join(ROOT, files[k]["path"]) for k in sorted(files)],
-                      160, 1, os.path.join(ASSETS, "atlas", "air_sweeper_%s.webp" % key))
+                      160, 1, os.path.join(ASSETS, "atlas", "windmill_%s.webp" % key))
 
-    # ---------------- xbow (16 angles) and inferno (8 angles, beam)
-    for kind, folder, key_name in (("xbow", "xbow", "muzzle"),
-                                   ("inferno_tower", "inferno_tower", "beam")):
+    # ---------------- ballista (16 angles) and inferno (8 angles, beam)
+    for kind, folder, key_name in (("ballista", "ballista", "muzzle"),
+                                   ("sun_lighthouse", "sun_lighthouse", "beam")):
         for meta in load_metas(kind):
             lvl = meta["level"]
             key = "lvl%02d" % lvl
@@ -446,8 +446,8 @@ def main():
             contact_sheet([os.path.join(ROOT, files[k]["path"]) for k in sorted(files)],
                           128, 4, os.path.join(ASSETS, "atlas", "%s_%s.webp" % (folder, key)))
 
-    # ---------------- hidden tesla (deployed + hidden) and bomb tower
-    for kind, folder in (("hidden_tesla", "hidden_tesla"), ("bomb_tower", "bomb_tower")):
+    # ---------------- hidden lightning_rod (deployed + hidden) and bomb tower
+    for kind, folder in (("lightning_rod", "lightning_rod"), ("bomb_thrower", "bomb_thrower")):
         for meta in load_metas(kind):
             lvl = meta["level"]
             key = "lvl%02d" % lvl
@@ -469,13 +469,13 @@ def main():
             contact_sheet([os.path.join(ROOT, files[k]["path"]) for k in sorted(files)],
                           160, 2, os.path.join(ASSETS, "atlas", "%s_%s.webp" % (folder, key)))
 
-    # ---------------- one view per level (clan castle, wizard tower, workshop...)
-    for kind, folder in (("clan_castle", "clan_castle"), ("wizard_tower", "wizard_tower"),
-                         ("laboratory", "laboratory"),
-                         ("spell_factory", "spell_factory"),
-                         ("dark_spell_factory", "dark_spell_factory"),
-                         ("dark_barracks", "dark_barracks"),
-                         ("hero_altar", "hero_altar")):
+    # ---------------- one view per level (clan castle, charoplet tower, workshop...)
+    for kind, folder in (("sky_fortress", "sky_fortress"), ("charodey_tower", "charodey_tower"),
+                         ("troop_workshop", "troop_workshop"),
+                         ("spell_cauldron", "spell_cauldron"),
+                         ("dark_cauldron", "dark_cauldron"),
+                         ("lair", "lair"),
+                         ("heroes_hall", "heroes_hall")):
         for meta in load_metas(kind):
             lvl = meta["level"]
             key = "lvl%02d" % lvl
@@ -501,11 +501,11 @@ def main():
             contact_sheet([os.path.join(ROOT, files[k]["path"]) for k in sorted(files)],
                           160, 1, os.path.join(ASSETS, "atlas", "%s_%s.webp" % (folder, key)))
 
-    # ---------------- barracks (one view per level)
-    for meta in load_metas("barracks"):
+    # ---------------- training_yard (one view per level)
+    for meta in load_metas("training_yard"):
         lvl = meta["level"]
         key = "lvl%02d" % lvl
-        outdir = os.path.join(ASSETS, "barracks", key)
+        outdir = os.path.join(ASSETS, "training_yard", key)
         files = {}
         imgs = []
         for name, fr in meta["frames"].items():
@@ -513,7 +513,7 @@ def main():
             out = save_webp(im, os.path.join(outdir, "main.webp"))
             imgs.append(im)
             files[name] = {"path": rel(out), "angle": 0}
-        manifest["barracks"]["levels"][str(lvl)] = {
+        manifest["training_yard"]["levels"][str(lvl)] = {
             "cell": meta["cell"],
             "px_per_tile": meta["px_per_tile"],
             "anchor": [round(meta["cell"] - meta["anchor"][0], 2), meta["anchor"][1]],
@@ -521,13 +521,13 @@ def main():
             "files": files,
         }
         contact_sheet([os.path.join(ROOT, files[k]["path"]) for k in sorted(files)],
-                      160, 1, os.path.join(ASSETS, "atlas", "barracks_%s.webp" % key))
+                      160, 1, os.path.join(ASSETS, "atlas", "training_yard_%s.webp" % key))
 
     # ---------------- army camp / airship (4 propeller frames per level)
-    for meta in load_metas("army_camp"):
+    for meta in load_metas("airship"):
         lvl = meta["level"]
         key = "lvl%02d" % lvl
-        outdir = os.path.join(ASSETS, "army_camp", key)
+        outdir = os.path.join(ASSETS, "airship", key)
         files = {}
         imgs = []
         for name, fr in meta["frames"].items():
@@ -542,7 +542,7 @@ def main():
                            "spin": paths,
                            "spin_step_deg": fr.get("spin_step_deg", 22.5),
                            "spin_count": len(paths)}
-        manifest["army_camp"]["levels"][str(lvl)] = {
+        manifest["airship"]["levels"][str(lvl)] = {
             "cell": meta["cell"],
             "px_per_tile": meta["px_per_tile"],
             "anchor": [round(meta["cell"] - meta["anchor"][0], 2), meta["anchor"][1]],
@@ -550,10 +550,10 @@ def main():
             "files": files,
         }
         contact_sheet([os.path.join(ROOT, files[k]["path"]) for k in sorted(files)],
-                      160, 1, os.path.join(ASSETS, "atlas", "army_camp_%s.webp" % key))
+                      160, 1, os.path.join(ASSETS, "atlas", "airship_%s.webp" % key))
 
-    # ---------------- single-frame buildings (hut, mortar)
-    for kind, folder in (("builder_hut", "builder_hut"),):
+    # ---------------- single-frame buildings (hut, rock_thrower)
+    for kind, folder in (("masters_house", "masters_house"),):
         for meta in load_metas(kind):
             lvl = meta["level"]
             key = "lvl%02d" % lvl
@@ -596,11 +596,11 @@ def main():
             print("keep extra manifest keys skipped:", exc)
     with open(out_manifest, "w") as f:
         json.dump(manifest, f, indent=1)
-    nc = sum(len(l["files"]) for l in manifest["cannon"]["levels"].values())
+    nc = sum(len(l["files"]) for l in manifest["yadrostrel"]["levels"].values())
     nf = sum(len(l["frames"]) * 3 for l in manifest["fire"]["levels"].values())
     nw = sum(len(l["files"]) for l in manifest["wall"]["levels"].values())
     print("manifest:", rel(out_manifest))
-    print("cannon frames:", nc, "fire frames:", nf, "wall frames:", nw)
+    print("yadrostrel frames:", nc, "fire frames:", nf, "wall frames:", nw)
 
 
 if __name__ == "__main__":

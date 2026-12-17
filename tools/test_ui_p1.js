@@ -389,7 +389,7 @@ class FakeEl {
           canShowAd() { return true; },
           syncPurchases() { return Promise.resolve({ ok: true, orders: [] }); }
         },
-        Data: { buildings: { townhall: { name: 'Цитадель' } } },
+        Data: { buildings: { citadel: { name: 'Цитадель' } } },
         Bus: { on() {}, emit() {} },
         State: state,
         UI: {
@@ -454,6 +454,15 @@ class FakeEl {
   const tut = read('js/ui/tutorial.js');
   ok('tutorial.js: prefers-reduced-motion отключает пульсацию кольца',
     /@media \(prefers-reduced-motion:reduce\)/.test(tut) && /#tut-ring\{animation:none;\}/.test(tut));
+}
+
+/* ================= 10. Профиль: центрирование блоков на широком экране ================= */
+{
+  const prof = read('js/ui/profile.js');
+  ok('profile: облачный ряд, предупреждение и «Прогресс» центрируются (margin auto)',
+    /\.prof-cloud-row\{[^}]*margin:0 auto 10px/.test(prof) &&
+    /\.prof-recovery-warn\{[^}]*margin:0 auto 10px/.test(prof) &&
+    /\.prof-progress-btn\{[^}]*margin:0 auto 10px/.test(prof));
 }
 
 if (fail) {

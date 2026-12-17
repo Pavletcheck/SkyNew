@@ -345,20 +345,20 @@
   function isFlying(id, def) {
     if (def && (def.flying || def.isAir)) return true;
     if (def && def.role === 'air') return true;
-    return /dragon|balloon|minion|lava|hound|healer|bat|edrag/.test(id);
+    return /sky_serpent|dirizhablik|bes|lava|hound|tselitel|bat|edrag/.test(id);
   }
 
   function roleOf(id, def) {
     const s = (id + ' ' + ((def && def.role) || '')).toLowerCase();
-    if (/wall_breaker|wallbreaker|bomber/.test(s)) return 'wallbreaker';
-    if (/healer|support/.test(s)) return 'healer';
-    if (/goblin/.test(s)) return 'goblin';
-    if ((def && def.role === 'tank') || /giant|golem|hog|balloon|dragon|lava|hound|lancer|pekka|titan|yeti/.test(s)) return 'defense';
+    if (/gromoboy|wallbreaker|bomber/.test(s)) return 'wallbreaker';
+    if (/tselitel|support/.test(s)) return 'tselitel';
+    if (/skripun/.test(s)) return 'skripun';
+    if ((def && def.role === 'tank') || /velikan|stone_guard|kavaleriya|dirizhablik|sky_serpent|lava|hound|lancer|pekka|titan|yeti/.test(s)) return 'defense';
     return 'any';
   }
 
   /* ================= спрайты зданий ================= */
-  const ROTATING_DEFENSE = /^(cannon|mortar|archer_tower|xbow|inferno|air_defense)/;
+  const ROTATING_DEFENSE = /^(yadrostrel|rock_thrower|arbalest_tower|ballista|inferno|sky_shield)/;
 
   function wallShapeFromMask(mask) {
     const n = (mask & 1) ? 1 : 0;
@@ -554,7 +554,7 @@
     const def = b.def || {};
     const cat = def.category || 'other';
     const base = def.color || '#c9a06a';
-    const big = cat === 'other' && b.type === 'townhall';
+    const big = cat === 'other' && b.type === 'citadel';
     const height = big ? 30 : cat === 'defense' ? 22 : cat === 'storage' ? 19 : cat === 'army' ? 18 : 14;
 
     isoShadow(c, w * 0.82, h * 0.82, 0.2);
@@ -775,9 +775,9 @@
     if (def.category !== 'resource' && def.category !== 'storage') return null;
     if (def.resource && LOOT_COLOR[def.resource]) return def.resource;
     const t = b.type;
-    if (t === 'gold_mine' || t === 'gold_storage') return 'gold';
-    if (t === 'elixir_collector' || t === 'elixir_storage') return 'elixir';
-    if (t === 'dark_drill' || t === 'dark_storage') return 'dark';
+    if (t === 'gold_vein' || t === 'gold_barn') return 'gold';
+    if (t === 'cloud_catcher' || t === 'ether_storage') return 'elixir';
+    if (t === 'deep_drill' || t === 'mrak_storage') return 'dark';
     return null;
   }
 
@@ -827,7 +827,7 @@
       // Fallback: ратуша держит остаток, если профильных зданий нет.
       if (!list.length) {
         for (let i = 0; i < S.buildings.length; i++) {
-          if (S.buildings[i].type === 'townhall') { list.push(S.buildings[i]); break; }
+          if (S.buildings[i].type === 'citadel') { list.push(S.buildings[i]); break; }
         }
       }
       if (!list.length) continue;
@@ -1144,8 +1144,8 @@
       b.multiT = 0;         // Инферно: сек непрерывного огня
       b.beamTargets = null; // Инферно: цели мультилучей (для отрисовки)
       b.deathBlastDone = false;
-      b.emerge = /tesla/.test(b.type) ? 0 : 1;
-      b.isTesla = /tesla/.test(b.type);
+      b.emerge = /lightning_rod/.test(b.type) ? 0 : 1;
+      b.isTesla = /lightning_rod/.test(b.type);
       b.isSweeper = meta.damageType === 'push' || /sweeper/.test(b.type);
       b.isInferno = meta.damageType === 'beam' || /inferno/.test(b.type);
       b.aim = 0;
@@ -1706,7 +1706,7 @@
 
   function cloneableUnit(u) {
     if (!u || u.dead || u.temporary || u.clone) return false;
-    if (u.role === 'healer') return false;
+    if (u.role === 'tselitel') return false;
     if (S.heroSet && S.heroSet[u.id]) return false;
     if (u.def && (u.def.kind === 'hero' || u.def.kind === 'support')) return false;
     return true;
@@ -1841,7 +1841,7 @@
     let pools;
     if (u.role === 'defense') {
       pools = [S.defenses, S.buildings];
-    } else if (u.role === 'goblin') {
+    } else if (u.role === 'skripun') {
       pools = [S.buildings.filter(b => b.def && (b.def.category === 'resource' || b.def.category === 'storage')), S.buildings];
     } else {
       pools = [S.buildings];
@@ -2122,21 +2122,21 @@
         }
       }
     }
-    if (b.type === 'townhall') S.thDown = true;
+    if (b.type === 'citadel') S.thDown = true;
     if (!b.wall) S.destroyed++;
     addEffect('explosion', b.cx, b.cy, 0.55, b.w >= 4 ? 46 : 30);
     for (let i = 0; i < 4; i++) {
       addEffect('puff', b.cx + (Math.random() - 0.5) * b.w, b.cy + (Math.random() - 0.5) * b.h, 0.9, 16 + Math.random() * 14);
     }
     sfx('boom');
-    if (b.def && b.def.category === 'defense' && b.type !== 'townhall') {
+    if (b.def && b.def.category === 'defense' && b.type !== 'citadel') {
       // небольшая «пушистая» волна от разрушенной обороны
       addEffect('explosion', b.cx, b.cy, 0.75, 22);
     }
     // Бомбовая башня взрывается при разрушении войсками.
     // Если её снесло заклинанием — запал гаснет (BOMB_DEATH_ON_SPELL = false),
     // чтобы молния/яд не наносили неожиданный урон своим же войскам.
-    if (b.type === 'bomb_tower' && (cause !== 'spell' || BOMB_DEATH_ON_SPELL)) {
+    if (b.type === 'bomb_thrower' && (cause !== 'spell' || BOMB_DEATH_ON_SPELL)) {
       bombTowerBlast(b);
     }
     updateScore();
@@ -2203,7 +2203,7 @@
       damageBuilding(b, dmg);
       addEffect('slash', tp.x, tp.y, 0.16, 10);
     }
-    if (u.role !== 'healer') {
+    if (u.role !== 'tselitel') {
       if (Math.random() < 0.24) sfx('shoot');
     }
     if (dist < 0.2) {
@@ -2300,7 +2300,7 @@
       if (u.x < 0) u.x = 0; else if (u.x > N) u.x = N;
       if (u.y < 0) u.y = 0; else if (u.y > N) u.y = N;
 
-      if (u.role === 'healer') { updateHealer(u, dt); continue; }
+      if (u.role === 'tselitel') { updateHealer(u, dt); continue; }
 
       if (!u.target || u.target.destroyed || u.target.hidden) {
         if (u.role === 'wallbreaker') pickWallBreakerTarget(u);
@@ -2407,7 +2407,7 @@
         addEffect('puff', u.x, u.y, 0.65, 14);
       }
       addEffect('spark', t.x, t.y, 0.3, 18);
-      sfx('tesla');
+      sfx('lightning_rod');
       return;
     }
 
@@ -2431,7 +2431,7 @@
       for (let i = 0; i < 4; i++) {
         addEffect('puff', t.x + (Math.random() - 0.5) * radius, t.y + (Math.random() - 0.5) * radius, 0.8, 12);
       }
-      sfx('tesla');
+      sfx('lightning_rod');
       return;
     }
 
@@ -2467,7 +2467,7 @@
         for (let i = 0; i < 3; i++) addEffect('puff', target.x, target.y, 0.45, 10);
       }
       addEffect('spark', t.x, t.y, 0.3, 22);
-      sfx('tesla');
+      sfx('lightning_rod');
       return;
     }
 
@@ -2558,7 +2558,7 @@
     const dx = to.x - from.x, dy = to.y - from.y;
     const dist = Math.hypot(dx, dy);
     let dur = clamp(dist / 12, 0.09, 0.5);
-    if (kind === 'bomb' || kind === 'boulder' || kind === 'mortar') dur = clamp(dist / 7, 0.35, 0.9);
+    if (kind === 'bomb' || kind === 'boulder' || kind === 'rock_thrower') dur = clamp(dist / 7, 0.35, 0.9);
     const arc = dur > 0.35 ? Math.min(40, dist * 9) : 0;
     S.projectiles.push({
       kind,
@@ -2917,7 +2917,7 @@
     // пересчитываем пути: теперь к цели можно пройти через стены
     for (let i = 0; i < S.units.length; i++) {
       const u = S.units[i];
-      if (u.dead || u.role === 'healer') continue;
+      if (u.dead || u.role === 'tselitel') continue;
       if (u.target && u.target.wall && (u.target.jumpedUntil > S.clock)) u.target = null;
       u.path = null;
       u.pathT = 0;
@@ -3047,7 +3047,7 @@
       }
       S.lightningFx.push({ x, y, t: 0, dur: 0.55, seed: Math.random() * 1000 });
       addEffect('explosion', x, y, 0.5, 30 + r * 8);
-      sfx('tesla');
+      sfx('lightning_rod');
     } else if (id === 'quake') {
       applyQuake(sp, st);
     } else if (id === 'bones') {
@@ -5006,13 +5006,13 @@
         // чтобы не перекрывать их и не попадать в depth-sort.
         return;
       } else {
-        const teslaHidden = !!(b.isTesla && b.emerge < 0.45);
-        const state = teslaHidden ? 'hidden' : 'main';
+        const lightning_rodHidden = !!(b.isTesla && b.emerge < 0.45);
+        const state = lightning_rodHidden ? 'hidden' : 'main';
         const spin = !!(Sky.Assets && Sky.Assets.hasSpin && Sky.Assets.hasSpin(b.type));
         const spinFrame = spin ? Math.floor(now / 1000 * 2) : null;
         const sp = spriteFor(b, defenseAngle(b), spinFrame, state);
         let sc = 1, dy = 0;
-        if (b.isTesla && !teslaHidden && b.emerge < 1) {
+        if (b.isTesla && !lightning_rodHidden && b.emerge < 1) {
           const k = Math.max(0, Math.min(1, (b.emerge - 0.45) / 0.55));
           sc = 0.82 + 0.18 * k;
           dy = (1 - k) * 8;
@@ -5318,7 +5318,7 @@
           ctx.fill();
           ctx.restore();
         }
-        if (u.role === 'healer' && u.atkCd > 0.35) {
+        if (u.role === 'tselitel' && u.atkCd > 0.35) {
           ctx.save();
           ctx.globalAlpha = 0.5;
           ctx.strokeStyle = '#8ef0a4';
@@ -5334,7 +5334,7 @@
 
     const big = u.housing >= 20 ? 1.7 : u.housing >= 10 ? 1.45 : u.housing >= 5 ? 1.22 : 1;
     const r = 10 * big;
-    const bob = Math.sin(now * 0.006 + u.bob) * (u.role === 'healer' ? 2.5 : 1.2);
+    const bob = Math.sin(now * 0.006 + u.bob) * (u.role === 'tselitel' ? 2.5 : 1.2);
     const lift = (u.flying ? 24 : 0) + jumpLift;
     const y = p.y - r * 1.1 - lift + bob;
 
@@ -5400,7 +5400,7 @@
     ctx.beginPath();
     ctx.arc(0, -r * 0.38, r * 0.72, Math.PI * 1.03, Math.PI * 1.97);
     ctx.closePath();
-    ctx.fillStyle = u.role === 'healer' ? '#ffffff' : shade(col, -8);
+    ctx.fillStyle = u.role === 'tselitel' ? '#ffffff' : shade(col, -8);
     ctx.fill();
     ctx.stroke();
 
@@ -5419,7 +5419,7 @@
     ctx.stroke();
 
     // оружие / посох
-    if (u.role === 'healer') {
+    if (u.role === 'tselitel') {
       ctx.strokeStyle = '#f3f6ff';
       ctx.lineWidth = 3;
       ctx.beginPath();
@@ -5469,7 +5469,7 @@
     ctx.restore();
 
     // индикатор лечения
-    if (u.role === 'healer' && u.atkCd > 0.35) {
+    if (u.role === 'tselitel' && u.atkCd > 0.35) {
       ctx.save();
       ctx.globalAlpha = 0.55;
       ctx.strokeStyle = '#8ef0a4';
@@ -6396,7 +6396,7 @@
       if (b.y < minY) minY = b.y;
       if (b.x + b.w > maxX) maxX = b.x + b.w;
       if (b.y + b.h > maxY) maxY = b.y + b.h;
-      if (b.type === 'townhall' && !th) th = b;
+      if (b.type === 'citadel' && !th) th = b;
     }
     // Небольшой запас по краям базы.
     minX -= 1; minY -= 1; maxX += 1; maxY += 1;
@@ -6507,7 +6507,7 @@
       // Заранее тянем обломки, чтобы после разрушения не было процедурного fallback.
       if (A.destroyed) A.destroyed(b.type, b.level || 1, 0);
       if (A.hasSpin && A.hasSpin(b.type)) A.getSpin(b.type, b.level || 1, null, 0, 0);
-      if (b.type === 'hidden_tesla') A.get(b.type, b.level || 1, 0, null, null, null, 'hidden');
+      if (b.type === 'lightning_rod') A.get(b.type, b.level || 1, 0, null, null, null, 'hidden');
     }
   }
 
@@ -6665,12 +6665,12 @@
   /* ================= запасная база ================= */
   function fallbackEnemy(th) {
     const buildings = [];
-    const def = (Sky.Data && Sky.Data.buildings && Sky.Data.buildings.townhall) || null;
+    const def = (Sky.Data && Sky.Data.buildings && Sky.Data.buildings.citadel) || null;
     const w = def && def.size ? def.size[0] : 4;
     const h = def && def.size ? def.size[1] : 4;
     buildings.push({
-      type: 'townhall', level: th, x: Math.floor((N - w) / 2), y: Math.floor((N - h) / 2),
-      w, h, hp: 1000, maxHp: 1000, def: def || { id: 'townhall', category: 'other', size: [4, 4], color: '#e8c06a' },
+      type: 'citadel', level: th, x: Math.floor((N - w) / 2), y: Math.floor((N - h) / 2),
+      w, h, hp: 1000, maxHp: 1000, def: def || { id: 'citadel', category: 'other', size: [4, 4], color: '#e8c06a' },
       ld: {}
     });
     return {

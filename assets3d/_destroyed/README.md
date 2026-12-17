@@ -7,8 +7,8 @@
 
 | | |
 |---|---|
-| типов | **27** (включая `wall`; `builder_hut` — 1 уровень) |
-| кадров | **271** (cannon — 2 ракурса × 10 ур., остальные 1 × 10) |
+| типов | **27** (включая `wall`; `masters_house` — 1 уровень) |
+| кадров | **271** (yadrostrel — 2 ракурса × 10 ур., остальные 1 × 10) |
 | WebP | **14.67 МБ** (среднее 55 КБ; 512 — ~50 КБ, 640 — ~65 КБ, 768 — ~90 КБ) |
 | сырые PNG | 31.8 МБ (`_destroyed/_raw/`, можно удалить) |
 | весь `_destroyed/` | 46.8 МБ |
@@ -47,7 +47,7 @@ assets3d/_destroyed/
 * высота над землёй: ≈0.25 тайла у 3×3/4×4 (≈16 px в игре), у 1×1 ниже;
   вертикальных стен/крыши/корпуса нет.
 
-Летающие типы (`army_camp`, `air_sweeper`) — обломки на земле: ткань/панели,
+Летающие типы (`airship`, `windmill`) — обломки на земле: ткань/панели,
 лопасти, балки. Ничего не парит.
 
 ## 3. Воспроизведение
@@ -73,7 +73,7 @@ python assets3d\tools\encode_destroyed.py
   "note": "Low passable rubble...",
   "camera": { "flip_x_on_export": true, "px_per_tile": 164.56, "...": "..." },
   "types": {
-    "cannon": {
+    "yadrostrel": {
       "footprint": [3, 3],
       "angles": [0.0, 90.0],
       "levels": {
@@ -83,7 +83,7 @@ python assets3d\tools\encode_destroyed.py
           "anchor": [256.0, 312.32],
           "content_bbox": [119, 223, 394, 399],
           "files": {
-            "ang000": {"path": "assets3d/_destroyed/cannon/lvl01/ang000.webp", "angle": 0.0}
+            "ang000": {"path": "assets3d/_destroyed/yadrostrel/lvl01/ang000.webp", "angle": 0.0}
           }
         }
       }

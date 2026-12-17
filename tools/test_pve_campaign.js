@@ -24,7 +24,7 @@ vm.createContext(ctx);
 
 const files = [
   'js/config.js', 'js/core/iso.js', 'js/core/bus.js', 'js/core/scenes.js',
-  'js/data/buildings.js', 'js/data/traps.js', 'js/data/units.js', 'js/data/townhall.js',
+  'js/data/buildings.js', 'js/data/traps.js', 'js/data/units.js', 'js/data/citadel.js',
   'js/data/spells.js', 'js/data/index.js', 'js/data/econ.js',
   'js/pve/levels.js', 'js/pve/layouts_data.js', 'js/pve/layouts.js', 'js/pve/campaign.js',
   'js/core/state.js',
@@ -165,11 +165,11 @@ function play(id, stars, percent) {
   fresh();
   const g = S.game;
   g.pve = { stars: { 20: 3 } };
-  const thb = g.buildings.find(b => b.type === 'townhall');
+  const thb = g.buildings.find(b => b.type === 'citadel');
   thb.level = 4;
   thb.upTo = null;
   thb.upEnd = null;
-  g.buildings = g.buildings.filter(b => b.type === 'townhall');
+  g.buildings = g.buildings.filter(b => b.type === 'citadel');
 
   let trapType = null;
   for (const id in Sky.Data.buildings) {
@@ -189,7 +189,7 @@ function play(id, stars, percent) {
     upTo: null, upEnd: null, lastCollect: Date.now(), stored: 0
   });
   g.buildings.push({
-    uid: g.nextUid++, type: 'builder_hut', x: 12, y: 10, level: S.maxLevelFor('builder_hut'),
+    uid: g.nextUid++, type: 'masters_house', x: 12, y: 10, level: S.maxLevelFor('masters_house'),
     upTo: null, upEnd: null, lastCollect: Date.now(), stored: 0
   });
   const gate = S.citadelGate(5);
@@ -200,7 +200,7 @@ function play(id, stars, percent) {
 
   // Обычное max-здание всё ещё считается.
   g.buildings.push({
-    uid: g.nextUid++, type: 'cannon', x: 20, y: 20, level: S.maxLevelFor('cannon'),
+    uid: g.nextUid++, type: 'yadrostrel', x: 20, y: 20, level: S.maxLevelFor('yadrostrel'),
     upTo: null, upEnd: null, lastCollect: Date.now(), stored: 0
   });
   ok('гейт: обычное здание на максимуме считается',
@@ -371,7 +371,7 @@ function play(id, stars, percent) {
   const origX = a.buildings[0].x;
   const origWalls = a.walls.length;
   a.buildings[0].x = 99;
-  a.buildings.push({ type: 'cannon', x: 0, y: 0, level: 1, w: 3, h: 3 });
+  a.buildings.push({ type: 'yadrostrel', x: 0, y: 0, level: 1, w: 3, h: 3 });
   if (a.walls[0]) a.walls[0].x = 77;
   a.loot.gold = 1;
   if (a.meta && Array.isArray(a.meta.gateCells)) a.meta.gateCells.push({ x: 1, y: 1 });
@@ -496,7 +496,7 @@ function play(id, stars, percent) {
     const origBuild = Sky.PveLayouts && Sky.PveLayouts.build;
     try {
       const rawWall = { type: 'wall', x: 2, y: 2, level: 1, wall: true };
-      const rawTH = { type: 'townhall', x: 5, y: 5, level: 1 };
+      const rawTH = { type: 'citadel', x: 5, y: 5, level: 1 };
       const rawOnlyWall = { type: 'wall', x: 3, y: 3, level: 1, wall: true };
       if (Sky.PveLayouts) {
         Sky.PveLayouts.build = function (lv) {

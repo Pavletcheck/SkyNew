@@ -4,7 +4,7 @@ SkyNew muzzle flash — 3-frame overlay, rendered in the barrel's local frame.
 The flash is built with the muzzle at the origin and +X along the barrel, then
 parented to the barrel object, so it follows the 16 turret angles and the
 8 degree barrel tilt. Rendered on a 192x192 canvas whose centre is the muzzle
-(tiny ortho camera at 116.4 px/unit, same scale as the cannon sprites), so the
+(tiny ortho camera at 116.4 px/unit, same scale as the yadrostrel sprites), so the
 game can blit it straight onto the muzzle point of any level.
 
 Frames:

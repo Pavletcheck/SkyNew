@@ -101,7 +101,7 @@
     return safe(function () { return Sky.State.thLevel ? Sky.State.thLevel() : 1; }, 1);
   }
   function thName() {
-    const d = Sky.Data && Sky.Data.buildings && Sky.Data.buildings.townhall;
+    const d = Sky.Data && Sky.Data.buildings && Sky.Data.buildings.citadel;
     return (d && d.name) || 'Цитадель';
   }
 
@@ -224,7 +224,7 @@
       progress: armyFull
     },
     {
-      id: 'spell_factory', group: 'army', title: 'Котёл чар', icon: 'elixir',
+      id: 'spell_cauldron', group: 'army', title: 'Котёл чар', icon: 'elixir',
       desc: 'Построй Котёл чар', goal: 1, reward: 3,
       hint: 'Построй Котёл чар',
       progress: function () {

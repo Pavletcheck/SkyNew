@@ -18,7 +18,7 @@ vm.createContext(ctx);
 
 const files = [
   'js/config.js', 'js/core/iso.js', 'js/core/bus.js', 'js/core/scenes.js',
-  'js/data/buildings.js', 'js/data/traps.js', 'js/data/units.js', 'js/data/townhall.js',
+  'js/data/buildings.js', 'js/data/traps.js', 'js/data/units.js', 'js/data/citadel.js',
   'js/data/spells.js', 'js/data/index.js', 'js/data/econ.js',
   'js/core/state.js', 'js/battle/enemybase.js', 'js/core/match.js', 'js/battle/battle.js'
 ];
@@ -85,7 +85,7 @@ function baseUnit(id, opts) {
 function freshBattle() {
   const enemy = {
     th: 1,
-    buildings: [{ type: 'townhall', level: 1, x: 10, y: 10 }],
+    buildings: [{ type: 'citadel', level: 1, x: 10, y: 10 }],
     walls: [],
     loot: { gold: 0, elixir: 0, dark: 0 }
   };
@@ -207,9 +207,9 @@ function freshBattle() {
   S.heroSet = { king: true };
   S.clock = 0;
   const knight = baseUnit('knight', { x: 10.5, y: 10.5, hp: 50, maxHp: 100, housing: 1 });
-  const healer = baseUnit('healer', { role: 'healer', x: 10.6, y: 10.5 });
+  const tselitel = baseUnit('tselitel', { role: 'tselitel', x: 10.6, y: 10.5 });
   const hero = baseUnit('king', { def: { id: 'king', kind: 'hero', housing: 0 }, x: 10.4, y: 10.5, housing: 0 });
-  S.units = [knight, healer, hero];
+  S.units = [knight, tselitel, hero];
 
   const made = T.cloneFriendlyTroops(10.5, 10.5, { count: 5, duration: 4, radius: 3, lvl: 1 });
   ok('двойники: склонирован только обычный воин', made === 1, made);
@@ -232,7 +232,7 @@ function freshBattle() {
   // Гигант (housing 5) не влезает рядом с рыцарем в бюджет 5.
   S.units = [
     baseUnit('knight', { x: 10.5, y: 10.5, housing: 1 }),
-    baseUnit('giant', { def: { id: 'giant', kind: 'troop', housing: 5 }, x: 11.5, y: 10.5, housing: 5 })
+    baseUnit('velikan', { def: { id: 'velikan', kind: 'troop', housing: 5 }, x: 11.5, y: 10.5, housing: 5 })
   ];
   const mixed = T.cloneFriendlyTroops(10.5, 10.5, { count: 5, duration: 4, radius: 3 });
   ok('двойники: housing-бюджет не превышен', mixed === 1, mixed);
@@ -351,7 +351,7 @@ function freshBattle() {
     { moveDir: u.moveDir, face: u.face });
 
   // Стрелок: у ranged-атаки то же правило направления.
-  const shooter = baseUnit('archer', {
+  const shooter = baseUnit('arbalest', {
     x: 10.5, y: 10.5, range: 4, moveDir: 14, face: 1, anim: 0, atkCd: 0
   });
   u.dead = true;

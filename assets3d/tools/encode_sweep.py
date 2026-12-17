@@ -1,6 +1,6 @@
 """Encode a list of units tier by tier, then delete their raw PNGs (frees disk).
 
-    python assets3d/tools/encode_sweep.py knight,archer,goblin
+    python assets3d/tools/encode_sweep.py knight,arbalest,skripun
 
 Raw meta.json stays, so the manifest can always be rebuilt / re-rendered.
 """

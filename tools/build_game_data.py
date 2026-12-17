@@ -6,7 +6,7 @@
 Читает data-tables/csv/*.csv (локальные таблицы, вне публичного репозитория) и пишет:
   js/data/buildings.js   -> Sky.Data.buildings
   js/data/units.js       -> Sky.Data.units
-  js/data/townhall.js    -> Sky.Data.townHall
+  js/data/citadel.js    -> Sky.Data.townHall
   js/data/spells.js      -> Sky.Data.spells
   js/data/index.js       -> Sky.Data.meta
   BALANCE.md             -> человекочитаемая сводка
@@ -169,7 +169,7 @@ def research_lab_from_extra(text) -> int:
             continue
         name, raw = chunk.split(":", 1)
         key = name.strip().lower()
-        if "laboratory level" in key or "lab level" in key:
+        if "troop_workshop level" in key or "lab level" in key:
             return to_int(raw.strip(), 0) or 0
     return 0
 
@@ -250,113 +250,113 @@ SPELL_BY_NAME = group_by(SPELL_ROWS, "Юнит")
 # ---------------------------------------------------------------------------
 
 BUILDING_ORDER = [
-    "townhall", "wall", "cannon", "archer_tower", "mortar", "air_defense",
-    "wizard_tower", "air_sweeper", "hidden_tesla", "bomb_tower", "xbow",
-    "inferno_tower", "gold_mine", "elixir_collector", "dark_drill",
-    "gold_storage", "elixir_storage", "dark_storage", "army_camp", "barracks",
-    "dark_barracks", "spell_factory", "dark_spell_factory", "laboratory",
-    "clan_castle", "builder_hut", "hero_altar",
+    "citadel", "wall", "yadrostrel", "arbalest_tower", "rock_thrower", "sky_shield",
+    "charodey_tower", "windmill", "lightning_rod", "bomb_thrower", "ballista",
+    "sun_lighthouse", "gold_vein", "cloud_catcher", "deep_drill",
+    "gold_barn", "ether_storage", "mrak_storage", "airship", "training_yard",
+    "lair", "spell_cauldron", "dark_cauldron", "troop_workshop",
+    "sky_fortress", "masters_house", "heroes_hall",
 ]
 
 # id -> (категория, размер, имя для CSV (05/06/07), слаг группы)
 BUILDING_SPECS = [
-    dict(id="cannon", name="Пушка", table="def", src="Пушка", category="defense",
+    dict(id="yadrostrel", name="Пушка", table="def", src="Пушка", category="defense",
          size=(3, 3), color="#8b93a1", targets="ground", range=9, minRange=0,
          attackSpeed=0.8, damageType="single", splashRadius=0, projectile="cannonball",
          desc="Базовая наземная турель. Бьёт одну цель на короткой дистанции, дёшева и доступна с первого уровня ратуши."),
-    dict(id="archer_tower", name="Башня лучников", table="def", src="Башня лучников", category="defense",
+    dict(id="arbalest_tower", name="Башня лучников", table="def", src="Башня лучников", category="defense",
          size=(3, 3), color="#b08968", targets="both", range=10, minRange=0,
          attackSpeed=1.0, damageType="single", splashRadius=0, projectile="arrow",
          desc="Высокая башня с лучницами: достаёт и землю, и воздух, стреляет дальше пушки, но урон ниже."),
-    dict(id="mortar", name="Мортира", table="def", src="Мортира", category="defense",
+    dict(id="rock_thrower", name="Мортира", table="def", src="Мортира", category="defense",
          size=(3, 3), color="#6b7280", targets="ground", range=11, minRange=4,
          attackSpeed=5.0, damageType="splash", splashRadius=1.5, projectile="shell",
          desc="Навесной миномёт с уроном по площади. Вплотную к себе не попадает — у неё есть слепая зона."),
-    dict(id="air_defense", name="ПВО", table="def", src="ПВО", category="defense",
+    dict(id="sky_shield", name="ПВО", table="def", src="ПВО", category="defense",
          size=(3, 3), color="#7c9cb5", targets="air", range=10, minRange=0,
          attackSpeed=1.0, damageType="single", splashRadius=0, projectile="rocket",
          desc="Ракетная установка, работающая только по воздуху. Больно бьёт по драконам и шарам, но по земле бесполезна."),
-    dict(id="wizard_tower", name="Башня магов", table="def", src="Башня магов", category="defense",
+    dict(id="charodey_tower", name="Башня магов", table="def", src="Башня магов", category="defense",
          size=(3, 3), color="#7b6bb0", targets="both", range=7, minRange=0,
          attackSpeed=1.3, damageType="splash", splashRadius=1.2, projectile="magic",
          desc="Магическая башня с площадным уроном по земле и воздуху. Медленная, зато накрывает целые группы."),
-    dict(id="air_sweeper", name="Воздуходув", table="def", src="Воздуходув", category="defense",
+    dict(id="windmill", name="Воздуходув", table="def", src="Воздуходув", category="defense",
          size=(3, 3), color="#7fb2c9", targets="air", range=6, minRange=0,
          attackSpeed=0, damageType="push", splashRadius=0, projectile="wind",
          desc="Урона не наносит: потоком воздуха отталкивает воздушные войска и срывает вражеский тайминг."),
-    dict(id="hidden_tesla", name="Скрытая тесла", table="def", src="Скрытая тесла", category="defense",
+    dict(id="lightning_rod", name="Скрытая тесла", table="def", src="Скрытая тесла", category="defense",
          size=(2, 2), color="#5b6ee1", targets="both", range=7, minRange=0,
          attackSpeed=0.6, damageType="single", splashRadius=0, projectile="spark",
          desc="Не видна до подхода врага. Бьёт электричеством и по земле, и по воздуху, но радиус небольшой."),
-    dict(id="bomb_tower", name="Бомбовая башня", table="def", src="Бомбовая башня", category="defense",
+    dict(id="bomb_thrower", name="Бомбовая башня", table="def", src="Бомбовая башня", category="defense",
          size=(3, 3), color="#8a6d3b", targets="ground", range=7, minRange=0,
          attackSpeed=1.1, damageType="splash", splashRadius=1.5, projectile="bomb",
          desc="Кидает бомбы по наземным войскам, а после разрушения взрывается сама, задевая всё вокруг."),
-    dict(id="xbow", name="X-Bow", table="def", src="X-Bow", category="defense",
+    dict(id="ballista", name="X-Bow", table="def", src="X-Bow", category="defense",
          size=(3, 3), color="#6d5a3f", targets="both", range=10, minRange=0,
          attackSpeed=0.25, damageType="single", splashRadius=0, projectile="bolt",
          desc="Автоматическая установка с большой дальностью и ровным уроном. Дорогая, но отлично держит танков."),
-    dict(id="inferno_tower", name="Башня инферно", table="def", src="Башня инферно", category="defense",
+    dict(id="sun_lighthouse", name="Башня инферно", table="def", src="Башня инферно", category="defense",
          size=(2, 2), color="#d9622b", targets="both", range=9, minRange=0,
          attackSpeed=0.4, damageType="beam", splashRadius=0, projectile="beam",
          desc="Прожигает цель лучом: урон растёт, пока цель жива. Главное оружие против танков и героев."),
-    dict(id="gold_mine", name="Золотая шахта", table="res", src="Золотая шахта", category="resource",
+    dict(id="gold_vein", name="Золотая шахта", table="res", src="Золотая шахта", category="resource",
          size=(3, 3), color="#d4af37", resource="gold", targets="ground", range=0,
          attackSpeed=0, damageType="none", splashRadius=0, projectile="none",
          desc="Добывает золото сама и копит его, пока вы не соберёте. Лёгкая добыча для гоблинов."),
-    dict(id="elixir_collector", name="Коллектор эликсира", table="res", src="Коллектор эликсира", category="resource",
+    dict(id="cloud_catcher", name="Коллектор эликсира", table="res", src="Коллектор эликсира", category="resource",
          size=(3, 3), color="#b45fd8", resource="elixir", targets="ground", range=0,
          attackSpeed=0, damageType="none", splashRadius=0, projectile="none",
          desc="Автоматически качает эликсир и хранит его до сбора."),
-    dict(id="dark_drill", name="Тёмная буровая", table="res", src="Тёмная буровая", category="resource",
+    dict(id="deep_drill", name="Тёмная буровая", table="res", src="Тёмная буровая", category="resource",
          size=(3, 3), color="#6b3fa0", resource="dark", targets="ground", range=0,
          attackSpeed=0, damageType="none", splashRadius=0, projectile="none",
          desc="Медленно добывает тёмный эликсир — редкий ресурс для тёмных войск и героев."),
-    dict(id="gold_storage", name="Золотой склад", table="res", src="Золотой склад", category="storage",
+    dict(id="gold_barn", name="Золотой склад", table="res", src="Золотой склад", category="storage",
          size=(3, 3), color="#c9a227", resource="gold", targets="ground", range=0,
          attackSpeed=0, damageType="none", splashRadius=0, projectile="none",
          desc="Хранит золото и защищает часть запаса от разграбления. Ставьте под прикрытие обороны."),
-    dict(id="elixir_storage", name="Склад эликсира", table="res", src="Склад эликсира", category="storage",
+    dict(id="ether_storage", name="Склад эликсира", table="res", src="Склад эликсира", category="storage",
          size=(3, 3), color="#9b59b6", resource="elixir", targets="ground", range=0,
          attackSpeed=0, damageType="none", splashRadius=0, projectile="none",
          desc="Хранит эликсир. Обычно стоит в центре базы, подальше от края."),
-    dict(id="dark_storage", name="Тёмный склад", table="res", src="Тёмный склад", category="storage",
+    dict(id="mrak_storage", name="Тёмный склад", table="res", src="Тёмный склад", category="storage",
          size=(3, 3), color="#4b2e83", resource="dark", targets="ground", range=0,
          attackSpeed=0, damageType="none", splashRadius=0, projectile="none",
          desc="Единственное хранилище тёмного эликсира — цель номер один для любой атаки."),
-    dict(id="army_camp", name="Лагерь армии", table="army", src="Лагерь армии", category="army",
+    dict(id="airship", name="Лагерь армии", table="army", src="Лагерь армии", category="army",
          size=(4, 4), color="#7a8f3a", targets="ground", range=0,
          attackSpeed=0, damageType="none", splashRadius=0, projectile="none",
          desc="Определяет, сколько войск вообще помещается в армию: каждый лагерь даёт места под юнитов."),
-    dict(id="barracks", name="Казарма", table="army", src="Казарма", category="army",
+    dict(id="training_yard", name="Казарма", table="army", src="Казарма", category="army",
          size=(3, 3), color="#a8563a", targets="ground", range=0,
          attackSpeed=0, damageType="none", splashRadius=0, projectile="none",
          desc="Обучает обычные войска за эликсир. Уровень казармы открывает новых бойцов и ускоряет обучение."),
-    dict(id="dark_barracks", name="Тёмная казарма", table="army", src="Тёмная казарма", category="army",
+    dict(id="lair", name="Тёмная казарма", table="army", src="Тёмная казарма", category="army",
          size=(3, 3), color="#5a3a7a", targets="ground", range=0,
          attackSpeed=0, damageType="none", splashRadius=0, projectile="none",
          desc="Обучает тёмные войска за тёмный эликсир — от бесов до лавовых гончих."),
-    dict(id="spell_factory", name="Фабрика заклинаний", table="army", src="Фабрика заклинаний", category="army",
+    dict(id="spell_cauldron", name="Фабрика заклинаний", table="army", src="Фабрика заклинаний", category="army",
          size=(3, 3), color="#4f7fd0", targets="ground", range=0,
          attackSpeed=0, damageType="none", splashRadius=0, projectile="none",
          desc="Готовит заклинания за эликсир и хранит их. Уровень открывает новые заклинания и добавляет слоты."),
-    dict(id="dark_spell_factory", name="Тёмная фабрика заклинаний", table="army", src="Тёмная фабрика заклинаний", category="army",
+    dict(id="dark_cauldron", name="Тёмная фабрика заклинаний", table="army", src="Тёмная фабрика заклинаний", category="army",
          size=(3, 3), color="#6a4fa0", targets="ground", range=0,
          attackSpeed=0, damageType="none", splashRadius=0, projectile="none",
          desc="Готовит тёмные заклинания за тёмный эликсир, например яд."),
-    dict(id="laboratory", name="Лаборатория", table="army", src="Лаборатория", category="army",
+    dict(id="troop_workshop", name="Лаборатория", table="army", src="Лаборатория", category="army",
          size=(3, 3), color="#3f8f7a", targets="ground", range=0,
          attackSpeed=0, damageType="none", splashRadius=0, projectile="none",
          desc="Улучшает войска и заклинания: здесь растут их DPS, HP и сила эффектов."),
-    dict(id="clan_castle", name="Замок клана", table="army", src="Замок клана", category="army",
+    dict(id="sky_fortress", name="Замок клана", table="army", src="Замок клана", category="army",
          size=(4, 4), color="#9aa3ad", targets="ground", range=0,
          attackSpeed=0, damageType="none", splashRadius=0, projectile="none",
          desc="Хранит подкрепления соклановцев и защищает базу в бою. Уровень повышает вместимость."),
-    dict(id="builder_hut", name="Хижина бригады", table="none", src="", category="other",
+    dict(id="masters_house", name="Хижина бригады", table="none", src="", category="other",
          size=(2, 2), color="#c0873f", targets="ground", range=0,
          attackSpeed=0, damageType="none", splashRadius=0, projectile="none",
          desc="Даёт одну бригаду: чем больше хижин, тем больше улучшений идёт параллельно."),
-    dict(id="hero_altar", name="Алтарь героя", table="army", src="Зал героев", category="army",
+    dict(id="heroes_hall", name="Алтарь героя", table="army", src="Зал героев", category="army",
          size=(3, 3), color="#c9b037", targets="ground", range=0,
          attackSpeed=0, damageType="none", splashRadius=0, projectile="none",
          desc="Алтарь героя: здесь герои отдыхают после боя, восстанавливаются и получают новые уровни."),
@@ -367,30 +367,30 @@ BUILDING_SPECS = [
 # ---------------------------------------------------------------------------
 
 NAME_TO_ID = {
-    "Пушка": "cannon",
-    "Башня лучников": "archer_tower",
-    "Мортира": "mortar",
-    "ПВО": "air_defense",
-    "Башня магов": "wizard_tower",
-    "Воздуходув": "air_sweeper",
-    "Скрытая тесла": "hidden_tesla",
-    "Бомбовая башня": "bomb_tower",
-    "X-Bow": "xbow",
-    "Башня инферно": "inferno_tower",
-    "Золотая шахта": "gold_mine",
-    "Коллектор эликсира": "elixir_collector",
-    "Золотой склад": "gold_storage",
-    "Склад эликсира": "elixir_storage",
-    "Тёмная буровая": "dark_drill",
-    "Тёмный склад": "dark_storage",
-    "Лагерь армии": "army_camp",
-    "Казарма": "barracks",
-    "Тёмная казарма": "dark_barracks",
-    "Фабрика заклинаний": "spell_factory",
-    "Тёмная фабрика заклинаний": "dark_spell_factory",
-    "Лаборатория": "laboratory",
-    "Замок клана": "clan_castle",
-    "Зал героев": "hero_altar",
+    "Пушка": "yadrostrel",
+    "Башня лучников": "arbalest_tower",
+    "Мортира": "rock_thrower",
+    "ПВО": "sky_shield",
+    "Башня магов": "charodey_tower",
+    "Воздуходув": "windmill",
+    "Скрытая тесла": "lightning_rod",
+    "Бомбовая башня": "bomb_thrower",
+    "X-Bow": "ballista",
+    "Башня инферно": "sun_lighthouse",
+    "Золотая шахта": "gold_vein",
+    "Коллектор эликсира": "cloud_catcher",
+    "Золотой склад": "gold_barn",
+    "Склад эликсира": "ether_storage",
+    "Тёмная буровая": "deep_drill",
+    "Тёмный склад": "mrak_storage",
+    "Лагерь армии": "airship",
+    "Казарма": "training_yard",
+    "Тёмная казарма": "lair",
+    "Фабрика заклинаний": "spell_cauldron",
+    "Тёмная фабрика заклинаний": "dark_cauldron",
+    "Лаборатория": "troop_workshop",
+    "Замок клана": "sky_fortress",
+    "Зал героев": "heroes_hall",
     "Стена": "wall",
 }
 
@@ -410,8 +410,8 @@ def limits_by_th() -> dict[str, dict[int, int]]:
         for th in range(1, MAX_TH + 1):
             raw = (row.get(f"TH{th}") or "").strip().rstrip("*").strip()
             out[bid][th] = to_int(raw, 0) if raw not in ("", "-", "—") else 0
-    out["builder_hut"] = dict(BUILDER_HUT_LIMITS)
-    out["townhall"] = {th: 1 for th in range(1, MAX_TH + 1)}
+    out["masters_house"] = dict(BUILDER_HUT_LIMITS)
+    out["citadel"] = {th: 1 for th in range(1, MAX_TH + 1)}
     # стена: столбец «Стена» задаёт количество сегментов
     for th in range(1, MAX_TH + 1):
         out["wall"][th] = to_int(TH_ROWS[th]["Стен, шт"], 0) or 0
@@ -498,7 +498,7 @@ def build_army(spec) -> dict:
         th = to_int(row["Требуется TH"])
         if th is None or th > MAX_TH:
             continue
-        if spec["id"] == "hero_altar":
+        if spec["id"] == "heroes_hall":
             # Алтарь героя открывается вместе с Королём (TH7), даже если
             # в исходной таблице «Зал героев» стоит с TH4.
             th = max(th, HERO_ALTAR_UNLOCK)
@@ -507,19 +507,19 @@ def build_army(spec) -> dict:
         capacity = to_int(row["Вместимость"])
         if capacity is not None and capacity > 0:
             entry["capacity"] = capacity
-        if spec["id"] == "laboratory":
+        if spec["id"] == "troop_workshop":
             entry["capacity"] = lvl
             entry["labLevel"] = lvl
-        if spec["id"] == "dark_spell_factory":
+        if spec["id"] == "dark_cauldron":
             entry["capacity"] = lvl
-        if spec["id"] == "clan_castle":
+        if spec["id"] == "sky_fortress":
             spells = parse_extra(row["Доп. параметры"], "Spell Capacity")
             if spells:
                 entry["spellCapacity"] = int(spells)
-        if spec["id"] == "hero_altar":
+        if spec["id"] == "heroes_hall":
             slots = parse_extra(row["Доп. параметры"], "Hero Slots")
             entry["capacity"] = int(slots) if slots else 1
-        if spec["id"] in ("barracks", "dark_barracks"):
+        if spec["id"] in ("training_yard", "lair"):
             # множитель времени обучения: 1.0 на 1 ур. и -2.5% за уровень
             entry["trainTime"] = round(max(0.6, 1.0 - 0.025 * (lvl - 1)), 2)
         entry["cost"] = nice(to_float(row["Стоимость"]))
@@ -533,7 +533,7 @@ def build_army(spec) -> dict:
 # ратуша, стены, хижина строителя
 # ---------------------------------------------------------------------------
 
-def build_townhall() -> dict:
+def build_citadel() -> dict:
     levels = []
     for th in range(1, MAX_TH + 1):
         row = TH_ROWS[th]
@@ -588,7 +588,7 @@ def build_wall() -> dict:
     return levels
 
 
-def build_builder_hut(spec) -> dict:
+def build_masters_house(spec) -> dict:
     # Хижины покупаются за кристаллы и не улучшаются: один уровень.
     return [{"lvl": 1, "th": 1, "hp": 250, "cost": 0, "currency": "gems", "time": 0}]
 
@@ -606,11 +606,11 @@ def build_buildings() -> tuple[dict, list[str]]:
     warnings: list[str] = []
     buildings: dict[str, dict] = {}
 
-    th_levels = build_townhall()
+    th_levels = build_citadel()
     wall_levels = build_wall()
 
-    buildings["townhall"] = {
-        "id": "townhall",
+    buildings["citadel"] = {
+        "id": "citadel",
         "name": "Ратуша",
         "category": "other",
         "size": [4, 4],
@@ -654,7 +654,7 @@ def build_buildings() -> tuple[dict, list[str]]:
         elif spec["table"] == "army":
             levels = build_army(spec)
         else:
-            levels = build_builder_hut(spec)
+            levels = build_masters_house(spec)
 
         if not levels:
             warnings.append(f"{spec['id']}: нет уровней для TH1-{MAX_TH}, здание пропущено")
@@ -689,7 +689,7 @@ def build_buildings() -> tuple[dict, list[str]]:
         }
         if spec.get("resource"):
             entity["resource"] = spec["resource"]
-        if spec["table"] == "army" and spec["id"] == "laboratory":
+        if spec["table"] == "army" and spec["id"] == "troop_workshop":
             entity["labLevel"] = True
         entity["levels"] = levels
         buildings[spec["id"]] = entity
@@ -717,74 +717,74 @@ def mult_for_level(lvl: int) -> float:
 
 
 UNIT_ORDER = [
-    "knight", "archer", "giant", "goblin", "wall_breaker", "balloon", "wizard",
-    "healer", "dragon", "lancer", "baby_dragon", "miner", "minion", "hog",
-    "valkyrie", "golem", "witch", "lava_hound", "bowler", "ice_golem",
+    "knight", "arbalest", "velikan", "skripun", "gromoboy", "dirizhablik", "charoplet",
+    "tselitel", "sky_serpent", "lancer", "young_serpent", "zemlekop", "bes", "kavaleriya",
+    "vihrevaya", "stone_guard", "zaklinatelnitsa", "flame_hound", "valunshchik", "frost_guard",
 ]
 
 UNIT_SPECS = [
     dict(id="knight", name="Рыцарь", src="Варвар", role="melee", cost=25, projectile="none",
-         color="#e0b060", barracks=1,
+         color="#e0b060", training_yard=1,
          desc="Дешёвый боец ближнего боя. Быстрый и хорошо работает большой группой."),
-    dict(id="archer", name="Лучница", src="Лучница", role="ranged", cost=50, projectile="arrow",
-         color="#d98fb0", barracks=2,
+    dict(id="arbalest", name="Лучница", src="Лучница", role="ranged", cost=50, projectile="arrow",
+         color="#d98fb0", training_yard=2,
          desc="Стреляет по земле и воздуху с безопасной дистанции, но очень хрупкая."),
-    dict(id="giant", name="Гигант", src="Гигант", role="tank", cost=250, projectile="none",
-         color="#c98b4b", barracks=3,
+    dict(id="velikan", name="Гигант", src="Гигант", role="tank", cost=250, projectile="none",
+         color="#c98b4b", training_yard=3,
          desc="Медленный танк, который идёт к обороне и принимает весь урон на себя."),
-    dict(id="goblin", name="Гоблин", src="Гоблин", role="melee", cost=50, projectile="none",
-         color="#7fae4d", barracks=4,
+    dict(id="skripun", name="Гоблин", src="Гоблин", role="melee", cost=50, projectile="none",
+         color="#7fae4d", training_yard=4,
          desc="Быстро бегает, бьёт слабо, зато обожает ресурсы и склады."),
-    dict(id="wall_breaker", name="Стенобой", src="Стенобой", role="melee", cost=100, projectile="none",
-         color="#b9b3a5", barracks=5,
+    dict(id="gromoboy", name="Стенобой", src="Стенобой", role="melee", cost=100, projectile="none",
+         color="#b9b3a5", training_yard=5,
          desc="Взрывается о стену и пробивает проход для остальной армии."),
-    dict(id="balloon", name="Шар", src="Шар", role="air", cost=250, projectile="bomb",
-         color="#c96a4a", barracks=6,
+    dict(id="dirizhablik", name="Шар", src="Шар", role="air", cost=250, projectile="bomb",
+         color="#c96a4a", training_yard=6,
          desc="Летит к обороне и сбрасывает бомбы: медленный, зато бьёт по площади и больно."),
-    dict(id="wizard", name="Маг", src="Маг", role="ranged", cost=400, projectile="magic",
-         color="#5f7fe0", barracks=7,
+    dict(id="charoplet", name="Маг", src="Маг", role="ranged", cost=400, projectile="magic",
+         color="#5f7fe0", training_yard=7,
          desc="Дальний маг с площадным уроном и по земле, и по воздуху."),
-    dict(id="healer", name="Лекарь", src="Лекарь", role="support", cost=500, projectile="heal",
-         color="#e8e2b0", barracks=8,
+    dict(id="tselitel", name="Лекарь", src="Лекарь", role="support", cost=500, projectile="heal",
+         color="#e8e2b0", training_yard=8,
          desc="Не атакует: висит позади и лечит наземные войска вокруг себя."),
-    dict(id="dragon", name="Дракон", src="Дракон", role="air", cost=2500, projectile="fire",
-         color="#7a4fd0", barracks=9,
+    dict(id="sky_serpent", name="Дракон", src="Дракон", role="air", cost=2500, projectile="fire",
+         color="#7a4fd0", training_yard=9,
          desc="Летающий танк с площадным уроном. Дорогой, но очень мощный."),
     dict(id="lancer", name="Латник", src="ПЕККА", role="melee", cost=3000, projectile="none",
-         color="#8fa7c9", barracks=10,
+         color="#8fa7c9", training_yard=10,
          desc="Тяжёлый латник: огромный урон и много HP, но идёт медленно."),
-    dict(id="baby_dragon", name="Дракончик", src="Малый дракон", role="air", cost=2000, projectile="fire",
-         color="#6fc7b0", barracks=11,
+    dict(id="young_serpent", name="Дракончик", src="Малый дракон", role="air", cost=2000, projectile="fire",
+         color="#6fc7b0", training_yard=11,
          desc="Летающий стрелок: без других драконов получает бонус к урону."),
-    dict(id="miner", name="Шахтёр", src="Шахтёр", role="melee", cost=1500, projectile="none",
-         color="#a07850", barracks=12,
+    dict(id="zemlekop", name="Шахтёр", src="Шахтёр", role="melee", cost=1500, projectile="none",
+         color="#a07850", training_yard=12,
          desc="Копает под землёй и выходит прямо под обороной, игнорируя стены."),
-    dict(id="minion", name="Бес", src="Миньон", role="air", cost=20, projectile="dark_bolt",
-         color="#6b4fa8", barracks=1, dark=True,
+    dict(id="bes", name="Бес", src="Миньон", role="air", cost=20, projectile="dark_bolt",
+         color="#6b4fa8", training_yard=1, dark=True,
          desc="Дешёвый воздушный стрелок. Хорош роем, но быстро падает от ПВО."),
-    dict(id="hog", name="Кавалерия", src="Хог", role="melee", cost=60, projectile="none",
-         color="#b06a3a", barracks=2, dark=True, jump_walls=True,
+    dict(id="kavaleriya", name="Кавалерия", src="Хог", role="melee", cost=60, projectile="none",
+         color="#b06a3a", training_yard=2, dark=True, jump_walls=True,
          desc="Быстрый всадник: перепрыгивает частокол и стены, не ломая их, и сразу атакует постройки внутри."),
-    dict(id="valkyrie", name="Валькирия", src="Валькирия", role="melee", cost=90, projectile="none",
-         color="#d07a3a", barracks=3, dark=True,
+    dict(id="vihrevaya", name="Валькирия", src="Валькирия", role="melee", cost=90, projectile="none",
+         color="#d07a3a", training_yard=3, dark=True,
          desc="Ближний бой с площадным уроном: крутит топор и задевает всех вокруг."),
-    dict(id="golem", name="Голем", src="Голем", role="tank", cost=250, projectile="none",
-         color="#8a7f6a", barracks=4, dark=True,
+    dict(id="stone_guard", name="Голем", src="Голем", role="tank", cost=250, projectile="none",
+         color="#8a7f6a", training_yard=4, dark=True,
          desc="Очень живучий танк; после смерти распадается на маленьких големят."),
-    dict(id="witch", name="Ведьма", src="Ведьма", role="ranged", cost=150, projectile="dark_bolt",
-         color="#4fa06a", barracks=5, dark=True,
+    dict(id="zaklinatelnitsa", name="Ведьма", src="Ведьма", role="ranged", cost=150, projectile="dark_bolt",
+         color="#4fa06a", training_yard=5, dark=True,
          desc="Призывает скелетов, которые отвлекают оборону и добивают раненых."),
-    dict(id="lava_hound", name="Лавовый гончий", src="Лавовый гончий", role="air", cost=300, projectile="none",
-         color="#d04a2a", barracks=6, dark=True,
+    dict(id="flame_hound", name="Лавовый гончий", src="Лавовый гончий", role="air", cost=300, projectile="none",
+         color="#d04a2a", training_yard=6, dark=True,
          desc="Летающий танк, который после гибели распадается на лавовых щенков."),
-    dict(id="bowler", name="Камнемёт", src="Боулер", role="ranged", cost=200, projectile="boulder",
-         color="#6a8fb0", barracks=7, dark=True,
+    dict(id="valunshchik", name="Камнемёт", src="Боулер", role="ranged", cost=200, projectile="boulder",
+         color="#6a8fb0", training_yard=7, dark=True,
          desc="Катает камни: урон по площади и по цели за первой."),
     # В источнике Ice Golem — TH11 и Логово 8. SkyNew сознательно оставляет
-    # его бонусным танком TH10; barracksNeedFor ограничивает требование
+    # его бонусным танком TH10; training_yardNeedFor ограничивает требование
     # максимумом Логова (7), поэтому боец доступен на TH10.
-    dict(id="ice_golem", name="Ледяной голем", src="Ледяной голем", role="tank", cost=350, projectile="none",
-         color="#7fd0e0", barracks=8, dark=True, unlock_override=10, max_level_override=1,
+    dict(id="frost_guard", name="Ледяной голем", src="Ледяной голем", role="tank", cost=350, projectile="none",
+         color="#7fd0e0", training_yard=8, dark=True, unlock_override=10, max_level_override=1,
          desc="Морозный танк: при гибели замораживает оборону вокруг себя."),
 ]
 
@@ -835,7 +835,7 @@ def build_unit_levels(spec) -> list[dict]:
         level_th = unlock if spec.get("unlock_override") else max(th, unlock)
         entry = {"lvl": lvl, "th": level_th}
         dps = to_float(row["DPS/эффект"])
-        if spec["id"] == "healer":
+        if spec["id"] == "tselitel":
             entry["healPerSec"] = scaled_dps(dps)
         else:
             entry["dps"] = scaled_dps(dps)
@@ -863,7 +863,7 @@ def build_units() -> dict:
             "role": spec["role"],
             "housing": to_int(first["Место"], 1),
             "unlockTH": unlock_th,
-            "unlockBarracks": spec["barracks"],
+            "unlockBarracks": spec["training_yard"],
             "targets": parse_targets(first["Цели"]),
             "speed": to_int(first["Скорость"], 16),
             "attackSpeed": parse_attack_speed(first["Ск. атаки"]),
@@ -875,7 +875,7 @@ def build_units() -> dict:
         }
         if spec.get("jump_walls"):
             units[spec["id"]]["jumpWalls"] = True
-        if spec["id"] == "healer":
+        if spec["id"] == "tselitel":
             units[spec["id"]]["attackSpeed"] = 1
             units[spec["id"]]["targets"] = "ground"
 
@@ -1016,7 +1016,7 @@ SPELL_SPECS = [
 def build_spells(buildings=None, warnings=None) -> dict:
     spells = {}
     warnings = warnings if warnings is not None else []
-    lab_levels = ((buildings or {}).get("laboratory") or {}).get("levels", [])
+    lab_levels = ((buildings or {}).get("troop_workshop") or {}).get("levels", [])
 
     def lab_cap(th: int) -> int:
         best = 0
@@ -1114,7 +1114,7 @@ def build_spells(buildings=None, warnings=None) -> dict:
 # ратуша по уровням
 # ---------------------------------------------------------------------------
 
-def build_townhall_table(buildings, units, spells) -> dict:
+def build_citadel_table(buildings, units, spells) -> dict:
     def unlock_map(items):
         result = {}
         for key, item in items.items():
@@ -1128,7 +1128,7 @@ def build_townhall_table(buildings, units, spells) -> dict:
     levels = []
     for th in range(1, MAX_TH + 1):
         row = TH_ROWS[th]
-        max_levels = MAX_LEVELS.get("laboratory", {})
+        max_levels = MAX_LEVELS.get("troop_workshop", {})
         limits = {
             bid: (LIMITS.get(bid, {}).get(th, 0) if buildings[bid]["unlockTH"] <= th else 0)
             for bid in BUILDING_ORDER
@@ -1143,7 +1143,7 @@ def build_townhall_table(buildings, units, spells) -> dict:
             "lvl": th,
             "hp": round_hp(to_float(row["HP"])),
             "cost": nice(to_float(row["Цена (золото)"])),
-            "time": buildings["townhall"]["levels"][th - 1]["time"],
+            "time": buildings["citadel"]["levels"][th - 1]["time"],
             "currency": "gold",
             "maxBuildings": to_int(row["Макс. построек"], 0),
             "maxTraps": to_int(row["Макс. ловушек"], 0) or 0,
@@ -1220,7 +1220,7 @@ def fmt_time(seconds: int) -> str:
     return f"{hours} ч" + (f" {rest} мин" if rest else "")
 
 
-def build_balance_md(buildings, units, spells, townhall, warnings) -> str:
+def build_balance_md(buildings, units, spells, citadel, warnings) -> str:
     lines: list[str] = []
     add = lines.append
 
@@ -1243,7 +1243,7 @@ def build_balance_md(buildings, units, spells, townhall, warnings) -> str:
     add("")
     add("| TH | HP | Цена | Время | Построек | Ловушек | Стен | HP стены | Цена стены | Склад зол./эликс. | Склад т.эликс. | Армия | Лаб. |")
     add("|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
-    for lvl in townhall["levels"]:
+    for lvl in citadel["levels"]:
         add("| {lvl} | {hp} | {cost} | {time} | {mb} | {mt} | {mw} | {wh} | {wc} | {sc} | {sd} | {ac} | {lab} |".format(
             lvl=lvl["lvl"], hp=fmt_num(lvl["hp"]),
             cost=fmt_num(lvl["cost"]) if lvl["cost"] else "—",
@@ -1257,7 +1257,7 @@ def build_balance_md(buildings, units, spells, townhall, warnings) -> str:
 
     add("## Что открывается на каждом TH")
     add("")
-    for lvl in townhall["levels"]:
+    for lvl in citadel["levels"]:
         if not lvl["unlocks"]:
             continue
         names = []
@@ -1429,7 +1429,7 @@ def main() -> None:
     buildings, warnings = build_buildings()
     units = build_units()
     spells = build_spells(buildings, warnings)
-    townhall = build_townhall_table(buildings, units, spells)
+    citadel = build_citadel_table(buildings, units, spells)
 
     total_levels = sum(len(b["levels"]) for b in buildings.values())
     unit_levels = sum(len(u["levels"]) for u in units.values())
@@ -1468,25 +1468,25 @@ def main() -> None:
             "unitLevels": unit_levels,
             "spells": len(spells),
             "spellLevels": spell_levels,
-            "townHallLevels": len(townhall["levels"]),
+            "townHallLevels": len(citadel["levels"]),
         },
     }
 
     write_js("buildings.js", "buildings", buildings)
     write_js("units.js", "units", units)
     write_js("spells.js", "spells", spells)
-    write_js("townhall.js", "townHall", townhall)
+    write_js("citadel.js", "townHall", citadel)
     write_js("index.js", "meta", meta)
 
     (ROOT / "BALANCE.md").write_text(
-        build_balance_md(buildings, units, spells, townhall, warnings),
+        build_balance_md(buildings, units, spells, citadel, warnings),
         encoding="utf-8", newline="\n")
 
     print("[build_game_data] готово")
     print(f"  зданий: {len(buildings)} (уровней {total_levels})")
     print(f"  войск/героев: {len(units)} (уровней {unit_levels})")
     print(f"  заклинаний: {len(spells)} (уровней {spell_levels})")
-    print(f"  TH: {len(townhall['levels'])}")
+    print(f"  TH: {len(citadel['levels'])}")
     for w in warnings:
         print("  ! " + w)
 

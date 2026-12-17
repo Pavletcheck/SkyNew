@@ -53,7 +53,7 @@ function makeInitialSave(overrides) {
     name: 'Тест',
     resources: { gold: 1000, elixir: 1000, dark: 0, gems: 100 },
     xp: 100,
-    buildings: [{ uid: 1, type: 'townhall', x: 10, y: 10, level: 5 }],
+    buildings: [{ uid: 1, type: 'citadel', x: 10, y: 10, level: 5 }],
     nextUid: 2,
     obstacles: [],
     trophies: 450,
@@ -422,7 +422,7 @@ function parityTests() {
     Config: { VERSION: 1, MAX_TH: 10, GRID: 44, SAVE_KEY: 'k', COLORS: {} },
     Bus: { on: function () { return function () {}; }, emit: function () {} },
     UI: { toast: function () {}, _icon: function () { return ''; } },
-    Data: { buildings: { townhall: { name: 'Цитадель' } }, units: {} },
+    Data: { buildings: { citadel: { name: 'Цитадель' } }, units: {} },
     State: null
   };
   vm.createContext(ctx);
@@ -519,11 +519,11 @@ function parityTests() {
   ok('eligibility: ach:builder1 при builders=3 → ok',
     economy.eligibility('ach:builder1', testSave).ok === true);
   ok('eligibility: ach:army_full без армии → not_eligible',
-    economy.eligibility('ach:army_full', makeInitialSave({ army: {}, training: [], buildings: [{ uid: 1, type: 'townhall', x: 0, y: 0, level: 5 }, { uid: 2, type: 'army_camp', x: 2, y: 2, level: 1 }] })).ok === false);
+    economy.eligibility('ach:army_full', makeInitialSave({ army: {}, training: [], buildings: [{ uid: 1, type: 'citadel', x: 0, y: 0, level: 5 }, { uid: 2, type: 'airship', x: 2, y: 2, level: 1 }] })).ok === false);
   ok('eligibility: ach:army_full с полной армией → ok',
     economy.eligibility('ach:army_full', makeInitialSave({
       army: { knight: 20 },
-      buildings: [{ uid: 1, type: 'townhall', x: 0, y: 0, level: 5 }, { uid: 2, type: 'army_camp', x: 2, y: 2, level: 1 }]
+      buildings: [{ uid: 1, type: 'citadel', x: 0, y: 0, level: 5 }, { uid: 2, type: 'airship', x: 2, y: 2, level: 1 }]
     })).ok === true);
 }
 
@@ -895,7 +895,7 @@ async function uiTests() {
   const game = {
     name: 'Вождь', avatar: '', xp: 100,
     resources: { gems: 0, gold: 0, elixir: 0, dark: 0 },
-    buildings: [{ type: 'townhall', level: 5, uid: 1 }],
+    buildings: [{ type: 'citadel', level: 5, uid: 1 }],
     stats: { attacks: 0, wins: 0, stars: 0, lootGold: 0, lootElixir: 0, troopsTrained: 0, obstacles: 0 },
     pve: { stars: {} },
     trophies: 0, builders: 2,
@@ -925,7 +925,7 @@ async function uiTests() {
   const Sky = {
     Config: { MAX_TH: 10 },
     State: state,
-    Data: { buildings: { townhall: { name: 'Цитадель' } }, units: {} },
+    Data: { buildings: { citadel: { name: 'Цитадель' } }, units: {} },
     Bus: {
       on: function (name, fn) { (busHandlers[name] = busHandlers[name] || []).push(fn); },
       emit: function (name, e) { (busHandlers[name] || []).forEach(function (fn) { fn(e); }); }
@@ -1062,7 +1062,7 @@ async function uiTests() {
   game.stats.wins = 50;
   game.pve = { stars: { 1: 3, 2: 3, 3: 3 } };
   game.trophies = 2000;
-  game.buildings = Array.from({ length: 9 }, function (_, i) { return { uid: i + 1, type: i ? 'mine' : 'townhall', level: 2 }; });
+  game.buildings = Array.from({ length: 9 }, function (_, i) { return { uid: i + 1, type: i ? 'mine' : 'citadel', level: 2 }; });
   delete game.cosmetics;
   Sky.UI.closeModal();
   Sky.UI.openProgress('rewards');

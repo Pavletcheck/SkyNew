@@ -85,13 +85,13 @@
       }
     },
     {
-      "name": "elixir",
+      "name": "ether",
       "duration": 0.58,
       "peakDb": -4.27,
       "rmsDb": -17.0,
       "lufs": null,
       "bytes": 8628,
-      "file": "sfx/elixir.ogg",
+      "file": "sfx/ether.ogg",
       "formats": {
         "ogg": 8628,
         "mp3": 4605
@@ -189,13 +189,13 @@
       }
     },
     {
-      "name": "cannon",
+      "name": "yadrostrel",
       "duration": 0.95,
       "peakDb": -2.1,
       "rmsDb": -18.34,
       "lufs": null,
       "bytes": 11580,
-      "file": "sfx/cannon.ogg",
+      "file": "sfx/yadrostrel.ogg",
       "formats": {
         "ogg": 11580,
         "mp3": 7364
@@ -267,13 +267,13 @@
       }
     },
     {
-      "name": "tesla",
+      "name": "lightning_rod",
       "duration": 0.62,
       "peakDb": -3.98,
       "rmsDb": -18.0,
       "lufs": null,
       "bytes": 9081,
-      "file": "sfx/tesla.ogg",
+      "file": "sfx/lightning_rod.ogg",
       "formats": {
         "ogg": 9081,
         "mp3": 5076

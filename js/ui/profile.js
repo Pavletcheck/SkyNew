@@ -34,7 +34,7 @@
     } catch (e) { return false; }
   }
   function thName() {
-    const d = Sky.Data && Sky.Data.buildings && Sky.Data.buildings.townhall;
+    const d = Sky.Data && Sky.Data.buildings && Sky.Data.buildings.citadel;
     return (d && d.name) || 'Цитадель';
   }
 
@@ -381,7 +381,7 @@
     '.prof-shield b{color:#bfe0ff;}',
 
     /* облачный статус и код восстановления */
-    '.prof-cloud-row{display:flex;align-items:stretch;gap:8px;margin:0 0 10px;flex-wrap:wrap;}',
+    '.prof-cloud-row{display:flex;align-items:stretch;gap:8px;margin:0 auto 10px;flex-wrap:wrap;}',
     '.prof-cloud{flex:1;min-width:180px;display:flex;align-items:center;gap:9px;background:rgba(0,0,0,.22);',
     '  border:2px solid rgba(255,255,255,.08);border-radius:16px;padding:9px 11px;line-height:1.2;}',
     '.prof-cloud svg{width:28px;height:28px;flex:none;}',
@@ -401,7 +401,7 @@
     '.prof-cloud-code{min-height:44px;padding:4px 10px;font-size:13px;line-height:1.1;gap:6px;flex:none;}',
     '.prof-cloud-code svg{width:20px;height:20px;flex:none;}',
     '.prof-recovery-warn{background:linear-gradient(180deg,rgba(255,207,87,.16),rgba(0,0,0,.22));',
-    '  border:2px solid rgba(255,207,87,.55);border-radius:16px;padding:10px 12px;margin:0 0 10px;}',
+    '  border:2px solid rgba(255,207,87,.55);border-radius:16px;padding:10px 12px;margin:0 auto 10px;}',
     '.prof-recovery-warn-head{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:900;color:#ffe9a8;}',
     '.prof-recovery-warn-head svg{width:26px;height:26px;flex:none;}',
     '.prof-recovery-warn p{margin:4px 0 8px;font-size:13px;line-height:1.3;color:#f2e6c4;}',
@@ -414,7 +414,7 @@
     '.prof-recovery-confirm[hidden]{display:none!important;}',
     '.prof-recovery-confirm .avatar-actions{margin-top:8px;}',
 
-    '.prof-progress-btn{width:100%;min-height:64px;margin:0 0 10px;font-size:20px;border-radius:18px;}',
+    '.prof-progress-btn{width:100%;min-height:64px;margin:0 auto 10px;font-size:20px;border-radius:18px;}',
     '.prof-progress-btn svg{width:30px;height:30px;flex:none;}',
     '.prof-chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:10px;}',
     '.prof-chip{display:flex;align-items:center;gap:7px;min-width:0;background:rgba(0,0,0,.22);',
@@ -530,8 +530,8 @@
   }
 
   const AVATAR_PRESETS = [
-    'king', 'queen', 'prince', 'knight', 'archer', 'wizard',
-    'dragon', 'goblin', 'giant', 'valkyrie', 'witch', 'baby_dragon'
+    'king', 'queen', 'prince', 'knight', 'arbalest', 'charoplet',
+    'sky_serpent', 'skripun', 'velikan', 'vihrevaya', 'zaklinatelnitsa', 'young_serpent'
   ];
 
   function avatarSrc(a) {

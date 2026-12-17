@@ -10,71 +10,71 @@
   const capsule = U.capsule, line = U.line, star = U.star, glow = U.glow, coin = U.coin;
   const prism = U.prism;
 
-  const FLY = { balloon: 1, dragon: 1, baby_dragon: 1, minion: 1, lava_hound: 1, healer: 1, prince: 1 };
+  const FLY = { dirizhablik: 1, sky_serpent: 1, young_serpent: 1, bes: 1, flame_hound: 1, tselitel: 1, prince: 1 };
 
   const SPEC = {
     knight: {
       skin: '#ffd2a8', cloth: '#5b8fe8', cloth2: '#3a64b4', pants: '#33538f',
       belt: '#f6c945', boots: '#4a3a30', hat: 'knight', weapon: 'sword', cape: '#2f55a8', hair: '#8a5a2b'
     },
-    archer: {
+    arbalest: {
       skin: '#ffd8b0', cloth: '#69bf59', cloth2: '#478f3a', pants: '#5a4a3a',
       belt: '#8a5a2b', boots: '#5b3a20', hat: 'hood', weapon: 'crossbow', hair: '#e08a3a', dress: null
     },
-    giant: {
+    velikan: {
       skin: '#e8b98a', cloth: '#a8703a', cloth2: '#7a4e26', pants: '#8a5a2b',
       belt: '#6b4522', boots: '#5b3a20', hat: 'none', weapon: 'none', hair: '#b07a3c',
       beard: '#c98a4b', scale: 1.42, big: true
     },
-    goblin: {
+    skripun: {
       skin: '#8fd06a', cloth: '#3f9a4f', cloth2: '#2f7a3c', pants: '#4a3a30',
       belt: '#5b3a20', boots: '#3a2a20', hat: 'leprechaun', weapon: 'none', pot: true,
       beard: '#e0642f', mustache: '#e0642f', bushyBeard: true, curlyBoots: true
     },
-    wall_breaker: {
+    gromoboy: {
       skin: '#ffd2a8', cloth: '#5b4a3a', cloth2: '#3f3228', pants: '#4a3a30',
       belt: '#3f2d1c', boots: '#3f2d1c', hat: 'hardhat', weapon: 'bomb', scale: 0.82
     },
-    balloon: { special: 'balloon' },
-    wizard: {
+    dirizhablik: { special: 'dirizhablik' },
+    charoplet: {
       skin: '#ffd2a8', cloth: '#4a6fd0', cloth2: '#31509c', pants: '#31509c',
-      belt: '#f6c945', boots: '#3a2a20', hat: 'wizard', weapon: 'staff', beard: '#f2eee2', dress: '#4a6fd0'
+      belt: '#f6c945', boots: '#3a2a20', hat: 'charoplet', weapon: 'staff', beard: '#f2eee2', dress: '#4a6fd0'
     },
-    healer: {
+    tselitel: {
       skin: '#ffd8b0', cloth: '#eef2f8', cloth2: '#cfd8e8', pants: '#dfe6f2',
       belt: '#f6c945', boots: '#cfd8e8', hat: 'none', weapon: 'none', hair: '#ffd27a',
       dress: '#f4f7ff', wings: 'feather', halo: true
     },
-    dragon: { special: 'dragon', scale: 1.05 },
-    baby_dragon: { special: 'dragon', scale: 0.7, baby: true },
+    sky_serpent: { special: 'sky_serpent', scale: 1.05 },
+    young_serpent: { special: 'sky_serpent', scale: 0.7, baby: true },
     lancer: {
       skin: '#c9d3e6', cloth: '#6b7390', cloth2: '#474e68', pants: '#3f4558',
       belt: '#8e97a8', boots: '#2f3542', hat: 'horns', weapon: 'bigsword', visor: true, scale: 1.12
     },
-    miner: {
+    zemlekop: {
       skin: '#e8b98a', cloth: '#4f6b8f', cloth2: '#3a506b', pants: '#3a506b',
-      belt: '#5b3a20', boots: '#3f2d1c', hat: 'miner', weapon: 'pick', scale: 0.94
+      belt: '#5b3a20', boots: '#3f2d1c', hat: 'zemlekop', weapon: 'pick', scale: 0.94
     },
-    minion: {
+    bes: {
       skin: '#a67ae0', cloth: '#5b3f8f', cloth2: '#3b2566', pants: '#5b3f8f',
       belt: '#2c1b4d', boots: '#3b2566', hat: 'none', weapon: 'none', wings: 'bat', scale: 0.8
     },
-    hog: { special: 'hog' },
-    valkyrie: {
+    kavaleriya: { special: 'kavaleriya' },
+    vihrevaya: {
       skin: '#ffd2a8', cloth: '#8a5a3a', cloth2: '#6b4522', pants: '#6b4522',
       belt: '#f6c945', boots: '#4a3a30', hat: 'horns', weapon: 'axe', hair: '#ff6a3a', scale: 1.02
     },
-    golem: { special: 'golem' },
-    witch: {
+    stone_guard: { special: 'stone_guard' },
+    zaklinatelnitsa: {
       skin: '#d8e8d0', cloth: '#6a4b9a', cloth2: '#45306b', pants: '#6a4b9a',
-      belt: '#2c1b4d', boots: '#2c1b4d', hat: 'witch', weapon: 'staff', dress: '#5a3f8a', hair: '#9a6a3a'
+      belt: '#2c1b4d', boots: '#2c1b4d', hat: 'zaklinatelnitsa', weapon: 'staff', dress: '#5a3f8a', hair: '#9a6a3a'
     },
-    lava_hound: { special: 'lava_hound' },
-    bowler: {
+    flame_hound: { special: 'flame_hound' },
+    valunshchik: {
       skin: '#7fbfc9', cloth: '#5b4a8f', cloth2: '#3f3166', pants: '#5b4a8f',
       belt: '#f6c945', boots: '#3f2d1c', hat: 'none', weapon: 'boulder', scale: 1.3, big: true
     },
-    ice_golem: { special: 'ice_golem' },
+    frost_guard: { special: 'frost_guard' },
     king: {
       skin: '#ffc99a', cloth: '#d8a52a', cloth2: '#b07f14', pants: '#8a5a2b',
       belt: '#6b4522', boots: '#4a3a30', hat: 'crown', weapon: 'hammer', hair: '#c98a4b',
@@ -160,7 +160,7 @@
       ctx.lineWidth = 3;
       ctx.stroke();
       line(ctx, hx + 9, hy + 4, hx + 11, hy + 10, '#e8cf9a', 1.6);
-    } else if (kind === 'wizard') {
+    } else if (kind === 'charoplet') {
       ell(ctx, hx, hy - 8, 17, 4.5, '#3a5cb8', OL, 1.8);
       ctx.beginPath();
       ctx.moveTo(hx - 10, hy - 9);
@@ -175,7 +175,7 @@
       ctx.stroke();
       star(ctx, hx + 1, hy - 19, 3.4, P_GOLD, false);
       rrect(ctx, hx - 10, hy - 11, 20, 3.5, 1.5, P_GOLD, OL, 1.4);
-    } else if (kind === 'witch') {
+    } else if (kind === 'zaklinatelnitsa') {
       ell(ctx, hx, hy - 6, 19, 5, '#45306b', OL, 1.8);
       ctx.beginPath();
       ctx.moveTo(hx - 10, hy - 8);
@@ -196,7 +196,7 @@
       ell(ctx, hx, hy - 12, 2, 2, '#c96ff0', false);
       ell(ctx, hx - 6, hy - 10, 1.4, 1.4, '#57d36b', false);
       ell(ctx, hx + 6, hy - 10, 1.4, 1.4, '#57d36b', false);
-    } else if (kind === 'miner') {
+    } else if (kind === 'zemlekop') {
       ctx.beginPath();
       ctx.arc(hx, hy - 2, 11.8, Math.PI * 1.02, Math.PI * 1.98);
       ctx.closePath();
@@ -1066,10 +1066,10 @@
     const c = Object.assign({}, spec, {
       t, anim, teamCol,
       wings: spec.wings,
-      wingsCol1: spec.wingsCol1 || (type === 'minion' ? '#8a5fd0' : '#ffffff'),
-      wingsCol2: spec.wingsCol2 || (type === 'minion' ? '#5b3f8f' : '#dfe6f2'),
-      orbCol: type === 'witch' ? '#b06fff' : '#7ee8ff',
-      orbGlow: type === 'witch' ? 'rgba(180,110,255,0.6)' : 'rgba(120,230,255,0.6)'
+      wingsCol1: spec.wingsCol1 || (type === 'bes' ? '#8a5fd0' : '#ffffff'),
+      wingsCol2: spec.wingsCol2 || (type === 'bes' ? '#5b3f8f' : '#dfe6f2'),
+      orbCol: type === 'zaklinatelnitsa' ? '#b06fff' : '#7ee8ff',
+      orbGlow: type === 'zaklinatelnitsa' ? 'rgba(180,110,255,0.6)' : 'rgba(120,230,255,0.6)'
     });
 
     // лепрекон: горшочек с золотом в дальней руке
@@ -1112,7 +1112,7 @@
       ell(ctx, px + 7.5, py - 8, 3.2, 3.2, spec.skin, OL, 1.5);
     }
     // лучница: колчан
-    if (type === 'archer') {
+    if (type === 'arbalest') {
       ctx.save();
       ctx.translate(-7, -27);
       ctx.rotate(-0.3);
@@ -1129,7 +1129,7 @@
     // крылья лечение/бес
     if (spec.wings) { /* рисуются внутри chibi */ }
     // ведьма: маленький скелетик
-    if (type === 'witch') drawWitchFriend(ctx, t);
+    if (type === 'zaklinatelnitsa') drawWitchFriend(ctx, t);
 
     const h = chibi(ctx, c);
 
@@ -1137,7 +1137,7 @@
     if (spec.weapon) drawWeapon(ctx, spec.weapon, h.hand, t, anim === 'attack', spec);
 
     // бес: рожки и хвостик
-    if (type === 'minion') {
+    if (type === 'bes') {
       poly(ctx, [[h.head.x - 8, h.head.y - 7], [h.head.x - 11, h.head.y - 16], [h.head.x - 3, h.head.y - 8]], '#f2e3c4', OL, 1.4);
       poly(ctx, [[h.head.x + 7, h.head.y - 8], [h.head.x + 11, h.head.y - 16], [h.head.x + 12, h.head.y - 6]], '#f2e3c4', OL, 1.4);
       ctx.beginPath();
@@ -1177,7 +1177,7 @@
       poly(ctx, [[-8, -50], [-7, -55], [-2, -52], [3, -56], [8, -51]], '#bfefff', '#5fb6cc', 1.3);
       star(ctx, 0, -57, 2, 'rgba(220,250,255,0.95)', false);
     }
-    if (type === 'witch') {
+    if (type === 'zaklinatelnitsa') {
       // зелье в руке
       const pulse = 0.5 + Math.sin(t * 0.006) * 0.2;
       ctx.save();
@@ -1199,7 +1199,7 @@
       line(ctx, -8, hy - 5, -2, hy - 7, '#c9d3e6', 1.4);
     }
     // лекарь: свет в ладонях
-    if (type === 'healer') {
+    if (type === 'tselitel') {
       const pulse = 0.5 + Math.sin(t * 0.005) * 0.2;
       ctx.save();
       ctx.globalAlpha *= pulse;
@@ -1208,12 +1208,12 @@
       star(ctx, h.hand.x, h.hand.y, 3.2, '#fff7c0', false);
     }
     // громила-гоблин? нет. Гигант: ремень с пряжкой и браслеты
-    if (type === 'giant') {
+    if (type === 'velikan') {
       rrect(ctx, -10, -18 + h.y, 20, 5, 2, '#5b3a20', OL, 1.5);
       ell(ctx, 0, -15.5 + h.y, 2.6, 2.6, P_GOLD, P_GOLD_D, 1);
     }
     // шахтёр: фонарь светит
-    if (type === 'miner') {
+    if (type === 'zemlekop') {
       ctx.save();
       ctx.globalAlpha *= 0.3 + Math.sin(t * 0.004) * 0.06;
       glow(ctx, 2, -55 + h.y, 22, 'rgba(255,245,150,0.5)');
@@ -1241,11 +1241,11 @@
     // тень
     if (!o.noShadow) {
       if (flying) {
-        const sw = type === 'dragon' ? 28 : type === 'balloon' ? 16 : 18;
+        const sw = type === 'sky_serpent' ? 28 : type === 'dirizhablik' ? 16 : 18;
         ell(ctx, 0, 0, sw, sw * 0.36, 'rgba(15,25,15,0.17)', false);
-      } else if (type === 'hog') {
+      } else if (type === 'kavaleriya') {
         ell(ctx, 0, 0, 26, 9, 'rgba(15,25,15,0.2)', false);
-      } else if (type === 'golem' || type === 'ice_golem') {
+      } else if (type === 'stone_guard' || type === 'frost_guard') {
         ell(ctx, 0, 0, 23, 9, 'rgba(15,25,15,0.22)', false);
       } else {
         ell(ctx, 0, 0, 15, 6, 'rgba(15,25,15,0.2)', false);
@@ -1256,12 +1256,12 @@
     ctx.translate(0, -hover);
     ctx.scale(flip ? -sc : sc, sc);
 
-    if (type === 'balloon') drawBalloon(ctx, { time: t, anim });
-    else if (type === 'dragon' || type === 'baby_dragon') drawDragon(ctx, { time: t, anim }, spec);
-    else if (type === 'lava_hound') drawLavaHound(ctx, { time: t, anim });
-    else if (type === 'golem') drawGolem(ctx, { time: t, anim }, false);
-    else if (type === 'ice_golem') drawGolem(ctx, { time: t, anim }, true);
-    else if (type === 'hog') drawHog(ctx, { time: t, anim, teamCol: o.team === 'defense' ? '#e5533d' : '#4a86e8' });
+    if (type === 'dirizhablik') drawBalloon(ctx, { time: t, anim });
+    else if (type === 'sky_serpent' || type === 'young_serpent') drawDragon(ctx, { time: t, anim }, spec);
+    else if (type === 'flame_hound') drawLavaHound(ctx, { time: t, anim });
+    else if (type === 'stone_guard') drawGolem(ctx, { time: t, anim }, false);
+    else if (type === 'frost_guard') drawGolem(ctx, { time: t, anim }, true);
+    else if (type === 'kavaleriya') drawHog(ctx, { time: t, anim, teamCol: o.team === 'defense' ? '#e5533d' : '#4a86e8' });
     else drawHumanoid(ctx, { time: t, anim, team: o.team }, spec, type);
 
     ctx.restore();

@@ -1,0 +1,20 @@
+{
+ "kind": "charodey_tower",
+ "level": 2,
+ "cell": 640,
+ "px_per_tile": 164.56,
+ "anchor": [
+  320.0,
+  497.13
+ ],
+ "footprint": [
+  3,
+  3
+ ],
+ "frames": {
+  "main": {
+   "file": "assets3d/_raw/charodey_tower/lvl02/main.png",
+   "angle": 0
+  }
+ }
+}

@@ -86,8 +86,8 @@ function makeSave(opts) {
   const o = opts || {};
   const now = Date.now();
   const buildings = [
-    { uid: 1, type: 'townhall', x: 20, y: 20, level: o.th || 2, upTo: null, upEnd: null },
-    { uid: 2, type: 'gold_storage', x: 16, y: 16, level: 1, upTo: null, upEnd: null },
+    { uid: 1, type: 'citadel', x: 20, y: 20, level: o.th || 2, upTo: null, upEnd: null },
+    { uid: 2, type: 'gold_barn', x: 16, y: 16, level: 1, upTo: null, upEnd: null },
     { uid: 3, type: 'wall', x: 14, y: 14, level: 1, upTo: null, upEnd: null }
   ];
   return {
@@ -235,7 +235,7 @@ async function clientChecks() {
     Sky.UI.closeModal = function () {};
     Sky.Data = {
       buildings: {
-        townhall: { id: 'townhall', category: 'townhall', size: [4, 4], levels: [{ hp: 1000 }] },
+        citadel: { id: 'citadel', category: 'citadel', size: [4, 4], levels: [{ hp: 1000 }] },
         wall: { id: 'wall', category: 'wall', size: [1, 1], levels: [{ hp: 200 }] }
       }
     };
@@ -249,7 +249,7 @@ async function clientChecks() {
       name: 'Обидчик', th: 3, token: 'tok-opp-1', trophies: 120,
       resources: { gold: 1000, elixir: 500, dark: 100 },
       buildings: [
-        { type: 'townhall', x: 10, y: 10, level: 2 },
+        { type: 'citadel', x: 10, y: 10, level: 2 },
         { type: 'wall', x: 12, y: 10, level: 1 },
         { type: 'wall', x: 13, y: 10, level: 1 }
       ]
@@ -370,7 +370,7 @@ async function clientChecks() {
       th: 2, seed: 1, real: true, trophyOffer: 20,
       opponent: { token: 'tok-outbox', name: 'Цель' },
       enemy: {
-        th: 2, seed: 1, buildings: [{ type: 'townhall', x: 0, y: 0, level: 1 }],
+        th: 2, seed: 1, buildings: [{ type: 'citadel', x: 0, y: 0, level: 1 }],
         walls: [], traps: [], loot: { gold: 0, elixir: 0, dark: 0 }
       },
       loot: { gold: 0, elixir: 0, dark: 0 }

@@ -1010,7 +1010,7 @@
     const rows = list.map(function (p, idx) {
       const rank = Math.max(1, Math.floor(num(p && p.rank, idx + 1)));
       const name = String((p && p.name) || 'Вождь').slice(0, 32);
-      const th = Math.max(1, Math.floor(num(p && (p.th != null ? p.th : p.townhall), 1)));
+      const th = Math.max(1, Math.floor(num(p && (p.th != null ? p.th : p.citadel), 1)));
       const cups = Math.max(0, Math.floor(num(p && p.trophies, 0)));
       const top = rank <= 3 ? ' top' : '';
       return '<div class="pg-lb-row' + top + '" data-rank="' + rank + '">' +

@@ -789,7 +789,7 @@
           : (Array.isArray(j.top) ? j.top : []);
         const players = raw.slice(0, lim).map(function (p, idx) {
           const trophies = Math.max(0, Math.floor(Number(p && p.trophies) || 0));
-          const th = Math.max(1, Math.floor(Number(p && (p.th != null ? p.th : p.townhall)) || 1));
+          const th = Math.max(1, Math.floor(Number(p && (p.th != null ? p.th : p.citadel)) || 1));
           const xp = Math.max(0, Math.floor(Number(p && p.xp) || 0));
           return {
             rank: Math.max(1, Math.floor(Number(p && p.rank) || (idx + 1))),

@@ -8,34 +8,34 @@ assets3d/
   manifest.json          ← единственный источник правды: пути, якоря, углы, стыки, заполнение
   preview.html           ← превью: пушка, частокол (струи + 16 форм), башня, склад
   preview_facilities.html ← превью второй партии: 8 зданий, ползунки уровня и заполнения
-  cannon/lvlNN/angNNN.webp          160  (10 уровней × 16 углов, 512×512)
+  yadrostrel/lvlNN/angNNN.webp          160  (10 уровней × 16 углов, 512×512)
   fire_lvlNN/angNNN_0..2.webp        48  (16 углов × 3 кадра, 192×192, центр = дуло)
   wall/lvlNN/<form>.webp            160  (10 уровней × 16 форм, 256×256, низкий забор)
-  archer_tower/lvlNN/angNNN.webp    160  (10 уровней × 16 углов, 512×512, без плиты)
-  gold_storage/lvlNN/fillNNN.webp    50  (10 уровней × 5 заполнений, 512×512, без крышки)
-  townhall/lvlNN/main.webp           10  (10 уровней, один вид, 768×768, 4×4)
-  gold_mine/lvlNN/fillNNN.webp       50  (10 уровней × 5 заполнений, 512×512)
-  elixir_collector/lvlNN/fillNNN.webp 200 (10 уровней × 5 заполнений × 4 кадра ротора)
-  mortar/lvlNN/angNNN.webp          160  (10 уровней × 16 углов, дуло в `muzzle`)
-  builder_hut/lvl01/main.webp         1  (один уровень, 2×2, 512×512)
-  barracks/lvlNN/main.webp           10  (10 уровней, один вид, 512×512)
-  elixir_storage/lvlNN/fillNNN.webp 50  (10 уровней × 5 заполнений, бак эфира)
-  dark_storage/lvlNN/fillNNN.webp   50  (10 уровней × 5 заполнений, сосуд мрака)
-  dark_drill/lvlNN/fillNNN.webp     50  (10 уровней × 5 заполнений, вышка + бак)
-  laboratory/lvlNN/main.webp        10  (мастерская: верстак, шестерни, чертежи)
-  spell_factory/lvlNN/main.webp     10  (парящий котёл, пар)
-  dark_spell_factory/lvlNN/main.webp 10 (тот же котёл, фиолетовое пламя)
-  dark_barracks/lvlNN/main.webp     10  (пещера в скале со ступенями)
-  hero_altar/lvlNN/main.webp        10  (ступенчатая платформа со статуями)
-  air_defense/lvlNN/angNNN.webp      80  (10 уровней × 8 углов, eam)
-  air_sweeper/lvlNN/main[_s1..3].webp 40 (10 уровней × 4 кадра пропеллера)
-  hidden_tesla/lvlNN/main.webp + hidden.webp 20 (10 уровней × 2 состояния)
-  bomb_tower/lvlNN/main.webp         10  (10 уровней, один вид)
-  xbow/lvlNN/angNNN.webp            160  (10 уровней × 16 углов, muzzle)
-  inferno_tower/lvlNN/angNNN.webp    80  (10 уровней × 8 углов, eam)
-  clan_castle/lvlNN/main.webp        10  (10 уровней, 768×768, 4×4)
-  wizard_tower/lvlNN/main.webp       10  (10 уровней, 640×640, 3×3)
-  army_camp/lvlNN/main[_s1..3].webp   40  (10 уровней × 4 кадра пропеллера, 768×768)
+  arbalest_tower/lvlNN/angNNN.webp    160  (10 уровней × 16 углов, 512×512, без плиты)
+  gold_barn/lvlNN/fillNNN.webp    50  (10 уровней × 5 заполнений, 512×512, без крышки)
+  citadel/lvlNN/main.webp           10  (10 уровней, один вид, 768×768, 4×4)
+  gold_vein/lvlNN/fillNNN.webp       50  (10 уровней × 5 заполнений, 512×512)
+  cloud_catcher/lvlNN/fillNNN.webp 200 (10 уровней × 5 заполнений × 4 кадра ротора)
+  rock_thrower/lvlNN/angNNN.webp          160  (10 уровней × 16 углов, дуло в `muzzle`)
+  masters_house/lvl01/main.webp         1  (один уровень, 2×2, 512×512)
+  training_yard/lvlNN/main.webp           10  (10 уровней, один вид, 512×512)
+  ether_storage/lvlNN/fillNNN.webp 50  (10 уровней × 5 заполнений, бак эфира)
+  mrak_storage/lvlNN/fillNNN.webp   50  (10 уровней × 5 заполнений, сосуд мрака)
+  deep_drill/lvlNN/fillNNN.webp     50  (10 уровней × 5 заполнений, вышка + бак)
+  troop_workshop/lvlNN/main.webp        10  (мастерская: верстак, шестерни, чертежи)
+  spell_cauldron/lvlNN/main.webp     10  (парящий котёл, пар)
+  dark_cauldron/lvlNN/main.webp 10 (тот же котёл, фиолетовое пламя)
+  lair/lvlNN/main.webp     10  (пещера в скале со ступенями)
+  heroes_hall/lvlNN/main.webp        10  (ступенчатая платформа со статуями)
+  sky_shield/lvlNN/angNNN.webp      80  (10 уровней × 8 углов, eam)
+  windmill/lvlNN/main[_s1..3].webp 40 (10 уровней × 4 кадра пропеллера)
+  lightning_rod/lvlNN/main.webp + hidden.webp 20 (10 уровней × 2 состояния)
+  bomb_thrower/lvlNN/main.webp         10  (10 уровней, один вид)
+  ballista/lvlNN/angNNN.webp            160  (10 уровней × 16 углов, muzzle)
+  sun_lighthouse/lvlNN/angNNN.webp    80  (10 уровней × 8 углов, eam)
+  sky_fortress/lvlNN/main.webp        10  (10 уровней, 768×768, 4×4)
+  charodey_tower/lvlNN/main.webp       10  (10 уровней, 640×640, 3×3)
+  airship/lvlNN/main[_s1..3].webp   40  (10 уровней × 4 кадра пропеллера, 768×768)
   check/wall_joins_1x.png, 2x.png    проверка стыков стены в масштабе 1:1
   atlas/*.webp                       контактные листы
   units_preview.html                 превью войск: сетка, 8 направлений, 4 анимации, 5 тиров, 2D рядом
@@ -43,7 +43,7 @@ assets3d/
   units/<id>/tNN/<anim>/angNNN_N.webp 160  (8 направлений × 18 кадров × 5 тиров)
   _template/template_scene.py        камера, свет, toon-материалы, обводка
   _template/preview_*.py             быстрые проверки стиля в живом Blender
-  cannon_model.py / wall_model.py / fire_model.py / archer_model.py / storage_model.py
+  yadrostrel_model.py / wall_model.py / fire_model.py / arbalest_model.py / storage_model.py
   build.py                           рендер-джобы (headless или из MCP)
   tools/encode.py                    flip + WebP + manifest + атласы
   tools/encode_units.py              то же для войск (вызывается из encode.py)
@@ -79,28 +79,28 @@ assets3d/
   `tee_xpy|xny|ypx|ynx`, `cross`. Концы рельсов доходят до середины ребра тайла с
   нахлёстом ~1 px игры, столбы на ребро не ставятся → стыки без швов в любых сочетаниях.
   Старые ключи (`end`, `straight`, `corner`, `tee`, `end_y`) оставлены алиасами на те же файлы.
-* **Жила/коллектор**: `gold_mine` и `elixir_collector` — 3×3, без плит, 5 заполнений
+* **Жила/коллектор**: `gold_vein` и `cloud_catcher` — 3×3, без плит, 5 заполнений
   (`fill000…100`, поле `fill` 0…1). Эфир: тело `#3FB8FF` → `#2A8FE0` у дна, мениск
   `#9FE6FF`, пузыри `#DFF7FF`, свечение стекла `#6BD8FF` (add 18 %), стекло `#BFE9FF`.
   Тёмный эфир (`#8c3fc0`) в этой паре не используется.
-* **Тренировочный двор**: `barracks` — 3×3, 10 уровней, один вид (двор, навес, манекены,
+* **Тренировочный двор**: `training_yard` — 3×3, 10 уровней, один вид (двор, навес, манекены,
   стойка с оружием, флаг); рост 1.9 → 2.35 тайла.
-* **Дирижабль**: `army_camp` — 4×4, 10 уровней × 4 кадра пропеллера (`spin`, шаг 22.5°);
+* **Дирижабль**: `airship` — 4×4, 10 уровней × 4 кадра пропеллера (`spin`, шаг 22.5°);
   баллон с полосами, гондола, причальная площадка; рост 2.0 → 2.4 тайла.
 * **Золотая жила** уменьшена: 1.3 → 1.9 тайла шириной, скала 0.8 → 1.2 тайла высотой.
-* **Камнеброс**: `mortar` — 3×3, 10 уровней × 16 углов (вертлюг, основание неподвижно),
+* **Камнеброс**: `rock_thrower` — 3×3, 10 уровней × 16 углов (вертлюг, основание неподвижно),
   у каждого кадра `muzzle` — как у пушки.
 * **Ротор ловца**: у каждого `fillNNN` есть `spin` (4 пути, шаг `spin_step_deg = 22.5°`),
   `path` = первый кадр; анимация — перебор массива `spin`.
-* **Разворот**: у `gold_mine` и `townhall` корень повёрнут на −90° по Z, поэтому вход/фасад
+* **Разворот**: у `gold_vein` и `citadel` корень повёрнут на −90° по Z, поэтому вход/фасад
   смотрят вправо-вниз, как у пушки/башни/склада.
-* **Хижина бригады**: `builder_hut` — 2×2, один уровень, один кадр; в игре
+* **Хижина бригады**: `masters_house` — 2×2, один уровень, один кадр; в игре
   спрайт уменьшен до 0.82 от исходного, чтобы не вылезать за площадку.
-* **Склад**: `gold_storage` — открытый сундук без крышки и без плиты, 5 состояний
+* **Склад**: `gold_barn` — открытый сундук без крышки и без плиты, 5 состояний
   (`fill000/025/050/075/100`), в записи `fill` (0…1). 1 ур. уже крупный (K 0.91), к 10 ур. 3×3.
-* **Башня**: `archer_tower` — без отдельной плиты (основание — каменная кладка башни),
+* **Башня**: `arbalest_tower` — без отдельной плиты (основание — каменная кладка башни),
   16 углов поворота баллисты, `muzzle` = кончик болта.
-* **Цитадель**: `townhall` — 4×4, один вид, без плиты; в записи кадра есть `smoke`
+* **Цитадель**: `citadel` — 4×4, один вид, без плиты; в записи кадра есть `smoke`
   (труба, для дыма) и `flag` (полотнище, для анимации).
 
 ## Вторая партия зданий (facility_model.py)
@@ -114,26 +114,26 @@ assets3d/
   обсидиан + кристалл (9–10). Внутри пары уровни различаются деталью:
   заклёпки/вентиль (2), рёбра/руны (3), лампа/черпак (4), шкала/фонарь (5),
   вторая труба/второй котёл (6), золотой кант (7), знамя (8), кристаллы (9), парящий кристалл (10).
-* **elixir_storage** — бак с деревянными/каменными/… обручами, стекло-шкала на 5 делений,
+* **ether_storage** — бак с деревянными/каменными/… обручами, стекло-шкала на 5 делений,
   слив с вентилем, лампа, лестница; эфир `#3FB8FF`, мениск `#9FE6FF`.
-* **dark_storage** — тёмный сосуд-урна на плите, шипы на крышке, окно-шкала мрака
+* **mrak_storage** — тёмный сосуд-урна на плите, шипы на крышке, окно-шкала мрака
   (`dark_elixir #8c3fc0`), кран, кристалл на крышке на 2 ур.
-* **dark_drill** — вышка с раскосами, бур в яме, бак мрака спереди-слева со шкалой,
+* **deep_drill** — вышка с раскосами, бур в яме, бак мрака спереди-слева со шкалой,
   труба; ступенчатые пятки и лестница на высоких уровнях.
-* **laboratory** — открытая мастерская: верстак с чертежами, тиски, колба, шестерни на
+* **troop_workshop** — открытая мастерская: верстак с чертежами, тиски, колба, шестерни на
   стене и на правом борту, лампа, навес, механическая рука (6 ур.), ящики (2 ур.).
-* **spell_factory / dark_spell_factory** — парящий котёл на треноге с цепями, пламя под
+* **spell_cauldron / dark_cauldron** — парящий котёл на треноге с цепями, пламя под
   дном, пар, черпак (4 ур.), бочонок и склянка (2 ур.), фонарь (5 ур.), второй котёл (6 ур.),
   золотой обод (7 ур.), знамёна (8 ур.), кристаллы (9–10). Разница только в палитре:
   зелёное варево/оранжевое пламя против фиолетового мрака/пламени.
-* **dark_barracks** — скала с пещерой, ступени вниз, каменный/золотой портал, факелы,
+* **lair** — скала с пещерой, ступени вниз, каменный/золотой портал, факелы,
   кости и череп (2 ур.), глаза в темноте (5 ур.), второй лаз (6 ур.), знамя и тотем (8 ур.).
-* **hero_altar** — три круглых ступени, пьедестал, статуя героя (золотая с 7 ур.),
+* **heroes_hall** — три круглых ступени, пьедестал, статуя героя (золотая с 7 ур.),
   боковые статуи (4 и 6 ур.), знамёна, жаровни (2 ур.), рунный круг (5 ур.), колонны (8 ур.).
-* **smoke**: у `laboratory`, обоих котлов и `dark_barracks` в записи кадра есть `smoke`
+* **smoke**: у `troop_workshop`, обоих котлов и `lair` в записи кадра есть `smoke`
   (px трубы/пара/факела) — деревня сама сыплет дым для этих типов.
 * **Перекодировать один тип** после перерендера:
-  `python assets3d\tools\reencode_type.py hero_altar` (остальные записи манифеста не трогает).
+  `python assets3d\tools\reencode_type.py heroes_hall` (остальные записи манифеста не трогает).
 * **Превью**: `assets3d/preview_facilities.html` — 8 карточек с ползунком уровня,
   у складов/бура ещё ползунок заполнения и полоса всех 10 уровней.
 
@@ -142,11 +142,11 @@ assets3d/
 * **Один риг, один рост.** Скелет (root → hip → head / arm_l / arm_r → weapon, leg_l / leg_r)
   считается в Python-матрицах, без арматуры: части — отдельные меши, привязанные к суставам,
   у каждой своя inverted-hull обводка. Тиры меняют **материалы и сменные меши**, не размер.
-* **22 юнита**: knight, archer, goblin, giant, wall_breaker, balloon, wizard, healer, lancer,
-  miner, valkyrie, king, queen, golem, ice_golem, bowler, dragon, baby_dragon, minion,
-  lava_hound, hog, witch. Четыре типа сборки: human (большинство), flyer (драконы, бес,
-  лавовый гончий — walk = полёт, взмах крыльями), balloon (корзина + оболочка) и
-  cavalry (id `hog`: конь + всадник с копьём). Спека на юнита — SPEC в unit_extra.py.
+* **22 юнита**: knight, arbalest, skripun, velikan, gromoboy, dirizhablik, charoplet, tselitel, lancer,
+  zemlekop, vihrevaya, king, queen, stone_guard, frost_guard, valunshchik, sky_serpent, young_serpent, bes,
+  flame_hound, kavaleriya, zaklinatelnitsa. Четыре типа сборки: human (большинство), flyer (драконы, бес,
+  лавовый гончий — walk = полёт, взмах крыльями), dirizhablik (корзина + оболочка) и
+  cavalry (id `kavaleriya`: конь + всадник с копьём). Спека на юнита — SPEC в unit_extra.py.
 * **5 визуальных тиров** (ключ = минимальный уровень): 1 (1–2) простое снаряжение, 3 (3–4)
   кожа/металл, 5 (5–6) сталь + шлем + поножи, 7 (7–8) сталь с золотом + гребень + плащ,
   9 (9–10) золото + кристалл + свечение. У рыцаря отдельная, более богатая линейка
@@ -160,11 +160,11 @@ assets3d/
   swing (меч/топор/молот/кирка/горшок), shoot (лук/арбалет), cast (посох), throw
   (бомба/валун), fist (великан/голем), breath (драконы — конус огня из пасти), heal,
   lance (кавалерия — удар копьём).
-* **Кавалерия (id `hog`)** — боевой конь с четырьмя ногами и копытами, гривой, хвостом,
+* **Кавалерия (id `kavaleriya`)** — боевой конь с четырьмя ногами и копытами, гривой, хвостом,
   седлом и всадником в доспехах с копьём. Тир 1 (1–2) — дерево/кожа, 3 (3–4) — кожа/железо,
   5 (5–6) — сталь, 7 (7–8) — сталь с золотом + гребень + плащ, 9 (9–10) — золото + кристалл.
   idle/walk — конь перебирает передними ногами и дышит, attack — удар копьём, death — оседание
-  и облачко. Рост между тирами не меняется; id `hog` сохранён для сейвов и таблиц боя.
+  и облачко. Рост между тирами не меняется; id `kavaleriya` сохранён для сейвов и таблиц боя.
 * **Файлы**: units/<id>/tNN/<anim>/angNNN_N.webp. В манифесте
   units.<id>.tiers.<minLevel>.anims.<anim>: count, ps, loop, dir (папка) и
   rames (порядок dir-major: dirs[d]*count + i).
@@ -177,26 +177,26 @@ assets3d/
 ```powershell
 $bl = "C:\Program Files (x86)\Steam\steamapps\common\Blender\blender.exe"
 
-& $bl -b --factory-startup --python assets3d\build.py -- --job cannon  --levels 1-10
+& $bl -b --factory-startup --python assets3d\build.py -- --job yadrostrel  --levels 1-10
 & $bl -b --factory-startup --python assets3d\build.py -- --job wall    --levels 1-10
 & $bl -b --factory-startup --python assets3d\build.py -- --job fire
-& $bl -b --factory-startup --python assets3d\build.py -- --job archer  --levels 1-10
+& $bl -b --factory-startup --python assets3d\build.py -- --job arbalest  --levels 1-10
 & $bl -b --factory-startup --python assets3d\build.py -- --job storage --levels 1-10
 & $bl -b --factory-startup --python assets3d\build.py -- --job citadel --levels 1-10
 & $bl -b --factory-startup --python assets3d\build.py -- --job mine     --levels 1-10
 & $bl -b --factory-startup --python assets3d\build.py -- --job collector --levels 1-10
-& $bl -b --factory-startup --python assets3d\build.py -- --job mortar   --levels 1-10
+& $bl -b --factory-startup --python assets3d\build.py -- --job rock_thrower   --levels 1-10
 & $bl -b --factory-startup --python assets3d\build.py -- --job hut
-& $bl -b --factory-startup --python assets3d\build.py -- --job barracks --levels 1-10
+& $bl -b --factory-startup --python assets3d\build.py -- --job training_yard --levels 1-10
 & $bl -b --factory-startup --python assets3d\build.py -- --job armycamp --levels 1-10
-& $bl -b --factory-startup --python assets3d\build.py -- --job laboratory --levels 1-10
-& $bl -b --factory-startup --python assets3d\build.py -- --job spell_factory --levels 1-10
-& $bl -b --factory-startup --python assets3d\build.py -- --job dark_spell_factory --levels 1-10
-& $bl -b --factory-startup --python assets3d\build.py -- --job dark_barracks --levels 1-10
-& $bl -b --factory-startup --python assets3d\build.py -- --job hero_altar --levels 1-10
-& $bl -b --factory-startup --python assets3d\build.py -- --job elixir_storage --levels 1-10
-& $bl -b --factory-startup --python assets3d\build.py -- --job dark_storage  --levels 1-10
-& $bl -b --factory-startup --python assets3d\build.py -- --job dark_drill    --levels 1-10
+& $bl -b --factory-startup --python assets3d\build.py -- --job troop_workshop --levels 1-10
+& $bl -b --factory-startup --python assets3d\build.py -- --job spell_cauldron --levels 1-10
+& $bl -b --factory-startup --python assets3d\build.py -- --job dark_cauldron --levels 1-10
+& $bl -b --factory-startup --python assets3d\build.py -- --job lair --levels 1-10
+& $bl -b --factory-startup --python assets3d\build.py -- --job heroes_hall --levels 1-10
+& $bl -b --factory-startup --python assets3d\build.py -- --job ether_storage --levels 1-10
+& $bl -b --factory-startup --python assets3d\build.py -- --job mrak_storage  --levels 1-10
+& $bl -b --factory-startup --python assets3d\build.py -- --job deep_drill    --levels 1-10
 # или все восемь: --job facility
 & $bl -b --factory-startup --python assets3d\build.py -- --job units --unit all --tiers 1-5
 # ^ все 21 новый юнит; рыцарь отдельно:
@@ -242,7 +242,7 @@ python assets3d\tools\encode_destroyed.py
   считает `anchor`/`content_bbox`, обновляет `_destroyed/manifest_destroyed.json`
   и ключ `destroyed` в основном `manifest.json`.
 * Пушка — 2 ракурса (0°/90°); у остальных 1 кадр (`main`) на уровень.
-  `builder_hut` — только 1 уровень. Летающие типы (`army_camp`, `air_sweeper`)
+  `masters_house` — только 1 уровень. Летающие типы (`airship`, `windmill`)
   лежат обломками на земле, без парящего корпуса.
 * `preview_destroyed.html` — выбор любого из 27 типов, уровень 1–10, ракурс
   пушки, обычное/разрушенное рядом и рыцарь для масштаба.
@@ -255,13 +255,13 @@ python assets3d\tools\encode_destroyed.py
   "note": "Low passable rubble...",
   "camera": { "...": "..." },
   "types": {
-    "cannon": {"footprint": [3,3], "angles": [0,90],
+    "yadrostrel": {"footprint": [3,3], "angles": [0,90],
       "levels": {"1": {"cell": 512, "px_per_tile": 164.56,
         "anchor": [256, 312.32], "content_bbox": [119,223,394,399],
-        "files": {"ang000": {"path": "assets3d/_destroyed/cannon/lvl01/ang000.webp", "angle": 0}}}}},
-    "townhall": {"footprint": [4,4],
+        "files": {"ang000": {"path": "assets3d/_destroyed/yadrostrel/lvl01/ang000.webp", "angle": 0}}}}},
+    "citadel": {"footprint": [4,4],
       "levels": {"1": {"cell": 768, "px_per_tile": 164.56, "anchor": [384, 520.25],
-        "files": {"main": {"path": "assets3d/_destroyed/townhall/lvl01/main.webp", "angle": 0}}}}}
+        "files": {"main": {"path": "assets3d/_destroyed/citadel/lvl01/main.webp", "angle": 0}}}}}
   }
 }
 ```

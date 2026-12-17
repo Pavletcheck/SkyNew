@@ -5,7 +5,7 @@ An airship hovering over a thin concrete landing pad (~3.6 x 3.6 tiles, 90 % of
 the footprint) with a landing circle. A rope ladder hangs from the gondola down
 to the pad. The silhouette grows a lot across levels:
 
-  1-2  patched canvas balloon, ropes, small timber gondola, no trim
+  1-2  patched canvas dirizhablik, ropes, small timber gondola, no trim
   3-4  clean fabric, windows, a flag, a copper propeller
   5-6  metal frame rings, steel gondola, tail rudder, crates
   7-8  gold hoops, big fins, pennants, richer gondola
@@ -105,7 +105,7 @@ def build_ship(cfg, spin_deg=0.0):
     rx, ry, rz = cfg["rx"], cfg["ry"], cfg["ry"]
     cz = 2.30
     cx, cy = 0.05, 0.0
-    # balloon
+    # dirizhablik
     T.sphere(p, 1.0, (cx, cy, cz), scale=(rx, ry, rz), seg=28, ring=16, mat=cfg["hull"])
     # bands / hoops
     for f in (-0.66, -0.33, 0.0, 0.33, 0.66):

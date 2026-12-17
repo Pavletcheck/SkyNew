@@ -287,7 +287,7 @@ async function main() {
         save: {
           v: 1,
           name: i === 1 ? 'X'.repeat(50) : 'Игрок' + i,
-          buildings: [{ uid: 1, type: 'townhall', x: 20, y: 20, level: 1 + (i % 10) }],
+          buildings: [{ uid: 1, type: 'citadel', x: 20, y: 20, level: 1 + (i % 10) }],
           nextUid: 2,
           resources: { gold: 100, elixir: 50, dark: 10, gems: 5 },
           trophies: i === 1 ? 5000 : 1000 - i,
@@ -301,7 +301,7 @@ async function main() {
       version: 1, player: 'web:' + 'f'.repeat(32), rev: 1, delivered: {}, revoked: {},
       save: {
         v: 1, name: 'Читер',
-        buildings: [{ uid: 1, type: 'townhall', x: 1, y: 1, level: 1 }],
+        buildings: [{ uid: 1, type: 'citadel', x: 1, y: 1, level: 1 }],
         nextUid: 2, resources: { gold: 0, elixir: 0, dark: 0, gems: 0 },
         trophies: -5, xp: 0
       }
@@ -627,7 +627,7 @@ async function main() {
       version: 1, player: 'web:' + 'b'.repeat(32), rev: 1, delivered: {}, revoked: {},
       save: {
         v: 1, name: 'Игрок',
-        buildings: [{ uid: 1, type: 'townhall', x: 1, y: 1, level: 1 }],
+        buildings: [{ uid: 1, type: 'citadel', x: 1, y: 1, level: 1 }],
         nextUid: 2, resources: { gold: 0, elixir: 0, dark: 0, gems: 0 },
         trophies: 10, xp: 0
       }

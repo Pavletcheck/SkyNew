@@ -98,7 +98,7 @@
 
 <script src="js/config.js"></script>
 <script src="js/data/buildings.js"></script>
-<script src="js/data/townhall.js"></script>
+<script src="js/data/citadel.js"></script>
 <script src="js/data/index.js"></script>
 <script src="js/data/econ.js"></script>
 <script src="js/pve/levels.js"></script>
@@ -109,7 +109,7 @@
   'use strict';
   const N = Sky.Config.GRID;
   const CAT = {
-    townhall: { fill: '#f2c14e', ink: '#3a2a05' },
+    citadel: { fill: '#f2c14e', ink: '#3a2a05' },
     defense: { fill: '#e5533d', ink: '#2b0b06' },
     storage: { fill: '#a06be0', ink: '#1d0f30' },
     resource: { fill: '#54c96b', ink: '#0a2410' },
@@ -118,13 +118,13 @@
     wall: { fill: '#5a6678', ink: '#202834' }
   };
   const SHORT = {
-    townhall: 'Р¦РРў', cannon: 'РџРЈРЁ', archer_tower: 'Р‘РђРЁ', mortar: 'РњРћР ',
-    air_defense: 'РџР’Рћ', wizard_tower: 'РњРђР“', air_sweeper: 'Р’РћР—', hidden_tesla: 'РўР•РЎ',
-    bomb_tower: 'Р‘РћРњ', xbow: 'X-BO', inferno_tower: 'РРќР¤', gold_mine: 'РЁРђРҐ',
-    elixir_collector: 'РљРћР›', dark_drill: 'Р‘РЈР ', gold_storage: 'Р—РћР›', elixir_storage: 'Р­Р›Р',
-    dark_storage: 'Р”Р­', army_camp: 'Р”РР ', barracks: 'РљРђР—', dark_barracks: 'РўРљРђ',
-    spell_factory: 'Р¤РђР‘', dark_spell_factory: 'РўР¤Рђ', laboratory: 'Р›РђР‘', clan_castle: 'Р—РђРњ',
-    builder_hut: 'РњРђРЎ', hero_altar: 'Р“Р•Р '
+    citadel: 'Р¦РРў', yadrostrel: 'РџРЈРЁ', arbalest_tower: 'Р‘РђРЁ', rock_thrower: 'РњРћР ',
+    sky_shield: 'РџР’Рћ', charodey_tower: 'РњРђР“', windmill: 'Р’РћР—', lightning_rod: 'РўР•РЎ',
+    bomb_thrower: 'Р‘РћРњ', ballista: 'X-BO', sun_lighthouse: 'РРќР¤', gold_vein: 'РЁРђРҐ',
+    cloud_catcher: 'РљРћР›', deep_drill: 'Р‘РЈР ', gold_barn: 'Р—РћР›', ether_storage: 'Р­Р›Р',
+    mrak_storage: 'Р”Р­', airship: 'Р”РР ', training_yard: 'РљРђР—', lair: 'РўРљРђ',
+    spell_cauldron: 'Р¤РђР‘', dark_cauldron: 'РўР¤Рђ', troop_workshop: 'Р›РђР‘', sky_fortress: 'Р—РђРњ',
+    masters_house: 'РњРђРЎ', heroes_hall: 'Р“Р•Р '
   };
 
   const levels = Sky.PveData.list;
@@ -137,7 +137,7 @@
   function defOf(t) { return Sky.Data.buildings[t]; }
   function catOf(b) {
     if (b.wall) return 'wall';
-    if (b.type === 'townhall') return 'townhall';
+    if (b.type === 'citadel') return 'citadel';
     const d = defOf(b.type);
     return (d && d.category) || 'other';
   }
@@ -203,7 +203,7 @@
       ctx.strokeStyle = 'rgba(0,0,0,.35)';
       ctx.lineWidth = Math.max(1, cell * .09);
       ctx.stroke();
-      if (b.type === 'townhall') {
+      if (b.type === 'citadel') {
         ctx.fillStyle = '#2b1d02';
         ctx.beginPath();
         ctx.arc(x + w / 2, y + h / 2, Math.max(2, cell * .55), 0, Math.PI * 2);
@@ -306,12 +306,12 @@
       if (x.wall) continue;
       counts[x.type] = (counts[x.type] || 0) + 1;
     }
-    const order = ['townhall', 'clan_castle', 'laboratory', 'hero_altar',
-      'gold_storage', 'elixir_storage', 'dark_storage',
-      'inferno_tower', 'xbow', 'air_defense', 'bomb_tower', 'hidden_tesla', 'air_sweeper',
-      'wizard_tower', 'mortar', 'archer_tower', 'cannon',
-      'gold_mine', 'elixir_collector', 'dark_drill', 'army_camp', 'barracks',
-      'dark_barracks', 'spell_factory', 'dark_spell_factory', 'builder_hut'];
+    const order = ['citadel', 'sky_fortress', 'troop_workshop', 'heroes_hall',
+      'gold_barn', 'ether_storage', 'mrak_storage',
+      'sun_lighthouse', 'ballista', 'sky_shield', 'bomb_thrower', 'lightning_rod', 'windmill',
+      'charodey_tower', 'rock_thrower', 'arbalest_tower', 'yadrostrel',
+      'gold_vein', 'cloud_catcher', 'deep_drill', 'airship', 'training_yard',
+      'lair', 'spell_cauldron', 'dark_cauldron', 'masters_house'];
     let html = '';
     for (const t of order) {
       if (!counts[t]) continue;

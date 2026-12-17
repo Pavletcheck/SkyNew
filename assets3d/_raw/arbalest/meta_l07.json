@@ -1,0 +1,144 @@
+{
+ "kind": "arbalest_tower",
+ "level": 7,
+ "cell": 640,
+ "px_per_tile": 164.56,
+ "anchor": [
+  320.0,
+  442.63
+ ],
+ "footprint": [
+  3,
+  3
+ ],
+ "frames": {
+  "ang000": {
+   "file": "assets3d/_raw/arbalest/lvl07/ang000.png",
+   "angle": 0.0,
+   "muzzle": [
+    222.84,
+    242.28
+   ]
+  },
+  "ang022.5": {
+   "file": "assets3d/_raw/arbalest/lvl07/ang022.5.png",
+   "angle": 22.5,
+   "muzzle": [
+    267.42,
+    260.9
+   ]
+  },
+  "ang045": {
+   "file": "assets3d/_raw/arbalest/lvl07/ang045.png",
+   "angle": 45.0,
+   "muzzle": [
+    320.0,
+    267.44
+   ]
+  },
+  "ang067.5": {
+   "file": "assets3d/_raw/arbalest/lvl07/ang067.5.png",
+   "angle": 67.5,
+   "muzzle": [
+    372.58,
+    260.9
+   ]
+  },
+  "ang090": {
+   "file": "assets3d/_raw/arbalest/lvl07/ang090.png",
+   "angle": 90.0,
+   "muzzle": [
+    417.16,
+    242.28
+   ]
+  },
+  "ang112.5": {
+   "file": "assets3d/_raw/arbalest/lvl07/ang112.5.png",
+   "angle": 112.5,
+   "muzzle": [
+    446.94,
+    214.42
+   ]
+  },
+  "ang135": {
+   "file": "assets3d/_raw/arbalest/lvl07/ang135.png",
+   "angle": 135.0,
+   "muzzle": [
+    457.4,
+    181.56
+   ]
+  },
+  "ang157.5": {
+   "file": "assets3d/_raw/arbalest/lvl07/ang157.5.png",
+   "angle": 157.5,
+   "muzzle": [
+    446.94,
+    148.69
+   ]
+  },
+  "ang180": {
+   "file": "assets3d/_raw/arbalest/lvl07/ang180.png",
+   "angle": 180.0,
+   "muzzle": [
+    417.16,
+    120.83
+   ]
+  },
+  "ang202.5": {
+   "file": "assets3d/_raw/arbalest/lvl07/ang202.5.png",
+   "angle": 202.5,
+   "muzzle": [
+    372.58,
+    102.22
+   ]
+  },
+  "ang225": {
+   "file": "assets3d/_raw/arbalest/lvl07/ang225.png",
+   "angle": 225.0,
+   "muzzle": [
+    320.0,
+    95.68
+   ]
+  },
+  "ang247.5": {
+   "file": "assets3d/_raw/arbalest/lvl07/ang247.5.png",
+   "angle": 247.5,
+   "muzzle": [
+    267.42,
+    102.22
+   ]
+  },
+  "ang270": {
+   "file": "assets3d/_raw/arbalest/lvl07/ang270.png",
+   "angle": 270.0,
+   "muzzle": [
+    222.84,
+    120.83
+   ]
+  },
+  "ang292.5": {
+   "file": "assets3d/_raw/arbalest/lvl07/ang292.5.png",
+   "angle": 292.5,
+   "muzzle": [
+    193.05,
+    148.69
+   ]
+  },
+  "ang315": {
+   "file": "assets3d/_raw/arbalest/lvl07/ang315.png",
+   "angle": 315.0,
+   "muzzle": [
+    182.6,
+    181.56
+   ]
+  },
+  "ang337.5": {
+   "file": "assets3d/_raw/arbalest/lvl07/ang337.5.png",
+   "angle": 337.5,
+   "muzzle": [
+    193.05,
+    214.42
+   ]
+  }
+ }
+}

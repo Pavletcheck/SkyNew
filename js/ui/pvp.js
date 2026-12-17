@@ -374,7 +374,7 @@
       };
       buildings.push(b);
       if (isWall) walls.push(b);
-      if (b.type === 'townhall') {
+      if (b.type === 'citadel') {
         thLevel = Math.max(thLevel, level);
         thBuilding = b;
       }

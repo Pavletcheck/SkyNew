@@ -27,7 +27,7 @@
 
     // economy
     coin:        { file: 'sfx/coin',         gain: 0.70, min: 0.04,  voices: 4, rate: 0.008 },
-    elixir:      { file: 'sfx/elixir',       gain: 0.70, min: 0.05,  voices: 3, rate: 0.01 },
+    ether:       { file: 'sfx/ether',       gain: 0.70, min: 0.05,  voices: 3, rate: 0.01 },
     gem:         { file: 'sfx/gem',          gain: 0.66, min: 0.08,  voices: 2 },
     full:        { file: 'sfx/full',         gain: 0.62, min: 0.20,  voices: 2 },
 
@@ -39,13 +39,13 @@
 
     // battle
     deploy:      { file: 'sfx/deploy',       gain: 0.72, min: 0.06,  voices: 3, rate: 0.02 },
-    cannon:      { file: 'sfx/cannon',       gain: 0.82, min: 0.05,  voices: 4, rate: 0.025, pan: 0.35 },
+    yadrostrel:      { file: 'sfx/yadrostrel',       gain: 0.82, min: 0.05,  voices: 4, rate: 0.025, pan: 0.35 },
     arrow:       { file: 'sfx/arrow',        gain: 0.52, min: 0.04,  voices: 4, rate: 0.03,  pan: 0.30 },
     magic:       { file: 'sfx/magic',        gain: 0.66, min: 0.12,  voices: 3, rate: 0.015, pan: 0.20 },
     boom:        { file: 'sfx/boom',         gain: 0.90, min: 0.08,  voices: 3, rate: 0.02,  pan: 0.25 },
     hit:         { file: 'sfx/hit',          gain: 0.62, min: 0.035, voices: 5, rate: 0.03,  pan: 0.30 },
     wall_break:  { file: 'sfx/wall_break',   gain: 0.80, min: 0.12,  voices: 2, rate: 0.01 },
-    tesla:       { file: 'sfx/tesla',        gain: 0.62, min: 0.08,  voices: 3, rate: 0.02,  pan: 0.25 },
+    lightning_rod:       { file: 'sfx/lightning_rod',        gain: 0.62, min: 0.08,  voices: 3, rate: 0.02,  pan: 0.25 },
 
     // progress
     star:        { file: 'sfx/star',         gain: 0.68, min: 0.20,  voices: 2 },
@@ -67,7 +67,7 @@
   // old game names -> new files
   const ALIAS = {
     build: 'build_start',
-    shoot: 'cannon',
+    shoot: 'yadrostrel',
     explosion: 'boom',
     collect: 'coin'
   };
@@ -78,10 +78,10 @@
     'click', 'open', 'close', 'toggle', 'error',
     'coin', 'place', 'build_start', 'quest', 'levelup', 'full'
   ];
-  const PRELOAD_VILLAGE = ['build_done', 'upgrade', 'gem', 'elixir'];
+  const PRELOAD_VILLAGE = ['build_done', 'upgrade', 'gem', 'ether'];
   const PRELOAD_BATTLE = [
-    'deploy', 'cannon', 'arrow', 'magic', 'boom', 'hit',
-    'wall_break', 'tesla', 'star', 'win', 'lose'
+    'deploy', 'yadrostrel', 'arrow', 'magic', 'boom', 'hit',
+    'wall_break', 'lightning_rod', 'star', 'win', 'lose'
   ];
 
   // Per-bus faders (100% user volume).  Music and ambience were lowered by
@@ -755,7 +755,7 @@
         fbTone(1046, 0.10, 'triangle', 0.13, 0, 0.00, 0.16);
         fbTone(1568, 0.16, 'triangle', 0.11, 0, 0.055, 0.18);
         break;
-      case 'elixir':
+      case 'ether':
         fbTone(900, 0.16, 'sine', 0.15, 280, 0, 0.22);
         fbTone(640, 0.10, 'sine', 0.10, 780, 0.10, 0.22);
         break;
@@ -787,7 +787,7 @@
         fbNoise(0.18, 0.08, 1400, 'bandpass', 0, 0.16, 0.8);
         fbTone(300, 0.12, 'sine', 0.13, 560, 0, 0.10);
         break;
-      case 'cannon':
+      case 'yadrostrel':
         fbTone(100, 0.28, 'sine', 0.22, 40, 0, 0.18);
         fbNoise(0.12, 0.20, 1600, 'lowpass', 0, 0.14, 0.7);
         break;
@@ -816,7 +816,7 @@
           fbNoise(0.03, 0.07, 900 + Math.random() * 900, 'bandpass', d, 0.08, 1.5);
         });
         break;
-      case 'tesla':
+      case 'lightning_rod':
         fbTone(220, 0.30, 'sawtooth', 0.07, 260, 0, 0.12);
         fbNoise(0.16, 0.09, 2400, 'bandpass', 0, 0.10, 1.2);
         break;

@@ -8,7 +8,7 @@ Reusable rig for game sprites:
   * flat toon materials (Diffuse -> ShaderToRGB -> constant ramp -> multiply base color -> emission)
   * dark inverted-hull outline (solidify + flipped normals + backface culling)
   * 3 light setup (key sun upper-left, cool area fill right, rim from behind)
-  * transparent film, EEVEE, 512x512 (cannon) / 256x256 (wall), constant px-per-tile
+  * transparent film, EEVEE, 512x512 (yadrostrel) / 256x256 (wall), constant px-per-tile
 
 Safety: everything lives in one collection created here; nothing else in the scene is touched.
 """

@@ -84,7 +84,7 @@
     });
     add('Обучить армию', () => {
       const S = Sky.State;
-      const roster = ['knight', 'archer', 'giant', 'wizard', 'dragon'];
+      const roster = ['knight', 'arbalest', 'velikan', 'charoplet', 'sky_serpent'];
       for (const id of roster) {
         const u = Sky.Data.units[id];
         if (!u || (u.unlockTH || 1) > S.thLevel()) continue;

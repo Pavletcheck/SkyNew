@@ -1,4 +1,4 @@
-"""Live-Blender style check for one cannon level (renders a contact sheet of 4 angles)."""
+"""Live-Blender style check for one yadrostrel level (renders a contact sheet of 4 angles)."""
 
 import bpy
 import sys
@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.join(OUT, "_template"))
 sys.path.insert(0, OUT)
 
 import template_scene as T
-import cannon_model as C
+import yadrostrel_model as C
 import importlib
 importlib.reload(T)
 importlib.reload(C)
@@ -31,7 +31,7 @@ T.hide_all_except("SkyNew_Cannon")
 
 for a in ANGLES:
     C.set_angle(info["rig"], a)
-    p = os.path.join(OUTDIR, "cannon_L%02d_%03d.png" % (LEVEL, a))
+    p = os.path.join(OUTDIR, "yadrostrel_L%02d_%03d.png" % (LEVEL, a))
     T.render_still(p)
     print("SHOT", p)
 

@@ -1,8 +1,8 @@
 """
 Re-encode one building type from its raw frames and merge it into manifest.json.
 
-    python assets3d/tools/reencode_type.py hero_altar
-    python assets3d/tools/reencode_type.py elixir_storage,dark_storage
+    python assets3d/tools/reencode_type.py heroes_hall
+    python assets3d/tools/reencode_type.py ether_storage,mrak_storage
 
 Same flip + lossless WebP + anchor mirroring as encode.py, but only for the
 named types: the other manifest entries and every other image are left alone.

@@ -46,7 +46,7 @@
   }
   function thName() {
     const all = data('buildings');
-    const d = all.townhall;
+    const d = all.citadel;
     if (d && d.name) return d.name;
     return 'Цитадель';
   }
@@ -78,12 +78,12 @@
   }
 
   function buildingIcon(id, d) {
-    if (id === 'gold_mine' || id === 'gold_storage') return 'gold';
-    if (id === 'elixir_collector' || id === 'elixir_storage' || id === 'spell_factory') return 'elixir';
-    if (id === 'dark_drill' || id === 'dark_storage' || id === 'dark_barracks' ||
-        id === 'dark_spell_factory') return 'dark';
-    if (id === 'hero_altar') return 'star';
-    if (id === 'laboratory') return 'hammer';
+    if (id === 'gold_vein' || id === 'gold_barn') return 'gold';
+    if (id === 'cloud_catcher' || id === 'ether_storage' || id === 'spell_cauldron') return 'elixir';
+    if (id === 'deep_drill' || id === 'mrak_storage' || id === 'lair' ||
+        id === 'dark_cauldron') return 'dark';
+    if (id === 'heroes_hall') return 'star';
+    if (id === 'troop_workshop') return 'hammer';
     const cat = (d && d.category) || '';
     if (cat === 'trap') return 'bomb';
     if (cat === 'defense' || cat === 'wall') return 'shield';
@@ -93,10 +93,10 @@
   }
 
   function buildingTag(id, d) {
-    if (id === 'hero_altar') return 'Герои';
-    if (id === 'laboratory') return 'Исследования';
-    if (id === 'spell_factory' || id === 'dark_spell_factory') return 'Заклинания';
-    if (id === 'clan_castle') return 'Крепость';
+    if (id === 'heroes_hall') return 'Герои';
+    if (id === 'troop_workshop') return 'Исследования';
+    if (id === 'spell_cauldron' || id === 'dark_cauldron') return 'Заклинания';
+    if (id === 'sky_fortress') return 'Крепость';
     const map = {
       defense: 'Оборона', wall: 'Защита', resource: 'Добыча',
       storage: 'Хранилище', army: 'Армия', trap: 'Ловушка', other: 'Особое'
@@ -110,7 +110,7 @@
     const bAll = data('buildings');
     for (const id in bAll) {
       if (!Object.prototype.hasOwnProperty.call(bAll, id)) continue;
-      if (id === 'townhall') continue;
+      if (id === 'citadel') continue;
       const d = bAll[id];
       if (!d) continue;
       if (num(d.unlockTH || 1) !== lvl) continue;
@@ -181,7 +181,7 @@
     add('dark', 'Запас мрака', ps.dark, cs.dark);
     add('people', 'Вместимость армии', prev.armyCap, cur.armyCap);
 
-    const labName = (data('buildings').laboratory && data('buildings').laboratory.name) || 'Мастерская войск';
+    const labName = (data('buildings').troop_workshop && data('buildings').troop_workshop.name) || 'Мастерская войск';
     add('hammer', 'Макс. уровень: ' + labName, prev.labLevel, cur.labLevel);
 
     const pl = prev.limits || {}, cl = cur.limits || {};
@@ -189,7 +189,7 @@
     const keys = Object.keys(cl);
     for (let i = 0; i < keys.length; i++) {
       const k = keys[i];
-      if (k === 'townhall' || k === 'wall') continue;
+      if (k === 'citadel' || k === 'wall') continue;
       const a = num(pl[k]), b = num(cl[k]);
       if (b > a) {
         const d = data('buildings')[k];

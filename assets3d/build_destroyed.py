@@ -73,7 +73,7 @@ def render_one(kind, level):
         T.render_still(path)
         entry["frames"]["main"] = {"file": rel(path), "angle": 0}
     else:
-        import cannon_model as C
+        import yadrostrel_model as C
         for a in angles:
             C.set_angle(info["rig"], a)
             bpy.context.view_layer.update()
@@ -130,7 +130,7 @@ def main():
         if kind not in D.TYPES:
             print("SKIP unknown type", kind)
             continue
-        ks = [1] if kind == "builder_hut" else levels
+        ks = [1] if kind == "masters_house" else levels
         for level in ks:
             outdir = os.path.join(RAW, kind, "lvl%02d" % level)
             meta = os.path.join(RAW, kind, "meta_l%02d.json" % level)

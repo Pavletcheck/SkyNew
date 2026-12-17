@@ -115,21 +115,21 @@
   "use strict";
   const TW = 64, TH = 40;
   const ORDER = [
-    ["cannon", "Пушка"], ["wall", "Стена"], ["archer_tower", "Башня лучника"],
-    ["mortar", "Камнеброс"], ["xbow", "Арбалет"], ["air_defense", "Воздушная оборона"],
-    ["air_sweeper", "Воздушный ловец"], ["hidden_tesla", "Скрытая Тесла"],
-    ["bomb_tower", "Бомбовая башня"], ["inferno_tower", "Башня инферно"],
-    ["wizard_tower", "Башня мага"], ["townhall", "Ратуша"], ["clan_castle", "Замок клана"],
-    ["builder_hut", "Хижина бригады"], ["barracks", "Тренировочный двор"],
-    ["army_camp", "Военный лагерь"], ["gold_mine", "Золотая жила"],
-    ["elixir_collector", "Коллектор эфира"], ["gold_storage", "Золотой склад"],
-    ["elixir_storage", "Склад эфира"], ["dark_storage", "Тёмный склад"],
-    ["dark_drill", "Тёмный бур"], ["laboratory", "Лаборатория"],
-    ["spell_factory", "Фабрика заклинаний"], ["dark_spell_factory", "Тёмная фабрика"],
-    ["dark_barracks", "Тёмные казармы"], ["hero_altar", "Алтарь героя"]
+    ["yadrostrel", "Пушка"], ["wall", "Стена"], ["arbalest_tower", "Башня лучника"],
+    ["rock_thrower", "Камнеброс"], ["ballista", "Арбалет"], ["sky_shield", "Воздушная оборона"],
+    ["windmill", "Воздушный ловец"], ["lightning_rod", "Скрытая Тесла"],
+    ["bomb_thrower", "Бомбовая башня"], ["sun_lighthouse", "Башня инферно"],
+    ["charodey_tower", "Башня мага"], ["citadel", "Ратуша"], ["sky_fortress", "Замок клана"],
+    ["masters_house", "Хижина бригады"], ["training_yard", "Тренировочный двор"],
+    ["airship", "Военный лагерь"], ["gold_vein", "Золотая жила"],
+    ["cloud_catcher", "Коллектор эфира"], ["gold_barn", "Золотой склад"],
+    ["ether_storage", "Склад эфира"], ["mrak_storage", "Тёмный склад"],
+    ["deep_drill", "Тёмный бур"], ["troop_workshop", "Лаборатория"],
+    ["spell_cauldron", "Фабрика заклинаний"], ["dark_cauldron", "Тёмная фабрика"],
+    ["lair", "Тёмные казармы"], ["heroes_hall", "Алтарь героя"]
   ];
   let mainM = null, destM = null;
-  let cur = "cannon", level = 1, angle = 0, showUnits = true;
+  let cur = "yadrostrel", level = 1, angle = 0, showUnits = true;
   const imgCache = new Map();
   const $ = (s, r = document) => r.querySelector(s);
   const asset = p => "../" + String(p).replace(/^\/+/, "");
@@ -253,14 +253,14 @@
     if (!dTypes[t]) return;
     const dsel = nearestLevel(dTypes[t].levels, level);
     let lvEff = level;
-    if (t === "builder_hut") lvEff = 1;
+    if (t === "masters_house") lvEff = 1;
 
     const mainType = mainM[t];
     const msel = nearestLevel(mainType.levels, lvEff);
     let mframe;
     if (t === "wall") mframe = msel.L.files.single || nearestAngle(msel.L.files, angle);
     else mframe = nearestAngle(msel.L.files, angle);
-    const dframe = nearestAngle(dsel.L.files, t === "cannon" ? angle : 0);
+    const dframe = nearestAngle(dsel.L.files, t === "yadrostrel" ? angle : 0);
 
     const imgN = await loadImage(mframe.path);
     const imgD = await loadImage(dframe.path);
@@ -291,10 +291,10 @@
   function setLevelValue(v) {
     level = Math.max(1, Math.min(10, Number(v) || 1));
     $("#lv").value = String(level);
-    const isHut = cur === "builder_hut";
+    const isHut = cur === "masters_house";
     $("#lv").disabled = isHut;
     if (isHut) { level = 1; $("#lv").value = "1"; }
-    $("#angWrap").style.display = cur === "cannon" ? "flex" : "none";
+    $("#angWrap").style.display = cur === "yadrostrel" ? "flex" : "none";
   }
 
   function buildChips() {

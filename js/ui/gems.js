@@ -1152,7 +1152,7 @@
     let freeB = total;
     try { freeB = S.freeBuilders ? S.freeBuilders() : total; } catch (e) { freeB = total; }
     const th = S.thLevel ? S.thLevel() : 1;
-    const thDef = Sky.Data && Sky.Data.buildings && Sky.Data.buildings.townhall;
+    const thDef = Sky.Data && Sky.Data.buildings && Sky.Data.buildings.citadel;
     const thName = (thDef && thDef.name) || 'Цитадель';
 
     /* подарок дня */

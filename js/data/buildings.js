@@ -3,8 +3,8 @@
   window.Sky = window.Sky || {};
   Sky.Data = Sky.Data || {};
   Sky.Data.buildings = {
-  "townhall": {
-    "id": "townhall",
+  "citadel": {
+    "id": "citadel",
     "name": "Ратуша",
     "category": "other",
     "size": [4, 4],
@@ -201,8 +201,8 @@
       }
     ]
   },
-  "cannon": {
-    "id": "cannon",
+  "yadrostrel": {
+    "id": "yadrostrel",
     "name": "Пушка",
     "category": "defense",
     "size": [3, 3],
@@ -337,8 +337,8 @@
       }
     ]
   },
-  "archer_tower": {
-    "id": "archer_tower",
+  "arbalest_tower": {
+    "id": "arbalest_tower",
     "name": "Башня лучников",
     "category": "defense",
     "size": [3, 3],
@@ -473,8 +473,8 @@
       }
     ]
   },
-  "mortar": {
-    "id": "mortar",
+  "rock_thrower": {
+    "id": "rock_thrower",
     "name": "Мортира",
     "category": "defense",
     "size": [3, 3],
@@ -564,8 +564,8 @@
       }
     ]
   },
-  "air_defense": {
-    "id": "air_defense",
+  "sky_shield": {
+    "id": "sky_shield",
     "name": "ПВО",
     "category": "defense",
     "size": [3, 3],
@@ -655,8 +655,8 @@
       }
     ]
   },
-  "wizard_tower": {
-    "id": "wizard_tower",
+  "charodey_tower": {
+    "id": "charodey_tower",
     "name": "Башня магов",
     "category": "defense",
     "size": [3, 3],
@@ -755,8 +755,8 @@
       }
     ]
   },
-  "air_sweeper": {
-    "id": "air_sweeper",
+  "windmill": {
+    "id": "windmill",
     "name": "Воздуходув",
     "category": "defense",
     "size": [3, 3],
@@ -834,8 +834,8 @@
       }
     ]
   },
-  "hidden_tesla": {
-    "id": "hidden_tesla",
+  "lightning_rod": {
+    "id": "lightning_rod",
     "name": "Скрытая тесла",
     "category": "defense",
     "size": [2, 2],
@@ -925,8 +925,8 @@
       }
     ]
   },
-  "bomb_tower": {
-    "id": "bomb_tower",
+  "bomb_thrower": {
+    "id": "bomb_thrower",
     "name": "Бомбовая башня",
     "category": "defense",
     "size": [3, 3],
@@ -980,8 +980,8 @@
       }
     ]
   },
-  "xbow": {
-    "id": "xbow",
+  "ballista": {
+    "id": "ballista",
     "name": "X-Bow",
     "category": "defense",
     "size": [3, 3],
@@ -1035,8 +1035,8 @@
       }
     ]
   },
-  "inferno_tower": {
-    "id": "inferno_tower",
+  "sun_lighthouse": {
+    "id": "sun_lighthouse",
     "name": "Башня инферно",
     "category": "defense",
     "size": [2, 2],
@@ -1081,8 +1081,8 @@
       }
     ]
   },
-  "gold_mine": {
-    "id": "gold_mine",
+  "gold_vein": {
+    "id": "gold_vein",
     "name": "Золотая шахта",
     "category": "resource",
     "size": [3, 3],
@@ -1231,8 +1231,8 @@
       }
     ]
   },
-  "elixir_collector": {
-    "id": "elixir_collector",
+  "cloud_catcher": {
+    "id": "cloud_catcher",
     "name": "Ловец облаков",
     "category": "resource",
     "size": [3, 3],
@@ -1381,8 +1381,8 @@
       }
     ]
   },
-  "dark_drill": {
-    "id": "dark_drill",
+  "deep_drill": {
+    "id": "deep_drill",
     "name": "Тёмная буровая",
     "category": "resource",
     "size": [3, 3],
@@ -1471,8 +1471,8 @@
       }
     ]
   },
-  "gold_storage": {
-    "id": "gold_storage",
+  "gold_barn": {
+    "id": "gold_barn",
     "name": "Золотой склад",
     "category": "storage",
     "size": [3, 3],
@@ -1590,8 +1590,8 @@
       }
     ]
   },
-  "elixir_storage": {
-    "id": "elixir_storage",
+  "ether_storage": {
+    "id": "ether_storage",
     "name": "Склад эфира",
     "category": "storage",
     "size": [3, 3],
@@ -1709,8 +1709,8 @@
       }
     ]
   },
-  "dark_storage": {
-    "id": "dark_storage",
+  "mrak_storage": {
+    "id": "mrak_storage",
     "name": "Тёмный склад",
     "category": "storage",
     "size": [3, 3],
@@ -1783,8 +1783,8 @@
       }
     ]
   },
-  "army_camp": {
-    "id": "army_camp",
+  "airship": {
+    "id": "airship",
     "name": "Лагерь армии",
     "category": "army",
     "size": [4, 4],
@@ -1874,8 +1874,8 @@
       }
     ]
   },
-  "barracks": {
-    "id": "barracks",
+  "training_yard": {
+    "id": "training_yard",
     "name": "Казарма",
     "category": "army",
     "size": [3, 3],
@@ -2001,8 +2001,8 @@
       }
     ]
   },
-  "dark_barracks": {
-    "id": "dark_barracks",
+  "lair": {
+    "id": "lair",
     "name": "Тёмная казарма",
     "category": "army",
     "size": [3, 3],
@@ -2083,8 +2083,8 @@
       }
     ]
   },
-  "spell_factory": {
-    "id": "spell_factory",
+  "spell_cauldron": {
+    "id": "spell_cauldron",
     "name": "Фабрика заклинаний",
     "category": "army",
     "size": [3, 3],
@@ -2147,8 +2147,8 @@
       }
     ]
   },
-  "dark_spell_factory": {
-    "id": "dark_spell_factory",
+  "dark_cauldron": {
+    "id": "dark_cauldron",
     "name": "Тёмная фабрика заклинаний",
     "category": "army",
     "size": [3, 3],
@@ -2211,8 +2211,8 @@
       }
     ]
   },
-  "laboratory": {
-    "id": "laboratory",
+  "troop_workshop": {
+    "id": "troop_workshop",
     "name": "Лаборатория",
     "category": "army",
     "size": [3, 3],
@@ -2311,8 +2311,8 @@
       }
     ]
   },
-  "clan_castle": {
-    "id": "clan_castle",
+  "sky_fortress": {
+    "id": "sky_fortress",
     "name": "Замок клана",
     "category": "army",
     "size": [4, 4],
@@ -2387,8 +2387,8 @@
       }
     ]
   },
-  "builder_hut": {
-    "id": "builder_hut",
+  "masters_house": {
+    "id": "masters_house",
     "name": "Хижина бригады",
     "category": "other",
     "size": [2, 2],
@@ -2414,8 +2414,8 @@
       }
     ]
   },
-  "hero_altar": {
-    "id": "hero_altar",
+  "heroes_hall": {
+    "id": "heroes_hall",
     "name": "Алтарь героя",
     "category": "army",
     "size": [3, 3],

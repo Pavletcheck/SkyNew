@@ -10,11 +10,11 @@ SkyNew destroyed-state models — универсальный генератор 
     7–8 золото/бронза, 9–10 обсидиан+кристалл.
 
 Камера/якорь/px_per_tile — как у обычных спрайтов (см. TYPES), поэтому спрайт
-встаёт на место здания. Пилотные cannon/townhall/gold_mine/wall тоже проходят
+встаёт на место здания. Пилотные yadrostrel/citadel/gold_vein/wall тоже проходят
 через этот генератор.
 
     import destroyed_model as D
-    info = D.build("cannon", 1, coll)
+    info = D.build("yadrostrel", 1, coll)
 """
 
 import bpy
@@ -80,33 +80,33 @@ def _mat(color):
 # ---------------------------------------------------------------- config
 # cell, target, footprint, frames. Камеры 1:1 с build.py.
 TYPES = {
-    "cannon":            {"cell": 512, "target": (0, 0, 0.62),  "fp": (3, 3), "frames": "angle"},
+    "yadrostrel":            {"cell": 512, "target": (0, 0, 0.62),  "fp": (3, 3), "frames": "angle"},
     "wall":              {"cell": 256, "target": (0, 0, 0.62),  "fp": (1, 1), "frames": "main"},
-    "archer_tower":      {"cell": 640, "target": (0, 0, 1.35),  "fp": (3, 3), "frames": "main"},
-    "gold_storage":      {"cell": 512, "target": (0, 0, 0.62),  "fp": (3, 3), "frames": "main"},
-    "townhall":          {"cell": 768, "target": (0, 0, 1.50),  "fp": (4, 4), "frames": "main"},
-    "gold_mine":         {"cell": 512, "target": (0, 0, 0.62),  "fp": (3, 3), "frames": "main"},
-    "elixir_collector":  {"cell": 512, "target": (0, 0, 1.585), "fp": (3, 3), "frames": "main"},
-    "builder_hut":       {"cell": 512, "target": (0, 0, 0.62),  "fp": (2, 2), "frames": "main"},
-    "mortar":            {"cell": 512, "target": (0, 0, 0.62),  "fp": (3, 3), "frames": "main"},
-    "barracks":          {"cell": 512, "target": (0, 0, 0.62),  "fp": (3, 3), "frames": "main"},
-    "air_defense":       {"cell": 512, "target": (0, 0, 0.95),  "fp": (3, 3), "frames": "main"},
-    "air_sweeper":       {"cell": 768, "target": (0, 0, 1.90),  "fp": (3, 3), "frames": "main"},
-    "hidden_tesla":      {"cell": 512, "target": (0, 0, 0.95),  "fp": (2, 2), "frames": "main"},
-    "bomb_tower":        {"cell": 512, "target": (0, 0, 0.62),  "fp": (3, 3), "frames": "main"},
-    "xbow":              {"cell": 512, "target": (0, 0, 0.62),  "fp": (3, 3), "frames": "main"},
-    "inferno_tower":     {"cell": 768, "target": (0, 0, 1.55),  "fp": (2, 2), "frames": "main"},
-    "clan_castle":       {"cell": 768, "target": (0, 0, 1.10),  "fp": (4, 4), "frames": "main"},
-    "wizard_tower":      {"cell": 640, "target": (0, 0, 1.95),  "fp": (3, 3), "frames": "main"},
-    "army_camp":         {"cell": 768, "target": (0, 0, 1.75),  "fp": (4, 4), "frames": "main"},
-    "elixir_storage":    {"cell": 512, "target": (0, 0, 1.02),  "fp": (3, 3), "frames": "main"},
-    "dark_storage":      {"cell": 512, "target": (0, 0, 0.86),  "fp": (3, 3), "frames": "main"},
-    "dark_drill":        {"cell": 512, "target": (0, 0, 0.95),  "fp": (3, 3), "frames": "main"},
-    "laboratory":        {"cell": 512, "target": (0, 0, 0.66),  "fp": (3, 3), "frames": "main"},
-    "spell_factory":     {"cell": 512, "target": (0, 0, 0.88),  "fp": (3, 3), "frames": "main"},
-    "dark_spell_factory":{"cell": 512, "target": (0, 0, 0.88),  "fp": (3, 3), "frames": "main"},
-    "dark_barracks":     {"cell": 512, "target": (0, 0, 0.66),  "fp": (3, 3), "frames": "main"},
-    "hero_altar":        {"cell": 512, "target": (0, 0, 0.96),  "fp": (3, 3), "frames": "main"},
+    "arbalest_tower":      {"cell": 640, "target": (0, 0, 1.35),  "fp": (3, 3), "frames": "main"},
+    "gold_barn":      {"cell": 512, "target": (0, 0, 0.62),  "fp": (3, 3), "frames": "main"},
+    "citadel":          {"cell": 768, "target": (0, 0, 1.50),  "fp": (4, 4), "frames": "main"},
+    "gold_vein":         {"cell": 512, "target": (0, 0, 0.62),  "fp": (3, 3), "frames": "main"},
+    "cloud_catcher":  {"cell": 512, "target": (0, 0, 1.585), "fp": (3, 3), "frames": "main"},
+    "masters_house":       {"cell": 512, "target": (0, 0, 0.62),  "fp": (2, 2), "frames": "main"},
+    "rock_thrower":            {"cell": 512, "target": (0, 0, 0.62),  "fp": (3, 3), "frames": "main"},
+    "training_yard":          {"cell": 512, "target": (0, 0, 0.62),  "fp": (3, 3), "frames": "main"},
+    "sky_shield":       {"cell": 512, "target": (0, 0, 0.95),  "fp": (3, 3), "frames": "main"},
+    "windmill":       {"cell": 768, "target": (0, 0, 1.90),  "fp": (3, 3), "frames": "main"},
+    "lightning_rod":      {"cell": 512, "target": (0, 0, 0.95),  "fp": (2, 2), "frames": "main"},
+    "bomb_thrower":        {"cell": 512, "target": (0, 0, 0.62),  "fp": (3, 3), "frames": "main"},
+    "ballista":              {"cell": 512, "target": (0, 0, 0.62),  "fp": (3, 3), "frames": "main"},
+    "sun_lighthouse":     {"cell": 768, "target": (0, 0, 1.55),  "fp": (2, 2), "frames": "main"},
+    "sky_fortress":       {"cell": 768, "target": (0, 0, 1.10),  "fp": (4, 4), "frames": "main"},
+    "charodey_tower":      {"cell": 640, "target": (0, 0, 1.95),  "fp": (3, 3), "frames": "main"},
+    "airship":         {"cell": 768, "target": (0, 0, 1.75),  "fp": (4, 4), "frames": "main"},
+    "ether_storage":    {"cell": 512, "target": (0, 0, 1.02),  "fp": (3, 3), "frames": "main"},
+    "mrak_storage":      {"cell": 512, "target": (0, 0, 0.86),  "fp": (3, 3), "frames": "main"},
+    "deep_drill":        {"cell": 512, "target": (0, 0, 0.95),  "fp": (3, 3), "frames": "main"},
+    "troop_workshop":        {"cell": 512, "target": (0, 0, 0.66),  "fp": (3, 3), "frames": "main"},
+    "spell_cauldron":     {"cell": 512, "target": (0, 0, 0.88),  "fp": (3, 3), "frames": "main"},
+    "dark_cauldron":{"cell": 512, "target": (0, 0, 0.88),  "fp": (3, 3), "frames": "main"},
+    "lair":     {"cell": 512, "target": (0, 0, 0.66),  "fp": (3, 3), "frames": "main"},
+    "heroes_hall":        {"cell": 512, "target": (0, 0, 0.96),  "fp": (3, 3), "frames": "main"},
 }
 
 # радиус/высота кучи по футпринту (мировые единицы; 1 тайл ≈ 1.414)
@@ -139,43 +139,43 @@ TIERS = [
 
 # характерный цвет здания для мелких фрагментов
 ACCENT = {
-    "cannon": "#b07a3c", "wall": "#c9874a", "archer_tower": "#b54836",
-    "gold_storage": "#f6c945", "townhall": "#b54836", "gold_mine": "#f6c945",
-    "elixir_collector": "#3FB8FF", "builder_hut": "#c9874a",
-    "mortar": "#5a6274", "barracks": "#b54836", "air_defense": "#79e8ff",
-    "air_sweeper": "#7d8899", "hidden_tesla": "#79e8ff",
-    "bomb_tower": "#5a6274", "xbow": "#b07a3c", "inferno_tower": "#ff8a2b",
-    "clan_castle": "#8a3324", "wizard_tower": "#5b8fe8",
-    "army_camp": "#b54836", "elixir_storage": "#3FB8FF",
-    "dark_storage": "#8c3fc0", "dark_drill": "#8c3fc0",
-    "laboratory": "#5b8fe8", "spell_factory": "#7fbf5a",
-    "dark_spell_factory": "#8c3fc0", "dark_barracks": "#8c3fc0",
-    "hero_altar": "#f6c945",
+    "yadrostrel": "#b07a3c", "wall": "#c9874a", "arbalest_tower": "#b54836",
+    "gold_barn": "#f6c945", "citadel": "#b54836", "gold_vein": "#f6c945",
+    "cloud_catcher": "#3FB8FF", "masters_house": "#c9874a",
+    "rock_thrower": "#5a6274", "training_yard": "#b54836", "sky_shield": "#79e8ff",
+    "windmill": "#7d8899", "lightning_rod": "#79e8ff",
+    "bomb_thrower": "#5a6274", "ballista": "#b07a3c", "sun_lighthouse": "#ff8a2b",
+    "sky_fortress": "#8a3324", "charodey_tower": "#5b8fe8",
+    "airship": "#b54836", "ether_storage": "#3FB8FF",
+    "mrak_storage": "#8c3fc0", "deep_drill": "#8c3fc0",
+    "troop_workshop": "#5b8fe8", "spell_cauldron": "#7fbf5a",
+    "dark_cauldron": "#8c3fc0", "lair": "#8c3fc0",
+    "heroes_hall": "#f6c945",
 }
 
 STYLES = {
-    "townhall": {"tiles", "cloth"},
-    "clan_castle": {"tiles", "cloth"},
-    "barracks": {"tiles", "cloth"},
-    "builder_hut": {"tiles"},
-    "archer_tower": {"tiles"},
-    "wizard_tower": {"tiles", "crystal"},
-    "gold_storage": {"coins"},
-    "gold_mine": {"coins"},
-    "elixir_collector": {"elixir_glass", "gears"},
-    "elixir_storage": {"elixir_glass", "gears"},
-    "dark_storage": {"dark", "gears"},
-    "dark_drill": {"dark", "gears"},
-    "air_defense": {"crystal"},
-    "hidden_tesla": {"crystal"},
-    "inferno_tower": {"crystal"},
-    "spell_factory": {"crystal", "gears"},
-    "dark_spell_factory": {"dark", "crystal", "gears"},
-    "laboratory": {"gears", "crystal"},
-    "dark_barracks": {"dark", "bones"},
-    "army_camp": {"cloth", "wreck"},
-    "air_sweeper": {"rotor", "gears"},
-    "hero_altar": {"cloth", "crystal"},
+    "citadel": {"tiles", "cloth"},
+    "sky_fortress": {"tiles", "cloth"},
+    "training_yard": {"tiles", "cloth"},
+    "masters_house": {"tiles"},
+    "arbalest_tower": {"tiles"},
+    "charodey_tower": {"tiles", "crystal"},
+    "gold_barn": {"coins"},
+    "gold_vein": {"coins"},
+    "cloud_catcher": {"elixir_glass", "gears"},
+    "ether_storage": {"elixir_glass", "gears"},
+    "mrak_storage": {"dark", "gears"},
+    "deep_drill": {"dark", "gears"},
+    "sky_shield": {"crystal"},
+    "lightning_rod": {"crystal"},
+    "sun_lighthouse": {"crystal"},
+    "spell_cauldron": {"crystal", "gears"},
+    "dark_cauldron": {"dark", "crystal", "gears"},
+    "troop_workshop": {"gears", "crystal"},
+    "lair": {"dark", "bones"},
+    "airship": {"cloth", "wreck"},
+    "windmill": {"rotor", "gears"},
+    "heroes_hall": {"cloth", "crystal"},
 }
 
 

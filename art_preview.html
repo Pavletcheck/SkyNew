@@ -121,7 +121,7 @@
 <script src="js/core/iso.js"></script>
 <script src="js/data/buildings.js"></script>
 <script src="js/data/units.js"></script>
-<script src="js/data/townhall.js"></script>
+<script src="js/data/citadel.js"></script>
 <script src="js/data/spells.js"></script>
 <script src="js/data/index.js"></script>
 <script src="js/data/econ.js"></script>
@@ -140,36 +140,36 @@
   const TH = (window.Sky && Sky.Iso && Sky.Iso.TH) || 32;
 
   const B_ORDER = [
-    'townhall', 'wall', 'cannon', 'archer_tower', 'mortar', 'air_defense',
-    'wizard_tower', 'air_sweeper', 'hidden_tesla', 'bomb_tower', 'xbow', 'inferno_tower',
-    'gold_mine', 'elixir_collector', 'dark_drill', 'gold_storage', 'elixir_storage', 'dark_storage',
-    'army_camp', 'barracks', 'dark_barracks', 'spell_factory', 'dark_spell_factory',
-    'laboratory', 'clan_castle', 'builder_hut', 'hero_altar'
+    'citadel', 'wall', 'yadrostrel', 'arbalest_tower', 'rock_thrower', 'sky_shield',
+    'charodey_tower', 'windmill', 'lightning_rod', 'bomb_thrower', 'ballista', 'sun_lighthouse',
+    'gold_vein', 'cloud_catcher', 'deep_drill', 'gold_barn', 'ether_storage', 'mrak_storage',
+    'airship', 'training_yard', 'lair', 'spell_cauldron', 'dark_cauldron',
+    'troop_workshop', 'sky_fortress', 'masters_house', 'heroes_hall'
   ];
   const U_ORDER = [
-    'knight', 'archer', 'giant', 'goblin', 'wall_breaker', 'balloon',
-    'wizard', 'healer', 'dragon', 'lancer', 'baby_dragon', 'miner',
-    'minion', 'hog', 'valkyrie', 'golem', 'witch', 'lava_hound',
-    'bowler', 'ice_golem', 'king', 'queen'
+    'knight', 'arbalest', 'velikan', 'skripun', 'gromoboy', 'dirizhablik',
+    'charoplet', 'tselitel', 'sky_serpent', 'lancer', 'young_serpent', 'zemlekop',
+    'bes', 'kavaleriya', 'vihrevaya', 'stone_guard', 'zaklinatelnitsa', 'flame_hound',
+    'valunshchik', 'frost_guard', 'king', 'queen'
   ];
   const B_RU = {
-    townhall: 'Ратуша', wall: 'Стена', cannon: 'Пушка', archer_tower: 'Башня лучников',
-    mortar: 'Мортира', air_defense: 'ПВО', wizard_tower: 'Башня магов', air_sweeper: 'Воздуходув',
-    hidden_tesla: 'Тесла', bomb_tower: 'Бомбовая башня', xbow: 'Арбалет', inferno_tower: 'Башня огня',
-    gold_mine: 'Золотая шахта', elixir_collector: 'Коллектор', dark_drill: 'Бур т. эликсира',
-    gold_storage: 'Склад золота', elixir_storage: 'Склад эликсира', dark_storage: 'Тёмный склад',
-    army_camp: 'Лагерь', barracks: 'Казарма', dark_barracks: 'Тёмная казарма',
-    spell_factory: 'Фабрика заклинаний', dark_spell_factory: 'Тёмная фабрика',
-    laboratory: 'Лаборатория', clan_castle: 'Замок клана', builder_hut: 'Домик строителя',
-    hero_altar: 'Алтарь героев'
+    citadel: 'Ратуша', wall: 'Стена', yadrostrel: 'Пушка', arbalest_tower: 'Башня лучников',
+    rock_thrower: 'Мортира', sky_shield: 'ПВО', charodey_tower: 'Башня магов', windmill: 'Воздуходув',
+    lightning_rod: 'Тесла', bomb_thrower: 'Бомбовая башня', ballista: 'Арбалет', sun_lighthouse: 'Башня огня',
+    gold_vein: 'Золотая шахта', cloud_catcher: 'Коллектор', deep_drill: 'Бур т. эликсира',
+    gold_barn: 'Склад золота', ether_storage: 'Склад эликсира', mrak_storage: 'Тёмный склад',
+    airship: 'Лагерь', training_yard: 'Казарма', lair: 'Тёмная казарма',
+    spell_cauldron: 'Фабрика заклинаний', dark_cauldron: 'Тёмная фабрика',
+    troop_workshop: 'Лаборатория', sky_fortress: 'Замок клана', masters_house: 'Домик строителя',
+    heroes_hall: 'Алтарь героев'
   };
   const U_RU = {
-    knight: 'Рыцарь', archer: 'Лучница', giant: 'Гигант', goblin: 'Гоблин',
-    wall_breaker: 'Стенобой', balloon: 'Шар', wizard: 'Маг', healer: 'Лекарь',
-    dragon: 'Дракон', lancer: 'Латник', baby_dragon: 'Дракончик', miner: 'Шахтёр',
-    minion: 'Бес', hog: 'Кавалерия', valkyrie: 'Валькирия', golem: 'Голем',
-    witch: 'Ведьма', lava_hound: 'Лавовый гончий', bowler: 'Камнемёт',
-    ice_golem: 'Ледяной голем', king: 'Король', queen: 'Королева'
+    knight: 'Рыцарь', arbalest: 'Лучница', velikan: 'Гигант', skripun: 'Гоблин',
+    gromoboy: 'Стенобой', dirizhablik: 'Шар', charoplet: 'Маг', tselitel: 'Лекарь',
+    sky_serpent: 'Дракон', lancer: 'Латник', young_serpent: 'Дракончик', zemlekop: 'Шахтёр',
+    bes: 'Бес', kavaleriya: 'Кавалерия', vihrevaya: 'Валькирия', stone_guard: 'Голем',
+    zaklinatelnitsa: 'Ведьма', flame_hound: 'Лавовый гончий', valunshchik: 'Камнемёт',
+    frost_guard: 'Ледяной голем', king: 'Король', queen: 'Королева'
   };
   const MAT_TIER = {
     1: 'дерево · чугун', 2: 'дерево · сталь', 3: 'дерево · сталь', 4: 'сталь · обручи',
@@ -177,19 +177,19 @@
     8: 'элита · кристалл', 9: 'элита · кристалл', 10: 'элита · сияние'
   };
   const EST_H = {
-    townhall: 225, clan_castle: 240, archer_tower: 205, inferno_tower: 190,
-    wizard_tower: 190, dark_drill: 175, bomb_tower: 175, air_sweeper: 160,
-    hidden_tesla: 150, hero_altar: 165, xbow: 145, spell_factory: 165,
-    dark_spell_factory: 165, elixir_storage: 150, mortar: 120, air_defense: 130,
-    cannon: 110, elixir_collector: 135, gold_storage: 125, dark_storage: 140,
-    laboratory: 125, barracks: 135, dark_barracks: 135, army_camp: 120,
-    gold_mine: 115, builder_hut: 110, wall: 65, unknown: 130
+    citadel: 225, sky_fortress: 240, arbalest_tower: 205, sun_lighthouse: 190,
+    charodey_tower: 190, deep_drill: 175, bomb_thrower: 175, windmill: 160,
+    lightning_rod: 150, heroes_hall: 165, ballista: 145, spell_cauldron: 165,
+    dark_cauldron: 165, ether_storage: 150, rock_thrower: 120, sky_shield: 130,
+    yadrostrel: 110, cloud_catcher: 135, gold_barn: 125, mrak_storage: 140,
+    troop_workshop: 125, training_yard: 135, lair: 135, airship: 120,
+    gold_vein: 115, masters_house: 110, wall: 65, unknown: 130
   };
 
   const STATE_CARDS = [
-    { st: 'ghost', label: 'Призрак', sub: 'ghost · townhall' },
-    { st: 'selected', label: 'Выбрано', sub: 'selected · townhall' },
-    { st: 'damaged', label: 'Повреждена', sub: 'damaged · townhall' }
+    { st: 'ghost', label: 'Призрак', sub: 'ghost · citadel' },
+    { st: 'selected', label: 'Выбрано', sub: 'selected · citadel' },
+    { st: 'damaged', label: 'Повреждена', sub: 'damaged · citadel' }
   ];
 
   const state = {
@@ -380,7 +380,7 @@
     for (let i = 0; i < bTotal; i++) {
       const isState = i >= B_ORDER.length;
       const stateDef = isState ? STATE_CARDS[i - B_ORDER.length] : null;
-      const type = isState ? 'townhall' : B_ORDER[i];
+      const type = isState ? 'citadel' : B_ORDER[i];
       const sz = sizeOf(type);
       const w = sz[0], h = sz[1];
       const col = i % L.b.cols, row = Math.floor(i / L.b.cols);
@@ -444,13 +444,13 @@
     // ---------------- витрина: уровни и леса ----------------
     drawSection(ctx, 'Башня арбалетчиков · уровни', '1 · 3 · 5 · 7 · 10, леса и арбалетчик', L.pad, L.s.top - 22);
     const SHOW = [
-      { kind: 'b', type: 'archer_tower', level: 1, label: 'уровень 1', sub: 'одна пара дуг' },
-      { kind: 'b', type: 'archer_tower', level: 3, label: 'уровень 3', sub: 'флажок' },
-      { kind: 'b', type: 'archer_tower', level: 5, label: 'уровень 5', sub: 'усиленные дуги' },
-      { kind: 'b', type: 'archer_tower', level: 7, label: 'уровень 7', sub: 'двойные дуги · золото' },
-      { kind: 'b', type: 'archer_tower', level: 10, label: 'уровень 10', sub: 'элита · прицел' },
-      { kind: 'scaffold', type: 'archer_tower', level: 5, progress: 0.62, label: 'Леса · 62%', sub: 'стройка и апгрейд' },
-      { kind: 'unit', type: 'archer', anim: 'attack', label: 'Арбалетчик', sub: 'attack · болт' }
+      { kind: 'b', type: 'arbalest_tower', level: 1, label: 'уровень 1', sub: 'одна пара дуг' },
+      { kind: 'b', type: 'arbalest_tower', level: 3, label: 'уровень 3', sub: 'флажок' },
+      { kind: 'b', type: 'arbalest_tower', level: 5, label: 'уровень 5', sub: 'усиленные дуги' },
+      { kind: 'b', type: 'arbalest_tower', level: 7, label: 'уровень 7', sub: 'двойные дуги · золото' },
+      { kind: 'b', type: 'arbalest_tower', level: 10, label: 'уровень 10', sub: 'элита · прицел' },
+      { kind: 'scaffold', type: 'arbalest_tower', level: 5, progress: 0.62, label: 'Леса · 62%', sub: 'стройка и апгрейд' },
+      { kind: 'unit', type: 'arbalest', anim: 'attack', label: 'Арбалетчик', sub: 'attack · болт' }
     ];
     for (let i = 0; i < SHOW.length; i++) {
       const it = SHOW[i];
@@ -603,10 +603,10 @@
     // ---------------- 2×2: проверка масштаба ----------------
     drawSection(ctx, '2×2 · проверка', 'пушка · башня · шахта · склад', L.pad, L.x.top - 22);
     const X22 = [
-      { type: 'cannon', label: 'Пушка', sub: '2×2' },
-      { type: 'archer_tower', label: 'Башня арбалетчиков', sub: '2×2' },
-      { type: 'gold_mine', label: 'Золотая шахта', sub: '2×2' },
-      { type: 'gold_storage', label: 'Золотой склад', sub: '2×2' }
+      { type: 'yadrostrel', label: 'Пушка', sub: '2×2' },
+      { type: 'arbalest_tower', label: 'Башня арбалетчиков', sub: '2×2' },
+      { type: 'gold_vein', label: 'Золотая шахта', sub: '2×2' },
+      { type: 'gold_barn', label: 'Золотой склад', sub: '2×2' }
     ];
     for (let i = 0; i < X22.length; i++) {
       const it = X22[i];
@@ -689,8 +689,8 @@
     // ---------------- ступени материалов ----------------
     drawSection(ctx, 'Ступени материалов', 'дерево → камень → сталь → золото → кристалл · силуэт не меняется', L.pad, L.m.top - 22);
     const MAT = [
-      { type: 'cannon', label: 'Пушка' },
-      { type: 'gold_mine', label: 'Золотая шахта' }
+      { type: 'yadrostrel', label: 'Пушка' },
+      { type: 'gold_vein', label: 'Золотая шахта' }
     ];
     const MAT_LV = [1, 3, 5, 7, 9];
     for (let row = 0; row < MAT.length; row++) {
@@ -745,12 +745,12 @@
     // ---------------- заполнение ----------------
     drawSection(ctx, 'Заполнение', 'шахта · коллектор · бур · золото · эликсир · тёмный · 0 / 25 / 50 / 75 / 100%', L.pad, L.f.top - 22);
     const FILL_TYPES = [
-      { type: 'gold_mine', label: 'Золотая шахта' },
-      { type: 'elixir_collector', label: 'Коллектор' },
-      { type: 'dark_drill', label: 'Бур т. эликсира' },
-      { type: 'gold_storage', label: 'Склад золота' },
-      { type: 'elixir_storage', label: 'Склад эликсира' },
-      { type: 'dark_storage', label: 'Тёмный склад' }
+      { type: 'gold_vein', label: 'Золотая шахта' },
+      { type: 'cloud_catcher', label: 'Коллектор' },
+      { type: 'deep_drill', label: 'Бур т. эликсира' },
+      { type: 'gold_barn', label: 'Склад золота' },
+      { type: 'ether_storage', label: 'Склад эликсира' },
+      { type: 'mrak_storage', label: 'Тёмный склад' }
     ];
     const FILLS = [0, 0.25, 0.5, 0.75, 1];
     for (let row = 0; row < FILL_TYPES.length; row++) {
@@ -866,7 +866,7 @@
     }
 
     // ---------------- лепрекон ----------------
-    drawSection(ctx, 'Лепрекон · goblin', 'зелёный цилиндр с пряжкой · рыжая борода · загнутые башмаки · горшочек с золотом', L.pad, L.g.top - 22);
+    drawSection(ctx, 'Лепрекон · skripun', 'зелёный цилиндр с пряжкой · рыжая борода · загнутые башмаки · горшочек с золотом', L.pad, L.g.top - 22);
     const LEP = [
       { anim: 'idle', label: 'Стоит', sub: 'idle · горшочек в руке' },
       { anim: 'walk', label: 'Идёт', sub: 'walk · за носом башмака' },
@@ -891,7 +891,7 @@
       ctx.translate(cx, baseY);
       const us = Math.min(1.85, (cw - 40) / 90, (ch - 60) / 120);
       ctx.scale(us, us);
-      Art.drawUnit(ctx, { type: 'goblin', level: 1, time: state.t, team: 'none', anim: it.anim });
+      Art.drawUnit(ctx, { type: 'skripun', level: 1, time: state.t, team: 'none', anim: it.anim });
       ctx.restore();
 
       ctx.textAlign = 'center';
@@ -921,7 +921,7 @@
       ctx.fill();
       ctx.stroke();
 
-      const isFly = /balloon|dragon|minion|lava_hound|healer/.test(type);
+      const isFly = /dirizhablik|sky_serpent|bes|flame_hound|tselitel/.test(type);
       // облачко для летающих
       if (isFly) {
         ctx.fillStyle = 'rgba(150,200,240,0.18)';
@@ -1054,10 +1054,10 @@
   }
 
   const thumbItems = [];
-  ['townhall', 'cannon', 'gold_mine', 'army_camp', 'wizard_tower', 'clan_castle'].forEach(function (t) {
+  ['citadel', 'yadrostrel', 'gold_vein', 'airship', 'charodey_tower', 'sky_fortress'].forEach(function (t) {
     thumbItems.push(makeThumb('b', t, nameB(t)));
   });
-  ['knight', 'archer', 'giant', 'dragon', 'king', 'queen'].forEach(function (t) {
+  ['knight', 'arbalest', 'velikan', 'sky_serpent', 'king', 'queen'].forEach(function (t) {
     thumbItems.push(makeThumb('u', t, nameU(t)));
   });
 
