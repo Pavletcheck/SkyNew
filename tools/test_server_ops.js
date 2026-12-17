@@ -322,7 +322,7 @@ async function main() {
         players[49].rank === 50 && players[49].name === 'Игрок50' &&
         players[49].trophies === 950 &&
         players.every((p) => Object.keys(p).sort().join(',') ===
-          'league,name,rank,th,trophies,xp') &&
+          'cosmetics,league,name,rank,th,trophies,xp') &&
         lbRes.raw.indexOf('"player"') < 0 && lbRes.raw.indexOf('web:') < 0 &&
         lbRes.raw.indexOf('Читер') < 0 && lbRes.raw.indexOf('tokens') < 0,
       players && { first: players[0], last: players[49] });

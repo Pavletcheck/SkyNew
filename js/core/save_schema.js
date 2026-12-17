@@ -600,6 +600,50 @@
     return out;
   }
 
+  /* Additive-поле события «Зимний караван / Снежные маяки» (ny2026):
+     снимок базовой статистики, extraPoints (резерв под сугробы/босса),
+     shared/intro. Зеркалит server/events.js. */
+  const EVENT_BASE_KEYS = ['attacks', 'wins', 'pvpWins', 'pveStars', 'pve3', 'buildLevels', 'tasks'];
+  function normalizeEventNy26(raw) {
+    if (!isObj(raw)) return null;
+    const base = {};
+    const src = isObj(raw.base) ? raw.base : {};
+    for (const k of EVENT_BASE_KEYS) base[k] = clampInt(src[k], 0, 0, 1e9);
+    return {
+      v: 1,
+      at: clampTimestamp(raw.at),
+      base: base,
+      extraPoints: clampInt(raw.extraPoints, 0, 0, 400),
+      shared: raw.shared === true,
+      intro: raw.intro === true
+    };
+  }
+  Schema.normalizeEventNy26 = normalizeEventNy26;
+
+  function problemEventNy26(raw) {
+    if (raw == null) return '';
+    if (!isObj(raw)) return 'bad_event';
+    if (raw.base != null && !isObj(raw.base)) return 'bad_event';
+    if (isObj(raw.base)) {
+      for (const k of EVENT_BASE_KEYS) {
+        if (raw.base[k] == null) continue;
+        const v = raw.base[k];
+        if (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > 1e9) return 'bad_event';
+      }
+    }
+    if (raw.extraPoints != null) {
+      const v = raw.extraPoints;
+      if (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > 400) return 'bad_event';
+    }
+    if (raw.at != null) {
+      const a = raw.at;
+      if (typeof a !== 'number' || !Number.isFinite(a) || a < 0 || a > MAX_TIMESTAMP) return 'bad_event';
+    }
+    if (raw.shared != null && typeof raw.shared !== 'boolean') return 'bad_event';
+    if (raw.intro != null && typeof raw.intro !== 'boolean') return 'bad_event';
+    return '';
+  }
+
   function normalizeGemShop(raw) {
     const s = isObj(raw) ? cloneValue(raw) : {};
     const adAt = isObj(s.adAt) ? s.adAt : {};
@@ -648,6 +692,13 @@
     g.adCount = clampInt(g.adCount, 0, 0, 50);
     g.cosmetics = normalizeCosmetics(g.cosmetics);
     g.seasonSeen = (typeof g.seasonSeen === 'string') ? g.seasonSeen.slice(0, 32) : '';
+    if (raw.eventNy26 != null) {
+      const ev = normalizeEventNy26(raw.eventNy26);
+      if (ev) g.eventNy26 = ev;
+      else delete g.eventNy26;
+    } else if ('eventNy26' in g) {
+      delete g.eventNy26;
+    }
 
     if (typeof g.playerId !== 'string' || !/^[0-9a-f]{32}$/.test(g.playerId)) {
       g.playerId = newPlayerId();
@@ -850,6 +901,10 @@
     if (raw.seasonSeen != null &&
         (typeof raw.seasonSeen !== 'string' || raw.seasonSeen.length > 32)) {
       return 'bad_season_seen';
+    }
+    if (raw.eventNy26 != null) {
+      const evProblem = problemEventNy26(raw.eventNy26);
+      if (evProblem) return evProblem;
     }
     if (raw.namePromptDone != null && typeof raw.namePromptDone !== 'boolean') {
       return 'bad_name_prompt';

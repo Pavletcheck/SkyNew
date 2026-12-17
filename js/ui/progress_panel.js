@@ -430,6 +430,18 @@
     const sm = progressSummary();
     const av = avatarSrc(g.avatar || '');
     const name = g.name || 'Вождь';
+    const selCos = (Sky.Cosmetics && typeof Sky.Cosmetics.selected === 'function')
+      ? safe(function () { return Sky.Cosmetics.selected(g); }, null) : null;
+    let cosHTML = '';
+    if (selCos) {
+      const kinds = [selCos.title, selCos.badge, selCos.frame].filter(Boolean);
+      cosHTML = kinds.map(function (id) {
+        const it = Sky.Cosmetics.item ? Sky.Cosmetics.item(id) : null;
+        if (!it) return '';
+        const kind = it.kind === 'title' ? 'Титул' : (it.kind === 'frame' ? 'Рамка' : 'Метка');
+        return '<span class="pg-cos-mini" title="' + esc(kind) + '">' + icon('medal') + esc(it.title) + '</span>';
+      }).join('');
+    }
     const si = seasonInfo();
     const activeTitle = si && si.selected
       ? si.items.find(function (it) { return it.id === si.selected; }) : null;
@@ -445,6 +457,7 @@
       '<div class="pg-hero-main">' +
         '<div class="pg-hero-top"><b class="pg-hero-name">' + esc(name) + '</b>' + titleHTML +
           '<span class="pg-hero-xp">' + fmt(sm.xp) + ' опыта</span></div>' +
+        (cosHTML ? '<div class="pg-hero-cosmetics">' + cosHTML + '</div>' : '') +
         '<div class="pg-bar xp"><i style="width:' + sm.pct + '%"></i></div>' +
         '<div class="pg-hero-line"><span>' + xpLine + '</span></div>' +
         '<div class="pg-next">' + icon('gift') +
@@ -508,6 +521,38 @@
       tasks: readyTasks,
       achReady: achReady
     };
+  }
+
+  /* ================================================================
+     Карточка события «Зимний караван / Снежные маяки»
+     ================================================================ */
+  function eventCardHTML() {
+    const Ev = Sky.Events;
+    if (!Ev || typeof Ev.readySummary !== 'function') return '';
+    const info = safe(function () { return Ev.readySummary(); }, null);
+    if (!info || !info.enabled || !info.active && info.phase !== 'upcoming') return '';
+    const state = safe(function () { return Ev.state(); }, null) || {};
+    const phase = state.phase || info.phase || 'active';
+    const pill = phase === 'upcoming'
+      ? '<span class="pg-pill">Скоро</span>'
+      : (info.ready > 0 ? '<span class="pg-pill ready">Награды: ' + info.ready + '</span>'
+        : (phase === 'catchup' ? '<span class="pg-pill warn">Догон</span>'
+          : '<span class="pg-pill">Идёт</span>'));
+    const yb = info.yearbookClaimed ? 'Получено' : (info.shared ? 'Можно забрать' : 'Доступна');
+    return '<section class="pg-event" data-pg-sec="event">' +
+      '<div class="pg-event-head"><span class="pg-card-ic">' + icon('gift') + '</span>' +
+        '<div class="pg-event-ttl"><b>Зимний караван</b><span>Снежные маяки · 20.12 — 14.01, догон до 18.01</span></div>' +
+        pill + '</div>' +
+      '<div class="pg-event-stats">' +
+        '<div class="pg-event-stat"><span>Снежные двери</span><b>' + fmt(num(info.doorsClaimed, 0)) + ' / ' + fmt(num(info.doorsTotal, 25)) + '</b></div>' +
+        '<div class="pg-event-stat"><span>Снежные маяки</span><b>' + fmt(num(info.points, 0)) + ' очков · ' + fmt(num(info.tier, 0)) + '/' + fmt(num(info.tiersTotal, 9)) + '</b></div>' +
+        '<div class="pg-event-stat"><span>Снежинки</span><b>' + fmt(num(info.snowClaimed, 0)) + ' / ' + fmt(num(info.snowTotal, 6)) + '</b></div>' +
+        '<div class="pg-event-stat"><span>Летопись 2026</span><b>' + esc(yb) + '</b></div>' +
+      '</div>' +
+      '<button type="button" class="btn btn-primary pg-event-btn" data-pg-action="event-open"' +
+        ' data-focus-key="event-open">' + icon('gift') +
+        '<span>' + (info.ready > 0 ? 'Открыть событие · наград: ' + info.ready : 'Открыть событие') + '</span></button>' +
+      '</section>';
   }
 
   function readyBlockHTML() {
@@ -1013,9 +1058,19 @@
       const th = Math.max(1, Math.floor(num(p && (p.th != null ? p.th : p.citadel), 1)));
       const cups = Math.max(0, Math.floor(num(p && p.trophies, 0)));
       const top = rank <= 3 ? ' top' : '';
+      let cos = '';
+      try {
+        const clean = (Sky.Cosmetics && typeof Sky.Cosmetics.fromPublic === 'function')
+          ? Sky.Cosmetics.fromPublic(p && p.cosmetics) : {};
+        const parts = [];
+        for (const k of ['title', 'badge', 'frame']) {
+          if (clean[k] && clean[k].title) parts.push('<span>' + esc(clean[k].title) + '</span>');
+        }
+        if (parts.length) cos = '<span class="pg-lb-cos">' + parts.join('') + '</span>';
+      } catch (e) { cos = ''; }
       return '<div class="pg-lb-row' + top + '" data-rank="' + rank + '">' +
         '<span class="pg-lb-rank">' + rank + '</span>' +
-        '<span class="pg-lb-name">' + esc(name) + '</span>' +
+        '<span class="pg-lb-name">' + esc(name) + cos + '</span>' +
         '<span class="pg-lb-th">' + icon('home') + 'Цитадель ' + th + '</span>' +
         '<span class="pg-lb-cups">' + icon('cup') + fmt(cups) + '</span>' +
         '</div>';
@@ -1235,19 +1290,20 @@
     const list = info.items.length
       ? info.items.map(function (it) {
         const open = info.unlocked.has(it.id);
-        const active = info.selected === it.id;
-        const isTitle = !it.kind || it.kind === 'title';
+        const selCos = (Sky.Cosmetics && typeof Sky.Cosmetics.selected === 'function')
+          ? safe(function () { return Sky.Cosmetics.selected(g); }, {}) : null;
+        const kind = it.kind || 'title';
+        const active = selCos ? selCos[kind] === it.id : info.selected === it.id;
+        const kindLabel = kind === 'badge' ? 'Метка' : (kind === 'frame' ? 'Рамка' : 'Титул');
         let side;
         if (active) {
           side = '<button type="button" class="btn btn-dark pg-claim-btn pg-season-btn" data-pg-action="season-select"' +
-            ' data-id="' + esc(it.id) + '" data-focus-key="season-' + esc(it.id) + '">' +
+            ' data-id="' + esc(it.id) + '" data-kind="' + esc(kind) + '" data-focus-key="season-' + esc(it.id) + '">' +
             icon('check') + '<span>Снять</span></button>';
-        } else if (open && isTitle) {
-          side = '<button type="button" class="btn btn-green pg-claim-btn pg-season-btn" data-pg-action="season-select"' +
-            ' data-id="' + esc(it.id) + '" data-focus-key="season-' + esc(it.id) + '">' +
-            icon('star') + '<span>Выбрать</span></button>';
         } else if (open) {
-          side = '<span class="pg-state got">' + icon('check') + '<span>Открыто</span></span>';
+          side = '<button type="button" class="btn btn-green pg-claim-btn pg-season-btn" data-pg-action="season-select"' +
+            ' data-id="' + esc(it.id) + '" data-kind="' + esc(kind) + '" data-focus-key="season-' + esc(it.id) + '">' +
+            icon('star') + '<span>' + kindLabel + '</span></button>';
         } else {
           side = '<span class="pg-state lock">' + icon('lock') + '<span>Закрыто</span></span>';
         }
@@ -1280,22 +1336,37 @@
       '</section>';
   }
 
-  function selectSeasonTitle(id) {
+  function selectSeasonTitle(id, kindHint) {
     const info = seasonInfo();
     const g = game();
     if (!info || !g) { toast('Сезон пока недоступен', 'bad', '#i-star'); return; }
     const Sn = Sky.Season;
     const it = info.items.find(function (x) { return x.id === id; }) || null;
+    const kind = (it && it.kind) || kindHint || 'title';
+    const kindLabel = kind === 'badge' ? 'Метка' : (kind === 'frame' ? 'Рамка' : 'Титул');
     if (id && !info.unlocked.has(id)) {
-      toast('Этот титул ещё не открыт', 'bad', '#i-lock');
+      toast('Этот предмет ещё не открыт', 'bad', '#i-lock');
       return;
     }
-    if (id && it && it.kind && it.kind !== 'title') {
-      toast('Выбрать можно только титул', 'bad', '#i-star');
-      return;
-    }
-    const clear = !id || info.selected === id;
-    if (Sn && typeof Sn.setTitle === 'function') {
+    const curSel = (Sky.Cosmetics && typeof Sky.Cosmetics.selected === 'function')
+      ? safe(function () { return Sky.Cosmetics.selected(g); }, {}) : { title: info.selected };
+    const clear = !id || curSel[kind] === id;
+    if (Sky.Cosmetics && typeof Sky.Cosmetics.select === 'function') {
+      const r = safe(function () { return Sky.Cosmetics.select(g, kind, clear ? null : id); }, null);
+      if (!r || r.ok === false) {
+        const err = r && r.error;
+        toast(err === 'locked' ? 'Этот предмет ещё не открыт'
+          : (err === 'unknown' || err === 'bad_id' ? 'Такого предмета нет' : 'Не удалось выбрать предмет'),
+          'bad', '#i-star');
+        return;
+      }
+      try {
+        if (Sky.Track && typeof Sky.Track.event === 'function') {
+          Sky.Track.event('cosmetic_select', { kind: kind, id: clear ? '' : String(id || '').slice(0, 40), active: clear ? 0 : 1 });
+        }
+      } catch (e) { /* ignore */ }
+      toast(clear ? (kindLabel + ' снят' ) : (kindLabel + ' выбран: ' + (it ? it.title : id)), 'good', '#i-star');
+    } else if (kind === 'title' && Sn && typeof Sn.setTitle === 'function') {
       const r = safe(function () { return Sn.setTitle(g, clear ? null : id); }, null);
       if (!r || r.ok === false) {
         const err = r && r.error;
@@ -1310,13 +1381,13 @@
         g.cosmetics = {};
       }
       if (clear) {
-        if (g.cosmetics.title) {
-          delete g.cosmetics.title;
-          toast('Титул снят', 'good', '#i-star');
+        if (g.cosmetics[kind]) {
+          delete g.cosmetics[kind];
+          toast(kindLabel + ' снят', 'good', '#i-star');
         }
       } else {
-        g.cosmetics.title = id;
-        toast('Титул выбран: ' + (it ? it.title : id), 'good', '#i-star');
+        g.cosmetics[kind] = id;
+        toast(kindLabel + ' выбран: ' + (it ? it.title : id), 'good', '#i-star');
       }
     }
     sfx('click');
@@ -1396,7 +1467,7 @@
     }
     if (activeView === 'rewards') return rewardsHTML();
     if (activeView === 'battles') return battlesHTML();
-    return profileHeroHTML() + readyBlockHTML() +
+    return profileHeroHTML() + readyBlockHTML() + eventCardHTML() +
       '<div class="pg-now-grid">' + orderCardHTML() + citadelCardHTML() + '</div>' +
       leaderboardHTML();
   }
@@ -1473,7 +1544,7 @@
     const onChange = function () {
       if (modalEl && modalEl.isConnected) scheduleRefresh();
     };
-    ['game:changed', 'daily:order', 'level:up', 'pve:reward', 'defense:raid'].forEach(function (ev) {
+    ['game:changed', 'daily:order', 'level:up', 'pve:reward', 'defense:raid', 'event:changed'].forEach(function (ev) {
       try { Sky.Bus.on(ev, onChange); } catch (e) { /* ignore */ }
     });
     try {
@@ -1956,7 +2027,16 @@
       return;
     }
     if (action === 'season-select') {
-      selectSeasonTitle(target.getAttribute('data-id') || '');
+      selectSeasonTitle(target.getAttribute('data-id') || '', target.getAttribute('data-kind') || '');
+      return;
+    }
+    if (action === 'event-open') {
+      sfx('click');
+      closeHub();
+      if (typeof UI.openEvent === 'function') {
+        try { UI.openEvent('doors', { from: 'hub' }); return; } catch (e) { /* ниже */ }
+      }
+      toast('Событие загружается…', 'bad', '#i-gift');
       return;
     }
     if (action === 'ach-filter') {

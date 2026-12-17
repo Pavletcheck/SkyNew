@@ -285,6 +285,31 @@
     };
   }
 
+  /* ================= событие «Зимний караван / Снежные маяки» ================= */
+  function eventRewardsInfo() {
+    const Ev = root.Sky && root.Sky.Events;
+    if (!Ev || typeof Ev.readySummary !== 'function') {
+      return { ready: 0, gems: 0, enabled: false, active: false };
+    }
+    const s = safeCall(function () { return Ev.readySummary(); }, null);
+    if (!isObj(s)) return { ready: 0, gems: 0, enabled: false, active: false };
+    return {
+      ready: Math.max(0, Math.floor(num(s.ready, 0))),
+      gems: Math.max(0, Math.floor(num(s.gems, 0))),
+      enabled: !!s.enabled,
+      active: !!s.active,
+      phase: s.phase || 'disabled',
+      doorsClaimed: Math.max(0, Math.floor(num(s.doorsClaimed, 0))),
+      doorsTotal: Math.max(0, Math.floor(num(s.doorsTotal, 0))),
+      points: Math.max(0, Math.floor(num(s.points, 0))),
+      tier: Math.max(0, Math.floor(num(s.tier, 0))),
+      tiersTotal: Math.max(0, Math.floor(num(s.tiersTotal, 0))),
+      snowClaimed: Math.max(0, Math.floor(num(s.snowClaimed, 0))),
+      snowTotal: Math.max(0, Math.floor(num(s.snowTotal, 0))),
+      yearbookClaimed: !!s.yearbookClaimed
+    };
+  }
+
   /* ================= награды ================= */
   function collect() {
     const g = game() || {};
@@ -296,6 +321,7 @@
     const order = orderSummary(rawOrder());
     const achievements = achievementInfo(game());
     const quests = questInfo(game());
+    const event = eventRewardsInfo();
 
     const dailyReady = dailyList.filter(function (t) { return !!t.ready; });
     const weeklyReady = weeklyList.filter(function (t) { return !!t.ready; });
@@ -306,8 +332,8 @@
     const orderPick = !order.picked;
     const councilCount = dailyReady.length + weeklyReady.length + (orderReady ? 1 : 0);
     const councilGems = dailyGems + weeklyGems + orderGems;
-    const total = councilCount + achievements.ready;
-    const totalGems = councilGems + achievements.gems;
+    const total = councilCount + achievements.ready + event.ready;
+    const totalGems = councilGems + achievements.gems + event.gems;
 
     const rewards = {
       total: total,
@@ -316,6 +342,7 @@
       daily: { count: dailyReady.length, gems: dailyGems },
       weekly: { count: weeklyReady.length, gems: weeklyGems },
       achievements: { count: achievements.ready, gems: achievements.gems },
+      event: { count: event.ready, gems: event.gems },
       order: {
         picked: order.picked,
         ready: orderReady,
@@ -400,6 +427,7 @@
       order: order,
       achievements: achievements,
       quests: quests,
+      event: event,
       defense: defense,
       pve: pve
     };
@@ -409,6 +437,7 @@
         rewardsTotal: rewards.total,
         councilCount: rewards.council.count,
         achCount: rewards.achievements.count,
+        eventReady: event.ready,
         orderReady: orderReady,
         orderUnpicked: orderPick,
         hasRewards: rewards.total > 0
@@ -464,7 +493,8 @@
       daily: [],
       weekly: [],
       order: null,
-      achievements: null
+      achievements: null,
+      event: null
     };
 
     const daily = dailyTasks(false);
@@ -505,6 +535,16 @@
       result.count += result.achievements;
     }
 
+    /* Награды события «Зимний караван / Снежные маяки» (офлайн-путь). */
+    const Ev = root.Sky && root.Sky.Events;
+    if (Ev && typeof Ev.claimAllReady === 'function') {
+      const er = safeCall(function () { return Ev.claimAllReady({ localOnly: true }); }, null);
+      if (isObj(er)) {
+        result.event = er;
+        if (er.count > 0) result.count += Math.max(0, Math.floor(num(er.count, 0)));
+      }
+    }
+
     result.gems = Math.max(0, gemOf() - gemsBefore);
     return result;
   }
@@ -512,7 +552,7 @@
   function emptyClaimAllResult(error) {
     return {
       ok: false, error: error || 'Не удалось забрать награды', count: 0, gems: 0,
-      daily: [], weekly: [], order: null, achievements: null
+      daily: [], weekly: [], order: null, achievements: null, event: null
     };
   }
 
@@ -550,6 +590,18 @@
       requests.push({ kind: 'achievement', id: a.id });
       meta.push({ type: 'ach', id: a.id, reward: num(a.reward, 0) });
     });
+    /* Событие: готовые двери/тиры/снежинки/летопись уходят тем же пакетом. */
+    const Ev = root.Sky && root.Sky.Events;
+    let eventClaims = [];
+    if (Ev && typeof Ev.claimableKeys === 'function') {
+      eventClaims = safeCall(function () { return Ev.claimableKeys(); }, []) || [];
+      if (!Array.isArray(eventClaims)) eventClaims = [];
+    }
+    eventClaims = eventClaims.filter(function (it) { return it && typeof it.key === 'string' && it.key; });
+    eventClaims.forEach(function (it) {
+      requests.push({ key: it.key });
+      meta.push({ type: 'event', key: it.key, reward: num(it.gems, 0), gems: num(it.gems, 0) });
+    });
     if (!requests.length) return localClaimAllRewards();
 
     let p;
@@ -567,7 +619,7 @@
       const results = Array.isArray(res.results) ? res.results : [];
       const result = {
         ok: true, count: 0, gems: 0,
-        daily: [], weekly: [], order: null, achievements: 0
+        daily: [], weekly: [], order: null, achievements: 0, event: 0
       };
       for (let i = 0; i < results.length; i++) {
         const r = results[i];
@@ -598,6 +650,8 @@
           };
         } else if (m.type === 'ach') {
           result.achievements += 1;
+        } else if (m.type === 'event') {
+          result.event += 1;
         }
       }
       if (Sky.State && typeof Sky.State.changed === 'function' && result.count > 0) {

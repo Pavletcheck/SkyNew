@@ -35,6 +35,8 @@ const querystring = require('querystring');
 const { CloudStore, handleCloudRequest } = require('./cloud.js');
 const { handlePvpRequest, townHallLevel } = require('./pvp.js');
 const { serverNow, serverDayKey, serverWeekKey } = require('./time.js');
+const eventsModule = require('./events.js');
+const cosmeticsModule = require('./cosmetics.js');
 
 /* Аналитика: модуль создаёт отдельный агент. Require ленивый и в try/catch —
    если server/analytics.js ещё нет, /e отвечает 200 {ok:true, disabled:true}
@@ -1065,7 +1067,8 @@ function buildLeaderboard(cloud, limit) {
         th: Math.max(1, Math.min(100, Math.floor(th))),
         trophies: trophies,
         xp: xp,
-        league: leaderboardLeague(trophies)
+        league: leaderboardLeague(trophies),
+        cosmetics: cosmeticsModule.publicProjection(save)
       });
     }
   }
@@ -1081,7 +1084,8 @@ function buildLeaderboard(cloud, limit) {
       th: item.th,
       trophies: item.trophies,
       xp: item.xp,
-      league: item.league
+      league: item.league,
+      cosmetics: item.cosmetics
     };
   });
   return { updatedAt: new Date().toISOString(), players: players };
@@ -2244,7 +2248,8 @@ async function handleRequest(req, res, config, store, cloud, metrics) {
       ok: true,
       now: now,
       dayKey: serverDayKey(now),
-      weekKey: serverWeekKey(now)
+      weekKey: serverWeekKey(now),
+      event: eventsModule.eventState(now)
     }, corsHeaders);
     return;
   }

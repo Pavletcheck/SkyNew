@@ -59,9 +59,26 @@
         '<span>Событие возврата: жилы и коллекторы копили ресурсы всё это время. ' +
         'Забери накопленное кнопкой «Собрать всё» — оно уже ждёт на острове.</span></div>'
       : '';
+    let evInfo = null;
+    try {
+      if (Sky.Events && typeof Sky.Events.readySummary === 'function') {
+        const ev = Sky.Events.readySummary();
+        if (ev && ev.active) evInfo = ev;
+      }
+    } catch (e) { evInfo = null; }
+    const nyRow = evInfo
+      ? '<div class="welcome-ny26">' + icon('gift') +
+        '<div><b>Зимний караван · Снежные маяки</b><span>' +
+          'Доступно дверей: ' + (Number(evInfo.doorsAvailable) || 0) +
+          ' · очки: ' + (Number(evInfo.points) || 0) +
+          ' · тиры: ' + (Number(evInfo.tier) || 0) + '/' + (Number(evInfo.tiersTotal) || 9) +
+          (evInfo.ready > 0 ? ' · готово наград: ' + evInfo.ready : '') +
+        '</span></div></div>'
+      : '';
     const rows = [
       row('clock', 'Тебя не было ' + dur(sum.ms), 'С возвращением на остров.'),
       eventHtml,
+      nyRow,
       res.length ? row('gold', 'В жилах и коллекторах', res.join(' · ')) : '',
       sum.buildings > 0 ? row('hammer', 'Достроено зданий: ' + sum.buildings, 'Мастера закончили работу.') : '',
       sum.troops > 0 ? row('shield', 'Обучилось войск: ' + sum.troops, 'Очередь тренировки продвинулась.') : '',
@@ -99,6 +116,12 @@
       actions.push({
         label: 'Журнал бурь', kind: 'primary', icon: '#i-shield',
         onClick: function () { UI.openDefense(); }
+      });
+    }
+    if (evInfo && typeof UI.openEvent === 'function') {
+      actions.push({
+        label: 'В событие', kind: sum.raids > 0 ? 'primary' : 'green', icon: '#i-gift',
+        onClick: function () { try { UI.openEvent('doors', { from: 'welcome' }); } catch (e) { /* ignore */ } }
       });
     }
     actions.push({ label: 'В деревню', kind: sum.raids > 0 ? 'dark' : 'primary', icon: '#i-check' });

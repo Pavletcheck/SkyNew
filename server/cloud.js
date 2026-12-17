@@ -21,6 +21,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { LEGACY_IDS, migrateLegacySave, migrateLegacyRecord } = require('./legacy_ids.js');
 const { validateName, nameKey } = require('./names.js');
+const eventsModule = require('./events.js');
 
 const DEFAULT_MAX_BYTES = 512 * 1024;
 const CLOUD_VERSION = 1;
@@ -147,6 +148,12 @@ function saveProblem(save, maxBytes) {
       const value = save.cosmetics[key];
       if (typeof value !== 'string' || value.length > 200) return 'save_bad_cosmetics';
     }
+  }
+  /* Additive-поле события «Зимний караван / Снежные маяки»: снимок
+     базовой статистики, extraPoints (зарезервировано под сугробы/босса),
+     shared (поделился летописью) и intro. Строгая проверка формы. */
+  if (save.eventNy26 != null && !eventsModule.validateEventState(save.eventNy26)) {
+    return 'save_bad_event';
   }
 
   const resources = save.resources;
@@ -1035,6 +1042,9 @@ class CloudStore {
 
   put(player, rev, save) {
     migrateLegacySave(save);
+    /* Снимок старта участия в событии: сервер создаёт его при первом
+       сохранении в окне события, если клиент ещё не успел. */
+    try { eventsModule.prepareSave(save); } catch (e) { /* ignore */ }
     const problem = saveProblem(save, this.maxBytes);
     if (problem) return { ok: false, error: problem };
 

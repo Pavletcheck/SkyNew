@@ -284,6 +284,14 @@
         offsetMs = Number(j.now) - Date.now();
         timeSynced = true;
         lastTimeSyncAt = Date.now();
+        /* Событие «Зимний караван / Снежные маяки»: сервер — источник истины,
+           /time отдаёт поле event (окно МСК + kill switch). Кэшируем его
+           для безопасного офлайн-фолбэка. */
+        try {
+          if (isObj(j.event) && sky().Events && typeof sky().Events.applyServerState === 'function') {
+            sky().Events.applyServerState(j.event, Date.now());
+          }
+        } catch (e) { /* событие не должно ломать /time */ }
         return true;
       }
       return false;
@@ -373,6 +381,9 @@
       } else if (k.indexOf('order:') === 0) {
         const parts = k.split(':');
         kind = 'order'; id = parts[2] || '';
+      } else if (k.indexOf('event:') === 0) {
+        kind = 'event';
+        id = k.indexOf('event:ny26:') === 0 ? k.slice(6) : k.slice(6);
       }
     }
     markLedgerLocal(key, reward, kind, id);
@@ -513,6 +524,14 @@
     if (isObj(save.dailyOrder)) {
       const v = clone(save.dailyOrder);
       if (isObj(v)) g.dailyOrder = v;
+    }
+    if (isObj(save.cosmetics)) {
+      const v = clone(save.cosmetics);
+      if (isObj(v)) g.cosmetics = v;
+    }
+    if (isObj(save.eventNy26)) {
+      const v = clone(save.eventNy26);
+      if (isObj(v)) g.eventNy26 = v;
     }
     try { if (typeof S.changed === 'function') S.changed(); } catch (e) { /* ignore */ }
     const afterXp = Number(g.xp) || 0;
@@ -791,6 +810,13 @@
           const trophies = Math.max(0, Math.floor(Number(p && p.trophies) || 0));
           const th = Math.max(1, Math.floor(Number(p && (p.th != null ? p.th : p.citadel)) || 1));
           const xp = Math.max(0, Math.floor(Number(p && p.xp) || 0));
+          let cosmetics = {};
+          try {
+            const Cos = sky().Cosmetics;
+            if (Cos && typeof Cos.fromPublic === 'function') {
+              cosmetics = Cos.fromPublic(p && p.cosmetics);
+            }
+          } catch (e) { cosmetics = {}; }
           return {
             rank: Math.max(1, Math.floor(Number(p && p.rank) || (idx + 1))),
             name: String((p && p.name) || 'Вождь').slice(0, 40),
@@ -798,7 +824,8 @@
             trophies: trophies,
             xp: xp,
             level: Math.max(1, Math.floor(Number(p && p.level) || playerLevelOf(xp))),
-            league: String((p && p.league) || '')
+            league: String((p && p.league) || ''),
+            cosmetics: cosmetics
           };
         });
         return { ok: true, players: players, updatedAt: j.updatedAt || null };

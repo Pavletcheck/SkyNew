@@ -24,6 +24,8 @@ server/
   cloud.js         # облачные сейвы, ревизии, выдача покупок
   analytics.js     # приём /e и серверные события (purchase/refund/charge/...)
   time.js          # серверное время: Москва UTC+3, день/ISO-неделя
+  events.js        # событие ny2026: окно МСК, каталог дверей/трека/снежинок/летописи
+  cosmetics.js     # allowlist косметики и безопасная публичная проекция
   .env.example     # переменные без секретов
   README.md        # этот файл
   deploy/          # готовый деплой на Ubuntu 24.04 (см. deploy/README.md)
@@ -173,6 +175,8 @@ Kill switch: `KILL_VK_PAYMENTS=1` / `KILL_WEB_PAYMENTS=1`. Публичные
 | `METRICS_TOKEN` | — | Токен для `GET /metrics` (`X-Metrics-Token` или `Authorization: Bearer`). Если задан — обязателен. Без него `/metrics` доступен только напрямую с loopback (без proxy-заголовков); снаружи Caddy отдаёт 404. |
 | `BACKUP_DIR` | `/var/backups/skynew-pay` | Каталог бэкапов для показателя свежести в `/metrics` (`backup.lastBackupAt`, `backupAgeSeconds`). Если недоступен — `backup.available:false`. |
 | `MAX_BACKUP_AGE_HOURS` | `26` | Для `skynew-healthcheck.sh`: максимальный возраст последнего бэкапа; старее — ошибка/алерт (`0` отключает проверку). |
+| `NY_EVENT_DISABLED` | `0` | `1` — kill switch события «Зимний караван / Снежные маяки» (`ny2026`): `/time` отдаёт `event.phase=disabled`, награды `event:ny26:*` отклоняются, клиент прячет эффекты. |
+| `NY_EVENT_TEST` / `NY_EVENT_NOW` | — | Только dev/тесты: при `NY_EVENT_TEST=1` и `NODE_ENV!=production` фиксируют серверное время события (ISO/ms). В проде `NY_EVENT_NOW` игнорируется. |
 
 Секреты не хардкодятся, не логируются, полные `sig`/`sign`/`Sign` в логи не
 пишутся.

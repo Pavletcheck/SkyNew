@@ -26,6 +26,8 @@
 
 const cloudModule = require('./cloud.js');
 const saveProblem = cloudModule.saveProblem;
+const eventsModule = require('./events.js');
+const cosmeticsModule = require('./cosmetics.js');
 
 let timeModule = null;
 try { timeModule = require('./time.js'); } catch (e) { timeModule = null; }
@@ -474,6 +476,14 @@ function orderRewardSpec(id, now, dayOverride) {
 function resolveKey(key, nowMs) {
   const now = normalizeNow(nowMs);
   const text = String(key == null ? '' : key);
+  /* Событие «Зимний караван / Снежные маяки»: event:ny26:* — логика в
+     отдельном модуле server/events.js (окно МСК, kill switch, каталог). */
+  if (text.indexOf('event:ny26:') === 0) {
+    const evSpec = eventsModule.resolveKey(text, now);
+    if (!evSpec || !evSpec.ok) return evSpec || { ok: false, error: 'bad_key' };
+    evSpec.reward = cleanReward(evSpec.reward);
+    return evSpec;
+  }
   let m = /^level:([0-9]{1,3})$/.exec(text);
   if (m) {
     const spec = levelRewardSpec(m[1]);
@@ -530,6 +540,7 @@ function normalizeKind(kind) {
   if (k === 'daily' || k === 'daily_task' || k === 'task') return 'daily';
   if (k === 'weekly' || k === 'weekly_task') return 'weekly';
   if (k === 'order' || k === 'daily_order' || k === 'dailyorder') return 'order';
+  if (k === 'event' || k === 'ny' || k === 'ny2026' || k === 'event_ny26') return 'event';
   return '';
 }
 
@@ -574,6 +585,11 @@ function specFromBody(body, nowMs) {
     if (typeof id === 'string') id = id.replace(/^order:[0-9-]+:/, '');
     return orderRewardSpec(id, now);
   }
+  if (kind === 'event') {
+    let keyText = typeof id === 'string' ? id : String(id == null ? '' : id);
+    if (keyText.indexOf('event:') !== 0) keyText = 'event:' + keyText;
+    return resolveKey(keyText, now);
+  }
   return { ok: false, error: 'bad_key' };
 }
 
@@ -613,6 +629,9 @@ function eligibility(specOrKey, save, nowMs) {
   const spec = typeof specOrKey === 'string' ? resolveKey(specOrKey, now) : specOrKey;
   if (!spec || !spec.ok) {
     return { ok: false, error: (spec && spec.error) || 'bad_key' };
+  }
+  if (spec.event === eventsModule.EVENT_ID || /^event_/.test(String(spec.kind || ''))) {
+    return eventsModule.eligibility(spec, save, now);
   }
   if (!isPlainObject(save)) {
     return { ok: false, error: 'not_eligible', reason: 'no_save' };
@@ -1064,7 +1083,8 @@ function buildLeaderboard(cloud, limit) {
       const trophies = Math.floor(tRaw);
       list.push({
         name: name, th: th, trophies: trophies, xp: xp,
-        level: playerLevel(xp), league: leagueNameFor(trophies)
+        level: playerLevel(xp), league: leagueNameFor(trophies),
+        cosmetics: cosmeticsModule.publicProjection(save)
       });
     }
   }
@@ -1081,7 +1101,8 @@ function buildLeaderboard(cloud, limit) {
       trophies: item.trophies,
       xp: item.xp,
       level: item.level,
-      league: item.league
+      league: item.league,
+      cosmetics: item.cosmetics
     };
   });
   return { updatedAt: new Date().toISOString(), players: players };
@@ -1104,7 +1125,8 @@ async function handleEconomyRequest(req, res, url, config, cloud, store, corsHea
     }
     const now = serverNow();
     sendJson(res, 200, {
-      ok: true, now: now, dayKey: serverDayKey(now), weekKey: serverWeekKey(now)
+      ok: true, now: now, dayKey: serverDayKey(now), weekKey: serverWeekKey(now),
+      event: eventsModule.eventState(now)
     }, headers);
     return true;
   }
@@ -1149,7 +1171,8 @@ async function handleEconomyRequest(req, res, url, config, cloud, store, corsHea
       weekKey: serverWeekKey(now),
       rev: state.rev,
       ledger: state.ledger,
-      keys: state.keys
+      keys: state.keys,
+      event: eventsModule.eventState(now)
     }, headers);
     return true;
   }

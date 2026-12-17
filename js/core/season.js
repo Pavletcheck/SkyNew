@@ -235,9 +235,60 @@
     return { ok: true, title: id };
   }
 
+  /* Обобщённый выбор оформления (title/badge/frame) с учётом сезонных и
+     новогодних предметов. Делегирует Sky.Cosmetics, если модуль подключён;
+     иначе работает только с сезонными титулами, как раньше. */
+  function selected(save) {
+    const Cos = root.Sky && root.Sky.Cosmetics;
+    if (Cos && typeof Cos.selected === 'function') {
+      try { return Cos.selected(save); } catch (e) { /* fallback ниже */ }
+    }
+    const g = gameOf(save);
+    const out = { title: null, badge: null, frame: null };
+    if (!g || !isObj(g.cosmetics)) return out;
+    for (const kind of ['title', 'badge', 'frame']) {
+      const id = g.cosmetics[kind];
+      if (typeof id !== 'string') continue;
+      const item = findItem(id);
+      if (item && item.kind === kind && progressFor(g) >= item.points) out[kind] = id;
+    }
+    return out;
+  }
+
+  function setCosmetic(save, kind, id) {
+    const Cos = root.Sky && root.Sky.Cosmetics;
+    if (Cos && typeof Cos.select === 'function') {
+      try { return Cos.select(save, kind, id); } catch (e) { /* fallback ниже */ }
+    }
+    if (kind === 'title') {
+      const r = setTitle(save, id);
+      if (r && r.ok) return { ok: true, kind: 'title', id: r.title };
+      return r;
+    }
+    const g = gameOf(save);
+    if (!g) return { ok: false, error: 'bad_save' };
+    if (kind !== 'badge' && kind !== 'frame') return { ok: false, error: 'bad_kind' };
+    if (id == null || id === '') {
+      if (isObj(g.cosmetics)) {
+        if (Object.prototype.hasOwnProperty.call(g.cosmetics, kind)) delete g.cosmetics[kind];
+        if (Object.keys(g.cosmetics).length === 0) delete g.cosmetics;
+      }
+      return { ok: true, kind: kind, id: null };
+    }
+    if (typeof id !== 'string') return { ok: false, error: 'bad_id' };
+    const item = findItem(id);
+    if (!item || item.kind !== kind) return { ok: false, error: 'unknown' };
+    if (progressFor(g) < item.points) return { ok: false, error: 'locked' };
+    if (!isObj(g.cosmetics)) g.cosmetics = {};
+    g.cosmetics[kind] = id;
+    return { ok: true, kind: kind, id: id };
+  }
+
   Season.seasonInfo = seasonInfo;
   Season.progressFor = progressFor;
   Season.unlocked = unlocked;
   Season.selectedTitle = selectedTitle;
   Season.setTitle = setTitle;
+  Season.selected = selected;
+  Season.setCosmetic = setCosmetic;
 })();

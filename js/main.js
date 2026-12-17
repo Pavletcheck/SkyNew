@@ -788,6 +788,10 @@
       if (Sky.Quality && typeof Sky.Quality.refresh === 'function') Sky.Quality.refresh();
     } catch (e) { /* ignore */ }
 
+    /* Событие «Зимний караван / Снежные маяки»: кэш конфига, снимок
+       базовой статистики и фоновая синхронизация /time. */
+    try { if (Sky.Events && typeof Sky.Events.init === 'function') Sky.Events.init(); } catch (e) { /* ignore */ }
+
     /* Идентификатор для платежей должен совпадать с облачным. */
     if (cloud && cloud.mode !== 'vk' && Sky.Cloud.webId && Sky.State.game) {
       Sky.State.game.playerId = Sky.Cloud.webId;

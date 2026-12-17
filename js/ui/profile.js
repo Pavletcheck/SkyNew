@@ -574,9 +574,13 @@
     if (!g) return null;
     const xi = (S.xpInfo && S.xpInfo()) || { level: 1, pct: 0, into: 0, need: 100, max: false, xp: 0 };
     const st = g.stats || {};
+    const cosSelected = (Sky.Cosmetics && typeof Sky.Cosmetics.selected === 'function')
+      ? (function () { try { return Sky.Cosmetics.selected(g); } catch (e) { return { title: null, badge: null, frame: null }; } })()
+      : { title: (g.cosmetics && g.cosmetics.title) || null, badge: null, frame: null };
     return {
       name: g.name || 'Игрок',
       avatar: g.avatar || '',
+      cosmetics: cosSelected,
       canName: S.canChangeName ? S.canChangeName() : true,
       nameSet: !!g.nameSet,
       nameEdits: g.nameEdits | 0,
@@ -600,6 +604,57 @@
   function statHTML(ic, label, value) {
     return '<div class="prof-stat">' + icon(ic) +
       '<div class="prof-stat-txt"><span>' + label + '</span><b>' + value + '</b></div></div>';
+  }
+
+  function cosmeticLabelOf(kind) {
+    if (kind === 'badge') return 'Метка';
+    if (kind === 'frame') return 'Рамка';
+    return 'Титул';
+  }
+
+  function cosmeticsBlockHTML(g, selected) {
+    const Cos = Sky.Cosmetics;
+    if (!Cos || typeof Cos.unlockedByKind !== 'function') return '';
+    const kinds = ['title', 'badge', 'frame'];
+    const unlockedAny = kinds.some(function (k) {
+      try { return Cos.unlockedByKind(g, k).length > 0; } catch (e) { return false; }
+    });
+    const rows = kinds.map(function (kind) {
+      let list = [];
+      try { list = Cos.unlockedByKind(g, kind) || []; } catch (e) { list = []; }
+      const cur = (selected && selected[kind]) || '';
+      const opts = ['<option value="">' + (list.length ? 'Нет' : 'Пока нет') + '</option>'].concat(
+        list.map(function (it) {
+          return '<option value="' + esc(it.id) + '"' + (cur === it.id ? ' selected' : '') + '>' +
+            esc(it.title) + '</option>';
+        })
+      ).join('');
+      return '<div class="prof-cos-row"><label for="prof-cos-' + kind + '">' +
+        cosmeticLabelOf(kind) + '</label>' +
+        '<select id="prof-cos-' + kind + '" data-cosmetic="' + kind + '"' +
+        (list.length ? '' : ' disabled aria-disabled="true"') + '>' + opts + '</select></div>';
+    }).join('');
+    const chips = kinds.map(function (kind) {
+      const id = selected && selected[kind];
+      if (!id) return '';
+      const it = Cos.item ? Cos.item(id) : null;
+      if (!it) return '';
+      return '<span class="prof-cos-chip">' + icon('medal') + '<span>' + esc(cosmeticLabelOf(kind)) +
+        ': ' + esc(it.title) + '</span></span>';
+    }).filter(Boolean).join('');
+    const ev = Sky.Events && typeof Sky.Events.state === 'function'
+      ? (function () { try { return Sky.Events.state(); } catch (e) { return null; } })() : null;
+    const evBtn = ev && ev.enabled && (ev.phase === 'active' || ev.phase === 'catchup' || ev.phase === 'upcoming')
+      ? '<button type="button" class="prof-cos-open" data-act="event">' + icon('gift') +
+        '<span>Зимний караван · открыть событие</span></button>'
+      : '';
+    return '<div class="prof-cosmetics" data-prof-cosmetics>' +
+      '<div class="prof-cosmetics-title">' + icon('medal') + '<span>Оформление профиля</span></div>' +
+      (chips ? '<div class="prof-cos-active">' + chips + '</div>' : '') +
+      rows +
+      (!unlockedAny ? '<div class="prof-cos-note">Косметика открывается в сезоне и событии «Зимний караван». Она не даёт преимуществ в бою.</div>' : '') +
+      evBtn +
+      '</div>';
   }
 
   const AVATAR_PRESETS = [
@@ -1200,6 +1255,12 @@
       ? 'Максимальный уровень'
       : 'До ур. ' + (m.level + 1) + ': ' + fmt(Math.max(0, xi.need - xi.into)) + ' опыта';
     const avSrc = avatarSrc(m.avatar);
+    const cosTitle = m.cosmetics && m.cosmetics.title && Sky.Cosmetics && Sky.Cosmetics.item
+      ? Sky.Cosmetics.item(m.cosmetics.title) : null;
+    const cosBadge = m.cosmetics && m.cosmetics.badge && Sky.Cosmetics && Sky.Cosmetics.item
+      ? Sky.Cosmetics.item(m.cosmetics.badge) : null;
+    const cosFrameId = (m.cosmetics && m.cosmetics.frame && Sky.Cosmetics && Sky.Cosmetics.isAllowed &&
+      Sky.Cosmetics.isAllowed(m.cosmetics.frame, 'frame')) ? m.cosmetics.frame : '';
     const pwa = m.pwa || { install: null, fullscreen: null };
     const installBtn = pwa.install
       ? '    <button type="button" class="btn btn-green prof-action" data-act="install" aria-label="' +
@@ -1219,7 +1280,8 @@
       '</div>',
       '<div class="prof-body">',
       '  <div class="prof-hero">',
-      '    <div class="prof-avatar" role="button" tabindex="0" data-act="avatar" aria-label="Сменить аватар">' +
+      '    <div class="prof-avatar prof-avatar-frame" data-frame="' + esc(cosFrameId) +
+        '" role="button" tabindex="0" data-act="avatar" aria-label="Сменить аватар">' +
         (avSrc ? '<img src="' + esc(avSrc) + '" alt="Аватар">' : icon('people')) +
         '<span class="prof-avatar-badge">' + pencilSVG('') + '</span>' +
         '<span class="prof-lvl">Ур. ' + m.level + '</span></div>',
@@ -1228,6 +1290,10 @@
         '<button type="button" class="prof-name-btn' + (m.canName ? '' : ' is-disabled') +
         '" data-act="name" aria-label="Изменить имя"' + (m.canName ? '' : ' aria-disabled="true"') +
         '>' + pencilSVG('') + '</button></div>',
+      ((cosTitle || cosBadge) ? '      <div class="prof-cos-active">' +
+        (cosTitle ? '<span class="prof-cos-chip">' + icon('star') + '<span>Титул: ' + esc(cosTitle.title) + '</span></span>' : '') +
+        (cosBadge ? '<span class="prof-cos-chip">' + icon('medal') + '<span>Метка: ' + esc(cosBadge.title) + '</span></span>' : '') +
+        '</div>' : ''),
       '      <div class="prof-xp-line"><b>' + fmt(xi.xp || 0) + ' опыта</b><span>' + xpLine + '</span></div>',
       '      <span class="prof-xp-bar"><i style="width:' + (xi.pct || 0) + '%"></i></span>',
       '    </div>',
@@ -1246,6 +1312,7 @@
       statHTML('star', 'Звёзды', fmt(m.stats.stars)),
       statHTML('gold', 'Лут', fmt(m.stats.loot)),
       '  </div>',
+      cosmeticsBlockHTML(Sky.State && Sky.State.game, m.cosmetics),
       '  <button type="button" class="btn btn-primary prof-progress-btn" data-act="progress">' + icon('compass') + '<span>Прогресс</span></button>',
       '  <div class="prof-sec">' + icon('gear') + '<span>Настройки и помощь</span></div>',
       '  <div class="prof-actions">',
@@ -1270,6 +1337,40 @@
     startShieldTimer();
     bindRecoverySlot(el.querySelector('[data-recovery-slot]'));
 
+    /* Выбор косметики: только открытые предметы (allowlist в Sky.Cosmetics). */
+    el.querySelectorAll('select[data-cosmetic]').forEach(function (sel) {
+      sel.addEventListener('change', function (ev) {
+        ev.stopPropagation();
+        const kind = sel.getAttribute('data-cosmetic');
+        const g = Sky.State && Sky.State.game;
+        const Cos = Sky.Cosmetics;
+        if (!g || !Cos || typeof Cos.select !== 'function') return;
+        const val = sel.value || '';
+        const r = Cos.select(g, kind, val || null);
+        if (!r || !r.ok) {
+          const err = r && r.error;
+          UI.toast(err === 'locked' ? 'Этот предмет ещё не открыт'
+            : (err === 'unknown' || err === 'bad_kind' ? 'Такого предмета нет' : 'Не удалось выбрать предмет'),
+            'bad', '#i-lock');
+          render();
+          return;
+        }
+        sfx('click');
+        try {
+          if (Sky.Track && typeof Sky.Track.event === 'function') {
+            Sky.Track.event('cosmetic_select', {
+              kind: kind,
+              id: val ? String(val).slice(0, 40) : '',
+              active: val ? 1 : 0
+            });
+          }
+        } catch (e) { /* ignore */ }
+        UI.toast(val ? (cosmeticLabelOf(kind) + ' выбран') : (cosmeticLabelOf(kind) + ' снят'), 'good', '#i-star');
+        try { if (Sky.State && typeof Sky.State.changed === 'function') Sky.State.changed(); } catch (e) { /* ignore */ }
+        render();
+      });
+    });
+
     const av = el.querySelector('[data-act="avatar"]');
     if (av) {
       av.addEventListener('keydown', function (ev) {
@@ -1284,6 +1385,14 @@
       btn.addEventListener('click', function (ev) {
         ev.stopPropagation();
         const act = btn.getAttribute('data-act');
+        if (act === 'event') {
+          sfx('click');
+          if (typeof UI.openEvent === 'function') {
+            try { closeProfile(true); UI.openEvent('doors', { from: 'profile' }); return; } catch (e) { /* fallback ниже */ }
+          }
+          UI.toast('Событие загружается…', 'bad', '#i-gift');
+          return;
+        }
         if (act === 'progress') {
           sfx('click');
           if (typeof UI.openProgress === 'function') {

@@ -1991,6 +1991,22 @@
         slot.claimed = true;
         self.game.resources[def.currency] =
           (self.game.resources[def.currency] || 0) + def.reward;
+        /* Журнал для офлайн-дел: тот же ключ, что у серверной экономики.
+           Нужен для синхронизации и прогресса события «Снежные маяки». */
+        try {
+          if (!self.game.rewardLedger || typeof self.game.rewardLedger !== 'object') {
+            self.game.rewardLedger = {};
+          }
+          const key = (weekly ? 'weekly:' + self.weekKey() : 'daily:' + self.dayKey()) +
+            ':' + def.id;
+          if (!self.game.rewardLedger[key]) {
+            self.game.rewardLedger[key] = {
+              at: Date.now(),
+              reward: { gems: def.currency === 'gems' ? def.reward : 0 },
+              meta: { kind: weekly ? 'weekly' : 'daily', id: def.id }
+            };
+          }
+        } catch (e) { /* ignore */ }
         self.changed();
         return { ok: true, reward: def.reward, currency: def.currency };
       };
@@ -2156,6 +2172,20 @@
         if (def.bonus && def.bonus.currency && def.bonus.amount > 0) {
           bonus = self.gain(def.bonus.currency, def.bonus.amount);
         }
+        try {
+          if (!self.game.rewardLedger || typeof self.game.rewardLedger !== 'object') {
+            self.game.rewardLedger = {};
+          }
+          const day = self.game.dailyOrder.day || self.dayKey();
+          const key = 'order:' + day + ':' + def.id;
+          if (!self.game.rewardLedger[key]) {
+            self.game.rewardLedger[key] = {
+              at: Date.now(),
+              reward: { gems: def.reward },
+              meta: { kind: 'order', id: def.id }
+            };
+          }
+        } catch (e) { /* ignore */ }
         self.scheduleSave();
         self.changed();
         try { Sky.Bus.emit('daily:order', { action: 'claim', id: def.id, reward: def.reward }); } catch (e) { /* ignore */ }
@@ -4283,6 +4313,9 @@
       const deferLoot = !!(opts && opts.deferLoot) || res.deferLoot === true;
       g.stats.attacks += 1;
       if (stars > 0) g.stats.wins += 1;
+      if (!isPve && stars > 0) {
+        g.stats.pvpWins = Math.max(0, Math.floor(Number(g.stats.pvpWins) || 0)) + 1;
+      }
       g.stats.stars += stars;
 
       const wantLoot = {

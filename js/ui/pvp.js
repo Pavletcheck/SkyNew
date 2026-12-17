@@ -316,6 +316,15 @@
      Sky.Data.buildings[type].levels[level-1]. Стены попадают и в buildings
      (мини-схема), и в walls (бой) — как в EnemyBase.generate.
      null, если Цитадели нет или база пустая. */
+  function publicCosmetics(raw) {
+    try {
+      if (Sky.Cosmetics && typeof Sky.Cosmetics.fromPublic === 'function') {
+        return Sky.Cosmetics.fromPublic(raw);
+      }
+    } catch (e) { /* ignore */ }
+    return {};
+  }
+
   function enemyFromOpponent(op) {
     if (!op || typeof op !== 'object' || !Array.isArray(op.buildings)) return null;
     const table = (Sky.Data && Sky.Data.buildings) || {};
@@ -405,7 +414,8 @@
            Старый key оставляем только как совместимость с прежними ответами. */
         token: String(op.token || ''),
         key: String(op.key || ''),
-        name: String(op.name || 'Игрок')
+        name: String(op.name || 'Игрок'),
+        cosmetics: publicCosmetics(op.cosmetics)
       }
     };
   }
@@ -446,6 +456,7 @@
       oppTrophies: oppTrophies,
       league: leagueAt(oppTrophies),
       opponent: enemy.owner,
+      cosmetics: enemy.owner.cosmetics || {},
       real: true
     };
   }
@@ -1258,6 +1269,12 @@
       : esc(lg.name);
     const subtitle = (entry.opponent ? 'База игрока' : 'Соперник из лиги') +
       ' · ' + icon('cup') + ' ≈ ' + fmt(entry.oppTrophies) + ' ' + cupsWord(entry.oppTrophies);
+    const opCos = (entry && entry.cosmetics) ||
+      (entry && entry.opponent && entry.opponent.cosmetics) || {};
+    const opCosHtml = ['title', 'badge', 'frame'].map(function (k) {
+      const it = opCos && opCos[k];
+      return (it && it.title) ? '<span>' + esc(String(it.title).slice(0, 40)) + '</span>' : '';
+    }).join('');
     const windData = reconLootText(entry);
     const wind = windData.wind;
     const loot = windData.rows.map(function (r) {
@@ -1291,7 +1308,8 @@
     return [
       '<div class="recon-top">',
       '  <button type="button" class="recon-back" data-recon-act="exit">' + icon('x') + '<span>Выход</span></button>',
-      '  <div class="recon-title"><b>' + title + '</b><span>' + subtitle + '</span></div>',
+      '  <div class="recon-title"><b>' + title + '</b><span>' + subtitle + '</span>' +
+        (opCosHtml ? '<div class="recon-cosmetics">' + opCosHtml + '</div>' : '') + '</div>',
       '  <div class="recon-offer"><span class="recon-offer-val">' + icon('cup') + '+' + fmt(offer) +
         '</span><small>кубков за победу</small></div>',
       '</div>',

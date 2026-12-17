@@ -619,7 +619,7 @@ async function main() {
   check('opponent: th и имя', !!picked && picked.th === 2 && picked.name === 'Защитник', picked);
   check('opponent: только публичные поля',
     !!picked && Object.keys(picked).sort().join(',') ===
-      'buildings,name,resources,shieldUntil,th,token,trophies,trophyOffer', picked && Object.keys(picked));
+      'buildings,cosmetics,name,resources,shieldUntil,th,token,trophies,trophyOffer', picked && Object.keys(picked));
   check('opponent: trophyOffer 20..35 и детерминирован на сутки',
     !!picked && Number.isInteger(picked.trophyOffer) &&
       picked.trophyOffer >= 20 && picked.trophyOffer <= 35,

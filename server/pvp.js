@@ -24,6 +24,7 @@
 'use strict';
 
 const crypto = require('crypto');
+const cosmeticsModule = require('./cosmetics.js');
 const { serverDayKey } = require('./time.js');
 
 const WEB_PLAYER_RE = /^web:[a-f0-9]{32}$/;
@@ -375,7 +376,8 @@ function publicOpponent(record, now, config) {
       elixir: clampInt(res.elixir, 0, 1e12),
       dark: clampInt(res.dark, 0, 1e12)
     },
-    shieldUntil: clampInt(save.shieldUntil, 0, now + 365 * 24 * 3600 * 1000)
+    shieldUntil: clampInt(save.shieldUntil, 0, now + 365 * 24 * 3600 * 1000),
+    cosmetics: cosmeticsModule.publicProjection(save)
   };
 }
 

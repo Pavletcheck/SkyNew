@@ -69,7 +69,15 @@
     reward_grant: 1,
     daily_claim: 1,
     order_claim: 1,
-    leaderboard_open: 1
+    leaderboard_open: 1,
+    event_open: 1,
+    advent_open: 1,
+    event_track_view: 1,
+    event_track_claim: 1,
+    event_yearbook_open: 1,
+    event_yearbook_share: 1,
+    event_collection_unlock: 1,
+    cosmetic_select: 1
   };
 
   /* Имена шины, которые другие модули уже шлют или могут начать слать. */

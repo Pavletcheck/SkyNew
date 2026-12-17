@@ -1,0 +1,718 @@
+/* SkyNew — окно события «Зимний караван / Снежные маяки» (ny2026):
+ * Снежные двери, трек «Снежные маяки», коллекция «Снежинки архипелага»
+ * и «Небесная летопись 2026». Одноразовое приветствие идёт через общую
+ * очередь UI.enqueueNotice (id event-ny26-intro). Canvas-визуал (снег,
+ * ёлка, фейерверки) — отдельная волна; здесь только хуки и body-классы.
+ */
+(function () {
+  'use strict';
+  window.Sky = window.Sky || {};
+  Sky.UI = Sky.UI || {};
+  const UI = Sky.UI;
+
+  function Ev() { return Sky.Events || null; }
+  function st() { return Ev() ? Ev().state() : { enabled: false, phase: 'disabled', active: false }; }
+  function game() { return Sky.State && Sky.State.game; }
+  function icon(id) { return UI._icon ? UI._icon(id) : ''; }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c];
+    });
+  }
+  function fmt(n) {
+    return (Sky.State && Sky.State.formatNumber)
+      ? Sky.State.formatNumber(n || 0) : String(Math.floor(Number(n) || 0));
+  }
+  function safe(fn, dflt) { try { const r = fn(); return r == null ? dflt : r; } catch (e) { return dflt; } }
+  function sfx(name) {
+    try { if (Sky.Audio && Sky.Audio.play) Sky.Audio.play(name || 'click'); } catch (e) { /* ignore */ }
+  }
+  function toast(text, kind, ic) { if (UI.toast) UI.toast(text, kind, ic); }
+  function track(name, props) {
+    try {
+      if (Sky.Track && typeof Sky.Track.event === 'function') Sky.Track.event(name, props || {});
+    } catch (e) { /* ignore */ }
+  }
+  function fmtDate(ms) {
+    const d = new Date(Number(ms) + 3 * 3600 * 1000);
+    if (isNaN(d.getTime())) return '';
+    const p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return p(d.getUTCDate()) + '.' + p(d.getUTCMonth() + 1) + '.' + d.getUTCFullYear();
+  }
+  function fmtTime(ms) {
+    const d = new Date(Number(ms) + 3 * 3600 * 1000);
+    if (isNaN(d.getTime())) return '';
+    const p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return p(d.getUTCHours()) + ':' + p(d.getUTCMinutes());
+  }
+
+  function phaseLabel(phase) {
+    if (phase === 'upcoming') return 'Скоро';
+    if (phase === 'active') return 'Идёт';
+    if (phase === 'catchup') return 'Догон';
+    if (phase === 'ended') return 'Завершено';
+    return 'Недоступно';
+  }
+  function rewardLine(r) {
+    const parts = [];
+    if (r.gems) parts.push('+' + r.gems + ' ' + icon('gem'));
+    if (r.xp) parts.push('+' + r.xp + ' опыта');
+    if (r.gold) parts.push('+' + fmt(r.gold) + ' золота');
+    if (r.elixir) parts.push('+' + fmt(r.elixir) + ' эфира');
+    if (r.dark) parts.push('+' + fmt(r.dark) + ' мрака');
+    return parts.join(' ');
+  }
+  function rewardIcons(r) {
+    const out = [];
+    if (r && r.gems) out.push('<span class="ev-rw">' + icon('gem') + '+' + fmt(r.gems) + '</span>');
+    if (r && r.xp) out.push('<span class="ev-rw">' + icon('star') + '+' + fmt(r.xp) + ' оп.</span>');
+    if (r && r.gold) out.push('<span class="ev-rw">' + icon('gold') + '+' + fmt(r.gold) + '</span>');
+    if (r && r.elixir) out.push('<span class="ev-rw">' + icon('elixir') + '+' + fmt(r.elixir) + '</span>');
+    if (r && r.dark) out.push('<span class="ev-rw">' + icon('dark') + '+' + fmt(r.dark) + '</span>');
+    return out.join('');
+  }
+  function cosmeticLabel(c) {
+    if (!c) return '';
+    const kind = c.kind === 'title' ? 'Титул' : (c.kind === 'frame' ? 'Рамка' : 'Метка');
+    return '<span class="ev-cos">' + icon('medal') + '<span>' + kind + ': «' + esc(c.title) + '»</span></span>';
+  }
+
+  /* ================================================================
+     Вкладки окна
+     ================================================================ */
+
+  let activeTab = 'doors';
+  let modalEl = null;
+  let bodyEl = null;
+  let busBound = false;
+  let refreshQueued = false;
+
+  function normalizeTab(v) {
+    const s = String(v == null ? '' : v);
+    if (s === 'track' || s === 'beacons' || s === 'majaki') return 'track';
+    if (s === 'snow' || s === 'collection' || s === 'snowflakes') return 'snow';
+    if (s === 'yearbook' || s === 'letopis' || s === 'chronicle') return 'yearbook';
+    return 'doors';
+  }
+
+  function phaseLine(state) {
+    if (state.phase === 'upcoming') {
+      return 'Старт ' + fmtDate(state.startsAt) + ' в ' + fmtTime(state.startsAt) + ' МСК';
+    }
+    if (state.phase === 'active') {
+      return 'Идёт до ' + fmtDate(state.endsAt) + ' ' + fmtTime(state.endsAt) + ' МСК';
+    }
+    if (state.phase === 'catchup') {
+      return 'Догон наград до ' + fmtDate(state.catchupEndsAt) + ' ' + fmtTime(state.catchupEndsAt) + ' МСК';
+    }
+    if (state.phase === 'ended') {
+      return 'Событие завершено. Открытая косметика осталась в профиле.';
+    }
+    return 'Событие сейчас недоступно';
+  }
+
+  function headerHTML(state) {
+    const label = phaseLabel(state.phase);
+    return '<div class="ev-head">' +
+      '<div class="ev-head-main"><b>Снежные маяки</b><span>20.12.2026 — 14.01.2027 · догон до 18.01.2027</span></div>' +
+      '<span class="ev-phase ev-phase-' + esc(state.phase) + '">' + esc(label) + '</span>' +
+      '</div>' +
+      '<div class="ev-subline">' + icon('clock') + '<span>' + esc(phaseLine(state)) + '</span></div>';
+  }
+
+  function tabsHTML(state) {
+    const tabs = [
+      { id: 'doors', label: 'Двери', icon: 'gift' },
+      { id: 'track', label: 'Маяки', icon: 'star' },
+      { id: 'snow', label: 'Снежинки', icon: 'compass' },
+      { id: 'yearbook', label: 'Летопись', icon: 'quest' }
+    ];
+    return '<div class="ev-tabs" role="tablist" aria-label="Разделы события">' +
+      tabs.map(function (t) {
+        const on = activeTab === t.id;
+        return '<button type="button" class="ev-tab' + (on ? ' on' : '') + '" role="tab"' +
+          ' aria-selected="' + (on ? 'true' : 'false') + '" data-ev-tab="' + t.id + '"' +
+          ' data-focus-key="ev-tab-' + t.id + '">' + icon(t.icon) + '<span>' + t.label + '</span></button>';
+      }).join('') + '</div>';
+  }
+
+  function doorsHTML(state) {
+    const list = Ev().doors();
+    const openCount = list.filter(function (d) { return d.claimed; }).length;
+    const availCount = list.filter(function (d) { return d.available && !d.claimed; }).length;
+    const cells = list.map(function (d) {
+      let cls = 'ev-door ev-door-' + d.status;
+      if (d.cosmetic) cls += ' has-cos';
+      let sub = '';
+      if (d.status === 'claimed') sub = icon('check') + '<span>Открыто</span>';
+      else if (d.status === 'today') sub = '<span class="ev-door-ready">Открыть</span>';
+      else if (d.status === 'catchup') sub = '<span>Догон</span>';
+      else if (d.status === 'future') sub = icon('lock') + '<span>Позже</span>';
+      else sub = '<span>Закрыто</span>';
+      const label = 'Дверь ' + d.n + ' · ' + fmtDate(Date.parse(d.dayKey + 'T00:00:00+03:00')) +
+        (d.claimed ? ' · открыто' : (d.status === 'today' ? ' · можно открыть' :
+          (d.status === 'catchup' ? ' · пропущено, доступно в догон' :
+            (d.status === 'future' ? ' · откроется позже' : ' · недоступно'))));
+      const dis = d.status === 'future' || d.status === 'ended' || d.status === 'claimed';
+      return '<button type="button" class="' + cls + '" data-ev-action="door" data-n="' + d.n + '"' +
+        ' data-focus-key="ev-door-' + d.n + '" aria-label="' + esc(label) + '"' +
+        (dis ? ' aria-disabled="true"' : '') + '>' +
+        '<span class="ev-door-day">' + d.n + '</span>' +
+        '<span class="ev-door-sub">' + sub + '</span>' +
+        '</button>';
+    }).join('');
+    return '<div class="ev-note">' + icon('gift') +
+      '<span>25 бесплатных дверей с 20.12 по 13.01. Пропущенную дверь можно открыть в любой день до 18.01 — без штрафов. ' +
+      'Открыто: <b>' + openCount + ' / 25</b>' + (availCount > 0 ? ' · Доступно: <b>' + availCount + '</b>' : '') + '.</span></div>' +
+      '<div class="ev-door-grid" role="group" aria-label="Снежные двери">' + cells + '</div>' +
+      '<div class="ev-tip">' + icon('star') + '<span>Награды фиксированные: алмазы, опыт, немного ресурсов и косметика. Будущие двери открываются по московскому времени.</span></div>';
+  }
+
+  function trackHTML(state) {
+    const info = Ev().pointsInfo();
+    const tiers = Ev().track();
+    const pts = info.points;
+    const max = 1100;
+    const next = tiers.find(function (t) { return !t.reached; });
+    const goal = next ? next.threshold : max;
+    const pct = Math.max(0, Math.min(100, Math.round(pts / Math.max(1, goal) * 100)));
+    const rows = tiers.map(function (t) {
+      let side;
+      if (t.claimed) {
+        side = '<span class="ev-state got">' + icon('check') + 'Получено</span>';
+      } else if (t.ready) {
+        side = '<button type="button" class="btn btn-green ev-claim" data-ev-action="tier" data-tier="' + t.tier + '"' +
+          ' data-focus-key="ev-tier-' + t.tier + '">' + icon('gift') + '<span>Забрать</span></button>';
+      } else if (t.reached) {
+        side = '<span class="ev-state">' + (state.active ? 'Готово' : 'Недоступно') + '</span>';
+      } else {
+        side = '<span class="ev-state lock">' + icon('lock') + 'Ещё ' + fmt(t.threshold - pts) + '</span>';
+      }
+      return '<div class="ev-tier' + (t.reached ? ' reached' : '') + (t.claimed ? ' got' : '') + (t.ready ? ' ready' : '') + '">' +
+        '<span class="ev-tier-ico">' + icon('star') + '</span>' +
+        '<div class="ev-tier-main">' +
+          '<div class="ev-tier-top"><b>' + t.threshold + ' очков</b>' + rewardIcons(t.reward) + '</div>' +
+          (t.cosmetic ? cosmeticLabel(t.cosmetic) : '') +
+        '</div>' +
+        '<div class="ev-tier-side">' + side + '</div>' +
+        '</div>';
+    }).join('');
+    const b = info.breakdown || {};
+    return '<div class="ev-note">' + icon('star') +
+      '<span>Очки за активность во время события: бои, победы, новые звёзды Похода, улучшения зданий и дела Совета/Приказа. ' +
+      'Трек бесплатный, награды детерминированные.</span></div>' +
+      '<div class="ev-track-top"><div class="ev-points">' + icon('star') +
+        '<b>' + fmt(pts) + '</b><span>/ ' + fmt(max) + ' очков</span></div>' +
+        '<span class="ev-pill">' + tiers.filter(function (t) { return t.reached; }).length + ' / ' + tiers.length + ' тиров</span></div>' +
+      '<div class="ev-bar"><i style="width:' + pct + '%"></i></div>' +
+      '<div class="ev-break">' + icon('swords') + ' бои +' + fmt(b.battles || 0) +
+        ' · победы +' + fmt(b.wins || 0) +
+        ' · Поход +' + fmt(b.pveStars || 0) +
+        ' · стройка +' + fmt(b.buildings || 0) +
+        ' · дела +' + fmt(b.tasks || 0) +
+        (b.extraPoints ? ' · резерв +' + fmt(b.extraPoints) : '') + '</div>' +
+      '<div class="ev-list">' + rows + '</div>';
+  }
+
+  function snowHTML(state) {
+    const snow = Ev().snow();
+    const cards = snow.items.map(function (s) {
+      let side;
+      if (s.claimed) side = '<span class="ev-state got">' + icon('check') + 'Есть</span>';
+      else if (s.ready) side = '<button type="button" class="btn btn-green ev-claim" data-ev-action="snow" data-id="' + esc(s.id) + '"' +
+        ' data-focus-key="ev-snow-' + esc(s.id) + '">' + icon('gem') + '<span>Забрать</span></button>';
+      else side = '<span class="ev-state lock">' + icon('lock') + (s.done ? 'Готово' : 'Условие') + '</span>';
+      return '<div class="ev-snow' + (s.done ? ' done' : '') + (s.claimed ? ' got' : '') + '">' +
+        '<span class="ev-snow-ico">' + icon(s.claimed ? 'star' : (s.done ? 'gift' : 'compass')) + '</span>' +
+        '<div class="ev-snow-main"><b>' + esc(s.title) + '</b><span>' + esc(s.desc) + '</span>' +
+          '<div class="ev-snow-rw">' + rewardIcons(s.reward) + '</div></div>' +
+        '<div class="ev-snow-side">' + side + '</div>' +
+        '</div>';
+    }).join('');
+    const all = snow.all;
+    let allSide;
+    if (all.claimed) allSide = '<span class="ev-state got">' + icon('check') + 'Получено</span>';
+    else if (all.ready) allSide = '<button type="button" class="btn btn-green ev-claim" data-ev-action="snow-all"' +
+      ' data-focus-key="ev-snow-all">' + icon('medal') + '<span>Забрать</span></button>';
+    else allSide = '<span class="ev-state lock">' + icon('lock') + snow.claimedCount + ' / 6</span>';
+    return '<div class="ev-note">' + icon('compass') +
+      '<span>Шесть снежинок архипелага — не валюта, они не тратятся. Каждая даёт +1 алмаз и опыт, а все шесть — особую рамку.</span></div>' +
+      '<div class="ev-snow-grid">' + cards + '</div>' +
+      '<div class="ev-snow-all' + (all.claimed ? ' got' : '') + (all.ready ? ' ready' : '') + '">' +
+        '<span class="ev-snow-ico">' + icon('medal') + '</span>' +
+        '<div class="ev-snow-main"><b>' + esc(all.title) + '</b>' +
+          '<span>' + (all.cosmetic ? 'Рамка «' + esc(all.cosmetic.title) + '»' : '') + '</span>' +
+          '<div class="ev-snow-rw">' + rewardIcons(all.reward) + '</div></div>' +
+        '<div class="ev-snow-side">' + allSide + '</div>' +
+      '</div>';
+  }
+
+  function yearbookHTML(state) {
+    const y = Ev().yearbook();
+    if (!y) return '<div class="ev-note"><span>Летопись появится после загрузки сохранения.</span></div>';
+    const cells = [];
+    if (y.days > 0) cells.push(['clock', 'Дней с нами', y.days]);
+    if (y.startDate) cells.push(['calendar', 'Начало пути', y.startDate]);
+    cells.push(['home', 'Цитадель', y.citadel]);
+    cells.push(['star', 'Уровень', y.level]);
+    cells.push(['cup', 'Кубки', y.trophies + ' · ' + y.league]);
+    cells.push(['swords', 'Бои', y.battles]);
+    cells.push(['shield', 'Победы', y.wins]);
+    cells.push(['compass', 'Звёзды Похода', y.pveStars]);
+    cells.push(['gold', 'Добыча', fmt(y.loot)]);
+    cells.push(['gold', 'Запасы', fmt((y.resources.gold || 0) + (y.resources.elixir || 0) + (y.resources.dark || 0))]);
+    cells.push(['people', 'Обучено войск', fmt(y.troopsTrained)]);
+    cells.push(['hammer', 'Зданий', y.buildings]);
+    cells.push(['compass', 'Заросли', fmt(y.obstacles)]);
+    cells.push(['medal', 'Достижений', y.achievements]);
+    const grid = cells.map(function (c) {
+      return '<div class="ev-yb-cell"><span>' + icon(c[0] === 'calendar' ? 'clock' : c[0]) + esc(c[1]) + '</span><b>' + esc(String(c[2])) + '</b></div>';
+    }).join('');
+    const claimed = y.claimed;
+    const active = state.active;
+    let claimBtn;
+    if (claimed) claimBtn = '<span class="ev-state got">' + icon('check') + 'Получено</span>';
+    else if (active) claimBtn = '<button type="button" class="btn btn-green ev-claim" data-ev-action="yearbook"' +
+      ' data-focus-key="ev-yearbook-claim">' + icon('gift') + '<span>Забрать награду</span></button>';
+    else claimBtn = '<span class="ev-state lock">' + icon('lock') + 'Недоступно</span>';
+    const text = safe(function () { return Ev().yearbookText(); }, '');
+    return '<div class="ev-note">' + icon('quest') +
+      '<span>Персональная карточка из твоих реальных достижений на острове. Награда: 10 алмазов, опыт и метка «Летописец 2026» — один раз.</span></div>' +
+      '<div class="ev-yb-card">' +
+        '<div class="ev-yb-head">' + icon('medal') + '<b>Небесная летопись 2026</b>' +
+          (y.shared ? '<span class="ev-pill">Поделился</span>' : '') + '</div>' +
+        '<div class="ev-yb-grid">' + grid + '</div>' +
+        '<div class="ev-yb-actions">' + claimBtn +
+          '<button type="button" class="btn btn-dark ev-share" data-ev-action="yearbook-share"' +
+            ' data-focus-key="ev-yearbook-share">' + icon('people') + '<span>Поделиться</span></button>' +
+        '</div>' +
+        '<div class="ev-yb-text" data-ev-share-text>' + esc(text) + '</div>' +
+        (!y.shared ? '<div class="ev-yb-manual"><button type="button" class="ev-copy-done" data-ev-action="share-done"' +
+          ' data-focus-key="ev-share-done">Я скопировал(а) текст</button></div>' : '') +
+        '<div class="ev-yb-sharehint">' + icon('shield') +
+          '<span>Текст копируется без внешних ссылок и чужих данных. В ВК используй копирование/шеринг приложения.</span></div>' +
+      '</div>';
+  }
+
+  function contentHTML() {
+    const state = st();
+    if (activeTab === 'track') return trackHTML(state);
+    if (activeTab === 'snow') return snowHTML(state);
+    if (activeTab === 'yearbook') return yearbookHTML(state);
+    return doorsHTML(state);
+  }
+
+  function renderHTML() {
+    const state = st();
+    return headerHTML(state) + tabsHTML(state) +
+      '<div class="ev-panel" role="tabpanel" id="ev-panel">' + contentHTML() + '</div>';
+  }
+
+  function refreshBody(resetScroll) {
+    if (!modalEl || !modalEl.isConnected || !bodyEl) return;
+    const prev = resetScroll ? 0 : (bodyEl.scrollTop || 0);
+    let focusKey = null;
+    try {
+      const ae = document.activeElement;
+      if (ae && modalEl.contains && modalEl.contains(ae) && ae.getAttribute) {
+        focusKey = ae.getAttribute('data-focus-key');
+      }
+    } catch (e) { focusKey = null; }
+    bodyEl.innerHTML = renderHTML();
+    bodyEl.scrollTop = prev;
+    if (focusKey) {
+      try {
+        const target = bodyEl.querySelector('[data-focus-key="' + focusKey + '"]');
+        if (target && typeof target.focus === 'function') target.focus({ preventScroll: true });
+      } catch (e) { /* ignore */ }
+    }
+  }
+
+  function scheduleRefresh() {
+    if (refreshQueued) return;
+    if (!modalEl || !modalEl.isConnected) return;
+    refreshQueued = true;
+    const run = function () {
+      refreshQueued = false;
+      if (modalEl && modalEl.isConnected && bodyEl) refreshBody(false);
+    };
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run);
+    else setTimeout(run, 30);
+  }
+
+  function bindBus() {
+    if (busBound || !Sky.Bus || typeof Sky.Bus.on !== 'function') return;
+    busBound = true;
+    const onChange = function () {
+      if (modalEl && modalEl.isConnected) scheduleRefresh();
+    };
+    ['game:changed', 'event:changed', 'economy:claim', 'economy:sync'].forEach(function (name) {
+      try { Sky.Bus.on(name, onChange); } catch (e) { /* ignore */ }
+    });
+    try {
+      Sky.Bus.on('scene:changed', function () {
+        if (modalEl && modalEl.isConnected && UI.closeModal) UI.closeModal();
+      });
+    } catch (e) { /* ignore */ }
+    try {
+      Sky.Bus.on('game:reset', function () {
+        if (modalEl && modalEl.isConnected && UI.closeModal) UI.closeModal();
+      });
+    } catch (e) { /* ignore */ }
+  }
+
+  /* ================================================================
+     Действия
+     ================================================================ */
+
+  function errText(r, dflt) {
+    const code = String((r && (r.reason || r.code || r.error)) || '');
+    if (code === 'door_future') return 'Эта дверь откроется позже';
+    if (code === 'event_upcoming') return 'Событие ещё не началось';
+    if (code === 'event_ended') return 'Событие завершено';
+    if (code === 'event_disabled') return 'Событие сейчас недоступно';
+    if (code === 'not_eligible' || code === 'points' || code === 'condition' || code === 'snowflakes') {
+      return 'Условие ещё не выполнено';
+    }
+    if (code === 'offline') return 'Нет связи — попробуй ещё раз';
+    if (r && typeof r.error === 'string' && /[А-Яа-яЁё]/.test(r.error)) return r.error;
+    return dflt || 'Не получилось';
+  }
+
+  function afterAction() {
+    if (UI.refresh) { try { UI.refresh(); } catch (e) { /* ignore */ } }
+    if (UI._progressRefresh) { try { UI._progressRefresh(); } catch (e) { /* ignore */ } }
+    refreshBody(false);
+  }
+
+  function claimDoor(n) {
+    const list = safe(function () { return Ev().doors(); }, []) || [];
+    const d = list.find(function (x) { return x.n === n; });
+    if (d && d.claimed) { toast('Дверь уже открыта', 'good', '#i-check'); return; }
+    if (d && d.status === 'future') { toast('Эта дверь откроется позже', 'bad', '#i-lock'); sfx('click'); return; }
+    if (d && d.status === 'ended') { toast('Событие завершено', 'bad', '#i-lock'); return; }
+    sfx('click');
+    let p;
+    try { p = Ev().claimDoor(n); } catch (e) { p = Promise.resolve({ ok: false, error: 'error' }); }
+    Promise.resolve(p).then(function (r) {
+      if (!r || !r.ok) {
+        toast(errText(r, 'Не получилось открыть дверь'), 'bad', '#i-x');
+        afterAction();
+        return;
+      }
+      sfx('gem');
+      const rw = r.reward || {};
+      let msg = r.already ? 'Дверь уже была открыта' : 'Дверь ' + n + ' открыта: +' + (rw.gems || 0) + ' алмазов';
+      if (!r.already && rw.xp) msg += ' · +' + rw.xp + ' опыта';
+      toast(msg, 'gem', '#i-gift');
+      afterAction();
+    }, function () { toast('Не получилось открыть дверь', 'bad', '#i-x'); afterAction(); });
+  }
+
+  function claimTier(tier) {
+    sfx('click');
+    let p;
+    try { p = Ev().claimTier(tier); } catch (e) { p = Promise.resolve({ ok: false, error: 'error' }); }
+    Promise.resolve(p).then(function (r) {
+      if (!r || !r.ok) { toast(errText(r, 'Не удалось забрать награду'), 'bad', '#i-x'); afterAction(); return; }
+      sfx('gem');
+      toast(r.already ? 'Награда уже получена' : 'Тир ' + tier + ' получен: +' + ((r.reward && r.reward.gems) || 0) + ' алмазов', 'gem', '#i-gift');
+      afterAction();
+    }, function () { toast('Не удалось забрать награду', 'bad', '#i-x'); afterAction(); });
+  }
+
+  function claimSnow(id, all) {
+    sfx('click');
+    let p;
+    try { p = Ev().claimSnow(all ? 'all' : id); } catch (e) { p = Promise.resolve({ ok: false, error: 'error' }); }
+    Promise.resolve(p).then(function (r) {
+      if (!r || !r.ok) { toast(errText(r, 'Снежинка пока недоступна'), 'bad', '#i-lock'); afterAction(); return; }
+      sfx('gem');
+      toast(r.already ? 'Снежинка уже получена'
+        : (all ? 'Собраны все снежинки архипелага!' : 'Снежинка получена: +1 алмаз'), 'gem', '#i-compass');
+      afterAction();
+    }, function () { toast('Снежинка пока недоступна', 'bad', '#i-lock'); afterAction(); });
+  }
+
+  function claimYearbook() {
+    sfx('click');
+    let p;
+    try { p = Ev().claimYearbook(); } catch (e) { p = Promise.resolve({ ok: false, error: 'error' }); }
+    Promise.resolve(p).then(function (r) {
+      if (!r || !r.ok) { toast(errText(r, 'Награда пока недоступна'), 'bad', '#i-x'); afterAction(); return; }
+      sfx('gem');
+      toast(r.already ? 'Награда уже получена' : 'Летопись 2026: +10 алмазов и метка «Летописец 2026»', 'gem', '#i-gift');
+      afterAction();
+    }, function () { toast('Награда пока недоступна', 'bad', '#i-x'); afterAction(); });
+  }
+
+  function finishShare(method) {
+    const ok = safe(function () { return Ev().markShared(); }, false);
+    track('event_yearbook_share', {
+      method: method || 'copy',
+      platform: (Sky.Platform && Sky.Platform.id) ? String(Sky.Platform.id).slice(0, 12) : 'web'
+    });
+    if (ok) toast('Летопись скопирована — снежинка «Летописец» станет доступна', 'good', '#i-check');
+    else toast('Текст летописи готов к копированию', 'good', '#i-quest');
+    afterAction();
+  }
+
+  function copyTextFallback(text) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      if (ta.select) ta.select();
+      const ok = document.execCommand ? !!document.execCommand('copy') : false;
+      if (ta.parentNode) ta.parentNode.removeChild(ta);
+      return ok;
+    } catch (e) { return false; }
+  }
+  function copyText(text) {
+    if (!text) return Promise.resolve(false);
+    try {
+      if (navigator && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        return navigator.clipboard.writeText(text).then(function () { return true; }, function () {
+          return copyTextFallback(text);
+        });
+      }
+    } catch (e) { /* fallback */ }
+    return Promise.resolve(copyTextFallback(text));
+  }
+
+  function shareYearbook() {
+    sfx('click');
+    const text = safe(function () { return Ev().yearbookText(); }, '');
+    const isVk = false;
+    let p = copyText(text);
+    Promise.resolve(p).then(function (ok) {
+      if (ok) { finishShare(isVk ? 'vk' : 'copy'); return; }
+      const node = bodyEl && bodyEl.querySelector ? bodyEl.querySelector('[data-ev-share-text]') : null;
+      try {
+        if (node && window.getSelection && document.createRange) {
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          const sel = window.getSelection();
+          sel.removeAllRanges();
+          sel.addRange(range);
+        }
+      } catch (e) { /* ignore */ }
+      track('event_yearbook_share', { method: 'manual', platform: (Sky.Platform && Sky.Platform.id) || 'web' });
+      toast('Текст выделен — скопируй его вручную', 'good', '#i-quest');
+    });
+  }
+
+  function onBodyClick(ev) {
+    const target = ev.target && ev.target.closest
+      ? ev.target.closest('[data-ev-tab],[data-ev-action]') : null;
+    if (!target) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    const tab = target.getAttribute('data-ev-tab');
+    if (tab != null) {
+      const next = normalizeTab(tab);
+      if (next === activeTab) return;
+      sfx('click');
+      activeTab = next;
+      if (next === 'track') track('event_track_view', { phase: st().phase });
+      if (next === 'yearbook') track('event_yearbook_open', { phase: st().phase });
+      refreshBody(true);
+      return;
+    }
+    const action = target.getAttribute('data-ev-action');
+    if (!action) return;
+    if (target.getAttribute('aria-disabled') === 'true') return;
+    if (action === 'door') { claimDoor(Number(target.getAttribute('data-n'))); return; }
+    if (action === 'tier') { claimTier(Number(target.getAttribute('data-tier'))); return; }
+    if (action === 'snow') { claimSnow(target.getAttribute('data-id') || '', false); return; }
+    if (action === 'snow-all') { claimSnow('', true); return; }
+    if (action === 'yearbook') { claimYearbook(); return; }
+    if (action === 'yearbook-share') { shareYearbook(); return; }
+    if (action === 'share-done') { finishShare('manual'); return; }
+  }
+
+  function openEvent(view, opts) {
+    if (!UI.modal) return false;
+    const ev = Ev();
+    if (!ev) return false;
+    const state = st();
+    if (!state.enabled || state.phase === 'disabled') {
+      toast('Событие сейчас недоступно', 'bad', '#i-lock');
+      return false;
+    }
+    if (ev.ensureBaseline) { try { ev.ensureBaseline(); } catch (e) { /* ignore */ } }
+    const next = normalizeTab(view);
+    const wasOpen = !!(modalEl && modalEl.isConnected && bodyEl);
+    if (wasOpen) {
+      activeTab = next;
+      refreshBody(true);
+      return true;
+    }
+    activeTab = next;
+    const source = opts && opts.from ? String(opts.from).slice(0, 16) : '';
+    track('event_open', { phase: state.phase, tab: activeTab, source: source });
+    if (activeTab === 'track') track('event_track_view', { phase: state.phase });
+    if (activeTab === 'yearbook') track('event_yearbook_open', { phase: state.phase });
+    sfx('open');
+    const panel = UI.modal({
+      title: 'Зимний караван',
+      icon: '#i-gift',
+      bodyHTML: renderHTML(),
+      actions: [{ label: 'Понятно', kind: 'primary', icon: '#i-check' }],
+      dismissible: true
+    });
+    if (!panel) return false;
+    modalEl = panel;
+    try { panel.classList.add('event-modal'); } catch (e) { /* ignore */ }
+    bodyEl = panel.querySelector('.modal-body');
+    if (bodyEl) bodyEl.addEventListener('click', onBodyClick);
+    bindBus();
+    syncBodyClass();
+    return true;
+  }
+
+  /* ================================================================
+     Приветствие события (через общую очередь уведомлений)
+     ================================================================ */
+
+  function introSeen() {
+    const g = game();
+    if (g && g.eventNy26 && g.eventNy26.intro === true) return true;
+    const EvMod = Ev();
+    const key = (EvMod && EvMod.LS_INTRO) || 'skyname_event_ny26_intro_v1';
+    try {
+      return !!(window.localStorage && window.localStorage.getItem(key) === '1');
+    } catch (e) { return false; }
+  }
+
+  function markIntroSeen() {
+    const EvMod = Ev();
+    const key = (EvMod && EvMod.LS_INTRO) || 'skyname_event_ny26_intro_v1';
+    try { window.localStorage.setItem(key, '1'); } catch (e) { /* ignore */ }
+    const g = game();
+    if (g) {
+      try {
+        if (EvMod && EvMod.ensureBaseline) EvMod.ensureBaseline(g);
+        if (g.eventNy26 && typeof g.eventNy26 === 'object') {
+          g.eventNy26.intro = true;
+          if (Sky.State && typeof Sky.State.scheduleSave === 'function') Sky.State.scheduleSave();
+        }
+      } catch (e) { /* ignore */ }
+    }
+  }
+
+  function introReady() {
+    const EvMod = Ev();
+    if (!EvMod) return false;
+    const state = st();
+    if (!state.enabled || (state.phase !== 'active' && state.phase !== 'catchup')) return false;
+    const g = game();
+    if (!g || (Number(g.tutorial) || 0) < 6) return false;
+    if (!Sky.Scenes || Sky.Scenes.currentName !== 'village') return false;
+    if (introSeen()) return false;
+    if (!UI.modal) return false;
+    return true;
+  }
+
+  function showIntro() {
+    if (!introReady()) return false;
+    markIntroSeen();
+    return UI.modal({
+      title: 'Зимний караван',
+      icon: '#i-gift',
+      bodyHTML: '<div class="ev-intro">' +
+        '<div class="ev-intro-lead">' + icon('gift') + '<b>Снежные маяки уже ждут на острове!</b></div>' +
+        '<p>С 20 декабря по 14 января идёт бесплатное событие: 25 «Снежных дверей», трек «Снежные маяки», ' +
+        'коллекция «Снежинки архипелага» и «Небесная летопись 2026».</p>' +
+        '<p>Пропущенные двери можно открыть в любой день до 18 января — без штрафов. ' +
+        'Все награды фиксированные, без покупок и случайности.</p>' +
+        '</div>',
+      actions: [
+        { label: 'Позже', kind: 'dark', icon: '#i-clock' },
+        {
+          label: 'Открыть событие', kind: 'primary', icon: '#i-gift',
+          onClick: function () { try { openEvent('doors', { from: 'intro' }); } catch (e) { /* ignore */ } }
+        }
+      ],
+      dismissible: true
+    });
+  }
+
+  function maybeShowIntro() {
+    if (!introReady()) return false;
+    const node = typeof document !== 'undefined' ? document.getElementById('modal-root') : null;
+    if (node && node.children && node.children.length > 0) {
+      // Есть открытая модалка: не встаём поверх, попробуем позже (очередь
+      // уведомлений тоже умеет ждать, но не хотим копить дубли).
+      return false;
+    }
+    if (!UI.enqueueNotice) return false;
+    return UI.enqueueNotice({
+      id: 'event-ny26-intro',
+      when: introReady,
+      show: showIntro,
+      priority: 0
+    });
+  }
+
+  /* ================================================================
+     Body-классы для будущего canvas-визуала и фоновая проверка intro
+     ================================================================ */
+
+  function syncBodyClass() {
+    try {
+      if (typeof document === 'undefined' || !document.body) return;
+      const state = st();
+      const active = !!(state.enabled && (state.phase === 'active' || state.phase === 'catchup'));
+      document.body.classList.toggle('sky-event-active', active);
+      document.body.classList.toggle('sky-event-catchup', !!(state.enabled && state.phase === 'catchup'));
+    } catch (e) { /* ignore */ }
+  }
+
+  let introTimer = null;
+  function bindIntro() {
+    if (introTimer || typeof setInterval !== 'function') return;
+    introTimer = setInterval(function () {
+      syncBodyClass();
+      try { maybeShowIntro(); } catch (e) { /* ignore */ }
+    }, 2500);
+    try { if (introTimer && typeof introTimer.unref === 'function') introTimer.unref(); } catch (e) { /* ignore */ }
+  }
+
+  if (Sky.Bus && typeof Sky.Bus.on === 'function') {
+    try {
+      Sky.Bus.on('event:changed', syncBodyClass);
+      Sky.Bus.on('game:reset', syncBodyClass);
+      Sky.Bus.on('scene:changed', function () { setTimeout(function () { try { maybeShowIntro(); } catch (e) { /* ignore */ } }, 1200); });
+      Sky.Bus.on('tutorial:step', function (step) {
+        if ((Number(step) || 0) >= 6) setTimeout(function () { try { maybeShowIntro(); } catch (e) { /* ignore */ } }, 900);
+      });
+      Sky.Bus.on('economy:claim', function () { setTimeout(function () { try { maybeShowIntro(); } catch (e) { /* ignore */ } }, 600); });
+    } catch (e) { /* ignore */ }
+  }
+  if (typeof document !== 'undefined') {
+    try {
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', function () { syncBodyClass(); bindIntro(); });
+      } else {
+        setTimeout(function () { syncBodyClass(); bindIntro(); }, 0);
+      }
+    } catch (e) { /* ignore */ }
+  }
+
+  UI.openEvent = openEvent;
+  UI._eventIsOpen = function () { return !!(modalEl && modalEl.isConnected); };
+  UI._eventRefresh = function () { refreshBody(false); };
+  UI._eventShareHooks = { copyText: copyText, finishShare: finishShare };
+  Sky.EventsUI = {
+    open: openEvent,
+    maybeShowIntro: maybeShowIntro,
+    introReady: introReady,
+    showIntro: showIntro,
+    syncBodyClass: syncBodyClass,
+    normalizeTab: normalizeTab
+  };
+})();
