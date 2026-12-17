@@ -52,6 +52,7 @@ const MIME = {
   '.js': 'application/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.webp': 'image/webp',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
@@ -136,7 +137,9 @@ function serveStatic(req, res) {
 function sendFile(file, st, res) {
   const ext = path.extname(file).toLowerCase();
   const type = MIME[ext] || 'application/octet-stream';
-  const noCache = ext === '.html' || path.basename(file) === 'version.json';
+  const baseName = path.basename(file);
+  const noCache = ext === '.html' || baseName === 'version.json' ||
+    baseName === 'sw.js' || ext === '.webmanifest';
   res.writeHead(200, {
     'Content-Type': type,
     'Content-Length': st.size,

@@ -333,23 +333,20 @@ textarea:focus-visible,
 
 @media (max-width: 520px) {
   #hud { top: calc(6px + var(--safe-t)); gap: 4px; }
-  #hud .hud-res-col { width: min(32vw, 132px); }
-  #hud .hud-bonus-col { width: min(21.5vw, 88px); }
+  /* Колонки ресурсов и бонусов одной ширины — чипы не «пляшут» по ширине. */
+  #hud .hud-res-col,
+  #hud .hud-bonus-col { width: min(28vw, 108px); }
   #hud .hud-right { width: 120px; }
   #hud .hud-bar { font-size: 15px; }
   #hud .hud-res .hbar-val { font-size: 17px; }
 }
 @media (max-width: 380px) {
-  #hud .hud-res-col { width: 31.5vw; }
-  #hud .hud-bonus-col { width: 21vw; }
   #hud .hud-right { width: 118px; }
   #hud .hud-medal .lvl-top b { font-size: 16px; }
   #hud .hud-r-cup .val { font-size: 14px; }
   #hud .hud-r-lbl { font-size: 12px; }
 }
 @media (max-width: 340px) {
-  #hud .hud-res-col { width: 30vw; }
-  #hud .hud-bonus-col { width: 20vw; }
   #hud .hud-right { width: 112px; }
   #hud .hud-r-cup .val { font-size: 13px; }
 }
@@ -987,8 +984,47 @@ body.vk-mode .legal-links { display: none !important; }
 }
 
 /* Смартфоны в горизонтальной ориентации: «В бой» справа, «Меню» и «Строить»
-   слева; кнопки масштаба +/− скрыты, чтобы не перекрывать HUD и не обрезаться. */
+   слева; кнопки масштаба +/− скрыты, чтобы не перекрывать HUD и не обрезаться.
+   HUD компактный, колонки ресурсов и бонусов равной ширины. */
 @media (orientation: landscape) and (max-height: 560px) and (max-width: 1024px) {
+  #hud { top: calc(4px + var(--safe-t)); gap: 6px; }
+  #hud .hud-left { gap: 4px; }
+  #hud .hud-res-col,
+  #hud .hud-bonus-col { width: min(16vw, 124px); gap: 4px; }
+  #hud .hud-right { width: 104px; gap: 4px; }
+  #hud .hud-right-card { padding: 3px; gap: 3px; border-radius: 14px; }
+  #hud .hud-r-top { gap: 3px; }
+  #hud .hud-medal { width: 38px; height: 38px; padding: 2px; }
+  #hud .hud-medal .lvl-top { inset: 3px; font-size: 7px; }
+  #hud .hud-medal .lvl-top b { font-size: 13px; }
+  #hud .hud-r-cup { min-width: 38px; height: 38px; min-height: 38px; padding: 0 3px;
+    border-radius: 10px; font-size: 13px; gap: 2px; }
+  #hud .hud-r-cup svg { width: 14px; height: 14px; }
+  #hud .hud-r-cup .val { font-size: 13px; }
+  #hud .hud-r-rewards { height: 30px; min-height: 30px; padding: 0 4px; border-radius: 10px;
+    font-size: 11.5px; gap: 3px; }
+  #hud .hud-r-rewards svg { width: 15px; height: 15px; }
+  #hud .hud-r-lbl { font-size: 11.5px; }
+  #hud .hud-r-badge { top: -5px; right: -4px; min-width: 16px; height: 16px; padding: 0 4px; font-size: 10px; }
+  #hud .hud-bar { height: 38px; padding: 0 5px 4px 6px; border-radius: 10px;
+    font-size: 14px; gap: 4px; }
+  #hud .hud-res { padding: 0 5px 4px 6px; }
+  #hud .hud-res .hbar-ic { width: 24px; height: 24px; padding: 2px; }
+  #hud .hud-res .hbar-ic svg { width: 16px; height: 16px; }
+  #hud .hud-res .hbar-txt { bottom: 4px; padding: 0 5px 0 26px; }
+  #hud .hud-res .hbar-val { font-size: 15px; }
+  #hud .hud-res .hbar-val.tight { font-size: 12px; }
+  #hud .hud-res .hbar-bar { left: 6px; right: 6px; bottom: 3px; height: 4px; }
+  #hud .hud-gem, #hud .hud-builder { height: 38px; }
+  #hud .hud-gem .hbar-ic, #hud .hud-builder .hbar-ic { width: 19px; height: 19px; }
+  #hud .hud-gem .hbar-ic svg { width: 12px; height: 12px; }
+  #hud .hud-builder .hbar-ic svg { width: 13px; height: 13px; }
+  #hud .hud-gem .hbar-txt { padding: 0 4px 0 22px; bottom: 3px; }
+  #hud .hud-gem .hbar-val { font-size: 12.5px; }
+  #hud .hud-builder .hbar-txt { padding: 0 3px 0 22px; bottom: 3px; }
+  #hud .hud-builder .hbar-val { font-size: 12.5px; }
+  #hud .hud-builder .hbar-cap { font-size: 10.5px; }
+
   #dock {
     left: calc(10px + env(safe-area-inset-left, 0px));
     right: calc(10px + env(safe-area-inset-right, 0px));
@@ -1001,8 +1037,40 @@ body.vk-mode .legal-links { display: none !important; }
   #dock .dock-btn[data-id="attack"] { order: 3; margin-left: auto; margin-right: 0; }
   #view-buttons [data-view="in"],
   #view-buttons [data-view="out"] { display: none !important; }
-  #view-buttons { right: calc(10px + env(safe-area-inset-right, 0px)); bottom: calc(150px + var(--safe-b)); }
+  /* Ровный правый столбик: «Вся база» (48) → 8px → «Собрать» (44) → 8px →
+     «В бой» (84, внизу у safe-area). Центры всех трёх на одной оси:
+     колонка шириной 84 отступает от края на 10px, кнопка 48 — на 18px внутрь. */
+  #view-buttons {
+    right: calc(28px + env(safe-area-inset-right, 0px));
+    bottom: calc(152px + var(--safe-b));
+    gap: 0;
+  }
+  #view-buttons .btn-icon { width: 48px; min-width: 48px; height: 48px; min-height: 48px; border-radius: 14px; }
+  #view-buttons .btn-icon svg { width: 24px; height: 24px; }
+  .collect-all {
+    right: calc(10px + env(safe-area-inset-right, 0px));
+    bottom: calc(100px + var(--safe-b));
+    width: 84px;
+    min-width: 84px;
+    height: 44px;
+    min-height: 44px;
+    padding: 4px 6px;
+    gap: 4px;
+    font-size: 13px;
+    border-radius: 14px;
+  }
+  .collect-all svg { width: 18px; height: 18px; }
+  .collect-all .ca-num { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 }
+
+/* PWA в standalone: кнопки установки и полноэкранного режима не нужны.
+   Safe-area сверху/снизу остаётся на --safe-t/--safe-b (env). */
+@media (display-mode: standalone) {
+  .prof-action[data-act="install"],
+  .prof-action[data-act="fullscreen"] { display: none !important; }
+}
+.pwa-standalone .prof-action[data-act="install"],
+.pwa-standalone .prof-action[data-act="fullscreen"] { display: none !important; }
 
 /* Меньше движения — отключаем тяжёлые анимации, но не ломаем вёрстку. */
 @media (prefers-reduced-motion: reduce) {

@@ -527,9 +527,18 @@
     '}',
     'body.sky-panel-open #collect-all{visibility:hidden !important;pointer-events:none !important;}',
     '.how-row.hero-how{background:rgba(255,207,87,.12);}',
-    /* Смартфон в горизонтали: панели занимают весь экран, крестик сверху виден. */
+    /* Смартфон в горизонтали: панели занимают весь экран, крестик сверху виден;
+       док компактный и ровно выровнен с правым столбиком «В бой» 84×84
+       (перебивает размеры из (min-width:521px) and (max-width:899px)). */
     '@media (orientation: landscape) and (max-height: 560px) and (max-width: 1024px){',
     '  .shop, .sky-army{top:calc(8px + var(--safe-t));border-radius:18px 18px 0 0;}',
+    '  #dock{align-items:flex-end;gap:8px;}',
+    '  .dock-btn{width:64px;height:64px;border-radius:18px;gap:1px;padding:0;}',
+    '  .dock-btn svg{width:28px;height:28px;}',
+    '  .dock-btn.big{width:84px;height:84px;border-radius:22px;margin-bottom:0;}',
+    '  .dock-btn.big svg{width:38px;height:38px;}',
+    '  .dock-btn .lbl{font-size:12px;letter-spacing:-.3px;}',
+    '  .dock-btn.big .lbl{font-size:13px;}',
     '}'
   ].join('\n'));
 

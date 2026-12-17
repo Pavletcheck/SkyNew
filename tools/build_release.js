@@ -3,6 +3,7 @@
  *
  * Копирует в dist/ только то, что нужно игре в браузере:
  *   index.html, legal.html (оферта/политика/оплата), version.json,
+ *   manifest.webmanifest, sw.js, assets/pwa/*.png (иконки PWA),
  *   css/, js/, assets/audio/, assets3d/manifest.json и все WebP, на которые
  *   он ссылается.
  *
@@ -29,6 +30,15 @@ const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const MANIFEST_REL = 'assets3d/manifest.json';
 const VERSION_REL = 'version.json';
+const PWA_MANIFEST_REL = 'manifest.webmanifest';
+const SW_REL = 'sw.js';
+const PWA_ICONS_DIR = 'assets/pwa';
+const PWA_REQUIRED_ICONS = [
+  'assets/pwa/apple-touch-icon-180.png',
+  'assets/pwa/icon-192.png',
+  'assets/pwa/icon-512.png',
+  'assets/pwa/icon-maskable-512.png'
+];
 
 function readArgs(argv) {
   const out = { out: 'dist', withAtlas: false, allowLarge: false };
@@ -192,6 +202,111 @@ function checkVersionMatch(html, version, where) {
   return tokens;
 }
 
+/* Размеры и тип PNG из IHDR (без сторонних библиотек). */
+function readPngInfo(file) {
+  let buf;
+  try { buf = fs.readFileSync(file); } catch (e) { return null; }
+  if (!buf || buf.length < 26) return null;
+  const sig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+  for (let i = 0; i < sig.length; i++) if (buf[i] !== sig[i]) return null;
+  if (buf.toString('ascii', 12, 16) !== 'IHDR') return null;
+  return {
+    w: buf.readUInt32BE(16),
+    h: buf.readUInt32BE(20),
+    colorType: buf[25] // 2 = RGB без альфы, 6 = RGBA
+  };
+}
+
+function normalizeRefPath(ref) {
+  return String(ref || '').trim().replace(/\\/g, '/').replace(/^\.?\//, '').split('?')[0].split('#')[0];
+}
+
+/* Проверяем PWA-часть релиза: манифест, иконки (реальные размеры PNG),
+   apple-touch-icon и service worker. */
+function checkPwaDist(outDir, errors) {
+  const manifestPath = path.join(outDir, PWA_MANIFEST_REL);
+  if (!fs.existsSync(manifestPath)) {
+    errors.push('в dist нет ' + PWA_MANIFEST_REL);
+  } else {
+    let m = null;
+    try {
+      m = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    } catch (e) {
+      errors.push('dist/' + PWA_MANIFEST_REL + ': битый JSON (' + (e && e.message ? e.message : e) + ')');
+    }
+    if (m && typeof m === 'object') {
+      if (m.name !== 'SkyNew') errors.push(PWA_MANIFEST_REL + ': name должен быть "SkyNew"');
+      if (m.short_name !== 'SkyNew') errors.push(PWA_MANIFEST_REL + ': short_name должен быть "SkyNew"');
+      if (m.display !== 'standalone') errors.push(PWA_MANIFEST_REL + ': display должен быть "standalone"');
+      if (!m.start_url) errors.push(PWA_MANIFEST_REL + ': нет start_url');
+      if (!Array.isArray(m.icons) || !m.icons.length) {
+        errors.push(PWA_MANIFEST_REL + ': нет иконок icons');
+      } else {
+        const has = { any192: false, any512: false, maskable512: false };
+        for (const ic of m.icons) {
+          if (!ic || typeof ic !== 'object') continue;
+          const rel = normalizeRefPath(ic.src);
+          if (!rel || rel.startsWith('../') || rel.includes('/../')) {
+            errors.push(PWA_MANIFEST_REL + ': недопустимый путь иконки ' + JSON.stringify(ic.src));
+            continue;
+          }
+          const abs = path.join(outDir, rel);
+          if (!isInside(outDir, abs)) {
+            errors.push(PWA_MANIFEST_REL + ': иконка вне dist: ' + rel);
+            continue;
+          }
+          if (!fs.existsSync(abs)) {
+            errors.push(PWA_MANIFEST_REL + ': нет иконки в dist: ' + rel);
+            continue;
+          }
+          const png = readPngInfo(abs);
+          if (!png) {
+            errors.push(rel + ': не PNG или битый заголовок');
+            continue;
+          }
+          const sm = /^(\d+)x(\d+)$/.exec(String(ic.sizes || ''));
+          if (!sm || Number(sm[1]) !== png.w || Number(sm[2]) !== png.h) {
+            errors.push(rel + ': размер PNG ' + png.w + 'x' + png.h + ' не совпадает с sizes ' + ic.sizes);
+          }
+          const purpose = String(ic.purpose || 'any');
+          if (png.w === 192 && png.h === 192 && purpose === 'any') has.any192 = true;
+          if (png.w === 512 && png.h === 512 && purpose === 'any') has.any512 = true;
+          if (png.w === 512 && png.h === 512 && purpose === 'maskable') has.maskable512 = true;
+        }
+        if (!has.any192) errors.push(PWA_MANIFEST_REL + ': нет иконки 192x192 purpose=any');
+        if (!has.any512) errors.push(PWA_MANIFEST_REL + ': нет иконки 512x512 purpose=any');
+        if (!has.maskable512) errors.push(PWA_MANIFEST_REL + ': нет иконки 512x512 purpose=maskable');
+      }
+    }
+  }
+  const applePath = path.join(outDir, 'assets/pwa/apple-touch-icon-180.png');
+  if (!fs.existsSync(applePath)) {
+    errors.push('в dist нет assets/pwa/apple-touch-icon-180.png');
+  } else {
+    const png = readPngInfo(applePath);
+    if (!png || png.w !== 180 || png.h !== 180) {
+      errors.push('apple-touch-icon-180.png должен быть PNG 180x180');
+    } else if (png.colorType !== 2) {
+      errors.push('apple-touch-icon-180.png должен быть без прозрачности (RGB)');
+    }
+  }
+  for (const rel of PWA_REQUIRED_ICONS) {
+    if (!fs.existsSync(path.join(outDir, rel))) errors.push('в dist нет ' + rel);
+  }
+  const swPath = path.join(outDir, SW_REL);
+  if (!fs.existsSync(swPath)) {
+    errors.push('в dist нет ' + SW_REL);
+  } else {
+    const sw = fs.readFileSync(swPath, 'utf8');
+    if (!/addEventListener\(\s*['"]install['"]/.test(sw) || !/skipWaiting\s*\(/.test(sw)) {
+      errors.push(SW_REL + ': нет install/skipWaiting');
+    }
+    if (!/addEventListener\(\s*['"]activate['"]/.test(sw) || !/clients\.claim\s*\(/.test(sw)) {
+      errors.push(SW_REL + ': нет activate/clients.claim');
+    }
+  }
+}
+
 function checkDist(outDir, stats, opts, version) {
   const errors = [];
   const indexPath = path.join(outDir, 'index.html');
@@ -199,6 +314,7 @@ function checkDist(outDir, stats, opts, version) {
     errors.push('в dist нет index.html');
     return errors;
   }
+  checkPwaDist(outDir, errors);
 
   // Релизная защита от debug-бэкдора: панель с читами не должна попадать
   // в прод, а старый публичный пароль и ?debug=1 не должны упоминаться
@@ -349,11 +465,24 @@ function main() {
   if (!fs.existsSync(path.join(ROOT, 'legal.html'))) {
     throw new Error('нет legal.html — добавьте оферту, политику и условия оплаты');
   }
+  // PWA: манифест, service worker и иконки обязательны для установки на iPhone/Android.
+  if (!fs.existsSync(path.join(ROOT, PWA_MANIFEST_REL))) {
+    throw new Error('нет ' + PWA_MANIFEST_REL + ' — добавьте PWA-манифест');
+  }
+  if (!fs.existsSync(path.join(ROOT, SW_REL))) {
+    throw new Error('нет ' + SW_REL + ' — добавьте минимальный service worker');
+  }
+  if (!fs.existsSync(path.join(ROOT, PWA_ICONS_DIR))) {
+    throw new Error('нет папки ' + PWA_ICONS_DIR + ' — добавьте иконки PWA');
+  }
 
   copyRel('index.html', outDir, stats);
   copyRel('legal.html', outDir, stats);
   copyRel(VERSION_REL, outDir, stats);
   copyRel(MANIFEST_REL, outDir, stats);
+  copyRel(PWA_MANIFEST_REL, outDir, stats);
+  copyRel(SW_REL, outDir, stats);
+  copyDir(PWA_ICONS_DIR, outDir, stats);
   copyDir('css', outDir, stats);
   copyDir('js', outDir, stats);
   copyDir('assets/audio', outDir, stats);
@@ -378,7 +507,7 @@ function main() {
     if (errors.length > 30) console.error('  … ещё ' + (errors.length - 30));
     process.exit(1);
   }
-  console.log('  проверки: index.html, version.json (' + version + '), манифест и запрещённые файлы — ОК');
+  console.log('  проверки: index.html, version.json (' + version + '), PWA (manifest/sw/иконки), манифест и запрещённые файлы — ОК');
 
   if (MB > 100 && !opts.allowLarge) {
     console.error('\nВНИМАНИЕ: ' + MB.toFixed(1) + ' МБ — больше лимита Яндекс Игр (100 МБ).');

@@ -33,6 +33,59 @@
       return !!(Sky.Platform && Sky.Platform.isVkContext && Sky.Platform.isVkContext());
     } catch (e) { return false; }
   }
+
+  /* ---------- PWA: установка и полноэкранный режим ---------- */
+  function pwaIsVk() {
+    try {
+      if (Sky.PWA && typeof Sky.PWA.isVK === 'function') return !!Sky.PWA.isVK();
+    } catch (e) { /* ignore */ }
+    return isVkContext();
+  }
+
+  /* Кнопки профиля для установки PWA и Fullscreen API. В ВК и в standalone
+     они не нужны; на iOS Safari кнопка установки открывает инструкцию
+     «Поделиться → На экран „Домой“», а на Android/Chrome вызывает
+     отложенный beforeinstallprompt. */
+  function pwaButtons() {
+    const out = { install: null, fullscreen: null };
+    const P = Sky.PWA;
+    if (!P || pwaIsVk()) return out;
+    try {
+      if (typeof P.isStandalone === 'function' && P.isStandalone()) return out;
+    } catch (e) { /* ignore */ }
+    try {
+      if (typeof P.canInstall === 'function' && P.canInstall()) {
+        out.install = { label: 'Установить игру', icon: 'plus' };
+      } else if (typeof P.isIOS === 'function' && P.isIOS()) {
+        out.install = { label: 'На экран „Домой“', icon: 'home' };
+      }
+    } catch (e) { /* ignore */ }
+    try {
+      if (typeof P.canFullscreen === 'function' && P.canFullscreen()) {
+        const fs = !!(typeof P.isFullscreen === 'function' && P.isFullscreen());
+        out.fullscreen = {
+          label: fs ? 'Выйти из полного экрана' : 'Во весь экран',
+          icon: 'move'
+        };
+      }
+    } catch (e) { /* ignore */ }
+    return out;
+  }
+
+  function openInstallHelp() {
+    if (!UI.modal) return;
+    const text = (Sky.PWA && Sky.PWA.HINT_TEXT) ||
+      'Добавь SkyNew на экран „Домой“ — игра откроется без адресной строки и панелей Safari: ' +
+      'Поделиться → На экран „Домой“ → Добавить.';
+    UI.modal({
+      title: 'SkyNew на экране „Домой“',
+      icon: '#i-home',
+      dismissible: true,
+      bodyHTML: '<div class="prof-note"><svg aria-hidden="true"><use href="#i-home"/></svg>' +
+        '<span>' + esc(text) + '</span></div>',
+      actions: [{ label: 'Понятно', kind: 'primary', icon: '#i-check' }]
+    });
+  }
   function thName() {
     const d = Sky.Data && Sky.Data.buildings && Sky.Data.buildings.citadel;
     return (d && d.name) || 'Цитадель';
@@ -436,6 +489,7 @@
     '  font-weight:900;color:#cdd8ee;letter-spacing:.3px;}',
     '.prof-sec svg{width:20px;height:20px;}',
     '.prof-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}',
+    '.prof-actions .prof-action:last-child:nth-child(odd){grid-column:1/-1;}',
     '.prof-action{min-height:64px;padding:4px 8px;font-size:15px;line-height:1.1;gap:6px;white-space:normal;}',
     '.prof-action svg{width:26px;height:26px;flex:none;}',
     '.prof-action span{min-width:0;overflow-wrap:anywhere;}',
@@ -523,6 +577,7 @@
       trophies: g.trophies || 0,
       league: leagueInfo(g.trophies || 0),
       shield: shieldLeft(),
+      pwa: pwaButtons(),
       stats: {
         attacks: st.attacks || 0,
         wins: st.wins || 0,
@@ -1106,6 +1161,17 @@
       ? 'Максимальный уровень'
       : 'До ур. ' + (m.level + 1) + ': ' + fmt(Math.max(0, xi.need - xi.into)) + ' опыта';
     const avSrc = avatarSrc(m.avatar);
+    const pwa = m.pwa || { install: null, fullscreen: null };
+    const installBtn = pwa.install
+      ? '    <button type="button" class="btn btn-green prof-action" data-act="install" aria-label="' +
+        esc(pwa.install.label) + '">' + icon(pwa.install.icon) +
+        '<span>' + esc(pwa.install.label) + '</span></button>'
+      : '';
+    const fullscreenBtn = pwa.fullscreen
+      ? '    <button type="button" class="btn btn-dark prof-action" data-act="fullscreen" aria-label="' +
+        esc(pwa.fullscreen.label) + '">' + icon(pwa.fullscreen.icon) +
+        '<span>' + esc(pwa.fullscreen.label) + '</span></button>'
+      : '';
 
     el.innerHTML = [
       '<div class="prof-head">',
@@ -1152,6 +1218,8 @@
       (isVkContext() && vkNotificationsAvailable())
         ? '    <button type="button" class="btn btn-dark prof-action" data-act="vk-notify">' + icon('people') + '<span>Уведомления ВК</span></button>'
         : '',
+      installBtn,
+      fullscreenBtn,
       '    <button type="button" class="btn btn-red prof-action" data-act="delete">' + icon('trash') + '<span>Удалить данные</span></button>',
       '  </div>',
       versionLabel() ? '  <div class="prof-version">' + esc(versionLabel()) + '</div>' : '',
@@ -1222,6 +1290,37 @@
         if (act === 'vk-notify') {
           sfx('click');
           allowVkNotifications();
+          return;
+        }
+        if (act === 'install') {
+          sfx('click');
+          const P = Sky.PWA;
+          if (!P) return;
+          if (typeof P.canInstall === 'function' && P.canInstall()) {
+            Promise.resolve(P.promptInstall()).then(function (r) {
+              if (r && r.ok) {
+                UI.toast('SkyNew устанавливается на устройство', 'good', '#i-check');
+              } else if (r && r.reason === 'cancelled') {
+                UI.toast('Установка отменена', 'bad', '#i-x');
+              } else {
+                UI.toast('Установка недоступна в этом браузере', 'bad', '#i-x');
+              }
+            }, function () {
+              UI.toast('Не удалось установить игру', 'bad', '#i-x');
+            });
+          } else {
+            openInstallHelp();
+          }
+          return;
+        }
+        if (act === 'fullscreen') {
+          sfx('click');
+          const P = Sky.PWA;
+          if (P && typeof P.toggleFullscreen === 'function') {
+            Promise.resolve(P.toggleFullscreen()).then(function (on) {
+              if (on) closeProfile(true);
+            }, function () { /* не критично */ });
+          }
           return;
         }
         if (act === 'delete') {
@@ -1469,6 +1568,17 @@
     Sky.Bus.on('scene:changed', function () { closeProfile(true); });
     Sky.Bus.on('game:reset', function () { closeProfile(true); });
     Sky.Bus.on('cloud:status', function (st) { applyCloudStatusUI(st); });
+    Sky.Bus.on('pwa:fullscreen', function (ev) {
+      if (!el) return;
+      const label = (ev && ev.fullscreen) ? 'Выйти из полного экрана' : 'Во весь экран';
+      const btn = el.querySelector('[data-act="fullscreen"]');
+      if (!btn) return;
+      const sp = btn.querySelector('span');
+      if (sp) sp.textContent = label;
+      if (btn.setAttribute) btn.setAttribute('aria-label', label);
+    });
+    Sky.Bus.on('pwa:installprompt', function () { if (el) render(); });
+    Sky.Bus.on('pwa:install', function () { if (el) render(); });
     Sky.Bus.on('tutorial:step', function (step) {
       if ((Number(step) || 0) >= 6) {
         setTimeout(function () { try { maybeOfferNameChange(); } catch (e) { /* ignore */ } }, 700);

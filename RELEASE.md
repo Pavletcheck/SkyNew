@@ -7,6 +7,28 @@
 
 ---
 
+## Изменения 20261217-8 (17.12.2026)
+
+- **PWA / standalone (главный фикс для iPhone Safari):**
+  - добавлен `manifest.webmanifest` (name/short_name `SkyNew`, `lang: ru`, `start_url/scope/id: /`, `display: standalone`, `orientation: any`, `background_color/theme_color: #1e2942`, иконки 192/512 `any` и 512 `maskable`);
+  - сгенерированы фирменные PNG-иконки в `assets/pwa/` (тёмно-синий градиент, золотой гранёный алмаз): `apple-touch-icon-180.png` (без прозрачности), `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` (с безопасными полями под maskable); генератор — `tools/gen_pwa_icons.py`;
+  - добавлен минимальный `sw.js` без кэширования (`install → skipWaiting`, `activate → clients.claim`, пустой `fetch` без `respondWith`) — удовлетворяет условиям установки и не создаёт устаревших ассетов/офлайн-конфликтов;
+  - в `index.html` добавлены `link rel="manifest"`, `apple-touch-icon`, `apple-mobile-web-app-title`, `apple-mobile-web-app-status-bar-style: black-translucent`, подключён `js/core/pwa.js`; в `tools/build_release.js` и `checkDist` включены проверки наличия манифеста, `sw.js` и реальных размеров PNG-иконок;
+  - в CSS добавлен `@media (display-mode: standalone)` — в standalone скрыты кнопки установки/фуллскрина, safe-area (`--safe-t`/`--safe-b`) сохранён.
+- **Подсказка установки:**
+  - `Sky.PWA` (`js/core/pwa.js`): `isStandalone()`, `isIOS()`, `isVK()`, `installMode()`, `canInstall()`, `promptInstall()`, `initInstallPrompt()` (перехват `beforeinstallprompt` + `appinstalled` → событие `pwa:install`), безопасная регистрация `/sw.js` в secure context и не в ВК;
+  - одноразовая подсказка для iOS Safari (не в ВК и не в standalone): «Добавь SkyNew на экран „Домой“… Поделиться → На экран „Домой“ → Добавить» с кнопкой «Понятно»; показывается после загрузки в деревне, только когда нет модалок/профиля/туториала/гейта 12+; факт показа хранится в `skyname_pwa_install_hint_v1`;
+  - в профиле: кнопка «Установить игру» (`data-act="install"`, Android/Chrome с `beforeinstallprompt`, тосты об успехе/отмене) и «На экран „Домой“» (iOS Safari — модалка с инструкцией); в ВК/standalone не показывается.
+- **Кнопка «Во весь экран» (Fullscreen API):** `Sky.PWA.canFullscreen()`, `isFullscreen()`, `toggleFullscreen()` с `webkit`-фолбэком и событием `pwa:fullscreen`; в профиле кнопка `data-act="fullscreen"` («Во весь экран» / «Выйти из полного экрана», текст обновляется по событию без сброса фокуса, после входа профиль закрывается); не показывается в ВК/standalone и на iPhone Safari, где API нет.
+- **Компактный ландшафтный HUD и ровный правый столбик кнопок:**
+  - колонки ресурсов и бонусов HUD выровнены по ширине: в портрете `<=520px` обе `min(28vw, 108px)`, в ландшафте обе `min(16vw, 124px)` — чипы больше не «пляшут» и не наезжают на правый HUD на 320–520px;
+  - ландшафтный HUD компактнее: бары/ресурсы/алмазы/бригады 38px, жетон и кубок 38px, `hud-right` 104px, «Награды» 30px, уменьшены шрифты/иконки/бейдж, отступы 4–6px, safe-area сохранён;
+  - правый столбик в ландшафте выстроен по одной оси с зазорами 8px: «Вся база» 48×48 → «Собрать» 84×44 → «В бой» 84×84 у нижней safe-area; `bottom` рассчитан как `152px + safe-b` / `100px + safe-b`, без наложений на высотах 320–414px;
+  - в `js/ui/panels.js` добавлены ландшафтные переопределения дока после медиа `(min-width:521px) and (max-width:899px)`: «Строить»/«Меню» 64×64, «В бой» 84×84, компактные подписи и иконки, выравнивание по низу.
+- **Тесты/сборка:** добавлен `tools/test_pwa.js`, обновлён `tools/test_ui_p1.js`; обновлены `tools/dev_server.js` (MIME для `.webmanifest`, no-cache для `sw.js`/манифеста). Версия `20261217-8`.
+
+---
+
 ## Изменения 20261216-1 (16.12.2026)
 
 - **Деревня:** убраны значки уровня у зданий и зелёные стрелки улучшения; остались таймеры стройки/улучшения и иконки сбора.

@@ -41,6 +41,15 @@ __DOMAIN__ {
 	@js path /js/*
 	header @js Cache-Control "public, max-age=3600"
 
+	# PWA: манифест с правильным MIME и service worker без кеша,
+	# чтобы обновления подхватывались сразу.
+	@manifest path /manifest.webmanifest
+	header @manifest Content-Type "application/manifest+json; charset=utf-8"
+	header @manifest Cache-Control "no-cache"
+	@sw path /sw.js
+	header @sw Content-Type "text/javascript; charset=utf-8"
+	header @sw Cache-Control "no-cache"
+
 	# Спрайты и прочие ассеты — умеренный кеш (7 дней).
 	@assets path /assets3d/*
 	header @assets Cache-Control "public, max-age=604800"

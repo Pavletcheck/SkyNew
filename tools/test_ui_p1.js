@@ -501,6 +501,72 @@ class FakeEl {
     /orientation: landscape/.test(prof) && /orientation: landscape/.test(panels));
 }
 
+/* ================= 13. PWA, компактный ландшафтный HUD и ровный правый столбик ================= */
+{
+  const html = read('index.html');
+  const version = (JSON.parse(read('version.json')).version || '');
+  const escVer = version.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  ok('version: релиз 20261217-8', version === '20261217-8', version);
+  ok('index: manifest/apple-touch-icon/мета standalone + pwa.js нужной версии',
+    /<link\s+rel="manifest"\s+href="manifest\.webmanifest">/.test(html) &&
+    /<link\s+rel="apple-touch-icon"\s+sizes="180x180"\s+href="assets\/pwa\/apple-touch-icon-180\.png">/.test(html) &&
+    /name="apple-mobile-web-app-title"\s+content="SkyNew"/.test(html) &&
+    /name="apple-mobile-web-app-status-bar-style"\s+content="black-translucent"/.test(html) &&
+    new RegExp('src="js/core/pwa\\.js\\?v=' + escVer + '"').test(html));
+
+  const css = read('css/style.css');
+  const panels = read('js/ui/panels.js');
+  const prof = read('js/ui/profile.js');
+
+  const portraitBlock = (css.match(/@media \(max-width: 520px\) \{[\s\S]*?\n\}/) || [''])[0];
+  ok('hud portrait: колонки ресурсов и бонусов равной ширины min(28vw,108px), старые 31.5vw/21vw убраны',
+    /#hud \.hud-res-col,\s*#hud \.hud-bonus-col \{ width: min\(28vw, 108px\); \}/.test(portraitBlock) &&
+    !/#hud \.hud-res-col \{ width: 3[01]/.test(css) &&
+    !/#hud \.hud-bonus-col \{ width: 2[01]/.test(css),
+    portraitBlock);
+
+  const landBlock = (css.match(/@media \(orientation: landscape\) and \(max-height: 560px\) and \(max-width: 1024px\) \{[\s\S]*?\n\}/) || [''])[0];
+  ok('hud landscape: равные колонки min(16vw,124px), бары 38px, жетон/кубок 38px, правый HUD 104px, награды 30px',
+    /#hud \.hud-res-col,\s*#hud \.hud-bonus-col \{ width: min\(16vw, 124px\)/.test(landBlock) &&
+    /#hud \.hud-right \{ width: 104px;/.test(landBlock) &&
+    /#hud \.hud-bar \{ height: 38px;/.test(landBlock) &&
+    /#hud \.hud-medal \{ width: 38px; height: 38px;/.test(landBlock) &&
+    /#hud \.hud-r-cup \{ min-width: 38px; height: 38px;/.test(landBlock) &&
+    /#hud \.hud-r-rewards \{ height: 30px;/.test(landBlock) &&
+    /#hud \.hud-gem, #hud \.hud-builder \{ height: 38px; \}/.test(landBlock) &&
+    /#hud \.hud-left \{ gap: 4px; \}/.test(landBlock),
+    landBlock.slice(0, 400));
+
+  ok('right stack landscape: «Вся база» 48px, «Собрать» 84×44, bottom 152/100 + safe-b (зазоры 8px)',
+    /#view-buttons \{[^}]*right: calc\(28px \+ env\(safe-area-inset-right, 0px\)\);[^}]*bottom: calc\(152px \+ var\(--safe-b\)\);/.test(landBlock) &&
+    /#view-buttons \.btn-icon \{ width: 48px; min-width: 48px; height: 48px; min-height: 48px;/.test(landBlock) &&
+    /\.collect-all \{[^}]*right: calc\(10px \+ env\(safe-area-inset-right, 0px\)\);[^}]*bottom: calc\(100px \+ var\(--safe-b\)\);[^}]*width: 84px;[^}]*min-width: 84px;[^}]*height: 44px;[^}]*min-height: 44px;/.test(landBlock),
+    landBlock.slice(-900));
+
+  const posPanelsOld = panels.indexOf('@media (min-width:521px) and (max-width:899px){');
+  const posPanelsLand = panels.lastIndexOf('@media (orientation: landscape) and (max-height: 560px) and (max-width: 1024px){');
+  ok('dock landscape (panels.js): переопределения после медиа 521..899 — кнопки 64px, «В бой» 84px, подписи компактные',
+    posPanelsOld > 0 && posPanelsLand > posPanelsOld &&
+    /\.dock-btn\{width:64px;height:64px;border-radius:18px;gap:1px;padding:0;\}/.test(panels) &&
+    /\.dock-btn\.big\{width:84px;height:84px;border-radius:22px;margin-bottom:0;\}/.test(panels) &&
+    /\.dock-btn \.lbl\{font-size:12px;letter-spacing:-\.3px;\}/.test(panels) &&
+    /#dock\{align-items:flex-end;gap:8px;\}/.test(panels),
+    { posPanelsOld, posPanelsLand });
+
+  ok('profile: кнопки data-act="install"/"fullscreen" (type=button, aria-label, скрытие VK/standalone, тосты)',
+    /<button type="button" class="btn btn-green prof-action" data-act="install" aria-label="/.test(prof) &&
+    /<button type="button" class="btn btn-dark prof-action" data-act="fullscreen" aria-label="/.test(prof) &&
+    /function pwaIsVk\(\)/.test(prof) && /Sky\.PWA\.isVK/.test(prof) &&
+    /isStandalone\(\)/.test(prof) && /canInstall\(\)/.test(prof) &&
+    /promptInstall\(\)/.test(prof) && /toggleFullscreen\(\)/.test(prof) &&
+    /pwa:fullscreen/.test(prof) && /Выйти из полного экрана/.test(prof) &&
+    /На экран „Домой“/.test(prof) && /Поделиться → На экран „Домой“ → Добавить/.test(prof) &&
+    /prof-actions \.prof-action:last-child:nth-child\(odd\)/.test(prof));
+
+  ok('style.css: @media (display-mode: standalone) скрывает кнопки установки/фуллскрина',
+    /@media \(display-mode: standalone\) \{[\s\S]*?data-act="install"[\s\S]*?data-act="fullscreen"[\s\S]*?display: none !important;[\s\S]*?\}/.test(css));
+}
+
 if (fail) {
   console.log('\ntest_ui_p1: ' + pass + ' passed, ' + fail + ' failed');
   process.exit(1);
