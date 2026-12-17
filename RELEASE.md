@@ -11,6 +11,13 @@
 
 - **Деревня:** убраны значки уровня у зданий и зелёные стрелки улучшения; остались таймеры стройки/улучшения и иконки сбора.
 
+## Изменения 20261217-5 (17.12.2026)
+
+- **Профиль:** кнопка «Прогресс» окончательно центрирована: `.btn` был `inline-flex`, поэтому `margin:auto` не центрировал кнопку с `max-width:760px`; задан `display:flex` + `box-sizing:border-box`.
+- Версия `20261217-5`.
+
+---
+
 ## Изменения 20261217-4 (17.12.2026)
 
 - **Переименование ассетов и внутренних id без чужих названий:** юниты, здания, звуки, папки `assets3d/units/*`, `assets3d/<building>`, `assets3d/_destroyed/*`, `assets3d/_raw/*`, `assets3d/atlas/*`, манифесты, данные, PvE-макеты, генераторы и документация переведены на собственные имена SkyNew (например: `hog→kavaleriya`, `goblin→skripun`, `hidden_tesla→lightning_rod`, `xbow→ballista`, `inferno_tower→sun_lighthouse`, `townhall→citadel`, `elixir_collector→cloud_catcher`, `clan_castle→sky_fortress`).

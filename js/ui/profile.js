@@ -414,7 +414,7 @@
     '.prof-recovery-confirm[hidden]{display:none!important;}',
     '.prof-recovery-confirm .avatar-actions{margin-top:8px;}',
 
-    '.prof-progress-btn{width:100%;min-height:64px;margin:0 auto 10px;font-size:20px;border-radius:18px;}',
+    '.prof-progress-btn{display:flex;box-sizing:border-box;width:100%;min-height:64px;margin:0 auto 10px;font-size:20px;border-radius:18px;}',
     '.prof-progress-btn svg{width:30px;height:30px;flex:none;}',
     '.prof-chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:10px;}',
     '.prof-chip{display:flex;align-items:center;gap:7px;min-width:0;background:rgba(0,0,0,.22);',

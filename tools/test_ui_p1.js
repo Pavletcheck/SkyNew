@@ -459,10 +459,10 @@ class FakeEl {
 /* ================= 10. Профиль: центрирование блоков на широком экране ================= */
 {
   const prof = read('js/ui/profile.js');
-  ok('profile: облачный ряд, предупреждение и «Прогресс» центрируются (margin auto)',
+  ok('profile: облачный ряд, предупреждение и «Прогресс» центрируются (margin auto, display:flex)',
     /\.prof-cloud-row\{[^}]*margin:0 auto 10px/.test(prof) &&
     /\.prof-recovery-warn\{[^}]*margin:0 auto 10px/.test(prof) &&
-    /\.prof-progress-btn\{[^}]*margin:0 auto 10px/.test(prof));
+    /\.prof-progress-btn\{[^}]*display:flex[^}]*box-sizing:border-box[^}]*margin:0 auto 10px/.test(prof));
 }
 
 if (fail) {
