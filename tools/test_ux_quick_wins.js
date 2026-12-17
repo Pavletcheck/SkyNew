@@ -246,7 +246,7 @@ function ok(name, cond, info) {
   const prog = read('js/ui/progress_panel.js');
   const pcss = read('css/progress.css');
   ok('прогресс: Приказ дня не дублируется в «Сейчас» (только в «Заданиях»)',
-    /return profileHeroHTML\(\) \+ readyBlockHTML\(\) \+\s*'<div class="pg-now-grid">' \+ citadelCardHTML\(\)/.test(prog) &&
+    /return profileHeroHTML\(\) \+ readyBlockHTML\(\) \+\s*(?:eventCardHTML\(\) \+\s*)?'<div class="pg-now-grid">' \+ citadelCardHTML\(\)/.test(prog) &&
     !/pg-now-grid">' \+ orderCardHTML/.test(prog) &&
     /return orderCardHTML\(\) \+ councilHTML\(\) \+ tutorialHTML\(\);/.test(prog));
   ok('прогресс: «Забрать всё» закрепляется (sticky) в «Сейчас» и «Наградах»',
