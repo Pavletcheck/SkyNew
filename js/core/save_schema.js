@@ -1,0 +1,711 @@
+/* SkyNew — схема сейва: чистые normalize / migrate / validate.
+ *
+ * Модуль не зависит от DOM и не мутирует входные объекты. Используется
+ * State.load()/State.importSave() и зеркалит строгие проверки server/cloud.js:
+ * сервер не должен принимать сейв, который клиент не сможет загрузить.
+ */
+(function () {
+  'use strict';
+  const root = typeof window !== 'undefined' ? window
+    : (typeof globalThis !== 'undefined' ? globalThis : this);
+  root.Sky = root.Sky || {};
+  const Schema = root.Sky.SaveSchema = root.Sky.SaveSchema || {};
+
+  const MAX_TROPHIES = 1e7;
+  const MAX_XP = 1e9;
+  const MAX_RESOURCE = 1e12;
+  const MAX_PENDING = 1e15;
+  // «Разумный» верхний предел абсолютных меток времени (2100-01-01).
+  const MAX_TIMESTAMP = 4102444800000;
+  const RES_KEYS = ['gold', 'elixir', 'dark', 'gems'];
+  const STAT_DEFAULTS = {
+    attacks: 0, wins: 0, stars: 0, lootGold: 0, lootElixir: 0,
+    collected: 0, spellsUsed: 0, troopsTrained: 0, obstacles: 0,
+    defenses: 0, buildersBought: 0
+  };
+  const SETTINGS_DEFAULTS = {
+    sound: true, music: true, quality: 'auto',
+    sfxVolume: 0.55, musicVolume: 0.30, ambientVolume: 0.15
+  };
+  const BAD_KEYS = { __proto__: true, constructor: true, prototype: true };
+
+  function isObj(v) {
+    return !!v && typeof v === 'object' && !Array.isArray(v);
+  }
+
+  function hasOwn(obj, key) {
+    return Object.prototype.hasOwnProperty.call(obj, key);
+  }
+
+  function safeKey(key) {
+    return typeof key === 'string' && key.length > 0 && key.length <= 128 &&
+      !BAD_KEYS[key];
+  }
+
+  function isBadKey(key) {
+    return key === '__proto__' || key === 'constructor' || key === 'prototype';
+  }
+
+  /* Глубокий клон простых JSON-значений (без потери NaN до нормализации). */
+  function cloneValue(v, seen) {
+    if (v === null || typeof v !== 'object') return v;
+    const map = seen || new Map();
+    if (map.has(v)) return map.get(v);
+    if (Array.isArray(v)) {
+      const arr = [];
+      map.set(v, arr);
+      for (let i = 0; i < v.length; i++) arr.push(cloneValue(v[i], map));
+      return arr;
+    }
+    const out = {};
+    map.set(v, out);
+    for (const k in v) {
+      if (!hasOwn(v, k) || isBadKey(k)) continue;
+      out[k] = cloneValue(v[k], map);
+    }
+    return out;
+  }
+
+  function toNumber(v) {
+    if (typeof v === 'number') return v;
+    if (typeof v === 'string' && v.trim() !== '') return Number(v);
+    return NaN;
+  }
+
+  function clampNum(v, def, min, max) {
+    const n = toNumber(v);
+    if (!Number.isFinite(n)) return def;
+    const lo = min == null ? -Infinity : min;
+    const hi = max == null ? Infinity : max;
+    return Math.max(lo, Math.min(hi, n));
+  }
+
+  function clampInt(v, def, min, max, round) {
+    const n = toNumber(v);
+    if (!Number.isFinite(n)) return def;
+    const r = round === 'round' ? Math.round(n) : Math.floor(n);
+    const lo = min == null ? -Infinity : min;
+    const hi = max == null ? Infinity : max;
+    return Math.max(lo, Math.min(hi, r));
+  }
+
+  function clampTimestamp(v) {
+    return clampNum(v, 0, 0, MAX_TIMESTAMP);
+  }
+
+  function versionOf() {
+    const c = root.Sky && root.Sky.Config && root.Sky.Config.VERSION;
+    const n = Number(c);
+    return Number.isFinite(n) ? n : (c == null ? 1 : c);
+  }
+
+  function versionOk(v) {
+    if (v == null) return false;
+    const cur = versionOf();
+    const n = Number(v);
+    const cn = Number(cur);
+    if (Number.isFinite(n) && Number.isFinite(cn)) return n === cn;
+    return String(v) === String(cur);
+  }
+  Schema.versionOk = versionOk;
+
+  function newPlayerId() {
+    try {
+      const c = (typeof crypto !== 'undefined' && crypto) ? crypto : null;
+      if (c && typeof c.getRandomValues === 'function') {
+        const bytes = new Uint8Array(16);
+        c.getRandomValues(bytes);
+        let out = '';
+        for (let i = 0; i < bytes.length; i++) {
+          out += (bytes[i] < 16 ? '0' : '') + bytes[i].toString(16);
+        }
+        return out;
+      }
+    } catch (e) { /* fallback ниже */ }
+    let out = '';
+    for (let i = 0; i < 32; i++) out += '0123456789abcdef'[Math.floor(Math.random() * 16)];
+    return out;
+  }
+
+  function pveMaxId() {
+    const D = root.Sky && root.Sky.PveData;
+    if (D) {
+      if (Array.isArray(D.list) && D.list.length > 0) return D.list.length;
+      if (D.levels && typeof D.levels === 'object') {
+        let max = 0;
+        for (const k in D.levels) {
+          if (!hasOwn(D.levels, k)) continue;
+          const id = Number(k);
+          if (Number.isFinite(id) && Math.round(id) === id && id > max) max = id;
+        }
+        if (max > 0) return max;
+      }
+    }
+    return 50;
+  }
+  Schema.pveMaxId = pveMaxId;
+
+  function normalizePve(raw) {
+    const p = isObj(raw) ? cloneValue(raw) : {};
+    const maxId = pveMaxId();
+
+    function normMap(src, lo, hi, round) {
+      const out = {};
+      if (!isObj(src)) return out;
+      for (const k in src) {
+        if (!hasOwn(src, k)) continue;
+        const id = Number(k);
+        if (!Number.isFinite(id) || Math.round(id) !== id || id < 1 || id > maxId) continue;
+        const v = clampInt(src[k], 0, lo, hi, round ? 'round' : 'floor');
+        if (v > 0) out[id] = v;
+      }
+      return out;
+    }
+    function normFlags(src) {
+      const out = {};
+      if (!isObj(src)) return out;
+      for (const k in src) {
+        if (!hasOwn(src, k)) continue;
+        const id = Number(k);
+        if (!Number.isFinite(id) || Math.round(id) !== id || id < 1 || id > maxId) continue;
+        if (src[k]) out[id] = true;
+      }
+      return out;
+    }
+
+    p.stars = normMap(p.stars, 0, 3);
+    p.best = normMap(p.best, 0, 100);
+    p.gemStars = normMap(p.gemStars, 0, 3);
+    p.rewarded = normFlags(p.rewarded);
+    p.firstGems = normFlags(p.firstGems);
+
+    if (p.current != null) {
+      const parsed = toNumber(p.current);
+      if (Number.isFinite(parsed) && Math.round(parsed) >= 1 && Math.round(parsed) <= maxId) {
+        p.current = Math.round(parsed);
+      } else {
+        delete p.current;
+      }
+    }
+    if (p.last != null) {
+      const parsed = toNumber(p.last);
+      if (Number.isFinite(parsed) && Math.round(parsed) >= 1 && Math.round(parsed) <= maxId) {
+        p.last = Math.round(parsed);
+      } else {
+        delete p.last;
+      }
+    }
+    if (p.fromMap != null) p.fromMap = !!p.fromMap;
+    if (p.seenMap != null) p.seenMap = !!p.seenMap;
+
+    const pr = p.pendingReward;
+    if (isObj(pr)) {
+      const pend = {
+        gold: clampInt(pr.gold, 0, 0, MAX_PENDING),
+        elixir: clampInt(pr.elixir, 0, 0, MAX_PENDING),
+        gems: clampInt(pr.gems, 0, 0, 1e9)
+      };
+      if (pend.gold > 0 || pend.elixir > 0 || pend.gems > 0) p.pendingReward = pend;
+      else delete p.pendingReward;
+    } else {
+      delete p.pendingReward;
+    }
+    return p;
+  }
+  Schema.normalizePve = normalizePve;
+
+  function normalizeBuilding(raw) {
+    if (!isObj(raw)) return null;
+    const b = cloneValue(raw);
+    if (typeof b.type !== 'string' || !b.type.trim()) return null;
+    b.type = b.type.trim();
+    b.uid = clampInt(b.uid, 0, 0, 1e9);
+    b.x = clampInt(b.x, 0, -1000, 10000);
+    b.y = clampInt(b.y, 0, -1000, 10000);
+    b.level = clampInt(b.level, 0, 0, 1000);
+    if (b.upTo != null) {
+      const upTo = clampInt(b.upTo, 0, 0, 1000);
+      b.upTo = upTo > 0 ? upTo : null;
+    } else {
+      b.upTo = null;
+    }
+    b.upEnd = (b.upEnd == null) ? null : clampNum(b.upEnd, 0, 0, MAX_TIMESTAMP);
+    b.upTime = clampNum(b.upTime, 0, 0, MAX_TIMESTAMP);
+    b.lastCollect = clampNum(b.lastCollect, 0, 0, MAX_TIMESTAMP);
+    b.stored = clampNum(b.stored, 0, 0, MAX_PENDING);
+    return b;
+  }
+
+  function normalizeObstacle(raw) {
+    if (!isObj(raw)) return null;
+    if (typeof raw.kind !== 'string' || !raw.kind) return null;
+    const o = cloneValue(raw);
+    o.uid = clampInt(o.uid, 0, 0, 1e9);
+    o.kind = o.kind.slice(0, 32);
+    o.x = clampInt(o.x, 0, -1000, 10000);
+    o.y = clampInt(o.y, 0, -1000, 10000);
+    o.end = (o.end == null) ? null : clampNum(o.end, 0, 0, MAX_TIMESTAMP);
+    return o;
+  }
+
+  function normalizePresets(raw) {
+    const out = [null, null, null];
+    if (!Array.isArray(raw)) return out;
+    for (let i = 0; i < 3; i++) {
+      const p = raw[i];
+      if (!isObj(p) || !isObj(p.army)) continue;
+      const army = {};
+      for (const id in p.army) {
+        if (!hasOwn(p.army, id) || !safeKey(id)) continue;
+        const n = clampInt(p.army[id], 0, 0, 999);
+        if (n > 0) army[id] = n;
+      }
+      if (!Object.keys(army).length) continue;
+      let name = (typeof p.name === 'string' && p.name.trim())
+        ? p.name.trim() : ('Рецепт ' + (i + 1));
+      out[i] = { name: name.slice(0, 24), army: army };
+    }
+    return out;
+  }
+
+  function normalizeDailySlot(raw) {
+    if (!isObj(raw)) return null;
+    return {
+      progress: clampInt(raw.progress, 0, 0, 1e9),
+      claimed: !!raw.claimed,
+      base: clampNum(raw.base, 0, 0, 1e9)
+    };
+  }
+
+  function normalizeDailyBag(raw) {
+    const out = {};
+    if (!isObj(raw)) return out;
+    for (const id in raw) {
+      if (!hasOwn(raw, id) || !safeKey(id)) continue;
+      const slot = normalizeDailySlot(raw[id]);
+      if (slot) out[id] = slot;
+    }
+    return out;
+  }
+
+  function normalizeDaily(raw) {
+    const d = isObj(raw) ? cloneValue(raw)
+      : { day: '', week: '', tasks: {}, weekly: {} };
+    d.day = (typeof d.day === 'string') ? d.day.slice(0, 32) : '';
+    d.week = (typeof d.week === 'string') ? d.week.slice(0, 32) : '';
+    d.tasks = normalizeDailyBag(d.tasks);
+    d.weekly = normalizeDailyBag(d.weekly);
+    return d;
+  }
+
+  function normalizeDailyOrder(raw) {
+    const o = isObj(raw) ? cloneValue(raw)
+      : { day: '', id: null, base: 0, claimed: false };
+    o.day = (typeof o.day === 'string') ? o.day.slice(0, 32) : '';
+    o.id = (typeof o.id === 'string' && o.id) ? o.id.slice(0, 64) : null;
+    o.base = clampNum(o.base, 0, 0, 1e9);
+    o.claimed = !!o.claimed;
+    return o;
+  }
+
+  function normalizeReward(raw) {
+    const out = { gems: 0, gold: 0, elixir: 0, dark: 0, xp: 0 };
+    if (!isObj(raw)) return out;
+    out.gems = clampInt(raw.gems, 0, 0, 1e9);
+    out.gold = clampInt(raw.gold, 0, 0, MAX_PENDING);
+    out.elixir = clampInt(raw.elixir, 0, 0, MAX_PENDING);
+    out.dark = clampInt(raw.dark, 0, 0, MAX_PENDING);
+    out.xp = clampInt(raw.xp, 0, 0, MAX_XP);
+    return out;
+  }
+
+  function normalizeMapNumbers(raw, maxEntries) {
+    const out = {};
+    if (!isObj(raw)) return out;
+    let n = 0;
+    for (const k in raw) {
+      if (!hasOwn(raw, k) || !safeKey(k)) continue;
+      if (!raw[k]) continue;
+      if (maxEntries && n >= maxEntries) break;
+      const v = toNumber(raw[k]);
+      if (Number.isFinite(v) && v >= 0) out[k] = v;
+      else out[k] = 1;
+      n++;
+    }
+    return out;
+  }
+
+  function normalizeRewardLedger(raw) {
+    const out = {};
+    if (!isObj(raw)) return out;
+    let n = 0;
+    for (const k in raw) {
+      if (!hasOwn(raw, k) || !safeKey(k)) continue;
+      if (n >= 5000) break;
+      const v = raw[k];
+      if (!v) continue;
+      if (isObj(v)) {
+        const entry = {
+          at: clampNum(v.at, 0, 0, MAX_TIMESTAMP),
+          reward: normalizeReward(v.reward)
+        };
+        if (typeof v.meta === 'string') {
+          entry.meta = v.meta.slice(0, 200);
+        } else if (isObj(v.meta)) {
+          const meta = {};
+          for (const mk in v.meta) {
+            if (!hasOwn(v.meta, mk) || !safeKey(mk) || mk === 'silent') continue;
+            const mv = v.meta[mk];
+            if (mv == null) continue;
+            if (typeof mv === 'string') meta[mk] = mv.slice(0, 200);
+            else if (typeof mv === 'number' || typeof mv === 'boolean') meta[mk] = mv;
+          }
+          if (Object.keys(meta).length) entry.meta = meta;
+        }
+        out[k] = entry;
+      } else {
+        out[k] = { at: clampNum(v, 0, 0, MAX_TIMESTAMP), reward: normalizeReward(null) };
+      }
+      n++;
+    }
+    return out;
+  }
+
+  function normalizeSettings(raw) {
+    const s = isObj(raw) ? cloneValue(raw) : {};
+    const out = Object.assign({}, SETTINGS_DEFAULTS);
+    for (const k in s) {
+      if (!hasOwn(s, k) || isBadKey(k)) continue;
+      out[k] = s[k];
+    }
+    out.sound = (typeof s.sound === 'boolean') ? s.sound : SETTINGS_DEFAULTS.sound;
+    out.music = (typeof s.music === 'boolean') ? s.music : SETTINGS_DEFAULTS.music;
+    out.quality = (typeof s.quality === 'string' && s.quality)
+      ? s.quality : SETTINGS_DEFAULTS.quality;
+    out.sfxVolume = clampNum(s.sfxVolume, SETTINGS_DEFAULTS.sfxVolume, 0, 1);
+    out.musicVolume = clampNum(s.musicVolume, SETTINGS_DEFAULTS.musicVolume, 0, 1);
+    out.ambientVolume = clampNum(s.ambientVolume, SETTINGS_DEFAULTS.ambientVolume, 0, 1);
+    return out;
+  }
+
+  function normalizeStats(raw) {
+    const out = {};
+    for (const k in STAT_DEFAULTS) out[k] = STAT_DEFAULTS[k];
+    if (!isObj(raw)) return out;
+    for (const k in raw) {
+      if (!hasOwn(raw, k) || !safeKey(k)) continue;
+      const n = toNumber(raw[k]);
+      if (!Number.isFinite(n) || n < 0) continue;
+      out[k] = Math.floor(Math.min(1e15, n));
+    }
+    return out;
+  }
+
+  function normalizeGemOrders(raw) {
+    const out = {};
+    if (!isObj(raw)) return out;
+    let n = 0;
+    for (const k in raw) {
+      if (!hasOwn(raw, k) || !safeKey(k)) continue;
+      if (n >= 5000) break;
+      const v = raw[k];
+      const num = toNumber(v);
+      if (Number.isFinite(num) && num >= 0) out[k] = num;
+      else if (v === true) out[k] = 1;
+      n++;
+    }
+    return out;
+  }
+
+  function normalizeAttackLog(raw) {
+    if (!Array.isArray(raw)) return [];
+    const out = [];
+    for (const item of raw.slice(0, 30)) {
+      if (!isObj(item)) continue;
+      const e = cloneValue(item);
+      if (e.type !== 'pvp' && e.type !== 'pve') {
+        e.type = (Number(e.trophies) || 0) !== 0 ? 'pvp' : 'pve';
+      }
+      const loot = isObj(e.loot) ? e.loot : {};
+      e.loot = {
+        gold: clampNum(loot.gold, 0, 0, MAX_PENDING),
+        elixir: clampNum(loot.elixir, 0, 0, MAX_PENDING),
+        dark: clampNum(loot.dark, 0, 0, MAX_PENDING)
+      };
+      out.push(e);
+    }
+    return out;
+  }
+
+  function normalizeDefenseLog(raw) {
+    if (!Array.isArray(raw)) return [];
+    const out = [];
+    for (const item of raw) {
+      if (!isObj(item) || item.real !== true) continue;
+      const e = cloneValue(item);
+      if (typeof e.seen !== 'boolean') e.seen = true;
+      out.push(e);
+      if (out.length >= 20) break;
+    }
+    return out;
+  }
+
+  function normalizePause(raw) {
+    if (!isObj(raw)) return null;
+    const until = clampNum(raw.until, 0, 0, MAX_TIMESTAMP);
+    if (!(until > 0)) return null;
+    const since = clampNum(raw.since, 0, 0, MAX_TIMESTAMP);
+    return {
+      since: since,
+      until: Math.max(since, until),
+      type: (typeof raw.type === 'string' && raw.type) ? raw.type.slice(0, 64) : 'any'
+    };
+  }
+
+  function normalizeLoot(raw) {
+    if (!isObj(raw)) return null;
+    const out = {
+      gold: clampInt(raw.gold, 0, 0, MAX_PENDING),
+      elixir: clampInt(raw.elixir, 0, 0, MAX_PENDING),
+      dark: clampInt(raw.dark, 0, 0, MAX_PENDING)
+    };
+    if (!out.gold && !out.elixir && !out.dark) return null;
+    return out;
+  }
+
+  function normalizeOfflineSummary(raw) {
+    if (!isObj(raw)) return null;
+    const out = {
+      at: clampNum(raw.at, 0, 0, MAX_TIMESTAMP),
+      ms: clampNum(raw.ms, 0, 0, MAX_TIMESTAMP),
+      gold: clampNum(raw.gold, 0, 0, MAX_PENDING),
+      elixir: clampNum(raw.elixir, 0, 0, MAX_PENDING),
+      dark: clampNum(raw.dark, 0, 0, MAX_PENDING),
+      buildings: clampInt(raw.buildings, 0, 0, 1e6),
+      troops: clampInt(raw.troops, 0, 0, 1e9),
+      raids: clampInt(raw.raids, 0, 0, 1e6)
+    };
+    const total = out.gold + out.elixir + out.dark +
+      out.buildings + out.troops + out.raids;
+    return total > 0 ? out : null;
+  }
+
+  function normalizeGemShop(raw) {
+    const s = isObj(raw) ? cloneValue(raw) : {};
+    const adAt = isObj(s.adAt) ? s.adAt : {};
+    s.adAt = {
+      small: clampNum(adAt.small, 0, 0, MAX_TIMESTAMP),
+      big: clampNum(adAt.big, 0, 0, MAX_TIMESTAMP)
+    };
+    return s;
+  }
+
+  /* Нормализация сейва: возвращает новый объект с дефолтами и клэмпами.
+     Неизвестные/будущие поля сохраняются (additive-совместимость). */
+  Schema.normalize = function (raw) {
+    if (!isObj(raw)) return null;
+    const now = Date.now();
+    const g = cloneValue(raw);
+
+    // Версия формата: сохраняем числом текущей версии (старые могли быть строкой).
+    g.v = versionOf();
+
+    if (typeof g.name !== 'string' || !g.name.trim()) g.name = 'Вождь';
+    if (typeof g.nameSet !== 'boolean') g.nameSet = g.name !== 'Вождь';
+    g.nameEdits = clampInt(g.nameEdits, 0, 0, 1e6);
+    if (typeof g.avatar !== 'string') g.avatar = '';
+    g.createdAt = clampNum(g.createdAt, now, 1, MAX_TIMESTAMP);
+    g.lastSeen = clampNum(g.lastSeen, now, 1, MAX_TIMESTAMP);
+    g.lastDaily = clampNum(g.lastDaily, 0, 0, MAX_TIMESTAMP);
+    g.lastAd = clampNum(g.lastAd, 0, 0, MAX_TIMESTAMP);
+
+    if (typeof g.playerId !== 'string' || !/^[0-9a-f]{32}$/.test(g.playerId)) {
+      g.playerId = newPlayerId();
+    }
+
+    // Ресурсы — только конечные неотрицательные числа.
+    const res = isObj(g.resources) ? g.resources : {};
+    g.resources = {};
+    for (const k of RES_KEYS) {
+      g.resources[k] = clampNum(res[k], 0, 0, MAX_RESOURCE);
+    }
+
+    g.xp = clampInt(g.xp, 0, 0, MAX_XP);
+    g.xpAwards = normalizeMapNumbers(g.xpAwards, 10000);
+
+    g.builders = clampInt(g.builders, 2, 1, 5);
+    g.trophies = clampInt(g.trophies, 0, 0, MAX_TROPHIES, 'round');
+    g.shieldUntil = clampTimestamp(g.shieldUntil);
+    g.quietUntil = clampTimestamp(g.quietUntil);
+    g.quietSkipDay = /^\d{4}-\d{2}-\d{2}$/.test(String(g.quietSkipDay || ''))
+      ? String(g.quietSkipDay) : '';
+
+    g.stats = normalizeStats(g.stats);
+    g.achievements = {};
+    if (isObj(raw.achievements)) {
+      let n = 0;
+      for (const k in raw.achievements) {
+        if (!hasOwn(raw.achievements, k) || !safeKey(k)) continue;
+        if (n >= 5000) break;
+        const v = raw.achievements[k];
+        if (!v) continue;
+        const num = toNumber(v);
+        g.achievements[k] = (Number.isFinite(num) && num > 0) ? num : 1;
+        n++;
+      }
+    }
+
+    // Квесты: {claimed:{...}} + возможные будущие поля.
+    const quests = isObj(g.quests) ? g.quests : {};
+    const claimed = {};
+    if (isObj(quests.claimed)) {
+      for (const k in quests.claimed) {
+        if (!hasOwn(quests.claimed, k) || !safeKey(k)) continue;
+        if (quests.claimed[k]) claimed[k] = true;
+      }
+    }
+    quests.claimed = claimed;
+    g.quests = quests;
+
+    g.daily = normalizeDaily(raw.daily);
+    g.dailyOrder = normalizeDailyOrder(raw.dailyOrder);
+    g.gemShop = normalizeGemShop(raw.gemShop);
+
+    // Здания и препятствия.
+    const buildings = [];
+    const obstacles = [];
+    let maxUid = 0;
+    if (Array.isArray(raw.buildings)) {
+      for (const item of raw.buildings) {
+        const b = normalizeBuilding(item);
+        if (!b) continue;
+        if (b.uid > maxUid) maxUid = b.uid;
+        buildings.push(b);
+        if (buildings.length >= 1000) break;
+      }
+    }
+    if (Array.isArray(raw.obstacles)) {
+      for (const item of raw.obstacles) {
+        const o = normalizeObstacle(item);
+        if (!o) continue;
+        if (o.uid > maxUid) maxUid = o.uid;
+        obstacles.push(o);
+        if (obstacles.length >= 500) break;
+      }
+    }
+    let nextUid = clampInt(raw.nextUid, 1, 1, 1e9);
+    if (nextUid <= maxUid) nextUid = maxUid + 1;
+    const usedUids = new Set();
+    for (const b of buildings) {
+      if (b.uid > 0 && !usedUids.has(b.uid)) usedUids.add(b.uid);
+      else b.uid = 0;
+    }
+    for (const o of obstacles) {
+      if (o.uid > 0 && !usedUids.has(o.uid)) usedUids.add(o.uid);
+      else o.uid = 0;
+    }
+    for (const b of buildings) {
+      if (!b.uid) b.uid = nextUid++;
+    }
+    for (const o of obstacles) {
+      if (!o.uid) o.uid = nextUid++;
+    }
+    g.buildings = buildings;
+    g.obstacles = obstacles;
+    g.nextUid = nextUid;
+    g.lastObstacle = clampNum(g.lastObstacle, 0, 0, MAX_TIMESTAMP);
+
+    g.attackLog = normalizeAttackLog(raw.attackLog);
+    g.defenseLog = normalizeDefenseLog(raw.defenseLog);
+    g.lastRaid = clampNum(raw.lastRaid, 0, 0, MAX_TIMESTAMP);
+    g.defenseStars = clampInt(raw.defenseStars, 0, 0, 1e9);
+    g.raidsRepelled = clampInt(raw.raidsRepelled, 0, 0, 1e9);
+    g.raidSeq = clampInt(raw.raidSeq, 0, 0, 1e9);
+    g.raidPending = !!raw.raidPending;
+
+    g.presets = normalizePresets(raw.presets);
+    g.pve = normalizePve(raw.pve);
+    g.gemOrders = normalizeGemOrders(raw.gemOrders);
+    g.rewardLedger = normalizeRewardLedger(raw.rewardLedger);
+    g.offlineSummary = normalizeOfflineSummary(raw.offlineSummary);
+    g.settings = normalizeSettings(raw.settings);
+
+    g.tutorialGold = clampNum(raw.tutorialGold, 0, 0, 1e9);
+    g.trainingPause = normalizePause(raw.trainingPause);
+    g.pendingBattleLoot = normalizeLoot(raw.pendingBattleLoot);
+    g.lootNotice = isObj(raw.lootNotice) ? cloneValue(raw.lootNotice) : null;
+
+    // Поля, требующие миграции в State (tutorial/research/army/heroes),
+    // остаются как есть, если присутствуют; отсутствующие не выдумываем.
+    return g;
+  };
+
+  /* Миграция старого сейва: копия + приведение формата + нормализация.
+     Возвращает новый объект или null для не-объекта. */
+  Schema.migrate = function (raw) {
+    if (!isObj(raw)) return null;
+    const copy = cloneValue(raw);
+    // Старые версии могли прислать v строкой — normalize выставит текущую.
+    if (typeof copy.v === 'string' && copy.v.trim() !== '' && Number.isFinite(Number(copy.v))) {
+      copy.v = Number(copy.v);
+    }
+    return Schema.normalize(copy);
+  };
+
+  /* Подробная проверка загружаемости сырого сейва (до normalize).
+     Возвращает код проблемы или пустую строку. */
+  Schema.problem = function (raw) {
+    if (!isObj(raw)) return 'bad_save';
+    if (!versionOk(raw.v)) return 'bad_version';
+    if (!Array.isArray(raw.buildings) || raw.buildings.length === 0) return 'bad_buildings';
+    if (!isObj(raw.resources)) return 'bad_resources';
+    const r = raw.resources;
+    for (const k of RES_KEYS) {
+      if (typeof r[k] !== 'number' || !Number.isFinite(r[k])) return 'bad_resources';
+    }
+    if (typeof raw.nextUid !== 'number' || !Number.isFinite(raw.nextUid) || raw.nextUid < 1) {
+      return 'bad_next_uid';
+    }
+    let maxUid = 0;
+    let hasTownHall = false;
+    for (const b of raw.buildings) {
+      if (!isObj(b) || typeof b.type !== 'string' || !b.type) return 'bad_buildings';
+      if (typeof b.uid !== 'number' || !Number.isFinite(b.uid)) return 'bad_buildings';
+      if (typeof b.x !== 'number' || !Number.isFinite(b.x)) return 'bad_buildings';
+      if (typeof b.y !== 'number' || !Number.isFinite(b.y)) return 'bad_buildings';
+      if (typeof b.level !== 'number' || !Number.isFinite(b.level)) return 'bad_buildings';
+      if (b.uid > maxUid) maxUid = b.uid;
+      if (b.type === 'townhall') {
+        hasTownHall = true;
+        if (!(b.level >= 1)) return 'bad_buildings';
+      }
+    }
+    if (!hasTownHall) return 'missing_townhall';
+    if (!(raw.nextUid > maxUid)) return 'bad_next_uid';
+    if (raw.obstacles != null) {
+      if (!Array.isArray(raw.obstacles)) return 'bad_obstacles';
+      for (const o of raw.obstacles) {
+        if (!isObj(o)) return 'bad_obstacles';
+        if (typeof o.uid !== 'number' || !Number.isFinite(o.uid)) return 'bad_obstacles';
+        if (typeof o.kind !== 'string') return 'bad_obstacles';
+        if (typeof o.x !== 'number' || !Number.isFinite(o.x) ||
+            typeof o.y !== 'number' || !Number.isFinite(o.y)) return 'bad_obstacles';
+      }
+    }
+    if (raw.lastObstacle != null &&
+        (typeof raw.lastObstacle !== 'number' || !Number.isFinite(raw.lastObstacle))) {
+      return 'bad_obstacles';
+    }
+    for (const k of ['trophies', 'xp', 'shieldUntil', 'quietUntil']) {
+      if (raw[k] != null &&
+          (typeof raw[k] !== 'number' || !Number.isFinite(raw[k]))) {
+        return 'bad_' + k;
+      }
+    }
+    return '';
+  };
+
+  Schema.validate = function (raw) {
+    return Schema.problem(raw) === '';
+  };
+})();

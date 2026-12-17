@@ -552,15 +552,29 @@
     try { localRaw = localStorage.getItem(C.SAVE_KEY); } catch (e) { /* ignore */ }
 
     if (Sky.Cloud && Sky.Cloud.init) {
+      const initPromise = Sky.Cloud.init(localRaw);
+      initPromise.catch(function () { /* ошибка уже отражена в offlineResult */ });
+      let cloudTimer = 0;
       try {
         cloud = await Promise.race([
-          Sky.Cloud.init(localRaw),
-          new Promise(resolve => setTimeout(() => resolve(null), 6500))
+          initPromise,
+          new Promise(resolve => {
+            cloudTimer = setTimeout(() => resolve(null), 6500);
+          })
         ]);
       } catch (e) {
         console.warn('[cloud] старт без облака', e);
       }
-      if (!cloud && Sky.Cloud) Sky.Cloud.enabled = false;
+      if (cloudTimer) clearTimeout(cloudTimer);
+      if (!cloud && Sky.Cloud) {
+        /* Не оставляем облако навсегда выключенным: отменяем текущую
+           generation/abort и откладываем подключение до следующего
+           flush / visibility / online (см. Cloud.reconnect). */
+        try {
+          if (typeof Sky.Cloud.cancelInit === 'function') Sky.Cloud.cancelInit();
+          else Sky.Cloud.enabled = false;
+        } catch (e) { /* ignore */ }
+      }
     }
 
     Sky.State.init(cloud && cloud.save ? JSON.stringify(cloud.save) : null);
@@ -589,11 +603,9 @@
           new Promise(resolve => setTimeout(() => resolve(null), 3000))
         ]);
         if (fallback && !localRaw) {
-          const parsed = JSON.parse(fallback);
-          if (parsed && parsed.v === C.VERSION) {
-            Sky.State.game = parsed;
-            Sky.State.save();
-          }
+          /* Импорт только через State.importSave: проверка версии/схемы,
+             нормализация и миграции те же, что в load(). */
+          try { Sky.State.importSave(fallback); } catch (e) { /* ignore */ }
         }
       } catch (e) { /* ignore */ }
     }

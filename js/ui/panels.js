@@ -2246,7 +2246,7 @@
     const starRow = [
       '<div class="cg-row' + (gate.stars >= gate.starsNeed ? ' ok' : '') + '">',
       '  <span class="cg-check">' + icon(gate.stars >= gate.starsNeed ? 'check' : 'lock') + '</span>',
-      '  <span class="cg-txt">Босс региона: <b>' + gate.stars + '/' + gate.starsNeed + '★</b></span>',
+      '  <span class="cg-txt">Босс острова: <b>' + gate.stars + '/' + gate.starsNeed + '★</b></span>',
       '</div>'
     ].join('');
     const buildRow = [
@@ -2268,6 +2268,9 @@
   // и какая Цитадель нужна для апгрейда.
   function buildingDepsHTML(b) {
     const type = b.type;
+    /* У Цитадели своя карточка «Испытание Цитадели» (citadelGateHTML);
+       не показываем самоссылку «Нужна Цитадель N» в её же окне. */
+    if (type === 'townhall') return '';
     const lvl = b.level || 0;
     const next = byLvl(type, lvl + 1);
     const th = thLevel();
@@ -2593,8 +2596,26 @@
         }
         if (act === 'gate') {
           const gate = Sky.State.citadelGate((b.level || 0) + 1);
+          if (!gate || gate.ok || gate.enforced === false) {
+            renderSheet();
+            return;
+          }
+          /* Не хватает звёзд босса — ведём на карту похода к его острову.
+             Если звёзды есть, а зданий мало — остаёмся и объясняем тостом. */
+          if (gate.stars < gate.starsNeed && gate.bossId &&
+              Sky.Scenes && typeof Sky.Scenes.go === 'function') {
+            sfx('click');
+            try { UI.closeSheet(true); } catch (e) { /* ignore */ }
+            let res = null;
+            try { res = Sky.Scenes.go('campaign', { level: gate.bossId }); }
+            catch (e) { res = { ok: false }; }
+            if (!(res && res.ok === false)) {
+              UI.toast('Испытание Цитадели: победи босса острова на 3★', 'good', '#i-swords');
+              return;
+            }
+          }
           sfx('error');
-          UI.toast(gate ? gate.error : 'Испытание не пройдено', 'bad', '#i-lock');
+          UI.toast(gate.error || 'Испытание Цитадели не пройдено', 'bad', '#i-lock');
           return;
         }
         if (act === 'topup') {
@@ -2908,7 +2929,7 @@
       'Орёл-артиллерия': 'Небесная артиллерия',
       'Мульти-башня лучников': 'Мульти-башня арбалетчиков',
       'Мульти-гир-башня': 'Мульти-шестерённая башня',
-      'Рикошет-пушка': 'Рикошетная пушка',
+      'Рикошет-пушка': 'Рикошетный узел',
       'Супер-башня магов': 'Большая башня магов',
       'Герои TH11+': 'Герои Цитадели 11+'
     };
@@ -2944,7 +2965,7 @@
         '<div class="how-row">' + icon('hammer') + '<span>Построй и улучшай ' + esc(thName()) + '</span></div>',
         '<div class="how-row">' + icon('shield') + '<span>Тренируй войска в Тренировочном дворе</span></div>',
         '<div class="how-row">' + airshipIcon() + '<span>Строй дирижабли и защищай базу</span></div>',
-        '<div class="how-row">' + icon('swords') + '<span>Выбери бой: ПвП или ПвЕ</span></div>',
+        '<div class="how-row">' + icon('swords') + '<span>Выбери бой: Арена или Поход</span></div>',
         '<div class="how-row hero-how">' + icon('star') + '<span>Получай звёзды и кубки</span></div>',
         '</div>'
       ].join(''),

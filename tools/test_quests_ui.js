@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-/* Проверка UI-доступа к «Делам»/«Совету»/«Приказу дня» после туториала:
+/* Проверка обучающих заданий и адаптеров под единый хаб «Прогресс»:
  *   node tools/test_quests_ui.js
- * Без браузера: лёгкий DOM-мок + реальный js/ui/quests.js в VM.
+ * Без браузера: лёгкий DOM-мок + реальные js/core/rewards.js, js/ui/quests.js в VM.
  */
 'use strict';
 
@@ -45,176 +45,66 @@ class FakeEl {
     };
   }
   get className() { return Array.from(this._classes).join(' '); }
-  set className(v) {
-    this._classes = new Set(String(v || '').split(/\s+/).filter(Boolean));
-  }
+  set className(v) { this._classes = new Set(String(v || '').split(/\s+/).filter(Boolean)); }
   get innerHTML() { return this._inner; }
-  set innerHTML(html) {
-    this._inner = String(html || '');
-    this._children = [];
-    const self = this;
-    function add(cls, text, extra) {
-      const el = new FakeEl('span');
-      el.className = cls;
-      el.textContent = text || '';
-      if (extra && extra.hidden) el.hidden = true;
-      self._children.push(el);
-      if (extra && extra.nestedB) {
-        const b = new FakeEl('b');
-        b.textContent = extra.nestedB;
-        el._children.push(b);
-      }
-      return el;
-    }
-    if (this._inner.indexOf('q-badge') >= 0) {
-      const m = /<span class="q-badge">([^<]*)<\/span>/.exec(this._inner);
-      add('q-badge', m ? m[1] : '');
-    }
-    if (this._inner.indexOf('q-gem-badge') >= 0) {
-      const m = /<span class="q-gem-badge"([^>]*)>[\s\S]*?<b>([^<]*)<\/b><\/span>/.exec(this._inner);
-      add('q-gem-badge', '', { hidden: !!(m && /\bhidden\b/.test(m[1])), nestedB: m ? m[2] : '0' });
-    }
-    if (this._inner.indexOf('q-fab-txt') >= 0) add('q-fab-txt', '');
-    if (this._inner.indexOf('q-fab-ico') >= 0) add('q-fab-ico', '');
-  }
-  addEventListener(type, fn) {
-    (this._listeners[type] = this._listeners[type] || []).push(fn);
-  }
-  appendChild(el) {
-    this._children.push(el);
-    if (el) el.parentNode = this;
-    return el;
-  }
-  removeChild(el) {
-    this._children = this._children.filter(function (x) { return x !== el; });
-    return el;
-  }
+  set innerHTML(html) { this._inner = String(html || ''); }
+  addEventListener(type, fn) { (this._listeners[type] = this._listeners[type] || []).push(fn); }
+  appendChild(el) { this._children.push(el); if (el) el.parentNode = this; return el; }
+  removeChild(el) { this._children = this._children.filter(function (x) { return x !== el; }); return el; }
   contains(el) { return this._children.indexOf(el) >= 0; }
   setAttribute(k, v) { this.attrs[k] = String(v); }
   getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }
-  querySelector(sel) {
-    if (sel === 'b') {
-      for (const c of this._children) if (c.tagName === 'B') return c;
-      return null;
-    }
-    const cls = sel.charAt(0) === '.' ? sel.slice(1) : sel;
-    for (const c of this._children) {
-      if (c._classes.has(cls)) return c;
-    }
-    for (const c of this._children) {
-      const r = c.querySelector(sel);
-      if (r) return r;
-    }
-    return null;
-  }
-  querySelectorAll(sel) {
-    const out = [];
-    const cls = sel.charAt(0) === '.' ? sel.slice(1) : sel;
-    for (const c of this._children) {
-      if (c._classes.has(cls)) out.push(c);
-      out.push.apply(out, c.querySelectorAll(sel));
-    }
-    return out;
-  }
-  click() {
-    const ev = { target: this, preventDefault() {}, stopPropagation() {} };
-    (this._listeners.click || []).forEach(function (fn) { fn(ev); });
-  }
+  querySelector() { return null; }
+  querySelectorAll() { return []; }
 }
 
 // --- DOM и окружение ---
+const created = [];
 const styles = [];
-const uiEl = new FakeEl('div');
-const body = new FakeEl('body');
-let fabEl = null;
-let modalPanel = null;
-let modalBody = null;
-const modalCalls = [];
 const toasts = [];
-let achievementsOpened = 0;
-
 const document = {
   readyState: 'complete',
   head: { appendChild(el) { styles.push(el); } },
   documentElement: { appendChild() {} },
-  body: body,
+  body: new FakeEl('body'),
   addEventListener() {},
-  getElementById(id) {
-    if (id === 'ui') return uiEl;
-    if (id === 'sky-style-quests') return styles.some(function (s) { return s.id === 'sky-style-quests'; }) ? {} : null;
-    return null;
-  },
-  querySelector(sel) {
-    if (sel === '.sky-quests') return fabEl;
-    return null;
-  },
+  getElementById() { return null; },
+  querySelector() { return null; },
   createElement(tag) {
     const el = new FakeEl(tag);
-    if (tag === 'button') fabEl = el;
+    created.push(el);
     return el;
   }
 };
 
-// --- игра и состояние ---
-const allQuestsClaimed = { build: true, knights: true, upgrade1: true, battle: true, th2: true };
-const orderDefs = [
-  { id: 'raid', title: 'Дерзкий налёт', desc: 'Выиграй 2 боя', icon: 'swords', goal: 2, stat: 'wins', reward: 12 },
-  { id: 'build', title: 'Большая стройка', desc: 'Подними 2 уровня зданий', icon: 'hammer', goal: 2, stat: 'levels', reward: 10 },
-  { id: 'harvest', title: 'Богатый улов', desc: 'Собери 1500 ресурсов', icon: 'gold', goal: 1500, stat: 'collected', reward: 8 }
-];
+const allQuestsClaimed = {};
 const game = {
   tutorial: 6,
-  quests: { claimed: Object.assign({}, allQuestsClaimed) },
+  quests: { claimed: allQuestsClaimed },
   buildings: Array.from({ length: 9 }, function (_, i) { return { type: i ? 'mine' : 'townhall', level: i ? 2 : 2 }; }),
   army: { knight: 3 },
   attackLog: [{ stars: 1 }],
   resources: { gems: 0, gold: 0, elixir: 0, dark: 0 },
   stats: {},
-  dailyOrder: null,
-  daily: { tasks: {}, weekly: {} }
+  xp: 0,
+  rewardLedger: {},
+  xpAwards: {}
 };
-let orderState = { picked: false, choices: orderDefs };
-const dailyTasks = [
-  { id: 'collect', title: 'Собери 300 ресурсов', icon: 'gold', goal: 300, reward: 2, progress: 300, claimed: false, ready: true },
-  { id: 'train', title: 'Обучи 5 войск', icon: 'shield', goal: 5, reward: 2, progress: 5, claimed: false, ready: true }
-];
-const weeklyTasks = [
-  { id: 'battles', title: 'Проведи 5 боёв', icon: 'swords', goal: 5, reward: 8, progress: 5, claimed: false, ready: true }
-];
-
 const state = {
   game: game,
-  dailyRefresh() { return false; },
-  dailyTasks(weekly) { return weekly ? weeklyTasks : dailyTasks; },
-  dailyClaimableCount() {
-    return dailyTasks.concat(weeklyTasks).filter(function (t) { return t.ready && !t.claimed; }).length;
-  },
-  dailyOrder() { return orderState; },
-  pickDailyOrder(id) {
-    const def = orderDefs.find(function (d) { return d.id === id; });
-    if (!def) return { ok: false, error: 'Нет такого приказа' };
-    orderState = { picked: true, def: def, progress: 0, goal: def.goal, ready: false, claimed: false };
-    return { ok: true, def: def };
-  },
-  claimDailyOrder() {
-    if (!orderState.picked) return { ok: false, error: 'Сначала выбери приказ' };
-    if (!orderState.ready) return { ok: false, error: 'Ещё не готово' };
-    orderState.claimed = true;
-    orderState.ready = false;
-    return { ok: true, reward: orderState.def.reward };
-  },
-  dailyClaim(id, weekly) {
-    const list = weekly ? weeklyTasks : dailyTasks;
-    const t = list.find(function (x) { return x.id === id; });
-    if (!t || t.claimed || !t.ready) return { ok: false, error: 'Не готово' };
-    t.claimed = true;
-    t.ready = false;
-    return { ok: true, reward: t.reward };
-  },
+  dailyClaimableCount() { return 0; },
+  dailyTasks() { return []; },
+  dailyOrder() { return { picked: false, choices: [] }; },
+  dailyRefresh() {},
+  thLevel() { return 2; },
   changed() {},
-  thLevel() { return 2; }
+  awardXp(amount, key) {
+    if (key && game.xpAwards[key]) return 0;
+    if (key) game.xpAwards[key] = 1;
+    game.xp += amount;
+    return amount;
+  }
 };
-
 const busHandlers = {};
 const Sky = {
   State: state,
@@ -223,7 +113,6 @@ const Sky = {
     on(name, fn) { (busHandlers[name] = busHandlers[name] || []).push(fn); },
     emit(name, e) { (busHandlers[name] || []).forEach(function (fn) { fn(e); }); }
   },
-  openAchievements() { achievementsOpened++; },
   UI: {
     _style(id, css) {
       const s = new FakeEl('style');
@@ -233,20 +122,10 @@ const Sky = {
     },
     _icon(id) { return '<svg><use href="#i-' + id + '"/></svg>'; },
     toast(text, kind) { toasts.push({ text: text, kind: kind }); },
-    modal(opts) {
-      modalCalls.push(opts);
-      modalPanel = new FakeEl('div');
-      modalPanel.className = 'modal panel';
-      modalBody = new FakeEl('div');
-      modalBody.className = 'modal-body';
-      modalPanel._children.push(modalBody);
-      modalBody.parentNode = modalPanel;
-      return modalPanel;
-    },
-    closeModal() { modalPanel = null; modalBody = null; }
+    openProgress(view) { progressCalls.push(view); return true; }
   }
 };
-
+const progressCalls = [];
 const ctx = {
   window: null,
   console: console,
@@ -255,100 +134,76 @@ const ctx = {
   setTimeout: function () { return 0; },
   clearTimeout: function () {},
   requestAnimationFrame: function () { return 0; },
-  addEventListener: function () {},
-  MutationObserver: undefined
+  addEventListener: function () {}
 };
 ctx.window = ctx;
 vm.createContext(ctx);
-vm.runInContext(fs.readFileSync(path.join(root, 'js/ui/quests.js'), 'utf8'), ctx, { filename: 'js/ui/quests.js' });
-
+for (const f of ['js/core/rewards.js', 'js/ui/quests.js']) {
+  vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
+}
 const Q = Sky.Quests;
 
-function clickModal(attrs) {
-  ok('modal body exists for click', !!modalBody);
-  const handler = (modalBody._listeners.click || [])[0];
-  ok('modal click handler attached', typeof handler === 'function');
-  if (typeof handler !== 'function') return;
-  const target = {
-    closest(sel) {
-      if (sel.indexOf('[data-order-pick]') >= 0 && attrs['data-order-pick'] != null) return target;
-      if (sel.indexOf('[data-order-claim]') >= 0 && attrs['data-order-claim'] != null) return target;
-      if (sel.indexOf('[data-claim-daily]') >= 0 && attrs['data-claim-daily'] != null) return target;
-      if (sel.indexOf('[data-qtab]') >= 0 && attrs['data-qtab'] != null) return target;
-      return null;
-    },
-    getAttribute(k) { return k in attrs ? attrs[k] : null; }
-  };
-  handler({ target: target, preventDefault() {}, stopPropagation() {} });
-}
+// --- 1. Плавающей кнопки и старых модалок больше нет ---
+const qSrc = fs.readFileSync(path.join(root, 'js/ui/quests.js'), 'utf8');
+ok('quests.js не создаёт .sky-quests FAB', !/sky-quests/.test(qSrc) && !/buildFab|placeFab|updateFab/.test(qSrc));
+ok('quests.js не создаёт DOM-элементов', created.length === 0, created.length);
+ok('quests.js не содержит старую CSS-панель', !/\.quest-tabs|\.council-card/.test(qSrc));
 
-// --- 1. После туториала FAB не скрыт и переименован в «Дела» ---
-ok('FAB создан', !!fabEl);
-ok('FAB видим после туториала', fabEl && fabEl.style.display !== 'none', fabEl && fabEl.style.display);
-const labelEl = fabEl.querySelector('.q-fab-txt');
-const badgeEl = fabEl.querySelector('.q-badge');
-const gemBadgeEl = fabEl.querySelector('.q-gem-badge');
-ok('FAB подписан «Дела»', labelEl && labelEl.textContent === 'Дела', labelEl && labelEl.textContent);
-ok('FAB напоминает «!» о невыбранном приказе', badgeEl && !badgeEl.hidden && badgeEl.textContent === '!');
-ok('FAB считает награды Совета', gemBadgeEl && !gemBadgeEl.hidden && String(gemBadgeEl.querySelector('b').textContent) === '3',
-  gemBadgeEl && gemBadgeEl.querySelector('b') && gemBadgeEl.querySelector('b').textContent);
-ok('FAB aria напоминает про приказ', /выбери приказ/i.test(fabEl.getAttribute('aria-label') || ''), fabEl.getAttribute('aria-label'));
-
-// --- 2. open('council') открывает вкладку «Совет» ---
-const opened = Q.open('council');
-ok('open(council) вернул true', opened === true);
-let last = modalCalls[modalCalls.length - 1];
-ok('Заголовок «Совет острова»', last && last.title === 'Совет острова', last && last.title);
-ok('Есть выбор из 3 приказов', last && (last.bodyHTML.match(/data-order-pick=/g) || []).length === 3);
-ok('Вкладка Совета с напоминанием/счётчиком', last && /data-council-badge/.test(last.bodyHTML));
-ok('Приказ дня показывает «!» до выбора', last && /order-ready[^>]*>!<\/div>/.test(last.bodyHTML));
-
-// --- 3. Выбор приказа и получение награды ---
-clickModal({ 'data-order-pick': 'raid' });
-ok('Приказ выбран', orderState.picked === true);
-last = modalCalls[modalCalls.length - 1];
-ok('После выбора показан активный приказ', last && /order-active/.test(last.bodyHTML));
-orderState.progress = orderState.def.goal;
-orderState.ready = true;
+// --- 2. Автоначисление 5 обучающих шагов (идемпотентно через Rewards) ---
+ok('tutorialDone после выполнения всех шагов', Q.tutorialDone() === true);
+ok('doneCount = 5', Q.doneCount() === 5, Q.doneCount());
+ok('total = 5', Q.total === 5, Q.total);
+ok('алмазы начислены один раз (10+10+10+15+25=70)', game.resources.gems === 70, game.resources.gems);
+ok('в rewardLedger 5 записей квестов',
+  Object.keys(game.rewardLedger).filter(function (k) { return k.indexOf('quest:') === 0; }).length === 5,
+  Object.keys(game.rewardLedger));
 Sky.Bus.emit('game:changed');
-last = modalCalls[modalCalls.length - 1];
-ok('Кнопка «Забрать награду» появилась', last && /data-order-claim="1"/.test(last.bodyHTML));
-clickModal({ 'data-order-claim': '1' });
-ok('Награда приказа получена', orderState.claimed === true);
-ok('Тост о награде показан', toasts.some(function (t) { return /Приказ выполнен/.test(t.text); }));
+Sky.Bus.emit('tick');
+ok('повторный check не дублирует алмазы', game.resources.gems === 70, game.resources.gems);
+const list = Q.list();
+ok('list() отдаёт 5 шагов с флагами', list.length === 5 &&
+  list.every(function (q) { return q.claimed && q.done && q.title && q.reward > 0; }), list);
+ok('list() сохраняет иконки и порядок', list[0].id === 'build' && list[4].id === 'th2');
 
-// --- 4. Дневное дело забирается ---
-last = modalCalls[modalCalls.length - 1];
-ok('Есть кнопка «Забрать» у дела Совета', /data-claim-daily=/.test(last.bodyHTML));
-clickModal({ 'data-claim-daily': 'collect' });
-ok('Дневное дело забрано', dailyTasks[0].claimed === true && dailyTasks[0].ready === false);
+// --- 3. open() ведёт в единый хаб на нужную вкладку ---
+ok('open(council) → Progress quests/council', Q.open('council') === true && progressCalls.pop() === 'council');
+ok('open(ach) → Progress rewards', Q.open('ach') === true && progressCalls.pop() === 'rewards');
+ok('open(quests) → Progress quests', Q.open('quests') === true && progressCalls.pop() === 'quests');
+ok('open() без аргумента → Progress quests', Q.open() === true && progressCalls.pop() === 'quests');
+ok('open(now) → Progress now', Q.open('now') === true && progressCalls.pop() === 'now');
+ok('open(battles) → Progress battles', Q.open('battles') === true && progressCalls.pop() === 'battles');
 
-// --- 5. open() без аргумента открывает задания, open('ach') — достижения ---
-const allClaimed = modalCalls.length;
-Q.open();
-last = modalCalls[modalCalls.length - 1];
-ok('open() без аргумента открывает «Задания»', modalCalls.length > allClaimed && last.title === 'Задания', last && last.title);
-ok('«Скрыть» доступна после выполнения заданий',
-  Array.isArray(last.actions) && last.actions.some(function (a) { return a.label === 'Скрыть'; }));
-const hideAct = last.actions.find(function (a) { return a.label === 'Скрыть'; });
-if (hideAct) hideAct.onClick();
-ok('После «Скрыть» FAB остаётся видимым', fabEl.style.display !== 'none', fabEl.style.display);
-ok('После «Скрыть» FAB всё ещё «Дела»', labelEl.textContent === 'Дела');
-Q.open();
-last = modalCalls[modalCalls.length - 1];
-ok('После «Скрыть» open() ведёт в «Совет»', last.title === 'Совет острова', last.title);
-ok('После «Скрыть» вкладка заданий скрыта, Совет на месте',
-  !/data-qtab="quests"/.test(last.bodyHTML) && /data-qtab="council"/.test(last.bodyHTML));
-Q.open('ach');
-ok('open(ach) открывает достижения', achievementsOpened === 1);
-ok('open(quests) возвращает вкладку заданий', Q.open('quests') === true && modalCalls[modalCalls.length - 1].title === 'Задания');
-
-// --- 6. Статическая проверка HUD: кнопка не прячется и открывает Совет ---
+// --- 4. Статическая проверка HUD под новую систему ---
 const hudSrc = fs.readFileSync(path.join(root, 'js/ui/hud.js'), 'utf8');
-ok('HUD не скрывает data-hud-quests после туториала', !/questPill\.hidden\s*=\s*tutorialDone/.test(hudSrc));
-ok('HUD открывает Совет после туториала', /Sky\.Quests\.open\(done \? 'council' : 'quests'\)/.test(hudSrc));
-ok('HUD CSS не скрывает .sky-quests', !/#ui\.hud-d-active\s+\.sky-quests/.test(hudSrc));
-ok('HUD подписывает кнопку «Дела»', /tutorialDone \? 'Дела' : 'Задания'/.test(hudSrc));
+ok('HUD больше не знает hudVariant/варианты', !/hudVariant|variantRightHTML|defaultRightHTML|hud-v\d/.test(hudSrc));
+ok('HUD не читает DOM .sky-quests / data-hud-quests / storm', !/\.sky-quests|data-hud-quests|data-hud-storms|sky-defense-fab/.test(hudSrc));
+ok('HUD использует Sky.Progress.badges() и summary()', /Sky\.Progress\.badges/.test(hudSrc) && /Sky\.Progress\.summary/.test(hudSrc));
+ok('HUD берёт иконку кубка #i-cup', /ICON\('cup'\)/.test(hudSrc));
+ok('HUD содержит кнопку «Награды» с бейджем', /data-hud-rewards/.test(hudSrc) && /Награды/.test(hudSrc) && /data-reward-badge/.test(hudSrc));
+ok('HUD ведёт медальон в «Сейчас», кубки в «Бои»',
+  /openProgressHub\('now'\)/.test(hudSrc) && /openProgressHub\('battles'\)/.test(hudSrc));
+ok('HUD не открывает старые окна уровня/кубков', !/function openLevel|function openTrophies/.test(hudSrc));
+ok('HUD содержит fallback на Sky.State/Achievements', /Sky\.Achievements/.test(hudSrc) && /dailyClaimableCount/.test(hudSrc));
+
+// --- 5. Адаптеры достижений и профиля (статическая проверка) ---
+const achSrc = fs.readFileSync(path.join(root, 'js/ui/achievements.js'), 'utf8');
+ok('achievements.open ведёт в хаб «Награды»', /UI\.openProgress\('rewards'\)/.test(achSrc));
+ok('убраны дубли first_battle/th2/cups100', !/'first_battle'|'cups100'/.test(achSrc) && !/id: 'th2'/.test(achSrc));
+const profSrc = fs.readFileSync(path.join(root, 'js/ui/profile.js'), 'utf8');
+ok('профиль имеет кнопку «Прогресс» → openProgress(now)',
+  /data-act="progress"/.test(profSrc) && /UI\.openProgress\('now'\)/.test(profSrc));
+ok('в профиле убраны дублирующие кнопки Совета/Достижений/журналов',
+  !/data-act="council"|data-act="ach"|data-act="defense"|data-act="battles"/.test(profSrc));
+ok('профиль — доступный диалог (role=dialog/aria-modal/inert/focus-trap)',
+  /setAttribute\('role', 'dialog'\)/.test(profSrc) && /aria-modal/.test(profSrc) &&
+  /setProfileBackgroundInert/.test(profSrc) && /preventDefault\(\)/.test(profSrc));
+
+// --- 6. defense.js больше не создаёт FAB и отдаёт журнал через API ---
+const defSrc = fs.readFileSync(path.join(root, 'js/ui/defense.js'), 'utf8');
+ok('defense.js не создаёт .sky-defense-fab', !/sky-defense-fab|buildFab|placeFab|updateFab/.test(defSrc));
+ok('defense.js сохраняет open/UI.openDefense и unseen',
+  /UI\.openDefense = openJournal/.test(defSrc) && /Sky\.Defense\.open = openJournal/.test(defSrc) &&
+  /Sky\.Defense\.unseen/.test(defSrc));
 
 if (fail) {
   console.log('\ntest_quests_ui: ' + pass + ' passed, ' + fail + ' failed');

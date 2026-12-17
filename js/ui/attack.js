@@ -260,7 +260,7 @@
 
   function pveCardText(st) {
     if (st.status.allDone) return { sub: 'Все уровни пройдены', reward: '' };
-    if (st.next == null) return { sub: 'Кампания', reward: '' };
+    if (st.next == null) return { sub: 'Поход', reward: '' };
     if (!st.status.ok) {
       return { sub: st.status.reason || ('Уровень ' + st.next + ' закрыт'), reward: '' };
     }
@@ -292,7 +292,7 @@
       const pve = pveCardText(st);
       const noTroops = st.noTroops;
       const disabledAttr = noTroops ? ' disabled aria-disabled="true"' : '';
-      const pvpSub = 'Разведка и бой за кубки';
+      const pvpSub = 'Бой на арене за кубки';
       const pveSub = pve.sub;
       const pveReward = pve.reward;
 
@@ -303,13 +303,13 @@
         '<div class="atk-modes">',
         '  <button type="button" class="atk-card pvp" data-mode="pvp"' + disabledAttr + '>',
         '    <span class="atk-art">' + icon('i-swords') + '</span>',
-        '    <span class="atk-name">ПвП</span>',
+        '    <span class="atk-name">Арена</span>',
         '    <span class="atk-sub">' + esc(pvpSub) + '</span>',
         '    <span class="atk-pill">' + icon('cup') + ' ' + fmt(st.trophies) + ' кубков</span>',
         '  </button>',
         '  <button type="button" class="atk-card pve" data-mode="pve"' + disabledAttr + '>',
         '    <span class="atk-art">' + flagSvg() + '</span>',
-        '    <span class="atk-name">ПвЕ</span>',
+        '    <span class="atk-name">Поход</span>',
         '    <span class="atk-sub">' + esc(pveSub) + '</span>',
         pveReward ? '    <span class="atk-reward">' + esc(pveReward) + '</span>' : '',
         '    <span class="atk-pill">' + icon('i-star') + ' ' + st.stars + ' / ' + st.total + ' звёзд</span>',

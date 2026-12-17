@@ -3235,12 +3235,12 @@
     } catch (e) { console.warn('[battle] результат', e); }
     if (isPve && Sky.Pve && typeof Sky.Pve.onBattleResult === 'function') {
       try {
-        // В res уже лежат реально начисленные кристаллы (applyBattleResult).
+        // В res уже лежат реально начисленные алмазы (applyBattleResult).
         S.pveResult = Sky.Pve.onBattleResult(S.pve.id, res);
       } catch (e) { console.warn('[battle] PvE-результат', e); }
     }
-    /* Реальный ПвП: отчёт защитнику. Sky.Pvp отправит его только если бой
-       шёл по облачной базе и ещё не был отправлен. Для AI — no-op. */
+    /* Реальный бой на арене (облачная база): отчёт защитнику. Sky.Pvp
+       отправит его только если бой шёл по базе игрока. Для AI — no-op. */
     if (!isPve && Sky.Pvp && typeof Sky.Pvp.onBattleFinished === 'function') {
       try { Sky.Pvp.onBattleFinished(res); } catch (e) { console.warn('[battle] PvP-отчёт', e); }
     }
@@ -3941,7 +3941,7 @@
     if (!p) return parts;
     if ((p.gold | 0) > 0) parts.push('+' + fmtNum(p.gold) + ' золота');
     if ((p.elixir | 0) > 0) parts.push('+' + fmtNum(p.elixir) + ' эликсира');
-    if ((p.gems | 0) > 0) parts.push('+' + (p.gems | 0) + ' кр.');
+    if ((p.gems | 0) > 0) parts.push('+' + (p.gems | 0) + ' алм.');
     return parts;
   }
 
@@ -4044,11 +4044,11 @@
           if (gs > 0) bits.push('за новые звёзды +' + gs);
           if (gf > 0) bits.push('за первое прохождение +' + gf);
           pveHtml += '<div class="pve-res-crystals">' + iconSvg('i-gem') +
-            '<b>+' + gt + ' ' + (gt === 1 ? 'кристалл' : (gt >= 2 && gt <= 4 ? 'кристалла' : 'кристаллов')) + '</b>' +
+            '<b>+' + gt + ' ' + (gt === 1 ? 'алмаз' : (gt >= 2 && gt <= 4 ? 'алмаза' : 'алмазов')) + '</b>' +
             (bits.length ? '<small>' + bits.join(' · ') + '</small>' : '') + '</div>';
         } else if (r.stars >= 1) {
           pveHtml += '<div class="pve-res-crystals zero">' + iconSvg('i-gem') +
-            '<b>+0 кристаллов</b><small>новых звёзд нет</small></div>';
+            '<b>+0 алмазов</b><small>новых звёзд нет</small></div>';
         }
       }
       if (pr && !pr.first) {
@@ -4260,8 +4260,8 @@
   }
 
   function goHome() {
-    // Обучение: после первого ПвЕ-боя «Домой» ведёт прямо в деревню,
-    // чтобы сразу показать шаг «Построй пушку».
+    // Обучение: после первого боя в походе «Домой» ведёт прямо в деревню,
+    // чтобы сразу показать шаг «Построй Ядрострел».
     if (S.pve && Sky.State && Sky.State.game && Sky.State.game.tutorial === 3) {
       if (Sky.Scenes) Sky.Scenes.go('village');
       return;
@@ -6534,7 +6534,7 @@
       th = clamp(Math.round(th || 1), 1, C.MAX_TH || 10);
 
       let enemy = null;
-      /* Реальная ПвП-база из облака: параметры уже содержат готовый enemy
+      /* База игрока из облака (Арена): параметры уже содержат готовый enemy
          (buildings/walls/traps/loot). Ничего не генерируем и не масштабируем. */
       if (!S.pve && params.enemy && Array.isArray(params.enemy.buildings) &&
           params.enemy.buildings.length > 0) {
@@ -6553,7 +6553,7 @@
       }
       if (!enemy) enemy = fallbackEnemy(th);
       if (!enemy.th) enemy.th = th;
-      // Минимальный хук ПвП-матчмейкинга: лут/сложность под кубки. ПвЕ не затрагивается.
+      // Минимальный хук матчмейкинга арены: лут/сложность под кубки. Поход не затрагивается.
       if (S.match && Sky.Match && typeof Sky.Match.apply === 'function') {
         try { Sky.Match.apply(enemy, S.match); } catch (e) { console.warn('[battle] матчмейкинг', e); }
       }

@@ -169,7 +169,7 @@
         S.scheduleSave();
       }
       if ((S.game.tutorial || 0) === 3 && S.game.stats && S.game.stats.attacks > 0) {
-        this.advanceTutorial(4, 'Теперь построй пушку', 'i-hammer');
+        this.advanceTutorial(4, 'Теперь построй Ядрострел', 'i-hammer');
       }
     },
 
@@ -284,7 +284,7 @@
         return;
       }
       Sky.Audio.play('click');
-      // Обучение: первый бой — сразу ПвЕ-уровень 1, без выбора ПвП/ПвЕ.
+      // Обучение: первый бой — сразу первый уровень похода, без выбора режима.
       if ((S.game.tutorial || 0) === 3) {
         if (Sky.Pve && typeof Sky.Pve.start === 'function') {
           const r = Sky.Pve.start(1);
@@ -297,7 +297,7 @@
         }
         return;
       }
-      // Выбор режима: ПвП (случайная база) или ПвЕ (карта кампании)
+      // Выбор режима: Арена (случайная база) или Поход (карта островов)
       if (Sky.AttackUI && Sky.AttackUI.open) {
         Sky.AttackUI.open();
       } else {
@@ -2937,7 +2937,7 @@
         toast('Здесь нельзя строить', 'bad');
         return false;
       }
-      // В обучении пушку не оплачиваем и ставим сразу готовой.
+      // В обучении Ядрострел не оплачиваем и ставим сразу готовым.
       const freeCannon = (S.game.tutorial || 0) === 4 && st.type === 'cannon';
       const cost = S.buildCost(st.type);
       if (!freeCannon && cost && !S.canAfford(cost.cost, cost.currency)) {
@@ -3098,7 +3098,7 @@
       const can = free > 0 && !(o.end && o.end > S.now());
       wrap.innerHTML = '<div class="sheet-head"><div class="sheet-title-wrap">' +
         '<div class="sheet-title">' + (names[o.kind] || 'Препятствие') + '</div>' +
-        '<div class="sheet-sub">Награда: +1 кристалл</div></div>' +
+        '<div class="sheet-sub">Награда: +1 алмаз</div></div>' +
         '<button type="button" class="sky-close" data-close aria-label="Закрыть">✕</button></div>' +
         '<div class="sheet-actions"><div class="sheet-main">' +
         (can
@@ -3126,7 +3126,7 @@
       if (!def) return;
       const isTrap = def.category === 'trap';
       const instant = type === 'wall' || type === 'builder_hut' || isTrap;
-      // В обучении пушка бесплатна и ставится даже при исчерпанном лимите TH1.
+      // В обучении Ядрострел бесплатен и ставится даже при исчерпанном лимите TH1.
       const freeCannon = (S.game.tutorial || 0) === 4 && type === 'cannon';
       if (!S.unlocked(type)) { toast('Сначала улучши Цитадель', 'bad'); return; }
       if (isTrap) {
@@ -3189,7 +3189,7 @@
     updatePlaceBar() {
       const costEl = document.getElementById('pb-cost');
       if (!costEl || !this.placing) return;
-      // Пушка в обучении бесплатна — не пугаем ценой 250 золота.
+      // Ядрострел в обучении бесплатен — не пугаем ценой 250 золота.
       if ((S.game.tutorial || 0) === 4 && this.placing.type === 'cannon') {
         costEl.textContent = 'Бесплатно';
         costEl.style.color = '#9fe6a0';

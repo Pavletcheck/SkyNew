@@ -288,7 +288,7 @@
   text-align: center;
 }
 .pve-note svg { width: 22px; height: 22px; flex: none; }
-.pve-best { font-size: 13px; font-weight: 700; color: var(--dim); }
+.pve-best { font-size: 13px; font-weight: 700; color: #e6eeff; }
 .pve-best b { color: #ffe9a8; }
 .pve-lock {
   display: flex;
@@ -382,7 +382,7 @@
 .pve-lv { width: 100%; }
 .pve-lv-name { color: #fff7dd; font-weight: 900; text-shadow: 0 2px 0 rgba(0, 0, 0, .25); }
 .pve-lv-region { color: #dbe6ff; }
-.pve-best { color: #d8e3f8; line-height: 1.3; }
+.pve-best { color: #e6eeff; line-height: 1.3; }
 .pve-best b { color: #ffe9a8; }
 .pve-legend {
   display: flex;
@@ -424,20 +424,20 @@
 .pve-reward-row { gap: 12px; }
 .pve-rw { flex-direction: column; gap: 0; line-height: 1.05; font-size: 17px; }
 .pve-rw svg { width: 24px; height: 24px; }
-.pve-rw small { font-size: 10px; font-weight: 700; color: #d8e3f8; opacity: .9; }
+.pve-rw small { font-size: 11px; font-weight: 700; color: #e6eeff; opacity: .95; }
 .pve-rw.gold b { color: #ffe9a8; }
 .pve-rw.elixir b { color: #9FE6FF; }
 .pve-rw.dark b { color: #cbb6ff; }
 .pve-rw.gem b { color: #bff2ff; }
-.pve-reward-sub { margin-top: 6px; text-align: center; font-size: 11px; font-weight: 800; color: #ffdf9a; }
+.pve-reward-sub { margin-top: 7px; text-align: center; font-size: 12px; font-weight: 800; color: #ffe9a8; }
 .pve-repeat-note {
   width: 100%;
   padding: 9px 11px;
   border-radius: 13px;
   background: rgba(10, 17, 32, .42);
-  border: 1.5px solid rgba(255, 255, 255, .08);
-  color: #dbe6ff;
-  font-size: 12px;
+  border: 1.5px solid rgba(255, 255, 255, .1);
+  color: #e8effb;
+  font-size: 12.5px;
   font-weight: 700;
   line-height: 1.35;
   text-align: center;
@@ -646,13 +646,15 @@
 .pve-regions {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  max-height: 58vh;
+  gap: 9px;
+  max-height: 64vh;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   padding: 2px 2px 4px;
 }
-.pve-regions-note { font-size: 12px; font-weight: 700; color: #cfe0ff; line-height: 1.3; text-align: center; }
+.pve-regions-note { font-size: 12.5px; font-weight: 800; color: #e6eeff; line-height: 1.3; text-align: center; }
 .pve-region-card {
+  flex: 0 0 auto;
   border-radius: 15px;
   background: rgba(10, 17, 32, .45);
   border: 2px solid rgba(255, 255, 255, .09);
@@ -666,7 +668,7 @@
   align-items: center;
   gap: 5px 8px;
   width: 100%;
-  padding: 9px 10px;
+  padding: 10px 11px;
   border: 0;
   background: linear-gradient(180deg, rgba(58, 76, 115, .72), rgba(30, 41, 66, .86));
   color: #f3f6ff;
@@ -675,16 +677,20 @@
   cursor: pointer;
 }
 .pve-region-th {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 900;
   letter-spacing: .3px;
   text-transform: uppercase;
   color: #ffe9a8;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 209, 87, .14);
+  border: 1.5px solid rgba(255, 209, 87, .4);
 }
-.pve-region-name { flex: 1 1 120px; min-width: 0; font-size: 15px; font-weight: 900; overflow-wrap: anywhere; }
-.pve-region-stars { display: inline-flex; align-items: center; gap: 3px; font-size: 13px; font-weight: 900; color: #ffe9a8; }
-.pve-region-stars svg { width: 16px; height: 16px; }
-.pve-region-status { font-size: 11px; font-weight: 800; color: #dbe6ff; }
+.pve-region-name { flex: 1 1 120px; min-width: 0; font-size: 16px; font-weight: 900; overflow-wrap: anywhere; }
+.pve-region-stars { display: inline-flex; align-items: center; gap: 3px; font-size: 14px; font-weight: 900; color: #ffe9a8; }
+.pve-region-stars svg { width: 17px; height: 17px; }
+.pve-region-status { font-size: 12px; font-weight: 800; color: #e6eeff; }
 .pve-region-card.locked .pve-region-status { color: #ffb3a8; }
 .pve-region-card.done .pve-region-status { color: #8bea9c; }
 .pve-region-boss {
@@ -692,37 +698,59 @@
   align-items: center;
   gap: 4px;
   flex-basis: 100%;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
-  color: #d8e3f8;
+  color: #e6eeff;
+  line-height: 1.25;
 }
-.pve-region-boss svg { width: 14px; height: 14px; }
-.pve-region-levels { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; padding: 6px; }
+.pve-region-boss svg { width: 15px; height: 15px; flex: none; }
+.pve-region-levels { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; padding: 7px; }
 .pve-region-lv {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 1px;
+  justify-content: center;
+  gap: 3px;
   min-width: 0;
-  padding: 6px 3px;
-  border-radius: 10px;
-  border: 1.5px solid rgba(255, 255, 255, .1);
-  background: rgba(0, 0, 0, .24);
+  min-height: 76px;
+  padding: 8px 4px;
+  border-radius: 12px;
+  border: 2px solid rgba(255, 255, 255, .1);
+  background: rgba(0, 0, 0, .26);
   color: #e6eeff;
   font: inherit;
   cursor: pointer;
 }
-.pve-region-lv b { font-size: 13px; font-weight: 900; }
-.pve-region-lv span { max-width: 100%; font-size: 9.5px; font-weight: 700; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pve-region-lv small { font-size: 9px; font-weight: 800; color: #cfe0ff; white-space: nowrap; }
+.pve-region-lv b { font-size: 17px; font-weight: 900; line-height: 1; }
+.pve-region-lv span {
+  display: -webkit-box;
+  max-width: 100%;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.pve-region-lv small {
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 1.1;
+  color: #d6e2f7;
+  white-space: normal;
+  text-align: center;
+}
 .pve-region-lv.done { border-color: rgba(84, 201, 107, .55); background: rgba(84, 201, 107, .15); }
 .pve-region-lv.done small { color: #8bea9c; }
 .pve-region-lv.open { border-color: rgba(255, 209, 87, .5); }
 .pve-region-lv.open small { color: #ffe9a8; }
-.pve-region-lv.locked { opacity: .78; }
+.pve-region-lv.locked { opacity: .82; }
 .pve-region-lv.boss b { color: #ffd257; }
-@media (max-width: 380px) {
-  .pve-region-levels { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 430px) {
+  .pve-region-levels { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .pve-region-lv { min-height: 68px; }
 }
 
 /* ============ итоги кампании ============ */

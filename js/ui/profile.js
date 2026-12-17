@@ -38,21 +38,6 @@
     return (d && d.name) || 'Цитадель';
   }
 
-  /* Открыть «Совет и приказ дня» из профиля. Другой модуль может дать
-     Sky.Quests.open(view); если экспорта ещё нет — жмём на плавающую
-     кнопку заданий (fallback). */
-  function openCouncil() {
-    const Q = Sky.Quests;
-    if (Q && typeof Q.open === 'function') {
-      try { Q.open('council'); return true; } catch (e) { /* fallback */ }
-    }
-    const fab = document.querySelector('.sky-quests');
-    if (fab && typeof fab.click === 'function') {
-      try { fab.click(); return true; } catch (e) { /* ignore */ }
-    }
-    return false;
-  }
-
   function leagueInfo(trophies) {
     if (Sky.Leagues) return Sky.Leagues.progress(trophies);
     return {
@@ -166,6 +151,8 @@
     '.prof-shield svg{width:30px;height:30px;flex:none;}',
     '.prof-shield b{color:#bfe0ff;}',
 
+    '.prof-progress-btn{width:100%;min-height:64px;margin:0 0 10px;font-size:20px;border-radius:18px;}',
+    '.prof-progress-btn svg{width:30px;height:30px;flex:none;}',
     '.prof-chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:10px;}',
     '.prof-chip{display:flex;align-items:center;gap:7px;min-width:0;background:rgba(0,0,0,.22);',
     '  border-radius:14px;padding:8px 10px;font-size:13px;color:var(--dim);line-height:1.1;}',
@@ -623,15 +610,22 @@
     if (!el) return;
     const m = model();
     if (!m) { closeProfile(true); return; }
+    let activeAct = null;
+    try {
+      const ae = document.activeElement;
+      if (ae && el.contains && el.contains(ae) && ae.getAttribute) {
+        activeAct = ae.getAttribute('data-act');
+      }
+    } catch (e) { activeAct = null; }
     const xi = m.xp;
     const xpLine = xi.max
       ? 'Максимальный уровень'
-      : 'До ур. ' + (m.level + 1) + ': ' + fmt(Math.max(0, xi.need - xi.into)) + ' XP';
+      : 'До ур. ' + (m.level + 1) + ': ' + fmt(Math.max(0, xi.need - xi.into)) + ' опыта';
     const avSrc = avatarSrc(m.avatar);
 
     el.innerHTML = [
       '<div class="prof-head">',
-      '  <div class="prof-title">Профиль</div>',
+      '  <div class="prof-title" id="sky-prof-title">Профиль</div>',
       '  <button type="button" class="sky-close" data-close aria-label="Закрыть">' + icon('x') + '</button>',
       '</div>',
       '<div class="prof-body">',
@@ -645,7 +639,7 @@
         '<button type="button" class="prof-name-btn' + (m.canName ? '' : ' is-disabled') +
         '" data-act="name" aria-label="Изменить имя"' + (m.canName ? '' : ' aria-disabled="true"') +
         '>' + pencilSVG('') + '</button></div>',
-      '      <div class="prof-xp-line"><b>' + fmt(xi.xp || 0) + ' XP</b><span>' + xpLine + '</span></div>',
+      '      <div class="prof-xp-line"><b>' + fmt(xi.xp || 0) + ' опыта</b><span>' + xpLine + '</span></div>',
       '      <span class="prof-xp-bar"><i style="width:' + (xi.pct || 0) + '%"></i></span>',
       '    </div>',
       '  </div>',
@@ -661,12 +655,9 @@
       statHTML('star', 'Звёзды', fmt(m.stats.stars)),
       statHTML('gold', 'Лут', fmt(m.stats.loot)),
       '  </div>',
-      '  <div class="prof-sec">' + icon('star') + '<span>Награды и дела</span></div>',
+      '  <button type="button" class="btn btn-primary prof-progress-btn" data-act="progress">' + icon('compass') + '<span>Прогресс</span></button>',
+      '  <div class="prof-sec">' + icon('gear') + '<span>Настройки и помощь</span></div>',
       '  <div class="prof-actions">',
-      '    <button type="button" class="btn btn-green prof-action" data-act="council">' + icon('star') + '<span>Совет и приказ дня</span></button>',
-      '    <button type="button" class="btn btn-green prof-action" data-act="ach">' + icon('star') + '<span>Достижения</span></button>',
-      '    <button type="button" class="btn btn-dark prof-action" data-act="defense">' + icon('shield') + '<span>Журнал бурь</span></button>',
-      '    <button type="button" class="btn btn-green prof-action" data-act="battles">' + icon('swords') + '<span>Журнал боёв</span></button>',
       '    <button type="button" class="btn btn-dark prof-action" data-act="settings">' + icon('gear') + '<span>Настройки</span></button>',
       '    <button type="button" class="btn btn-dark prof-action" data-act="how">' + icon('check') + '<span>Как играть</span></button>',
       '    <button type="button" class="btn btn-dark prof-action" data-act="support">' + icon('people') + '<span>Поддержка</span></button>',
@@ -696,43 +687,15 @@
       btn.addEventListener('click', function (ev) {
         ev.stopPropagation();
         const act = btn.getAttribute('data-act');
-        if (act === 'council') {
+        if (act === 'progress') {
           sfx('click');
-          closeProfile(true);
-          if (!openCouncil()) {
-            UI.toast('Совет острова откроется после загрузки деревни', 'bad', '#i-star');
+          if (typeof UI.openProgress === 'function') {
+            try { UI.openProgress('now'); return; } catch (e) { /* fallback ниже */ }
           }
-          return;
-        }
-        if (act === 'ach') {
-          sfx('click');
-          if (Sky.openAchievements) Sky.openAchievements();
-          else UI.toast('Достижения загружаются…', 'bad', '#i-star');
-          return;
-        }
-        if (act === 'battles') {
-          sfx('click');
-          if (Sky.Pvp && typeof Sky.Pvp.openJournal === 'function') {
-            try { closeProfile(true); Sky.Pvp.openJournal(); return; } catch (e) { /* заглушка */ }
+          if (Sky.Quests && typeof Sky.Quests.open === 'function') {
+            try { Sky.Quests.open('quests'); return; } catch (e) { /* fallback ниже */ }
           }
-          UI.toast('Журнал боёв загружается…', 'bad', '#i-swords');
-          return;
-        }
-        if (act === 'defense') {
-          sfx('click');
-          if (typeof UI.openDefense === 'function') {
-            try { closeProfile(true); UI.openDefense(); return; } catch (e) { /* показываем заглушку */ }
-          }
-          UI.modal({
-            title: 'Журнал бурь',
-            icon: '#i-shield',
-            bodyHTML: '<div class="prof-note">' + icon('shield') +
-              '<span>Пока тихо. Здесь появятся отчёты о защите острова.</span></div>' +
-              '<div class="prof-note">' + icon('clock') +
-              '<span>Загляни позже — совет острова следит за порядком.</span></div>',
-            actions: [{ label: 'Понятно', kind: 'primary', icon: '#i-check' }],
-            dismissible: true
-          });
+          UI.toast('Прогресс загружается…', 'bad', '#i-compass');
           return;
         }
         if (act === 'settings') {
@@ -815,6 +778,12 @@
         }
       });
     });
+    if (activeAct) {
+      try {
+        const restore = el.querySelector('[data-act="' + activeAct + '"]');
+        if (restore && typeof restore.focus === 'function') restore.focus({ preventScroll: true });
+      } catch (e) { /* ignore */ }
+    }
   }
 
   let el = null;
@@ -822,6 +791,71 @@
   let hadDock = false;
   let dockWasHidden = false;
   let fromLoaderMode = false;
+  let openerEl = null;
+  let inertSaved = [];
+
+  const INERT_SKIP_IDS = { 'modal-root': 1, 'toast-root': 1 };
+
+  function profileFocusables() {
+    if (!el || typeof el.querySelectorAll !== 'function') return [];
+    let nodes;
+    try {
+      nodes = el.querySelectorAll('a[href],button:not([disabled]),textarea:not([disabled]),input:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])');
+    } catch (e) { return []; }
+    const out = [];
+    for (let i = 0; i < nodes.length; i++) {
+      const n = nodes[i];
+      if (!n || n.hidden) continue;
+      if (n.getAttribute && n.getAttribute('aria-hidden') === 'true') continue;
+      if (typeof n.getClientRects === 'function' && n.getClientRects().length === 0 &&
+          n.offsetParent === null) continue;
+      out.push(n);
+    }
+    return out;
+  }
+
+  function setProfileBackgroundInert(on) {
+    if (on) {
+      inertSaved = [];
+      let node = el;
+      while (node && node !== document.body && node.parentNode) {
+        const parent = node.parentNode;
+        const kids = parent.children || [];
+        for (let i = 0; i < kids.length; i++) {
+          const sib = kids[i];
+          if (!sib || sib === node) continue;
+          if (sib.id && INERT_SKIP_IDS[sib.id]) continue;
+          const tag = sib.tagName;
+          if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'LINK' ||
+              tag === 'TEMPLATE' || tag === 'NOSCRIPT') continue;
+          let wasInert = false;
+          let oldAria = null;
+          try { wasInert = !!(sib.hasAttribute && sib.hasAttribute('inert')); } catch (e) { wasInert = false; }
+          try { oldAria = sib.getAttribute ? sib.getAttribute('aria-hidden') : null; } catch (e) { oldAria = null; }
+          inertSaved.push({ el: sib, inert: wasInert, aria: oldAria });
+          try { sib.setAttribute('aria-hidden', 'true'); } catch (e) { /* ignore */ }
+          try { sib.setAttribute('inert', ''); } catch (e) { /* ignore */ }
+          try { if ('inert' in sib) sib.inert = true; } catch (e) { /* ignore */ }
+        }
+        node = parent;
+      }
+    } else {
+      for (let i = 0; i < inertSaved.length; i++) {
+        const rec = inertSaved[i];
+        if (!rec || !rec.el) continue;
+        if (rec.aria == null) {
+          try { rec.el.removeAttribute('aria-hidden'); } catch (e) { /* ignore */ }
+        } else {
+          try { rec.el.setAttribute('aria-hidden', rec.aria); } catch (e) { /* ignore */ }
+        }
+        if (!rec.inert) {
+          try { rec.el.removeAttribute('inert'); } catch (e) { /* ignore */ }
+          try { if ('inert' in rec.el) rec.el.inert = false; } catch (e) { /* ignore */ }
+        }
+      }
+      inertSaved = [];
+    }
+  }
 
   function startShieldTimer() {
     if (shieldTimer) { clearInterval(shieldTimer); shieldTimer = null; }
@@ -869,6 +903,7 @@
     if (UI.closeArmy) UI.closeArmy();
 
     fromLoaderMode = fromLoader;
+    openerEl = document.activeElement || null;
     if (fromLoader) {
       // Лоадер ещё видим: док/сцена не трогаем, профиль вешаем на #app,
       // чтобы он не оказался внутри скрытого #ui.
@@ -882,6 +917,10 @@
 
     el = document.createElement('div');
     el.className = 'sky-profile panel' + (fromLoader ? ' sky-profile--loader' : '');
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-modal', 'true');
+    el.setAttribute('aria-labelledby', 'sky-prof-title');
+    el.setAttribute('tabindex', '-1');
     const host = fromLoader
       ? (document.getElementById('app') || document.body)
       : sceneUI();
@@ -889,6 +928,8 @@
     document.body.classList.add('sky-profile-open');
     if (fromLoader) document.body.classList.add('sky-profile-loading');
     render();
+    setProfileBackgroundInert(true);
+    try { el.focus({ preventScroll: true }); } catch (e) { try { el.focus(); } catch (e2) { /* ignore */ } }
     sfx('open');
   }
 
@@ -896,6 +937,7 @@
     if (!el) return;
     const wasFromLoader = fromLoaderMode;
     if (shieldTimer) { clearInterval(shieldTimer); shieldTimer = null; }
+    setProfileBackgroundInert(false);
     if (el.parentNode) el.parentNode.removeChild(el);
     el = null;
     fromLoaderMode = false;
@@ -906,6 +948,15 @@
       UI.setDockVisible(!dockWasHidden);
     }
     hadDock = false;
+    const target = openerEl;
+    openerEl = null;
+    if (target && typeof target.focus === 'function') {
+      let connected = false;
+      try { connected = document.body && document.body.contains ? document.body.contains(target) : true; } catch (e) { connected = false; }
+      if (connected) {
+        try { target.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+      }
+    }
     if (!silent) sfx('click');
   }
 
@@ -921,11 +972,31 @@
   }
 
   document.addEventListener('keydown', function (ev) {
-    if (ev.key !== 'Escape' && ev.key !== 'Esc') return;
     if (!el) return;
-    // если сверху открыта модалка — сначала закрываем её (это делает panels.js)
+    // если сверху открыта модалка — клавиши обрабатывает panels.js
     if (document.querySelector('#modal-root .modal-bg')) return;
-    ev.preventDefault();
-    closeProfile();
+    if (ev.key === 'Escape' || ev.key === 'Esc') {
+      ev.preventDefault();
+      closeProfile();
+      return;
+    }
+    if (ev.key !== 'Tab') return;
+    const items = profileFocusables();
+    if (!items.length) {
+      ev.preventDefault();
+      try { el.focus(); } catch (e) { /* ignore */ }
+      return;
+    }
+    const active = document.activeElement;
+    const idx = items.indexOf(active);
+    if (ev.shiftKey) {
+      if (idx <= 0) {
+        ev.preventDefault();
+        try { items[items.length - 1].focus(); } catch (e) { /* ignore */ }
+      }
+    } else if (idx === -1 || idx === items.length - 1) {
+      ev.preventDefault();
+      try { items[0].focus(); } catch (e) { /* ignore */ }
+    }
   });
 })();

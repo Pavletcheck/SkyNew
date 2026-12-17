@@ -20,8 +20,11 @@
   const TOKEN_KEY = 'skyname_cloud_token_v1';
   const META_KEY = 'skyname_cloud_meta_v1';
   const CONFLICT_KEY = 'skyname_cloud_conflict_v1';
+  const CONFLICT_PREV_KEY = 'skyname_cloud_conflict_prev_v1';
+  const CONFLICT_ARCHIVE_KEY = 'skyname_cloud_conflict_archive_v1';
   const FORCE_SERVER_KEY = 'skyname_cloud_force_server_v1';
   const BACKUP_KEY = 'skyname_cloud_backup_before_import_v1';
+  const BACKUP_PREV_KEY = 'skyname_cloud_backup_before_import_prev_v1';
   const PUSH_DELAY = 12000;
   const RETRY_DELAY = 30000;
   const FETCH_TIMEOUT = 8000;
@@ -51,6 +54,94 @@
   Cloud._resolving = false;
   Cloud._reloadTimer = 0;
   Cloud._channel = null;
+  Cloud._deferred = false;
+  Cloud.deferred = false;
+  Cloud._connecting = false;
+  Cloud._gen = 0;
+  Cloud._initAbort = null;
+  Cloud._reconnectPromise = null;
+  Cloud._conflictReason = '';
+
+  /* Отмена запланированного retry (успешная отправка/импорт/восстановление). */
+  function clearRetry() {
+    if (Cloud._retry) {
+      try { clearTimeout(Cloud._retry); } catch (e) { /* ignore */ }
+      Cloud._retry = 0;
+    }
+  }
+
+  function clearQueueTimer() {
+    if (Cloud._timer) {
+      try { clearTimeout(Cloud._timer); } catch (e) { /* ignore */ }
+      Cloud._timer = 0;
+    }
+  }
+
+  function setDeferred(v) {
+    Cloud._deferred = !!v;
+    Cloud.deferred = !!v;
+  }
+
+  /* Каноническое сравнение сейвов без изменчивых мета-полей: lastSeen и
+     offlineSummary не должны делать локальный сейв «новым» на облаке. */
+  function canonicalSave(value, skipTop, isTop) {
+    if (value === null || typeof value !== 'object') return JSON.stringify(value);
+    if (Array.isArray(value)) {
+      const parts = [];
+      for (let i = 0; i < value.length; i++) parts.push(canonicalSave(value[i], null, false));
+      return '[' + parts.join(',') + ']';
+    }
+    const keys = Object.keys(value).filter(function (k) {
+      if (isTop && skipTop && skipTop[k]) return false;
+      return true;
+    }).sort();
+    const parts = [];
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      parts.push(JSON.stringify(k) + ':' + canonicalSave(value[k], null, false));
+    }
+    return '{' + parts.join(',') + '}';
+  }
+
+  function sameSave(a, b) {
+    if (!a || !b) return !a && !b;
+    try {
+      const skip = { lastSeen: true, offlineSummary: true };
+      return canonicalSave(a, skip, true) === canonicalSave(b, skip, true);
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /* Сохранение конфликтного бэкапа без безвозвратной потери старых:
+     предыдущий CONFLICT_KEY уходит в CONFLICT_PREV_KEY (и архив до 5). */
+  function pushConflictArchive(raw) {
+    if (!raw) return;
+    let archive = [];
+    try {
+      const parsed = JSON.parse(readLS(CONFLICT_ARCHIVE_KEY) || '[]');
+      if (Array.isArray(parsed)) archive = parsed;
+    } catch (e) { archive = []; }
+    if (archive[archive.length - 1] === raw) return;
+    archive.push(raw);
+    while (archive.length > 5) archive.shift();
+    writeLS(CONFLICT_ARCHIVE_KEY, JSON.stringify(archive));
+  }
+
+  function backupConflict(raw) {
+    if (!raw) return '';
+    const current = readLS(CONFLICT_KEY);
+    if (current && current !== raw) {
+      const prev = readLS(CONFLICT_PREV_KEY);
+      if (prev !== current) {
+        if (prev) pushConflictArchive(prev);
+        writeLS(CONFLICT_PREV_KEY, current);
+      }
+      pushConflictArchive(current);
+    }
+    writeLS(CONFLICT_KEY, raw);
+    return CONFLICT_KEY;
+  }
 
   function isHex(value, len) {
     return typeof value === 'string' && value.length === len && /^[a-f0-9]+$/.test(value);
@@ -130,11 +221,21 @@
 
   /* Перезагрузка только в безопасный момент: бой нельзя прерывать
      (потеряется прогресс сцены и отчёт защитнику). Ждём выхода из боя. */
+  function snapshotBeforeReload() {
+    try {
+      if (readLS(FORCE_SERVER_KEY) === '1' || Cloud._resolving) {
+        const latest = Cloud._dirty || Cloud.localRaw;
+        if (latest) backupConflict(latest);
+      }
+    } catch (e) { /* ignore */ }
+  }
+
   function scheduleReload(delay) {
     if (Cloud._reloadTimer) return;
     const wait = typeof delay === 'number' ? delay : 700;
     setTimeout(function () {
       if (!inBattle()) {
+        snapshotBeforeReload();
         try { window.location.reload(); } catch (e) { /* ignore */ }
         return;
       }
@@ -145,18 +246,27 @@
         if (battle) return;
         clearInterval(Cloud._reloadTimer);
         Cloud._reloadTimer = 0;
+        snapshotBeforeReload();
         try { window.location.reload(); } catch (e) { /* ignore */ }
       }, 2000);
     }, wait);
   }
 
-  /* Сервер оказался новее: локальную копию — в CONFLICT_KEY, игрока —
-     понятным событием/тостом, без молчаливой потери прогресса. */
+  /* Сервер оказался новее: локальную копию — в CONFLICT_KEY (с сохранением
+     предыдущего бэкапа), игрока — понятным событием/тостом, без молчаливой
+     потери прогресса. */
   function noteServerWins(localRaw, reason) {
     if (!localRaw) return;
-    writeLS(CONFLICT_KEY, localRaw);
+    backupConflict(localRaw);
     Cloud.conflict = true;
-    try { Sky.Bus.emit('cloud:server-wins', { rev: Cloud.rev, reason: reason || 'server' }); } catch (e) { /* ignore */ }
+    Cloud._conflictReason = reason || 'server';
+    try {
+      Sky.Bus.emit('cloud:server-wins', {
+        rev: Cloud.rev,
+        reason: reason || 'server',
+        backupKey: CONFLICT_KEY
+      });
+    } catch (e) { /* ignore */ }
     if (Sky.UI && Sky.UI.toast) {
       Sky.UI.toast('Загружен прогресс с другого устройства. Локальная копия сохранена.', 'bad', '#i-clock');
     }
@@ -235,12 +345,29 @@
       if (typeof AbortController === 'function') {
         const ctrl = new AbortController();
         init.signal = ctrl.signal;
-        const t = setTimeout(function () { ctrl.abort(); }, FETCH_TIMEOUT);
+        let onAbort = null;
+        if (opts.signal) {
+          if (opts.signal.aborted) {
+            try { ctrl.abort(); } catch (e) { /* ignore */ }
+          } else if (typeof opts.signal.addEventListener === 'function') {
+            onAbort = function () { try { ctrl.abort(); } catch (e) { /* ignore */ } };
+            try { opts.signal.addEventListener('abort', onAbort); } catch (e) { onAbort = null; }
+          }
+        }
+        const cleanup = function () {
+          if (onAbort && opts.signal && typeof opts.signal.removeEventListener === 'function') {
+            try { opts.signal.removeEventListener('abort', onAbort); } catch (e) { /* ignore */ }
+          }
+          onAbort = null;
+        };
+        const t = setTimeout(function () { try { ctrl.abort(); } catch (e) { /* ignore */ } }, FETCH_TIMEOUT);
         return fetch(url, init).then(function (res) {
           clearTimeout(t);
+          cleanup();
           return res;
         }, function (err) {
           clearTimeout(t);
+          cleanup();
           throw err;
         });
       }
@@ -286,6 +413,27 @@
   }
 
   Cloud.init = function (localRaw) {
+    Cloud._gen = (Cloud._gen || 0) + 1;
+    const gen = Cloud._gen;
+    const stale = function () { return gen !== Cloud._gen; };
+    const staleResult = function () {
+      return { stale: true, save: null, rev: 0, credited: 0, pushLocal: false, offline: true };
+    };
+    setDeferred(false);
+    Cloud._connecting = true;
+    clearRetry();
+    clearQueueTimer();
+    try { if (Cloud._initAbort) Cloud._initAbort.abort(); } catch (e) { /* ignore */ }
+    Cloud._initAbort = (typeof AbortController === 'function') ? new AbortController() : null;
+    const signal = Cloud._initAbort ? Cloud._initAbort.signal : undefined;
+    const finishBind = function (res) {
+      if (stale()) return staleResult();
+      Cloud._connecting = false;
+      if (gen === Cloud._gen && Cloud._initAbort) Cloud._initAbort = null;
+      Cloud._bind();
+      return res;
+    };
+
     const vk = vkParams();
     Cloud.localRaw = localRaw || null;
     Cloud.save = null;
@@ -299,10 +447,11 @@
       Cloud.mode = 'vk';
       Cloud.playerKey = 'vk:' + vk.vk_user_id;
       Cloud.enabled = true;
-      return Cloud._pull().then(function (res) {
-        Cloud._bind();
-        return res;
-      });
+      return Cloud._pull({ gen: gen, signal: signal }).catch(function () {
+        if (stale()) return staleResult();
+        Cloud.offline = true;
+        return Cloud._offlineResult();
+      }).then(finishBind);
     }
 
     Cloud.mode = 'web';
@@ -313,8 +462,10 @@
 
     return requestJson('/save/register', {
       method: 'POST',
-      body: { player: Cloud.playerKey, token: token }
+      body: { player: Cloud.playerKey, token: token },
+      signal: signal
     }).then(function (res) {
+      if (stale()) return staleResult();
       if (res.status === 404 || res.status === 405) {
         Cloud.enabled = false;
         return Cloud._offlineResult();
@@ -324,14 +475,71 @@
         if (window.console) console.warn('[cloud] регистрация не удалась', res.status, res.json);
         return Cloud._offlineResult();
       }
-      return Cloud._pull();
+      return Cloud._pull({ gen: gen, signal: signal });
     }).catch(function () {
+      if (stale()) return staleResult();
       Cloud.offline = true;
       return Cloud._offlineResult();
-    }).then(function (res) {
-      Cloud._bind();
+    }).then(finishBind);
+  };
+
+  /* Таймаут старта в main.js: отменяем текущую попытку (generation+abort),
+     не теряя локальный сейв. Повторная попытка — на следующем flush /
+     visibility / online (см. reconnect и _bind). */
+  Cloud.cancelInit = function () {
+    Cloud._gen = (Cloud._gen || 0) + 1;
+    Cloud._connecting = false;
+    try { if (Cloud._initAbort) Cloud._initAbort.abort(); } catch (e) { /* ignore */ }
+    Cloud._initAbort = null;
+    Cloud.enabled = false;
+    Cloud.offline = true;
+    setDeferred(true);
+    clearRetry();
+    clearQueueTimer();
+    Cloud._bind();
+  };
+
+  Cloud.reconnect = function () {
+    if (Cloud._reconnectPromise) return Cloud._reconnectPromise;
+    if (Cloud.enabled && !Cloud._deferred) return Promise.resolve({ ok: true, skipped: true });
+    const raw = Cloud._dirty || Cloud.localRaw;
+    setDeferred(false);
+    Cloud._reconnectPromise = Cloud.init(raw).then(function (res) {
+      Cloud._reconnectPromise = null;
+      if (!res || res.stale) {
+        setDeferred(true);
+        return res || { ok: false, offline: true };
+      }
+      if (!Cloud.enabled) {
+        setDeferred(true);
+        return res;
+      }
+      if (res.offline) {
+        setDeferred(true);
+        Cloud.enabled = false;
+        return res;
+      }
+      if (res.pushLocal) {
+        const latest = Cloud._dirty || Cloud.localRaw || raw;
+        if (latest) {
+          return Cloud.push(latest, { rev: res.rev }).then(function (pr) {
+            return Object.assign({}, res, { pushed: pr });
+          });
+        }
+      }
+      if (Cloud.conflict) {
+        /* Сервер отличается от локального: _pullNow уже сохранил бэкап,
+           перезагрузимся в безопасный момент на серверный сейв. */
+        Cloud.resolveConflict();
+      }
       return res;
+    }, function () {
+      Cloud._reconnectPromise = null;
+      setDeferred(true);
+      Cloud.enabled = false;
+      return { ok: false, offline: true, error: 'reconnect_failed' };
     });
+    return Cloud._reconnectPromise;
   };
 
   Cloud._offlineResult = function () {
@@ -345,24 +553,34 @@
     };
   };
 
-  Cloud._pull = function () {
-    return withSyncLock(function () { return Cloud._pullNow(); });
+  Cloud._pull = function (options) {
+    return withSyncLock(function () { return Cloud._pullNow(options); });
   };
 
-  Cloud._pullNow = function () {
+  Cloud._pullNow = function (options) {
+    const opts = options || {};
+    const gen = opts.gen != null ? opts.gen : Cloud._gen;
+    const stale = function () { return gen !== Cloud._gen; };
+    const staleResult = function () {
+      return { stale: true, save: null, rev: 0, credited: 0, pushLocal: false, offline: true };
+    };
+    const signal = opts.signal ||
+      (Cloud._initAbort && Cloud._initAbort.signal ? Cloud._initAbort.signal : undefined);
     /* POST: токен сейва не должен попадать в query/access-логи.
        GET-вариант остаётся на сервере для старых клиентов. */
     let pending;
     if (Cloud.mode === 'vk') {
-      pending = requestJson('/save/get', { method: 'POST', body: { vk: vkParams() } });
+      pending = requestJson('/save/get', { method: 'POST', body: { vk: vkParams() }, signal: signal });
     } else {
       pending = requestJson('/save/get', {
         method: 'POST',
-        body: { player: Cloud.playerKey, token: readLS(TOKEN_KEY) }
+        body: { player: Cloud.playerKey, token: readLS(TOKEN_KEY) },
+        signal: signal
       });
     }
 
     return pending.then(function (res) {
+      if (stale()) return staleResult();
       if (res.status === 404 || res.status === 405) {
         Cloud.enabled = false;
         return Cloud._offlineResult();
@@ -411,12 +629,18 @@
         };
       }
 
+      if (stale()) return staleResult();
       /* Локальный прогресс, накопленный офлайн, не должен потеряться:
-         если сервер не менялся с прошлой синхронизации, а локальный сейв
-         новее — отправляем его. Иначе побеждает сервер. */
-      const localNewer = !!(meta && meta.playerKey === Cloud.playerKey &&
-        meta.rev === Cloud.rev && local &&
-        Number(local.lastSeen) > (Number(meta.syncedAt) || 0) + 1500);
+         сервер не менялся с прошлой синхронизации (rev совпадает с meta),
+         а локальный сейв отличается по существу — отправляем его.
+         lastSeen/offlineSummary не считаются изменением. Иначе побеждает
+         сервер; при отсутствии/повреждении meta или расхождении локальная
+         копия обязательно бэкапится (CONFLICT_KEY + событие), не молча. */
+      const metaValid = !!(meta && meta.playerKey === Cloud.playerKey &&
+        Number.isFinite(Number(meta.rev)));
+      const differs = !!(local && serverSave && !sameSave(local, serverSave));
+      const localNewer = !!(metaValid && Number(meta.rev) === Cloud.rev &&
+        local && differs);
 
       if (localNewer) {
         Cloud.save = local;
@@ -430,12 +654,14 @@
         };
       }
 
-      /* Сервер ушёл вперёд с прошлой синхронизации — вероятно, играли в
-         другой вкладке/на другом устройстве. Локальную копию не теряем. */
-      const serverAdvanced = !!(meta && meta.playerKey === Cloud.playerKey &&
-        Cloud.rev > (Number(meta.rev) || 0));
-      const differs = !!local && JSON.stringify(local) !== JSON.stringify(serverSave);
-      if (serverAdvanced && differs) noteServerWins(Cloud.localRaw, 'rev');
+      if (differs) {
+        let reason = 'rev';
+        if (!metaValid) reason = 'no_meta';
+        else if (Number(meta.rev) !== Cloud.rev) {
+          reason = Cloud.rev > Number(meta.rev) ? 'rev' : 'rev_mismatch';
+        }
+        noteServerWins(Cloud.localRaw, reason);
+      }
 
       Cloud.save = serverSave;
       metaWrite(Cloud.rev, Cloud.updatedAt);
@@ -447,6 +673,7 @@
         offline: false
       };
     }).catch(function () {
+      if (stale()) return staleResult();
       Cloud.offline = true;
       return Cloud._offlineResult();
     });
@@ -478,6 +705,8 @@
         Cloud.credited = Math.max(0, Math.floor(Number(res.json.credited) || 0));
         Cloud._lastPushed = raw;
         Cloud._lastPushAt = Date.now();
+        if (Cloud._dirty === raw) Cloud._dirty = null;
+        clearRetry();
         metaWrite(Cloud.rev, Cloud.updatedAt);
         announceRev();
         if (Cloud.credited > 0) {
@@ -506,14 +735,25 @@
 
       if (res.status === 409) {
         Cloud.conflict = true;
+        Cloud._conflictReason = 'conflict';
         Cloud.rev = Number(res.json && res.json.rev) || Cloud.rev;
-        writeLS(CONFLICT_KEY, raw);
-        try { Sky.Bus.emit('cloud:conflict', { rev: Cloud.rev }); } catch (e) { /* ignore */ }
+        /* Не теряем ни отправленный снимок, ни более свежий локальный. */
+        const latest = Cloud._dirty || Cloud.localRaw || raw;
+        backupConflict(raw);
+        if (latest && latest !== raw) backupConflict(latest);
+        clearRetry();
+        clearQueueTimer();
+        try {
+          Sky.Bus.emit('cloud:conflict', {
+            rev: Cloud.rev, backedUp: true, backupKey: CONFLICT_KEY
+          });
+        } catch (e) { /* ignore */ }
         return { ok: false, reason: 'conflict', rev: Cloud.rev };
       }
 
       if (res.status === 413) {
         Cloud.enabled = false;
+        clearRetry();
         if (window.console) console.warn('[cloud] сейв больше лимита сервера');
         return { ok: false, reason: 'too_large' };
       }
@@ -528,19 +768,29 @@
     });
   };
 
+  /* Retry не запоминает старый снимок: в момент срабатывания всегда берётся
+     актуальный _dirty/localRaw (иначе терялись изменения после ошибки). */
   Cloud._scheduleRetry = function (raw) {
     if (Cloud._retry) return;
-    const payload = raw || Cloud._dirty || Cloud.localRaw;
-    if (!payload) return;
+    if (!(raw || Cloud._dirty || Cloud.localRaw)) return;
     Cloud._retry = setTimeout(function () {
       Cloud._retry = 0;
-      if (Cloud.enabled && payload) Cloud.push(payload);
+      if (!Cloud.enabled) {
+        if (Cloud._deferred) Cloud.flush();
+        return;
+      }
+      const latest = Cloud._dirty || Cloud.localRaw;
+      if (!latest) return;
+      Cloud.flush();
     }, RETRY_DELAY);
   };
 
   Cloud.queue = function (raw) {
-    if (!Cloud.enabled || !raw) return;
+    if (!raw) return;
+    /* localRaw обновляем всегда: даже при отложенном подключении или
+       выключенном облаке актуальный снимок будет отправлен позже. */
     Cloud.localRaw = raw;
+    if (!Cloud.enabled) return;
     if (!Cloud._timer) {
       const since = Cloud._lastPushAt ? Date.now() - Cloud._lastPushAt : PUSH_DELAY;
       const wait = Math.max(1000, PUSH_DELAY - since);
@@ -552,16 +802,22 @@
   };
 
   Cloud.flush = function () {
-    if (Cloud._timer) {
-      clearTimeout(Cloud._timer);
-      Cloud._timer = 0;
+    clearQueueTimer();
+    if (!Cloud.enabled) {
+      if (Cloud._deferred) return Cloud.reconnect();
+      return Promise.resolve({ ok: false });
     }
-    if (!Cloud.enabled) return Promise.resolve({ ok: false });
     const raw = Cloud._dirty || Cloud.localRaw;
     Cloud._dirty = null;
     if (!raw) return Promise.resolve({ ok: false });
-    if (raw === Cloud._lastPushed) return Promise.resolve({ ok: true, skipped: true });
-    return Cloud.push(raw);
+    if (raw === Cloud._lastPushed) {
+      clearRetry();
+      return Promise.resolve({ ok: true, skipped: true });
+    }
+    return Cloud.push(raw).then(function (res) {
+      if (res && (res.ok || res.skipped)) clearRetry();
+      return res;
+    });
   };
 
   /* Конфликт: сервер новее. Сохраняем локальную копию в бэкап,
@@ -573,8 +829,21 @@
     if (Cloud._resolving) return;
     Cloud._resolving = true;
     const local = Cloud._dirty || Cloud.localRaw;
-    if (local) writeLS(CONFLICT_KEY, local);
+    if (local) backupConflict(local);
+    clearRetry();
+    clearQueueTimer();
+    Cloud._dirty = null;
+    /* После конфликта сервер — источник истины: никакие фоновые записи не
+       должны затереть его до перезагрузки. Локальный сейв остаётся в
+       CONFLICT_KEY (и обновляется перед reload), а init после reload снова
+       включит облако. */
+    Cloud.enabled = false;
     writeLS(FORCE_SERVER_KEY, '1');
+    try {
+      Sky.Bus.emit('cloud:conflict-resolved', {
+        rev: Cloud.rev, backupKey: CONFLICT_KEY, backedUp: !!local
+      });
+    } catch (e) { /* ignore */ }
     if (Sky.UI && Sky.UI.toast) {
       Sky.UI.toast('Прогресс обновлён с другого устройства', 'bad', '#i-clock');
     }
@@ -642,8 +911,9 @@
     Cloud._dirty = null;
     Cloud._lastPushed = '';
     Cloud._lastPushAt = 0;
-    Cloud._retry = 0;
-    if (Cloud._timer) { try { clearTimeout(Cloud._timer); } catch (e) { /* ignore */ } Cloud._timer = 0; }
+    clearRetry();
+    clearQueueTimer();
+    setDeferred(false);
     removeLS(BACKUP_KEY);
     scheduleReload(400);
     return { ok: true, reload: true };
@@ -655,13 +925,16 @@
     const oldPlayer = readLS(ID_KEY);
     const oldToken = readLS(TOKEN_KEY);
     if (!oldSave && !oldPlayer && !oldToken) return false;
-    writeLS(BACKUP_KEY, JSON.stringify({
+    const nextRaw = JSON.stringify({
       v: 1,
       save: oldSave || '',
       player: isHex(oldPlayer, 32) ? oldPlayer : '',
       token: isHex(oldToken, 64) ? oldToken : '',
       at: Date.now()
-    }));
+    });
+    const prevBackup = readLS(BACKUP_KEY);
+    if (prevBackup && prevBackup !== nextRaw) writeLS(BACKUP_PREV_KEY, prevBackup);
+    writeLS(BACKUP_KEY, nextRaw);
     return true;
   }
 
@@ -723,8 +996,14 @@
       Cloud._dirty = null;
       Cloud._lastPushed = '';
       Cloud._lastPushAt = 0;
-      Cloud._retry = 0;
-      if (Cloud._timer) { try { clearTimeout(Cloud._timer); } catch (e) { /* ignore */ } Cloud._timer = 0; }
+      clearRetry();
+      clearQueueTimer();
+      setDeferred(false);
+      Cloud._connecting = false;
+      Cloud._gen = (Cloud._gen || 0) + 1;
+      try { if (Cloud._initAbort) Cloud._initAbort.abort(); } catch (e) { /* ignore */ }
+      Cloud._initAbort = null;
+      Cloud._reconnectPromise = null;
       Cloud.mode = 'web';
       Cloud.webId = player;
       Cloud.playerKey = 'web:' + player;
@@ -742,7 +1021,12 @@
     Cloud._bound = true;
     initChannel();
     document.addEventListener('visibilitychange', function () {
-      if (document.hidden) Cloud.flush();
+      if (document.hidden) {
+        Cloud.flush();
+      } else if (Cloud._deferred) {
+        /* Вернулись на вкладку после таймаута/офлайна — пробуем подключиться. */
+        Cloud.flush();
+      }
     });
     window.addEventListener('pagehide', function () {
       if (!Cloud.enabled) return;
@@ -761,7 +1045,7 @@
       Cloud.flush();
     });
     window.addEventListener('online', function () {
-      if (Cloud.enabled) Cloud.flush();
+      if (Cloud.enabled || Cloud._deferred) Cloud.flush();
     });
   };
 
@@ -790,9 +1074,14 @@
       if (res.status === 200 && res.json && res.json.ok === true) {
         removeLS(META_KEY);
         removeLS(CONFLICT_KEY);
+        removeLS(CONFLICT_PREV_KEY);
+        removeLS(CONFLICT_ARCHIVE_KEY);
         removeLS(FORCE_SERVER_KEY);
         removeLS(TOKEN_KEY);
         removeLS(ID_KEY);
+        clearRetry();
+        clearQueueTimer();
+        setDeferred(false);
         Cloud.save = null;
         Cloud.rev = 0;
         Cloud.enabled = false;

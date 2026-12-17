@@ -1,4 +1,6 @@
-/* SkyNew — «Журнал бурь»: асинхронная оборона без реального боя */
+/* SkyNew — «Журнал бурь»: асинхронная оборона без реального боя.
+ * Плавающей кнопки больше нет: вход в журнал — хаб «Прогресс → Бои → Защита»
+ * и прежние Sky.Defense.open / UI.openDefense. */
 (function () {
   'use strict';
   window.Sky = window.Sky || {};
@@ -47,21 +49,6 @@
 
   /* ---------- стили ---------- */
   UI._style('defense', [
-    '.sky-defense-fab{position:absolute;right:8px;top:calc(168px + var(--safe-t));z-index:14;',
-    '  display:flex;align-items:center;gap:6px;min-height:48px;padding:0 11px 0 8px;',
-    '  border:3px solid var(--line,#0f1729);border-radius:999px;',
-    '  background:linear-gradient(180deg,#7b5bc7,#4b338f);color:#ffe9ff;',
-    '  font:inherit;font-size:14px;font-weight:800;line-height:1;cursor:pointer;',
-    '  box-shadow:0 4px 0 rgba(0,0,0,.32);white-space:nowrap;}',
-    '.sky-defense-fab:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.32);}',
-    '.sky-defense-fab .d-ico{width:25px;height:25px;display:flex;align-items:center;justify-content:center;flex:none;}',
-    '.sky-defense-fab .d-ico svg{width:25px;height:25px;}',
-    '.sky-defense-fab .d-badge{min-width:22px;height:22px;padding:0 6px;border-radius:999px;',
-    '  background:#e5533d;color:#fff;font-size:12px;display:flex;align-items:center;',
-    '  justify-content:center;line-height:1;}',
-    '.sky-defense-fab .d-badge[hidden]{display:none;}',
-    '@media (max-width:520px){.sky-defense-fab{right:6px;font-size:13px;min-height:48px;padding:0 10px 0 7px;}}',
-
     '.df-top{display:flex;align-items:center;gap:8px;background:rgba(0,0,0,.22);border-radius:16px;',
     '  padding:10px 12px;margin:0 0 10px;font-size:14px;color:#cdd8ee;line-height:1.2;}',
     '.df-top svg{width:30px;height:30px;flex:none;}',
@@ -96,55 +83,8 @@
     '@media (max-width:430px){.df-title{font-size:16px;}.df-ico{width:44px;height:44px;}}'
   ].join('\n'));
 
-  /* ---------- кнопка «Бури» ---------- */
-  let fab = null;
-  let badgeEl = null;
-  let autoT = null;
-
-  function buildFab() {
-    if (fab) return;
-    fab = document.createElement('button');
-    fab.type = 'button';
-    fab.className = 'sky-defense-fab';
-    fab.innerHTML = '<span class="d-ico">' + icon('shield') + '</span>' +
-      '<span>Бури</span><span class="d-badge" hidden>0</span>';
-    fab.addEventListener('click', function (ev) {
-      ev.stopPropagation();
-      sfx('click');
-      openJournal();
-    });
-    (document.getElementById('ui') || document.body).appendChild(fab);
-    badgeEl = fab.querySelector('.d-badge');
-  }
-
-  function placeFab() {
-    if (!fab || fab.style.display === 'none') return;
-    const hud = document.getElementById('hud');
-    if (!hud) return;
-    const quest = document.querySelector('.sky-quests');
-    const questVisible = quest && quest.style.display !== 'none';
-    const base = questVisible ? quest.getBoundingClientRect().bottom
-      : (hud.querySelector('.hud-right') || hud).getBoundingClientRect().bottom;
-    const top = Math.max(56, Math.round(base + 8));
-    if (fab.dataset.top !== String(top)) {
-      fab.dataset.top = String(top);
-      fab.style.top = top + 'px';
-    }
-  }
-
-  function updateFab() {
-    const g = game();
-    if (!g || !fab) return;
-    const locked = !(Sky.State && Sky.State.defenseUnlocked && Sky.State.defenseUnlocked());
-    const n = Sky.State.unseenRaids ? Sky.State.unseenRaids() : 0;
-    if (badgeEl) {
-      badgeEl.textContent = n > 9 ? '9+' : String(n);
-      badgeEl.hidden = n <= 0;
-    }
-    fab.setAttribute('aria-label', locked ? 'Бури откроются на Цитадели 2'
-      : ('Журнал бурь' + (n > 0 ? ': новых ' + n : '')));
-    fab.style.display = (onVillage() && !panelOpen() && !locked) ? '' : 'none';
-    if (fab.style.display !== 'none') requestAnimationFrame(placeFab);
+  function refreshHud() {
+    if (UI.refresh) { try { UI.refresh(); } catch (e) { /* ignore */ } }
   }
 
   /* ---------- журнал ---------- */
@@ -297,18 +237,17 @@
         });
       }
     }
-    updateFab();
+    refreshHud();
+    if (UI._progressRefresh) { try { UI._progressRefresh(); } catch (e) { /* ignore */ } }
   }
 
   /* ---------- вход в деревню ---------- */
+  let autoT = null;
   function onVillageEnter() {
     if (!onVillage() || !game()) return;
-    buildFab();
     // Автобурь больше нет: на входе только показываем уже реальные отчёты.
-    updateFab();
     const n = (Sky.State && Sky.State.unseenRaids) ? Sky.State.unseenRaids() : 0;
     if (n > 0) {
-      // Если поверх деревни уже открыта другая панель — только бейдж.
       if (panelOpen()) return;
       clearTimeout(autoT);
       autoT = setTimeout(function () {
@@ -319,45 +258,44 @@
   }
 
   function init() {
-    buildFab();
-    updateFab();
+    refreshHud();
     if (Sky.Bus && Sky.Bus.on) {
       Sky.Bus.on('scene:changed', function () {
-        updateFab();
+        refreshHud();
         if (onVillage()) onVillageEnter();
       });
-      Sky.Bus.on('game:changed', updateFab);
+      Sky.Bus.on('game:changed', refreshHud);
       Sky.Bus.on('game:reset', function () {
         clearTimeout(autoT);
-        updateFab();
+        refreshHud();
         if (onVillage()) onVillageEnter();
       });
     }
-    window.addEventListener('resize', function () { requestAnimationFrame(placeFab); });
-    const watch = function (id) {
-      const el = document.getElementById(id);
-      if (!el || !window.MutationObserver) return;
-      new MutationObserver(function () { updateFab(); }).observe(el, { childList: true });
-    };
-    watch('modal-root');
-    watch('scene-ui');
     if (onVillage()) onVillageEnter();
   }
 
   UI.openDefense = openJournal;
-
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init);
-  } else {
-    init();
-  }
-
   Sky.Defense.open = openJournal;
+  Sky.Defense.unseen = function () {
+    return (Sky.State && Sky.State.unseenRaids) ? Sky.State.unseenRaids() : 0;
+  };
+  Sky.Defense.isUnlocked = function () {
+    return !(Sky.State && Sky.State.defenseUnlocked) || !!Sky.State.defenseUnlocked();
+  };
   // В игре авто-бурь нет: check() только смотрит состояние, если не передан
   // force (ручной вызов для отладки/тестов).
   Sky.Defense.check = function (opts) {
     const o = Object.assign({ now: Date.now() }, opts || {});
     return Sky.State.checkRaids(o);
   };
-  Sky.Defense.refresh = updateFab;
+  Sky.Defense.refresh = function () {
+    refreshHud();
+    if (UI._progressRefresh) { try { UI._progressRefresh(); } catch (e) { /* ignore */ } }
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
 })();

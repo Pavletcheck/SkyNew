@@ -518,7 +518,7 @@
 
     /* Вызывается сценой боя после результата.
        res = { stars, percent, gems, gemsStars, gemsFirst }.
-       Кристаллы уже начислены State.applyBattleResult (единственный источник)
+       Алмазы уже начислены State.applyBattleResult (единственный источник)
        — здесь только фиксируем прогресс, золото/эфир первого прохождения,
        pendingReward и возвращаем фактически начисленное. */
     onBattleResult(id, res) {
@@ -569,7 +569,7 @@
       if (percent > (p.best[id] | 0)) p.best[id] = percent;
 
       /* Бонус только один раз и только за успешное прохождение.
-         Кристаллы в firstReward уже начислены/учтены в applyBattleResult. */
+         Алмазы в firstReward уже начислены/учтены в applyBattleResult. */
       if (stars > 0 && prev === 0 && !(p.rewarded && p.rewarded[id])) {
         const r = lv.firstReward || {};
         const want = {
@@ -732,7 +732,7 @@
     if (!p) return parts;
     if ((p.gold | 0) > 0) parts.push(fmtNum(p.gold) + ' золота');
     if ((p.elixir | 0) > 0) parts.push(fmtNum(p.elixir) + ' эфира');
-    if ((p.gems | 0) > 0) parts.push(p.gems + ' ' + unitsWord(p.gems, 'кристалл', 'кристалла', 'кристаллов'));
+    if ((p.gems | 0) > 0) parts.push(p.gems + ' ' + unitsWord(p.gems, 'алмаз', 'алмаза', 'алмазов'));
     return parts;
   }
 
@@ -774,7 +774,7 @@
     }).join('');
     const more = info.items.length > 8 ? '<span class="pve-army-more">+' + (info.items.length - 8) + '</span>' : '';
     return '<div class="pve-army-list">' + list + more + '</div>' +
-      '<div class="pve-best">Войск: <b>' + info.troops + '</b> · мест в лагере: <b>' + info.housing + '</b></div>';
+      '<div class="pve-best">Войск: <b>' + info.troops + '</b> · вместимость армии: <b>' + info.housing + '</b></div>';
   }
 
   function runInVillage(fn) {
@@ -826,7 +826,7 @@
     const isles = [];
     for (let i = 0; i < 10; i++) {
       const c = regionCenter(i);
-      const region = Pve.regions[i] || { th: i + 1, name: 'Регион ' + (i + 1), accent: '#7ddf6a' };
+      const region = Pve.regions[i] || { th: i + 1, name: 'Остров ' + (i + 1), accent: '#7ddf6a' };
       const levels = [];
       for (let k = 0; k < 5; k++) {
         levels.push({
@@ -1049,8 +1049,8 @@
     top.className = 'pve-top';
     top.innerHTML =
       '<button type="button" class="pve-home" data-act="home" aria-label="В деревню" title="В деревню">' + icon('i-home') + '</button>' +
-      '<div class="pve-title panel"><b>Кампания</b><span>Небесные острова</span></div>' +
-      '<button type="button" class="pve-menu-btn panel" data-act="regions" aria-label="Регионы и уровни" title="Регионы и уровни"><span aria-hidden="true">☰</span></button>' +
+      '<div class="pve-title panel"><b>Поход</b><span>Небесные острова</span></div>' +
+      '<button type="button" class="pve-menu-btn panel" data-act="regions" aria-label="Острова и уровни" title="Острова и уровни"><span aria-hidden="true">☰</span></button>' +
       '<div class="pve-stars panel" title="Собрано звёзд" aria-label="Собрано звёзд">' + icon('i-star') +
         '<b id="pve-stars-num">0</b><span id="pve-stars-max">/ ' +
         ((Sky.PveData && Sky.PveData.totalStars) || 150) + '</span></div>';
@@ -1130,7 +1130,7 @@
     const lbl = document.querySelector('.pve-play-lbl');
     const play = document.querySelector('.pve-play');
     let label = '';
-    if (st.allDone) label = 'Итоги кампании';
+    if (st.allDone) label = 'Итоги похода';
     else if (st.ok) label = 'Уровень ' + st.id + (st.levelName ? ' · ' + st.levelName : '');
     else if (st.code === 'th') label = 'Улучшить Цитадель';
     else if (st.code === 'prev' && st.id > 1) label = 'К уровню ' + (st.id - 1);
@@ -1205,11 +1205,11 @@
       '<div class="pve-lv-head">' +
         '<span class="pve-lv-th">Цитадель ' + lv.th + '</span>' +
         '<span class="pve-lv-region">' + escHtml(lv.regionName) + '</span>' +
-        (isBoss ? '<span class="pve-boss-badge">' + crownSvg() + 'Босс региона</span>' : '') +
+        (isBoss ? '<span class="pve-boss-badge">' + crownSvg() + 'Босс острова</span>' : '') +
       '</div>';
 
     const progressHtml =
-      '<div class="pve-best">Звёзды региона: <b>' + rp.stars + ' / ' + rp.max + '</b>' +
+      '<div class="pve-best">Звёзды острова: <b>' + rp.stars + ' / ' + rp.max + '</b>' +
       ' · Пройдено <b>' + rp.cleared + '</b> из ' + rp.levels + '</div>' +
       '<div class="pve-best">Лучший результат: <b>' + best.percent + '%</b></div>';
 
@@ -1255,8 +1255,8 @@
       rewardHtml =
         '<div class="pve-note">' + icon('i-check') + '<span>Награда за первое прохождение уже получена</span></div>' +
         '<div class="pve-repeat-note">Повторный бой приносит только добычу из боя. ' +
-          'Новые звёзды дают кристаллы: за каждую новую звезду <b>+1</b>' +
-          (isBoss ? ', босс региона: <b>+3</b> за первое прохождение' : '') + '.</div>';
+          'Новые звёзды дают алмазы: за каждую новую звезду <b>+1</b>' +
+          (isBoss ? ', босс острова: <b>+3</b> за первое прохождение' : '') + '.</div>';
     } else {
       rewardHtml =
         '<div class="pve-reward">' +
@@ -1264,9 +1264,9 @@
           '<div class="pve-reward-row">' +
             rewardCell('i-gold', 'gold', reward.gold, 'золота') +
             rewardCell('i-elixir', 'elixir', reward.elixir, 'эфира') +
-            rewardCell('i-gem', 'gem', reward.gems, 'крист.') +
+            rewardCell('i-gem', 'gem', reward.gems, 'алм.') +
           '</div>' +
-          (isBoss ? '<div class="pve-reward-sub">Босс Цитадели: 3 кристалла за первое прохождение</div>' : '') +
+          (isBoss ? '<div class="pve-reward-sub">Босс острова: 3 алмаза за первое прохождение</div>' : '') +
         '</div>';
     }
 
@@ -1327,7 +1327,7 @@
 
     if (Sky.UI && Sky.UI.modal) {
       const panel = Sky.UI.modal({
-        title: 'Уровень ' + id + (isBoss ? ' · Босс' : ''),
+        title: 'Уровень ' + id + (isBoss ? ' · Босс острова' : ''),
         icon: 'i-swords',
         bodyHTML: body,
         actions: actions
@@ -1348,9 +1348,9 @@
     if (!Sky.UI || !Sky.UI.modal) return;
     const thNow = M.progress ? M.progress.th : 1;
     let html = '<div class="pve-regions">' +
-      '<div class="pve-regions-note">10 Цитаделей · 50 уровней · нажми на регион, чтобы перелететь к острову</div>';
+      '<div class="pve-regions-note">10 островов · 50 уровней · нажми на остров, чтобы перелететь к нему</div>';
     for (let r = 1; r <= 10; r++) {
-      const reg = Pve.regions[r - 1] || { name: 'Регион ' + r };
+      const reg = Pve.regions[r - 1] || { name: 'Остров ' + r };
       const rp = Pve.regionProgress(r);
       const locked = r > thNow;
       const status = rp.stars >= 15 ? 'Пройдено' : locked ? ('Нужна Цитадель ' + r) : (rp.cleared > 0 ? 'В процессе' : 'Доступно');
@@ -1360,12 +1360,12 @@
       const firstId = (r - 1) * 5 + 1;
       html += '<div class="pve-region-card' + (locked ? ' locked' : '') + (rp.stars >= 15 ? ' done' : '') + '">' +
         '<button type="button" class="pve-region-head" data-region="' + r + '" data-focus="' + firstId + '" ' +
-          'aria-label="Цитадель ' + r + ', ' + escHtml(reg.name) + ', звёзд ' + rp.stars + ' из 15, ' + escHtml(status) + '. Перейти к острову">' +
-          '<span class="pve-region-th">Цитадель ' + r + '</span>' +
+          'aria-label="Остров ' + r + ', ' + escHtml(reg.name) + ', звёзд ' + rp.stars + ' из 15, ' + escHtml(status) + '. Перейти к острову">' +
+          '<span class="pve-region-th">Остров ' + r + '</span>' +
           '<span class="pve-region-name">' + escHtml(reg.name) + '</span>' +
           '<span class="pve-region-stars">' + icon('i-star') + rp.stars + ' / 15</span>' +
           '<span class="pve-region-status">' + escHtml(status) + '</span>' +
-          '<span class="pve-region-boss">' + crownSvg() + 'Босс: ' + escHtml(bossLv ? bossLv.name : '—') + ' · ' + bossStars + '/3★</span>' +
+          '<span class="pve-region-boss">' + crownSvg() + 'Босс острова: ' + escHtml(bossLv ? bossLv.name : '—') + ' · ' + bossStars + '/3★</span>' +
         '</button>' +
         '<div class="pve-region-levels">';
       for (let k = 0; k < 5; k++) {
@@ -1376,20 +1376,20 @@
         const can = Pve.canPlay(id);
         const boss = Pve.isBoss(id);
         const stTxt = s > 0 ? (s + '★') : (can.ok ? 'Открыт' : (can.reason || 'Закрыт'));
-        const aria = 'Уровень ' + id + ', ' + lv.name + ', ' + stTxt + (boss ? ', босс региона' : '') +
+        const aria = 'Уровень ' + id + ', ' + lv.name + ', ' + stTxt + (boss ? ', босс острова' : '') +
           (s > 0 ? ', пройден' : can.ok ? ', открыт' : ', закрыт: ' + (can.reason || ''));
         html += '<button type="button" class="pve-region-lv' +
           (s > 0 ? ' done' : (can.ok ? ' open' : ' locked')) + (boss ? ' boss' : '') + '" data-level="' + id + '" ' +
           'aria-label="' + escHtml(aria) + '">' +
           '<b>' + id + '</b><span>' + escHtml(lv.name) + '</span><small>' +
-          (s > 0 ? '★'.repeat(s) : (boss ? 'Босс' : (can.ok ? 'Открыт' : (can.code === 'th' ? 'Цит. ' + can.needTH : 'Закрыт')))) +
+          (s > 0 ? '★'.repeat(s) : (boss ? 'Босс острова' : (can.ok ? 'Открыт' : (can.code === 'th' ? 'Цит. ' + can.needTH : 'Закрыт')))) +
           '</small></button>';
       }
       html += '</div></div>';
     }
     html += '</div>';
     const panel = Sky.UI.modal({
-      title: 'Регионы и уровни',
+      title: 'Острова и уровни',
       icon: 'i-star',
       bodyHTML: html,
       actions: [{ label: 'Закрыть', kind: 'dark' }]
@@ -1434,25 +1434,25 @@
     const body =
       '<div class="pve-summary">' +
         '<div class="pve-summary-hero">' + icon('i-star') +
-          '<b>Кампания пройдена!</b><span>Все ' + totalLevels + ' уровней покорены</span></div>' +
+          '<b>Поход пройден!</b><span>Все ' + totalLevels + ' уровней покорены</span></div>' +
         '<div class="pve-summary-grid">' +
           '<div class="pve-sum-card"><span>Уровни</span><b>' + cleared + ' / ' + totalLevels + '</b></div>' +
           '<div class="pve-sum-card"><span>Звёзды</span><b>' + totalStars + ' / ' + maxStars + '</b></div>' +
           '<div class="pve-sum-card"><span>На 3★</span><b>' + perfect + ' / ' + totalLevels + '</b></div>' +
-          '<div class="pve-sum-card"><span>Цитадели 15/15</span><b>' + fullRegions + ' / 10</b></div>' +
+          '<div class="pve-sum-card"><span>Острова 15/15</span><b>' + fullRegions + ' / 10</b></div>' +
           '<div class="pve-sum-card"><span>Кубки</span><b>' + fmtNum(trophies) + '</b></div>' +
           '<div class="pve-sum-card"><span>Ждёт на складе</span><b>' + (sum > 0 ? pendingParts(pend).join(', ') : '—') + '</b></div>' +
         '</div>' +
         '<div class="pve-summary-note">Можно возвращаться на пройденные уровни за новыми звёздами и добычей из боя.</div>' +
       '</div>';
     Sky.UI.modal({
-      title: 'Итоги кампании',
+      title: 'Итоги похода',
       icon: 'i-star',
       bodyHTML: body,
       actions: [
         { label: 'К карте', kind: 'primary', icon: 'i-check' },
         {
-          label: 'Регионы', kind: 'dark',
+          label: 'Острова', kind: 'dark',
           onClick: function () { setTimeout(openRegionsModal, 0); }
         }
       ]
@@ -1782,33 +1782,39 @@
       const accent = is.region.accent || '#ffcf57';
       const locked = is.region.th > th;
 
-      const title = 'ЦИТАДЕЛЬ ' + is.region.th;
+      const title = 'ОСТРОВ ' + is.region.th;
       const sub = is.region.name;
-      ctx.font = '900 11px -apple-system, Segoe UI, Roboto, sans-serif';
+      ctx.font = '900 12px -apple-system, Segoe UI, Roboto, sans-serif';
       const w1 = ctx.measureText(title).width;
       ctx.font = '800 14px -apple-system, Segoe UI, Roboto, sans-serif';
       const w2 = ctx.measureText(sub).width;
-      const w = Math.max(w1, w2) + 30;
-      const h = 44;
+      const w = Math.max(w1, w2) + 32;
+      const h = 46;
 
       if (playTop - h / 2 <= topSafe + h / 2) continue;
       const bx = clamp(p.x, w / 2 + 8, W - w / 2 - 8);
       const by = clamp(p.y, topSafe + h / 2, playTop - h / 2);
       if (by + h / 2 + 8 > grassTop) continue;
 
-      ctx.globalAlpha = locked ? 0.72 : 1;
+      ctx.globalAlpha = locked ? 0.9 : 1;
+      ctx.save();
+      ctx.shadowColor = 'rgba(0,0,0,.45)';
+      ctx.shadowBlur = 7;
+      ctx.shadowOffsetY = 2;
       roundRect(ctx, bx - w / 2, by - h / 2, w, h, 15);
-      ctx.fillStyle = 'rgba(19,28,47,.92)';
+      ctx.fillStyle = 'rgba(12,20,36,.96)';
       ctx.fill();
-      ctx.strokeStyle = locked ? '#5b6c8c' : accent;
+      ctx.restore();
+      roundRect(ctx, bx - w / 2, by - h / 2, w, h, 15);
+      ctx.strokeStyle = locked ? '#8fa4c8' : accent;
       ctx.lineWidth = 3;
       ctx.stroke();
 
-      ctx.fillStyle = locked ? '#9fb0ce' : accent;
-      ctx.font = '900 11px -apple-system, Segoe UI, Roboto, sans-serif';
+      ctx.fillStyle = locked ? '#cdd9ef' : accent;
+      ctx.font = '900 12px -apple-system, Segoe UI, Roboto, sans-serif';
       ctx.fillText(title, bx, by - 9);
 
-      ctx.fillStyle = locked ? '#b9c6dd' : '#f3f6ff';
+      ctx.fillStyle = locked ? '#e8effb' : '#f7faff';
       ctx.font = '800 14px -apple-system, Segoe UI, Roboto, sans-serif';
       ctx.fillText(sub, bx, by + 10);
     }
@@ -1977,15 +1983,15 @@
 
       if (opts.lockShort) {
         const ty = sy + r + sr * 2 + 14;
-        ctx.font = '800 10px -apple-system, Segoe UI, Roboto, sans-serif';
+        ctx.font = '900 11px -apple-system, Segoe UI, Roboto, sans-serif';
         const tw = ctx.measureText(opts.lockShort).width;
-        roundRect(ctx, sx - tw / 2 - 6, ty - 9, tw + 12, 18, 9);
-        ctx.fillStyle = 'rgba(15,23,41,.88)';
+        roundRect(ctx, sx - tw / 2 - 7, ty - 10, tw + 14, 20, 10);
+        ctx.fillStyle = 'rgba(12,19,35,.95)';
         ctx.fill();
-        ctx.strokeStyle = 'rgba(143,160,192,.55)';
-        ctx.lineWidth = 1;
+        ctx.strokeStyle = 'rgba(190,206,235,.8)';
+        ctx.lineWidth = 1.5;
         ctx.stroke();
-        ctx.fillStyle = '#dbe6ff';
+        ctx.fillStyle = '#f3f8ff';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(opts.lockShort, sx, ty + 0.5);

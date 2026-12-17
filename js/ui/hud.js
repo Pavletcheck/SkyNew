@@ -9,15 +9,6 @@
     return Sky.State && Sky.State.formatNumber ? Sky.State.formatNumber(n) : String(Math.floor(n || 0));
   };
 
-  /* Варианты правого HUD: ?hudVariant=1..5.
-     Без параметра — вариант 5 (компактная вертикальная карточка). */
-  const HUD_VARIANT = (function () {
-    try {
-      const v = parseInt(new URLSearchParams(window.location.search).get('hudVariant'), 10);
-      return v >= 1 && v <= 5 ? v : 5;
-    } catch (e) { return 5; }
-  })();
-
   const RES = {
     gold: { name: 'Золото', icon: '#i-gold' },
     elixir: { name: 'Эфир', icon: '#i-elixir' },
@@ -90,16 +81,6 @@
     '  padding:9px 10px;margin:12px 0 2px;font-size:14px;line-height:1.25;color:#c9d6ee;text-align:left;}',
     '.res-hint svg{width:28px;height:28px;flex:none;}',
     '.res-empty{text-align:center;color:var(--dim);font-size:14px;padding:8px 0;}',
-    '.lvl-big{text-align:center;font-size:38px;line-height:1.05;margin:2px 0 4px;color:#ffe9a8;}',
-    '.lvl-xp-line{text-align:center;font-size:15px;color:var(--dim);font-variant-numeric:tabular-nums;}',
-    '.lvl-xp-line b{color:var(--text);}',
-    '.lvl-modal-bar{height:14px;margin:8px 0 4px;}',
-    '.lvl-modal-bar > i{background:linear-gradient(90deg,#ffe28a,#e9a51b);}',
-    '.lvl-to-next{text-align:center;font-size:13px;color:var(--dim);margin-bottom:10px;}',
-    '.lvl-sec{font-size:13px;color:var(--dim);font-weight:800;letter-spacing:.3px;margin:12px 0 6px;}',
-    '.lvl-perk{display:flex;align-items:center;gap:9px;background:rgba(0,0,0,.2);border-radius:12px;',
-    '  padding:8px 10px;margin-bottom:6px;font-size:15px;}',
-    '.lvl-perk svg{width:24px;height:24px;flex:none;}',
     '.builders-top{text-align:center;font-size:15px;color:var(--dim);margin:0 0 10px;}',
     '.builders-top b{color:var(--text);font-size:18px;}',
     '.builders-free{text-align:center;color:#b8f7c4;font-size:16px;padding:18px 8px 12px;}',
@@ -115,10 +96,7 @@
     '.job-boost svg{width:19px;height:19px;}',
     '.job-boost.poor{filter:grayscale(.55) brightness(.9);opacity:.85;}',
     '.sky-gem-big{display:flex;align-items:center;justify-content:center;gap:12px;font-size:38px;margin:6px 0 14px;}',
-    '.sky-gem-big svg{width:52px;height:52px;}',
-    '.sky-trophy-big{display:flex;align-items:center;justify-content:center;gap:12px;font-size:40px;margin:2px 0 12px;}',
-    '.sky-trophy-big svg{width:54px;height:54px;}',
-    '.sky-trophy-big b{color:#ffe9a8;}'
+    '.sky-gem-big svg{width:52px;height:52px;}'
   ].join('\n'));
 
   function resBarHTML(cur) {
@@ -131,283 +109,6 @@
       '<span class="hbar-bar" aria-hidden="true"><i data-bar="' + cur + '"></i></span>' +
       '</button>';
   }
-
-  UI._style('hud-cards', [
-    '#hud{flex-wrap:nowrap;justify-content:space-between;align-items:flex-start;gap:8px;}',
-    '#hud .hud-col{display:flex;flex-direction:column;gap:6px;pointer-events:none;min-width:0;}',
-    '#hud .hud-col > *{pointer-events:auto;}',
-    '#hud .hud-left{display:flex;flex-direction:row;align-items:flex-start;gap:4px;width:auto;}',
-    '#hud .hud-res-col{display:flex;flex-direction:column;gap:6px;width:min(33.3vw,168px);min-width:0;}',
-    '#hud .hud-bonus-col{display:flex;flex-direction:column;gap:6px;width:min(22.56vw,96px);min-width:0;}',
-    '#hud .hud-res-col > *,#hud .hud-bonus-col > *{pointer-events:auto;}',
-    '#hud .hud-right{align-items:stretch;margin-left:auto;gap:6px;width:148px;}',
-    '#hud .hud-right-card{display:flex;flex-direction:column;align-items:center;gap:5px;padding:5px;',
-    '  border-radius:18px;border:2px solid rgba(255,255,255,.09);',
-    '  background:linear-gradient(180deg,rgba(43,61,96,.95),rgba(17,26,45,.95));',
-    '  box-shadow:0 5px 0 rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.08);}',
-    '#hud .hud-right-card .hud-medal{width:54px;height:54px;}',
-    '#hud .hud-right-card .hud-dchips{display:flex;flex-wrap:nowrap;gap:3px;justify-content:center;width:100%;}',
-    '#hud .hud-right-card .hud-chip{width:44px;min-width:44px;height:44px;min-height:44px;padding:0;}',
-    '#hud .hud-medal{position:relative;flex:none;width:58px;height:58px;padding:3px;border-radius:50%;',
-    '  border:2px solid #0f1729;overflow:visible;',
-    '  background:conic-gradient(#ffd257 var(--xp,0%),rgba(3,8,18,.62) 0);',
-    '  box-shadow:0 4px 0 rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.08);}',
-    '#hud .hud-medal:active{transform:translateY(2px);box-shadow:0 2px 0 rgba(0,0,0,.32);}',
-    '#hud .hud-medal .lvl-top{position:absolute;inset:4px;border-radius:50%;display:flex;flex-direction:column;',
-    '  align-items:center;justify-content:center;gap:0;background:linear-gradient(180deg,#334464,#1e2942);',
-    '  color:#c9d6ee;font-size:9px;line-height:1;letter-spacing:.3px;text-transform:uppercase;}',
-    '#hud .hud-medal .lvl-top b{font-size:20px;line-height:1;color:#fff;font-weight:900;}',
-    '#hud .hud-medal .lvl-bar{display:none;}',
-    '#hud .hud-dchips{display:flex;flex-wrap:wrap;gap:3px;justify-content:flex-end;width:100%;}',
-    '#hud .hud-chip{height:44px;min-width:44px;min-height:44px;padding:0 5px;border-radius:11px;border:2px solid #0f1729;',
-    '  background:linear-gradient(180deg,#3b4f74,#1b2540);color:#fff;display:flex;align-items:center;justify-content:center;gap:4px;',
-    '  font-size:14px;font-weight:900;flex:none;',
-    '  box-shadow:0 3px 0 rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.07);}',
-    '#hud .hud-chip svg{width:19px;height:19px;flex:none;}',
-    '#hud .hud-chip .val{font-size:14px;color:#fff;}',
-    '#hud .hud-chip.trophy{color:#ffe9a8;}',
-    '#hud .hud-chip.quests{color:#c9d6ee;position:relative;}',
-    '#hud [data-hud-quests]{position:relative;}',
-    '#hud [data-hud-quests].has-reward{color:#ffe28a;}',
-    '#hud [data-hud-quests].remind{color:#ffb3a8;}',
-    '#hud [data-hud-quests].has-reward .val,',
-    '#hud .v2-seg.v2-quests.has-reward .v2-val,',
-    '#hud .v3-cell.v3-quests.has-reward .v3-val,',
-    '#hud .v4-row.v4-quests.has-reward .v4-val,',
-    '#hud .v5-line.v5-quest.has-reward .v5-line-val{color:#ffcf57;}',
-    '#hud [data-hud-quests].remind .val,',
-    '#hud .v2-seg.v2-quests.remind .v2-val,',
-    '#hud .v3-cell.v3-quests.remind .v3-val,',
-    '#hud .v4-row.v4-quests.remind .v4-val,',
-    '#hud .v5-line.v5-quest.remind .v5-line-val{color:#ffb3a8;}',
-    '#hud [data-hud-quests].has-reward::after{content:"";position:absolute;right:-3px;top:-4px;',
-    '  width:11px;height:11px;border-radius:50%;background:#54c96b;border:2px solid #10241a;pointer-events:none;}',
-    '#hud [data-hud-quests].remind::after{content:"!";position:absolute;right:-4px;top:-5px;',
-    '  width:14px;height:14px;border-radius:50%;background:#e5533d;border:2px solid #2a1612;',
-    '  color:#fff;font-size:10px;font-weight:900;line-height:1;display:flex;align-items:center;',
-    '  justify-content:center;pointer-events:none;}',
-    '#hud .hud-chip.storms{color:#7fb7ff;position:relative;padding:0 6px;}',
-    '#hud .hud-chip.storms .hud-dot{position:absolute;right:-3px;top:-4px;width:10px;height:10px;',
-    '  border-radius:50%;background:#e5533d;border:2px solid #2a1612;}',
-    '#hud .hud-chip.storms .hud-dot[hidden]{display:none;}',
-    '#hud .hud-chip.storms.shielded{color:#9ecbff;}',
-    '#hud .hud-chip.storms.shielded::after{content:"";position:absolute;right:-2px;bottom:-2px;width:11px;height:11px;',
-    '  border-radius:50%;background:#7fb7ff;border:2px solid #0f1729;}',
-    '.sky-league{background:rgba(0,0,0,.22);border:2px solid rgba(255,255,255,.08);',
-    '  border-left:5px solid var(--lg,#7bd389);border-radius:14px;padding:9px 10px;margin:0 0 10px;',
-    '  font-size:12.5px;color:var(--dim);line-height:1.2;}',
-    '.sky-league-top{display:flex;align-items:center;gap:7px;font-size:15px;font-weight:900;',
-    '  color:var(--lg,#7bd389);margin-bottom:5px;}',
-    '.sky-league-top span{margin-left:auto;color:#ffe9a8;font-size:14px;}',
-    '.sky-league-bar{display:block;height:11px;border-radius:999px;background:rgba(0,0,0,.42);',
-    '  border:2px solid rgba(0,0,0,.35);overflow:hidden;margin:4px 0 3px;}',
-    '.sky-league-bar i{display:block;height:100%;border-radius:999px;',
-    '  background:linear-gradient(90deg,#9ef0aa,#54c96b);}',
-    '.sky-shield-note{display:flex;align-items:center;gap:8px;background:rgba(127,183,255,.14);',
-    '  border:2px solid rgba(127,183,255,.4);border-radius:13px;padding:8px 10px;margin:0 0 10px;',
-    '  font-size:13px;line-height:1.2;color:#dcecff;}',
-    '.sky-shield-note svg{width:26px;height:26px;flex:none;}',
-    '#hud .hud-chip:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.3);}',
-    /* Кнопка «Дела»/«Совет» (.sky-quests) должна оставаться доступной,
-       даже когда HUD уже построен; скрываем только FAB бурь. */
-    '#ui.hud-d-active .sky-defense-fab{display:none!important;}',
-    '#hud .hud-bar{position:relative;display:flex;align-items:center;justify-content:flex-start;gap:6px;',
-    '  width:100%;height:36px;padding:0 7px 5px 8px;border-radius:12px;border:2px solid #0f1729;',
-    '  background:linear-gradient(180deg,#3b4f74,#1b2540);color:#f3f6ff;cursor:pointer;',
-    '  font:800 16px/1 -apple-system,"Segoe UI",sans-serif;',
-    '  box-shadow:0 4px 0 rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.07);overflow:hidden;}',
-    '#hud .hud-bar:active{transform:translateY(2px);box-shadow:0 2px 0 rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.07);}',
-    '#hud .hud-res{height:44px;padding:0 6px 5px 7px;}',
-    '#hud .hud-res .hbar-ic{order:1;width:28px;height:28px;flex:none;border-radius:50%;display:flex;',
-    '  align-items:center;justify-content:center;border:0;padding:3px;',
-    '  background:conic-gradient(currentColor var(--p,0%),rgba(3,8,18,.55) 0);',
-    '  box-shadow:0 0 0 2px rgba(0,0,0,.4);}',
-    '#hud .hud-res .hbar-ic svg{width:19px;height:19px;background:#243250;border-radius:50%;padding:2px;}',
-    '#hud .hud-bar .hbar-txt{position:absolute;left:0;right:0;top:0;bottom:3px;display:flex;',
-    '  align-items:center;justify-content:center;gap:3px;padding:0 30px;pointer-events:none;',
-    '  white-space:nowrap;overflow:hidden;}',
-    '#hud .hud-res .hbar-txt{bottom:5px;padding:0 7px 0 30px;}',
-    '#hud .hud-bar .hbar-val{font-size:17px;font-weight:900;letter-spacing:.2px;color:#fff;',
-    '  text-shadow:0 2px 0 rgba(0,0,0,.4);overflow:hidden;text-overflow:ellipsis;}',
-    '#hud .hud-res .hbar-val{font-size:18px;letter-spacing:.1px;}',
-    '#hud .hud-res .hbar-val.tight{font-size:14px;letter-spacing:0;}',
-    '#hud .hud-bar .hbar-cap{font-size:11px;font-weight:800;color:#a9b6cf;flex:none;}',
-    '#hud .hud-bar .hbar-bar{position:absolute;left:7px;right:7px;bottom:3px;height:3px;border-radius:2px;',
-    '  background:rgba(0,0,0,.42);overflow:hidden;}',
-    '#hud .hud-bar .hbar-bar i{display:block;height:100%;border-radius:2px;background:currentColor;}',
-    '#hud .hud-res .hbar-bar{left:8px;right:8px;bottom:4px;height:5px;border-radius:2px;}',
-    '#hud .hud-res .hbar-bar::after{content:"";position:absolute;inset:0;pointer-events:none;',
-    '  background:repeating-linear-gradient(90deg,transparent 0 calc(16.666% - 2px),',
-    '  rgba(3,8,18,.62) calc(16.666% - 2px) 16.666%);}',
-    '#hud .hud-bar.gold{color:#f6c945;}#hud .hud-bar.elixir{color:#3FB8FF;}',
-    '#hud .hud-bar.dark{color:#a98bff;}',
-    '#hud .hud-bar.full{border-color:#8fe0a0;box-shadow:0 0 0 2px rgba(84,201,107,.22),0 4px 0 rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.07);}',
-    '#hud .hud-bar.full .hbar-cap{color:#b8f7c4;}',
-    '#hud .hud-bar.full .hbar-ic{box-shadow:0 0 0 2px rgba(84,201,107,.55);}',
-    '#hud .hud-gem{height:44px;border-color:#1d5a72;color:#8fe8ff;',
-    '  background:linear-gradient(180deg,#2f86a8,#17465f);',
-    '  box-shadow:0 4px 0 rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.18);}',
-    '#hud .hud-gem .hbar-ic{order:0;width:22px;height:22px;flex:none;border-radius:50%;display:flex;',
-    '  align-items:center;justify-content:center;border:2px solid rgba(0,0,0,.28);',
-    '  background:radial-gradient(circle at 35% 30%,#e8fdff,#5fd6ff 55%,#1d6f8f);',
-    '  box-shadow:0 0 7px rgba(95,214,255,.5);}',
-    '#hud .hud-gem .hbar-ic svg{width:14px;height:14px;background:none;padding:0;border-radius:0;}',
-    '#hud .hud-gem .hbar-txt{padding:0 6px 0 26px;bottom:3px;}',
-    '#hud .hud-gem .hbar-val{color:#e8fdff;font-size:14px;text-shadow:0 1px 0 rgba(0,0,0,.35);}',
-    '#hud .hud-gem .hbar-bar{left:5px;right:5px;bottom:3px;height:2px;}',
-    '#hud .hud-gem .hbar-bar i{width:100%;opacity:.6;}',
-    '#hud .hud-builder{height:44px;border-color:#4a2f0d;color:#ffd36a;',
-    '  background:linear-gradient(180deg,#9a6a2c,#5c3a16);',
-    '  box-shadow:0 4px 0 rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.18);}',
-    '#hud .hud-builder .hbar-ic{order:0;width:22px;height:22px;flex:none;border-radius:50%;display:flex;',
-    '  align-items:center;justify-content:center;border:2px solid rgba(0,0,0,.28);padding:2px;',
-    '  background:radial-gradient(circle at 35% 30%,#ffe9b0,#d99a3a 60%,#7a4a16);',
-    '  box-shadow:0 0 6px rgba(255,207,87,.35);}',
-    '#hud .hud-builder .hbar-ic svg{width:15px;height:15px;background:none;padding:0;border-radius:0;}',
-    '#hud .hud-builder .hbar-txt{gap:1px;padding:0 4px 0 27px;bottom:3px;}',
-    '#hud .hud-builder .hbar-val{color:#ffe9a8;font-size:14px;}',
-    '#hud .hud-builder .hbar-cap{color:#e8c97a;font-size:12px;}',
-    '#hud .hud-builder .hbar-bar{left:5px;right:5px;bottom:3px;height:2px;}',
-    '@media (max-width:520px){#hud{gap:4px;}}',
-    /* узкие телефоны: оставляем запас между ресурсами и правой колонкой */
-    '@media (max-width:380px){',
-    '  #hud .hud-res-col{width:31.5vw;}',
-    '  #hud .hud-bonus-col{width:21vw;}',
-    '  #hud .hud-right{width:147px;}',
-    '  #hud .hud-right-card .hud-dchips{gap:2px;}',
-    '}',
-    '@media (max-width:340px){',
-    '  #hud .hud-res-col{width:30vw;}',
-    '  #hud .hud-bonus-col{width:20vw;}',
-    '  #hud .hud-right{width:128px;}',
-    '  #hud .hud-right-card{padding:4px;}',
-    '  #hud .hud-right-card .hud-dchips{gap:2px;}',
-    '  #hud .hud-right-card .hud-chip{width:38px;min-width:38px;height:38px;min-height:38px;}',
-    '}'
-  ].join('\n'));
-
-  /* ================================================================
-     Варианты правого HUD (превью: ?hudVariant=1..5).
-     Общий принцип: карточка фиксированной ширины, числа сжимаются
-     до 54К/123К, все нажимаемые элементы не меньше 44×44.
-     ================================================================ */
-  UI._style('hud-variants', [
-    '#hud .v-dot{position:absolute;right:-3px;top:-4px;width:10px;height:10px;border-radius:50%;',
-    '  background:#e5533d;border:2px solid #2a1612;pointer-events:none;}',
-    '#hud .v-dot[hidden]{display:none;}',
-    '#hud .v2-seg,#hud .v3-trophy,#hud .v3-cell,#hud .v4-row{position:relative;appearance:none;',
-    '  -webkit-appearance:none;font:inherit;color:#fff;cursor:pointer;border:2px solid #0f1729;',
-    '  background:linear-gradient(180deg,#3b4f74,#1b2540);box-shadow:0 3px 0 rgba(0,0,0,.3),',
-    '  inset 0 1px 0 rgba(255,255,255,.07);}',
-    '#hud .v2-seg:active,#hud .v3-trophy:active,#hud .v3-cell:active,#hud .v4-row:active{',
-    '  transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.3);}',
-
-    /* V1 — компактная карточка: медаль сверху, 3 чипа в ряд */
-    '#hud.hud-v1 .hud-right{width:152px;}',
-    '#hud .hud-card-v1{padding:4px;gap:4px;border-radius:16px;}',
-    '#hud .hud-card-v1 .hud-medal{width:50px;height:50px;padding:2px;}',
-    '#hud .hud-card-v1 .hud-medal .lvl-top{inset:3px;font-size:7.5px;gap:0;}',
-    '#hud .hud-card-v1 .hud-medal .lvl-top b{font-size:18px;}',
-    '#hud .hud-card-v1 .hud-dchips{gap:2px;}',
-    '#hud .hud-card-v1 .hud-chip{flex:1 1 0;min-width:44px;height:44px;min-height:44px;',
-    '  padding:0 3px;gap:2px;border-radius:10px;}',
-    '#hud .hud-card-v1 .hud-chip.trophy{flex-grow:1.25;min-width:54px;}',
-    '#hud .hud-card-v1 .hud-chip svg{width:14px;height:14px;}',
-    '#hud .hud-card-v1 .hud-chip .val{font-size:11px;max-width:100%;overflow:hidden;',
-    '  text-overflow:ellipsis;white-space:nowrap;line-height:1;}',
-
-    /* V2 — горизонтальная полоса: медаль слева, 3 подписанных сегмента */
-    '#hud.hud-v2 .hud-right{width:186px;}',
-    '#hud .hud-card-v2{flex-direction:row;align-items:center;gap:1px;padding:2px;border-radius:16px;}',
-    '#hud .hud-card-v2 .hud-medal{width:44px;height:44px;padding:2px;align-self:center;}',
-    '#hud .hud-card-v2 .hud-medal .lvl-top{inset:3px;font-size:6.5px;}',
-    '#hud .hud-card-v2 .hud-medal .lvl-top b{font-size:16px;}',
-    '#hud .hud-card-v2 .v2-seg{flex:1 1 0;min-width:44px;height:52px;border-radius:10px;',
-    '  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:0 1px;}',
-    '#hud .hud-card-v2 .v2-seg svg{width:15px;height:15px;flex:none;}',
-    '#hud .hud-card-v2 .v2-lbl{font-size:7px;line-height:1;color:#a9b6cf;letter-spacing:.2px;',
-    '  text-transform:uppercase;white-space:nowrap;}',
-    '#hud .hud-card-v2 .v2-val{font-size:10.5px;line-height:1.05;font-weight:900;white-space:nowrap;}',
-    '#hud .hud-card-v2 .v2-trophy .v2-val{color:#ffe9a8;}',
-    '#hud .hud-card-v2 .v2-storms .v2-val{color:#7fb7ff;}',
-
-    /* V3 — сетка 2×2: медаль + кубки сверху, задания + бури снизу */
-    '#hud.hud-v3 .hud-right{width:156px;}',
-    '#hud .hud-card-v3{padding:4px;gap:4px;border-radius:16px;}',
-    '#hud .hud-card-v3 .v3-top{display:flex;gap:4px;width:100%;height:44px;}',
-    '#hud .hud-card-v3 .hud-medal{width:44px;height:44px;padding:2px;}',
-    '#hud .hud-card-v3 .hud-medal .lvl-top{inset:3px;font-size:6.5px;}',
-    '#hud .hud-card-v3 .hud-medal .lvl-top b{font-size:16px;}',
-    '#hud .hud-card-v3 .v3-trophy{flex:1 1 auto;min-width:0;display:flex;align-items:center;',
-    '  gap:5px;padding:0 6px;border-radius:10px;}',
-    '#hud .hud-card-v3 .v3-trophy svg{width:18px;height:18px;flex:none;}',
-    '#hud .hud-card-v3 .v3-bottom{display:flex;gap:4px;width:100%;height:44px;}',
-    '#hud .hud-card-v3 .v3-cell{flex:1 1 0;min-width:0;display:flex;align-items:center;',
-    '  gap:4px;padding:0 5px;border-radius:10px;}',
-    '#hud .hud-card-v3 .v3-cell svg{width:16px;height:16px;flex:none;}',
-    '#hud .hud-card-v3 .v3-col{display:flex;flex-direction:column;gap:1px;min-width:0;text-align:left;}',
-    '#hud .hud-card-v3 .v3-nm{font-size:7.5px;line-height:1;color:#a9b6cf;text-transform:uppercase;',
-    '  letter-spacing:.2px;white-space:nowrap;}',
-    '#hud .hud-card-v3 .v3-val{font-size:13px;line-height:1;font-weight:900;color:#fff;',
-    '  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
-    '#hud .hud-card-v3 .v3-trophy .v3-val{color:#ffe9a8;}',
-    '#hud .hud-card-v3 .v3-quests .v3-val{color:#dfe7f5;}',
-    '#hud .hud-card-v3 .v3-storms .v3-val{color:#7fb7ff;font-size:9.5px;text-transform:uppercase;}',
-
-    /* V4 — профиль-карточка: медаль слева, 3 строки со значениями */
-    '#hud.hud-v4 .hud-right{width:154px;}',
-    '#hud .hud-card-v4{flex-direction:row;align-items:center;gap:4px;padding:3px;border-radius:16px;}',
-    '#hud .hud-card-v4 .hud-medal{width:48px;height:48px;padding:2px;align-self:center;}',
-    '#hud .hud-card-v4 .hud-medal .lvl-top{inset:3px;font-size:6.5px;}',
-    '#hud .hud-card-v4 .hud-medal .lvl-top b{font-size:17px;}',
-    '#hud .hud-card-v4 .v4-rows{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;}',
-    '#hud .hud-card-v4 .v4-row{height:44px;min-height:44px;display:flex;align-items:center;',
-    '  gap:3px;padding:0 4px;border-radius:9px;}',
-    '#hud .hud-card-v4 .v4-row svg{width:15px;height:15px;flex:none;}',
-    '#hud .hud-card-v4 .v4-nm{flex:1;min-width:0;font-size:8.5px;line-height:1;color:#a9b6cf;',
-    '  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;}',
-    '#hud .hud-card-v4 .v4-val{font-size:11px;line-height:1;font-weight:900;color:#fff;white-space:nowrap;}',
-    '#hud .hud-card-v4 .v4-trophy .v4-val{color:#ffe9a8;}',
-    '#hud .hud-card-v4 .v4-storms .v4-val{color:#7fb7ff;font-size:9px;text-transform:uppercase;}',
-
-    /* V5 — вертикальная карточка: Ур+Кубки, Задания, Бури.
-       Первая строка на ~15% крупнее стандартной. */
-    '#hud.hud-v5 .hud-right{width:156px;}',
-    '#hud .hud-card-v5{flex-direction:column;align-items:stretch;gap:4px;padding:4px;border-radius:16px;}',
-    '#hud .hud-card-v5 .v5-top{display:flex;align-items:stretch;gap:4px;width:100%;}',
-    '#hud .hud-card-v5 .v5-top .hud-medal{width:50px;height:50px;padding:2px;flex:none;}',
-    '#hud .hud-card-v5 .v5-top .hud-medal .lvl-top{inset:3px;font-size:8px;}',
-    '#hud .hud-card-v5 .v5-top .hud-medal .lvl-top b{font-size:19px;}',
-    '#hud .hud-card-v5 .v5-top .hud-chip.trophy{flex:1;height:50px;min-height:50px;padding:0 6px;gap:4px;}',
-    '#hud .hud-card-v5 .v5-top .hud-chip.trophy svg{width:18px;height:18px;}',
-    '#hud .hud-card-v5 .v5-top .hud-chip.trophy .val{font-size:14px;}',
-    '#hud .hud-card-v5 .v5-line{width:100%;height:44px;min-height:44px;display:flex;align-items:center;',
-    '  justify-content:flex-start;gap:6px;padding:0 8px;border-radius:10px;font-size:13px;font-weight:900;',
-    '  text-align:left;color:#dfe7f5;}',
-    '#hud .hud-card-v5 .v5-line svg{width:17px;height:17px;flex:none;}',
-    '#hud .hud-card-v5 .v5-line .v5-line-val{margin-left:auto;font-size:14px;color:#fff;}',
-    '#hud .hud-card-v5 .v5-quest .v5-line-val{color:#dfe7f5;}',
-    '#hud .hud-card-v5 .v5-storm .v5-line-val{color:#7fb7ff;font-size:11px;text-transform:uppercase;}',
-    '#hud .hud-chip[hidden]{display:none!important;}',
-    '#hud [hidden]{display:none!important;}',
-
-    /* Освобождаем место справа на телефонах: ресурсы чуть уже, правый блок не наезжает. */
-    '@media (max-width:430px){',
-    '  #hud.hud-v1 .hud-res-col,#hud.hud-v3 .hud-res-col,#hud.hud-v4 .hud-res-col,#hud.hud-v5 .hud-res-col{width:30vw;}',
-    '  #hud.hud-v1 .hud-bonus-col,#hud.hud-v3 .hud-bonus-col,#hud.hud-v4 .hud-bonus-col,#hud.hud-v5 .hud-bonus-col{width:19vw;}',
-    '  #hud.hud-v2 .hud-res-col{width:28vw;}',
-    '  #hud.hud-v2 .hud-bonus-col{width:17vw;}',
-    '}',
-    /* На 360 V2 не влезает в одну строку — переносим правый блок, без horizontal overflow. */
-    '@media (max-width:380px){',
-    '  #hud.hud-v2{flex-wrap:wrap;}',
-    '  #hud.hud-v2 .hud-right{margin-top:4px;}',
-    '}',
-    '@media (max-width:340px){',
-    '  #hud.hud-v1,#hud.hud-v3,#hud.hud-v4,#hud.hud-v5{flex-wrap:wrap;}',
-    '  #hud.hud-v1 .hud-right,#hud.hud-v3 .hud-right,#hud.hud-v4 .hud-right,#hud.hud-v5 .hud-right{margin-top:4px;}',
-    '}'
-  ].join('\n'));
 
   function leftHTML() {
     return [
@@ -435,131 +136,174 @@
 
   function medalHTML() {
     return [
-      '<button type="button" class="hud-level hud-medal sky-pill-btn" data-level-btn title="Уровень" aria-label="Уровень">',
+      '<button type="button" class="hud-medal sky-pill-btn" data-level-btn title="Уровень" aria-label="Уровень">',
       '  <span class="lvl-top">Ур. <b data-level>1</b></span>',
-      '  <span class="lvl-bar" aria-hidden="true"><i data-xpbar></i></span>',
       '</button>'
     ].join('');
   }
 
-  function defaultRightHTML() {
+  function rightHTML() {
     return [
       '<div class="hud-col hud-right">',
       '  <div class="hud-right-card">',
-      '    ' + medalHTML(),
-      '    <div class="hud-dchips">',
-      '      <button type="button" class="hud-chip trophy sky-pill-btn" data-pill="trophies" aria-label="Кубки">' +
-        ICON('star') + '<span class="val" data-val="trophies">0</span></button>',
-      '      <button type="button" class="hud-chip quests sky-pill-btn" data-hud-quests title="Задания" aria-label="Задания">' +
-        ICON('swords') + '<span class="val" data-val="quests">0</span></button>',
-      '      <button type="button" class="hud-chip storms sky-pill-btn" data-hud-storms title="Бури" aria-label="Бури">' +
-        ICON('shield') + '<em class="hud-dot" data-storm-dot hidden></em></button>',
+      '    <div class="hud-r-top">',
+      '      ' + medalHTML(),
+      '      <button type="button" class="hud-r-cup sky-pill-btn" data-pill="trophies" title="Кубки" aria-label="Кубки">' +
+        ICON('cup') + '<span class="val" data-val="trophies">0</span></button>',
       '    </div>',
+      '    <button type="button" class="hud-r-rewards sky-pill-btn" data-hud-rewards title="Награды" aria-label="Награды">' +
+        ICON('gift') + '<span class="hud-r-lbl">Награды</span>' +
+        '<em class="hud-r-badge" data-reward-badge hidden>0</em></button>',
       '  </div>',
       '</div>'
     ].join('');
   }
 
-  function variantRightHTML(v) {
-    const medal = medalHTML();
-    if (v === 1) {
-      return [
-        '<div class="hud-col hud-right">',
-        ' <div class="hud-right-card hud-card-v1">',
-        '  ' + medal,
-        '  <div class="hud-dchips">',
-        '   <button type="button" class="hud-chip trophy sky-pill-btn" data-pill="trophies" aria-label="Кубки">' +
-          ICON('star') + '<span class="val" data-val="trophies">0</span></button>',
-        '   <button type="button" class="hud-chip quests sky-pill-btn" data-hud-quests title="Задания" aria-label="Задания">' +
-          ICON('swords') + '<span class="val" data-val="quests">0</span></button>',
-        '   <button type="button" class="hud-chip storms sky-pill-btn" data-hud-storms title="Бури" aria-label="Бури">' +
-          ICON('shield') + '<em class="hud-dot" data-storm-dot hidden></em></button>',
-        '  </div>',
-        ' </div>',
-        '</div>'
-      ].join('');
+  function openProgressHub(view) {
+    if (typeof UI.openProgress === 'function') {
+      try { UI.openProgress(view || 'now'); return true; } catch (e) { /* ниже */ }
     }
-    if (v === 2) {
-      return [
-        '<div class="hud-col hud-right">',
-        ' <div class="hud-right-card hud-card-v2">',
-        '  ' + medal,
-        '  <button type="button" class="v2-seg v2-trophy sky-pill-btn" data-pill="trophies" aria-label="Кубки">' +
-          ICON('star') + '<span class="v2-lbl">Кубки</span><span class="v2-val" data-val="trophies">0</span></button>',
-        '  <button type="button" class="v2-seg v2-quests sky-pill-btn" data-hud-quests title="Задания" aria-label="Задания">' +
-          ICON('swords') + '<span class="v2-lbl" data-quest-label>Задания</span><span class="v2-val" data-val="quests">0</span></button>',
-        '  <button type="button" class="v2-seg v2-storms sky-pill-btn" data-hud-storms title="Бури" aria-label="Бури">' +
-          ICON('shield') + '<span class="v2-lbl">Бури</span><span class="v2-val" data-storm-text>тихо</span>' +
-          '<em class="v-dot" data-storm-dot hidden></em></button>',
-        ' </div>',
-        '</div>'
-      ].join('');
+    if (Sky.Quests && typeof Sky.Quests.open === 'function') {
+      try {
+        if (view === 'battles' && Sky.Pvp && typeof Sky.Pvp.openRecon === 'function') {
+          Sky.Pvp.openRecon();
+          return true;
+        }
+        const r = Sky.Quests.open(view === 'battles' ? 'quests' : (view || 'quests'));
+        if (r) return r;
+      } catch (e) { /* ниже */ }
     }
-    if (v === 3) {
-      return [
-        '<div class="hud-col hud-right">',
-        ' <div class="hud-right-card hud-card-v3">',
-        '  <div class="v3-top">',
-        '   ' + medal,
-        '   <button type="button" class="v3-trophy sky-pill-btn" data-pill="trophies" aria-label="Кубки">' +
-          ICON('star') + '<span class="v3-col"><span class="v3-nm">Кубки</span>' +
-          '<span class="v3-val" data-val="trophies">0</span></span></button>',
-        '  </div>',
-        '  <div class="v3-bottom">',
-        '   <button type="button" class="v3-cell v3-quests sky-pill-btn" data-hud-quests title="Задания" aria-label="Задания">' +
-          ICON('swords') + '<span class="v3-col"><span class="v3-nm" data-quest-label>Задания</span>' +
-          '<span class="v3-val" data-val="quests">0</span></span></button>',
-        '   <button type="button" class="v3-cell v3-storms sky-pill-btn" data-hud-storms title="Бури" aria-label="Бури">' +
-          ICON('shield') + '<span class="v3-col"><span class="v3-nm">Бури</span>' +
-          '<span class="v3-val" data-storm-text>тихо</span></span><em class="v-dot" data-storm-dot hidden></em></button>',
-        '  </div>',
-        ' </div>',
-        '</div>'
-      ].join('');
+    if (UI.toast) UI.toast('Прогресс загружается…', 'bad', '#i-compass');
+    return false;
+  }
+
+  function badgesInfo() {
+    try {
+      if (Sky.Progress && typeof Sky.Progress.badges === 'function') {
+        const pb = Sky.Progress.badges();
+        if (pb && typeof pb === 'object') {
+          const n = function (v) {
+            const x = Number(v);
+            return isFinite(x) && x > 0 ? Math.floor(x) : 0;
+          };
+          const orderReady = pb.orderReady ? 1 : 0;
+          let council = pb.councilCount != null ? n(pb.councilCount) : n(pb.council);
+          if (pb.councilCount != null) council = Math.max(0, council - orderReady);
+          const achievements = pb.achCount != null ? n(pb.achCount) : n(pb.achievements);
+          const orderUnpicked = !!pb.orderUnpicked;
+          const total = pb.rewardsTotal != null ? n(pb.rewardsTotal)
+            : (pb.total != null ? n(pb.total) : council + achievements + orderReady);
+          if (pb.rewardsTotal != null || pb.councilCount != null || pb.achCount != null || pb.orderUnpicked != null) {
+            return {
+              council: council,
+              achievements: achievements,
+              orderReady: orderReady,
+              orderUnpicked: orderUnpicked,
+              total: total
+            };
+          }
+        }
+      }
+    } catch (e) { /* ниже — общий helper хаба / локальный fallback */ }
+    if (typeof UI._progressBadges === 'function') {
+      try {
+        const b = UI._progressBadges();
+        if (b) return b;
+      } catch (e) { /* ниже */ }
     }
-    if (v === 4) {
-      return [
-        '<div class="hud-col hud-right">',
-        ' <div class="hud-right-card hud-card-v4">',
-        '  ' + medal,
-        '  <div class="v4-rows">',
-        '   <button type="button" class="v4-row v4-trophy sky-pill-btn" data-pill="trophies" aria-label="Кубки">' +
-          ICON('star') + '<span class="v4-nm">Кубки</span><b class="v4-val" data-val="trophies">0</b></button>',
-        '   <button type="button" class="v4-row v4-quests sky-pill-btn" data-hud-quests title="Задания" aria-label="Задания">' +
-          ICON('swords') + '<span class="v4-nm" data-quest-label>Задания</span><b class="v4-val" data-val="quests">0</b></button>',
-        '   <button type="button" class="v4-row v4-storms sky-pill-btn" data-hud-storms title="Бури" aria-label="Бури">' +
-          ICON('shield') + '<span class="v4-nm">Бури</span><b class="v4-val" data-storm-text>тихо</b>' +
-          '<em class="v-dot" data-storm-dot hidden></em></button>',
-        '  </div>',
-        ' </div>',
-        '</div>'
-      ].join('');
+    const S = Sky.State;
+    let council = 0;
+    try {
+      if (S && typeof S.dailyClaimableCount === 'function') {
+        council = Math.max(0, parseInt(S.dailyClaimableCount(), 10) || 0);
+      }
+    } catch (e) { council = 0; }
+    let achievements = 0;
+    try {
+      if (Sky.Achievements && typeof Sky.Achievements.claimableCount === 'function') {
+        achievements = Math.max(0, parseInt(Sky.Achievements.claimableCount(), 10) || 0);
+      }
+    } catch (e) { achievements = 0; }
+    let orderReady = 0;
+    let orderUnpicked = false;
+    try {
+      if (S && typeof S.dailyOrder === 'function') {
+        const o = S.dailyOrder();
+        if (o && o.picked) orderReady = (o.ready && !o.claimed) ? 1 : 0;
+        else orderUnpicked = true;
+      }
+    } catch (e) { /* тихо */ }
+    return {
+      council: council,
+      achievements: achievements,
+      orderReady: orderReady,
+      orderUnpicked: orderUnpicked,
+      total: council + achievements + orderReady
+    };
+  }
+
+  function nextRewardLabel(level, max, need, into) {
+    let text = '';
+    if (!max && Sky.Rewards && typeof Sky.Rewards.nextLevelReward === 'function') {
+      try {
+        const nr = Sky.Rewards.nextLevelReward(level);
+        if (nr && nr.level) text = 'Ур. ' + nr.level + ' · +' + nr.gems + ' алмазов';
+      } catch (e) { text = ''; }
     }
-    return [
-      '<div class="hud-col hud-right">',
-      ' <div class="hud-right-card hud-card-v5">',
-      '  <div class="v5-top">',
-      '   ' + medal,
-      '   <button type="button" class="hud-chip trophy sky-pill-btn" data-pill="trophies" aria-label="Кубки">' +
-        ICON('star') + '<span class="val" data-val="trophies">0</span></button>',
-      '  </div>',
-      '  <button type="button" class="hud-chip v5-line v5-quest sky-pill-btn" data-hud-quests title="Задания" aria-label="Задания">' +
-        ICON('swords') + '<span data-quest-label>Задания</span><span class="v5-line-val" data-val="quests">0</span></button>',
-      '  <button type="button" class="hud-chip v5-line v5-storm sky-pill-btn" data-hud-storms title="Бури" aria-label="Бури">' +
-        ICON('shield') + '<span>Бури</span><span class="v5-line-val" data-storm-text>нет</span>' +
-        '<em class="v-dot" data-storm-dot hidden></em></button>',
-      ' </div>',
-      '</div>'
-    ].join('');
+    if (!text) {
+      text = max ? 'Максимальный уровень'
+        : 'Ур. ' + (level + 1) + ' · ещё ' + fmtFull(Math.max(0, need - into)) + ' опыта';
+    }
+    return text;
+  }
+
+  function summaryInfo() {
+    try {
+      if (Sky.Progress && typeof Sky.Progress.summary === 'function') {
+        const p = Sky.Progress.summary();
+        const lv = p && p.level && typeof p.level === 'object' ? p.level : null;
+        if (lv) {
+          const level = Math.max(1, Math.floor(Number(lv.level) || 1));
+          const xp = Math.max(0, Math.floor(Number(lv.xp) || 0));
+          const into = Math.max(0, Math.floor(Number(lv.into) || 0));
+          const need = Math.max(1, Math.floor(Number(lv.need) || 1));
+          const max = !!lv.max;
+          const pct = Math.max(0, Math.min(100, Math.round(Number(lv.pct) || 0)));
+          const nr = lv.nextReward;
+          let nextText = '';
+          if (typeof nr === 'string') nextText = nr;
+          else if (nr && typeof nr === 'object' && nr.level) {
+            nextText = 'Ур. ' + nr.level + (nr.gems ? ' · +' + nr.gems + ' алмазов' : '');
+          } else if (typeof nr === 'number' && nr > 0) nextText = '+' + nr + ' алмазов';
+          if (!nextText) nextText = nextRewardLabel(level, max, need, into);
+          return {
+            level: level, xp: xp, into: into, need: need,
+            pct: pct, max: max, nextRewardText: nextText
+          };
+        }
+      }
+    } catch (e) { /* ниже — общий helper хаба / локальный fallback */ }
+    if (typeof UI._progressSummary === 'function') {
+      try {
+        const s = UI._progressSummary();
+        if (s) return s;
+      } catch (e) { /* ниже */ }
+    }
+    const S = Sky.State;
+    const xi = (S && S.xpInfo) ? S.xpInfo() : { level: 1, xp: 0, into: 0, need: 100, pct: 0, max: false };
+    return {
+      level: xi.level, xp: xi.xp, into: xi.into, need: xi.need,
+      pct: xi.pct, max: xi.max,
+      nextRewardText: nextRewardLabel(xi.level, xi.max, xi.need, xi.into)
+    };
   }
 
   function build() {
     root = document.getElementById('hud');
     if (!root) return;
     ['1', '2', '3', '4', '5'].forEach(function (n) { root.classList.remove('hud-v' + n); });
-    if (HUD_VARIANT) root.classList.add('hud-v' + HUD_VARIANT);
-    root.setAttribute('data-hud-variant', String(HUD_VARIANT));
-    root.innerHTML = leftHTML() + (HUD_VARIANT ? variantRightHTML(HUD_VARIANT) : defaultRightHTML());
+    root.removeAttribute('data-hud-variant');
+    root.innerHTML = leftHTML() + rightHTML();
 
     refs = {};
     refs.caps = {};
@@ -574,13 +318,8 @@
     refs.builderPill = root.querySelector('[data-pill="builders"]');
     refs.levelBtn = root.querySelector('[data-level-btn]');
     refs.levelText = root.querySelector('[data-level]');
-    refs.xpBar = root.querySelector('[data-xpbar]');
-    refs.questPill = root.querySelector('[data-hud-quests]');
-    refs.questLabels = root.querySelectorAll('[data-quest-label]');
-    refs.questIconUse = refs.questPill ? refs.questPill.querySelector('use') : null;
-    refs.stormPill = root.querySelector('[data-hud-storms]');
-    refs.stormDot = root.querySelector('[data-storm-dot]');
-    refs.stormTexts = root.querySelectorAll('[data-storm-text]');
+    refs.rewardsBtn = root.querySelector('[data-hud-rewards]');
+    refs.rewardBadge = root.querySelector('[data-reward-badge]');
 
     const uiRoot = document.getElementById('ui');
     if (uiRoot) uiRoot.classList.add('hud-d-active');
@@ -593,33 +332,17 @@
       if (pill) pill.addEventListener('click', function () { openResource(cur); });
     });
 
-    if (refs.levelBtn) refs.levelBtn.addEventListener('click', openLevel);
+    if (refs.levelBtn) refs.levelBtn.addEventListener('click', function () { openProgressHub('now'); });
 
     const gems = root.querySelector('[data-pill="gems"]');
     if (gems) gems.addEventListener('click', function () {
       if (typeof UI.openGems === 'function') UI.openGems();
       else openGems();
     });
-    const trophies = root.querySelector('[data-pill="trophies"]');
-    if (trophies) trophies.addEventListener('click', openTrophies);
+    if (refs.trophyPill) refs.trophyPill.addEventListener('click', function () { openProgressHub('battles'); });
+    if (refs.rewardsBtn) refs.rewardsBtn.addEventListener('click', function () { openProgressHub('now'); });
     const builders = root.querySelector('[data-pill="builders"]');
     if (builders) builders.addEventListener('click', openBuilders);
-
-    if (refs.questPill) refs.questPill.addEventListener('click', function () {
-      const done = !!(Sky.Quests && Sky.Quests.tutorialDone && Sky.Quests.tutorialDone());
-      if (Sky.Quests && typeof Sky.Quests.open === 'function') {
-        try { Sky.Quests.open(done ? 'council' : 'quests'); return; }
-        catch (e) { /* fallback на FAB */ }
-      }
-      const fab = document.querySelector('.sky-quests');
-      if (fab) { fab.click(); return; }
-      if (UI.toast) UI.toast('Задания откроются в деревне', 'bad', '#i-star');
-    });
-    if (refs.stormPill) refs.stormPill.addEventListener('click', function () {
-      if (typeof UI.openDefense === 'function') { UI.openDefense(); return; }
-      const fab = document.querySelector('.sky-defense-fab');
-      if (fab) fab.click();
-    });
   }
 
   function setText(key, value) {
@@ -659,130 +382,97 @@
     });
 
     setText('gems', fmtCompact(r.gems));
-    setText('trophies', fmtCompact(g.trophies || 0));
+    const trophies = g.trophies || 0;
+    setText('trophies', fmtCompact(trophies));
 
-    const qFab = document.querySelector('.sky-quests');
-    const qBadge = qFab && qFab.querySelector('.q-badge');
-    let quests = qBadge ? Math.max(0, parseInt(qBadge.textContent, 10) || 0) : 0;
-    if (!quests && qFab) {
-      const m = /выполнено\s+(\d+)/.exec(qFab.getAttribute('aria-label') || '');
-      if (m) quests = parseInt(m[1], 10) || 0;
-    }
-    const tutorialDone = !!(Sky.Quests && Sky.Quests.tutorialDone && Sky.Quests.tutorialDone());
-
-    /* После туториала кнопка «Задания» превращается в «Дела»/«Совет»:
-       показываем число доступных наград Совета + готового Приказа дня,
-       а если приказ ещё не выбран — напоминаем «!». */
-    let councilN = 0;
-    try {
-      councilN = (S && S.dailyClaimableCount) ? (parseInt(S.dailyClaimableCount(), 10) || 0) : 0;
-    } catch (e) { councilN = 0; }
-    if (councilN < 0) councilN = 0;
-    let order = null;
-    const hasOrderApi = !!(S && typeof S.dailyOrder === 'function');
-    try { order = hasOrderApi ? S.dailyOrder() : null; } catch (e) { order = null; }
-    const orderPicked = !!(order && order.picked);
-    const orderReady = orderPicked && order && order.ready ? 1 : 0;
-    const orderUnpicked = hasOrderApi && (!order || !order.picked);
-    const rewardN = councilN + orderReady;
-    const questVal = tutorialDone
-      ? (rewardN > 0 ? String(rewardN) : (orderUnpicked ? '!' : '0'))
-      : String(quests);
-    setText('quests', questVal);
-
-    if (refs.questPill) {
-      refs.questPill.hidden = false;
-      refs.questPill.classList.toggle('has-reward', tutorialDone && rewardN > 0);
-      refs.questPill.classList.toggle('remind', tutorialDone && orderUnpicked);
-      if (tutorialDone) {
-        const title = rewardN > 0
-          ? 'Дела: наград к получению ' + rewardN + (orderUnpicked ? ' · выбери приказ дня' : '')
-          : (orderUnpicked ? 'Дела: выбери приказ дня' : 'Дела: Совет острова и приказ дня');
-        refs.questPill.title = title;
-        refs.questPill.setAttribute('aria-label', title);
-      } else {
-        refs.questPill.title = 'Задания: доступно ' + quests;
-        refs.questPill.setAttribute('aria-label', 'Задания: доступно ' + quests);
+    /* Единый бейдж наград: дела Совета + достижения + готовый приказ.
+       Числа берутся из Sky.Progress.badges() (через общий helper хаба),
+       без чтения DOM плавающих кнопок. */
+    const b = badgesInfo();
+    const total = Math.max(0, parseInt(b.total, 10) || 0);
+    const orderUnpicked = !!b.orderUnpicked;
+    if (refs.rewardsBtn) {
+      const has = total > 0;
+      refs.rewardsBtn.classList.toggle('has-reward', has);
+      refs.rewardsBtn.classList.toggle('remind', orderUnpicked && !has);
+      if (refs.rewardBadge) {
+        refs.rewardBadge.hidden = !(has || orderUnpicked);
+        refs.rewardBadge.textContent = has ? (total > 99 ? '99+' : String(total)) : (orderUnpicked ? '!' : '0');
       }
-      if (refs.questLabels && refs.questLabels.forEach) {
-        refs.questLabels.forEach(function (n) {
-          n.textContent = tutorialDone ? 'Дела' : 'Задания';
-        });
-      }
-      if (refs.questIconUse) {
-        refs.questIconUse.setAttribute('href', tutorialDone ? '#i-shield' : '#i-swords');
-      }
+      const councilN = Math.max(0, parseInt(b.council, 10) || 0);
+      const achN = Math.max(0, parseInt(b.achievements, 10) || 0);
+      const orderN = Math.max(0, parseInt(b.orderReady, 10) || 0);
+      const parts = ['дела Совета: ' + councilN, 'достижения: ' + achN];
+      if (orderN > 0) parts.push('приказ дня готов');
+      else if (orderUnpicked) parts.push('приказ дня не выбран');
+      const title = has
+        ? ('Награды: доступно ' + total + ' (' + parts.join(', ') + ')')
+        : (orderUnpicked ? 'Награды: выбери приказ дня (' + parts.join(', ') + ')' : 'Награды: всё получено');
+      refs.rewardsBtn.title = title;
+      refs.rewardsBtn.setAttribute('aria-label', title);
     }
 
-    const stormsN = (Sky.State && Sky.State.unseenRaids) ? Sky.State.unseenRaids() : 0;
-    const storms = stormsN > 0;
-    const stormLocked = th < 2;
-    const shieldMs = (Sky.State && Sky.State.shieldLeft) ? Sky.State.shieldLeft() : 0;
-    const shielded = shieldMs > 0;
-    if (refs.stormPill) refs.stormPill.hidden = stormLocked;
-    if (refs.stormDot) {
-      refs.stormDot.hidden = stormLocked || !storms || shielded;
+    /* Медальон уровня: кольцо опыта и aria с опытом и следующей наградой. */
+    const sm = summaryInfo();
+    if (refs.levelText) refs.levelText.textContent = String(sm.level);
+    if (refs.levelBtn) {
+      refs.levelBtn.style.setProperty('--xp', Math.max(0, Math.min(100, sm.pct || 0)) + '%');
+      const xpText = sm.max
+        ? (fmtFull(sm.xp) + ' опыта, максимальный уровень')
+        : (fmtFull(sm.xp) + ' опыта, ' + fmtFull(sm.into) + ' из ' + fmtFull(sm.need) + ' до уровня ' + (sm.level + 1));
+      const label = 'Уровень ' + sm.level + ', опыт ' + xpText +
+        '. Следующая награда: ' + sm.nextRewardText;
+      refs.levelBtn.title = label;
+      refs.levelBtn.setAttribute('aria-label', label);
     }
-    if (refs.stormTexts) {
-      const stormLabel = stormLocked ? 'Цитадель 2' : shielded ? 'щит' : storms ? 'есть' : 'тихо';
-      refs.stormTexts.forEach(function (n) { n.textContent = stormLabel; });
-    }
-    if (refs.stormPill) {
-      refs.stormPill.classList.toggle('shielded', shielded);
-      let stormTitle;
-      if (stormLocked) {
-        stormTitle = 'Бури откроются на Цитадели 2';
-      } else if (shielded) {
-        const left = (Sky.Pvp && Sky.Pvp.formatLeft) ? Sky.Pvp.formatLeft(shieldMs)
-          : Math.ceil(shieldMs / 60000) + 'м';
-        stormTitle = 'Щит: бури не придут ещё ' + left;
-      } else {
-        stormTitle = storms ? 'Бури: есть новые события' : 'Бури: тихо';
-      }
-      refs.stormPill.title = stormTitle;
-      refs.stormPill.setAttribute('aria-label', stormTitle);
-    }
+
     if (refs.gemsPill) {
       refs.gemsPill.title = 'Алмазы: ' + fmtFull(r.gems || 0) + ' · магазин';
       refs.gemsPill.setAttribute('aria-label', 'Алмазы: ' + fmtFull(r.gems || 0) + '. Открыть магазин');
     }
+
+    /* Чип кубков: число + цвет лиги. */
+    let leagueColor = '#7bd389';
+    let leagueName = '';
+    try {
+      if (Sky.Leagues && typeof Sky.Leagues.progress === 'function') {
+        const prog = Sky.Leagues.progress(trophies);
+        if (prog && prog.league) {
+          leagueColor = prog.league.color || leagueColor;
+          leagueName = prog.league.name || '';
+        }
+      } else if (Sky.Rewards && typeof Sky.Rewards.leagueForTrophies === 'function') {
+        const lg = Sky.Rewards.leagueForTrophies(trophies);
+        if (lg) { leagueColor = lg.color || leagueColor; leagueName = lg.name || ''; }
+      }
+    } catch (e) { /* дефолтный цвет */ }
     if (refs.trophyPill) {
-      refs.trophyPill.title = 'Кубки: ' + fmtFull(g.trophies || 0);
-      refs.trophyPill.setAttribute('aria-label', 'Кубки: ' + fmtFull(g.trophies || 0));
+      refs.trophyPill.style.setProperty('--lg', leagueColor);
+      const tTitle = 'Кубки: ' + fmtFull(trophies) + (leagueName ? ' · ' + leagueName : '') + '. Открыть бои';
+      refs.trophyPill.title = tTitle;
+      refs.trophyPill.setAttribute('aria-label', tTitle);
     }
 
     if (refs.darkPill) refs.darkPill.style.display = th >= 7 ? '' : 'none';
 
-    if (S.xpInfo) {
-      const xi = S.xpInfo();
-      if (refs.levelText) refs.levelText.textContent = String(xi.level);
-      if (refs.xpBar) refs.xpBar.style.width = xi.pct + '%';
-      if (refs.levelBtn) {
-        refs.levelBtn.style.setProperty('--xp', xi.pct + '%');
-        refs.levelBtn.title = 'Уровень ' + xi.level + ': ' + fmtFull(xi.into) + ' из ' + fmtFull(xi.need) + ' XP';
-        refs.levelBtn.setAttribute('aria-label', 'Уровень ' + xi.level + ', опыт ' + fmtFull(xi.xp));
-      }
-    }
-
-    const total = g.builders || 0;
-    let free = total;
+    const totalBuilders = g.builders || 0;
+    let free = totalBuilders;
     if (Sky.State && typeof Sky.State.freeBuilders === 'function') {
       const v = Sky.State.freeBuilders();
-      if (typeof v === 'number' && isFinite(v)) free = Math.max(0, Math.min(total, v));
+      if (typeof v === 'number' && isFinite(v)) free = Math.max(0, Math.min(totalBuilders, v));
     }
     setText('free', String(free));
-    setText('builders', '/' + total);
+    setText('builders', '/' + totalBuilders);
     if (refs.bars.builders) {
-      refs.bars.builders.style.width = (total > 0 ? Math.round(free / total * 100) : 0) + '%';
+      refs.bars.builders.style.width = (totalBuilders > 0 ? Math.round(free / totalBuilders * 100) : 0) + '%';
     }
     if (refs.builderPill) {
       refs.builderPill.classList.toggle('none', free <= 0);
-      refs.builderPill.title = 'Свободно ' + free + ' из ' + total;
-      refs.builderPill.setAttribute('aria-label', 'Свободно бригад: ' + free + ' из ' + total);
+      refs.builderPill.title = 'Свободно ' + free + ' из ' + totalBuilders;
+      refs.builderPill.setAttribute('aria-label', 'Свободно бригад: ' + free + ' из ' + totalBuilders);
     }
   }
 
-  /* ---------- модалки HUD ---------- */
   function openMarket() {
     const sc = Sky.Scenes && Sky.Scenes.current;
     if (sc && typeof sc.openShop === 'function') {
@@ -803,34 +493,6 @@
         actions: [{ label: 'Понятно', kind: 'primary', icon: '#i-check' }]
       });
     }
-  }
-
-  function openLevel() {
-    if (!UI.modal || !Sky.State || !Sky.State.xpInfo) return;
-    const xi = Sky.State.xpInfo();
-    const perks = [
-      ['star', 'Бейдж у имени'],
-      ['gear', 'Косметика и рамки'],
-      ['check', 'Повод гордиться']
-    ];
-    const body = [
-      '<div class="lvl-big">Ур. ' + xi.level + '</div>',
-      '<div class="lvl-xp-line"><b>' + fmtFull(xi.xp) + '</b> XP</div>',
-      '<div class="bar lvl-modal-bar"><i style="width:' + xi.pct + '%"></i></div>',
-      xi.max ? '<div class="lvl-to-next">Достигнут максимальный уровень</div>'
-        : '<div class="lvl-to-next">До ур. ' + (xi.level + 1) + ': ' +
-          fmtFull(Math.max(0, xi.need - xi.into)) + ' XP</div>',
-      '<div class="lvl-sec">Что даёт уровень</div>'
-    ].concat(perks.map(function (p) {
-      return '<div class="lvl-perk">' + ICON(p[0]) + '<span>' + p[1] + '</span></div>';
-    })).join('');
-
-    UI.modal({
-      title: 'Уровень',
-      icon: '#i-star',
-      bodyHTML: body,
-      actions: [{ label: 'Понятно', kind: 'primary', icon: '#i-check' }]
-    });
   }
 
   function resourceSources(cur) {
@@ -938,50 +600,6 @@
       bodyHTML: '<div class="sky-gem-big">' + ICON('gem') + '<b>' + fmt(gems) + '</b></div>' +
         '<div class="modal-text" style="margin:0 0 14px">Скоро можно будет купить</div>',
       actions: [{ label: 'Понятно', kind: 'primary', icon: '#i-check' }]
-    });
-  }
-
-  function openTrophies() {
-    if (!UI.modal) return;
-    const g = Sky.State && Sky.State.game;
-    if (!g) return;
-    const st = g.stats || {};
-    const prog = Sky.Leagues ? Sky.Leagues.progress(g.trophies || 0) : null;
-    const leagueBlock = prog ? [
-      '<div class="sky-league" style="--lg:' + prog.league.color + '">',
-      '  <div class="sky-league-top"><b>' + esc(prog.league.name) + '</b>',
-      '    <span>' + fmt(g.trophies || 0) + ' ★</span></div>',
-      '  <span class="sky-league-bar"><i style="width:' + prog.pct + '%"></i></span>',
-      '  <div>' + (prog.max ? 'Высшая лига — выше только звёзды'
-        : 'До «' + esc(prog.next.name) + '»: ' + fmt(prog.left) + ' кубков') + '</div>',
-      '</div>'
-    ].join('') : '';
-    const shieldMs = (Sky.State && Sky.State.shieldLeft) ? Sky.State.shieldLeft() : 0;
-    const shield = shieldMs > 0 ? [
-      '<div class="sky-shield-note">' + ICON('shield'),
-      '<div><b>Щит предков</b><br>Бури не придут ещё ' +
-      ((Sky.Pvp && Sky.Pvp.formatLeft) ? Sky.Pvp.formatLeft(shieldMs)
-        : Math.ceil(shieldMs / 60000) + 'м') + '</div></div>'
-    ].join('') : '';
-    const body = [
-      '<div class="sky-trophy-big">' + ICON('star') + '<b>' + fmt(g.trophies || 0) + '</b></div>',
-      leagueBlock,
-      shield,
-      '<div class="stat-row">',
-      '  <div class="stat">Атаки<b>' + fmt(st.attacks || 0) + '</b></div>',
-      '  <div class="stat">Победы<b>' + fmt(st.wins || 0) + '</b></div>',
-      '  <div class="stat">Звёзды<b>' + fmt(st.stars || 0) + '</b></div>',
-      '</div>',
-      '<div class="stat-row">',
-      '  <div class="stat">Лут золота<b>' + fmt(st.lootGold || 0) + '</b></div>',
-      '  <div class="stat">Лут эфира<b>' + fmt(st.lootElixir || 0) + '</b></div>',
-      '</div>'
-    ].join('');
-    UI.modal({
-      title: 'Кубки',
-      icon: '#i-star',
-      bodyHTML: body,
-      actions: [{ label: 'Понятно', kind: 'primary' }]
     });
   }
 
@@ -1209,5 +827,5 @@
   /* Для reference/hud_variants: отдаём настоящую разметку HUD, чтобы превью
      использовало те же классы/стили, что и живая игра. */
   UI._hudLeftHTML = leftHTML;
-  UI._hudRightHTML = function (v) { return v ? variantRightHTML(v) : defaultRightHTML(); };
+  UI._hudRightHTML = rightHTML;
 })();

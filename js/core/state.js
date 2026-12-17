@@ -60,6 +60,7 @@
     game: null,
     _saveTimer: null,
     _lastTick: 0,
+    _dirty: false,
 
     /* ================= жизненный цикл ================= */
     init(preloadRaw) {
@@ -68,10 +69,15 @@
       this._preloadRaw = typeof preloadRaw === 'string' ? preloadRaw : null;
       this.load();
       setInterval(() => this.tick(), 1000);
-      setInterval(() => this.save(), 15000);
+      setInterval(() => this.metaTick(), 15000);
       document.addEventListener('visibilitychange', () => {
-        if (document.hidden) this.save();
+        if (document.hidden && this._dirty) this.save();
       });
+      if (typeof window !== 'undefined' && window && typeof window.addEventListener === 'function') {
+        window.addEventListener('pagehide', () => {
+          if (this._dirty) this.save();
+        });
+      }
     },
 
     newGame() {
@@ -127,6 +133,7 @@
         presets: [null, null, null],
         daily: null,
         dailyOrder: null,
+        rewardLedger: {},
         settings: { sound: true, music: true, quality: 'auto', sfxVolume: 0.55, musicVolume: 0.30, ambientVolume: 0.15 },
         // Новый игрок сразу начинает с шага 1: обучение не «включается»
         // задним числом и не зависит от того, успела ли сцена деревни.
@@ -180,6 +187,9 @@
 
     // сейв считается валидным только целиком: без частичных загрузок
     validateSave(g) {
+      if (Sky.SaveSchema && typeof Sky.SaveSchema.validate === 'function') {
+        try { return !!Sky.SaveSchema.validate(g); } catch (e) { return false; }
+      }
       if (!g || typeof g !== 'object') return false;
       if (!Array.isArray(g.buildings) || g.buildings.length === 0) return false;
       const r = g.resources;
@@ -193,7 +203,8 @@
         if (!b || typeof b !== 'object' || typeof b.type !== 'string') return false;
         if (typeof b.uid !== 'number' || !Number.isFinite(b.uid)) return false;
         if (typeof b.level !== 'number' || !Number.isFinite(b.level)) return false;
-        if (typeof b.x !== 'number' || typeof b.y !== 'number') return false;
+        if (typeof b.x !== 'number' || !Number.isFinite(b.x) ||
+            typeof b.y !== 'number' || !Number.isFinite(b.y)) return false;
         if (b.uid > maxUid) maxUid = b.uid;
       }
       if (g.nextUid <= maxUid) return false;
@@ -201,11 +212,13 @@
         if (!Array.isArray(g.obstacles)) return false;
         for (const o of g.obstacles) {
           if (!o || typeof o !== 'object') return false;
-          if (typeof o.uid !== 'number' || typeof o.kind !== 'string') return false;
-          if (typeof o.x !== 'number' || typeof o.y !== 'number') return false;
+          if (typeof o.uid !== 'number' || !Number.isFinite(o.uid) || typeof o.kind !== 'string') return false;
+          if (typeof o.x !== 'number' || !Number.isFinite(o.x) ||
+              typeof o.y !== 'number' || !Number.isFinite(o.y)) return false;
         }
       }
-      if (g.lastObstacle != null && typeof g.lastObstacle !== 'number') return false;
+      if (g.lastObstacle != null &&
+          (typeof g.lastObstacle !== 'number' || !Number.isFinite(g.lastObstacle))) return false;
       const th = g.buildings.find(b => b.type === 'townhall');
       if (!th || !(th.level >= 1)) return false;
       return true;
@@ -235,6 +248,20 @@
        обычный объект) и возвращает его; массивы/мусор заменяет на {}. */
     normalizePve(raw) {
       const p = (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : {};
+      if (Sky.SaveSchema && typeof Sky.SaveSchema.normalizePve === 'function') {
+        const out = Sky.SaveSchema.normalizePve(p);
+        if (out === p) return p;
+        // Сохраняем исторический контракт: мутируем переданный объект.
+        for (const k in p) {
+          if (Object.prototype.hasOwnProperty.call(p, k) && !Object.prototype.hasOwnProperty.call(out, k)) {
+            delete p[k];
+          }
+        }
+        for (const k in out) {
+          if (Object.prototype.hasOwnProperty.call(out, k)) p[k] = out[k];
+        }
+        return p;
+      }
       const clampInt = function (v, a, b, dflt) {
         const n = Number(v);
         if (!isFinite(n)) return dflt;
@@ -263,7 +290,12 @@
         }
         return out;
       }
-      const maxId = 50;
+      let maxId = 50;
+      if (Sky.SaveSchema && typeof Sky.SaveSchema.pveMaxId === 'function') {
+        maxId = Sky.SaveSchema.pveMaxId();
+      } else if (Sky.PveData && Array.isArray(Sky.PveData.list) && Sky.PveData.list.length) {
+        maxId = Sky.PveData.list.length;
+      }
       p.stars = normMap(p.stars, maxId, 0, 3);
       p.best = normMap(p.best, maxId, 0, 100);
       p.gemStars = normMap(p.gemStars, maxId, 0, 3);
@@ -296,6 +328,22 @@
       return p;
     },
 
+    _parseSaveObject(raw) {
+      if (raw && typeof raw === 'object') {
+        return Array.isArray(raw) ? null : raw;
+      }
+      if (typeof raw !== 'string' || !raw.trim()) return null;
+      try {
+        const parsed = JSON.parse(raw);
+        return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : null;
+      } catch (e) { return null; }
+    },
+
+    _validSaveObject(g) {
+      if (!g) return false;
+      try { return !!(this.versionOk(g.v) && this.validateSave(g)); } catch (e) { return false; }
+    },
+
     load() {
       let raw = null;
       let usedPreload = false;
@@ -308,15 +356,49 @@
         try { raw = localStorage.getItem(C.SAVE_KEY); } catch (e) { /* приватный режим */ }
       }
       if (raw) {
-        let g = null;
-        try { g = JSON.parse(raw); } catch (e) { g = null; }
-        // Сервер (cloud.js) принимает v и числом, и строкой — клиент должен
-        // читать так же, иначе сейв из облака превращался в новую игру.
-        if (g && this.versionOk(g.v) && this.validateSave(g)) {
-          this.game = g;
-          g.v = C.VERSION;
-          const prevSeen = Number(g.lastSeen) || 0;
-          // дозаполнение полей после обновлений
+        const parsed = this._parseSaveObject(raw);
+        // Сервер (cloud.js) принимает v и числом, и строкой — клиент читает так же.
+        if (parsed && this._validSaveObject(parsed)) {
+          const prevSeen = Number(parsed.lastSeen) || 0;
+          const g = this._applyLoadedGame(parsed, usedPreload, prevSeen);
+          this._dirty = false;
+          return g;
+        }
+        // невалидный сейв: сохраняем копию и начинаем заново, без частичной загрузки
+        console.warn('[state] сохранение повреждено, создаём новое');
+        this.backupSave(raw);
+      }
+      return this.newGame();
+    },
+
+    /* Явный импорт сейва (fallback Platform.load и восстановление):
+       полная проверка/миграция/нормализация теми же путями, что и load(). */
+    importSave(raw) {
+      const parsed = this._parseSaveObject(raw);
+      if (!parsed || !this._validSaveObject(parsed)) return false;
+      try {
+        const prevSeen = Number(parsed.lastSeen) || 0;
+        const g = this._applyLoadedGame(parsed, false, prevSeen);
+        this._dirty = false;
+        this.game = g;
+        this.save();
+        return true;
+      } catch (e) {
+        console.warn('[state] импорт сейва не удался', e);
+        return false;
+      }
+    },
+
+    _applyLoadedGame(parsed, usedPreload, prevSeen) {
+      let g = parsed;
+      const oldPlayerId = g.playerId;
+      if (Sky.SaveSchema && typeof Sky.SaveSchema.migrate === 'function') {
+        const migrated = Sky.SaveSchema.migrate(g);
+        if (migrated && typeof migrated === 'object' && !Array.isArray(migrated)) g = migrated;
+      }
+      this.game = g;
+      g.v = C.VERSION;
+      // дозаполнение полей после обновлений
           g.army = g.army || {};
           g.training = g.training || [];
           g.spells = g.spells || {};
@@ -368,6 +450,7 @@
           }
           g.presets = this.normalizePresets(g.presets);
           this.ensureDaily(true);
+          this.ensureDailyOrder(true);
           g.settings = Object.assign({
             sound: true, music: true, quality: 'auto',
             sfxVolume: 0.55, musicVolume: 0.30, ambientVolume: 0.15
@@ -456,13 +539,12 @@
           if (usedPreload) {
             try { localStorage.setItem(C.SAVE_KEY, JSON.stringify(g)); } catch (e) { /* ignore */ }
           }
+          this._dirty = false;
+          // Старому сейву без playerId выдали новый — сохраняем.
+          if (typeof oldPlayerId !== 'string' || !/^[0-9a-f]{32}$/.test(oldPlayerId)) {
+            this.scheduleSave();
+          }
           return g;
-        }
-        // невалидный сейв: сохраняем копию и начинаем заново, без частичной загрузки
-        console.warn('[state] сохранение повреждено, создаём новое');
-        this.backupSave(raw);
-      }
-      return this.newGame();
     },
 
     save(force) {
@@ -470,6 +552,7 @@
       this.game.lastSeen = Date.now();
       const raw = JSON.stringify(this.game);
       try { localStorage.setItem(C.SAVE_KEY, raw); } catch (e) { /* ignore */ }
+      this._dirty = false;
       if (Sky.Platform && Sky.Platform.save) Sky.Platform.save(raw);
       /* Облако — отдельный слой: локальный сейв остаётся кэшем,
          сервер получает изменения с ревизией. */
@@ -478,13 +561,24 @@
       }
     },
 
+    /* Интервал 15с: пишем только при реальных изменениях. Без изменений
+       обновляем лишь лёгкую метку в памяти (без записи и облака). */
+    metaTick() {
+      if (!this.game) return;
+      if (this._dirty) { this.save(); return; }
+      this.game.lastSeen = Date.now();
+    },
+
     scheduleSave() {
+      this._dirty = true;
       clearTimeout(this._saveTimer);
       this._saveTimer = setTimeout(() => this.save(), 700);
     },
 
     changed() {
+      this._dirty = true;
       Sky.Bus.emit('game:changed');
+      try { Sky.Bus.emit('progress:changed'); } catch (e) { /* ignore */ }
       this.scheduleSave();
     },
 
@@ -548,6 +642,12 @@
       const next = this.xpForLevel(level + 1);
       const need = Math.max(1, next - base);
       const into = Math.max(0, xp - base);
+      let nextReward = null;
+      try {
+        if (Sky.Rewards && typeof Sky.Rewards.nextLevelReward === 'function') {
+          nextReward = Sky.Rewards.nextLevelReward(level);
+        }
+      } catch (e) { nextReward = null; }
       return {
         level: level,
         xp: xp,
@@ -556,7 +656,8 @@
         into: Math.min(into, need),
         need: need,
         pct: level >= 99 ? 100 : Math.max(0, Math.min(100, Math.round(into / need * 100))),
-        max: level >= 99
+        max: level >= 99,
+        nextReward: nextReward
       };
     },
 
@@ -573,7 +674,19 @@
       const before = this.playerLevel(g.xp);
       g.xp = Math.max(0, g.xp + amount);
       const after = this.playerLevel(g.xp);
-      if (after > before && Sky.Bus) Sky.Bus.emit('level:up', { level: after, xp: g.xp });
+      let levelGems = 0;
+      if (after > before && Sky.Rewards && typeof Sky.Rewards.grantOnce === 'function') {
+        for (let lv = before + 1; lv <= after; lv++) {
+          const gems = Math.max(0, Math.floor(Number(Sky.Rewards.levelReward(lv)) || 0));
+          if (!gems) continue;
+          const res = Sky.Rewards.grantOnce('level:' + lv, { gems: gems },
+            { level: lv, source: 'level', silent: true });
+          if (res && res.ok && !res.already) levelGems += gems;
+        }
+      }
+      if (after > before && Sky.Bus) {
+        Sky.Bus.emit('level:up', { level: after, xp: g.xp, gems: levelGems });
+      }
       if (!silent) this.changed();
       return amount;
     },
@@ -1135,7 +1248,24 @@
       return slot;
     },
 
+    /* Чистое чтение слота без записи в сейв: прогресс считается по дельте
+       счётчика от base; если день/неделя не совпали, слот считается пустым. */
+    _dailySlotRead(bag, def, stats, live) {
+      const raw = (live && bag && typeof bag === 'object' &&
+        bag[def.id] && typeof bag[def.id] === 'object') ? bag[def.id] : null;
+      const statVal = Number(stats[def.stat] || 0);
+      let base = raw && typeof raw.base === 'number' && isFinite(raw.base) ? raw.base : statVal;
+      if (raw && raw.base == null) base = statVal;
+      const value = Number.isFinite(statVal) ? statVal : 0;
+      const progress = Math.max(0, Math.min(def.goal, Math.floor(value - base)));
+      return {
+        progress: progress,
+        claimed: !!(raw && raw.claimed)
+      };
+    },
+
     // Ленивая миграция ежедневных поручений: новый день/неделя — новые цели.
+    // Явная мутирующая команда (load / tick / claim); чтение её не вызывает.
     ensureDaily(silent) {
       const g = this.game;
       if (!g) return false;
@@ -1176,17 +1306,20 @@
       return this.ensureDaily(true);
     },
 
+    /* Чистое чтение дел: не мутирует сейв (rollover делает tick/load/ensure). */
     dailyTasks(weekly) {
       if (!this.game) return [];
-      this.ensureDaily(true);
-      const bag = weekly ? this.game.daily.weekly : this.game.daily.tasks;
-      const stats = this.game.stats || {};
+      const g = this.game;
+      const d = (g.daily && typeof g.daily === 'object' && !Array.isArray(g.daily)) ? g.daily : null;
+      const live = !!(d && (weekly ? d.week === this.weekKey() : d.day === this.dayKey()));
+      const bag = live ? (weekly ? d.weekly : d.tasks) : null;
+      const stats = g.stats || {};
       return this._dailyDefs(!!weekly).map(def => {
-        const slot = this._dailySlot(bag, def, stats);
+        const val = this._dailySlotRead(bag, def, stats, live);
         return Object.assign({}, def, {
-          progress: slot.progress,
-          claimed: slot.claimed,
-          ready: !slot.claimed && slot.progress >= def.goal
+          progress: val.progress,
+          claimed: val.claimed,
+          ready: !val.claimed && val.progress >= def.goal
         });
       });
     },
@@ -1280,23 +1413,29 @@
     },
 
     /* Текущий приказ: либо {picked:false, choices:[...]}, либо
-       {picked:true, def, progress, ready, claimed}. */
+       {picked:true, def, progress, ready, claimed}. Чистое чтение без
+       мутаций сейва: смена дня применяется в ensureDailyOrder/tick/load. */
     dailyOrder() {
       if (!this.game) return { picked: false, choices: [] };
-      this.ensureDailyOrder(true);
       const defs = this._dailyOrderDefs();
-      const o = this.game.dailyOrder || {};
-      const def = defs.find(d => d.id === o.id);
+      const g = this.game;
+      const o = (g.dailyOrder && typeof g.dailyOrder === 'object' &&
+        !Array.isArray(g.dailyOrder)) ? g.dailyOrder : null;
+      const live = !!(o && o.day === this.dayKey());
+      const def = live && o.id != null ? defs.find(d => d.id === o.id) : null;
       if (!def) return { picked: false, choices: defs };
       const value = this._dailyOrderValue(def.stat);
-      const progress = Math.max(0, Math.min(def.goal, Math.floor(value - Number(o.base || 0))));
+      const rawBase = Number(o.base);
+      const base = (o.base != null && isFinite(rawBase)) ? rawBase : value;
+      const progress = Math.max(0, Math.min(def.goal, Math.floor(value - base)));
+      const claimed = !!o.claimed;
       return {
         picked: true,
         def: def,
         progress: progress,
         goal: def.goal,
-        ready: !o.claimed && progress >= def.goal,
-        claimed: !!o.claimed
+        ready: !claimed && progress >= def.goal,
+        claimed: claimed
       };
     },
 
@@ -1319,6 +1458,7 @@
 
     claimDailyOrder() {
       if (!this.game) return { ok: false, error: 'Нет игры' };
+      this.ensureDailyOrder(true);
       const cur = this.dailyOrder();
       if (!cur.picked) return { ok: false, error: 'Сначала выбери приказ' };
       if (cur.claimed) return { ok: false, error: 'Уже получено' };
@@ -1550,7 +1690,7 @@
       if (this.isUnderConstruction(b)) return { ok: false, error: 'Сначала достройте' };
       if (b.type === 'townhall') {
         const next = this.levelDef('townhall', b.level + 1);
-        if (!next) return { ok: false, error: 'Скоро здесь будет TH11!' };
+        if (!next) return { ok: false, error: 'Скоро здесь будет Цитадель 11!' };
       }
       const nextLevel = b.level + 1;
       const ld = this.levelDef(b.type, nextLevel);
@@ -3441,6 +3581,22 @@
       const trophiesBefore = g.trophies;
       g.trophies = Math.max(0, g.trophies + trophies);
       const actualTrophies = g.trophies - trophiesBefore;
+      /* Награды за достижение новых лиг: один раз, только при росте кубков
+         через порог лиги. Ключ league:<id> защищает от повторов. */
+      let leagueGems = 0;
+      if (!isPve && actualTrophies > 0 && Sky.Rewards &&
+          typeof Sky.Rewards.grantOnce === 'function') {
+        const leagues = Array.isArray(Sky.Rewards.leagues) ? Sky.Rewards.leagues : [];
+        for (const lg of leagues) {
+          if (!lg || !(lg.reward > 0)) continue;
+          if (trophiesBefore < lg.min && g.trophies >= lg.min) {
+            const gr = Sky.Rewards.grantOnce('league:' + lg.id, { gems: lg.reward },
+              { league: lg.id, source: 'league', silent: true });
+            if (gr && gr.ok && !gr.already) leagueGems += lg.reward;
+          }
+        }
+      }
+      res.gemsLeague = leagueGems;
       /* Кристаллы. ПвП: 1 алмаз за звезду (как было). ПвЕ: единственный
          владелец — этот метод: новые звёзды + бонус за первое прохождение.
          Pve.onBattleResult только фиксирует прогресс/лут и не начисляет гемы. */
@@ -3900,6 +4056,10 @@
       const now = this.now();
       let dirty = false;
 
+      // Ежедневные/недельные дела и приказ дня: rollover по календарю.
+      if (this.ensureDaily(true)) dirty = true;
+      if (this.ensureDailyOrder(true)) dirty = true;
+
       // Тихий час включается/выключается по локальным часам.
       if (this.ensureQuietHour(now)) dirty = true;
 
@@ -4004,8 +4164,14 @@
 
       this._lastTick = now;
       if (dirty) {
-        this.changed();
-        Sky.Bus.emit('build:complete');
+        if (!silent) {
+          this.changed();
+          Sky.Bus.emit('build:complete');
+        } else {
+          // Загрузка/тихий тик: применяем изменения, но не дёргаем
+          // подписчиков game:changed до init.
+          this._dirty = true;
+        }
       } else if (!silent) {
         Sky.Bus.emit('tick', now);
       }

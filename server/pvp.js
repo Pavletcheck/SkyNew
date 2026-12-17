@@ -32,6 +32,9 @@ const BUILDING_TYPE_RE = /^[a-z0-9_]{1,40}$/;
 const MAX_LOG = 20;
 const MAX_ATTACK_IDS = 200;
 const LOOT_SHARE = 0.2;
+/* Попутный ветер даёт до +5% к луту: база 20% (10% за ответную бурю). */
+const MAX_LOOT_BONUS = 1.05;
+const MAX_LOOT_SHARE = LOOT_SHARE * MAX_LOOT_BONUS;
 const SHIELD_MS = 4 * 3600 * 1000;
 const MAX_BUILDINGS = 800;
 const BODY_LIMIT = 16 * 1024;
@@ -312,7 +315,9 @@ function applyAttack(save, opts) {
   const loss = { gold: 0, elixir: 0, dark: 0 };
   let beforeTotal = 0;
   let lostTotal = 0;
-  const share = Math.max(0, Math.min(LOOT_SHARE, Number(opts.lootShare) || LOOT_SHARE));
+  /* Обычная атака — до 20% каждого ресурса, с попутным ветром до 21%.
+     Ответная буря приходит с lootShare = 10% × ветер (до 10.5%). */
+  const share = Math.max(0, Math.min(MAX_LOOT_SHARE, Number(opts.lootShare) || LOOT_SHARE));
 
   for (const cur of ['gold', 'elixir', 'dark']) {
     const before = Math.max(0, Math.floor(Number(resources[cur]) || 0));
@@ -622,7 +627,8 @@ async function handlePvpRequest(req, res, url, config, cloud, corsHeaders) {
     }
 
     const lootBonusRaw = Number(body.lootBonus);
-    const lootBonus = isFinite(lootBonusRaw) ? Math.max(1, Math.min(1.05, lootBonusRaw)) : 1;
+    const lootBonus = isFinite(lootBonusRaw)
+      ? Math.max(1, Math.min(MAX_LOOT_BONUS, lootBonusRaw)) : 1;
     const lootShare = LOOT_SHARE * (revengeEntry ? 0.5 : 1) * lootBonus;
 
     const outcome = cloud.update(opponentKey, function (save) {
@@ -687,6 +693,8 @@ module.exports = {
   townHallLevel,
   isShielded,
   LOOT_SHARE,
+  MAX_LOOT_BONUS,
+  MAX_LOOT_SHARE,
   SHIELD_MS,
   MAX_LOG,
   MAX_ATTACK_IDS

@@ -9,8 +9,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>SkyNew</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiByeD0iOCIgZmlsbD0iIzJiM2E1YiIvPjxjaXJjbGUgY3g9IjE2IiBjeT0iMTYiIHI9IjkiIGZpbGw9IiNmNmM5NDUiIHN0cm9rZT0iIzhhNjUxMiIgc3Ryb2tlLXdpZHRoPSIyIi8+PGNpcmNsZSBjeD0iMTYiIGN5PSIxNiIgcj0iNC41IiBmaWxsPSIjZmZkYzcyIi8+PC9zdmc+">
-<link rel="stylesheet" href="css/style.css?v=20261217-1">
-<link rel="stylesheet" href="css/pve.css?v=20261217-1">
+<link rel="stylesheet" href="css/style.css?v=20261217-2">
+<link rel="stylesheet" href="css/pve.css?v=20261217-2">
+<link rel="stylesheet" href="css/progress.css?v=20261217-2">
 </head>
 <body>
 <div id="app">
@@ -118,57 +119,65 @@
     <symbol id="i-move" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3" fill="none" stroke="#2b3a5b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3" fill="none" stroke="#2b3a5b" stroke-width="2"/><path d="M6 7l1 14h10l1-14" fill="#e5533d" stroke="#2b3a5b" stroke-width="2"/></symbol>
     <symbol id="i-bomb" viewBox="0 0 24 24"><circle cx="10" cy="14" r="7" fill="#4a3b52" stroke="#241c2c" stroke-width="2"/><path d="M15 8l3-3" fill="none" stroke="#8a5a2b" stroke-width="2.4" stroke-linecap="round"/><path d="M18 5c1-2 3-2 3-4" fill="none" stroke="#e5533d" stroke-width="2" stroke-linecap="round"/><circle cx="7.5" cy="11.5" r="2" fill="#8d739f"/></symbol>
+    <symbol id="i-gift" viewBox="0 0 24 24"><rect x="3.5" y="9" width="17" height="11" rx="2" fill="#ff9a88" stroke="#7a2a1f" stroke-width="1.8"/><rect x="2.5" y="6.5" width="19" height="4" rx="1.5" fill="#ffcf57" stroke="#8a6512" stroke-width="1.8"/><path d="M12 6.5V20" stroke="#8a6512" stroke-width="1.8"/><path d="M12 6.5C10 3 6.5 2.5 5.5 4.5S8.5 6.5 12 6.5zM12 6.5c2-3.5 5.5-4 6.5-2S15.5 6.5 12 6.5z" fill="#ffcf57" stroke="#8a6512" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+    <symbol id="i-quest" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2.5" fill="#f3f6ff" stroke="#2b3a5b" stroke-width="1.8"/><path d="M8.5 8.5l1.5 1.5 2.5-2.5M8.5 13l1.5 1.5 2.5-2.5" fill="none" stroke="#2f9e48" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 9h2M14 13.5h2M9 17.5h6" stroke="#8a9ab8" stroke-width="1.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-medal" viewBox="0 0 24 24"><path d="M7 2h4l2.5 5h-4z" fill="#5fd6ff" stroke="#1d5a72" stroke-width="1.5" stroke-linejoin="round"/><path d="M17 2h-4l-2.5 5h4z" fill="#ff9a88" stroke="#7a2a1f" stroke-width="1.5" stroke-linejoin="round"/><circle cx="12" cy="14.5" r="6.5" fill="#ffd257" stroke="#8a6512" stroke-width="1.8"/><circle cx="12" cy="14.5" r="3.2" fill="#ffe9a8" stroke="#b98a1c" stroke-width="1.4"/></symbol>
+    <symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#dfe7f5" stroke="#2b3a5b" stroke-width="2"/><path d="M15.5 8.5l-2 5-5 2 2-5z" fill="#ff9a88" stroke="#8a5a2b" stroke-width="1.4" stroke-linejoin="round"/><circle cx="12" cy="12" r="1.5" fill="#2b3a5b"/></symbol>
   </defs>
 </svg>
 
-<script src="js/config.js?v=20261217-1"></script>
-<script src="js/core/update.js?v=20261217-1"></script>
-<script src="js/core/bus.js?v=20261217-1"></script>
-<script src="js/core/scenes.js?v=20261217-1"></script>
-<script src="js/core/iso.js?v=20261217-1"></script>
-<script src="js/core/assets.js?v=20261217-1"></script>
-<script src="js/data/buildings.js?v=20261217-1"></script>
-<script src="js/data/traps.js?v=20261217-1"></script>
-<script src="js/data/units.js?v=20261217-1"></script>
-<script src="js/data/townhall.js?v=20261217-1"></script>
-<script src="js/data/spells.js?v=20261217-1"></script>
-<script src="js/data/index.js?v=20261217-1"></script>
-<script src="js/data/dev-fallback.js?v=20261217-1"></script>
-<script src="js/data/econ.js?v=20261217-1"></script>
-<script src="js/data/renames.js?v=20261217-1"></script>
-<script src="js/core/state.js?v=20261217-1"></script>
-<script src="js/core/match.js?v=20261217-1"></script>
-<script src="js/platform/platform.js?v=20261217-1"></script>
-<script src="js/core/cloud.js?v=20261217-1"></script>
-<script src="js/core/analytics.js?v=20261217-1"></script>
-<script src="js/audio.js?v=20261217-1"></script>
-<script src="js/art/buildings.js?v=20261217-1"></script>
-<script src="js/art/traps.js?v=20261217-1"></script>
-<script src="js/art/units.js?v=20261217-1"></script>
-<script src="js/art/fx.js?v=20261217-1"></script>
-<script src="js/ui/toast.js?v=20261217-1"></script>
-<script src="js/ui/hud.js?v=20261217-1"></script>
-<script src="js/ui/airship.js?v=20261217-1"></script>
-<script src="js/ui/pvp.js?v=20261217-1"></script>
-<script src="js/ui/panels.js?v=20261217-1"></script>
-<script src="js/ui/gems.js?v=20261217-1"></script>
-<script src="js/ui/quests.js?v=20261217-1"></script>
-<script src="js/ui/achievements.js?v=20261217-1"></script>
-<script src="js/ui/profile.js?v=20261217-1"></script>
-<script src="js/ui/spells.js?v=20261217-1"></script>
-<script src="js/ui/lab.js?v=20261217-1"></script>
-<script src="js/ui/attack.js?v=20261217-1"></script>
-<script src="js/ui/defense.js?v=20261217-1"></script>
-<script src="js/ui/welcome.js?v=20261217-1"></script>
-<script src="js/ui/citadel.js?v=20261217-1"></script>
-<script src="js/village/village.js?v=20261217-1"></script>
-<script src="js/ui/tutorial.js?v=20261217-1"></script>
-<script src="js/battle/enemybase.js?v=20261217-1"></script>
-<script src="js/battle/battle.js?v=20261217-1"></script>
-<script src="js/pve/levels.js?v=20261217-1"></script>
-<script src="js/pve/layouts_data.js?v=20261217-1"></script>
-<script src="js/pve/layouts.js?v=20261217-1"></script>
-<script src="js/pve/campaign.js?v=20261217-1"></script>
-<script src="js/main.js?v=20261217-1"></script>
+<script src="js/config.js?v=20261217-2"></script>
+<script src="js/core/update.js?v=20261217-2"></script>
+<script src="js/core/bus.js?v=20261217-2"></script>
+<script src="js/core/scenes.js?v=20261217-2"></script>
+<script src="js/core/iso.js?v=20261217-2"></script>
+<script src="js/core/assets.js?v=20261217-2"></script>
+<script src="js/data/buildings.js?v=20261217-2"></script>
+<script src="js/data/traps.js?v=20261217-2"></script>
+<script src="js/data/units.js?v=20261217-2"></script>
+<script src="js/data/townhall.js?v=20261217-2"></script>
+<script src="js/data/spells.js?v=20261217-2"></script>
+<script src="js/data/index.js?v=20261217-2"></script>
+<script src="js/data/dev-fallback.js?v=20261217-2"></script>
+<script src="js/data/econ.js?v=20261217-2"></script>
+<script src="js/data/renames.js?v=20261217-2"></script>
+<script src="js/core/save_schema.js?v=20261217-2"></script>
+<script src="js/core/state.js?v=20261217-2"></script>
+<script src="js/core/rewards.js?v=20261217-2"></script>
+<script src="js/core/progress.js?v=20261217-2"></script>
+<script src="js/core/match.js?v=20261217-2"></script>
+<script src="js/platform/platform.js?v=20261217-2"></script>
+<script src="js/core/cloud.js?v=20261217-2"></script>
+<script src="js/core/analytics.js?v=20261217-2"></script>
+<script src="js/audio.js?v=20261217-2"></script>
+<script src="js/art/buildings.js?v=20261217-2"></script>
+<script src="js/art/traps.js?v=20261217-2"></script>
+<script src="js/art/units.js?v=20261217-2"></script>
+<script src="js/art/fx.js?v=20261217-2"></script>
+<script src="js/ui/toast.js?v=20261217-2"></script>
+<script src="js/ui/hud.js?v=20261217-2"></script>
+<script src="js/ui/airship.js?v=20261217-2"></script>
+<script src="js/ui/pvp.js?v=20261217-2"></script>
+<script src="js/ui/panels.js?v=20261217-2"></script>
+<script src="js/ui/gems.js?v=20261217-2"></script>
+<script src="js/ui/quests.js?v=20261217-2"></script>
+<script src="js/ui/achievements.js?v=20261217-2"></script>
+<script src="js/ui/profile.js?v=20261217-2"></script>
+<script src="js/ui/spells.js?v=20261217-2"></script>
+<script src="js/ui/lab.js?v=20261217-2"></script>
+<script src="js/ui/attack.js?v=20261217-2"></script>
+<script src="js/ui/defense.js?v=20261217-2"></script>
+<script src="js/ui/welcome.js?v=20261217-2"></script>
+<script src="js/ui/citadel.js?v=20261217-2"></script>
+<script src="js/village/village.js?v=20261217-2"></script>
+<script src="js/ui/tutorial.js?v=20261217-2"></script>
+<script src="js/battle/enemybase.js?v=20261217-2"></script>
+<script src="js/battle/battle.js?v=20261217-2"></script>
+<script src="js/pve/levels.js?v=20261217-2"></script>
+<script src="js/pve/layouts_data.js?v=20261217-2"></script>
+<script src="js/pve/layouts.js?v=20261217-2"></script>
+<script src="js/pve/campaign.js?v=20261217-2"></script>
+<script src="js/ui/progress_panel.js?v=20261217-2"></script>
+<script src="js/main.js?v=20261217-2"></script>
 </body>
 </html>

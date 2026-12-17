@@ -602,6 +602,97 @@
     return taken;
   }
 
+  /* ================================================================
+     Неотправленные отчёты о нападениях (офлайн / сеть пропала).
+     Храним последние 10 payload'ов в localStorage; повторная отправка
+     безопасна: сервер идемпотентен по attackId. Отправляем при
+     следующем удобном случае (старт/смена сцены/следующий отчёт).
+     ================================================================ */
+  const OUTBOX_KEY = 'sky.pvp.outbox.v1';
+  const OUTBOX_MAX = 10;
+  let outboxBusy = false;
+
+  function pvpStorage() {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) return window.localStorage;
+      if (typeof localStorage !== 'undefined') return localStorage;
+    } catch (e) { /* хранилище недоступно */ }
+    return null;
+  }
+  function outboxRead() {
+    const store = pvpStorage();
+    if (!store) return [];
+    try {
+      const raw = store.getItem(OUTBOX_KEY);
+      const list = raw ? JSON.parse(raw) : [];
+      if (!Array.isArray(list)) return [];
+      return list.filter(function (it) {
+        return it && typeof it === 'object' && it.attackId && it.opponentToken;
+      });
+    } catch (e) { return []; }
+  }
+  function outboxWrite(list) {
+    const store = pvpStorage();
+    if (!store) return false;
+    try {
+      if (!list || !list.length) store.removeItem(OUTBOX_KEY);
+      else store.setItem(OUTBOX_KEY, JSON.stringify(list.slice(-OUTBOX_MAX)));
+      return true;
+    } catch (e) { return false; }
+  }
+  function outboxPush(payload) {
+    if (!payload || !payload.attackId || !payload.opponentToken) return false;
+    const list = outboxRead().filter(function (it) { return it.attackId !== payload.attackId; });
+    const copy = {
+      opponentToken: String(payload.opponentToken),
+      attackId: String(payload.attackId),
+      stars: payload.stars,
+      loot: payload.loot,
+      attackerName: payload.attackerName,
+      at: Date.now()
+    };
+    if (payload.revengeId) copy.revengeId = payload.revengeId;
+    if (payload.lootBonus) copy.lootBonus = payload.lootBonus;
+    list.push(copy);
+    return outboxWrite(list);
+  }
+  function pvpAuthReady() {
+    try {
+      const C = Sky.Cloud;
+      return !!(C && typeof C.authPayload === 'function' && C.authPayload());
+    } catch (e) { return false; }
+  }
+  function outboxDrop(attackId) {
+    const list = outboxRead();
+    const next = list.filter(function (it) { return it.attackId !== attackId; });
+    if (next.length !== list.length) outboxWrite(next);
+  }
+  /* Проигрывает очередь по одному отчёту. Ответ сервера (даже отказ
+     вроде shielded) — окончательный, убираем; null/ошибка сети — ждём. */
+  function flushOutbox() {
+    if (outboxBusy) return;
+    const P = Sky.Platform;
+    if (!P || typeof P.reportPvpResult !== 'function' || !pvpAuthReady()) return;
+    const list = outboxRead();
+    if (!list.length) return;
+    const item = list[0];
+    outboxBusy = true;
+    const done = function (response) {
+      outboxBusy = false;
+      if (response && typeof response === 'object') outboxDrop(item.attackId);
+    };
+    try {
+      const pending = P.reportPvpResult(item);
+      if (pending && typeof pending.then === 'function') {
+        pending.then(done, function () { outboxBusy = false; });
+      } else {
+        done(pending);
+      }
+    } catch (e) {
+      outboxBusy = false;
+    }
+  }
+
   /* Сервер — источник истины по луту. Если он списал меньше, чем игрок
      получил локально, лишнее списываем обратно; при отказе (щит/база
      удалена) откатываем и лут, и применённые кубки. */
@@ -693,16 +784,33 @@
       clear();
       return false;
     }
+    const queueIfOffline = function () {
+      if (pvpAuthReady()) outboxPush(payload);
+    };
     try {
       const pending = P.reportPvpResult(payload);
       if (pending && typeof pending.then === 'function') {
         pending.then(function (response) {
-          try { reconcileLoot(payload, response, b); } catch (e) { /* ignore */ }
-        }, function () { /* тихо: офлайн, лут уже применён локально */ });
+          if (!response) queueIfOffline();
+          else {
+            try { reconcileLoot(payload, response, b); } catch (e) { /* ignore */ }
+            flushOutbox();
+          }
+        }, function () {
+          /* тихо: офлайн — отчёт ждёт в очереди, лут уже применён локально */
+          queueIfOffline();
+        });
+        clear();
+        return true;
+      }
+      if (!pending) queueIfOffline();
+      else {
+        try { reconcileLoot(payload, pending, b); } catch (e) { /* ignore */ }
       }
       clear();
-      return true;
+      return !!pending;
     } catch (e) {
+      queueIfOffline();
       clear();
       return false;
     }
@@ -756,12 +864,15 @@
     halveLoot(enemyLoot);
     if (entry.loot && entry.loot !== enemyLoot) halveLoot(entry.loot);
     try { if (UI.closeModal) UI.closeModal(); } catch (e) { /* ignore */ }
-    /* Локально помечаем запись, чтобы кнопка не предлагала ответ второй раз. */
+    const started = start(entry);
+    if (!started) return null;
+    /* Локально помечаем запись только после реального старта боя:
+       ошибка/отмена не должны сжигать попытку ответной бури. */
     try {
       record.revengeUsed = true;
       if (Sky.State && Sky.State.changed) Sky.State.changed();
     } catch (e) { /* ignore */ }
-    return start(entry);
+    return started;
   }
 
   /* ================================================================
@@ -1064,7 +1175,7 @@
     const title = entry.opponent
       ? 'База «' + esc(entry.opponent.name) + '»'
       : esc(lg.name);
-    const subtitle = (entry.opponent ? 'Реальная база' : 'Лига соперника') +
+    const subtitle = (entry.opponent ? 'База игрока' : 'Соперник из лиги') +
       ' · ' + icon('cup') + ' ≈ ' + fmt(entry.oppTrophies) + ' ' + cupsWord(entry.oppTrophies);
     const windData = reconLootText(entry);
     const wind = windData.wind;
@@ -1420,10 +1531,10 @@
         const label = pveLevelLabel(row.pveId);
         if (label) return label;
       }
-      return 'Кампания';
+      return 'Поход';
     }
     if (row && row.opponentName) return 'База «' + String(row.opponentName) + '»';
-    return 'ПвП-набег';
+    return 'Бой на арене';
   }
 
   function whenText(at) {
@@ -1452,7 +1563,7 @@
       '  <span class="pvp-b-ico">' + (type === 'pve' ? pveFlagSvg() : icon('swords')) + '</span>',
       '  <span class="pvp-b-main">',
       '    <div class="pvp-b-title">' +
-        '<span class="pvp-b-type ' + type + '">' + (type === 'pve' ? 'ПвЕ' : 'ПвП') + '</span>' +
+        '<span class="pvp-b-type ' + type + '">' + (type === 'pve' ? 'Поход' : 'Арена') + '</span>' +
         (name ? '<span class="pvp-b-name">' + esc(name) + '</span>' : '') +
         '<span class="pvp-b-stars' + (bad ? ' bad' : '') + '">' + starsText(stars) + '</span>' +
         '<span style="color:var(--dim);font-weight:800">' + Math.round((row && row.percent) || 0) + '%</span>' +
@@ -1473,7 +1584,7 @@
         ? 'Высшая лига'
         : 'До лиги «' + esc(prog.next.name) + '» — ещё ' +
           fmt(prog.left) + ' ' + cupsWord(prog.left))
-      : 'Кубки за победы в ПвП';
+      : 'Кубки за победы на арене';
     const head = [
       '<div class="pvp-jhead" style="border-left:5px solid ' + color + '">' + icon('cup'),
       '<div><b>' + esc(lg ? lg.name : 'Кубки') + '</b>' + sub + '</div>',
@@ -1548,8 +1659,16 @@
     _reconLootText: reconLootText,
     _battleRowHTML: battleRowHTML,
     _journalHTML: journalHTML,
-    _activeBattle: function () { return activeBattle; }
+    _activeBattle: function () { return activeBattle; },
+    _outboxRead: outboxRead,
+    _outboxFlush: flushOutbox
   };
 
+  if (Sky.Bus && typeof Sky.Bus.on === 'function') {
+    Sky.Bus.on('scene:changed', function () {
+      try { if (typeof setTimeout === 'function') setTimeout(flushOutbox, 0); } catch (e) { /* ignore */ }
+    });
+  }
+  try { if (typeof setTimeout === 'function') setTimeout(flushOutbox, 0); } catch (e) { /* ignore */ }
   ensureResultHook();
 })();

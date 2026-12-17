@@ -22,10 +22,11 @@ vm.createContext(ctx);
 
 const files = [
   'js/config.js', 'js/core/iso.js', 'js/core/bus.js', 'js/core/scenes.js',
+  'js/core/save_schema.js', 'js/core/rewards.js',
   'js/data/buildings.js', 'js/data/traps.js', 'js/data/units.js', 'js/data/townhall.js',
   'js/data/spells.js', 'js/data/index.js', 'js/data/econ.js',
   'js/pve/levels.js', 'js/pve/layouts_data.js', 'js/pve/layouts.js', 'js/pve/campaign.js',
-  'js/core/state.js',
+  'js/core/state.js', 'js/core/progress.js',
   'js/battle/enemybase.js', 'js/core/match.js', 'js/battle/battle.js',
   'js/ui/pvp.js'
 ];
@@ -326,6 +327,8 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
 {
   S.game.resources.dark = 1e6;
   S.game.resources.gems = 10000;
+  // Изолируем проверку стоимости от наград за новый уровень (xp).
+  S.game.xp = 0;
   const up = S.upgradeHero('king');
   const left = S.heroUpgradeLeft('king');
   const cost = S.heroBoostCost('king');
@@ -3104,12 +3107,15 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   ok('H1: повтор 3★ не увеличивает алмазы',
     r2.gems === 0 && S.amount('gems') === 4, { gems: r2.gems, bal: S.amount('gems') });
 
-  // 1★ → 2★: платим только за новую звезду.
+  // 1★ → 2★: платим только за новую звезду; на этом бою набрался 2-й
+  // уровень (+5 алмазов награды за уровень, один раз).
   g.pve.stars[4] = 1;
   g.pve.current = 4;
   const r3 = S.applyBattleResult({ stars: 2, percent: 80, pvp: false, loot: {} });
-  ok('H1: 2★ после 1★ даёт ровно 1 алмаз',
-    r3.gems === 1 && S.amount('gems') === 5, { gems: r3.gems, bal: S.amount('gems') });
+  ok('H1: 2★ после 1★ даёт ровно 1 алмаз + награду за 2-й уровень',
+    r3.gems === 1 && S.amount('gems') === 10 &&
+    S.game.rewardLedger['level:2'] && S.game.rewardLedger['level:2'].reward.gems === 5,
+    { gems: r3.gems, bal: S.amount('gems'), ledger: S.game.rewardLedger['level:2'] });
 
   // Кампания снова фиксирует звёзды после боя.
   g.pve.stars[4] = 2;

@@ -189,6 +189,15 @@ async function clientChecks() {
       html.indexOf('не ниже 0') >= 0 &&
       html.indexOf('осталось 19/20') >= 0 &&
       html.indexOf('Следующая: осталось 19/20') >= 0, { offer: offer });
+  const realRecon = Sky.Pvp._reconOverlayBody({
+    opponent: { name: 'Вася' }, th: 2, oppTrophies: 120, defenses: 2, walls: 3, traps: 1,
+    loot: { gold: 10, elixir: 5, dark: 0 }, match: {}, trophyOffer: 20
+  }, { left: 5, limit: false, resetIn: 0 });
+  check('клиент: разведка — «База игрока» и «Соперник из лиги»',
+    html.indexOf('Соперник из лиги') >= 0 && html.indexOf('Лига соперника') < 0 &&
+      realRecon.indexOf('База игрока') >= 0 && realRecon.indexOf('Реальная база') < 0 &&
+      html.indexOf('Можно захватить') >= 0, { ai: html.slice(0, 450), real: realRecon.slice(0, 450) });
+
   const empty = Sky.Pvp._journalHTML();
   check('клиент: пустой журнал — понятный призыв',
     empty.indexOf('Сыграй бой — итоги появятся здесь') >= 0, empty);
@@ -196,16 +205,26 @@ async function clientChecks() {
     type: 'pve', levelName: 'Холмик', stars: 3, percent: 100,
     loot: { gold: 10 }, trophies: 0, at: Date.now()
   });
-  check('клиент: ПвЕ-запись журнала — флаг и название уровня, не «домой»',
+  check('клиент: запись похода — флаг и название уровня, не «домой»',
     pveRow.indexOf('Холмик') >= 0 && pveRow.indexOf('<svg') >= 0 &&
       pveRow.indexOf('i-home') < 0, pveRow);
+  check('клиент: запись похода подписана «Поход», а не ПвЕ',
+    pveRow.indexOf('Поход') >= 0 && pveRow.indexOf('ПвЕ') < 0, pveRow);
   const pvpRow = Sky.Pvp._battleRowHTML({
     type: 'pvp', opponentName: 'Вася', stars: 0, percent: 12,
     loot: {}, trophies: 0, at: Date.now()
   });
-  check('клиент: ПвП-запись показывает имя соперника и не рисует −8 при нуле кубков',
+  check('клиент: запись арены показывает имя соперника и не рисует −8 при нуле кубков',
     pvpRow.indexOf('Вася') >= 0 && pvpRow.indexOf('-8') < 0 &&
       pvpRow.indexOf('−8') < 0, pvpRow);
+  check('клиент: запись арены подписана «Арена», а не ПвП',
+    pvpRow.indexOf('Арена') >= 0 && pvpRow.indexOf('ПвП') < 0, pvpRow);
+  const pvpRowNoName = Sky.Pvp._battleRowHTML({
+    type: 'pvp', stars: 2, percent: 80, loot: {}, trophies: 20, at: Date.now()
+  });
+  check('клиент: запись арены без имени — «Бой на арене»',
+    pvpRowNoName.indexOf('Бой на арене') >= 0 && pvpRowNoName.indexOf('ПвП-набег') < 0,
+    pvpRowNoName);
 
   /* ---------- ответная буря: startRevenge ---------- */
   {
@@ -295,6 +314,21 @@ async function clientChecks() {
       /Ответная буря недоступна/.test(toasts[0].text) && rec4.revengeUsed === false,
       { result: params4, battles: battleStarts.length, toasts: toasts, rec: rec4 });
 
+    /* Сбой запуска боя не должен помечать ответную бурю использованной. */
+    targetReply = { ok: true, opponent: opp, opponentToken: 'tok-opp-1', revengeId: 12 };
+    battleStarts.length = 0;
+    toasts.length = 0;
+    const rec5b = { id: 12, attackerToken: 'rev-token-5b', revengeUsed: false };
+    const origStart = Sky.Battle.start;
+    Sky.Battle.start = function () { throw new Error('boom-start'); };
+    let startThrew = false;
+    try { await Sky.Pvp.startRevenge(rec5b); }
+    catch (e) { startThrew = true; }
+    Sky.Battle.start = origStart;
+    check('клиент: startRevenge при сбое старта не сжигает попытку',
+      startThrew && rec5b.revengeUsed === false,
+      { threw: startThrew, rec: rec5b });
+
     /* Запись без attackerToken → отказ до сетевого запроса. */
     battleStarts.length = 0;
     toasts.length = 0;
@@ -302,6 +336,58 @@ async function clientChecks() {
     check('клиент: startRevenge без attackerToken сообщает ошибку',
       params5 === null && battleStarts.length === 0 && toasts.length === 1 &&
       /нет ответного адреса/.test(toasts[0].text), { result: params5, toasts: toasts });
+  }
+
+  /* ---------- outbox: отчёт об атаке не теряется при офлайне ---------- */
+  {
+    /* Даём отработать стартовому setTimeout(flushOutbox) из pvp.js. */
+    await new Promise(function (resolve) { setTimeout(resolve, 0); });
+    const mem = {};
+    ctx.localStorage = {
+      getItem: function (k) { return Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : null; },
+      setItem: function (k, v) { mem[k] = String(v); },
+      removeItem: function (k) { delete mem[k]; }
+    };
+    Sky.Cloud = {
+      authPayload: function () { return { player: 'web:' + 'a'.repeat(32), token: 't' }; }
+    };
+    Sky.State.game = {
+      name: 'Атакующий', trophies: 100,
+      resources: { gold: 0, elixir: 0, dark: 0 }, attackLog: []
+    };
+    Sky.State.windLootMult = function () { return 1.05; };
+    let networkOnline = false;
+    let sends = 0;
+    Sky.Platform.reportPvpResult = function (p) {
+      sends++;
+      if (!networkOnline) return Promise.resolve(null);
+      return Promise.resolve({ ok: true, duplicate: false, loss: p.loot });
+    };
+    Sky.Battle.start = function () {};
+    Sky.Pvp.resetRotation();
+    Sky.Pvp.start({
+      th: 2, seed: 1, real: true, trophyOffer: 20,
+      opponent: { token: 'tok-outbox', name: 'Цель' },
+      enemy: {
+        th: 2, seed: 1, buildings: [{ type: 'townhall', x: 0, y: 0, level: 1 }],
+        walls: [], traps: [], loot: { gold: 0, elixir: 0, dark: 0 }
+      },
+      loot: { gold: 0, elixir: 0, dark: 0 }
+    });
+    Sky.Pvp.onBattleFinished({ stars: 2, percent: 40, loot: { gold: 10, elixir: 5, dark: 1 } });
+    await new Promise(function (resolve) { setTimeout(resolve, 0); });
+    const queued = Sky.Pvp._outboxRead();
+    check('клиент: офлайн-отчёт арены сохранён в outbox с wind-бонусом',
+      queued.length === 1 && queued[0].opponentToken === 'tok-outbox' &&
+        !!queued[0].attackId && queued[0].lootBonus === 1.05 &&
+        sends === 1, { queued: queued, sends: sends });
+    networkOnline = true;
+    Sky.Pvp._outboxFlush();
+    await new Promise(function (resolve) { setTimeout(resolve, 0); });
+    check('клиент: outbox отправляется при появлении сети и очищается',
+      sends === 2 && Sky.Pvp._outboxRead().length === 0,
+      { sends: sends, left: Sky.Pvp._outboxRead() });
+    Sky.Battle.start = function (params) { battleStarts.push(params); };
   }
 }
 
@@ -613,7 +699,8 @@ async function main() {
   const capA = Math.floor(beforeA.json.save.resources.gold * 0.105);
   check('ответная буря: лут не больше 10% + ветер',
     revenge.status === 200 && revenge.json.ok === true &&
-      revenge.json.revenge === true && revenge.json.loss.gold <= capA,
+      revenge.json.revenge === true && capA > 0 &&
+      revenge.json.loss.gold <= capA && revenge.json.loss.gold === capA,
     { loss: revenge.json.loss, cap: capA });
 
   const repeatRevenge = await request(port, 'POST', '/pvp/target', {
@@ -647,6 +734,56 @@ async function main() {
   check('удалённая цель /pvp/target: один 404 not_found',
     ghostTarget.status === 404 && ghostTarget.json && ghostTarget.json.ok === false &&
       ghostTarget.json.error === 'not_found', ghostTarget);
+
+  /* ---------- ветер в PvP: доля лута 20% × lootBonus (до 21%) ---------- */
+  {
+    const W1 = { player: 'web:' + hex(16), token: hex(32) };
+    const W2 = { player: 'web:' + hex(16), token: hex(32) };
+    const W3 = { player: 'web:' + hex(16), token: hex(32) };
+    for (const creds of [W1, W2, W3]) {
+      check('ветер: регистрация', (await register(port, creds.player, creds.token)).json.ok === true);
+    }
+    check('ветер: атакующий TH2',
+      (await putSave(port, W1, makeSave({ th: 2 }), 0)).json.ok === true);
+    check('ветер: защитник W2 TH2',
+      (await putSave(port, W2, makeSave({ th: 2, gold: 1000, elixir: 500, dark: 100 }), 0)).json.ok === true);
+    check('ветер: защитник W3 TH2',
+      (await putSave(port, W3, makeSave({ th: 2, gold: 1000, elixir: 500, dark: 100 }), 0)).json.ok === true);
+
+    const windToken2 = makeOpponentToken(W2.player, SECRET);
+    const windAttack = await request(port, 'POST', '/pvp/result', {
+      player: W1.player, token: W1.token,
+      opponentToken: windToken2, attackId: hex(16), stars: 2,
+      loot: { gold: 100000, elixir: 100000, dark: 100000 },
+      lootBonus: 1.05, attackerName: 'Ветреный'
+    }, { 'X-Real-IP': '10.30.0.1' });
+    check('ветер: +5% не срезается — списано 21% каждого ресурса',
+      windAttack.status === 200 && windAttack.json.ok === true &&
+        windAttack.json.loss.gold === 210 && windAttack.json.loss.elixir === 105 &&
+        windAttack.json.loss.dark === 21,
+      { status: windAttack.status, json: windAttack.json });
+    const windGot = await getSave(port, W2);
+    const windSave = windGot.json.save;
+    check('ветер: ресурсы защитника уменьшились на 21%, lossPct 0.21',
+      windSave.resources.gold === 790 && windSave.resources.elixir === 395 &&
+        windSave.resources.dark === 79 &&
+        windSave.defenseLog[0].loss.gold === 210 &&
+        windSave.defenseLog[0].lossPct === 0.21,
+      { res: windSave.resources, entry: windSave.defenseLog[0] });
+
+    const windToken3 = makeOpponentToken(W3.player, SECRET);
+    const windClamp = await request(port, 'POST', '/pvp/result', {
+      player: W1.player, token: W1.token,
+      opponentToken: windToken3, attackId: hex(16), stars: 2,
+      loot: { gold: 100000, elixir: 100000, dark: 100000 },
+      lootBonus: 9, attackerName: 'Шторм'
+    }, { 'X-Real-IP': '10.30.0.2' });
+    check('ветер: lootBonus выше 1.05 ограничен 21%',
+      windClamp.status === 200 && windClamp.json.ok === true &&
+        windClamp.json.loss.gold === 210 && windClamp.json.loss.elixir === 105 &&
+        windClamp.json.loss.dark === 21,
+      windClamp.json);
+  }
 
   await close(server);
   try { fs.rmSync(dataDir, { recursive: true, force: true }); } catch (e) { /* ignore */ }

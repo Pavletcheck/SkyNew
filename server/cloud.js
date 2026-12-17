@@ -95,27 +95,129 @@ function launchSignature(params, secret) {
     .replace(/=+$/, '');
 }
 
-/* Сейв должен быть объектом игры. Строгую версию проверяет клиент;
-   сервер отсекает мусор и слишком большие тела. */
+const SAVE_MAX_TROPHIES = 1e7;
+const SAVE_MAX_XP = 1e9;
+const SAVE_MAX_RESOURCE = 1e12;
+const SAVE_MAX_FUTURE_MS = 30 * 24 * 3600 * 1000;
+
+/* Сейв должен быть объектом игры и полностью проходить те же базовые
+   проверки, что и клиент (State/SaveSchema.validate): числа — только
+   конечные числа (не строки/NaN), здания с uid/x/y/level, nextUid больше
+   максимального uid, есть Цитадель, разумные границы кубков/опыта/щитов.
+   v — версия формата: принимаем и число, и строку (старые бэкапы). */
 function saveProblem(save, maxBytes) {
   if (!isPlainObject(save)) return 'save_must_be_object';
-  /* v — версия формата сейва; в игре это число (C.VERSION), но старые
-     резервные копии могли быть строками. Принимаем оба варианта. */
-  if (save.v == null || (typeof save.v !== 'string' && typeof save.v !== 'number')) {
+  if (save.v == null ||
+      (typeof save.v !== 'string' && typeof save.v !== 'number') ||
+      (typeof save.v === 'number' && !Number.isFinite(save.v)) ||
+      (typeof save.v === 'string' && !save.v.trim())) {
     return 'save_missing_version';
   }
   if (!Array.isArray(save.buildings)) return 'save_missing_buildings';
   if (!isPlainObject(save.resources)) return 'save_missing_resources';
+  /* Версия формата: принимаем число или строку, но только актуальную (1) —
+     иначе клиент не загрузит сейв и создаст новую игру. */
+  const versionNum = typeof save.v === 'number' ? save.v : Number(save.v);
+  if (!Number.isFinite(versionNum) || versionNum !== CLOUD_VERSION) {
+    return 'save_bad_version';
+  }
   if (save.buildings.length > 1000) return 'save_too_many_buildings';
   if (save.name != null && String(save.name).length > 64) return 'save_bad_name';
   if (save.avatar != null && String(save.avatar).length > 400000) return 'save_bad_avatar';
   if (save.gemOrders != null && !isPlainObject(save.gemOrders)) return 'save_bad_gem_orders';
+
   const resources = save.resources;
   for (const key of ['gold', 'elixir', 'dark', 'gems']) {
-    if (resources[key] == null) continue;
-    const value = Number(resources[key]);
-    if (!Number.isFinite(value) || value < 0 || value > 1e12) return 'save_bad_resources';
+    const value = resources[key];
+    if (typeof value !== 'number' || !Number.isFinite(value) ||
+        value < 0 || value > SAVE_MAX_RESOURCE) {
+      return 'save_bad_resources';
+    }
   }
+
+  /* Здания: тип, uid, координаты, уровень; должна быть Цитадель. */
+  let maxUid = 0;
+  let hasTownHall = false;
+  for (const b of save.buildings) {
+    if (!isPlainObject(b)) return 'save_bad_buildings';
+    if (typeof b.type !== 'string' || !b.type) return 'save_bad_buildings';
+    if (typeof b.uid !== 'number' || !Number.isFinite(b.uid) || b.uid < 1) {
+      return 'save_bad_buildings';
+    }
+    if (typeof b.x !== 'number' || !Number.isFinite(b.x) ||
+        typeof b.y !== 'number' || !Number.isFinite(b.y)) {
+      return 'save_bad_buildings';
+    }
+    if (typeof b.level !== 'number' || !Number.isFinite(b.level) || b.level < 0) {
+      return 'save_bad_buildings';
+    }
+    if (b.uid > maxUid) maxUid = b.uid;
+    if (b.type === 'townhall') {
+      hasTownHall = true;
+      if (!(b.level >= 1)) return 'save_bad_buildings';
+    }
+  }
+  if (!hasTownHall) return 'save_missing_townhall';
+
+  if (typeof save.nextUid !== 'number' || !Number.isFinite(save.nextUid) ||
+      Math.floor(save.nextUid) !== save.nextUid || save.nextUid < 1) {
+    return 'save_bad_next_uid';
+  }
+  if (!(save.nextUid > maxUid)) return 'save_bad_next_uid';
+
+  if (save.obstacles != null) {
+    if (!Array.isArray(save.obstacles)) return 'save_bad_obstacles';
+    if (save.obstacles.length > 500) return 'save_bad_obstacles';
+    for (const o of save.obstacles) {
+      if (!isPlainObject(o)) return 'save_bad_obstacles';
+      if (typeof o.uid !== 'number' || !Number.isFinite(o.uid) || o.uid < 1) {
+        return 'save_bad_obstacles';
+      }
+      if (typeof o.kind !== 'string') return 'save_bad_obstacles';
+      if (typeof o.x !== 'number' || !Number.isFinite(o.x) ||
+          typeof o.y !== 'number' || !Number.isFinite(o.y)) {
+        return 'save_bad_obstacles';
+      }
+    }
+  }
+  if (save.lastObstacle != null &&
+      (typeof save.lastObstacle !== 'number' || !Number.isFinite(save.lastObstacle) ||
+       save.lastObstacle < 0)) {
+    return 'save_bad_obstacles';
+  }
+
+  /* Разумные границы прогресса и таймеров. */
+  if (save.trophies != null) {
+    if (typeof save.trophies !== 'number' || !Number.isFinite(save.trophies) ||
+        save.trophies < 0 || save.trophies > SAVE_MAX_TROPHIES) {
+      return 'save_bad_trophies';
+    }
+  }
+  if (save.xp != null) {
+    if (typeof save.xp !== 'number' || !Number.isFinite(save.xp) ||
+        save.xp < 0 || save.xp > SAVE_MAX_XP) {
+      return 'save_bad_xp';
+    }
+  }
+  const maxUntil = Date.now() + SAVE_MAX_FUTURE_MS;
+  if (save.shieldUntil != null) {
+    if (typeof save.shieldUntil !== 'number' || !Number.isFinite(save.shieldUntil) ||
+        save.shieldUntil < 0 || save.shieldUntil > maxUntil) {
+      return 'save_bad_shield';
+    }
+  }
+  if (save.quietUntil != null) {
+    if (typeof save.quietUntil !== 'number' || !Number.isFinite(save.quietUntil) ||
+        save.quietUntil < 0 || save.quietUntil > maxUntil) {
+      return 'save_bad_quiet';
+    }
+  }
+  if (save.lastSeen != null &&
+      (typeof save.lastSeen !== 'number' || !Number.isFinite(save.lastSeen) ||
+       save.lastSeen < 0)) {
+    return 'save_bad_last_seen';
+  }
+
   let bytes;
   try {
     bytes = Buffer.byteLength(JSON.stringify(save), 'utf8');
