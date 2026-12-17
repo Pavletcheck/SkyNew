@@ -26,7 +26,6 @@
   let inited = false;
   let lastFs = false;
   let hintWatchStarted = false;
-  let hintTimer = null;
   let hintTimeout = null;
   let hintShowing = false;
   let hintMemoryShown = false;
@@ -285,7 +284,10 @@
     try { if (typeof localStorage !== 'undefined' && localStorage) localStorage.setItem(HINT_KEY, '1'); } catch (e) { /* ignore */ }
   }
 
-  function canShowInstallHintNow() {
+  /* Условие показа без проверки эфемерных модалок/профиля/туториала:
+     они проверяются очередью UI.enqueueNotice, которая сама ждёт их
+     закрытия и не даёт двум уведомлениям показаться одновременно. */
+  function installHintEligible() {
     if (hintShowing) return false;
     if (!isIOS() || isVK() || isStandalone()) return false;
     if (hintShown()) return false;
@@ -293,33 +295,15 @@
     if (!doc) return false;
     const scenes = Sky.Scenes;
     if (!scenes || scenes.currentName !== 'village') return false;
-    try {
-      if (doc.body && doc.body.classList && typeof doc.body.classList.contains === 'function') {
-        if (doc.body.classList.contains('sky-consent-open')) return false;
-        if (doc.body.classList.contains('sky-panel-open')) return false;
-        if (doc.body.classList.contains('sky-profile-open')) return false;
-      }
-      if (typeof doc.getElementById === 'function') {
-        const gate = doc.getElementById('consent-gate');
-        if (gate && gate.classList && typeof gate.classList.contains === 'function' &&
-            !gate.classList.contains('hidden')) return false;
-        const tut = doc.getElementById('tut-root');
-        if (tut && tut.classList && typeof tut.classList.contains === 'function' &&
-            !tut.classList.contains('hidden')) return false;
-      }
-      if (typeof doc.querySelector === 'function' &&
-          doc.querySelector('#modal-root .modal-bg')) return false;
-    } catch (e) { /* ignore */ }
+    const g = Sky.State && Sky.State.game;
+    if (g && (Number(g.tutorial) || 0) < 6) return false;
     const UI = Sky.UI;
-    if (!UI || typeof UI.modal !== 'function') return false;
-    if (typeof UI._profileIsOpen === 'function') {
-      try { if (UI._profileIsOpen()) return false; } catch (e) { /* ignore */ }
-    }
+    if (!UI || typeof UI.modal !== 'function' || typeof UI.enqueueNotice !== 'function') return false;
     return true;
   }
 
-  function maybeShowInstallHint() {
-    if (!canShowInstallHintNow()) return false;
+  function showInstallHint() {
+    if (!installHintEligible()) return false;
     const UI = Sky.UI;
     hintShowing = true;
     let panel = null;
@@ -343,16 +327,31 @@
     }
     hintShowing = false;
     if (!panel) return false;
-    markHintShown();
-    stopHintWatch();
     return true;
   }
 
+  function maybeShowInstallHint() {
+    if (!isIOS() || isVK() || isStandalone() || hintShown()) return false;
+    const doc = getDoc();
+    if (!doc) return false;
+    const scenes = Sky.Scenes;
+    if (!scenes || scenes.currentName !== 'village') return false;
+    const g = Sky.State && Sky.State.game;
+    if (g && (Number(g.tutorial) || 0) < 6) return false;
+    const UI = Sky.UI;
+    if (!UI || typeof UI.modal !== 'function' || typeof UI.enqueueNotice !== 'function') return false;
+    return UI.enqueueNotice({
+      id: 'pwa-install-hint',
+      when: installHintEligible,
+      show: showInstallHint,
+      onClose: function () {
+        markHintShown();
+        stopHintWatch();
+      }
+    });
+  }
+
   function stopHintWatch() {
-    if (hintTimer) {
-      try { clearInterval(hintTimer); } catch (e) { /* ignore */ }
-      hintTimer = null;
-    }
     if (hintTimeout) {
       try { clearTimeout(hintTimeout); } catch (e) { /* ignore */ }
       hintTimeout = null;
@@ -363,15 +362,6 @@
     if (hintWatchStarted) return;
     hintWatchStarted = true;
     if (!isIOS() || isVK() || isStandalone() || hintShown()) return;
-    if (typeof setInterval === 'function') {
-      hintTimer = setInterval(function () {
-        try {
-          if (!isIOS() || isVK() || isStandalone() || hintShown()) { stopHintWatch(); return; }
-          maybeShowInstallHint();
-        } catch (e) { /* ignore */ }
-      }, 2500);
-      if (hintTimer && typeof hintTimer.unref === 'function') hintTimer.unref();
-    }
     if (typeof setTimeout === 'function') {
       hintTimeout = setTimeout(function () {
         try { maybeShowInstallHint(); } catch (e) { /* ignore */ }
@@ -380,10 +370,19 @@
     }
     onBus('scene:changed', function (name) {
       if (name !== 'village') return;
+      if (!isIOS() || isVK() || isStandalone() || hintShown()) return;
       if (typeof setTimeout !== 'function') return;
       setTimeout(function () {
         try { maybeShowInstallHint(); } catch (e) { /* ignore */ }
       }, 3000);
+    });
+    onBus('tutorial:step', function (step) {
+      if ((Number(step) || 0) < 6) return;
+      if (!isIOS() || isVK() || isStandalone() || hintShown()) return;
+      if (typeof setTimeout !== 'function') return;
+      setTimeout(function () {
+        try { maybeShowInstallHint(); } catch (e) { /* ignore */ }
+      }, 900);
     });
   }
 

@@ -354,6 +354,13 @@
     if (loader && !loader.classList.contains('hidden')) return true;
     const gate = document.getElementById('consent-gate');
     if (gate && !gate.classList.contains('hidden')) return true;
+    const tut = document.getElementById('tut-root');
+    if (tut && !tut.classList.contains('hidden')) return true;
+    try {
+      if (document.body && document.body.classList &&
+          document.body.classList.contains('sky-profile-open')) return true;
+      if (Sky.UI && typeof Sky.UI._profileIsOpen === 'function' && Sky.UI._profileIsOpen()) return true;
+    } catch (e) { /* ignore */ }
     return false;
   }
 

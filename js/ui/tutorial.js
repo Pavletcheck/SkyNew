@@ -296,6 +296,9 @@
         clearInterval(this._timer);
         this._timer = 0;
       }
+      if (UI && typeof UI._scheduleNoticePump === 'function') {
+        try { UI._scheduleNoticePump(250); } catch (e) { /* ignore */ }
+      }
     },
 
     startTimer() {

@@ -248,6 +248,7 @@ class FakeEl {
     let lastModal = null;
     const toasts = [];
     let collected = false;
+    const game = { tutorial: 6, offlineSummary: summary };
     const ctx = {
       console: console,
       setTimeout: function () { return 0; },
@@ -257,14 +258,24 @@ class FakeEl {
         Bus: { on() {}, emit() {} },
         Scenes: { currentName: 'village' },
         State: {
-          game: { tutorial: 6 },
-          takeOfflineSummary() { return summary; },
+          game: game,
+          takeOfflineSummary() {
+            const s = game.offlineSummary;
+            game.offlineSummary = null;
+            return s;
+          },
           collectAllPreview() { return { total: previewTotal, pendingTotal: previewTotal }; },
           collectAll() { collected = true; return { gold: 120, elixir: 30, dark: 0 }; }
         },
         UI: {
           _style() {},
           modal(opts) { lastModal = opts; return new FakeEl('div'); },
+          enqueueNotice(opts) {
+            if (!opts || typeof opts.show !== 'function') return false;
+            if (typeof opts.when === 'function' && !opts.when()) return false;
+            opts.show();
+            return true;
+          },
           toast(t, k, i) { toasts.push({ t: t, k: k, i: i }); }
         }
       }
@@ -275,6 +286,9 @@ class FakeEl {
     ctx.Sky.Welcome.maybeShow();
     return { lastModal, toasts, wasCollected: function () { return collected; } };
   }
+
+  ok('welcome: уведомление ставится в общую очередь (id welcome-back)',
+    /enqueueNotice\s*\(/.test(src) && /welcome-back/.test(src));
 
   const day = 24 * 3600 * 1000;
   const r = runWelcome({
@@ -506,7 +520,7 @@ class FakeEl {
   const html = read('index.html');
   const version = (JSON.parse(read('version.json')).version || '');
   const escVer = version.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  ok('version: релиз 20261217-8', version === '20261217-8', version);
+  ok('version: релиз 20261218-1', version === '20261218-1', version);
   ok('index: manifest/apple-touch-icon/мета standalone + pwa.js нужной версии',
     /<link\s+rel="manifest"\s+href="manifest\.webmanifest">/.test(html) &&
     /<link\s+rel="apple-touch-icon"\s+sizes="180x180"\s+href="assets\/pwa\/apple-touch-icon-180\.png">/.test(html) &&
@@ -519,15 +533,24 @@ class FakeEl {
   const prof = read('js/ui/profile.js');
 
   const portraitBlock = (css.match(/@media \(max-width: 520px\) \{[\s\S]*?\n\}/) || [''])[0];
-  ok('hud portrait: колонки ресурсов и бонусов равной ширины min(28vw,108px), старые 31.5vw/21vw убраны',
-    /#hud \.hud-res-col,\s*#hud \.hud-bonus-col \{ width: min\(28vw, 108px\); \}/.test(portraitBlock) &&
-    !/#hud \.hud-res-col \{ width: 3[01]/.test(css) &&
-    !/#hud \.hud-bonus-col \{ width: 2[01]/.test(css),
+  ok('hud portrait: res min(32vw,132px), bonus уже — min(21.5vw,88px)',
+    /#hud \.hud-res-col \{ width: min\(32vw, 132px\); \}/.test(portraitBlock) &&
+    /#hud \.hud-bonus-col \{ width: min\(21\.5vw, 88px\); \}/.test(portraitBlock) &&
+    !/#hud \.hud-res-col,\s*#hud \.hud-bonus-col \{ width: min\(28vw, 108px\); \}/.test(portraitBlock),
     portraitBlock);
+  const p380 = (css.match(/@media \(max-width: 380px\) \{[\s\S]*?\n\}/) || [''])[0];
+  const p340 = (css.match(/@media \(max-width: 340px\) \{[\s\S]*?\n\}/) || [''])[0];
+  ok('hud portrait <=380/<=340: res 31.5vw/30vw, bonus уже — 21vw/20vw',
+    /#hud \.hud-res-col \{ width: 31\.5vw; \}/.test(p380) &&
+    /#hud \.hud-bonus-col \{ width: 21vw; \}/.test(p380) &&
+    /#hud \.hud-res-col \{ width: 30vw; \}/.test(p340) &&
+    /#hud \.hud-bonus-col \{ width: 20vw; \}/.test(p340),
+    { p380, p340 });
 
   const landBlock = (css.match(/@media \(orientation: landscape\) and \(max-height: 560px\) and \(max-width: 1024px\) \{[\s\S]*?\n\}/) || [''])[0];
-  ok('hud landscape: равные колонки min(16vw,124px), бары 38px, жетон/кубок 38px, правый HUD 104px, награды 30px',
-    /#hud \.hud-res-col,\s*#hud \.hud-bonus-col \{ width: min\(16vw, 124px\)/.test(landBlock) &&
+  ok('hud landscape: res min(16vw,124px), bonus уже — min(11vw,84px), бары 38px, жетон/кубок 38px, правый HUD 104px, награды 30px',
+    /#hud \.hud-res-col \{ width: min\(16vw, 124px\);/.test(landBlock) &&
+    /#hud \.hud-bonus-col \{ width: min\(11vw, 84px\);/.test(landBlock) &&
     /#hud \.hud-right \{ width: 104px;/.test(landBlock) &&
     /#hud \.hud-bar \{ height: 38px;/.test(landBlock) &&
     /#hud \.hud-medal \{ width: 38px; height: 38px;/.test(landBlock) &&

@@ -31,18 +31,22 @@
       '<div><b>' + esc(title) + '</b><span>' + esc(text) + '</span></div></div>';
   }
 
-  function maybeShow() {
-    if (shown) return;
-    if (!(Sky.Scenes && Sky.Scenes.currentName === 'village')) return;
+  function welcomeReady() {
+    if (shown) return false;
+    if (!(Sky.Scenes && Sky.Scenes.currentName === 'village')) return false;
     const S = Sky.State;
     const g = S && S.game;
-    if (!g || !S.takeOfflineSummary) return;
-    if ((Number(g.tutorial) || 0) < 6) {
-      if (g.offlineSummary) g.offlineSummary = null;
-      return;
-    }
+    if (!g || !S.takeOfflineSummary) return false;
+    if ((Number(g.tutorial) || 0) < 6) return false;
+    return !!g.offlineSummary;
+  }
+
+  function showWelcome() {
+    if (!UI.modal) return false;
+    const S = Sky.State;
+    if (!S || typeof S.takeOfflineSummary !== 'function') return false;
     const sum = S.takeOfflineSummary();
-    if (!sum) return;
+    if (!sum) return false;
     shown = true;
 
     const res = [];
@@ -105,6 +109,25 @@
       bodyHTML: '<div class="welcome-list">' + rows + '</div>',
       actions: actions,
       dismissible: true
+    });
+    return true;
+  }
+
+  function maybeShow() {
+    if (!(Sky.Scenes && Sky.Scenes.currentName === 'village')) return false;
+    const S = Sky.State;
+    const g = S && S.game;
+    if (!g || !S.takeOfflineSummary) return false;
+    if ((Number(g.tutorial) || 0) < 6) {
+      if (g.offlineSummary) g.offlineSummary = null;
+      return false;
+    }
+    if (!g.offlineSummary) return false;
+    if (!UI.enqueueNotice) return false;
+    return UI.enqueueNotice({
+      id: 'welcome-back',
+      when: welcomeReady,
+      show: showWelcome
     });
   }
 

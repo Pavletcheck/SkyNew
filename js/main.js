@@ -149,6 +149,9 @@
     setConsentBackgroundInert(false);
     try { document.body.classList.remove('sky-consent-open'); } catch (e) { /* ignore */ }
     if (!wasOpen) return;
+    try {
+      if (Sky.UI && typeof Sky.UI._scheduleNoticePump === 'function') Sky.UI._scheduleNoticePump(200);
+    } catch (e) { /* ignore */ }
     // Возвращаем фокус на элемент, с которого открыли гейт, иначе на «Играть».
     const prev = consentLastFocus;
     consentLastFocus = null;

@@ -109,8 +109,8 @@ function makeClassList(initial) {
 {
   const html = read('index.html');
   const version = (JSON.parse(read('version.json')).version || '');
-  ok('version: 20261217-8', version === '20261217-8', version);
-  ok('index: версия 20261217-8', html.indexOf('?v=20261217-8') > 0 && html.indexOf('?v=20261217-7') < 0);
+  ok('version: 20261218-1', version === '20261218-1', version);
+  ok('index: версия 20261218-1', html.indexOf('?v=20261218-1') > 0 && html.indexOf('?v=20261217-8') < 0);
   const tokens = Array.from(new Set((html.match(/[?&]v=([^"'&\s>]+)/g) || []).map(function (s) { return s.slice(3); })));
   ok('index: все ?v= совпадают с version.json', tokens.length > 0 && tokens.every(function (v) { return v === version; }), tokens);
   const escVer = version.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -143,6 +143,11 @@ function makeClassList(initial) {
     /beforeinstallprompt/.test(read('RELEASE.md')) &&
     /Fullscreen API/.test(read('RELEASE.md')) &&
     /landscape|ландшафт/i.test(read('RELEASE.md')));
+  ok('RELEASE.md: новый раздел «Изменения 20261218-1» после шапки (очередь уведомлений + HUD)',
+    /## Изменения 20261218-1/.test(read('RELEASE.md')) &&
+    read('RELEASE.md').indexOf('## Изменения 20261218-1') <
+      read('RELEASE.md').indexOf('## Изменения 20261217-8') &&
+    /enqueueNotice/.test(read('RELEASE.md')) && /hud-bonus-col/.test(read('RELEASE.md')));
   ok('profile.js: кнопки data-act="install" и data-act="fullscreen" в .prof-actions',
     /data-act="install"/.test(read('js/ui/profile.js')) &&
     /data-act="fullscreen"/.test(read('js/ui/profile.js')) &&
@@ -167,7 +172,8 @@ function makeEnv(opts) {
     registered: [],
     promptCalls: 0,
     prevented: 0,
-    unlocked: 0
+    unlocked: 0,
+    closed: []
   };
   const winListeners = {};
   const docListeners = {};
@@ -267,6 +273,50 @@ function makeEnv(opts) {
       _profileIsOpen: function () { return state.profileOpen; }
     }
   };
+  /* Мини-очередь уведомлений, повторяющая контракт Sky.UI в panels.js:
+     блокировка чужой модалкой/туториалом/профилем/гейтом, дедупликация,
+     onClose при закрытии. */
+  const notice = { queue: [], active: null };
+  function noticeBlockedMock() {
+    if (state.hasModalBg || state.hasTutVisible || state.profileOpen || state.hasGateVisible) return true;
+    if (state.bodyClasses.has('sky-consent-open') || state.bodyClasses.has('sky-panel-open') ||
+        state.bodyClasses.has('sky-profile-open')) return true;
+    return false;
+  }
+  function pumpNoticeMock() {
+    if (notice.active) return;
+    if (!notice.queue.length) return;
+    if (noticeBlockedMock()) return;
+    let guard = 0;
+    while (notice.queue.length && !notice.active && guard++ < 50) {
+      const it = notice.queue.shift();
+      if (typeof it.when === 'function') {
+        let ready = false;
+        try { ready = !!it.when(); } catch (e) { ready = false; }
+        if (!ready) continue;
+      }
+      notice.active = it;
+      let res;
+      try { res = it.show(); } catch (e) { res = false; }
+      if (res === false || state.modalReturnsNull) {
+        notice.active = null;
+      }
+    }
+  }
+  sky.UI.enqueueNotice = function (opts) {
+    opts = opts || {};
+    if (!opts.id || typeof opts.show !== 'function') return false;
+    if (notice.active && notice.active.id === opts.id) return false;
+    if (notice.queue.some(function (it) { return it.id === opts.id; })) return false;
+    notice.queue.push({
+      id: String(opts.id),
+      when: typeof opts.when === 'function' ? opts.when : null,
+      show: opts.show,
+      onClose: typeof opts.onClose === 'function' ? opts.onClose : null
+    });
+    pumpNoticeMock();
+    return true;
+  };
   if (opts.platformMissing) {
     // Sky.Platform ещё не инициализирован
   } else {
@@ -329,6 +379,17 @@ function makeEnv(opts) {
     busHandlers: busHandlers,
     timers: timers,
     doc: doc,
+    notice: notice,
+    pumpQueue: pumpNoticeMock,
+    closeNotice: function () {
+      if (!notice.active) return false;
+      const it = notice.active;
+      notice.active = null;
+      calls.closed.push(it.id);
+      if (it.onClose) it.onClose();
+      pumpNoticeMock();
+      return true;
+    },
     dispatchWindow: function (type, ev) {
       (winListeners[type] || []).forEach(function (fn) { fn(ev); });
     },
@@ -509,18 +570,24 @@ async function runPwaTests() {
       env.calls.emitted.some(function (e) { return e.name === 'pwa:fullscreen' && e.payload.fullscreen === false; }));
   }
 
-  /* --- одноразовая iOS-подсказка --- */
+  /* --- одноразовая iOS-подсказка через общую очередь --- */
   {
     const env = makeEnv({});
-    const shown = env.PWA.maybeShowInstallHint();
+    const queued = env.PWA.maybeShowInstallHint();
     const m = env.calls.modal[0];
-    ok('hint: показывается на iOS в деревне без модалок', shown === true && env.calls.modal.length === 1);
+    ok('hint: ставится в очередь и показывается на iOS в деревне без модалок',
+      queued === true && env.notice.active && env.notice.active.id === 'pwa-install-hint' &&
+      env.calls.modal.length === 1, env.notice);
     ok('hint: текст «Домой» / «Поделиться → На экран „Домой“ → Добавить» и кнопка «Понятно»',
       !!m && /Домой/.test(m.bodyHTML) && /Поделиться/.test(m.bodyHTML) &&
       /Добавить/.test(m.bodyHTML) &&
       Array.isArray(m.actions) && m.actions.length === 1 && m.actions[0].label === 'Понятно',
       m);
-    ok('hint: факт показа запоминается в localStorage skyname_pwa_install_hint_v1',
+    ok('hint: до закрытия флаг ещё не ставится', !env.storage.skyname_pwa_install_hint_v1, env.storage);
+    ok('hint: повторный enqueue, пока показано, дедуплицируется',
+      env.PWA.maybeShowInstallHint() === false && env.calls.modal.length === 1);
+    env.closeNotice();
+    ok('hint: после закрытия факт показа запоминается в localStorage skyname_pwa_install_hint_v1',
       env.storage.skyname_pwa_install_hint_v1 === '1', env.storage);
     const again = env.PWA.maybeShowInstallHint();
     ok('hint: повторно не показывается', again === false && env.calls.modal.length === 1);
@@ -552,21 +619,38 @@ async function runPwaTests() {
   {
     const env = makeEnv({ hasModalBg: true });
     const first = env.PWA.maybeShowInstallHint();
-    const blocked = env.calls.modal.length === 0 && !env.storage.skyname_pwa_install_hint_v1;
+    const blocked = first === true && env.calls.modal.length === 0 &&
+      !env.storage.skyname_pwa_install_hint_v1 &&
+      env.notice.queue.some(function (it) { return it.id === 'pwa-install-hint'; });
     env.state.hasModalBg = false;
-    const after = env.PWA.maybeShowInstallHint();
-    ok('hint: ждёт закрытия модалки (нет флага при блокировке) и показывается потом',
-      first === false && blocked && after === true && env.calls.modal.length === 1);
+    env.pumpQueue();
+    const shownAfter = env.calls.modal.length === 1 && env.notice.active &&
+      env.notice.active.id === 'pwa-install-hint';
+    env.closeNotice();
+    ok('hint: ждёт закрытия модалки (нет флага при блокировке), потом показывает и ставит флаг',
+      blocked && shownAfter && env.storage.skyname_pwa_install_hint_v1 === '1');
   }
   {
     const env = makeEnv({ hasTutVisible: true });
-    ok('hint: не перекрывает туториал',
-      env.PWA.maybeShowInstallHint() === false && env.calls.modal.length === 0);
+    const queued = env.PWA.maybeShowInstallHint();
+    const blocked = queued === true && env.calls.modal.length === 0 &&
+      !env.storage.skyname_pwa_install_hint_v1 &&
+      env.notice.queue.some(function (it) { return it.id === 'pwa-install-hint'; });
+    env.state.hasTutVisible = false;
+    env.pumpQueue();
+    env.closeNotice();
+    ok('hint: не перекрывает туториал — ждёт его закрытия в очереди',
+      blocked && env.calls.modal.length === 1);
   }
   {
     const env = makeEnv({ profileOpen: true });
-    ok('hint: не показывается при открытом профиле',
-      env.PWA.maybeShowInstallHint() === false && env.calls.modal.length === 0);
+    const queued = env.PWA.maybeShowInstallHint();
+    const blocked = queued === true && env.calls.modal.length === 0;
+    env.state.profileOpen = false;
+    env.pumpQueue();
+    env.closeNotice();
+    ok('hint: не показывается при открытом профиле — ждёт закрытия',
+      blocked && env.calls.modal.length === 1);
   }
   {
     const env = makeEnv({ sceneName: 'battle' });
@@ -575,13 +659,26 @@ async function runPwaTests() {
   }
   {
     const env = makeEnv({ bodyClasses: ['sky-consent-open'] });
-    ok('hint: не перекрывает гейт 12+',
-      env.PWA.maybeShowInstallHint() === false && env.calls.modal.length === 0);
+    const queued = env.PWA.maybeShowInstallHint();
+    const blocked = queued === true && env.calls.modal.length === 0;
+    env.state.bodyClasses.delete('sky-consent-open');
+    env.pumpQueue();
+    env.closeNotice();
+    ok('hint: не перекрывает гейт 12+ — ждёт закрытия',
+      blocked && env.calls.modal.length === 1);
   }
   {
     const env = makeEnv({ modalReturnsNull: true });
+    const queued = env.PWA.maybeShowInstallHint();
     ok('hint: если модалка не создалась, флаг не ставится',
-      env.PWA.maybeShowInstallHint() === false && !env.storage.skyname_pwa_install_hint_v1);
+      queued === true && env.calls.modal.length === 1 &&
+      !env.storage.skyname_pwa_install_hint_v1);
+  }
+  {
+    const pwaSrc = read('js/core/pwa.js');
+    ok('pwa: iOS-подсказка переведена на UI.enqueueNotice(id=pwa-install-hint), без своего setInterval',
+      /UI\.enqueueNotice\s*\(/.test(pwaSrc) && /id:\s*'pwa-install-hint'/.test(pwaSrc) &&
+      !/setInterval\s*\(/.test(pwaSrc));
   }
 }
 

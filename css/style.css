@@ -333,20 +333,25 @@ textarea:focus-visible,
 
 @media (max-width: 520px) {
   #hud { top: calc(6px + var(--safe-t)); gap: 4px; }
-  /* Колонки ресурсов и бонусов одной ширины — чипы не «пляшут» по ширине. */
-  #hud .hud-res-col,
-  #hud .hud-bonus-col { width: min(28vw, 108px); }
+  /* Ресурсы (золото/эфир/мрак) занимают основную ширину, а колонка
+     алмазов/бригад остаётся узкой, как до 20261217-8. */
+  #hud .hud-res-col { width: min(32vw, 132px); }
+  #hud .hud-bonus-col { width: min(21.5vw, 88px); }
   #hud .hud-right { width: 120px; }
   #hud .hud-bar { font-size: 15px; }
   #hud .hud-res .hbar-val { font-size: 17px; }
 }
 @media (max-width: 380px) {
+  #hud .hud-res-col { width: 31.5vw; }
+  #hud .hud-bonus-col { width: 21vw; }
   #hud .hud-right { width: 118px; }
   #hud .hud-medal .lvl-top b { font-size: 16px; }
   #hud .hud-r-cup .val { font-size: 14px; }
   #hud .hud-r-lbl { font-size: 12px; }
 }
 @media (max-width: 340px) {
+  #hud .hud-res-col { width: 30vw; }
+  #hud .hud-bonus-col { width: 20vw; }
   #hud .hud-right { width: 112px; }
   #hud .hud-r-cup .val { font-size: 13px; }
 }
@@ -985,12 +990,12 @@ body.vk-mode .legal-links { display: none !important; }
 
 /* Смартфоны в горизонтальной ориентации: «В бой» справа, «Меню» и «Строить»
    слева; кнопки масштаба +/− скрыты, чтобы не перекрывать HUD и не обрезаться.
-   HUD компактный, колонки ресурсов и бонусов равной ширины. */
+   HUD компактный: ресурсы шире, узкая колонка алмазов/бригад. */
 @media (orientation: landscape) and (max-height: 560px) and (max-width: 1024px) {
   #hud { top: calc(4px + var(--safe-t)); gap: 6px; }
   #hud .hud-left { gap: 4px; }
-  #hud .hud-res-col,
-  #hud .hud-bonus-col { width: min(16vw, 124px); gap: 4px; }
+  #hud .hud-res-col { width: min(16vw, 124px); gap: 4px; }
+  #hud .hud-bonus-col { width: min(11vw, 84px); gap: 4px; }
   #hud .hud-right { width: 104px; gap: 4px; }
   #hud .hud-right-card { padding: 3px; gap: 3px; border-radius: 14px; }
   #hud .hud-r-top { gap: 3px; }

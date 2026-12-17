@@ -705,8 +705,7 @@
     }
   }
 
-  function maybeOfferNameChange() {
-    if (!UI.modal) return false;
+  function nameOfferReady() {
     const S = Sky.State;
     const g = S && S.game;
     if (!g) return false;
@@ -714,9 +713,15 @@
     if ((Number(g.tutorial) || 0) < 6) return false;
     if (g.namePromptDone) return false;
     if ((g.nameEdits | 0) >= 1) { markNamePromptDone(); return false; }
-    if (typeof UI._profileIsOpen === 'function' && UI._profileIsOpen()) return false;
-    if (typeof document !== 'undefined' && document.querySelector &&
-        document.querySelector('#modal-root .modal-bg')) return false;
+    return true;
+  }
+
+  function showNameOffer() {
+    if (!UI.modal) return false;
+    if (!nameOfferReady()) return false;
+    const S = Sky.State;
+    const g = S && S.game;
+    if (!g) return false;
     markNamePromptDone();
     UI.modal({
       title: 'Сменить имя?',
@@ -736,6 +741,24 @@
       ]
     });
     return true;
+  }
+
+  function maybeOfferNameChange() {
+    if (!UI.modal || !UI.enqueueNotice) return false;
+    const S = Sky.State;
+    const g = S && S.game;
+    if (!g) return false;
+    if (Sky.Scenes && Sky.Scenes.currentName && Sky.Scenes.currentName !== 'village') return false;
+    if ((Number(g.tutorial) || 0) < 6) return false;
+    if (g.namePromptDone) return false;
+    if ((g.nameEdits | 0) >= 1) { markNamePromptDone(); return false; }
+    /* Показ (и ожидание чужих модалок/профиля/обучения) — через общую
+       очередь уведомлений; повторные вызовы дедуплицируются по id. */
+    return UI.enqueueNotice({
+      id: 'name-offer',
+      when: nameOfferReady,
+      show: showNameOffer
+    });
   }
   UI.maybeOfferNameChange = maybeOfferNameChange;
 
@@ -1093,6 +1116,12 @@
     if (recoveryPromptShown || !el) return;
     if (!shouldShowRecoveryReminder()) return;
     if (!UI.modal) return;
+    if (typeof UI._noticeQueueState === 'function') {
+      try {
+        const qs = UI._noticeQueueState();
+        if (qs && qs.active) return;
+      } catch (e) { /* ignore */ }
+    }
     const C = Sky.Cloud;
     const exp = (C && typeof C.exportRecovery === 'function') ? C.exportRecovery() : null;
     if (!exp || !exp.ok || !exp.code) return;
@@ -1556,6 +1585,12 @@
       }
     }
     if (!silent) sfx('click');
+    /* Профиль закрыт — будим отложенные уведомления, если они ждали. */
+    if (typeof UI._scheduleNoticePump === 'function') {
+      try { UI._scheduleNoticePump(200); } catch (e) { /* ignore */ }
+    } else if (typeof UI._pumpNotices === 'function') {
+      try { UI._pumpNotices(); } catch (e) { /* ignore */ }
+    }
   }
 
   UI.openProfile = openProfile;

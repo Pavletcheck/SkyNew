@@ -85,6 +85,7 @@
   function syncPanelOpen() {
     const any = !!(shopEl || sheetEl || armyEl || (modalBG && modalBG.parentNode));
     document.body.classList.toggle('sky-panel-open', any);
+    if (!any && typeof scheduleNoticePump === 'function') scheduleNoticePump(0, false);
   }
   function sfx(name) {
     try { if (Sky.Audio && Sky.Audio.play) Sky.Audio.play(name || 'click'); } catch (e) { /* без звука */ }
@@ -553,6 +554,163 @@
   let modalSeq = 0;
   let modalDismissible = true;
 
+  /* ================================================================
+     Очередь всплывающих уведомлений/подсказок
+     ----------------------------------------------------------------
+     Показывает строго одно уведомление за раз. Уведомление ждёт, пока
+     закрыты чужие модалки, профиль, панели, consent-gate и оверлей
+     обучения; после закрытия текущей модалки следующая запускается
+     с небольшой задержкой. Повторный enqueue с тем же id игнорируется.
+     ================================================================ */
+  const NOTICE_DELAY_MS = 200;
+  const NOTICE_RETRY_MS = 400;
+  let noticeQueue = [];
+  let noticeActive = null;
+  let noticeSeq = 0;
+  let noticePumpTimer = null;
+
+  function noticeUnref(timer) {
+    try { if (timer && typeof timer.unref === 'function') timer.unref(); } catch (e) { /* ignore */ }
+    return timer;
+  }
+
+  function bodyHasClass(cls) {
+    try {
+      const b = document && document.body;
+      return !!(b && b.classList && typeof b.classList.contains === 'function' &&
+        b.classList.contains(cls));
+    } catch (e) { return false; }
+  }
+
+  function noticeElementVisible(id) {
+    try {
+      const el = document && typeof document.getElementById === 'function'
+        ? document.getElementById(id) : null;
+      if (!el) return false;
+      if (el.hidden) return false;
+      if (el.classList && typeof el.classList.contains === 'function' &&
+          el.classList.contains('hidden')) return false;
+      return true;
+    } catch (e) { return false; }
+  }
+
+  function noticeBlocked() {
+    if (modalBG) return true;
+    if (UI._profileIsOpen) {
+      try { if (UI._profileIsOpen()) return true; } catch (e) { /* ignore */ }
+    }
+    if (bodyHasClass('sky-consent-open') || bodyHasClass('sky-profile-open') ||
+        bodyHasClass('sky-panel-open')) return true;
+    if (noticeElementVisible('consent-gate')) return true;
+    if (noticeElementVisible('tut-root')) return true;
+    try {
+      if (document && typeof document.querySelector === 'function' &&
+          document.querySelector('#scene-ui .shop, #scene-ui .sky-army, #scene-ui .sheet')) {
+        return true;
+      }
+    } catch (e) { /* ignore */ }
+    return false;
+  }
+
+  function scheduleNoticePump(delay, force) {
+    if (!noticeQueue.length) return;
+    const ms = Math.max(0, Number(delay) || 0);
+    if (noticePumpTimer) {
+      if (!force) return;
+      try { clearTimeout(noticePumpTimer); } catch (e) { /* ignore */ }
+      noticePumpTimer = null;
+    }
+    noticePumpTimer = noticeUnref(setTimeout(function () {
+      noticePumpTimer = null;
+      pumpNotices();
+    }, ms));
+  }
+
+  function pumpNotices() {
+    if (noticeActive) return false;
+    if (!noticeQueue.length) return false;
+    if (noticeBlocked()) {
+      scheduleNoticePump(NOTICE_RETRY_MS, false);
+      return false;
+    }
+    let safety = 0;
+    while (noticeQueue.length && !noticeActive && safety++ < 100) {
+      if (noticeBlocked()) {
+        scheduleNoticePump(NOTICE_RETRY_MS, false);
+        return false;
+      }
+      const item = noticeQueue.shift();
+      let ready = true;
+      if (typeof item.when === 'function') {
+        try { ready = !!item.when(); } catch (e) { ready = false; }
+      }
+      if (!ready) {
+        /* Условие больше не актуально — не держим очередь навсегда;
+           вызывающий код при необходимости поставит уведомление снова. */
+        if (typeof item.onSkip === 'function') {
+          try { item.onSkip('when'); } catch (e) { /* ignore */ }
+        }
+        continue;
+      }
+      noticeActive = item;
+      let shown = undefined;
+      try { shown = item.show(); }
+      catch (e) { shown = false; }
+      if (!modalBG) {
+        /* show() не создал модалку (отказался/ошибка) — освобождаем слот
+           и пробуем следующее уведомление. */
+        if (noticeActive === item) noticeActive = null;
+        if (typeof item.onSkip === 'function') {
+          try { item.onSkip(shown === false ? 'show-false' : 'no-modal'); } catch (e) { /* ignore */ }
+        }
+        continue;
+      }
+      return true;
+    }
+    return !!noticeActive;
+  }
+
+  UI.enqueueNotice = function (opts) {
+    opts = opts || {};
+    const id = opts.id == null ? '' : String(opts.id);
+    if (!id || typeof opts.show !== 'function') return false;
+    if (noticeActive && noticeActive.id === id) return false;
+    for (let i = 0; i < noticeQueue.length; i++) {
+      if (noticeQueue[i] && noticeQueue[i].id === id) return false;
+    }
+    const item = {
+      id: id,
+      priority: Number(opts.priority) || 0,
+      when: typeof opts.when === 'function' ? opts.when : null,
+      show: opts.show,
+      onClose: typeof opts.onClose === 'function' ? opts.onClose : null,
+      onSkip: typeof opts.onSkip === 'function' ? opts.onSkip : null,
+      seq: ++noticeSeq
+    };
+    noticeQueue.push(item);
+    noticeQueue.sort(function (a, b) {
+      return (b.priority - a.priority) || (a.seq - b.seq);
+    });
+    pumpNotices();
+    return true;
+  };
+
+  UI._pumpNotices = function () { return pumpNotices(); };
+  UI._scheduleNoticePump = function (ms) { scheduleNoticePump(ms == null ? 0 : ms, true); };
+  UI._noticeQueueState = function () {
+    const ids = noticeQueue.map(function (it) { return it && it.id; });
+    return {
+      active: noticeActive ? noticeActive.id : null,
+      activeId: noticeActive ? noticeActive.id : null,
+      queued: ids.slice(),
+      ids: ids.slice(),
+      size: ids.length,
+      length: ids.length,
+      blocked: noticeBlocked(),
+      timer: !!noticePumpTimer
+    };
+  };
+
   function modalRoot() {
     let r = document.getElementById('modal-root');
     if (!r) {
@@ -648,6 +806,7 @@
   }
 
   function closeModalInternal(restoreFocus) {
+    const hadModal = !!modalBG;
     if (modalKeyHandler) {
       try { document.removeEventListener('keydown', modalKeyHandler, true); } catch (e) { /* ignore */ }
       modalKeyHandler = null;
@@ -657,6 +816,18 @@
     modalPanel = null;
     setModalBackgroundInert(false);
     syncPanelOpen();
+    if (hadModal) {
+      const finished = noticeActive;
+      noticeActive = null;
+      if (finished && typeof finished.onClose === 'function') {
+        try { finished.onClose(); } catch (e) { /* ignore */ }
+      }
+      /* Закрыта любая модалка (и из очереди, и чужая) — с задержкой
+         запускаем следующее уведомление, если модалка не открылась заново. */
+      if (noticeQueue.length) scheduleNoticePump(NOTICE_DELAY_MS, true);
+    } else if (noticeActive && !modalBG) {
+      noticeActive = null;
+    }
     const target = modalReturnFocus;
     modalReturnFocus = null;
     if (restoreFocus && target && target !== document.body &&
