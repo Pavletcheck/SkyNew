@@ -940,6 +940,17 @@
         if (window.console) console.warn('[cloud] сейв больше лимита сервера');
         return finish({ ok: false, reason: 'too_large' });
       }
+      /* Сервер отклонил имя (занято/запрещено): не крутим бесконечный
+         retry, показываем ошибку синхронизации. */
+      if (res.status === 400 && res.json && typeof res.json.error === 'string' &&
+          res.json.error.indexOf('name_') === 0) {
+        Cloud.offline = false;
+        Cloud._lastError = res.json.error;
+        clearRetry();
+        clearQueueTimer();
+        try { emitStatus(); } catch (e) { /* ignore */ }
+        return finish({ ok: false, reason: res.json.error, status: 400 });
+      }
 
       Cloud._lastError = res.status >= 500 ? 'server' : 'error';
       Cloud.offline = (typeof navigator !== 'undefined' && navigator.onLine === false);

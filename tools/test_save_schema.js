@@ -32,7 +32,7 @@ ok('схема загружена', !!Schema && typeof Schema.normalize === 'fun
 function validSave() {
   return {
     v: 1,
-    name: 'Вождь',
+    name: 'Атлант',
     playerId: 'a'.repeat(32),
     nextUid: 3,
     buildings: [

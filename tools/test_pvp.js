@@ -92,7 +92,7 @@ function makeSave(opts) {
   ];
   return {
     v: 1,
-    name: o.name || 'Тест',
+    name: o.name || ('Тест' + Math.floor(Math.random() * 1e9)),
     avatar: 'data:image/png;base64,AAAA',
     buildings: buildings,
     nextUid: 4,

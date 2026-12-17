@@ -184,7 +184,7 @@ const orderDefs = [
   { id: 'harvest', title: 'Богатый улов', desc: 'Собери 1500 ресурсов', icon: 'gold', goal: 1500, reward: 8 }
 ];
 const game = {
-  name: 'Вождь',
+  name: 'Атлант',
   avatar: 'unit:king',
   xp: 250,
   resources: { gems: 0, gold: 0, elixir: 0, dark: 0 },
@@ -360,7 +360,7 @@ ok('4 вкладки с role=tab и aria-selected', (html.match(/role="tab"/g) |
   /aria-selected="true"[^>]*data-pg-tab="now"/.test(html) && /data-pg-tab="quests"/.test(html) &&
   /data-pg-tab="rewards"/.test(html) && /data-pg-tab="battles"/.test(html), html.slice(0, 400));
 ok('шапка: имя, уровень, XP, следующая награда',
-  /Вождь/.test(html) && /Ур\. 4/.test(html) && /Следующая награда/.test(html));
+  /Атлант/.test(html) && /Ур\. 4/.test(html) && /Следующая награда/.test(html));
 ok('блок «Готово к получению»: 7 наград и +37 алмазов',
   /Готово к получению/.test(html) && /Наград: 7/.test(html) && /\+37 алмазов/.test(html));
 ok('Приказ дня: 3 крупных варианта выбора', (html.match(/data-pg-action="order-pick"/g) || []).length === 3);

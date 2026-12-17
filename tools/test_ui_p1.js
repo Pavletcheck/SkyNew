@@ -465,6 +465,16 @@ class FakeEl {
     /\.prof-progress-btn\{[^}]*display:flex[^}]*box-sizing:border-box[^}]*margin:0 auto 10px/.test(prof));
 }
 
+/* ================= 11. Имена: подключение модуля и предложение после туториала ================= */
+{
+  const html = read('index.html');
+  const prof = read('js/ui/profile.js');
+  ok('index: подключён js/core/names.js', /src="js\/core\/names\.js\?v=/.test(html));
+  ok('profile: проверка имени через сервер и предложение сменить имя после обучения',
+    /checkAvailable\(/.test(prof) && /maybeOfferNameChange/.test(prof) &&
+    /tutorial:step/.test(prof) && /namePromptDone/.test(prof));
+}
+
 if (fail) {
   console.log('\ntest_ui_p1: ' + pass + ' passed, ' + fail + ' failed');
   process.exit(1);

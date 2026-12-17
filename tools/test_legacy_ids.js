@@ -126,7 +126,9 @@ const { CloudStore } = require('../server/cloud.js');
   // Старый клиент пушит сейв со старыми id — сервер принимает и сохраняет новые.
   const p2 = 'web:' + 'ef'.repeat(16);
   store.register(p2, token);
-  const put = store.put(p2, 0, legacySave());
+  const legacy2 = legacySave();
+  legacy2.name = 'Другой';
+  const put = store.put(p2, 0, legacy2);
   ok('server: put старого сейва принимается', put.ok === true && put.rev === 1, put);
   const fresh = store.peek(p2);
   ok('server: после put на диске новые id', fresh && fresh.save.buildings[0].type === 'citadel' &&

@@ -110,14 +110,20 @@
 
     newGame() {
       const now = Date.now();
+      const defaultName = (Sky.Names && typeof Sky.Names.randomPlayerName === 'function')
+        ? Sky.Names.randomPlayerName()
+        : ((Sky.SaveSchema && typeof Sky.SaveSchema.defaultPlayerName === 'function')
+          ? Sky.SaveSchema.defaultPlayerName()
+          : 'Игрок' + (1000000000 + Math.floor(Math.random() * 9000000000)));
       const g = {
         v: C.VERSION,
-        name: 'Вождь',
+        name: defaultName,
         // id игрока для веб-платежей: генерируется один раз и живёт в сейве
         playerId: newPlayerId(),
         avatar: '',
-        nameSet: false,
+        nameSet: true,
         nameEdits: 0,
+        namePromptDone: false,
         createdAt: now,
         lastSeen: now,
         nextUid: 1,
@@ -485,14 +491,24 @@
             sound: true, music: true, quality: 'auto',
             sfxVolume: 0.55, musicVolume: 0.30, ambientVolume: 0.15
           }, g.settings || {});
-          // Имя и аватар игрока. В старых сейвах флага «имя задано» нет:
-          // считаем имя заданным, если игрок уже сменил стандартное «Вождь».
-          if (typeof g.name !== 'string' || !g.name.trim()) g.name = 'Вождь';
-          if (typeof g.nameSet !== 'boolean') g.nameSet = g.name !== 'Вождь';
+          // Имя и аватар игрока. Новый формат: «ИгрокXXXXXXXXXX», старые
+          // дефолтные «Вождь» без выбранного имени мигрируют в него.
+          if (typeof g.name !== 'string' || !g.name.trim()) {
+            g.name = (Sky.Names && typeof Sky.Names.randomPlayerName === 'function')
+              ? Sky.Names.randomPlayerName()
+              : ((Sky.SaveSchema && typeof Sky.SaveSchema.defaultPlayerName === 'function')
+                ? Sky.SaveSchema.defaultPlayerName()
+                : 'Игрок' + (1000000000 + Math.floor(Math.random() * 9000000000)));
+          }
+          g.nameSet = true;
           if (typeof g.nameEdits !== 'number' || !isFinite(g.nameEdits) || g.nameEdits < 0) {
             g.nameEdits = 0;
           }
           g.nameEdits = Math.floor(g.nameEdits);
+          if (typeof g.namePromptDone !== 'boolean') {
+            const legacyDefault = g.name === 'Вождь';
+            g.namePromptDone = !legacyDefault && (Number(g.tutorial) || 0) >= 6;
+          }
           if (typeof g.avatar !== 'string') g.avatar = '';
           g.attackLog = Array.isArray(g.attackLog) ? g.attackLog.slice(0, ATTACK_LOG_MAX) : [];
           for (const e of g.attackLog) {
@@ -3509,22 +3525,29 @@
     setName(name) {
       const g = this.game;
       if (!g) return { ok: false, error: 'Нет игры' };
-      const value = String(name == null ? '' : name).trim();
+      const N = Sky.Names;
+      let value;
+      if (N && typeof N.validateName === 'function') {
+        const v = N.validateName(name);
+        if (!v.ok) return { ok: false, error: v.error, code: v.code };
+        value = v.name;
+      } else {
+        value = String(name == null ? '' : name).trim().replace(/\s+/g, ' ');
+        if (value.length < 2 || value.length > 16) {
+          return { ok: false, error: 'Имя: от 2 до 16 символов' };
+        }
+        if (!/^[А-Яа-яЁёA-Za-z0-9 -]+$/.test(value)) {
+          return { ok: false, error: 'Только буквы, цифры, пробел и дефис' };
+        }
+      }
       if (value === (g.name || '')) {
         return { ok: false, error: 'Это уже твоё имя' };
-      }
-      if (value.length < 2 || value.length > 16) {
-        return { ok: false, error: 'Имя: от 2 до 16 символов' };
-      }
-      // Только буквы (русские/латинские), цифры, пробел и дефис:
-      // HTML, эмодзи и прочие символы отсекаются.
-      if (!/^[А-Яа-яЁёA-Za-z0-9 -]+$/.test(value)) {
-        return { ok: false, error: 'Только буквы, цифры, пробел и дефис' };
       }
       if (g.nameSet && (g.nameEdits | 0) >= 1) {
         return { ok: false, error: 'Имя можно изменить только один раз' };
       }
       g.name = value;
+      g.namePromptDone = true;
       if (!g.nameSet) {
         g.nameSet = true;
         this.changed();

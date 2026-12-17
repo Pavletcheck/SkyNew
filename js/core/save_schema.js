@@ -191,6 +191,17 @@
   }
   Schema.versionOk = versionOk;
 
+  /* Имя по умолчанию для нового игрока: «Игрок» + 10 случайных цифр.
+     Если js/core/names.js подключён — используем его генератор. */
+  function defaultPlayerName() {
+    const N = root.Sky && root.Sky.Names;
+    if (N && typeof N.randomPlayerName === 'function') return N.randomPlayerName();
+    let out = 'Игрок' + String(1 + Math.floor(Math.random() * 9));
+    for (let i = 0; i < 9; i++) out += String(Math.floor(Math.random() * 10));
+    return out;
+  }
+  Schema.defaultPlayerName = defaultPlayerName;
+
   function newPlayerId() {
     try {
       const c = (typeof crypto !== 'undefined' && crypto) ? crypto : null;
@@ -611,9 +622,21 @@
     // Версия формата: сохраняем числом текущей версии (старые могли быть строкой).
     g.v = versionOf();
 
-    if (typeof g.name !== 'string' || !g.name.trim()) g.name = 'Вождь';
-    if (typeof g.nameSet !== 'boolean') g.nameSet = g.name !== 'Вождь';
+    /* Имя: новый игрок получает «ИгрокXXXXXXXXXX»; старые сейвы с дефолтным
+       «Вождь» без выбранного имени мигрируют на такой же случайный формат,
+       кастомные имена сохраняются. После туториала предлагаем сменить имя
+       один раз (namePromptDone). */
+    const rawName = typeof g.name === 'string' ? g.name.trim() : '';
+    const oldNameSet = typeof g.nameSet === 'boolean' ? g.nameSet : null;
+    const defaultName = !rawName || (oldNameSet !== true && rawName === 'Вождь');
+    g.name = defaultName ? defaultPlayerName() : rawName;
+    g.nameSet = true;
     g.nameEdits = clampInt(g.nameEdits, 0, 0, 1e6);
+    if (typeof raw.namePromptDone === 'boolean') {
+      g.namePromptDone = raw.namePromptDone;
+    } else {
+      g.namePromptDone = defaultName ? false : ((Number(raw.tutorial) || 0) >= 6);
+    }
     if (typeof g.avatar !== 'string') g.avatar = '';
     g.createdAt = clampNum(g.createdAt, now, 1, MAX_TIMESTAMP);
     g.lastSeen = clampNum(g.lastSeen, now, 1, MAX_TIMESTAMP);
@@ -827,6 +850,9 @@
     if (raw.seasonSeen != null &&
         (typeof raw.seasonSeen !== 'string' || raw.seasonSeen.length > 32)) {
       return 'bad_season_seen';
+    }
+    if (raw.namePromptDone != null && typeof raw.namePromptDone !== 'boolean') {
+      return 'bad_name_prompt';
     }
     for (const k of ['trophies', 'xp', 'shieldUntil', 'quietUntil']) {
       if (raw[k] != null &&

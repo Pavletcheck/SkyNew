@@ -503,7 +503,7 @@
     const xi = (S.xpInfo && S.xpInfo()) || { level: 1, pct: 0, into: 0, need: 100, max: false, xp: 0 };
     const st = g.stats || {};
     return {
-      name: g.name || 'Вождь',
+      name: g.name || 'Игрок',
       avatar: g.avatar || '',
       canName: S.canChangeName ? S.canChangeName() : true,
       nameSet: !!g.nameSet,
@@ -558,7 +558,7 @@
       '    data-name-input value="' + esc(value) + '" aria-label="Имя игрока">',
       '  <div class="name-hint">' + (initial
         ? 'Задай имя — потом его можно будет изменить ровно один раз.'
-        : 'Останется 1 изменение.') + '</div>',
+        : 'Имя можно изменить один раз. Запрещённые слова и уже занятые имена не принимаются.') + '</div>',
       '</div>'
     ].join('');
     const panel = UI.modal({
@@ -587,15 +587,94 @@
 
   function submitName(panel) {
     const input = panel && panel.querySelector('[data-name-input]');
-    const r = Sky.State.setName(input ? input.value : '');
+    const raw = input ? input.value : '';
+    const S = Sky.State;
+    const N = Sky.Names;
+    if (N && typeof N.validateName === 'function') {
+      const v = N.validateName(raw);
+      if (!v.ok) {
+        UI.toast(v.error || 'Не получилось', 'bad', '#i-x');
+        openNameEditor(raw);
+        return;
+      }
+      if (!N || typeof N.checkAvailable !== 'function') {
+        commitName(raw);
+        return;
+      }
+      UI.toast('Проверяем имя…', 'good', '#i-people');
+      N.checkAvailable(v.name).then(function (chk) {
+        if (!chk || !chk.ok || !chk.available) {
+          UI.toast((chk && chk.error) || 'Это имя недоступно', 'bad', '#i-x');
+          openNameEditor(raw);
+          return;
+        }
+        commitName(chk.name || v.name);
+      }, function () {
+        UI.toast('Не удалось проверить имя — попробуйте позже', 'bad', '#i-x');
+        openNameEditor(raw);
+      });
+      return;
+    }
+    commitName(raw);
+  }
+
+  function commitName(raw) {
+    const r = Sky.State.setName(raw);
     if (!r.ok) {
       UI.toast(r.error || 'Не получилось', 'bad', '#i-x');
-      openNameEditor(input ? input.value : '');
+      openNameEditor(raw);
       return;
     }
     sfx('click');
     UI.toast(r.initial ? 'Имя сохранено!' : 'Имя изменено!', 'good', '#i-people');
   }
+
+  /* После обучения один раз предлагаем сменить автоматическое имя
+     «ИгрокXXXXXXXXXX» на своё. Флаг namePromptDone сохраняется в сейве. */
+  function markNamePromptDone() {
+    const S = Sky.State;
+    const g = S && S.game;
+    if (!g) return;
+    if (!g.namePromptDone) {
+      g.namePromptDone = true;
+      if (typeof S.scheduleSave === 'function') S.scheduleSave();
+      if (typeof S.changed === 'function') S.changed();
+    }
+  }
+
+  function maybeOfferNameChange() {
+    if (!UI.modal) return false;
+    const S = Sky.State;
+    const g = S && S.game;
+    if (!g) return false;
+    if (Sky.Scenes && Sky.Scenes.currentName && Sky.Scenes.currentName !== 'village') return false;
+    if ((Number(g.tutorial) || 0) < 6) return false;
+    if (g.namePromptDone) return false;
+    if ((g.nameEdits | 0) >= 1) { markNamePromptDone(); return false; }
+    if (typeof UI._profileIsOpen === 'function' && UI._profileIsOpen()) return false;
+    if (typeof document !== 'undefined' && document.querySelector &&
+        document.querySelector('#modal-root .modal-bg')) return false;
+    markNamePromptDone();
+    UI.modal({
+      title: 'Сменить имя?',
+      icon: '#i-people',
+      bodyHTML: [
+        '<div class="name-edit">',
+        '  <div class="name-hint">Сейчас ты <b>' + esc(g.name || 'Игрок') + '</b>. ' +
+          'Обучение пройдено — можно один раз выбрать своё имя, его увидят другие игроки.</div>',
+        '</div>'
+      ].join(''),
+      actions: [
+        { label: 'Оставить', kind: 'dark' },
+        {
+          label: 'Сменить имя', kind: 'green', icon: '#i-check',
+          onClick: function () { openNameEditor(); }
+        }
+      ]
+    });
+    return true;
+  }
+  UI.maybeOfferNameChange = maybeOfferNameChange;
 
   // 128×128 cover-обрезка и JPEG 0.82: файл с телефона весит немного.
   function resizePhoto(dataUrl, cb) {
@@ -1382,6 +1461,24 @@
     Sky.Bus.on('scene:changed', function () { closeProfile(true); });
     Sky.Bus.on('game:reset', function () { closeProfile(true); });
     Sky.Bus.on('cloud:status', function (st) { applyCloudStatusUI(st); });
+    Sky.Bus.on('tutorial:step', function (step) {
+      if ((Number(step) || 0) >= 6) {
+        setTimeout(function () { try { maybeOfferNameChange(); } catch (e) { /* ignore */ } }, 700);
+      }
+    });
+    Sky.Bus.on('scene:changed', function (name) {
+      if (name === 'village') {
+        setTimeout(function () { try { maybeOfferNameChange(); } catch (e) { /* ignore */ } }, 2200);
+      }
+    });
+  }
+  /* Страховка для уже пройденного обучения (например, после перезагрузки):
+     ждём закрытия других модалок и показываем предложение один раз. */
+  if (typeof setInterval === 'function') {
+    const nameOfferTimer = setInterval(function () {
+      try { maybeOfferNameChange(); } catch (e) { /* ignore */ }
+    }, 1500);
+    if (nameOfferTimer && typeof nameOfferTimer.unref === 'function') nameOfferTimer.unref();
   }
 
   document.addEventListener('keydown', function (ev) {

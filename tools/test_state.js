@@ -22,7 +22,7 @@ vm.createContext(ctx);
 
 const files = [
   'js/config.js', 'js/core/iso.js', 'js/core/bus.js', 'js/core/scenes.js',
-  'js/core/save_schema.js', 'js/core/rewards.js',
+  'js/core/names.js', 'js/core/save_schema.js', 'js/core/rewards.js',
   'js/data/buildings.js', 'js/data/traps.js', 'js/data/units.js', 'js/data/citadel.js',
   'js/data/spells.js', 'js/data/index.js', 'js/data/econ.js',
   'js/pve/levels.js', 'js/pve/layouts_data.js', 'js/pve/layouts.js', 'js/pve/campaign.js',
@@ -2990,64 +2990,83 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
 /* ================= имя и аватар игрока ================= */
 {
   S.newGame();
-  ok('имя: новая игра — «Вождь», не задано, смен 0, аватар пуст',
-    S.game.name === 'Вождь' && S.game.nameSet === false && S.game.nameEdits === 0 &&
-    S.game.avatar === '' && S.canChangeName() === true,
-    { name: S.game.name, set: S.game.nameSet, edits: S.game.nameEdits, avatar: S.game.avatar });
+  const generatedName = S.game.name;
+  ok('имя: новая игра — «Игрок» + 10 цифр, смен 0, аватар пуст, предложение после туториала',
+    /^Игрок[1-9]\d{9}$/.test(generatedName) && S.game.nameSet === true && S.game.nameEdits === 0 &&
+    S.game.namePromptDone === false && S.game.avatar === '' && S.canChangeName() === true,
+    { name: S.game.name, set: S.game.nameSet, edits: S.game.nameEdits, prompt: S.game.namePromptDone, avatar: S.game.avatar });
 
   ok('имя: пустое и слишком короткое отклоняется',
     !S.setName('').ok && !S.setName(' А ').ok);
   ok('имя: HTML и эмодзи запрещены',
     !S.setName('<b>Вождь</b>').ok && !S.setName('Вождь 😀').ok);
   ok('имя: длиннее 16 символов отклоняется', !S.setName('А'.repeat(17)).ok);
+  const badWord = S.setName('х у й');
+  const badWord2 = S.setName('f@ck');
+  ok('имя: запрещённые слова (в т.ч. с пробелами/символами) отклоняются',
+    !badWord.ok && badWord.code === 'name_forbidden' &&
+    !badWord2.ok && (badWord2.code === 'name_forbidden' || badWord2.code === 'name_chars'), { badWord, badWord2 });
   ok('имя: неудачные попытки не тратят смену и не меняют имя',
-    S.game.nameSet === false && S.game.nameEdits === 0 && S.game.name === 'Вождь');
+    S.game.nameSet === true && S.game.nameEdits === 0 && S.game.name === generatedName &&
+    S.game.namePromptDone === false, { name: S.game.name, edits: S.game.nameEdits });
 
   const firstName = S.setName('  Атлант  ');
-  ok('имя: первая установка обрезает пробелы и ставит nameSet',
-    firstName.ok && firstName.initial === true && S.game.name === 'Атлант' &&
-    S.game.nameSet === true && S.game.nameEdits === 0 && S.canChangeName() === true,
+  ok('имя: первая смена обрезает пробелы, тратит единственное изменение и закрывает предложение',
+    firstName.ok && firstName.changed === true && S.game.name === 'Атлант' &&
+    S.game.nameSet === true && S.game.nameEdits === 1 && S.canChangeName() === false &&
+    S.game.namePromptDone === true,
     { r: firstName, name: S.game.name, set: S.game.nameSet, edits: S.game.nameEdits });
 
   const same = S.setName('Атлант');
   ok('имя: повтор текущего имени не тратит попытку',
-    !same.ok && same.error === 'Это уже твоё имя' && S.game.nameEdits === 0, same);
-
-  const secondName = S.setName('Атлант-2');
-  ok('имя: одно изменение разрешено',
-    secondName.ok && secondName.changed === true && S.game.name === 'Атлант-2' &&
-    S.game.nameEdits === 1 && S.canChangeName() === false,
-    { r: secondName, name: S.game.name, edits: S.game.nameEdits });
+    !same.ok && same.error === 'Это уже твоё имя' && S.game.nameEdits === 1, same);
 
   const thirdName = S.setName('Третье');
   ok('имя: вторая смена отклоняется и ничего не меняет',
     !thirdName.ok && thirdName.error === 'Имя можно изменить только один раз' &&
-    S.game.name === 'Атлант-2' && S.game.nameEdits === 1, thirdName);
+    S.game.name === 'Атлант' && S.game.nameEdits === 1, thirdName);
 
   // миграция: старый сейв без полей имени/аватара
   const withName = JSON.parse(JSON.stringify(S.game));
   delete withName.nameSet;
   delete withName.nameEdits;
+  delete withName.namePromptDone;
   delete withName.avatar;
+  withName.name = 'Атлант-2';
   store[Sky.Config.SAVE_KEY] = JSON.stringify(withName);
   S.game = null;
   S.load();
   ok('имя: старый сейв с именем получает nameSet=true, смены 0 и пустой аватар',
     S.game.name === 'Атлант-2' && S.game.nameSet === true && S.game.nameEdits === 0 &&
-    S.game.avatar === '' && S.canChangeName() === true,
-    { name: S.game.name, set: S.game.nameSet, edits: S.game.nameEdits });
+    S.game.avatar === '' && S.canChangeName() === true && typeof S.game.namePromptDone === 'boolean',
+    { name: S.game.name, set: S.game.nameSet, edits: S.game.nameEdits, prompt: S.game.namePromptDone });
 
   const noName = JSON.parse(JSON.stringify(S.game));
   delete noName.name;
   delete noName.nameSet;
   delete noName.nameEdits;
+  delete noName.namePromptDone;
   delete noName.avatar;
   store[Sky.Config.SAVE_KEY] = JSON.stringify(noName);
   S.game = null;
   S.load();
-  ok('имя: старый сейв без имени получает «Вождь» и nameSet=false',
-    S.game.name === 'Вождь' && S.game.nameSet === false && S.game.nameEdits === 0 &&
-    S.game.avatar === '', { name: S.game.name, set: S.game.nameSet });
+  ok('имя: старый сейв без имени получает «ИгрокXXXXXXXXXX» и предложение сменить имя',
+    /^Игрок[1-9]\d{9}$/.test(S.game.name) && S.game.nameSet === true && S.game.nameEdits === 0 &&
+    S.game.namePromptDone === false && S.game.avatar === '' &&
+    S.canChangeName() === true, { name: S.game.name, set: S.game.nameSet, edits: S.game.nameEdits, prompt: S.game.namePromptDone });
+
+  const legacyDefault = JSON.parse(JSON.stringify(S.game));
+  legacyDefault.name = 'Вождь';
+  legacyDefault.nameSet = false;
+  legacyDefault.nameEdits = 0;
+  legacyDefault.namePromptDone = false;
+  store[Sky.Config.SAVE_KEY] = JSON.stringify(legacyDefault);
+  S.game = null;
+  S.load();
+  ok('имя: старый дефолтный «Вождь» мигрирует в «ИгрокXXXXXXXXXX»',
+    /^Игрок[1-9]\d{9}$/.test(S.game.name) && S.game.name !== 'Вождь' &&
+    S.game.nameSet === true && S.game.namePromptDone === false,
+    { name: S.game.name, set: S.game.nameSet, prompt: S.game.namePromptDone });
 
   const aKnight = S.setAvatar('unit:knight');
   ok('аватар: unit:knight сохраняется', aKnight.ok && S.game.avatar === 'unit:knight', aKnight);

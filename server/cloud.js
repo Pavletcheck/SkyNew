@@ -20,6 +20,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { LEGACY_IDS, migrateLegacySave, migrateLegacyRecord } = require('./legacy_ids.js');
+const { validateName, nameKey } = require('./names.js');
 
 const DEFAULT_MAX_BYTES = 512 * 1024;
 const CLOUD_VERSION = 1;
@@ -582,6 +583,19 @@ class CloudStore {
     return { ok: true, rev: record.rev, result: result };
   }
 
+  /* Имя занято другим игроком? Сравнение без регистра/лишних пробелов. */
+  nameTakenByOther(player, name) {
+    const key = nameKey(name);
+    if (!key) return false;
+    const self = String(player);
+    for (const record of this.saves()) {
+      if (!record || String(record.player) === self) continue;
+      const other = record.save && typeof record.save.name === 'string' ? record.save.name : '';
+      if (other && nameKey(other) === key) return true;
+    }
+    return false;
+  }
+
   put(player, rev, save) {
     migrateLegacySave(save);
     const problem = saveProblem(save, this.maxBytes);
@@ -596,6 +610,32 @@ class CloudStore {
     }
     if (record && record.rev !== expected) {
       return { ok: false, error: 'conflict', rev: record.rev, updated_at: record.updated_at };
+    }
+
+    /* Смена/установка имени: запрещённые слова и уникальность. Неизменное
+       старое имя не перепроверяем, чтобы не блокировать синхронизацию
+       легаси-сейвов с дублями. */
+    const prevName = record && isPlainObject(record.save) && typeof record.save.name === 'string'
+      ? record.save.name : '';
+    const incomingName = typeof save.name === 'string' ? save.name : '';
+    if (incomingName && (!record || incomingName.trim() !== prevName.trim())) {
+      const named = validateName(incomingName);
+      if (!named.ok) {
+        return {
+          ok: false,
+          error: named.code === 'name_forbidden' ? 'name_forbidden'
+            : (named.code === 'name_length' ? 'name_bad_length' : 'name_bad_chars'),
+          message: named.error
+        };
+      }
+      /* Старый клиент до релиза 20261217-6 создаёт новых игроков с дефолтным
+         «Вождь» (nameSet=false) — не блокируем ему первый сейв из-за дубля;
+         новый клиент сразу генерирует «ИгрокXXXXXXXXXX». */
+      const legacyDefault = named.name === 'Вождь' && save.nameSet !== true;
+      if (!legacyDefault && this.nameTakenByOther(player, named.name)) {
+        return { ok: false, error: 'name_taken', message: 'Это имя уже занято' };
+      }
+      if (!legacyDefault) save.name = named.name;
     }
 
     const now = new Date().toISOString();
@@ -750,6 +790,51 @@ async function handleCloudRequest(req, res, url, config, cloud, corsHeaders, for
       return true;
     }
     sendJson(res, 200, { ok: true }, jsonHeaders);
+    return true;
+  }
+
+  /* Проверка имени перед сменой в профиле: формат, запрещённые слова и
+     уникальность среди облачных сейвов. Требует ту же авторизацию, что
+     /save/get (web player+token или VK-подпись). */
+  if (pathname === '/save/name-check') {
+    if (method !== 'POST') {
+      sendJson(res, 405, { ok: false, error: 'method_not_allowed' }, jsonHeaders);
+      return true;
+    }
+    let body;
+    try {
+      body = await readJsonBody(req, 4096);
+    } catch (err) {
+      sendJson(res, err.statusCode || 400, { ok: false, error: 'bad_json' }, jsonHeaders);
+      return true;
+    }
+    let auth;
+    if (body.player != null) {
+      const web = webAuthFrom(body);
+      auth = web.ok ? Object.assign({}, web, cloud.authWeb(web.player, web.token)) : web;
+    } else {
+      auth = cloud.authVk(vkParamsFrom(body), config.appId, config.appSecret);
+    }
+    if (!auth.ok) {
+      sendJson(res, auth.error === 'not_configured' ? 503 : 403,
+        { ok: false, error: auth.error }, jsonHeaders);
+      return true;
+    }
+    const named = validateName(body.name);
+    if (!named.ok) {
+      sendJson(res, 200, {
+        ok: true, available: false, reason: named.code, error: named.error
+      }, jsonHeaders);
+      return true;
+    }
+    const taken = cloud.nameTakenByOther(auth.player, named.name);
+    sendJson(res, 200, {
+      ok: true,
+      available: !taken,
+      name: named.name,
+      reason: taken ? 'name_taken' : '',
+      error: taken ? 'Это имя уже занято' : ''
+    }, jsonHeaders);
     return true;
   }
 

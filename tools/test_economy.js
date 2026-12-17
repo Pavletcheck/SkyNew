@@ -893,7 +893,7 @@ async function uiTests() {
   };
   const busHandlers = {};
   const game = {
-    name: 'Вождь', avatar: '', xp: 100,
+    name: 'Атлант', avatar: '', xp: 100,
     resources: { gems: 0, gold: 0, elixir: 0, dark: 0 },
     buildings: [{ type: 'citadel', level: 5, uid: 1 }],
     stats: { attacks: 0, wins: 0, stars: 0, lootGold: 0, lootElixir: 0, troopsTrained: 0, obstacles: 0 },
