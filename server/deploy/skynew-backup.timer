@@ -1,5 +1,6 @@
 [Unit]
 Description=SkyNew payments daily backup at 04:30
+OnFailure=skynew-alert@skynew-backup-timer.service
 
 [Timer]
 OnCalendar=*-*-* 04:30:00

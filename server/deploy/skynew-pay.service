@@ -2,6 +2,7 @@
 Description=SkyNew VK payments server
 After=network-online.target
 Wants=network-online.target
+OnFailure=skynew-alert@skynew-pay.service
 
 [Service]
 Type=simple

@@ -1,0 +1,12 @@
+{
+  "name": "skynew",
+  "private": true,
+  "version": "1.0.0",
+  "description": "SkyNew — браузерная стратегия; сервер на чистых Node.js built-ins без зависимостей",
+  "scripts": {
+    "test": "node tools/run_all_tests.js",
+    "test:validate": "node tools/run_all_tests.js --validate",
+    "validate": "node tools/validate_data.js",
+    "build": "node tools/build_release.js --out dist --allow-large"
+  }
+}

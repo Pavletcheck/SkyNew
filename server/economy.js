@@ -1039,6 +1039,12 @@ function leagueNameFor(trophies) {
 }
 
 function buildLeaderboard(cloud, limit) {
+  try {
+    if (cloud && typeof cloud.getLeaderboard === 'function') {
+      const board = cloud.getLeaderboard('economy', limit);
+      if (board && Array.isArray(board.players)) return board;
+    }
+  } catch (e) { /* fallback на полный скан ниже */ }
   let records = [];
   try {
     if (cloud && typeof cloud.saves === 'function') records = cloud.saves();

@@ -1,6 +1,7 @@
 [Unit]
 Description=SkyNew payments backup
 After=local-fs.target
+OnFailure=skynew-alert@skynew-backup.service
 
 [Service]
 Type=oneshot

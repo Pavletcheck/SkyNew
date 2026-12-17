@@ -119,9 +119,9 @@ GAME_ROOT="${GAME_ROOT%/}"
 [ -f "$SRC_DIR/.env.example" ] || die "не найден $SRC_DIR/.env.example"
 [ -f "$SCRIPT_DIR/Caddyfile" ] || die "не найден $SCRIPT_DIR/Caddyfile"
 [ -f "$SCRIPT_DIR/skynew-pay.service" ] || die "не найден $SCRIPT_DIR/skynew-pay.service"
-for f in backup.sh restore_check.sh healthcheck.sh \
+for f in backup.sh restore_check.sh healthcheck.sh alert.sh \
          skynew-healthcheck.service skynew-healthcheck.timer \
-         skynew-backup.service skynew-backup.timer; do
+         skynew-backup.service skynew-backup.timer skynew-alert@.service; do
   [ -f "$SCRIPT_DIR/$f" ] || die "не найден $SCRIPT_DIR/$f"
 done
 command -v systemctl >/dev/null 2>&1 || die "systemd не найден — скрипт рассчитан на Ubuntu 24.04"
@@ -291,7 +291,7 @@ install_server_code
 log "Устанавливаю systemd unit/timer файлы в $SYSTEMD_DIR"
 for unit in skynew-pay.service \
             skynew-healthcheck.service skynew-healthcheck.timer \
-            skynew-backup.service skynew-backup.timer; do
+            skynew-backup.service skynew-backup.timer skynew-alert@.service; do
   install -m 0644 -o root -g root "$SCRIPT_DIR/$unit" "$SYSTEMD_DIR/$unit" \
     || die "не удалось установить $SYSTEMD_DIR/$unit"
 done
@@ -304,7 +304,9 @@ install -m 0755 -o root -g root "$SCRIPT_DIR/restore_check.sh" "$SBIN_DIR/skynew
   || die "не удалось установить skynew-restore-check.sh"
 install -m 0755 -o root -g root "$SCRIPT_DIR/healthcheck.sh" "$SBIN_DIR/skynew-healthcheck.sh" \
   || die "не удалось установить skynew-healthcheck.sh"
-ok "ops-скрипты установлены в $SBIN_DIR (skynew-backup/restore-check/healthcheck)"
+install -m 0755 -o root -g root "$SCRIPT_DIR/alert.sh" "$SBIN_DIR/skynew-alert.sh" \
+  || die "не удалось установить skynew-alert.sh"
+ok "ops-скрипты установлены в $SBIN_DIR (skynew-backup/restore-check/healthcheck/alert)"
 
 NODE_BIN="$(command -v node)"
 if [ "$NODE_BIN" != "/usr/bin/node" ]; then

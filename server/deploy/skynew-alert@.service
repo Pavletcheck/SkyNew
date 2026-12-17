@@ -1,0 +1,15 @@
+[Unit]
+Description=SkyNew failure alert for %i
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+EnvironmentFile=-/etc/skynew-pay.env
+ExecStart=/usr/local/sbin/skynew-alert.sh %i
+TimeoutStartSec=30
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=skynew-alert

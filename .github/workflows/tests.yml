@@ -1,0 +1,27 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Run all test suites
+        run: node tools/run_all_tests.js
+
+      - name: Validate game data
+        run: node tools/validate_data.js
+
+      - name: Build release (large assets)
+        run: node tools/build_release.js --out dist --allow-large

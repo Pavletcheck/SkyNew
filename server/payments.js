@@ -210,7 +210,14 @@ function normalizeConfig(source) {
     /* ANALYTICS_DISABLED=1 — не писать серверные события аналитики. */
     analyticsEnabled: !/^(1|true|yes|on)$/i.test(
       String(env.ANALYTICS_DISABLED == null ? '' : env.ANALYTICS_DISABLED).trim()
-    )
+    ),
+    /* /metrics: токен (если задан — обязателен) и каталог бэкапов для
+       показателя свежести. Без METRICS_TOKEN доступен только напрямую с
+       loopback (не через reverse proxy). */
+    metricsToken: env.METRICS_TOKEN == null ? '' : String(env.METRICS_TOKEN).trim(),
+    backupDir: env.BACKUP_DIR
+      ? path.resolve(process.cwd(), String(env.BACKUP_DIR))
+      : '/var/backups/skynew-pay'
   };
 }
 
@@ -1024,6 +1031,12 @@ function buildLeaderboard(cloud, limit) {
   const max = Number.isFinite(Number(limit))
     ? Math.max(1, Math.min(LEADERBOARD_LIMIT, Math.floor(Number(limit))))
     : LEADERBOARD_LIMIT;
+  try {
+    if (cloud && typeof cloud.getLeaderboard === 'function') {
+      const cachedBoard = cloud.getLeaderboard('public', max);
+      if (cachedBoard && Array.isArray(cachedBoard.players)) return cachedBoard;
+    }
+  } catch (err) { /* fallback на полный скан ниже */ }
   let records = [];
   try {
     if (cloud && typeof cloud.saves === 'function') records = cloud.saves();
@@ -1076,6 +1089,280 @@ function buildLeaderboard(cloud, limit) {
 
 function log(message) {
   console.log(new Date().toISOString() + ' ' + message);
+}
+
+/* ------------------------------------------------------------------ */
+/* Наблюдаемость: /metrics (JSON, без PII/секретов/query)              */
+/* ------------------------------------------------------------------ */
+
+const METRICS_LATENCY_BUCKETS = [1, 2, 5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 30000];
+const METRICS_KNOWN_PATHS = new Set([
+  '/health', '/time', '/leaderboard', '/payments/status', '/metrics',
+  '/vk/auth', '/vk/payments', '/vk/purchases',
+  '/pay/link', '/pay/purchases', '/pay/subscription/cancel', '/pay/prodamus/webhook',
+  '/e', '/static/gem.png',
+  '/save/register', '/save/verify', '/save/name-check', '/save/rotate',
+  '/save/delete', '/save/get', '/save/put',
+  '/pvp/opponent', '/pvp/target', '/pvp/result',
+  '/economy/state', '/economy/claim', '/economy/sync',
+  '/economy/time', '/economy/leaderboard'
+]);
+
+function normalizeMetricsPath(pathname) {
+  const p = String(pathname || '');
+  if (METRICS_KNOWN_PATHS.has(p)) return p;
+  if (p.indexOf('/save/') === 0) return '/save/*';
+  if (p.indexOf('/pvp/') === 0) return '/pvp/*';
+  if (p.indexOf('/economy/') === 0) return '/economy/*';
+  if (p.indexOf('/vk/') === 0) return '/vk/*';
+  if (p.indexOf('/pay/') === 0) return '/pay/*';
+  return '/other';
+}
+
+function isLoopbackAddress(addr) {
+  const a = String(addr || '');
+  return a === '127.0.0.1' || a === '::1' || a === '::ffff:127.0.0.1' ||
+    /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(a);
+}
+
+function metricsTokenFromRequest(req) {
+  const headers = req && req.headers ? req.headers : {};
+  const direct = headers['x-metrics-token'];
+  if (direct != null && String(direct).trim()) return String(direct).trim();
+  const auth = headers.authorization;
+  if (auth != null) {
+    const m = /^Bearer\s+(.+)$/i.exec(String(auth).trim());
+    if (m) return m[1].trim();
+  }
+  return '';
+}
+
+function metricsAuthorized(req, config) {
+  const configured = config && config.metricsToken ? String(config.metricsToken) : '';
+  const provided = metricsTokenFromRequest(req);
+  if (configured) {
+    if (!provided) return false;
+    return safeEqual(provided, configured);
+  }
+  if (provided) return false;
+  const headers = req && req.headers ? req.headers : {};
+  /* Через Caddy/обратный прокси loopback-сокет тоже 127.0.0.1, поэтому
+     запросы с forwarding-заголовками считаем внешними. */
+  if (headers['x-forwarded-for'] || headers['x-real-ip'] || headers.forwarded) return false;
+  return isLoopbackAddress(req && req.socket && req.socket.remoteAddress);
+}
+
+function readBackupStatus(config) {
+  const dir = config && config.backupDir
+    ? String(config.backupDir)
+    : '/var/backups/skynew-pay';
+  const result = {
+    available: false,
+    dirConfigured: !!dir,
+    lastBackupAt: null,
+    lastBackupAtMs: null,
+    ageSeconds: null
+  };
+  let names;
+  try {
+    names = fs.readdirSync(dir);
+  } catch (err) {
+    return result;
+  }
+  let newest = 0;
+  for (const name of names) {
+    if (!/^skynew-pay-.*\.tar\.gz$/.test(name)) continue;
+    try {
+      const st = fs.statSync(path.join(dir, name));
+      if (!st.isFile()) continue;
+      const ms = st.mtimeMs;
+      if (Number.isFinite(ms) && ms > newest) newest = ms;
+    } catch (err) { /* пропускаем */ }
+  }
+  if (!newest) return result;
+  result.available = true;
+  result.lastBackupAtMs = Math.floor(newest);
+  result.lastBackupAt = new Date(newest).toISOString();
+  result.ageSeconds = Math.max(0, Math.round((Date.now() - newest) / 1000));
+  return result;
+}
+
+function readStorageStats(config, cloud) {
+  const dataDir = config && config.dataDir ? String(config.dataDir) : path.join(__dirname, 'data');
+  const out = {
+    cloud: { saves: 0, bytes: 0 },
+    analytics: { files: 0, bytes: 0 },
+    data: { files: 0, bytes: 0 }
+  };
+  try {
+    if (cloud && typeof cloud.indexStats === 'function') {
+      const cs = cloud.indexStats();
+      out.cloud.saves = Number(cs.saves) || 0;
+      out.cloud.bytes = Number(cs.bytes) || 0;
+    }
+  } catch (err) { /* ignore */ }
+  try {
+    const adir = path.join(dataDir, 'analytics');
+    for (const name of fs.readdirSync(adir)) {
+      if (!/\.jsonl$/.test(name)) continue;
+      try {
+        const st = fs.statSync(path.join(adir, name));
+        if (!st.isFile()) continue;
+        out.analytics.files += 1;
+        out.analytics.bytes += st.size;
+      } catch (err) { /* ignore */ }
+    }
+  } catch (err) { /* analytics может отсутствовать */ }
+  try {
+    for (const name of fs.readdirSync(dataDir)) {
+      if (!/\.json$/.test(name)) continue;
+      try {
+        const st = fs.statSync(path.join(dataDir, name));
+        if (!st.isFile()) continue;
+        out.data.files += 1;
+        out.data.bytes += st.size;
+      } catch (err) { /* ignore */ }
+    }
+  } catch (err) { /* ignore */ }
+  return out;
+}
+
+function createMetricsCollector(config, cloud) {
+  const startedAt = Date.now();
+  const buckets = METRICS_LATENCY_BUCKETS.map((le) => ({ le: le, count: 0 }));
+  const state = {
+    total: 0,
+    byStatus: Object.create(null),
+    byEndpoint: Object.create(null),
+    errors5xx: 0,
+    conflicts409: 0,
+    rateLimited429: 0,
+    latency: { count: 0, sumMs: 0, maxMs: 0, buckets: buckets }
+  };
+  const lagSamples = [];
+  let lagLast = 0;
+  let lagMax = 0;
+  let expectedTick = Date.now() + 1000;
+  const tick = () => {
+    const now = Date.now();
+    const lag = Math.max(0, now - expectedTick);
+    expectedTick = now + 1000;
+    lagLast = lag;
+    if (lag > lagMax) lagMax = lag;
+    lagSamples.push(lag);
+    if (lagSamples.length > 120) lagSamples.shift();
+  };
+  const timer = setInterval(tick, 1000);
+  if (typeof timer.unref === 'function') timer.unref();
+
+  function stop() {
+    try { clearInterval(timer); } catch (e) { /* ignore */ }
+  }
+
+  function observe(req, status, durationMs) {
+    const code = Number(status) || 0;
+    const ms = Number.isFinite(durationMs) && durationMs >= 0 ? durationMs : 0;
+    state.total += 1;
+    const codeKey = String(code);
+    state.byStatus[codeKey] = (state.byStatus[codeKey] || 0) + 1;
+    if (code >= 500) state.errors5xx += 1;
+    if (code === 409) state.conflicts409 += 1;
+    if (code === 429) state.rateLimited429 += 1;
+    let pathname = '/other';
+    try {
+      pathname = new URL(req && req.url ? req.url : '/', 'http://localhost').pathname;
+    } catch (err) { pathname = '/other'; }
+    const endpoint = normalizeMetricsPath(pathname);
+    if (!state.byEndpoint[endpoint]) state.byEndpoint[endpoint] = { total: 0, byStatus: {} };
+    const ep = state.byEndpoint[endpoint];
+    ep.total += 1;
+    ep.byStatus[codeKey] = (ep.byStatus[codeKey] || 0) + 1;
+    state.latency.count += 1;
+    state.latency.sumMs += ms;
+    if (ms > state.latency.maxMs) state.latency.maxMs = ms;
+    for (const bucket of state.latency.buckets) {
+      if (ms <= bucket.le) bucket.count += 1;
+    }
+  }
+
+  function percentile(sorted, p) {
+    if (!sorted.length) return 0;
+    const idx = Math.max(0, Math.min(sorted.length - 1, Math.ceil((p / 100) * sorted.length) - 1));
+    return sorted[idx];
+  }
+
+  function latencySummary() {
+    const total = state.latency.count;
+    const pct = (p) => {
+      if (!total) return 0;
+      const target = Math.ceil((p / 100) * total);
+      for (const bucket of state.latency.buckets) {
+        if (bucket.count >= target) return bucket.le;
+      }
+      return METRICS_LATENCY_BUCKETS[METRICS_LATENCY_BUCKETS.length - 1];
+    };
+    return {
+      count: total,
+      sumMs: Math.round(state.latency.sumMs * 1000) / 1000,
+      avgMs: total ? Math.round((state.latency.sumMs / total) * 1000) / 1000 : 0,
+      maxMs: Math.round(state.latency.maxMs * 1000) / 1000,
+      p50Ms: pct(50),
+      p90Ms: pct(90),
+      p95Ms: pct(95),
+      p99Ms: pct(99),
+      buckets: state.latency.buckets.map((b) => ({ le: b.le, count: b.count }))
+    };
+  }
+
+  function snapshot() {
+    const storage = readStorageStats(config, cloud);
+    const backup = readBackupStatus(config);
+    const mem = typeof process.memoryUsage === 'function' ? process.memoryUsage() : {};
+    const sortedLag = lagSamples.slice().sort((a, b) => a - b);
+    const byStatus = {};
+    for (const key of Object.keys(state.byStatus)) byStatus[key] = state.byStatus[key];
+    const byEndpoint = {};
+    for (const key of Object.keys(state.byEndpoint)) {
+      const ep = state.byEndpoint[key];
+      const epStatus = {};
+      for (const sc of Object.keys(ep.byStatus)) epStatus[sc] = ep.byStatus[sc];
+      byEndpoint[key] = { total: ep.total, byStatus: epStatus };
+    }
+    return {
+      ok: true,
+      generatedAt: new Date().toISOString(),
+      uptimeSeconds: Math.floor((Date.now() - startedAt) / 1000),
+      processUptimeSeconds: Math.floor(process.uptime()),
+      memory: {
+        rssBytes: Number(mem.rss) || 0,
+        heapTotalBytes: Number(mem.heapTotal) || 0,
+        heapUsedBytes: Number(mem.heapUsed) || 0,
+        externalBytes: Number(mem.external) || 0
+      },
+      requests: {
+        total: state.total,
+        byStatus: byStatus,
+        byEndpoint: byEndpoint,
+        errors5xx: state.errors5xx,
+        conflict409: state.conflicts409,
+        rateLimited429: state.rateLimited429
+      },
+      latencyMs: latencySummary(),
+      eventLoopLagMs: {
+        last: lagLast,
+        max: lagMax,
+        p95: percentile(sortedLag, 95)
+      },
+      cloud: storage.cloud,
+      analytics: storage.analytics,
+      data: storage.data,
+      backup: backup,
+      lastBackupAt: backup.lastBackupAt,
+      backupAgeSeconds: backup.ageSeconds
+    };
+  }
+
+  return { observe: observe, snapshot: snapshot, stop: stop };
 }
 
 function sendJson(res, status, payload, cors, extraHeaders) {
@@ -1874,7 +2161,7 @@ function handleStaticGem(res, cors) {
 /* Роутер                                                              */
 /* ------------------------------------------------------------------ */
 
-async function handleRequest(req, res, config, store, cloud) {
+async function handleRequest(req, res, config, store, cloud, metrics) {
   let url;
   try {
     url = new URL(req.url, 'http://' + (req.headers.host || 'localhost'));
@@ -1885,6 +2172,34 @@ async function handleRequest(req, res, config, store, cloud) {
 
   const cors = resolveCors(req.headers.origin, config.allowedOrigins);
   const method = req.method || 'GET';
+
+  /* Наблюдаемость: только локально/по токену; снаружи Caddy отдаёт 404. */
+  if (url.pathname === '/metrics') {
+    if (method !== 'GET' && method !== 'HEAD') {
+      sendJson(res, 405, { ok: false, error: 'method_not_allowed' }, {});
+      return;
+    }
+    if (!metricsAuthorized(req, config)) {
+      sendJson(res, 403, { ok: false, error: 'forbidden' }, {});
+      return;
+    }
+    const payload = metrics ? metrics.snapshot() : {
+      ok: true, generatedAt: new Date().toISOString()
+    };
+    if (method === 'HEAD') {
+      const body = Buffer.from(JSON.stringify(payload), 'utf8');
+      res.writeHead(200, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Content-Length': body.length,
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff'
+      });
+      res.end();
+      return;
+    }
+    sendJson(res, 200, payload, {});
+    return;
+  }
 
   if (method === 'OPTIONS') {
     if (cors === null) {
@@ -2174,8 +2489,22 @@ function createPaymentsServer(options) {
     }
   });
 
+  const collector = createMetricsCollector(config, cloud);
   const server = http.createServer((req, res) => {
-    handleRequest(req, res, config, store, cloud).catch((err) => {
+    const startedNs = process.hrtime.bigint();
+    let recorded = false;
+    const record = () => {
+      if (recorded) return;
+      recorded = true;
+      let elapsedMs = 0;
+      try {
+        elapsedMs = Number(process.hrtime.bigint() - startedNs) / 1e6;
+      } catch (e) { elapsedMs = 0; }
+      collector.observe(req, res.statusCode, elapsedMs);
+    };
+    res.once('finish', record);
+    res.once('close', record);
+    handleRequest(req, res, config, store, cloud, collector).catch((err) => {
       log('[payments] ERROR ' + (err && err.message ? err.message : String(err)));
       if (res.headersSent) {
         try { res.end(); } catch (e) { /* ignore */ }
@@ -2189,6 +2518,8 @@ function createPaymentsServer(options) {
   server.config = config;
   server.store = store;
   server.cloud = cloud;
+  server.metrics = collector;
+  server.on('close', () => collector.stop());
   return server;
 }
 
@@ -2248,5 +2579,7 @@ module.exports = {
   prodamusVerify,
   parseBracketForm,
   flattenForm,
-  Store
+  Store,
+  metricsAuthorized,
+  normalizeMetricsPath
 };

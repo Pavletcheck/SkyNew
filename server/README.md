@@ -170,6 +170,9 @@ Kill switch: `KILL_VK_PAYMENTS=1` / `KILL_WEB_PAYMENTS=1`. Публичные
 | `KILL_WEB_PAYMENTS` | `0` | `1` — kill switch новых Prodamus-платежей: `/pay/link` → `503 {ok:false,error:"payments_disabled"}`; webhook уже созданных платежей/возвратов и `/pay/purchases` работают. |
 | `MIN_FREE_MB` | `64` | Минимальный свободный объём диска для `/health`. Меньше — `503 {ok:false,error:"disk_low",freeMb,minFreeMb}`. |
 | `ANALYTICS_DISABLED` | `0` | `1` — не писать серверные события аналитики (`purchase`/`refund`/`charge`/подписки). Платежи работают. |
+| `METRICS_TOKEN` | — | Токен для `GET /metrics` (`X-Metrics-Token` или `Authorization: Bearer`). Если задан — обязателен. Без него `/metrics` доступен только напрямую с loopback (без proxy-заголовков); снаружи Caddy отдаёт 404. |
+| `BACKUP_DIR` | `/var/backups/skynew-pay` | Каталог бэкапов для показателя свежести в `/metrics` (`backup.lastBackupAt`, `backupAgeSeconds`). Если недоступен — `backup.available:false`. |
+| `MAX_BACKUP_AGE_HOURS` | `26` | Для `skynew-healthcheck.sh`: максимальный возраст последнего бэкапа; старее — ошибка/алерт (`0` отключает проверку). |
 
 Секреты не хардкодятся, не логируются, полные `sig`/`sign`/`Sign` в логи не
 пишутся.
@@ -443,6 +446,19 @@ VK `chargeable`/`refunded` (`purchase`/`refund`), Prodamus
 `webCharge`/`webRefund` (`charge`/`refund`) и активации/отмене подписки
 (`subscription_activate`/`subscription_cancel`). Недоступный каталог или
 `ANALYTICS_DISABLED=1` не ломают платёж — только warning в лог.
+
+### `GET /metrics`
+
+Защищённый JSON без PII/секретов/query-параметров. Доступ: при заданном
+`METRICS_TOKEN` — только с заголовком `X-Metrics-Token: <token>` или
+`Authorization: Bearer <token>`; без токена — только прямой loopback-запрос
+(запросы с `X-Forwarded-For`/`X-Real-IP`/`Forwarded` считаются внешними).
+Снаружи Caddy отвечает на `/metrics` 404. Содержит: счётчики запросов по
+статусам и нормализованным эндпоинтам (`requests.byStatus`, `byEndpoint`,
+`errors5xx`, `conflict409`, `rateLimited429`), гистограмму/перцентили
+задержек (`latencyMs`), `eventLoopLagMs`, `memory`, `uptimeSeconds`,
+`cloud`/`analytics`/`data` (число и размеры сейвов/данных) и
+`backup.lastBackupAt`/`backupAgeSeconds` (если каталог бэкапов доступен).
 
 ### `GET /static/gem.png`
 

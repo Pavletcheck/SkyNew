@@ -400,15 +400,27 @@ function pickOpponent(records, selfKey, attackerTH, attackerTrophies, now) {
   for (let i = 0; i < records.length; i++) {
     const record = records[i];
     if (!record || !record.player || record.player === selfKey) continue;
-    const save = record.save;
-    if (!isPlainObject(save)) continue;
-    const th = townHallLevel(save);
-    if (th < minDefTH) continue;
-    if (isShielded(save, now)) continue;
+    let th;
+    let trophies;
+    if (record.__indexCandidate === true) {
+      /* Лёгкая запись из CloudStore.pvpCandidates(): без полного сейва. */
+      th = Number(record.th);
+      if (!isFinite(th)) th = 0;
+      if (th < minDefTH) continue;
+      if (isShielded({ shieldUntil: record.shieldUntil, quietUntil: record.quietUntil }, now)) continue;
+      trophies = clampInt(record.trophies, 0, 10000000);
+    } else {
+      const save = record.save;
+      if (!isPlainObject(save)) continue;
+      th = townHallLevel(save);
+      if (th < minDefTH) continue;
+      if (isShielded(save, now)) continue;
+      trophies = clampInt(save.trophies, 0, 10000000);
+    }
     valid.push({
       record: record,
       th: th,
-      trophies: clampInt(save.trophies, 0, 10000000)
+      trophies: trophies
     });
   }
   if (!valid.length) return null;
@@ -620,8 +632,27 @@ async function handlePvpRequest(req, res, url, config, cloud, corsHeaders) {
     const attackerTH = attackerSave ? Math.max(1, townHallLevel(attackerSave)) : 2;
     const attackerTrophies = attackerSave
       ? clampInt(attackerSave.trophies, 0, 10000000) : 0;
-    const opponent = pickOpponent(cloud.saves(), auth.player, attackerTH, attackerTrophies, now);
-    const publicPart = opponent ? publicOpponent(opponent, now, config) : null;
+    let opponent = null;
+    if (typeof cloud.pvpCandidates === 'function') {
+      const picked = pickOpponent(cloud.pvpCandidates(), auth.player, attackerTH, attackerTrophies, now);
+      if (picked && picked.__indexCandidate === true) {
+        /* Выбранный по индексу игрок: читаем его запись один раз (O(1)). */
+        if (typeof cloud._read === 'function') {
+          opponent = cloud._read(picked.player);
+        }
+        if (!opponent && typeof cloud.peek === 'function') {
+          const peeked = cloud.peek(picked.player);
+          if (peeked && peeked.save) {
+            opponent = { player: picked.player, save: peeked.save, pvp: null };
+          }
+        }
+      } else {
+        opponent = picked;
+      }
+    } else {
+      opponent = pickOpponent(cloud.saves(), auth.player, attackerTH, attackerTrophies, now);
+    }
+    const publicPart = opponent && opponent.save ? publicOpponent(opponent, now, config) : null;
 
     sendJson(res, 200, {
       ok: true,
@@ -688,8 +719,13 @@ async function handlePvpRequest(req, res, url, config, cloud, corsHeaders) {
       }, jsonHeaders);
       return true;
     }
-    const allRecords = cloud.saves();
-    const record = allRecords.find(function (r) { return r && r.player === opponentKey; });
+    let record = null;
+    if (typeof cloud._read === 'function') {
+      record = cloud._read(opponentKey);
+    } else {
+      const allRecords = cloud.saves();
+      record = allRecords.find(function (r) { return r && r.player === opponentKey; });
+    }
     if (!record || !record.save) {
       sendJson(res, 404, { ok: false, error: 'not_found' }, jsonHeaders);
       return true;

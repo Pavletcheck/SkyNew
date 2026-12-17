@@ -26,9 +26,11 @@ Caddy слушает только 80/443. Node.js слушает только lo
 | `skynew-pay.service` | `/etc/systemd/system/skynew-pay.service` |
 | `backup.sh` | `/usr/local/sbin/skynew-backup.sh` (`skynew-backup.timer`, 04:30) |
 | `restore_check.sh` | `/usr/local/sbin/skynew-restore-check.sh` |
-| `healthcheck.sh` | `/usr/local/sbin/skynew-healthcheck.sh` (`skynew-healthcheck.timer`, каждые 5 мин) |
-| `skynew-backup.service`, `skynew-backup.timer` | `/etc/systemd/system/` |
+| `healthcheck.sh` | `/usr/local/sbin/skynew-healthcheck.sh` (`skynew-healthcheck.timer`, каждые 5 мин; `/health` + свежесть бэкапа ≤26 ч) |
+| `alert.sh` | `/usr/local/sbin/skynew-alert.sh` (webhook для `OnFailure=`) |
+| `skynew-backup.service`, `skynew-backup.timer` | `/etc/systemd/system/` (`OnFailure=skynew-alert@...`) |
 | `skynew-healthcheck.service`, `skynew-healthcheck.timer` | `/etc/systemd/system/` |
+| `skynew-alert@.service` | `/etc/systemd/system/` (шаблон алерта при падении unit) |
 
 Что создаётся на сервере:
 
@@ -295,9 +297,21 @@ journalctl -u skynew-healthcheck -n 50 --no-pager
 ```
 
 `skynew-healthcheck.timer` запускает `/usr/local/sbin/skynew-healthcheck.sh`
-каждые 5 минут; при ошибке `/health` — запись в journal и (если задан
-`ALERT_WEBHOOK_URL` в `/etc/skynew-pay.env`) POST JSON `{"text":"..."}`.
-`skynew-backup.timer` делает бэкап ежедневно в 04:30 (`Persistent=true`).
+каждые 5 минут; проверяет `/health` и свежесть последнего бэкапа
+(`BACKUP_DIR`, по умолчанию `/var/backups/skynew-pay`; старше
+`MAX_BACKUP_AGE_HOURS=26` ч — ошибка). При ошибке — запись в journal и (если
+задан `ALERT_WEBHOOK_URL` в `/etc/skynew-pay.env`) POST JSON `{"text":"..."}`;
+URL и секреты в лог не попадают. `skynew-backup.timer` делает бэкап ежедневно
+в 04:30 (`Persistent=true`); у `skynew-pay.service`, `skynew-backup.service` и
+таймера настроен `OnFailure=skynew-alert@...` (шаблон
+`skynew-alert@.service` → `/usr/local/sbin/skynew-alert.sh`), который также
+шлёт webhook при падении unit.
+
+Наблюдаемость: `GET /metrics` (JSON) закрыт токеном `METRICS_TOKEN` (если
+задан) или доступен только напрямую с loopback; Caddy отвечает на публичный
+`/metrics` 404. Метрики: запросы по статусам/эндпоинтам (5xx/409/429),
+задержки/перцентили, event-loop lag, память, uptime, число/размер сейвов и
+аналитики, свежесть бэкапа. Без имён игроков и секретов.
 
 Заголовки не должны содержать `X-Frame-Options` — иначе ВК не покажет игру.
 
@@ -443,7 +457,12 @@ ssh root@203.0.113.10 'systemctl restart skynew-pay && curl -fsS http://127.0.0.
 
 `orders.json` — источник истины (балансы пересчитываются из него при старте),
 `players.json` — кеш. Бэкапится весь `/var/lib/skynew-pay` (включая
-`web.json` и `cloud/`).
+`web.json` и `cloud/`). `backup.sh` делает staging-снимок без `.tmp-*`/
+`.health-*`/мусора, проверяет целостность JSON до упаковки, пишет `.sha256`
+и атомарно публикует архив. `restore_check.sh` дополнительно проверяет
+семантику: балансы VK = chargeable − refunded, ссылки `delivered`/`revoked`
+на существующие заказы, наличие токенов у web-сейвов, `seq`/счётчики;
+пустые и легаси-данные допускаются, ошибки возвращают ненулевой код.
 
 ```bash
 # вручную (также ставится в /usr/local/sbin/skynew-backup.sh):

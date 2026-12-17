@@ -66,6 +66,13 @@ __DOMAIN__ {
 		}
 	}
 
+	# /metrics — только для локального мониторинга/по токену; наружу 404,
+	# чтобы метрики и служебная информация не были видны публично.
+	@metrics path /metrics /metrics/*
+	handle @metrics {
+		respond 404
+	}
+
 	# Всё остальное — игра. Статика из __GAME_ROOT__ (по умолчанию
 	# /var/www/skynew), SPA-fallback на index.html.
 	handle {

@@ -252,6 +252,100 @@ function saveProblem(save, maxBytes) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Индексы для горячих путей (лидерборд, имена, PvP)                   */
+/* ------------------------------------------------------------------ */
+
+const LEADERBOARD_TTL_DEFAULT_MS = 30000;
+const RECONCILE_INTERVAL_DEFAULT_MS = 2000;
+const LEADERBOARD_LEAGUES = [
+  { min: 0, name: 'Лига Бриза' },
+  { min: 400, name: 'Лига Ветров' },
+  { min: 1000, name: 'Лига Гроз' },
+  { min: 1800, name: 'Небесная лига' },
+  { min: 3000, name: 'Легенды небес' }
+];
+const MAX_XP_VALUE = 1e9;
+
+function leagueNameFor(trophies) {
+  let name = LEADERBOARD_LEAGUES[0].name;
+  for (let i = 0; i < LEADERBOARD_LEAGUES.length; i++) {
+    if (trophies >= LEADERBOARD_LEAGUES[i].min) name = LEADERBOARD_LEAGUES[i].name;
+  }
+  return name;
+}
+
+/* Формула уровня как в server/economy.js (js/core/state.js). */
+function playerLevelFor(xp) {
+  let value = Number(xp);
+  if (!Number.isFinite(value) || value <= 0) return 1;
+  value = Math.floor(value);
+  let level = 1;
+  while (level < 99 && value >= 25 * (level + 1) * (level + 1) + 25 * (level + 1) - 50) level++;
+  return level;
+}
+
+function indexTownHallPvp(save) {
+  if (!Array.isArray(save.buildings)) return 0;
+  let best = 0;
+  for (let i = 0; i < save.buildings.length; i++) {
+    const b = save.buildings[i];
+    if (!b || b.type !== 'citadel') continue;
+    const level = Math.floor(Number(b.level) || 0);
+    if (level > best) best = level;
+  }
+  return best;
+}
+
+function indexTownHallEconomy(save) {
+  if (!Array.isArray(save.buildings)) return 1;
+  for (let i = 0; i < save.buildings.length; i++) {
+    const b = save.buildings[i];
+    if (!b || b.type !== 'citadel') continue;
+    const level = Number(b.level) || 1;
+    if (b.upTo) return Math.min(level || 1, Number(b.upTo) || 1) || 1;
+    return level || 1;
+  }
+  return 1;
+}
+
+function buildIndexEntry(record, file, sig) {
+  if (!isPlainObject(record)) return null;
+  if (!Number.isInteger(record.rev) || !isPlainObject(record.save)) return null;
+  if (!record.player) return null;
+  const save = record.save;
+  const trophyRaw = save.trophies == null ? 0 : Number(save.trophies);
+  const trophiesValid = Number.isFinite(trophyRaw) && trophyRaw >= 0 && trophyRaw <= 1e7;
+  const trophies = trophiesValid ? Math.floor(trophyRaw) : 0;
+  const trophiesPvp = Number.isFinite(trophyRaw)
+    ? Math.max(0, Math.min(1e7, Math.floor(trophyRaw))) : 0;
+  const xpRaw = save.xp == null ? 0 : Number(save.xp);
+  const xp = Number.isFinite(xpRaw) && xpRaw >= 0 && xpRaw <= MAX_XP_VALUE
+    ? Math.floor(xpRaw) : 0;
+  const nameTrim = typeof save.name === 'string' && save.name.trim()
+    ? save.name.trim().slice(0, 32) : '';
+  const nk = typeof save.name === 'string' ? nameKey(save.name) : '';
+  const shieldRaw = Number(save.shieldUntil);
+  const quietRaw = Number(save.quietUntil);
+  return {
+    player: String(record.player),
+    file: file || '',
+    mtimeMs: sig && Number(sig.mtimeMs) || 0,
+    ctimeMs: sig && Number(sig.ctimeMs) || 0,
+    size: sig && Number(sig.size) || 0,
+    nameKey: nk,
+    nameTrim: nameTrim,
+    trophiesValid: trophiesValid,
+    trophies: trophies,
+    trophiesPvp: trophiesPvp,
+    xp: xp,
+    thPvp: indexTownHallPvp(save),
+    thEco: indexTownHallEconomy(save),
+    shieldUntil: Number.isFinite(shieldRaw) ? shieldRaw : NaN,
+    quietUntil: Number.isFinite(quietRaw) ? quietRaw : NaN
+  };
+}
+
+/* ------------------------------------------------------------------ */
 /* Хранилище                                                           */
 /* ------------------------------------------------------------------ */
 
@@ -265,6 +359,26 @@ class CloudStore {
       ? opts.pending
       : { list: function () { return []; } };
 
+    /* Индекс строится лениво при первом обращении к лидерборду/именам/PvP
+       или при первой записи. В памяти хранятся только лёгкие поля записи,
+       а не полные сейвы: так рост числа игроков не раздувает RAM. */
+    this._reconcileMs = opts.reconcileMs != null && Number.isFinite(Number(opts.reconcileMs)) &&
+      Number(opts.reconcileMs) >= 0
+      ? Math.floor(Number(opts.reconcileMs)) : RECONCILE_INTERVAL_DEFAULT_MS;
+    this._leaderboardTtlMs = opts.leaderboardTtlMs != null &&
+      Number.isFinite(Number(opts.leaderboardTtlMs)) && Number(opts.leaderboardTtlMs) > 0
+      ? Math.floor(Number(opts.leaderboardTtlMs)) : LEADERBOARD_TTL_DEFAULT_MS;
+    this._entries = new Map();
+    this._nameIndex = new Map();
+    this._indexBuilt = false;
+    this._lastReconcileAt = 0;
+    this._dirMtimeMs = null;
+    this._leaderboardCache = { public: null, economy: null };
+    this._pvpPoolCache = null;
+    this._scanCount = 0;
+    this._parseCount = 0;
+    this._suspendInvalidate = false;
+
     fs.mkdirSync(this.dir, { recursive: true });
     this.tokensFile = path.join(this.dir, 'tokens.json');
     this.tokens = readJson(this.tokensFile, { version: CLOUD_VERSION, players: {} });
@@ -273,25 +387,217 @@ class CloudStore {
     }
   }
 
+  /* ---------- внутреннее обслуживание индексов ---------- */
+
+  _statSig(file) {
+    try {
+      const st = fs.statSync(file);
+      return {
+        mtimeMs: st.mtimeMs,
+        ctimeMs: st.ctimeMs,
+        size: st.size
+      };
+    } catch (err) {
+      return null;
+    }
+  }
+
+  _markDirMtime() {
+    try {
+      this._dirMtimeMs = fs.statSync(this.dir).mtimeMs;
+    } catch (err) { /* каталог мог исчезнуть — следующая сверка разберётся */ }
+  }
+
+  _invalidateDerived() {
+    if (this._suspendInvalidate) return;
+    this._leaderboardCache = { public: null, economy: null };
+    this._pvpPoolCache = null;
+  }
+
+  _nameRemove(player, key) {
+    if (!key) return;
+    const set = this._nameIndex.get(key);
+    if (!set) return;
+    set.delete(player);
+    if (set.size === 0) this._nameIndex.delete(key);
+  }
+
+  _nameAdd(player, key) {
+    if (!key) return;
+    let set = this._nameIndex.get(key);
+    if (!set) {
+      set = new Set();
+      this._nameIndex.set(key, set);
+    }
+    set.add(player);
+  }
+
+  _indexSetEntry(entry) {
+    if (!entry || !entry.player) return;
+    const old = this._entries.get(entry.player);
+    if (old) this._nameRemove(old.player, old.nameKey);
+    this._entries.set(entry.player, entry);
+    this._nameAdd(entry.player, entry.nameKey);
+    this._invalidateDerived();
+  }
+
+  _indexRemovePlayer(player) {
+    const old = this._entries.get(String(player));
+    if (!old) return;
+    this._nameRemove(old.player, old.nameKey);
+    this._entries.delete(old.player);
+    this._invalidateDerived();
+  }
+
+  _refreshEntryFromFile(player, file, record, sig) {
+    const entry = buildIndexEntry(record, file, sig);
+    if (!entry) {
+      this._indexRemovePlayer(player);
+      return;
+    }
+    this._indexSetEntry(entry);
+  }
+
+  _rebuildIndex() {
+    this._entries = new Map();
+    this._nameIndex = new Map();
+    this._indexBuilt = true;
+    this._invalidateDerived();
+    this._reconcileIndexFiles();
+  }
+
+  _reconcileIndexFiles() {
+    let files;
+    try {
+      files = fs.readdirSync(this.dir);
+    } catch (err) {
+      files = [];
+    }
+    this._scanCount += 1;
+    const jsonFiles = files.filter((name) => /\.json$/.test(name) && name !== 'tokens.json');
+    const byFile = new Map();
+    for (const entry of this._entries.values()) {
+      if (entry.file) byFile.set(entry.file, entry.player);
+    }
+    const seenFiles = new Set();
+    let changed = false;
+    this._suspendInvalidate = true;
+    try {
+      for (const name of jsonFiles) {
+        seenFiles.add(name);
+        const full = path.join(this.dir, name);
+        const sig = this._statSig(full);
+        if (!sig) {
+          const oldPlayer = byFile.get(name);
+          if (oldPlayer && this._entries.delete(oldPlayer)) changed = true;
+          continue;
+        }
+        const oldPlayer = byFile.get(name);
+        const oldEntry = oldPlayer ? this._entries.get(oldPlayer) : null;
+        if (oldEntry && oldEntry.mtimeMs === sig.mtimeMs &&
+            oldEntry.ctimeMs === sig.ctimeMs && oldEntry.size === sig.size) {
+          continue;
+        }
+        let record = null;
+        try {
+          record = readJson(full, null);
+        } catch (err) {
+          record = null;
+        }
+        this._parseCount += 1;
+        if (!isPlainObject(record)) {
+          if (oldPlayer && this._entries.delete(oldPlayer)) changed = true;
+          continue;
+        }
+        migrateLegacyRecord(record);
+        const entry = buildIndexEntry(record, name, sig);
+        if (!entry) {
+          if (oldPlayer && this._entries.delete(oldPlayer)) changed = true;
+          continue;
+        }
+        if (oldPlayer && oldPlayer !== entry.player) {
+          const old = this._entries.get(oldPlayer);
+          if (old) this._nameRemove(old.player, old.nameKey);
+          this._entries.delete(oldPlayer);
+          changed = true;
+        }
+        const prev = this._entries.get(entry.player);
+        if (prev) this._nameRemove(prev.player, prev.nameKey);
+        this._entries.set(entry.player, entry);
+        this._nameAdd(entry.player, entry.nameKey);
+        changed = true;
+      }
+      /* Удалённые/переименованные файлы убираем из индекса. */
+      for (const [player, entry] of Array.from(this._entries.entries())) {
+        if (!entry.file || !seenFiles.has(entry.file)) {
+          this._nameRemove(entry.player, entry.nameKey);
+          this._entries.delete(player);
+          changed = true;
+        }
+      }
+    } finally {
+      this._suspendInvalidate = false;
+    }
+    this._lastReconcileAt = Date.now();
+    this._markDirMtime();
+    if (changed) this._invalidateDerived();
+  }
+
+  _maybeReconcile() {
+    if (!this._indexBuilt) {
+      this._rebuildIndex();
+      return;
+    }
+    const now = Date.now();
+    if (this._reconcileMs > 0 && now - this._lastReconcileAt < this._reconcileMs) {
+      /* Дешёвая проверка: внешнее добавление/атомарная замена меняет mtime
+         каталога — сверяемся сразу, не дожидаясь периода. */
+      let dirMtime = null;
+      try { dirMtime = fs.statSync(this.dir).mtimeMs; } catch (err) { dirMtime = null; }
+      if (dirMtime == null || this._dirMtimeMs == null || dirMtime === this._dirMtimeMs) return;
+    }
+    this._reconcileIndexFiles();
+  }
+
   _playerFile(player) {
     return path.join(this.dir, sha256(player) + '.json');
   }
 
   _read(player) {
-    const record = readJson(this._playerFile(player), null);
-    if (!isPlainObject(record)) return null;
-    if (!Number.isInteger(record.rev) || !isPlainObject(record.save)) return null;
+    const file = this._playerFile(player);
+    const record = readJson(file, null);
+    if (!isPlainObject(record)) {
+      this._indexRemovePlayer(player);
+      return null;
+    }
+    if (!Number.isInteger(record.rev) || !isPlainObject(record.save)) {
+      this._indexRemovePlayer(player);
+      return null;
+    }
     if (!isPlainObject(record.delivered)) record.delivered = {};
     if (!isPlainObject(record.revoked)) record.revoked = {};
     record.player = String(player);
     migrateLegacyRecord(record);
+    const sig = this._statSig(file);
+    const fileName = path.basename(file);
+    const existing = this._entries.get(String(player));
+    if (!existing || existing.file !== fileName ||
+        existing.mtimeMs !== (sig && Number(sig.mtimeMs) || 0) ||
+        existing.ctimeMs !== (sig && Number(sig.ctimeMs) || 0) ||
+        existing.size !== (sig && Number(sig.size) || 0)) {
+      this._refreshEntryFromFile(String(player), fileName, record, sig);
+    }
     return record;
   }
 
   _write(player, record) {
     record.version = CLOUD_VERSION;
     record.player = String(player);
-    writeJsonAtomic(this._playerFile(player), record);
+    const file = this._playerFile(player);
+    writeJsonAtomic(file, record);
+    const sig = this._statSig(file);
+    this._refreshEntryFromFile(String(player), path.basename(file), record, sig);
+    this._markDirMtime();
   }
 
   /* Регистрация веб-игрока. Повтор с тем же токеном — успех,
@@ -313,6 +619,7 @@ class CloudStore {
       created_at: new Date().toISOString()
     };
     writeJsonAtomic(this.tokensFile, this.tokens);
+    this._markDirMtime();
 
     const record = this._read(key);
     return { ok: true, rev: record ? record.rev : 0 };
@@ -344,6 +651,7 @@ class CloudStore {
     existing.token_hash = sha256(nextToken);
     existing.rotated_at = new Date().toISOString();
     writeJsonAtomic(this.tokensFile, this.tokens);
+    this._markDirMtime();
     return { ok: true, token: nextToken, player: key };
   }
 
@@ -373,10 +681,12 @@ class CloudStore {
     } catch (err) {
       if (!err || err.code !== 'ENOENT') throw err;
     }
+    this._indexRemovePlayer(key);
     if (this.tokens.players[key]) {
       delete this.tokens.players[key];
       writeJsonAtomic(this.tokensFile, this.tokens);
     }
+    this._markDirMtime();
     return { ok: true };
   }
 
@@ -583,17 +893,144 @@ class CloudStore {
     return { ok: true, rev: record.rev, result: result };
   }
 
-  /* Имя занято другим игроком? Сравнение без регистра/лишних пробелов. */
+  /* Имя занято другим игроком? Сравнение без регистра/лишних пробелов.
+     Использует индекс nameKey → игроки, без чтения сейвов с диска. */
   nameTakenByOther(player, name) {
     const key = nameKey(name);
     if (!key) return false;
+    this._maybeReconcile();
+    const owners = this._nameIndex.get(key);
+    if (!owners || owners.size === 0) return false;
     const self = String(player);
-    for (const record of this.saves()) {
-      if (!record || String(record.player) === self) continue;
-      const other = record.save && typeof record.save.name === 'string' ? record.save.name : '';
-      if (other && nameKey(other) === key) return true;
+    for (const owner of Array.from(owners)) {
+      if (owner === self) continue;
+      /* Если файл владельца имени изменился извне (in-place write не меняет
+         mtime каталога), сверяем ровно его — O(1) вместо полного скана. */
+      const entry = this._entries.get(owner);
+      if (entry && entry.file) {
+        const full = path.join(this.dir, entry.file);
+        const sig = this._statSig(full);
+        if (!sig) {
+          this._indexRemovePlayer(owner);
+          continue;
+        }
+        if (sig.mtimeMs !== entry.mtimeMs || sig.ctimeMs !== entry.ctimeMs ||
+            sig.size !== entry.size) {
+          let record = null;
+          try { record = readJson(full, null); } catch (e) { record = null; }
+          if (isPlainObject(record)) migrateLegacyRecord(record);
+          const fresh = buildIndexEntry(record, entry.file, sig);
+          if (fresh) this._indexSetEntry(fresh);
+          else this._indexRemovePlayer(owner);
+          if (!fresh || fresh.nameKey !== key) continue;
+        }
+      }
+      return true;
     }
     return false;
+  }
+
+  /* ---------- публичные индексные представления ---------- */
+
+  /* Рейтинг из индекса с коротким TTL и инвалидацией при записи.
+     variant: 'public' (как payments.js /leaderboard, без level)
+              'economy' (как economy.js /economy/leaderboard, с level). */
+  getLeaderboard(variant, limit) {
+    const kind = variant === 'economy' ? 'economy' : 'public';
+    this._maybeReconcile();
+    const now = Date.now();
+    let cached = this._leaderboardCache[kind];
+    if (!cached || now - cached.builtAt >= this._leaderboardTtlMs) {
+      cached = this._buildLeaderboardCache(kind, now);
+      this._leaderboardCache[kind] = cached;
+    }
+    const fallbackLimit = kind === 'economy' ? 100 : 50;
+    const max = Number.isFinite(Number(limit))
+      ? Math.max(1, Math.min(100, Math.floor(Number(limit))))
+      : fallbackLimit;
+    return {
+      updatedAt: cached.updatedAt,
+      players: cached.players.slice(0, max).map((item) => Object.assign({}, item))
+    };
+  }
+
+  _buildLeaderboardCache(kind, now) {
+    const rows = [];
+    for (const entry of this._entries.values()) {
+      if (!entry.trophiesValid) continue;
+      if (kind === 'public') {
+        if (!Number.isFinite(entry.thPvp) || entry.thPvp < 1) continue;
+        rows.push({
+          name: entry.nameTrim || 'Игрок',
+          th: Math.max(1, Math.min(100, Math.floor(entry.thPvp))),
+          trophies: entry.trophies,
+          xp: entry.xp,
+          league: leagueNameFor(entry.trophies)
+        });
+      } else {
+        rows.push({
+          name: entry.nameTrim || 'Вождь',
+          th: Math.max(1, Math.min(100, Math.floor(entry.thEco) || 1)),
+          trophies: entry.trophies,
+          xp: entry.xp,
+          level: playerLevelFor(entry.xp),
+          league: leagueNameFor(entry.trophies)
+        });
+      }
+    }
+    rows.sort(function (a, b) {
+      if (b.trophies !== a.trophies) return b.trophies - a.trophies;
+      if (b.xp !== a.xp) return b.xp - a.xp;
+      return a.name < b.name ? -1 : (a.name > b.name ? 1 : 0);
+    });
+    const players = rows.slice(0, 100).map(function (item, index) {
+      return Object.assign({ rank: index + 1 }, item);
+    });
+    return { builtAt: now, updatedAt: new Date(now).toISOString(), players: players };
+  }
+
+  /* Лёгкий пул кандидатов для PvP-подбора: только поля, нужные
+     pickOpponent(); полный сейв выбранного игрока читается один раз. */
+  pvpCandidates() {
+    this._maybeReconcile();
+    if (!this._pvpPoolCache) {
+      const arr = [];
+      for (const entry of this._entries.values()) {
+        arr.push({
+          __indexCandidate: true,
+          player: entry.player,
+          th: entry.thPvp,
+          trophies: entry.trophiesPvp,
+          shieldUntil: entry.shieldUntil,
+          quietUntil: entry.quietUntil
+        });
+      }
+      this._pvpPoolCache = arr;
+    }
+    return this._pvpPoolCache;
+  }
+
+  /* Сводка для /metrics: количество/размер сейвов без полного скана. */
+  indexStats() {
+    this._maybeReconcile();
+    let saves = 0;
+    let bytes = 0;
+    for (const entry of this._entries.values()) {
+      saves += 1;
+      bytes += Number(entry.size) || 0;
+    }
+    return {
+      saves: saves,
+      bytes: bytes,
+      indexBuilt: this._indexBuilt,
+      reconciles: this._scanCount,
+      parses: this._parseCount
+    };
+  }
+
+  /* Принудительная сверка индекса с диском (для админ-скриптов/тестов). */
+  refreshIndex() {
+    this._reconcileIndexFiles();
   }
 
   put(player, rev, save) {
