@@ -98,6 +98,8 @@
     selected: null,
     placing: null,        // {type, x, y, valid}
     moving: null,         // {uid, x, y, valid}
+    treeMoving: null,     // {x, y, valid} — перенос новогодней ёлки
+    _nyTreeRect: null,
     pointerTile: { x: 22, y: 22 },
     blockPan: false,
     ground: null,
@@ -120,6 +122,8 @@
       this.selected = null;
       this.placing = null;
       this.moving = null;
+      this.treeMoving = null;
+      this._nyTreeRect = null;
       this.buildDock();
       this.stripStumps();
       this.ensureProps();
@@ -196,6 +200,8 @@
     closeAll() {
       this.placing = null;
       this.moving = null;
+      this.treeMoving = null;
+      this._nyTreeRect = null;
       this.selected = null;
       this.blockPan = false;
       if (Sky.UI && Sky.UI.closeSheet) Sky.UI.closeSheet();
@@ -1356,9 +1362,18 @@
     },
 
     /* ================= цикл ================= */
+    /* Свободна ли клетка для декоративной ёлки (не здание/препятствие). */
+    canTreeAt(x, y) {
+      if (!Number.isInteger(x) || !Number.isInteger(y)) return false;
+      if (x < 0 || y < 0 || x >= C.GRID || y >= C.GRID) return false;
+      if (S.at(x, y)) return false;
+      if (S.obstacleAt && S.obstacleAt(x, y)) return false;
+      return true;
+    },
+
     nyTreeSpot() {
-      // Декоративная ёлка события: только чтение зданий/препятствий, в
-      // g.buildings/сетку/сохранение ничего не добавляется.
+      // Декоративная ёлка события: только чтение зданий/препятствий/поля
+      // holidayTree, в g.buildings/сетку/сохранение ничего не добавляется.
       const g = S.game;
       if (!g) return null;
       let citadel = null;
@@ -1369,9 +1384,18 @@
       const def = S.def('citadel');
       const size = def && def.size ? def.size : [4, 4];
       const w = size[0], h = size[1];
+      const ht = g.holidayTree;
+      const hasCustom = !!(ht && Number.isInteger(ht.x) && Number.isInteger(ht.y));
+      const customKey = hasCustom ? ht.x + ',' + ht.y : 'default';
       const key = [citadel.uid || '', citadel.x, citadel.y, w, h,
-        (g.buildings || []).length, (g.obstacles || []).length].join('|');
-      if (this._nySpotKey === key && this._nySpot) return this._nySpot;
+        (g.buildings || []).length, (g.obstacles || []).length, customKey].join('|');
+      if (this._nySpotKey === key && this._nySpot) {
+        // Пользовательская ёлка могла оказаться под перенесённым зданием —
+        // тогда пересчитываем позицию (фолбэк к месту у Цитадели).
+        if (!this._nySpot.custom || this.canTreeAt(Math.floor(this._nySpot.x), Math.floor(this._nySpot.y))) {
+          return this._nySpot;
+        }
+      }
       const inGrid = (x, y) => x > 0.6 && y > 0.6 && x < C.GRID - 0.6 && y < C.GRID - 0.6;
       const free = (x, y) => {
         if (!inGrid(x, y)) return false;
@@ -1400,8 +1424,15 @@
         [bx + w * 0.25, by - 0.65]
       ];
       let pick = null;
-      for (const c of cands) {
-        if (free(c[0], c[1])) { pick = c; break; }
+      let custom = false;
+      if (hasCustom && this.canTreeAt(ht.x, ht.y)) {
+        pick = [ht.x + 0.5, ht.y + 0.5];
+        custom = true;
+      }
+      if (!pick) {
+        for (const c of cands) {
+          if (free(c[0], c[1])) { pick = c; break; }
+        }
       }
       if (!pick) {
         for (const c of cands) { if (inGrid(c[0], c[1])) { pick = c; break; } }
@@ -1413,7 +1444,8 @@
       this._nySpotKey = key;
       this._nySpot = {
         x: pick[0], y: pick[1],
-        cx: bx + w / 2, cy: by + h / 2, w: w, h: h
+        cx: bx + w / 2, cy: by + h / 2, w: w, h: h,
+        custom: custom
       };
       return this._nySpot;
     },
@@ -1992,6 +2024,7 @@
       // здания + препятствия + декор, сортировка по глубине
       this.ensureSpriteCache();
       this._fillCache = null;
+      this._nyTreeRect = null;
       const list = [];
       for (const b of S.game.buildings) {
         const def = S.def(b.type);
@@ -2030,7 +2063,7 @@
       if (Sky.HolidayFX && typeof Sky.HolidayFX.decorAllowed === 'function' &&
           Sky.HolidayFX.decorAllowed()) {
         nySpot = this.nyTreeSpot();
-        if (nySpot) list.push({ ny: nySpot, depth: nySpot.x + nySpot.y + 0.55 });
+        if (nySpot && !this.treeMoving) list.push({ ny: nySpot, depth: nySpot.x + nySpot.y + 0.55 });
       }
       if (Sky.NyVillage && typeof Sky.NyVillage.driftsForVillage === 'function') {
         try {
@@ -2070,6 +2103,15 @@
           if (Sky.HolidayFX && typeof Sky.HolidayFX.drawTree === 'function') {
             Sky.HolidayFX.drawTree(ctx, p.x, p.y, now);
           }
+          // Экранный прямоугольник ёлки для тапа (переставить ёлку).
+          try {
+            const sp = Iso.worldToScreen(it.ny.x, it.ny.y);
+            const z = (Iso.cam && Iso.cam.zoom) || 1;
+            this._nyTreeRect = {
+              x: sp.x - 54 * z, y: sp.y - 160 * z,
+              w: 108 * z, h: 174 * z
+            };
+          } catch (e) { this._nyTreeRect = null; }
         } else if (it.d) {
           const d = it.d;
           const p = Iso.project(d.x, d.y);
@@ -2090,6 +2132,18 @@
         } else if (it.u) {
           this.drawPatrolUnit(ctx, it.u, now);
         }
+      }
+
+      if (this.treeMoving && Sky.HolidayFX && typeof Sky.HolidayFX.drawTree === 'function') {
+        const tm = this.treeMoving;
+        const tx = Math.max(0, Math.min(C.GRID - 1, Math.floor(tm.x)));
+        const ty = Math.max(0, Math.min(C.GRID - 1, Math.floor(tm.y)));
+        Iso.tile(ctx, tx, ty, tm.valid ? 'rgba(120,255,140,0.35)' : 'rgba(255,90,70,0.4)', 0.04);
+        const p = Iso.project(tx + 0.5, ty + 0.5);
+        ctx.save();
+        ctx.globalAlpha = 0.72;
+        Sky.HolidayFX.drawTree(ctx, p.x, p.y, now);
+        ctx.restore();
       }
 
       if (nySpot && Sky.HolidayFX && typeof Sky.HolidayFX.drawGarland === 'function') {
@@ -2981,6 +3035,8 @@
         if (this.placing || this.moving) {
           this.updateGhost(ev);
           if (ev.type === 'drag' && this.placing && this.placing.type === 'wall') this.dragWall(ev);
+        } else if (this.treeMoving) {
+          this.updateTreeTarget(ev);
         }
         return;
       }
@@ -3009,6 +3065,11 @@
             }
           }
         }
+        if (this.treeMoving) return this.tryTreeMove(ev);
+        if (!this.placing && !this.moving && this.treeHitAt(ev.x, ev.y)) {
+          this.startTreeMove();
+          return;
+        }
         if (this.placing) return this.tryPlace(ev);
         if (this.moving) return this.tryMove(ev);
         this.pickAt(ev.tile.x, ev.tile.y);
@@ -3029,6 +3090,75 @@
       st.x = x; st.y = y;
       st.valid = S.canPlace(type, x, y, this.moving ? this.moving.uid : null);
       this.updatePlaceBar();
+    },
+
+    treeHitAt(px, py) {
+      if (this.placing || this.moving) return false;
+      const r = this._nyTreeRect;
+      if (!r) return false;
+      return px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h;
+    },
+
+    updateTreeTarget(ev) {
+      if (!this.treeMoving || !ev || !ev.tile) return;
+      const tx = Math.max(0, Math.min(C.GRID - 1, Math.floor(ev.tile.x)));
+      const ty = Math.max(0, Math.min(C.GRID - 1, Math.floor(ev.tile.y)));
+      this.treeMoving.x = tx;
+      this.treeMoving.y = ty;
+      this.treeMoving.valid = this.canTreeAt(tx, ty);
+    },
+
+    startTreeMove() {
+      if (this.placing || this.moving || this.treeMoving) return false;
+      if (Sky.HolidayFX && typeof Sky.HolidayFX.decorAllowed === 'function' &&
+          !Sky.HolidayFX.decorAllowed()) return false;
+      const spot = this.nyTreeSpot();
+      if (!spot) return false;
+      if (Sky.UI && Sky.UI.closeSheet) {
+        try { Sky.UI.closeSheet(); } catch (e) { /* ignore */ }
+      }
+      const tx = Math.max(0, Math.min(C.GRID - 1, Math.floor(spot.x)));
+      const ty = Math.max(0, Math.min(C.GRID - 1, Math.floor(spot.y)));
+      this.selected = null;
+      this.treeMoving = { x: tx, y: ty, valid: this.canTreeAt(tx, ty) };
+      this.blockPan = true;
+      this.showPlaceBar('tree');
+      Sky.Audio.play('click');
+      toast('Выбери место для ёлки', 'good', 'i-move');
+      return true;
+    },
+
+    tryTreeMove(ev) {
+      if (!this.treeMoving) return;
+      this.updateTreeTarget(ev);
+      const tm = this.treeMoving;
+      if (!this.canTreeAt(tm.x, tm.y)) {
+        Sky.Audio.play('error');
+        toast('Здесь нельзя поставить ёлку', 'bad');
+        return;
+      }
+      let res;
+      try {
+        res = (S.setHolidayTree && S.setHolidayTree(tm.x, tm.y)) || { ok: false, error: 'Не получилось' };
+      } catch (e) { res = { ok: false, error: 'Не получилось' }; }
+      if (!res || !res.ok) {
+        Sky.Audio.play('error');
+        toast((res && res.error) || 'Не получилось', 'bad');
+        return;
+      }
+      this._nySpotKey = null;
+      this._nySpot = null;
+      Sky.Audio.play('place');
+      toast('Ёлка переставлена', 'good', 'i-check');
+      this.endTreeMove();
+    },
+
+    endTreeMove() {
+      this.treeMoving = null;
+      this.blockPan = false;
+      const bar = document.getElementById('place-bar');
+      if (bar) bar.remove();
+      this.selected = null;
     },
 
     dragWall(ev) {
@@ -3310,17 +3440,26 @@
     },
 
     showPlaceBar(isMove) {
+      const isTree = isMove === 'tree';
+      const moving = isMove === true || isTree;
       let bar = document.getElementById('place-bar');
       if (bar) bar.remove();
       bar = document.createElement('div');
       bar.id = 'place-bar';
       bar.className = 'panel place-bar';
-      bar.innerHTML = isMove
-        ? '<button class="btn btn-sm" id="pb-cancel"><svg><use href="#i-x"/></svg>Отмена</button>'
-        : '<div class="cost" id="pb-cost"></div><button class="btn btn-sm btn-green" id="pb-ok"><svg><use href="#i-check"/></svg>Готово</button><button class="btn btn-sm btn-red" id="pb-cancel"><svg><use href="#i-x"/></svg></button>';
+      bar.innerHTML = isTree
+        ? '<div class="cost" id="pb-cost">Выбери место для ёлки</div><button class="btn btn-sm" id="pb-cancel"><svg><use href="#i-x"/></svg>Отмена</button>'
+        : (moving
+          ? '<button class="btn btn-sm" id="pb-cancel"><svg><use href="#i-x"/></svg>Отмена</button>'
+          : '<div class="cost" id="pb-cost"></div><button class="btn btn-sm btn-green" id="pb-ok"><svg><use href="#i-check"/></svg>Готово</button><button class="btn btn-sm btn-red" id="pb-cancel"><svg><use href="#i-x"/></svg></button>');
       document.getElementById('scene-ui').appendChild(bar);
       const cancel = bar.querySelector('#pb-cancel');
-      if (cancel) cancel.onclick = () => { Sky.Audio.play('click'); isMove ? this.endMove() : this.endPlacement(); };
+      if (cancel) cancel.onclick = () => {
+        Sky.Audio.play('click');
+        if (isTree) this.endTreeMove();
+        else if (moving) this.endMove();
+        else this.endPlacement();
+      };
       const ok = bar.querySelector('#pb-ok');
       if (ok) ok.onclick = () => this.confirmPlacement();
       this.updatePlaceBar();

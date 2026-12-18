@@ -774,6 +774,34 @@
     return '';
   }
 
+  /* Декоративная новогодняя ёлка: additive-поле holidayTree = {x,y}
+     (целые координаты клетки 0..GRID-1). Отсутствие поля — ёлка на
+     стандартном месте у Цитадели. */
+  const HOLIDAY_TREE_MAX = 43;
+  function normalizeHolidayTree(raw) {
+    if (!isObj(raw)) return null;
+    const x = raw.x, y = raw.y;
+    if (typeof x !== 'number' || typeof y !== 'number' ||
+        !Number.isFinite(x) || !Number.isFinite(y) ||
+        Math.floor(x) !== x || Math.floor(y) !== y ||
+        x < 0 || y < 0 || x > HOLIDAY_TREE_MAX || y > HOLIDAY_TREE_MAX) return null;
+    return { x: x, y: y };
+  }
+  function problemHolidayTree(raw) {
+    if (raw == null) return '';
+    if (!isObj(raw)) return 'bad_holiday_tree';
+    const x = raw.x, y = raw.y;
+    if (typeof x !== 'number' || typeof y !== 'number' ||
+        !Number.isFinite(x) || !Number.isFinite(y) ||
+        Math.floor(x) !== x || Math.floor(y) !== y ||
+        x < 0 || y < 0 || x > HOLIDAY_TREE_MAX || y > HOLIDAY_TREE_MAX) {
+      return 'bad_holiday_tree';
+    }
+    return '';
+  }
+  Schema.normalizeHolidayTree = normalizeHolidayTree;
+  Schema.problemHolidayTree = problemHolidayTree;
+
   function normalizeGemShop(raw) {
     const s = isObj(raw) ? cloneValue(raw) : {};
     const adAt = isObj(s.adAt) ? s.adAt : {};
@@ -959,6 +987,13 @@
       else delete g.eventNy26;
     } else if ('eventNy26' in g) {
       delete g.eventNy26;
+    }
+    if (raw.holidayTree != null) {
+      const ht = normalizeHolidayTree(raw.holidayTree);
+      if (ht) g.holidayTree = ht;
+      else delete g.holidayTree;
+    } else if ('holidayTree' in g) {
+      delete g.holidayTree;
     }
     if (raw.giftStreak != null) {
       const gs = normalizeGiftStreak(raw.giftStreak);
@@ -1184,6 +1219,10 @@
     if (raw.eventNy26 != null) {
       const evProblem = problemEventNy26(raw.eventNy26);
       if (evProblem) return evProblem;
+    }
+    if (raw.holidayTree != null) {
+      const treeProblem = problemHolidayTree(raw.holidayTree);
+      if (treeProblem) return treeProblem;
     }
     if (Array.isArray(raw.attackLog)) {
       for (const entry of raw.attackLog) {

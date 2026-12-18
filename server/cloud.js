@@ -159,6 +159,16 @@ function saveProblem(save, maxBytes) {
   if (save.eventNy26 != null && !eventsModule.validateEventState(save.eventNy26)) {
     return 'save_bad_event';
   }
+  if (save.holidayTree != null) {
+    if (!isPlainObject(save.holidayTree)) return 'save_bad_holiday_tree';
+    const hx = save.holidayTree.x, hy = save.holidayTree.y;
+    if (typeof hx !== 'number' || typeof hy !== 'number' ||
+        !Number.isFinite(hx) || !Number.isFinite(hy) ||
+        Math.floor(hx) !== hx || Math.floor(hy) !== hy ||
+        hx < 0 || hy < 0 || hx > 43 || hy > 43) {
+      return 'save_bad_holiday_tree';
+    }
+  }
   /* Additive-поля удержания: серия подарка дня, возврат, первая неделя. */
   const retentionProblem = retentionModule.validateSaveFields(save);
   if (retentionProblem) return retentionProblem;

@@ -4649,6 +4649,36 @@
       this.changed();
     },
 
+    /* Декоративная новогодняя ёлка: игрок может переставить её на любую
+       свободную клетку (не здание, не препятствие). Хранится additive-полем
+       holidayTree {x,y}; при отсутствии поля ёлка стоит на месте по умолчанию. */
+    setHolidayTree(x, y) {
+      const g = this.game;
+      if (!g) return { ok: false, error: 'Нет игры' };
+      const tx = Number(x), ty = Number(y);
+      if (!Number.isFinite(tx) || !Number.isFinite(ty) ||
+          Math.floor(tx) !== tx || Math.floor(ty) !== ty ||
+          tx < 0 || ty < 0 || tx >= C.GRID || ty >= C.GRID) {
+        return { ok: false, error: 'Здесь нельзя поставить ёлку' };
+      }
+      if (this.at(tx, ty) || this.obstacleAt(tx, ty)) {
+        return { ok: false, error: 'Здесь нельзя поставить ёлку' };
+      }
+      g.holidayTree = { x: tx, y: ty };
+      this.changed();
+      return { ok: true, x: tx, y: ty };
+    },
+
+    resetHolidayTree() {
+      const g = this.game;
+      if (!g) return { ok: false };
+      if (g.holidayTree != null) {
+        delete g.holidayTree;
+        this.changed();
+      }
+      return { ok: true };
+    },
+
     /* ================= имя и аватар игрока ================= */
     // Имя задаётся один раз при знакомстве, затем его можно сменить ещё
     // ровно один раз. Флаг nameSet отличает «имя ещё не выбрано» от
