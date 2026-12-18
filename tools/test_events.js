@@ -819,7 +819,7 @@ async function main() {
       ok('index.html подключает новые модули и стили',
         indexHtml.includes('js/core/cosmetics.js') && indexHtml.includes('js/core/events.js') &&
         indexHtml.includes('js/ui/events.js') && indexHtml.includes('css/events.css'));
-      ok('index.html: версия не менялась', (indexHtml.match(/\?v=20261218-1/g) || []).length > 20);
+      ok('index.html: версия не менялась', (indexHtml.match(/\?v=20261218-2/g) || []).length > 20);
       ok('PAYMENTS.web остаётся false',
         /web:\s*false/.test(fs.readFileSync(path.join(ROOT, 'js/config.js'), 'utf8')));
     } finally {

@@ -1462,7 +1462,6 @@ class CloudStore {
     };
 
     const injected = this._inject(next, save);
-    const prevSave = record && isPlainObject(record.save) ? record.save : null;
     const nowMs = this._now();
     if (prevSave) {
       applyTrophyUpdate(next, prevSave.trophies, save.trophies, nowMs);
