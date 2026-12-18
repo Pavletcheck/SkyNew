@@ -173,6 +173,31 @@
 .welcome-ny26 b{display:block;font-size:14px;color:#ffe9a8;line-height:1.15;}
 .welcome-ny26 span{display:block;font-size:12px;color:#d7e3f8;line-height:1.25;margin-top:2px;}
 
+/* Зимний акцент на экране загрузки (элементы создаёт Sky.HolidayFX;
+   CSS-only, pointer-events:none, не влияет на safe-area и раскладку кнопок). */
+.ny-loader-deco{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none;}
+.ny-loader-garland{position:absolute;left:0;right:0;top:calc(var(--safe-t,0px) + 4px);height:12px;opacity:.85;
+  background:
+    radial-gradient(circle at 6px 6px,#ffd257 0 2.2px,rgba(255,210,87,0) 2.7px) 0 0/24px 12px repeat-x,
+    radial-gradient(circle at 18px 6px,#7fd8ff 0 2px,rgba(127,216,255,0) 2.5px) 0 0/24px 12px repeat-x;}
+.ny-flake{position:absolute;top:-14px;width:5px;height:5px;border-radius:50%;background:rgba(255,255,255,.86);
+  box-shadow:0 0 6px rgba(255,255,255,.45);animation:ny-loader-fall linear infinite;}
+@keyframes ny-loader-fall{0%{transform:translate3d(0,-10px,0);opacity:0;}12%{opacity:.85;}100%{transform:translate3d(var(--ny-drift,16px),calc(var(--vvh,100vh) + 20px),0);opacity:0;}}
+.ny-greeting{position:absolute;left:calc(10px + env(safe-area-inset-left,0px));top:calc(12px + var(--safe-t,0px));
+  max-width:calc(100vw - 96px);padding:4px 12px;border-radius:999px;background:rgba(20,33,58,.66);
+  border:1.5px solid rgba(255,224,160,.55);color:#ffe9a8;font-size:clamp(12px,3.4vw,15px);font-weight:900;
+  line-height:1.15;letter-spacing:.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  text-align:center;box-shadow:0 2px 0 rgba(0,0,0,.2);}
+@media (min-height:561px){
+  .ny-greeting{left:50%;top:calc(14px + var(--safe-t,0px));transform:translateX(-50%);max-width:calc(100vw - 140px);}
+}
+@media (max-height:560px) and (max-width:420px){
+  .ny-greeting{display:none;}
+}
+@media (prefers-reduced-motion: reduce){
+  .ny-flake{animation:none !important;display:none;}
+}
+
 @media (max-width:390px){
   .ev-door-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;}
   .ev-door{min-height:52px;}

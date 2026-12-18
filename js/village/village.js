@@ -1353,9 +1353,74 @@
     },
 
     /* ================= цикл ================= */
+    nyTreeSpot() {
+      // Декоративная ёлка события: только чтение зданий/препятствий, в
+      // g.buildings/сетку/сохранение ничего не добавляется.
+      const g = S.game;
+      if (!g) return null;
+      let citadel = null;
+      for (const b of g.buildings || []) {
+        if (b && b.type === 'citadel') { citadel = b; break; }
+      }
+      if (!citadel) return null;
+      const def = S.def('citadel');
+      const size = def && def.size ? def.size : [4, 4];
+      const w = size[0], h = size[1];
+      const key = [citadel.uid || '', citadel.x, citadel.y, w, h,
+        (g.buildings || []).length, (g.obstacles || []).length].join('|');
+      if (this._nySpotKey === key && this._nySpot) return this._nySpot;
+      const inGrid = (x, y) => x > 0.6 && y > 0.6 && x < C.GRID - 0.6 && y < C.GRID - 0.6;
+      const free = (x, y) => {
+        if (!inGrid(x, y)) return false;
+        for (const b of g.buildings || []) {
+          if (!b) continue;
+          const bd = S.def(b.type);
+          if (!bd || !bd.size) continue;
+          if (x > b.x - 0.5 && x < b.x + bd.size[0] + 0.5 &&
+              y > b.y - 0.5 && y < b.y + bd.size[1] + 0.5) return false;
+        }
+        for (const o of g.obstacles || []) {
+          if (!o) continue;
+          if (Math.abs(o.x + 0.5 - x) < 0.95 && Math.abs(o.y + 0.5 - y) < 0.95) return false;
+        }
+        return true;
+      };
+      const bx = citadel.x, by = citadel.y;
+      const cands = [
+        [bx + w + 0.65, by + h * 0.62],
+        [bx - 0.65, by + h * 0.62],
+        [bx + w * 0.62, by + h + 0.65],
+        [bx + w * 0.62, by - 0.65],
+        [bx + w + 0.65, by - 0.65],
+        [bx - 0.65, by + h + 0.65],
+        [bx + w * 0.25, by + h + 0.65],
+        [bx + w * 0.25, by - 0.65]
+      ];
+      let pick = null;
+      for (const c of cands) {
+        if (free(c[0], c[1])) { pick = c; break; }
+      }
+      if (!pick) {
+        for (const c of cands) { if (inGrid(c[0], c[1])) { pick = c; break; } }
+      }
+      if (!pick) {
+        pick = [Math.max(0.8, Math.min(C.GRID - 0.8, bx + w + 0.65)),
+          Math.max(0.8, Math.min(C.GRID - 0.8, by + h * 0.62))];
+      }
+      this._nySpotKey = key;
+      this._nySpot = {
+        x: pick[0], y: pick[1],
+        cx: bx + w / 2, cy: by + h / 2, w: w, h: h
+      };
+      return this._nySpot;
+    },
+
     update(dt, now) {
       const motion = qAllows('motion') && !qReduced();
       this._t += dt;
+      if (Sky.HolidayFX && typeof Sky.HolidayFX.update === 'function') {
+        try { Sky.HolidayFX.update('village', dt, now, Iso.W, Iso.H); } catch (e) { /* ignore */ }
+      }
       this.bob = motion ? Math.sin(this._t * 2.2) : 0;
       if (Sky.Art && Sky.Art.FX) {
         if (qAllows('particles')) Sky.Art.FX.update(dt);
@@ -1958,6 +2023,12 @@
           list.push({ d, depth: d.x + d.y + 0.62 });
         }
       }
+      let nySpot = null;
+      if (Sky.HolidayFX && typeof Sky.HolidayFX.decorAllowed === 'function' &&
+          Sky.HolidayFX.decorAllowed()) {
+        nySpot = this.nyTreeSpot();
+        if (nySpot) list.push({ ny: nySpot, depth: nySpot.x + nySpot.y + 0.55 });
+      }
       let ghostItem = null;
       if (this.placing) {
         const def = S.def(this.placing.type);
@@ -1976,7 +2047,12 @@
         if (it.o) this.drawObstacle(ctx, it.o, now);
         else if (it.campLayer) this.drawCampLayer(ctx, it.b, it.def, it.campLayer);
         else if (it.b) this.drawBuilding(ctx, it.b, it.def);
-        else if (it.d) {
+        else if (it.ny) {
+          const p = Iso.project(it.ny.x, it.ny.y);
+          if (Sky.HolidayFX && typeof Sky.HolidayFX.drawTree === 'function') {
+            Sky.HolidayFX.drawTree(ctx, p.x, p.y, now);
+          }
+        } else if (it.d) {
           const d = it.d;
           const p = Iso.project(d.x, d.y);
           const spr = this.decorSprite(d);
@@ -1989,10 +2065,22 @@
           ctx.translate(p.x, p.y);
           ctx.rotate(sway);
           ctx.drawImage(spr.canvas, spr.x, spr.y, spr.w, spr.h);
+          if (Sky.HolidayFX && typeof Sky.HolidayFX.snowCapTree === 'function') {
+            Sky.HolidayFX.snowCapTree(ctx, d.kind, d.variant, d.s);
+          }
           ctx.restore();
         } else if (it.u) {
           this.drawPatrolUnit(ctx, it.u, now);
         }
+      }
+
+      if (nySpot && Sky.HolidayFX && typeof Sky.HolidayFX.drawGarland === 'function') {
+        const cp = Iso.project(nySpot.cx, nySpot.cy);
+        const corners = Iso.corners(nySpot.w, nySpot.h);
+        ctx.save();
+        ctx.translate(cp.x, cp.y);
+        Sky.HolidayFX.drawGarland(ctx, corners, now);
+        ctx.restore();
       }
 
       this.drawButterflies(ctx, now);
@@ -2018,6 +2106,9 @@
 
       // единый тёплый свет, контактная виньетка и дымка у краёв
       this.drawAtmosphere(ctx, now);
+      if (Sky.HolidayFX && typeof Sky.HolidayFX.drawSnow === 'function') {
+        try { Sky.HolidayFX.drawSnow(ctx, 'village', now, Iso.W, Iso.H); } catch (e) { /* ignore */ }
+      }
 
       this.drawArmyPlaques(ctx);
 
@@ -2027,6 +2118,9 @@
       this.drawCollectIcons(ctx, now);
       this.drawObstacleTimers(ctx);
       this.drawCollectAll(ctx);
+      if (Sky.HolidayFX && typeof Sky.HolidayFX.drawFx === 'function') {
+        try { Sky.HolidayFX.drawFx(ctx, 'village', now, Iso.W, Iso.H); } catch (e) { /* ignore */ }
+      }
     },
 
     drawArmyPlaques(ctx) {

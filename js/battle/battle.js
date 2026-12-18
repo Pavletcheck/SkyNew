@@ -3298,6 +3298,9 @@
     S.loot = res.loot;
     S.finished = true;
     sfx(stars > 0 ? 'win' : 'lose');
+    if (stars > 0) {
+      try { if (Sky.Audio && typeof Sky.Audio.winterChime === 'function') Sky.Audio.winterChime(); } catch (e) { /* ignore */ }
+    }
     if (S.ui && S.ui.spellBtn) S.ui.spellBtn.classList.add('hidden');
     if (S.ui && S.ui.spellTray) S.ui.spellTray.classList.add('hidden');
     syncHud();
@@ -6370,6 +6373,10 @@
       drawBars(ctx);
       Sky.Iso.end(ctx);
       drawAtmosphere(ctx, now);
+      if (Sky.HolidayFX && typeof Sky.HolidayFX.drawSnow === 'function') {
+        // В бою снег минимальный (Quality/событие), поле не перекрывает.
+        try { Sky.HolidayFX.drawSnow(ctx, 'battle', now, Sky.Iso.W, Sky.Iso.H); } catch (e) { /* ignore */ }
+      }
       drawLootPops(ctx);
       drawBuildingLevels(ctx);
       const fx = fxModule();
@@ -6380,6 +6387,9 @@
       } else if (fx && typeof fx.clear === 'function') {
         try { fx.clear(); } catch (e) { /* ignore */ }
       }
+      if (Sky.HolidayFX && typeof Sky.HolidayFX.drawFx === 'function') {
+        try { Sky.HolidayFX.drawFx(ctx, 'battle', now, Sky.Iso.W, Sky.Iso.H); } catch (e) { /* ignore */ }
+      }
     } catch (e) {
       console.error('[battle draw]', e);
     }
@@ -6389,6 +6399,9 @@
   function update(dt) {
     if (!S.active) return;
     S.clock += dt;
+    if (Sky.HolidayFX && typeof Sky.HolidayFX.update === 'function') {
+      try { Sky.HolidayFX.update('battle', dt, S.clock * 1000, Iso.W, Iso.H); } catch (e) { /* ignore */ }
+    }
     updateShake(dt);
     if (S.recon) {
       updateEffects(dt);

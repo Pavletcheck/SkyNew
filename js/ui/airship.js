@@ -39,6 +39,42 @@
     return (text == null || text === '') ? DEFAULT_TEXT : String(text);
   }
 
+  /* Лёгкий зимний акцент в даты события (CSS-only, без тяжёлых файлов). */
+  function nyKilled() {
+    try {
+      var E = window.Sky && window.Sky.Events;
+      if (E && typeof E.hasConfig === 'function' && E.hasConfig()) {
+        var st = E.state();
+        if (st && (st.enabled === false || st.phase === 'disabled')) return true;
+      }
+    } catch (e) { /* ignore */ }
+    return false;
+  }
+  function nyWinterNow() {
+    if (nyKilled()) return false;
+    var t = Date.now();
+    try {
+      var FX = window.Sky && window.Sky.HolidayFX;
+      if (FX && typeof FX.isWinterWindow === 'function') return !!FX.isWinterWindow(t);
+    } catch (e) { /* fallback ниже */ }
+    return t >= Date.parse('2026-12-20T00:00:00+03:00') && t <= Date.parse('2027-01-14T23:59:59.999+03:00');
+  }
+  function nyGreetingNow() {
+    if (nyKilled()) return false;
+    var t = Date.now();
+    try {
+      var FX = window.Sky && window.Sky.HolidayFX;
+      if (FX && typeof FX.isNewYearGreeting === 'function') return !!FX.isNewYearGreeting(t);
+    } catch (e) { /* fallback ниже */ }
+    return t >= Date.parse('2026-12-20T00:00:00+03:00') && t <= Date.parse('2027-01-14T23:59:59.999+03:00');
+  }
+  function nyOverlayHTML() {
+    var flakes = '';
+    for (var i = 0; i < 8; i++) flakes += '<i></i>';
+    return '<div class="skya-ny-garland" aria-hidden="true"></div>' +
+      '<div class="skya-ny-snow" aria-hidden="true">' + flakes + '</div>';
+  }
+
   /* ================================================================
      Стили (один раз на страницу)
      ================================================================ */
@@ -177,6 +213,28 @@
   background:linear-gradient(90deg,rgba(255,196,76,0) 0%,#ffd36d 30%,#fff6d4 55%,#ffd36d 80%,rgba(255,196,76,0) 100%);
   box-shadow:0 0 10px rgba(255,214,110,.8);animation:skya-progress 1.7s cubic-bezier(.45,.05,.55,.95) infinite;}
 
+/* ---------- зимний акцент события ---------- */
+.skya-ny-garland{position:absolute;left:0;right:0;top:0;height:14px;z-index:6;pointer-events:none;opacity:.85;
+  background:
+    radial-gradient(circle at 6px 6px,#ffd257 0 2.2px,rgba(255,210,87,0) 2.7px) 0 0/24px 12px repeat-x,
+    radial-gradient(circle at 18px 6px,#7fd8ff 0 2px,rgba(127,216,255,0) 2.5px) 0 0/24px 12px repeat-x;}
+.skya-ny-snow{position:absolute;inset:0;z-index:6;pointer-events:none;overflow:hidden;}
+.skya-ny-snow i{position:absolute;top:-14px;width:clamp(4px,calc(var(--skya-u) * .5),7px);aspect-ratio:1;border-radius:50%;
+  background:rgba(255,255,255,.86);box-shadow:0 0 6px rgba(255,255,255,.45);
+  animation:skya-ny-fall var(--nd,8s) linear var(--ndl,0s) infinite;}
+.skya-ny-snow i:nth-child(1){left:6%;--nd:7.5s;--ndl:-.4s;--ndx:18px;}
+.skya-ny-snow i:nth-child(2){left:18%;--nd:9.5s;--ndl:-3.2s;--ndx:-14px;}
+.skya-ny-snow i:nth-child(3){left:31%;--nd:8.2s;--ndl:-5.4s;--ndx:22px;}
+.skya-ny-snow i:nth-child(4){left:44%;--nd:10s;--ndl:-1.5s;--ndx:-18px;}
+.skya-ny-snow i:nth-child(5){left:57%;--nd:8.6s;--ndl:-6.3s;--ndx:12px;}
+.skya-ny-snow i:nth-child(6){left:69%;--nd:9.2s;--ndl:-2.7s;--ndx:-22px;}
+.skya-ny-snow i:nth-child(7){left:81%;--nd:7.8s;--ndl:-4.2s;--ndx:16px;}
+.skya-ny-snow i:nth-child(8){left:92%;--nd:10.5s;--ndl:-.9s;--ndx:-10px;}
+.skya-ny-greeting{display:inline-flex;align-items:center;padding:4px 12px;border-radius:999px;
+  background:rgba(24,36,65,.74);border:1.5px solid rgba(255,224,160,.55);color:#ffe9a8;
+  font-size:clamp(13px,calc(var(--skya-u) * 1.9),17px);font-weight:900;line-height:1.15;letter-spacing:.2px;
+  text-shadow:0 2px 0 rgba(8,15,34,.5);pointer-events:none;animation:skya-fade-in .8s ease .15s both;}
+
 /* ---------- ключевые кадры ---------- */
 @keyframes skya-fade-in{from{opacity:0;}to{opacity:1;}}
 @keyframes skya-rays{from{transform:translate(-50%,-50%) rotate(0deg);}to{transform:translate(-50%,-50%) rotate(360deg);}}
@@ -213,6 +271,7 @@
 @keyframes skya-water{from{stroke-dashoffset:0;}to{stroke-dashoffset:-52;}}
 @keyframes skya-plate-in{from{opacity:0;transform:translateY(16px) scale(.96);}to{opacity:1;transform:translateY(0) scale(1);}}
 @keyframes skya-progress{0%{transform:translateX(-112%);}100%{transform:translateX(252%);}}
+@keyframes skya-ny-fall{0%{transform:translate3d(0,-10px,0);opacity:0;}12%{opacity:.85;}100%{transform:translate3d(var(--ndx,12px),calc(var(--skya-vh) * 108),0);opacity:0;}}
 
 /* ---------- компактные экраны ---------- */
 @media (max-width:520px){
@@ -256,6 +315,8 @@
   .sky-airship .skya-plate{opacity:1;transform:none;}
   .sky-airship .skya-progress{opacity:1;}
   .sky-airship .skya-progress i{width:55%;transform:none;}
+  .sky-airship .skya-ny-snow i{animation:none !important;display:none;}
+  .sky-airship .skya-ny-greeting{animation:none !important;}
 }
 `;
 
@@ -792,9 +853,11 @@
   }
 
   function buildMarkup(text, mode, p) {
+    var winter = nyWinterNow();
     return `
 <div class="sky-airship ${mode === 'full' ? 'skya-full' : 'skya-embed'}"${mode === 'full' ? ' data-sky-airship="1"' : ''} role="status" aria-live="polite" aria-atomic="true">
   <div class="skya-scene" aria-hidden="true">
+    ${winter ? nyOverlayHTML() : ''}
     <div class="skya-sky"></div>
     <div class="skya-sun-rays"></div>
     <div class="skya-wisp skya-wisp--1"></div>
@@ -815,6 +878,7 @@
     <div class="skya-vignette"></div>
   </div>
   <div class="skya-caption">
+    ${winter && nyGreetingNow() ? '<div class="skya-ny-greeting">С Новым годом!</div>' : ''}
     <div class="skya-plate">
       ${plateIcon()}
       <span class="skya-txt" data-skya-text="1">${esc(normText(text))}</span>

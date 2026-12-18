@@ -659,6 +659,48 @@
     };
   };
 
+  /* Короткий зимний звон (2–3 ноты, оригинальный синтез) для праздничных
+     дат: level up / победа / открытие двери-подарка. Уважает sound:false,
+     громкость шины SFX и не создаёт AudioContext без пользовательского жеста;
+     звучит тише музыки, не чаще раза в ~1.2 с. */
+  A._lastChime = -1e9;
+  function winterHolidayNow() {
+    let now = Date.now();
+    try {
+      const Ev = Sky.Events;
+      if (Ev && typeof Ev.hasConfig === 'function' && Ev.hasConfig()) {
+        const st = typeof Ev.state === 'function' ? Ev.state() : null;
+        if (st && st.enabled === false) return false;
+        if (st && (st.phase === 'disabled' || st.phase === 'ended')) return false;
+        if (st && typeof st.now === 'number' && isFinite(st.now)) now = st.now;
+      }
+    } catch (e) { /* ignore */ }
+    return now >= Date.parse('2026-12-20T00:00:00+03:00') &&
+      now <= Date.parse('2027-01-14T23:59:59.999+03:00');
+  }
+  A.winterChime = function () {
+    if (!A.enabled) return false;
+    const c = A.ctx;
+    if (!c || c.state !== 'running') return false; // только после жеста/разблокировки
+    if (A.buses && A.buses.sfx && A.getEffectiveGain && A.getEffectiveGain('sfx') <= 0) return false;
+    if (!winterHolidayNow()) return false;
+    const now = (window.performance && performance.now ? performance.now() : Date.now());
+    if (now - (A._lastChime || 0) < 1200) return false;
+    A._lastChime = now;
+    // Тихий «ледяной» колокольчик: три ноты вверх + обертоны, без чужой мелодии.
+    const notes = [
+      { f: 1046.50, d: 0.00, dur: 0.55, g: 0.062 },
+      { f: 1396.91, d: 0.11, dur: 0.60, g: 0.052 },
+      { f: 1760.00, d: 0.22, dur: 0.78, g: 0.046 }
+    ];
+    for (let i = 0; i < notes.length; i++) {
+      const n = notes[i];
+      fbTone(n.f, n.dur, 'sine', n.g, null, n.d, 0.34);
+      fbTone(n.f * 2.004, n.dur * 0.55, 'triangle', n.g * 0.22, null, n.d, 0.42);
+    }
+    return true;
+  };
+
   /* ================= procedural fallback =================
    * Small, warm, layered synth voices.  They are only used until the
    * corresponding file is decoded (or when the files are unavailable).

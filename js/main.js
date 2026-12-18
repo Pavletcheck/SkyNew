@@ -325,6 +325,7 @@
 
   Sky.Bus.on('level:up', () => {
     sfx('levelup');
+    try { if (Sky.Audio && Sky.Audio.winterChime) Sky.Audio.winterChime(); } catch (e) { /* mute */ }
     try { if (Sky.Audio && Sky.Audio.duck) Sky.Audio.duck(1300, 0.6); } catch (e) { /* mute */ }
   });
   // collectAll() signals that storage could not take everything.
@@ -829,6 +830,9 @@
     /* Событие «Зимний караван / Снежные маяки»: кэш конфига, снимок
        базовой статистики и фоновая синхронизация /time. */
     try { if (Sky.Events && typeof Sky.Events.init === 'function') Sky.Events.init(); } catch (e) { /* ignore */ }
+    try {
+      if (Sky.HolidayFX && typeof Sky.HolidayFX.syncLoaderDeco === 'function') Sky.HolidayFX.syncLoaderDeco();
+    } catch (e) { /* ignore */ }
 
     /* Идентификатор для платежей должен совпадать с облачным. */
     if (cloud && cloud.mode !== 'vk' && Sky.Cloud.webId && Sky.State.game) {

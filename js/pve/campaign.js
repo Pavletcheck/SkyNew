@@ -1886,6 +1886,9 @@
     } else {
       drawIslandAt(ctx, is, is.cx, is.cy + bob);
     }
+    if (Sky.HolidayFX && typeof Sky.HolidayFX.drawCampaignPines === 'function') {
+      try { Sky.HolidayFX.drawCampaignPines(ctx, is.cx, is.cy + bob, t, ISLE_RX); } catch (e) { /* ignore */ }
+    }
     void bounds;
   }
 
@@ -2206,12 +2209,23 @@
 
   /* Карта идёт максимум на 30 fps: полный рендер в offscreen-буфер,
      между кадрами — быстрый блит готового кадра. */
+  function drawOverlays(ctx, ts, W, H) {
+    if (!Sky.HolidayFX) return;
+    const nowMs = ts || M.t * 1000;
+    if (typeof Sky.HolidayFX.drawSnow === 'function') {
+      try { Sky.HolidayFX.drawSnow(ctx, 'campaign', nowMs, W, H); } catch (e) { /* ignore */ }
+    }
+    if (typeof Sky.HolidayFX.drawFx === 'function') {
+      try { Sky.HolidayFX.drawFx(ctx, 'campaign', nowMs, W, H); } catch (e) { /* ignore */ }
+    }
+  }
+
   function draw(ctx, now) {
     const W = viewW(), H = viewH();
     const ts = typeof now === 'number' ? now : 0;
     const dpr = Math.max(1, Math.min(2, (Sky.Iso && Sky.Iso.dpr) || (typeof window !== 'undefined' && window.devicePixelRatio) || 1));
     if (ts && M.lastRenderTs && (ts - M.lastRenderTs) < 30 && M.frameCtx) {
-      try { ctx.drawImage(M.frameCanvas, 0, 0, W, H); return; } catch (e) { /* fallback ниже */ }
+      try { ctx.drawImage(M.frameCanvas, 0, 0, W, H); drawOverlays(ctx, ts, W, H); return; } catch (e) { /* fallback ниже */ }
     }
     try {
       const off = ensureFrameBuffer(W, H, dpr);
@@ -2220,6 +2234,7 @@
         renderMap(off, M.t);
         M.lastRenderTs = ts;
         ctx.drawImage(M.frameCanvas, 0, 0, W, H);
+        drawOverlays(ctx, ts, W, H);
         return;
       }
     } catch (e) {
@@ -2228,6 +2243,7 @@
     }
     renderMap(ctx, M.t);
     M.lastRenderTs = ts;
+    drawOverlays(ctx, ts, W, H);
   }
 
   /* ---------- ввод ---------- */
@@ -2372,6 +2388,9 @@
     update(dt) {
       M.t += dt || 0;
       const W = viewW(), H = viewH();
+      if (Sky.HolidayFX && typeof Sky.HolidayFX.update === 'function') {
+        try { Sky.HolidayFX.update('campaign', dt || 0, M.t * 1000, W, H); } catch (e) { /* ignore */ }
+      }
       if (W !== M.lastW || H !== M.lastH) {
         M.lastW = W;
         M.lastH = H;
