@@ -370,6 +370,7 @@
   const RET_MSK_OFFSET_MS = 3 * 3600 * 1000;
   const RET_RETURN_MIN_MS = 3 * RET_DAY_MS;
   const RET_RETURN_COOLDOWN_MS = 30 * RET_DAY_MS;
+  const RET_RETURN_META_WINDOW_MS = 7 * RET_DAY_MS;
   const RET_RETURN_SHIELD_HOURS = 4;
   const RET_DAILY_PRIZE_DAYS = [
     { day: 1, gems: 1, goldPct: 5, elixirPct: 5 },
@@ -2142,17 +2143,44 @@
       const today = retMskDayKey(now);
       const giftKey = 'return:gift:' + today;
       const ledger = this._retLedger();
-      const lastClaimAt = Math.max(0, Number(rg.lastClaimAt) || 0);
+      const cloudMeta = (Sky.Cloud && Sky.Cloud.returnMeta && typeof Sky.Cloud.returnMeta === 'object' &&
+        !Array.isArray(Sky.Cloud.returnMeta)) ? Sky.Cloud.returnMeta : null;
+      let metaAbsentMs = 0;
+      let metaClaimedAt = 0;
+      let metaDetectedAt = 0;
+      let metaActive = false;
+      if (cloudMeta) {
+        metaAbsentMs = Math.max(0, Number(cloudMeta.absentMs) || 0);
+        metaClaimedAt = Math.max(0, Number(cloudMeta.claimedAt) || 0);
+        metaDetectedAt = Math.max(0, Number(cloudMeta.at) || 0);
+        // Окно возврата из серверной записи переживает save/put и перезагрузку.
+        if (metaAbsentMs >= RET_RETURN_MIN_MS && metaClaimedAt <= 0 &&
+            metaDetectedAt > 0 && (now - metaDetectedAt) <= RET_RETURN_META_WINDOW_MS) {
+          metaActive = true;
+        }
+      }
+      const localLastClaimAt = Math.max(0, Number(rg.lastClaimAt) || 0);
+      const lastClaimAt = Math.max(localLastClaimAt, metaClaimedAt);
       const serverActiveAt = Math.max(0, Number(rg.serverActiveAt) || 0);
-      const absentMs = serverActiveAt > 0 ? Math.max(0, now - serverActiveAt) : 0;
+      const syncAbsentMs = serverActiveAt > 0 ? Math.max(0, now - serverActiveAt) : 0;
+      const absentMs = Math.max(syncAbsentMs, metaAbsentMs);
       const absentDays = Math.floor(absentMs / RET_DAY_MS);
       const cooldownLeftMs = lastClaimAt > 0
         ? Math.max(0, RET_RETURN_COOLDOWN_MS - (now - lastClaimAt)) : 0;
       const giftClaimedToday = !!ledger[giftKey] ||
         (lastClaimAt > 0 && retMskDayKey(lastClaimAt) === today);
       const tutorialOk = (Number(g && g.tutorial) || 0) >= 6;
+      const absenceOk = metaActive || (absentMs >= RET_RETURN_MIN_MS &&
+        !(cloudMeta && metaClaimedAt > 0) &&
+        !(cloudMeta && metaDetectedAt > 0 && (now - metaDetectedAt) > RET_RETURN_META_WINDOW_MS));
       const canClaim = !!(g && tutorialOk && !giftClaimedToday &&
-        absentMs >= RET_RETURN_MIN_MS && cooldownLeftMs <= 0);
+        absenceOk && cooldownLeftMs <= 0 && !(cloudMeta && metaClaimedAt > 0));
+      if (metaActive && Number(g.returnGift && g.returnGift.serverActiveAt) === 0) {
+        // Клиент без серверной метки активности: сохраняем окно локально.
+        if (g.returnGift && typeof g.returnGift === 'object') {
+          g.returnGift.serverActiveAt = Math.max(0, now - metaAbsentMs);
+        }
+      }
       const active = !!(g && rg.active === true && typeof rg.day === 'string' && rg.day);
       const dayOfReturn = (typeof rg.day === 'string' && rg.day) ? rg.day : '';
       const base = (rg.base && typeof rg.base === 'object' && !Array.isArray(rg.base))

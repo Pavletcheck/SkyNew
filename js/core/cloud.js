@@ -43,6 +43,7 @@
   Cloud.rev = 0;
   Cloud.updatedAt = null;
   Cloud.serverActivityAt = null;
+  Cloud.returnMeta = null;
   Cloud.save = null;
   Cloud.credited = 0;
   Cloud.pushLocal = false;
@@ -581,6 +582,7 @@
     Cloud.save = null;
     Cloud.rev = 0;
     Cloud.serverActivityAt = null;
+    Cloud.returnMeta = null;
     Cloud.credited = 0;
     Cloud.pushLocal = false;
     Cloud.offline = false;
@@ -728,6 +730,20 @@
     return Cloud._reconnectPromise;
   };
 
+  function normReturnMeta(meta) {
+    if (!meta || typeof meta !== 'object' || Array.isArray(meta)) return null;
+    const at = Number(meta.at);
+    const absentMs = Number(meta.absentMs);
+    const claimedAt = Number(meta.claimedAt);
+    return {
+      at: Number.isFinite(at) && at > 0 ? Math.floor(at) : 0,
+      absentMs: Number.isFinite(absentMs) && absentMs > 0 ? Math.floor(absentMs) : 0,
+      dayKey: typeof meta.dayKey === 'string' ? meta.dayKey.slice(0, 10) : '',
+      claimedAt: Number.isFinite(claimedAt) && claimedAt > 0 ? Math.floor(claimedAt) : 0
+    };
+  }
+  Cloud._normReturnMeta = normReturnMeta;
+
   Cloud._offlineResult = function () {
     const local = parseSave(Cloud.localRaw);
     return {
@@ -809,6 +825,7 @@
         const seen = res.json.updated_at ? Date.parse(res.json.updated_at) : NaN;
         if (Number.isFinite(seen) && seen > 0) Cloud.serverActivityAt = seen;
       }
+      Cloud.returnMeta = normReturnMeta(res.json.returnMeta);
       Cloud.credited = Math.max(0, Math.floor(Number(res.json.credited) || 0));
 
       const local = parseSave(Cloud.localRaw);
@@ -947,6 +964,13 @@
         Cloud._lastSyncAt = Date.now();
         Cloud.rev = Number(res.json.rev) || Cloud.rev + 1;
         Cloud.updatedAt = res.json.updated_at || null;
+        if (res.json && Object.prototype.hasOwnProperty.call(res.json, 'returnMeta')) {
+          Cloud.returnMeta = normReturnMeta(res.json.returnMeta);
+        }
+        {
+          const seen = res.json.updated_at ? Date.parse(res.json.updated_at) : NaN;
+          if (Number.isFinite(seen) && seen > 0) Cloud.serverActivityAt = seen;
+        }
         Cloud.credited = Math.max(0, Math.floor(Number(res.json.credited) || 0));
         Cloud._lastPushed = raw;
         Cloud._lastPushAt = Date.now();
@@ -1374,6 +1398,7 @@
       Cloud.rev = 0;
       Cloud.updatedAt = null;
       Cloud.serverActivityAt = null;
+      Cloud.returnMeta = null;
       Cloud.save = null;
       Cloud._lastError = '';
       Cloud.offline = false;

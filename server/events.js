@@ -401,6 +401,7 @@ function activitySnapshot(save) {
 }
 
 const BASE_KEYS = ['attacks', 'wins', 'pvpWins', 'pveStars', 'pve3', 'buildLevels', 'tasks'];
+const MAX_TS = 4102444800000;
 
 function cleanBaseline(raw) {
   const src = isPlainObject(raw) ? raw : {};
@@ -409,19 +410,57 @@ function cleanBaseline(raw) {
   return out;
 }
 
+/* Строгая проверка базовой статистики: должны присутствовать ВСЕ 7 ключей
+   и все они — неотрицательные целые числа (без строк/NaN/дробей). */
+function isValidBaseline(raw) {
+  if (!isPlainObject(raw)) return false;
+  for (const k of BASE_KEYS) {
+    if (!hasOwn(raw, k)) return false;
+    const v = raw[k];
+    if (typeof v !== 'number' || !Number.isFinite(v) ||
+        Math.floor(v) !== v || v < 0 || v > 1e9) return false;
+  }
+  return true;
+}
+
+/* Изменился ли уже сохранённый сервером baseline события. */
+function baselineChanged(prevEvent, nextEvent) {
+  if (!isPlainObject(prevEvent) || !isValidBaseline(prevEvent.base)) return false;
+  if (!isPlainObject(nextEvent) || !isPlainObject(nextEvent.base)) return false;
+  for (const k of BASE_KEYS) {
+    if (Number(nextEvent.base[k]) !== Number(prevEvent.base[k])) return true;
+  }
+  return false;
+}
+
 /* Нормализация/валидация additive-поля save.eventNy26.
    Возвращает чистый объект или null, если вход пустой/невалидный.
    strictCheck=true — используется валидацией сейва (ошибка при мусоре). */
 function normalizeEventState(raw, strictCheck) {
   if (raw == null) return null;
   if (!isPlainObject(raw)) return strictCheck ? false : null;
+  if (strictCheck) {
+    if (!isValidBaseline(raw.base)) return false;
+    if (raw.bools != null) return false;
+    if (raw.at != null) {
+      if (typeof raw.at !== 'number' || !Number.isFinite(raw.at) ||
+          Math.floor(raw.at) !== raw.at || raw.at < 0 || raw.at > MAX_TS) return false;
+    }
+    if (raw.shared != null && typeof raw.shared !== 'boolean') return false;
+    if (raw.intro != null && typeof raw.intro !== 'boolean') return false;
+    if (raw.extraPoints != null) {
+      if (typeof raw.extraPoints !== 'number' || !Number.isFinite(raw.extraPoints) ||
+          Math.floor(raw.extraPoints) !== raw.extraPoints ||
+          raw.extraPoints < 0 || raw.extraPoints > MAX_EXTRA_POINTS) return false;
+    }
+  }
   const drifts = nyActivities.normalizeDrifts(raw.drifts, !!strictCheck);
   if (drifts === false) return false;
   const boss = nyActivities.normalizeBoss(raw.boss, !!strictCheck);
   if (boss === false) return false;
   const out = {
     v: 1,
-    at: toNonNegInt(raw.at, 4102444800000),
+    at: toNonNegInt(raw.at, MAX_TS),
     base: cleanBaseline(raw.base),
     extraPoints: 0,
     shared: raw.shared === true,
@@ -431,26 +470,7 @@ function normalizeEventState(raw, strictCheck) {
   };
   if (raw.extraPoints != null) {
     const n = Number(raw.extraPoints);
-    if (strictCheck && (!Number.isFinite(n) || n < 0 || n > MAX_EXTRA_POINTS)) return false;
     out.extraPoints = Math.max(0, Math.min(MAX_EXTRA_POINTS, Math.floor(Number(n) || 0)));
-  }
-  if (strictCheck) {
-    if (raw.bools != null) return false;
-    if (raw.base != null && !isPlainObject(raw.base)) return false;
-    if (isPlainObject(raw.base)) {
-      for (const k of BASE_KEYS) {
-        if (raw.base[k] == null) continue;
-        const v = Number(raw.base[k]);
-        if (!Number.isFinite(v) || v < 0 || v > 1e9) return false;
-      }
-    }
-    if (raw.at != null) {
-      const a = Number(raw.at);
-      if (!Number.isFinite(a) || a < 0 || a > 4102444800000) return false;
-    }
-    if (raw.shared != null && typeof raw.shared !== 'boolean') return false;
-    if (raw.intro != null && typeof raw.intro !== 'boolean') return false;
-    if (raw.extraPoints != null && typeof raw.extraPoints !== 'number') return false;
   }
   return out;
 }
@@ -816,17 +836,37 @@ function eligibility(spec, save, nowMs, env) {
 
 /* Вызывается в cloud.put до строгой проверки saveProblem:
    - валидный/нормализованный eventNy26 остаётся;
-   - в окне события при отсутствии снимка создаётся снимок;
+   - уже сохранённый сервером baseline (prevEvent) не меняется клиентом:
+     base/at фиксируются серверными, при отсутствии eventNy26 состояние
+     восстанавливается из предыдущей записи;
+   - в окне события при отсутствии снимка сервер сам создаёт снимок;
    - мусор не трогаем (его отклонит saveProblem). */
-function prepareSave(save, nowMs, env) {
+function prepareSave(save, nowMs, env, prevEvent) {
   if (!isPlainObject(save)) return;
+  const now = resolveNow(nowMs);
+  const phase = phaseAt(now, env);
+  const prev = isPlainObject(prevEvent) && validateEventState(prevEvent)
+    ? normalizeEventState(prevEvent, false) : null;
   if (save.eventNy26 == null) {
-    ensureBaseline(save, nowMs, env);
+    if (prev && isValidBaseline(prev.base)) {
+      try { save.eventNy26 = JSON.parse(JSON.stringify(prev)); } catch (e) { /* ignore */ }
+    } else {
+      ensureBaseline(save, now, env);
+    }
     return;
   }
-  if (isPlainObject(save.eventNy26) && validateEventState(save.eventNy26)) {
-    save.eventNy26 = normalizeEventState(save.eventNy26, false);
+  if (!isPlainObject(save.eventNy26) || !validateEventState(save.eventNy26)) return;
+  const norm = normalizeEventState(save.eventNy26, false);
+  if (!norm) return;
+  if (prev && isValidBaseline(prev.base)) {
+    norm.base = cleanBaseline(prev.base);
+    if (Number(prev.at) > 0) norm.at = Math.floor(Number(prev.at));
+  } else if (phase === 'active' || phase === 'catchup') {
+    /* Нет сохранённого baseline — сервер фиксирует снимок сам. */
+    norm.base = activitySnapshot(save);
+    norm.at = Math.floor(now);
   }
+  save.eventNy26 = norm;
 }
 
 module.exports = {
@@ -857,9 +897,12 @@ module.exports = {
   deltasOf,
   snowCondition,
   ensureBaseline,
+  isValidBaseline,
+  baselineChanged,
   normalizeEventState,
   validateEventState,
   prepareSave,
+  BASE_KEYS,
   cleanReward,
   _setNow,
   _resetForTests

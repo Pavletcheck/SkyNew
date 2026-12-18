@@ -828,8 +828,24 @@ async function main() {
     player: A.player, token: A.token, opponent: 'web:nope',
     attackId: hex(16), stars: 3, loot: {}
   });
-  check('кривой opponent: 400', badOpponent.status === 400 &&
-    badOpponent.json.error === 'bad_opponent', badOpponent.json);
+  check('legacy opponent без токена: 400 bad_opponent_token', badOpponent.status === 400 &&
+    badOpponent.json.error === 'bad_opponent_token', badOpponent.json);
+  const beforeLegacyB = await getSave(port, B);
+  for (const [idx, legacyKey] of [B.player, 'vk:555001'].entries()) {
+    const legacyAttack = await request(port, 'POST', '/pvp/result', {
+      player: A.player, token: A.token, opponent: legacyKey,
+      attackId: hex(16), stars: 3, loot: { gold: 500, elixir: 500, dark: 0 }
+    }, { 'X-Real-IP': '10.77.0.' + (idx + 1) });
+    check('legacy opponent ' + legacyKey.slice(0, 6) + '… без opponentToken: 400',
+      legacyAttack.status === 400 && legacyAttack.json.error === 'bad_opponent_token' &&
+      legacyAttack.json.ok === false, legacyAttack.json);
+  }
+  const afterLegacyB = await getSave(port, B);
+  check('legacy opponent не изменил чужой сейв',
+    afterLegacyB.json.rev === beforeLegacyB.json.rev &&
+    afterLegacyB.json.save.resources.gold === beforeLegacyB.json.save.resources.gold &&
+    afterLegacyB.json.save.resources.elixir === beforeLegacyB.json.save.resources.elixir,
+    { revBefore: beforeLegacyB.json.rev, revAfter: afterLegacyB.json.rev });
 
   /* ---------- attackId живёт дольше defenseLog (cap 20) ---------- */
   /* defenseLog хранит 20 записей, поэтому старый id после 21 атаки

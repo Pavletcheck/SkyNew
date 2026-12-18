@@ -239,7 +239,7 @@ async function runSwVmTests() {
   ok('install: skipWaiting НЕ вызван автоматически', env.state.skipWaiting === 0);
 
   /* --- навигация: сеть свежая, кэш обновляется; офлайн — fallback --- */
-  const liveMarker = '<!doctype html><title>SkyNew fresh</title>';
+  const liveMarker = '<!doctype html><title>SkyNew fresh</title><div id="app"></div><script src="js/main.js?v=test"></script>';
   env.state.responseOverrides['/'] = new Response(liveMarker, {
     status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' }
   });
@@ -270,6 +270,33 @@ async function runSwVmTests() {
   const after500 = await shell.match(indexUrl);
   const after500Text = after500 ? await after500.text() : '';
   ok('navigate 500: кэш не затёрт ответом 500', after500Text.indexOf('SkyNew fresh') >= 0);
+
+  /* --- P1-3: навигация на /legal.html не перезаписывает shell index --- */
+  env.state.offline = false;
+  env.state.responseOverrides['/legal.html'] = new Response(
+    '<!doctype html><html><head><title>SkyNew - Обслуживание</title></head><body>legal page</body></html>',
+    { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
+  );
+  const navLegal = await env.fetchEvent('/legal.html', { mode: 'navigate' });
+  const legalText = navLegal.response ? await navLegal.response.text() : '';
+  ok('navigate /legal.html online: отдаёт саму страницу', navLegal.responded &&
+    legalText.indexOf('legal page') >= 0, legalText.slice(0, 80));
+  const shellIdxAfterLegal = await shell.match(indexUrl);
+  const shellScopeAfterLegal = await shell.match(scopeUrl);
+  const shellIdxText = shellIdxAfterLegal ? await shellIdxAfterLegal.text() : '';
+  const shellScopeText = shellScopeAfterLegal ? await shellScopeAfterLegal.text() : '';
+  ok('navigate /legal.html: shell index.html и / не перезаписаны legal',
+    shellIdxText.indexOf('SkyNew fresh') >= 0 && shellIdxText.indexOf('legal page') < 0 &&
+    shellScopeText.indexOf('SkyNew fresh') >= 0 && shellScopeText.indexOf('legal page') < 0);
+  env.state.offline = true;
+  env.state.responseOverrides['/'] = new Error('offline');
+  const navGameOffline = await env.fetchEvent('/', { mode: 'navigate' });
+  const gameOfflineText = navGameOffline.response ? await navGameOffline.response.text() : '';
+  ok('офлайн / после legal.html: отдаётся игра, не legal',
+    navGameOffline.response && navGameOffline.response.status === 200 &&
+    gameOfflineText.indexOf('SkyNew fresh') >= 0 && gameOfflineText.indexOf('legal page') < 0,
+    gameOfflineText.slice(0, 80));
+  env.state.offline = false;
 
   /* --- API/version никогда не кэшируются и не перехватываются --- */
   const noCachePaths = [

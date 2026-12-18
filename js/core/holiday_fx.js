@@ -88,8 +88,14 @@
     const n = Number(ms);
     return isFinite(n) && n >= WINTER_START && n <= WINTER_END;
   }
-  /* Приветствие «С Новым годом!» показываем в даты события. */
-  function isNewYearGreeting(ms) { return isWinterWindow(ms); }
+  /* Приветствие «С Новым годом!» — только 31.12 и 01.01 по МСК. */
+  function isNewYearGreeting(ms) {
+    const n = Number(ms);
+    if (!isFinite(n)) return false;
+    const p = mskParts(n);
+    return (p.y === 2026 && p.mo === 12 && p.day === 31) ||
+      (p.y === 2027 && p.mo === 1 && p.day === 1);
+  }
 
   /* ================= гейтинг ================= */
 
@@ -1001,11 +1007,14 @@
   function loaderKilled() {
     try {
       const E = Sky.Events;
-      if (E && typeof E.hasConfig === 'function' && E.hasConfig()) {
-        const st = E.state();
-        if (st && (st.enabled === false || st.phase === 'disabled')) return true;
-      }
-    } catch (e) { /* ignore */ }
+      // Fail-closed до первого /time: без конфига события зимний акцент
+      // не показываем (kill switch/нет сети/ещё не загрузились).
+      if (!E || typeof E.state !== 'function' || typeof E.hasConfig !== 'function') return true;
+      if (!E.hasConfig()) return true;
+      const st = E.state();
+      if (!st || st.enabled === false || st.phase === 'disabled' ||
+          st.phase === 'ended' || st.phase === 'upcoming') return true;
+    } catch (e) { return true; }
     return false;
   }
 
@@ -1015,7 +1024,9 @@
     try { loader = document.getElementById('loader'); } catch (e) { loader = null; }
     if (!loader) return;
     const now = skyNow();
-    const show = isWinterWindow(now) && !loaderKilled();
+    // В экономии батареи/quality low снежинки и гирлянда не анимируем.
+    const effectsOn = qAllows('decor') && qAllows('snow') && qLevel() !== 'low';
+    const show = isWinterWindow(now) && !loaderKilled() && effectsOn;
     let el = null;
     try { el = document.getElementById(LOADER_ID); } catch (e) { el = null; }
     if (!show) {

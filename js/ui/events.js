@@ -133,7 +133,10 @@
       tabs.map(function (t) {
         const on = activeTab === t.id;
         return '<button type="button" class="ev-tab' + (on ? ' on' : '') + '" role="tab"' +
-          ' aria-selected="' + (on ? 'true' : 'false') + '" data-ev-tab="' + t.id + '"' +
+          ' id="ev-tab-' + t.id + '" aria-controls="ev-panel"' +
+          ' aria-selected="' + (on ? 'true' : 'false') + '"' +
+          ' tabindex="' + (on ? '0' : '-1') + '"' +
+          ' data-ev-tab="' + t.id + '"' +
           ' data-focus-key="ev-tab-' + t.id + '">' + icon(t.icon) + '<span>' + t.label + '</span></button>';
       }).join('') + '</div>';
   }
@@ -449,7 +452,8 @@
   function renderHTML() {
     const state = st();
     return headerHTML(state) + tabsHTML(state) +
-      '<div class="ev-panel" role="tabpanel" id="ev-panel">' + contentHTML() + '</div>';
+      '<div class="ev-panel" role="tabpanel" id="ev-panel" aria-labelledby="ev-tab-' +
+      activeTab + '" tabindex="0">' + contentHTML() + '</div>';
   }
 
   function refreshBody(resetScroll) {
@@ -871,6 +875,43 @@
     if (action === 'snowball-claim') { claimSnowballGem(); return; }
   }
 
+  const TAB_ORDER = ['doors', 'activities', 'track', 'snow', 'yearbook'];
+
+  function switchTab(next, focus) {
+    next = normalizeTab(next);
+    if (next === activeTab) return;
+    sfx('click');
+    activeTab = next;
+    if (next === 'track') track('event_track_view', { phase: st().phase });
+    if (next === 'yearbook') track('event_yearbook_open', { phase: st().phase });
+    refreshBody(true);
+    if (focus && bodyEl) {
+      try {
+        const target = bodyEl.querySelector('[data-ev-tab="' + next + '"]');
+        if (target && typeof target.focus === 'function') target.focus({ preventScroll: true });
+      } catch (e) { /* ignore */ }
+    }
+  }
+
+  function onBodyKeydown(ev) {
+    if (!ev || !bodyEl) return;
+    const t = ev.target && ev.target.closest
+      ? ev.target.closest('[data-ev-tab]') : null;
+    if (!t) return;
+    const key = ev.key;
+    if (key !== 'ArrowRight' && key !== 'ArrowLeft' && key !== 'Home' && key !== 'End') return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    const cur = normalizeTab(t.getAttribute('data-ev-tab') || activeTab);
+    let idx = TAB_ORDER.indexOf(cur);
+    if (idx < 0) idx = 0;
+    if (key === 'ArrowRight') idx = (idx + 1) % TAB_ORDER.length;
+    else if (key === 'ArrowLeft') idx = (idx - 1 + TAB_ORDER.length) % TAB_ORDER.length;
+    else if (key === 'Home') idx = 0;
+    else if (key === 'End') idx = TAB_ORDER.length - 1;
+    switchTab(TAB_ORDER[idx], true);
+  }
+
   function openEvent(view, opts) {
     if (!UI.modal) return false;
     const ev = Ev();
@@ -906,7 +947,10 @@
     modalEl = panel;
     try { panel.classList.add('event-modal'); } catch (e) { /* ignore */ }
     bodyEl = panel.querySelector('.modal-body');
-    if (bodyEl) bodyEl.addEventListener('click', onBodyClick);
+    if (bodyEl) {
+      bodyEl.addEventListener('click', onBodyClick);
+      bodyEl.addEventListener('keydown', onBodyKeydown);
+    }
     bindBus();
     syncBodyClass();
     try {
@@ -1017,11 +1061,23 @@
   }
 
   let introTimer = null;
+  function stopIntroTimer() {
+    if (!introTimer) return;
+    try { if (typeof clearInterval === 'function') clearInterval(introTimer); } catch (e) { /* ignore */ }
+    introTimer = null;
+  }
   function bindIntro() {
     if (introTimer || typeof setInterval !== 'function') return;
     introTimer = setInterval(function () {
       syncBodyClass();
-      try { maybeShowIntro(); } catch (e) { /* ignore */ }
+      let queued = false;
+      try { queued = maybeShowIntro(); } catch (e) { queued = false; }
+      let state = null;
+      try { state = st(); } catch (e) { state = null; }
+      if (queued || introSeen() || !state || !state.enabled ||
+          state.phase === 'disabled' || state.phase === 'ended') {
+        stopIntroTimer();
+      }
     }, 2500);
     try { if (introTimer && typeof introTimer.unref === 'function') introTimer.unref(); } catch (e) { /* ignore */ }
   }

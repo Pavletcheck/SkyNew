@@ -1841,10 +1841,28 @@
   }, 0);
 
   /* Страховка для уже пройденного обучения (например, после перезагрузки):
-     ждём закрытия других модалок и показываем предложение один раз. */
+     ждём закрытия других модалок и показываем предложение один раз.
+     Таймер ограничен по времени и очищается, как только предложение
+     поставлено в очередь/уже не требуется (не оставляем вечный интервал). */
   if (typeof setInterval === 'function') {
-    const nameOfferTimer = setInterval(function () {
-      try { maybeOfferNameChange(); } catch (e) { /* ignore */ }
+    let nameOfferTimer = null;
+    let nameOfferTicks = 0;
+    const stopNameOfferTimer = function () {
+      if (!nameOfferTimer) return;
+      try { clearInterval(nameOfferTimer); } catch (e) { /* ignore */ }
+      nameOfferTimer = null;
+    };
+    nameOfferTimer = setInterval(function () {
+      nameOfferTicks += 1;
+      const S = Sky.State;
+      const g = S && S.game;
+      if (g && (g.namePromptDone || (g.nameEdits | 0) >= 1)) {
+        stopNameOfferTimer();
+        return;
+      }
+      let queued = false;
+      try { queued = !!maybeOfferNameChange(); } catch (e) { queued = false; }
+      if (queued || nameOfferTicks >= 80) stopNameOfferTimer();
     }, 1500);
     if (nameOfferTimer && typeof nameOfferTimer.unref === 'function') nameOfferTimer.unref();
   }

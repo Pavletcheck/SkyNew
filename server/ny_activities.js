@@ -21,6 +21,7 @@ const DRIFT_MAX_MILESTONES = 3;
 const DRIFT_MILESTONES = [10, 20, 30];
 const MAX_COORD = 200;
 const MAX_COUNT = 100000;
+const MAX_DRIFTS_TOTAL = 120; // 26 активных дней × 3 сугроба + запас
 const MAX_TS = 4102444800000;
 
 const BOSS_STARTS_AT = Date.parse('2026-12-25T00:00:00+03:00');
@@ -42,7 +43,14 @@ function toNonNegInt(v, cap) {
 }
 
 function validDay(v) {
-  return typeof v === 'string' && (v === '' || /^\d{4}-\d{2}-\d{2}$/.test(v));
+  if (typeof v !== 'string') return false;
+  if (v === '') return true;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const t = Date.parse(v + 'T00:00:00+03:00');
+  if (!Number.isFinite(t)) return false;
+  try {
+    return new Date(t + MSK_OFFSET_MS).toISOString().slice(0, 10) === v;
+  } catch (e) { return false; }
 }
 
 function defaultDrifts() {
@@ -127,9 +135,9 @@ function normalizeDrifts(raw, strict) {
 
   if (raw.total != null) {
     if (typeof raw.total !== 'number' || !Number.isFinite(raw.total) ||
-        Math.floor(raw.total) !== raw.total || raw.total < 0 || raw.total > MAX_COUNT) {
+        Math.floor(raw.total) !== raw.total || raw.total < 0 || raw.total > MAX_DRIFTS_TOTAL) {
       if (strict) return false;
-      out.total = toNonNegInt(raw.total, MAX_COUNT);
+      out.total = toNonNegInt(raw.total, MAX_DRIFTS_TOTAL);
     } else {
       out.total = raw.total;
     }
@@ -261,6 +269,7 @@ module.exports = {
   DRIFT_STEP,
   DRIFT_MAX_MILESTONES,
   DRIFT_MILESTONES,
+  MAX_DRIFTS_TOTAL,
   BOSS_STARTS_AT,
   BOSS_KEY,
   BOSS_COSMETIC_ID,

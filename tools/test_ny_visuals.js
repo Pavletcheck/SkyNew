@@ -461,10 +461,13 @@ function makeEnv(opts) {
     FX.isWinterWindow(ms('2026-12-19T23:59:59.999+03:00')) === false &&
     FX.isWinterWindow(ms('2027-01-14T23:59:59.999+03:00')) === true &&
     FX.isWinterWindow(ms('2027-01-15T00:00:00+03:00')) === false &&
-    FX.isNewYearGreeting(ms('2026-12-20T00:00:00+03:00')) === true &&
-    FX.isNewYearGreeting(ms('2026-12-19T23:59:59.999+03:00')) === false &&
+    FX.isNewYearGreeting(ms('2026-12-20T00:00:00+03:00')) === false &&
+    FX.isNewYearGreeting(ms('2026-12-26T12:00:00+03:00')) === false &&
+    FX.isNewYearGreeting(ms('2026-12-30T23:59:59.999+03:00')) === false &&
     FX.isNewYearGreeting(ms('2026-12-31T00:00:00+03:00')) === true &&
-    FX.isNewYearGreeting(ms('2027-01-14T23:59:59.999+03:00')) === true &&
+    FX.isNewYearGreeting(ms('2027-01-01T23:59:59.999+03:00')) === true &&
+    FX.isNewYearGreeting(ms('2027-01-02T00:00:00+03:00')) === false &&
+    FX.isNewYearGreeting(ms('2027-01-14T23:59:59.999+03:00')) === false &&
     FX.isNewYearGreeting(ms('2027-01-15T00:00:00+03:00')) === false);
 }
 
@@ -715,15 +718,33 @@ function makeEnv(opts) {
   env.setActive(ms('2026-12-26T12:00:00+03:00'));
   FX.syncLoaderDeco();
   const deco = env.registry['sky-ny-loader-deco'];
-  ok('лоадер: в даты события появляется зимний слой (гирлянда + снежинки + приветствие)',
+  ok('лоадер: в даты события появляется зимний слой (гирлянда + снежинки)',
     !!deco && /ny-loader-garland/.test(deco.innerHTML) &&
-    /ny-flake/.test(deco.innerHTML) && /ny-greeting/.test(deco.innerHTML) &&
-    deco.innerHTML.indexOf('С Новым годом!') >= 0, deco && deco.innerHTML.slice(0, 80));
+    /ny-flake/.test(deco.innerHTML), deco && deco.innerHTML.slice(0, 80));
+  ok('лоадер: приветствие «С Новым годом!» только 31.12–01.01',
+    deco && deco.innerHTML.indexOf('ny-greeting') < 0 &&
+    deco.innerHTML.indexOf('С Новым годом!') < 0, deco && deco.innerHTML.slice(0, 120));
   ok('лоадер: элементов-снежинок немного (8 точек, CSS-only)', (deco.innerHTML.match(/ny-flake/g) || []).length === 8);
+
+  env.setActive(ms('2026-12-31T12:00:00+03:00'));
+  FX.syncLoaderDeco();
+  const decoNy = env.registry['sky-ny-loader-deco'];
+  ok('лоадер: 31.12 показывает приветствие', !!decoNy && /ny-greeting/.test(decoNy.innerHTML) &&
+    decoNy.innerHTML.indexOf('С Новым годом!') >= 0);
+
+  env.Q.setSetting('low');
+  FX.syncLoaderDeco();
+  ok('лоадер: quality low (экономия батареи) убирает снежинки/гирлянду',
+    !env.registry['sky-ny-loader-deco']);
+  env.Q.setSetting('high');
 
   env.kill();
   FX.syncLoaderDeco();
   ok('лоадер: kill switch убирает зимний акцент', !env.registry['sky-ny-loader-deco']);
+
+  env.E._setStateForTests(null);
+  FX.syncLoaderDeco();
+  ok('лоадер: fail-closed без конфига события', !env.registry['sky-ny-loader-deco']);
 
   env.setActive(ms('2027-03-01T12:00:00+03:00'));
   FX.syncLoaderDeco();

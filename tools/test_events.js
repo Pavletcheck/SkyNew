@@ -770,21 +770,26 @@ async function main() {
           return OEv.points(s) === events.pointsFor(s, activeNow);
         })());
 
-      /* синхронизация: локальная выдача + серверный claim не дают дубля */
+      /* синхронизация: локальный rewardLedger не доказательство для сервера;
+         прямой серверный claim выдаёт награду только по условиям/дате. */
       events._setNow(activeNow);
       const pSync = await newPlayer(offlineSave);
-      // на сервере уже лежит локальный rewardLedger двери 2 — claim должен вернуть already
+      // дверь 2 сегодня доступна: сервер игнорирует локальный ключ и выдаёт по условию
       rf = await pSync.claim({ key: 'event:ny26:door:2' });
-      ok('офлайн→сервер: повторный claim уже открытой двери — already', rf.status === 200 &&
-        rf.json.ok === true && rf.json.already === true, rf.json);
+      ok('офлайн→сервер: локальный ledger не даёт already — выдача по условиям',
+        rf.status === 200 && rf.json.ok === true && rf.json.already === false &&
+        rf.json.reward.gems === events.doors[1].reward.gems, rf.json);
       let syncSave = (await pSync.get()).save;
-      ok('офлайн→сервер: алмазы не удвоились',
-        syncSave.resources.gems === offlineSave.resources.gems,
+      ok('офлайн→сервер: серверный claim начислил ровно одну награду по каталогу',
+        syncSave.resources.gems === offlineSave.resources.gems + events.doors[1].reward.gems &&
+        !!syncSave.rewardLedger['event:ny26:door:2'],
         { server: syncSave.resources.gems, local: offlineSave.resources.gems });
-      // дверь 1 тоже уже была открыта офлайн — сервер не должен начислить второй раз
+      rf = await pSync.claim({ key: 'event:ny26:door:2' });
+      ok('офлайн→сервер: повторный claim после серверной выдачи — already',
+        rf.status === 200 && rf.json.ok === true && rf.json.already === true, rf.json);
       rf = await pSync.claim({ key: 'event:ny26:door:1' });
-      ok('офлайн→сервер: дверь 1 тоже already', rf.status === 200 && rf.json.ok === true &&
-        rf.json.already === true, rf.json);
+      ok('офлайн→сервер: дверь 1 тоже выдаётся по условию (не already из локального ledger)',
+        rf.status === 200 && rf.json.ok === true && rf.json.already === false, rf.json);
       syncSave = (await pSync.get()).save;
       const gemsAfterServerClaim = syncSave.resources.gems;
       // подставляем серверный сейв в клиент и пробуем локальный fallback

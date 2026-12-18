@@ -615,6 +615,7 @@
   const EVENT_BASE_KEYS = ['attacks', 'wins', 'pvpWins', 'pveStars', 'pve3', 'buildLevels', 'tasks'];
   const EVENT_DRIFTS_PER_DAY = 3;
   const EVENT_COORD_MAX = 200;
+  const EVENT_DRIFTS_TOTAL_MAX = 120;
   function normalizeEventDrifts(raw) {
     const out = { day: '', cells: [], cleared: [], total: 0 };
     if (!isObj(raw)) return out;
@@ -649,7 +650,7 @@
       }
       out.cleared.sort(function (a, b) { return a - b; });
     }
-    out.total = clampInt(raw.total, 0, 0, 100000);
+    out.total = clampInt(raw.total, 0, 0, EVENT_DRIFTS_TOTAL_MAX);
     return out;
   }
   function normalizeEventBoss(raw) {
@@ -666,9 +667,15 @@
 
   function normalizeEventNy26(raw) {
     if (!isObj(raw)) return null;
+    if (!isObj(raw.base)) return null;
     const base = {};
-    const src = isObj(raw.base) ? raw.base : {};
-    for (const k of EVENT_BASE_KEYS) base[k] = clampInt(src[k], 0, 0, 1e9);
+    for (const k of EVENT_BASE_KEYS) {
+      if (!hasOwn(raw.base, k)) return null;
+      const v = raw.base[k];
+      if (typeof v !== 'number' || !Number.isFinite(v) ||
+          Math.floor(v) !== v || v < 0 || v > 1e9) return null;
+      base[k] = v;
+    }
     return {
       v: 1,
       at: clampTimestamp(raw.at),
@@ -717,7 +724,8 @@
     }
     if (raw.total != null) {
       if (typeof raw.total !== 'number' || !Number.isFinite(raw.total) ||
-          Math.floor(raw.total) !== raw.total || raw.total < 0 || raw.total > 100000) {
+          Math.floor(raw.total) !== raw.total || raw.total < 0 ||
+          raw.total > EVENT_DRIFTS_TOTAL_MAX) {
         return 'bad_event';
       }
     }
@@ -745,21 +753,22 @@
   function problemEventNy26(raw) {
     if (raw == null) return '';
     if (!isObj(raw)) return 'bad_event';
-    if (raw.base != null && !isObj(raw.base)) return 'bad_event';
-    if (isObj(raw.base)) {
-      for (const k of EVENT_BASE_KEYS) {
-        if (raw.base[k] == null) continue;
-        const v = raw.base[k];
-        if (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > 1e9) return 'bad_event';
-      }
+    if (!isObj(raw.base)) return 'bad_event';
+    for (const k of EVENT_BASE_KEYS) {
+      if (!hasOwn(raw.base, k)) return 'bad_event';
+      const v = raw.base[k];
+      if (typeof v !== 'number' || !Number.isFinite(v) ||
+          Math.floor(v) !== v || v < 0 || v > 1e9) return 'bad_event';
     }
     if (raw.extraPoints != null) {
       const v = raw.extraPoints;
-      if (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > 400) return 'bad_event';
+      if (typeof v !== 'number' || !Number.isFinite(v) ||
+          Math.floor(v) !== v || v < 0 || v > 400) return 'bad_event';
     }
     if (raw.at != null) {
       const a = raw.at;
-      if (typeof a !== 'number' || !Number.isFinite(a) || a < 0 || a > MAX_TIMESTAMP) return 'bad_event';
+      if (typeof a !== 'number' || !Number.isFinite(a) ||
+          Math.floor(a) !== a || a < 0 || a > MAX_TIMESTAMP) return 'bad_event';
     }
     if (raw.shared != null && typeof raw.shared !== 'boolean') return 'bad_event';
     if (raw.intro != null && typeof raw.intro !== 'boolean') return 'bad_event';
@@ -892,6 +901,14 @@
   }
   Schema.normalizeOnboard = normalizeOnboard;
 
+  function validDayKeyStrict(v) {
+    if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+    const t = Date.parse(v + 'T00:00:00+03:00');
+    if (!Number.isFinite(t)) return false;
+    try { return new Date(t + 3 * 3600 * 1000).toISOString().slice(0, 10) === v; }
+    catch (e) { return false; }
+  }
+
   function problemRetention(raw) {
     if (raw.dailyPrize != null) {
       const dp = raw.dailyPrize;
@@ -908,7 +925,9 @@
       const gs = raw.giftStreak;
       if (!isObj(gs)) return 'bad_gift_streak';
       if (gs.v != null && (typeof gs.v !== 'number' || gs.v !== 1)) return 'bad_gift_streak';
-      if (gs.lastDay != null && !validDateOrEmpty(gs.lastDay)) {
+      if (gs.lastDay != null &&
+          (typeof gs.lastDay !== 'string' || gs.lastDay.length > 10 ||
+           (gs.lastDay !== '' && !validDayKeyStrict(gs.lastDay)))) {
         return 'bad_gift_streak';
       }
       if (gs.day != null &&
@@ -916,6 +935,8 @@
            Math.floor(gs.day) !== gs.day || gs.day < 0 || gs.day > 7)) {
         return 'bad_gift_streak';
       }
+      if (typeof gs.day === 'number' && gs.day > 0 &&
+          (typeof gs.lastDay !== 'string' || !gs.lastDay)) return 'bad_gift_streak';
       if (gs.freezeAvailable != null && typeof gs.freezeAvailable !== 'boolean') {
         return 'bad_gift_streak';
       }
@@ -927,19 +948,28 @@
       if (rg.active != null && typeof rg.active !== 'boolean') return 'bad_return_gift';
       if (rg.day != null &&
           (typeof rg.day !== 'string' || rg.day.length > 10 ||
-           (rg.day !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(rg.day)))) {
+           (rg.day !== '' && !validDayKeyStrict(rg.day)))) {
         return 'bad_return_gift';
       }
       for (const k of ['lastClaimAt', 'serverActiveAt']) {
         if (rg[k] != null && (typeof rg[k] !== 'number' || !Number.isFinite(rg[k]) ||
             rg[k] < 0 || rg[k] > MAX_TIMESTAMP)) return 'bad_return_gift';
       }
+      if (rg.active === true) {
+        if (typeof rg.day !== 'string' || !validDayKeyStrict(rg.day)) return 'bad_return_gift';
+        if (typeof rg.lastClaimAt !== 'number' || rg.lastClaimAt <= 0) return 'bad_return_gift';
+        if (!isObj(rg.base)) return 'bad_return_gift';
+        for (const k of ['collected', 'troopsTrained', 'wins']) {
+          if (!hasOwn(rg.base, k)) return 'bad_return_gift';
+        }
+      }
       if (rg.base != null) {
         if (!isObj(rg.base)) return 'bad_return_gift';
         for (const k of ['collected', 'troopsTrained', 'wins']) {
           if (rg.base[k] == null) continue;
           const v = rg.base[k];
-          if (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > 1e9) {
+          if (typeof v !== 'number' || !Number.isFinite(v) ||
+              Math.floor(v) !== v || v < 0 || v > 1e9) {
             return 'bad_return_gift';
           }
         }
@@ -957,13 +987,17 @@
         if (ob[k] != null && (typeof ob[k] !== 'number' || !Number.isFinite(ob[k]) ||
             ob[k] < 0 || ob[k] > MAX_TIMESTAMP)) return 'bad_onboard';
       }
+      if (typeof ob.completedAt === 'number' && ob.completedAt > 0 && ob.step !== 7) {
+        return 'bad_onboard';
+      }
       if (ob.introShown != null && typeof ob.introShown !== 'boolean') return 'bad_onboard';
       if (ob.base != null) {
         if (!isObj(ob.base)) return 'bad_onboard';
         for (const k of ['collected', 'troopsTrained', 'attacks', 'wins', 'buildLevels', 'tasks']) {
-          if (ob.base[k] == null) continue;
+          if (!hasOwn(ob.base, k)) return 'bad_onboard';
           const v = ob.base[k];
-          if (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > 1e9) {
+          if (typeof v !== 'number' || !Number.isFinite(v) ||
+              Math.floor(v) !== v || v < 0 || v > 1e9) {
             return 'bad_onboard';
           }
         }

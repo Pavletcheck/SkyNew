@@ -160,6 +160,13 @@ const S = Sky.State;
   ok('village: ёлка остаётся декором, не добавляется в buildings/state',
     !/buildings\.push\(\{[^\n]*ny:/.test(village) &&
     /if \(nySpot && !this\.treeMoving\) list\.push/.test(village));
+  ok('village: treeMoving держит blockPan, endTreeMove/closeAll сбрасывают',
+    /if \(this\.placing \|\| this\.moving \|\| this\.treeMoving\) this\.blockPan = true;/.test(village) &&
+    /endTreeMove\(\) \{[\s\S]*?this\.treeMoving = null;[\s\S]*?this\.blockPan = false;/.test(village) &&
+    /closeAll\(\) \{[\s\S]*?this\.treeMoving = null;[\s\S]*?this\.blockPan = false;/.test(village));
+  ok('village: кэш nyTreeSpot проверяет занятость и для custom=false, есть фолбэк',
+    /spotFree\s*=/.test(village) && /spotFree\(this\._nySpot\)/.test(village) &&
+    /!this\.canTreeAt\(x, y\)/.test(village) && /bestD/.test(village));
   const eventsUi = read('js/ui/events.js');
   ok('UI события: есть подсказка о перестановке ёлки',
     /переставить/.test(eventsUi) && /ёлк/i.test(eventsUi));

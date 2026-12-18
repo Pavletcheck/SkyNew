@@ -1389,13 +1389,6 @@
       const customKey = hasCustom ? ht.x + ',' + ht.y : 'default';
       const key = [citadel.uid || '', citadel.x, citadel.y, w, h,
         (g.buildings || []).length, (g.obstacles || []).length, customKey].join('|');
-      if (this._nySpotKey === key && this._nySpot) {
-        // Пользовательская ёлка могла оказаться под перенесённым зданием —
-        // тогда пересчитываем позицию (фолбэк к месту у Цитадели).
-        if (!this._nySpot.custom || this.canTreeAt(Math.floor(this._nySpot.x), Math.floor(this._nySpot.y))) {
-          return this._nySpot;
-        }
-      }
       const inGrid = (x, y) => x > 0.6 && y > 0.6 && x < C.GRID - 0.6 && y < C.GRID - 0.6;
       const free = (x, y) => {
         if (!inGrid(x, y)) return false;
@@ -1412,6 +1405,15 @@
         }
         return true;
       };
+      const spotFree = (spot) => {
+        if (!spot) return false;
+        if (!free(spot.x, spot.y)) return false;
+        if (spot.custom && !this.canTreeAt(Math.floor(spot.x), Math.floor(spot.y))) return false;
+        return true;
+      };
+      if (this._nySpotKey === key && this._nySpot && spotFree(this._nySpot)) {
+        return this._nySpot;
+      }
       const bx = citadel.x, by = citadel.y;
       const cands = [
         [bx + w + 0.65, by + h * 0.62],
@@ -1435,7 +1437,21 @@
         }
       }
       if (!pick) {
-        for (const c of cands) { if (inGrid(c[0], c[1])) { pick = c; break; } }
+        // Ни один из угловых слотов у Цитадели не свободен — ищем
+        // ближайшую свободную клетку, чтобы не вернуть занятую позицию.
+        let best = null;
+        let bestD = Infinity;
+        for (let y = 0; y < C.GRID; y++) {
+          for (let x = 0; x < C.GRID; x++) {
+            if (!this.canTreeAt(x, y)) continue;
+            const d = Math.abs(x + 0.5 - bx) + Math.abs(y + 0.5 - by);
+            if (d < bestD) { bestD = d; best = [x + 0.5, y + 0.5]; }
+          }
+        }
+        if (best) pick = best;
+      }
+      if (!pick) {
+        for (const c of cands) { if (free(c[0], c[1])) { pick = c; break; } }
       }
       if (!pick) {
         pick = [Math.max(0.8, Math.min(C.GRID - 0.8, bx + w + 0.65)),
@@ -1466,7 +1482,7 @@
       this.updatePatrol(dt);
       this._stumpT = (this._stumpT || 0) + dt;
       if (this._stumpT > 2) { this._stumpT = 0; this.stripStumps(); }
-      if (this.placing || this.moving) this.blockPan = true;
+      if (this.placing || this.moving || this.treeMoving) this.blockPan = true;
       else this.blockPan = false;
     },
 

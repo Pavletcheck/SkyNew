@@ -220,13 +220,29 @@ async function matchCachedIndex() {
   return (await cache.match(indexUrl)) || (await cache.match(scopeUrl)) || null;
 }
 
+function isIndexNavigationPath(pathname) {
+  return pathname === '/' || pathname === '/index.html';
+}
+
+/* В shell-кэш index.html/«/» кладём только ответ для / или /index.html
+   и только если это действительно HTML игры (а не legal.html/заглушка). */
+async function isGameIndexResponse(res) {
+  try {
+    const type = (res.headers && res.headers.get && res.headers.get('content-type')) || '';
+    if (type && !/text\/html/i.test(type)) return false;
+    const text = await res.clone().text();
+    return /id\s*=\s*["']app["']/i.test(text) && /js\/main\.js/i.test(text);
+  } catch (e) { return false; }
+}
+
 async function handleNavigate(request) {
   try {
     const res = await fetch(request);
     if (res && res.ok && res.status === 200) {
       try {
-        const type = (res.headers && res.headers.get && res.headers.get('content-type')) || '';
-        if (!type || /text\/html/i.test(type)) {
+        let navPath = '';
+        try { navPath = new URL(request.url).pathname; } catch (e) { navPath = ''; }
+        if (isIndexNavigationPath(navPath) && await isGameIndexResponse(res)) {
           const cache = await caches.open(SHELL_CACHE);
           await cachePutOk(cache, absUrl('index.html', swBaseUrl()), res);
           await cachePutOk(cache, absUrl('./', swBaseUrl()), res);

@@ -809,23 +809,18 @@ async function handlePvpRequest(req, res, url, config, cloud, corsHeaders) {
       return true;
     }
 
-    /* Основной путь — непрозрачный opponentToken с проверкой HMAC.
-       Старый opponent=web:<id>/vk:<id> принимаем для совместимости с
-       уже установленными клиентами (ключи и так случайные). */
-    let opponentKey = '';
-    if (body.opponentToken != null) {
-      opponentKey = decodeOpponentToken(body.opponentToken, config) || '';
-      if (!opponentKey) {
-        sendJson(res, 400, { ok: false, error: 'bad_opponent_token' }, jsonHeaders);
-        return true;
-      }
-    } else {
-      const legacy = body.opponent == null ? '' : String(body.opponent);
-      if (!WEB_PLAYER_RE.test(legacy) && !VK_PLAYER_RE.test(legacy)) {
-        sendJson(res, 400, { ok: false, error: 'bad_opponent' }, jsonHeaders);
-        return true;
-      }
-      opponentKey = legacy;
+    /* Только непрозрачный opponentToken с проверкой HMAC/GCM.
+       Legacy opponent=web:<id>/vk:<id> больше не принимаем: иначе можно
+       атаковать любого игрока в обход выдачи токена. */
+    if (body.opponentToken == null || typeof body.opponentToken !== 'string' ||
+        !body.opponentToken) {
+      sendJson(res, 400, { ok: false, error: 'bad_opponent_token' }, jsonHeaders);
+      return true;
+    }
+    const opponentKey = decodeOpponentToken(body.opponentToken, config) || '';
+    if (!opponentKey) {
+      sendJson(res, 400, { ok: false, error: 'bad_opponent_token' }, jsonHeaders);
+      return true;
     }
     if (opponentKey === auth.player) {
       sendJson(res, 400, { ok: false, error: 'self_attack' }, jsonHeaders);

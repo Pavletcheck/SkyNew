@@ -22,9 +22,18 @@
 const DATA = require('./plausibility_data.js');
 const LEGACY_IDS = require('./legacy_ids.js').LEGACY_IDS;
 const dailyPrize = require('./daily_prize.js');
+const eventsModule = require('./events.js');
+const nyActivities = require('./ny_activities.js');
+const retentionModule = require('./retention.js');
+const timeModule = require('./time.js');
 
 const GRID = DATA.GRID;
 const ARMY_CAMP_CAP = [20, 30, 35, 40, 45, 50, 55, 60];
+const DAY_MS = 24 * 3600 * 1000;
+const EVENT_ACTIVE_DAYS = 26;
+const MAX_EXTRA_POINTS = 400;
+const DRIFT_POINTS = nyActivities.DRIFT_POINTS;
+const MAX_DRIFTS_TOTAL = nyActivities.MAX_DRIFTS_TOTAL;
 
 /* Абсолютные «потолки правдоподобия». Они заметно выше честных максимумов
    (TH10: 8.5M золота/эфира, 200k мрака, 99 уровень ≈ 247k опыта, реальные
@@ -59,6 +68,330 @@ function trapLimitFor(total) {
 function thDefFor(level) {
   const n = Math.max(1, Math.min(DATA.th.length, Math.floor(Number(level) || 1)));
   return DATA.th[n - 1];
+}
+
+function isValidDayKey(v) {
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const t = Date.parse(v + 'T00:00:00+03:00');
+  if (!Number.isFinite(t)) return false;
+  try {
+    return new Date(t + 3 * 3600 * 1000).toISOString().slice(0, 10) === v;
+  } catch (e) { return false; }
+}
+
+/* Событие/удержание: невозможные значения и подозрительные additive-поля.
+   Политика прежняя — не отклонять, а помечать trust.suspicious. */
+function checkEventNy26(save, opts, flags, nowMs) {
+  const es = save.eventNy26;
+  if (es == null) return;
+  if (!isObj(es)) { flags.add('event_state'); return; }
+  let eventNow = nowMs;
+  try {
+    if (isFiniteNum(opts.eventNowMs)) eventNow = opts.eventNowMs;
+    else if (isFiniteNum(opts.nowMs)) eventNow = opts.nowMs;
+    else eventNow = eventsModule.resolveNow();
+  } catch (e) { eventNow = nowMs; }
+  const todayKey = eventsModule.dayKeyOf(eventNow);
+
+  if (!eventsModule.isValidBaseline(es.base)) flags.add('event_base');
+  else {
+    const cur = eventsModule.activitySnapshot(save);
+    for (const k of eventsModule.BASE_KEYS) {
+      if (Number(es.base[k]) > Number(cur[k] || 0)) flags.add('event_base');
+    }
+  }
+  const prev = opts.prevSave;
+  if (isObj(prev) && isObj(prev.eventNy26) &&
+      eventsModule.baselineChanged(prev.eventNy26, es)) {
+    flags.add('event_baseline_changed');
+  }
+  if (opts.eventBaselineChanged === true) flags.add('event_baseline_changed');
+
+  if (es.at != null) {
+    if (!isFiniteNum(es.at) || !Number.isInteger(es.at) || es.at < 0 ||
+        es.at > eventNow + 5 * 60 * 1000) flags.add('event_state');
+  }
+  if (es.shared != null && typeof es.shared !== 'boolean') flags.add('event_state');
+  if (es.intro != null && typeof es.intro !== 'boolean') flags.add('event_state');
+
+  const dr = (es.drifts != null) ? es.drifts : null;
+  const driftTotal = (isObj(dr) && isFiniteNum(dr.total)) ? Math.floor(dr.total) : 0;
+  if (es.extraPoints != null) {
+    const ep = es.extraPoints;
+    if (!isFiniteNum(ep) || !Number.isInteger(ep) || ep < 0 || ep > MAX_EXTRA_POINTS) {
+      flags.add('event_extra_points');
+    } else if (ep > driftTotal * DRIFT_POINTS) {
+      flags.add('event_extra_points');
+    }
+  }
+  if (dr != null) {
+    if (!isObj(dr)) {
+      flags.add('event_drifts');
+    } else {
+      if (dr.day != null && (typeof dr.day !== 'string' ||
+          (dr.day !== '' && !isValidDayKey(dr.day)) || (dr.day && dr.day > todayKey))) {
+        flags.add('event_drifts');
+      }
+      if (dr.total != null && (!isFiniteNum(dr.total) || !Number.isInteger(dr.total) ||
+          dr.total < 0 || dr.total > MAX_DRIFTS_TOTAL)) {
+        flags.add('event_drifts');
+      }
+      let allowedTotal = EVENT_ACTIVE_DAYS * 3;
+      if (isFiniteNum(eventNow)) {
+        if (eventNow < eventsModule.STARTS_AT) {
+          allowedTotal = 0;
+        } else {
+          const end = Math.min(eventNow, eventsModule.ENDS_AT);
+          const endKey = eventsModule.dayKeyOf(end);
+          const startMs = Date.parse(eventsModule.DOORS_START_DAY + 'T00:00:00+03:00');
+          const endMs = Date.parse(endKey + 'T00:00:00+03:00');
+          const days = Math.max(1, Math.min(EVENT_ACTIVE_DAYS,
+            Math.round((endMs - startMs) / DAY_MS) + 1));
+          allowedTotal = days * 3;
+        }
+        if (isFiniteNum(dr.total) && dr.total > allowedTotal) flags.add('event_drifts_spike');
+        if (eventNow < eventsModule.STARTS_AT &&
+            (driftTotal > 0 ||
+             (Array.isArray(dr.cells) && dr.cells.length > 0) ||
+             (Array.isArray(dr.cleared) && dr.cleared.length > 0))) {
+          flags.add('event_drifts_spike');
+        }
+      }
+      if (isObj(prev) && isObj(prev.eventNy26) && isObj(prev.eventNy26.drifts) &&
+          isFiniteNum(dr.total) && dr.total < (Number(prev.eventNy26.drifts.total) || 0)) {
+        flags.add('event_drifts');
+      }
+      if (Array.isArray(dr.cells)) {
+        if (dr.cells.length > nyActivities.DRIFTS_PER_DAY) flags.add('event_drifts');
+        for (const c of dr.cells) {
+          if (!Array.isArray(c) || c.length !== 2 ||
+              !isFiniteNum(c[0]) || !isFiniteNum(c[1]) ||
+              !Number.isInteger(c[0]) || !Number.isInteger(c[1]) ||
+              c[0] < 0 || c[1] < 0 || c[0] >= GRID || c[1] >= GRID) {
+            flags.add('event_drifts');
+          }
+        }
+      } else if (dr.cells != null) flags.add('event_drifts');
+      if (Array.isArray(dr.cleared)) {
+        const cellCount = Array.isArray(dr.cells) ? dr.cells.length : 0;
+        const seen = new Set();
+        for (const v of dr.cleared) {
+          if (!isFiniteNum(v) || !Number.isInteger(v) || v < 0 ||
+              v >= nyActivities.DRIFTS_PER_DAY || v >= cellCount || seen.has(v)) {
+            flags.add('event_drifts');
+          } else {
+            seen.add(v);
+          }
+        }
+        if (isFiniteNum(dr.total) && dr.cleared.length > dr.total) flags.add('event_drifts');
+      } else if (dr.cleared != null) flags.add('event_drifts');
+    }
+  }
+  if (es.boss != null) {
+    if (!isObj(es.boss)) {
+      flags.add('event_boss');
+    } else {
+      const b = es.boss;
+      const checks = [
+        ['stars', 0, 3], ['best', 0, 100], ['attempts', 0, 100000],
+        ['last', 0, 4102444800000]
+      ];
+      for (const c of checks) {
+        const v = b[c[0]];
+        if (v == null) continue;
+        if (!isFiniteNum(v) || !Number.isInteger(v) || v < c[1] || v > c[2]) {
+          flags.add('event_boss');
+        }
+      }
+      const stars = Number(b.stars) || 0;
+      const attempts = Number(b.attempts) || 0;
+      const best = Number(b.best) || 0;
+      const last = Number(b.last) || 0;
+      if (isFiniteNum(eventNow) && eventNow < eventsModule.BOSS_STARTS_AT &&
+          (stars > 0 || attempts > 0 || best > 0 || last > 0)) {
+        flags.add('event_boss');
+      }
+      if (stars > 0 && attempts <= 0) flags.add('event_boss');
+      if (stars > 0 && best <= 0) flags.add('event_boss');
+      if (last > eventNow + 5 * 60 * 1000) flags.add('event_boss');
+    }
+  }
+  if (es.shared === true && isFiniteNum(eventNow)) {
+    let phase = '';
+    try { phase = eventsModule.phaseAt(eventNow); } catch (e) { phase = ''; }
+    if (phase === 'disabled' || phase === 'ended' || phase === 'upcoming' ||
+        eventNow < eventsModule.STARTS_AT || eventNow > eventsModule.CATCHUP_ENDS_AT) {
+      flags.add('event_shared');
+    }
+  }
+}
+
+function checkLedgerKeys(map, eventNow, flags) {
+  if (!isObj(map)) return;
+  let todayKey = '';
+  let weekKey = '';
+  try { todayKey = eventsModule.dayKeyOf(eventNow); } catch (e) { todayKey = ''; }
+  try { weekKey = timeModule.serverWeekKey(eventNow); } catch (e) { weekKey = ''; }
+  for (const k of Object.keys(map)) {
+    if (!map[k]) continue;
+    if (k.indexOf('event:') === 0) {
+      let res = null;
+      try { res = eventsModule.resolveKey(k, eventNow); } catch (e) { res = null; }
+      if (!res || (!res.ok && !['not_eligible', 'event_upcoming', 'event_ended', 'event_disabled']
+        .includes(res.error))) {
+        flags.add('reward_ledger_bad');
+      }
+      const m = /^event:ny26:snowball:(\d{4}-\d{2}-\d{2})$/.exec(k);
+      if (m && (!isValidDayKey(m[1]) || (todayKey && m[1] > todayKey))) {
+        flags.add('reward_ledger_future');
+      }
+      continue;
+    }
+    let m = /^streak:(\d{4}-\d{2}-\d{2}):([1-7])(:f)?$/.exec(k);
+    if (m) {
+      if (!isValidDayKey(m[1])) flags.add('reward_ledger_bad');
+      else if (todayKey && m[1] > todayKey) flags.add('reward_ledger_future');
+      continue;
+    }
+    if (k.indexOf('streak:') === 0) { flags.add('reward_ledger_bad'); continue; }
+    m = /^return:gift:(\d{4}-\d{2}-\d{2})$/.exec(k);
+    if (m) {
+      if (!isValidDayKey(m[1])) flags.add('reward_ledger_bad');
+      else if (todayKey && m[1] > todayKey) flags.add('reward_ledger_future');
+      continue;
+    }
+    m = /^return:quest:(\d{4}-\d{2}-\d{2}):([a-z0-9_]+)$/.exec(k);
+    if (m) {
+      if (!isValidDayKey(m[1]) || !retentionModule.RETURN_QUESTS.some(function (q) { return q.id === m[2]; })) {
+        flags.add('reward_ledger_bad');
+      } else if (todayKey && m[1] > todayKey) {
+        flags.add('reward_ledger_future');
+      }
+      continue;
+    }
+    if (k.indexOf('return:') === 0) { flags.add('reward_ledger_bad'); continue; }
+    m = /^onboard:(\d{1,2})$/.exec(k);
+    if (m) {
+      const n = Number(m[1]);
+      if (!Number.isInteger(n) || n < 1 || n > retentionModule.ONBOARD_STEPS.length) {
+        flags.add('reward_ledger_bad');
+      }
+      continue;
+    }
+    if (k.indexOf('onboard:') === 0) { flags.add('reward_ledger_bad'); continue; }
+    m = /^rating:week:(\d{4}-W\d{2})$/.exec(k);
+    if (m) {
+      if (!/^\d{4}-W\d{2}$/.test(m[1])) flags.add('reward_ledger_bad');
+      else if (weekKey && m[1] > weekKey) flags.add('reward_ledger_future');
+      continue;
+    }
+    if (k.indexOf('rating:week:') === 0) { flags.add('reward_ledger_bad'); continue; }
+  }
+}
+
+function checkRetentionAdditive(save, flags, nowMs) {
+  const now = isFiniteNum(nowMs) ? nowMs : Date.now();
+  if (save.holidayTree != null) {
+    const ht = save.holidayTree;
+    if (!isObj(ht) || !isFiniteNum(ht.x) || !isFiniteNum(ht.y) ||
+        !Number.isInteger(ht.x) || !Number.isInteger(ht.y) ||
+        ht.x < 0 || ht.y < 0 || ht.x >= GRID || ht.y >= GRID) {
+      flags.add('holiday_tree');
+    }
+  }
+  const cur = eventsModule.activitySnapshot(save);
+  const stats = isObj(save.stats) ? save.stats : {};
+  cur.collected = Math.max(0, Math.floor(Number(stats.collected) || 0));
+  cur.troopsTrained = Math.max(0, Math.floor(Number(stats.troopsTrained) || 0));
+  if (save.returnGift != null) {
+    const rg = save.returnGift;
+    if (!isObj(rg)) {
+      flags.add('return_gift');
+    } else {
+      if (rg.active != null && typeof rg.active !== 'boolean') flags.add('return_gift');
+      if (rg.day != null && (typeof rg.day !== 'string' ||
+          (rg.day !== '' && !isValidDayKey(rg.day)))) flags.add('return_gift');
+      for (const k of ['lastClaimAt', 'serverActiveAt']) {
+        if (rg[k] != null && (!isFiniteNum(rg[k]) || rg[k] < 0 ||
+            rg[k] > now + 5 * 60 * 1000)) flags.add('return_gift');
+      }
+      if (rg.active === true) {
+        if (typeof rg.day !== 'string' || !isValidDayKey(rg.day) ||
+            !(Number(rg.lastClaimAt) > 0) || !isObj(rg.base)) {
+          flags.add('return_gift');
+        }
+      }
+      if (rg.base != null) {
+        if (!isObj(rg.base)) flags.add('return_gift');
+        else {
+          for (const k of ['collected', 'troopsTrained', 'wins']) {
+            if (rg.base[k] == null) continue;
+            const v = rg.base[k];
+            if (!isFiniteNum(v) || !Number.isInteger(v) || v < 0 || v > 1e9) {
+              flags.add('return_gift');
+            } else if (v > cur[k]) {
+              flags.add('return_gift');
+            }
+          }
+        }
+      }
+    }
+  }
+  if (save.onboard != null) {
+    const ob = save.onboard;
+    if (!isObj(ob)) {
+      flags.add('onboard');
+    } else {
+      if (ob.step != null && (!isFiniteNum(ob.step) || !Number.isInteger(ob.step) ||
+          ob.step < 0 || ob.step > retentionModule.ONBOARD_STEPS.length)) {
+        flags.add('onboard');
+      }
+      for (const k of ['startedAt', 'completedAt']) {
+        if (ob[k] != null && (!isFiniteNum(ob[k]) || ob[k] < 0 ||
+            ob[k] > now + 5 * 60 * 1000)) flags.add('onboard');
+      }
+      if (ob.introShown != null && typeof ob.introShown !== 'boolean') flags.add('onboard');
+      if (Number(ob.step) > 0 && !(Number(ob.startedAt) > 0)) flags.add('onboard');
+      if (Number(ob.completedAt) > 0 && Number(ob.step) !== retentionModule.ONBOARD_STEPS.length) {
+        flags.add('onboard');
+      }
+      if (ob.base != null) {
+        if (!isObj(ob.base)) flags.add('onboard');
+        else {
+          for (const k of ['collected', 'troopsTrained', 'attacks', 'wins', 'buildLevels', 'tasks']) {
+            if (ob.base[k] == null) continue;
+            const v = ob.base[k];
+            if (!isFiniteNum(v) || !Number.isInteger(v) || v < 0 || v > 1e9) {
+              flags.add('onboard');
+            } else if (v > Number(cur[k] || 0)) {
+              flags.add('onboard');
+            }
+          }
+        }
+      }
+    }
+  }
+  if (save.giftStreak != null) {
+    const gs = save.giftStreak;
+    if (!isObj(gs)) flags.add('retention_fields');
+    else {
+      if (gs.day != null && (!isFiniteNum(gs.day) || !Number.isInteger(gs.day) ||
+          gs.day < 0 || gs.day > retentionModule.STREAK_CYCLE)) flags.add('retention_fields');
+      if (gs.lastDay != null) {
+        if (typeof gs.lastDay !== 'string' ||
+            (gs.lastDay !== '' && !isValidDayKey(gs.lastDay))) flags.add('retention_fields');
+        else if (gs.lastDay) {
+          try {
+            const today = timeModule.serverDayKey(now);
+            if (gs.lastDay > today) flags.add('reward_ledger_future');
+          } catch (e) { /* ignore */ }
+        }
+      }
+      if (gs.freezeAvailable != null && typeof gs.freezeAvailable !== 'boolean') {
+        flags.add('retention_fields');
+      }
+    }
+  }
 }
 
 function pveStarsTotal(pve, flags) {
@@ -473,9 +806,15 @@ function evaluateSave(save, options) {
 
   /* Дельта между ревизиями: пороги щедрые, учитывают офлайн-добычу,
      награды, рекламу, бурсты и оплаченные алмазы (paidGems). */
+  const baseNowMs = isFiniteNum(opts.nowMs) ? opts.nowMs : Date.now();
+  checkEventNy26(save, opts, flags, baseNowMs);
+  if (isObj(save.rewardLedger)) checkLedgerKeys(save.rewardLedger, baseNowMs, flags);
+  if (isObj(save.xpAwards)) checkLedgerKeys(save.xpAwards, baseNowMs, flags);
+  checkRetentionAdditive(save, flags, baseNowMs);
+
   const prev = opts.prevSave;
   if (isObj(prev)) {
-    const nowMs = isFiniteNum(opts.nowMs) ? opts.nowMs : Date.now();
+    const nowMs = baseNowMs;
     let prevMs = 0;
     if (opts.prevUpdatedAt) {
       const parsed = Date.parse(String(opts.prevUpdatedAt));

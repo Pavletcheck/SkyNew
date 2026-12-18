@@ -52,6 +52,21 @@ function isPlainObject(value) {
   return !!value && typeof value === 'object' && !Array.isArray(value);
 }
 
+function cleanReturnMeta(meta) {
+  if (!isPlainObject(meta)) return null;
+  const at = Number(meta.at);
+  const absentMs = Number(meta.absentMs);
+  const claimedAt = Number(meta.claimedAt);
+  const prev = Number(meta.prevUpdatedAt);
+  return {
+    at: Number.isFinite(at) && at > 0 ? Math.floor(at) : 0,
+    prevUpdatedAt: Number.isFinite(prev) && prev > 0 ? Math.floor(prev) : 0,
+    absentMs: Number.isFinite(absentMs) && absentMs > 0 ? Math.floor(absentMs) : 0,
+    dayKey: typeof meta.dayKey === 'string' ? meta.dayKey.slice(0, 10) : '',
+    claimedAt: Number.isFinite(claimedAt) && claimedAt > 0 ? Math.floor(claimedAt) : 0
+  };
+}
+
 function readJson(file, fallback) {
   let raw;
   try {
@@ -799,6 +814,7 @@ class CloudStore {
     if (record.snowball != null) {
       record.snowball = normalizeSnowballState(record.snowball, this._now());
     }
+    if (record.returnMeta != null) record.returnMeta = cleanReturnMeta(record.returnMeta);
     const sig = this._statSig(file);
     const fileName = path.basename(file);
     const existing = this._entries.get(String(player));
@@ -966,7 +982,8 @@ class CloudStore {
       rev: record.rev,
       updated_at: record.updated_at,
       save: record.save,
-      credited: injected.credited
+      credited: injected.credited,
+      returnMeta: cleanReturnMeta(retentionModule.effectiveReturnMeta(record, this._now()))
     };
   }
 
@@ -1073,7 +1090,8 @@ class CloudStore {
       ratingWeek: record.ratingWeek != null ? normalizeRatingWeek(record.ratingWeek) : null,
       snowball: record.snowball != null
         ? normalizeSnowballState(record.snowball, this._now())
-        : null
+        : null,
+      returnMeta: cleanReturnMeta(retentionModule.effectiveReturnMeta(record, this._now()))
     };
   }
 
@@ -1410,10 +1428,9 @@ class CloudStore {
 
   put(player, rev, save) {
     migrateLegacySave(save);
-    /* Снимок старта участия в событии: сервер создаёт его при первом
-       сохранении в окне события, если клиент ещё не успел. */
-    try { eventsModule.prepareSave(save); } catch (e) { /* ignore */ }
-    const problem = saveProblem(save, this.maxBytes);
+    /* Базовая строгая проверка сейва (включая eventNy26/base) до любых
+       серверных подстановок. */
+    let problem = saveProblem(save, this.maxBytes);
     if (problem) return { ok: false, error: problem };
 
     const expected = Number(rev);
@@ -1427,11 +1444,27 @@ class CloudStore {
       return { ok: false, error: 'conflict', rev: record.rev, updated_at: record.updated_at };
     }
 
+    const nowMs = this._now();
+    const prevSave = record && isPlainObject(record.save) ? record.save : null;
+    const prevUpdatedAt = record ? record.updated_at : null;
+    const prevEvent = prevSave && isPlainObject(prevSave.eventNy26) ? prevSave.eventNy26 : null;
+    let eventBaselineChanged = false;
+    if (prevEvent && isPlainObject(save.eventNy26)) {
+      try { eventBaselineChanged = eventsModule.baselineChanged(prevEvent, save.eventNy26); }
+      catch (e) { eventBaselineChanged = false; }
+    }
+
+    /* Снимок старта участия в событии и защита серверного baseline:
+       prepareSave фиксирует уже сохранённый baseline (prevEvent), а при его
+       отсутствии в окне события создаёт снимок сам, с реальным временем. */
+    try { eventsModule.prepareSave(save, nowMs, undefined, prevEvent); } catch (e) { /* ignore */ }
+    problem = saveProblem(save, this.maxBytes);
+    if (problem) return { ok: false, error: problem };
+
     /* Смена/установка имени: запрещённые слова и уникальность. Неизменное
        старое имя не перепроверяем, чтобы не блокировать синхронизацию
        легаси-сейвов с дублями. */
-    const prevName = record && isPlainObject(record.save) && typeof record.save.name === 'string'
-      ? record.save.name : '';
+    const prevName = prevSave && typeof prevSave.name === 'string' ? prevSave.name : '';
     const incomingName = typeof save.name === 'string' ? save.name : '';
     if (incomingName && (!record || incomingName.trim() !== prevName.trim())) {
       const named = validateName(incomingName);
@@ -1456,11 +1489,9 @@ class CloudStore {
     /* Фиксация отсутствия 3+ дней по серверной метке record.updated_at
        ДО того, как она будет обновлена этим сохранением. */
     if (record) {
-      try { retentionModule.noteActivity(record, Date.now()); } catch (e) { /* ignore */ }
+      try { retentionModule.noteActivity(record, nowMs); } catch (e) { /* ignore */ }
     }
-    const now = new Date().toISOString();
-    const prevSave = record && isPlainObject(record.save) ? record.save : null;
-    const prevUpdatedAt = record ? record.updated_at : null;
+    const now = new Date(nowMs).toISOString();
     const next = record || {
       version: CLOUD_VERSION,
       player: String(player),
@@ -1472,7 +1503,6 @@ class CloudStore {
     };
 
     const injected = this._inject(next, save);
-    const nowMs = this._now();
     if (prevSave) {
       applyTrophyUpdate(next, prevSave.trophies, save.trophies, nowMs);
     } else {
@@ -1496,7 +1526,9 @@ class CloudStore {
       prevSave: prevSave,
       prevUpdatedAt: prevUpdatedAt,
       paidGems: injected.credited,
-      nowMs: Date.parse(now) || Date.now()
+      nowMs: nowMs,
+      eventNowMs: eventsModule.resolveNow(nowMs),
+      eventBaselineChanged: eventBaselineChanged
     });
     if (trust.suspicious) {
       next.trust = {
@@ -1515,7 +1547,8 @@ class CloudStore {
       rev: next.rev,
       updated_at: next.updated_at,
       credited: injected.credited,
-      orders: injected.orders
+      orders: injected.orders,
+      returnMeta: cleanReturnMeta(retentionModule.effectiveReturnMeta(next, nowMs))
     };
   }
 }

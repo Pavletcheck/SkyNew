@@ -594,6 +594,12 @@
         (dp.lastDay === '' || /^\d{4}-\d{2}-\d{2}$/.test(dp.lastDay))) ? dp.lastDay : '';
       g.dailyPrize = { v: 1, lastDay: lastDay, day: lastDay ? day : 0 };
     }
+    if (isObj(save.holidayTree)) {
+      const v = clone(save.holidayTree);
+      if (isObj(v)) g.holidayTree = v;
+    } else if (Object.prototype.hasOwnProperty.call(save, 'holidayTree') && save.holidayTree == null) {
+      try { delete g.holidayTree; } catch (e) { /* ignore */ }
+    }
     if (isObj(save.giftStreak)) {
       const v = clone(save.giftStreak);
       if (isObj(v)) g.giftStreak = v;
@@ -605,6 +611,14 @@
     if (isObj(save.onboard)) {
       const v = clone(save.onboard);
       if (isObj(v)) g.onboard = v;
+    }
+    /* Будущие additive-поля (dailyPrize и т.п.) не теряем при применении
+       серверного сейва, даже если модуль ещё не знает их форму. */
+    for (const extraKey of ['dailyPrize', 'dailyGift']) {
+      if (Object.prototype.hasOwnProperty.call(save, extraKey) && save[extraKey] !== undefined) {
+        const v = clone(save[extraKey]);
+        if (v !== undefined) g[extraKey] = v;
+      }
     }
     if (typeof save.shieldUntil === 'number' && Number.isFinite(save.shieldUntil) && save.shieldUntil >= 0) {
       g.shieldUntil = save.shieldUntil;

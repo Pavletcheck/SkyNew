@@ -250,6 +250,9 @@ ALLOWED_ORIGINS=https://game.example.com
 # BACKUP_REMOTE=backup@host:/srv/skynew-backups  # офсайт-копия (rsync/cp)
 # BACKUP_KEEP_DAYS=14
 # PVP_TOKEN_SECRET=...      # отдельный секрет GCM-токенов PvP
+# NY_EVENT_DISABLED=1       # kill switch события ny2026 (fail-closed)
+# NY_EVENT_TEST=1 / NY_EVENT_NOW=2026-12-25T12:00:00+03:00  # ТОЛЬКО dev/test,
+#                           # в production игнорируются (не задавать на VPS)
 ```
 
 - `VK_APP_ID` — ID приложения/игры (Настройки → адрес приложения).
@@ -275,7 +278,7 @@ systemctl status skynew-pay --no-pager
 
 curl -fsS  http://127.0.0.1:8787/health     # {"ok":true} — локально
 curl -fsS  https://game.example.com/health  # то же самое через Caddy
-curl -fsS  http://127.0.0.1:8787/time       # {ok, now, dayKey, weekKey}
+curl -fsS  http://127.0.0.1:8787/time       # {ok, now, dayKey, weekKey, event}
 curl -fsS  http://127.0.0.1:8787/leaderboard
 curl -fsS  http://127.0.0.1:8787/payments/status
 curl -sSI  https://game.example.com/        # 200, HSTS, nosniff, Cache-Control: no-cache
@@ -426,7 +429,8 @@ ssh root@203.0.113.10 \
 Статика заменяется целиком, данные платежей не трогаются:
 
 ```bash
-# локально
+# локально: проверки и сборка (server/economy/events/retention/plausibility входят в server/*.js)
+node tools/run_all_tests.js --validate
 node tools/build_release.js --out dist --allow-large
 tar -czf skynew-dist.tar.gz -C dist .
 scp skynew-dist.tar.gz root@203.0.113.10:/tmp/skynew/

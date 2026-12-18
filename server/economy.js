@@ -810,8 +810,28 @@ function eligibility(specOrKey, save, nowMs, record) {
   return { ok: false, error: 'bad_key' };
 }
 
-/* Уже получено? Серверный журнал, клиентский rewardLedger/xpAwards и
- * предметные флаги (achievements[id], claimed у слота/приказа).
+/* Награды, для которых источник истины — только серверный
+ * record.economy.ledger. Локальный save.rewardLedger/xpAwards можно
+ * подделать, поэтому он не даёт already/награду. Сюда же попадают новые
+ * daily-ключи (daily:*, dailyPrize*), когда их добавит каталог. */
+function isServerLedgerOnly(spec) {
+  if (!spec || !spec.ok) return false;
+  if (spec.serverAuthoritative === true) return true;
+  const kind = String(spec.kind || '');
+  const key = String(spec.key || '');
+  if (spec.event === eventsModule.EVENT_ID || /^event_/.test(kind) ||
+      key.indexOf('event:') === 0) return true;
+  if (kind === 'rating_week' || key.indexOf('rating:week:') === 0) return true;
+  if (retentionModule.isRetentionSpec(spec)) return true;
+  if (/^(streak|return_gift|return_quest|onboard)$/.test(kind)) return true;
+  if (/^(streak:|return:|onboard:)/.test(key)) return true;
+  if (/^(daily:|dailyPrize:|daily_prize:)/.test(key)) return true;
+  if (kind === 'dailyPrize' || kind === 'daily_prize') return true;
+  return false;
+}
+
+/* Уже получено? Серверный журнал; для не-серверных наград также
+ * клиентский rewardLedger/xpAwards и предметные флаги.
  * Возвращает сохранённую награду или null. */
 function alreadyReward(spec, save, record, nowMs) {
   if (!spec || !spec.ok) return null;
@@ -821,10 +841,8 @@ function alreadyReward(spec, save, record, nowMs) {
     const entry = ledger[spec.key];
     return cleanReward(entry && entry.reward ? entry.reward : spec.reward);
   }
-  /* Новый ежедневный приз: локальный save.rewardLedger не доказательство —
-     только серверный ledger (офлайн-клеймы сверяются в cloud.put). */
-  if (spec.kind === 'daily_prize') return null;
-  if (isPlainObject(save)) {
+  const serverOnly = isServerLedgerOnly(spec);
+  if (isPlainObject(save) && !serverOnly) {
     if (isPlainObject(save.rewardLedger) && hasOwn(save.rewardLedger, spec.key) &&
         save.rewardLedger[spec.key]) {
       const entry = save.rewardLedger[spec.key];
@@ -833,7 +851,9 @@ function alreadyReward(spec, save, record, nowMs) {
     if (isPlainObject(save.xpAwards) && hasOwn(save.xpAwards, spec.key) && save.xpAwards[spec.key]) {
       return cleanReward(spec.reward);
     }
-    if (spec.kind === 'achievement') {
+  }
+  if (isPlainObject(save)) {
+    if (!serverOnly && spec.kind === 'achievement') {
       const bag = isPlainObject(save.achievements) ? save.achievements : null;
       if (bag && bag[spec.id]) return cleanReward(spec.reward);
     }
@@ -843,7 +863,7 @@ function alreadyReward(spec, save, record, nowMs) {
         ? day.tasks[spec.id] : null;
       if (slot && slot.claimed && day.day === spec.date) return cleanReward(spec.reward);
     }
-    if (spec.kind === 'weekly') {
+    if (!serverOnly && spec.kind === 'weekly') {
       const day = isPlainObject(save.daily) ? save.daily : null;
       const slot = day && isPlainObject(day.weekly) && isPlainObject(day.weekly[spec.id])
         ? day.weekly[spec.id] : null;
@@ -852,7 +872,7 @@ function alreadyReward(spec, save, record, nowMs) {
         return cleanReward(spec.reward);
       }
     }
-    if (spec.kind === 'order') {
+    if (!serverOnly && spec.kind === 'order') {
       const o = isPlainObject(save.dailyOrder) ? save.dailyOrder : null;
       if (o && o.claimed && o.day === spec.date && o.id === spec.id) {
         return cleanReward(spec.reward);
@@ -1432,7 +1452,6 @@ async function handleEconomyRequest(req, res, url, config, cloud, store, corsHea
           rev: stateRev(auth, cloud),
           save: mutatedSave
         }, headers);
-        return true;
       }
       const error = (upd && upd.error) || 'claim_failed';
       if (error === 'flagged') {
@@ -1612,5 +1631,6 @@ module.exports = {
   authFromBody,
   hydrateSpecForServer,
   handleEconomyRequest,
-  buildLeaderboard
+  buildLeaderboard,
+  isServerLedgerOnly
 };

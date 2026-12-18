@@ -221,13 +221,16 @@
           let council = pb.councilCount != null ? n(pb.councilCount) : n(pb.council);
           if (pb.councilCount != null) council = Math.max(0, council - orderReady);
           const achievements = pb.achCount != null ? n(pb.achCount) : n(pb.achievements);
+          const eventReady = n(pb.eventReady);
           const orderUnpicked = !!pb.orderUnpicked;
           const total = pb.rewardsTotal != null ? n(pb.rewardsTotal)
-            : (pb.total != null ? n(pb.total) : council + achievements + orderReady);
-          if (pb.rewardsTotal != null || pb.councilCount != null || pb.achCount != null || pb.orderUnpicked != null) {
+            : (pb.total != null ? n(pb.total) : council + achievements + orderReady + eventReady);
+          if (pb.rewardsTotal != null || pb.councilCount != null || pb.achCount != null ||
+              pb.eventReady != null || pb.orderUnpicked != null) {
             return {
               council: council,
               achievements: achievements,
+              event: eventReady,
               orderReady: orderReady,
               orderUnpicked: orderUnpicked,
               total: total
@@ -264,12 +267,20 @@
         else orderUnpicked = true;
       }
     } catch (e) { /* тихо */ }
+    let eventReady = 0;
+    try {
+      if (Sky.Events && typeof Sky.Events.readySummary === 'function') {
+        const es = Sky.Events.readySummary();
+        eventReady = Math.max(0, Math.floor(Number(es && es.ready) || 0));
+      }
+    } catch (e) { eventReady = 0; }
     return {
       council: council,
       achievements: achievements,
+      event: eventReady,
       orderReady: orderReady,
       orderUnpicked: orderUnpicked,
-      total: council + achievements + orderReady
+      total: council + achievements + orderReady + eventReady
     };
   }
 
@@ -373,9 +384,11 @@
     if (refs.trophyPill) refs.trophyPill.addEventListener('click', function () { openProgressHub('battles'); });
     refs.rewardsTarget = 'rewards';
     if (refs.rewardsBtn) refs.rewardsBtn.addEventListener('click', function () {
-      /* Кнопка «Награды» ведёт туда, где есть что забрать: готовые дела
-         Совета/приказ — в «Задания», достижения — в «Награды». */
-      if (refs.rewardsTarget === 'quests') openProgressHub('quests');
+      /* Кнопка «Награды» ведёт туда, где есть что забрать: событие — в
+         «Сейчас» (карточка события), дела Совета/приказ — в «Задания»,
+         достижения — в «Награды». */
+      if (refs.rewardsTarget === 'now') openProgressHub('now');
+      else if (refs.rewardsTarget === 'quests') openProgressHub('quests');
       else openProgressHub('rewards');
     });
     const builders = root.querySelector('[data-pill="builders"]');
@@ -438,18 +451,22 @@
       }
       const councilN = Math.max(0, parseInt(b.council, 10) || 0);
       const achN = Math.max(0, parseInt(b.achievements, 10) || 0);
+      const eventN = Math.max(0, parseInt(b.event, 10) || 0);
       const orderN = Math.max(0, parseInt(b.orderReady, 10) || 0);
       const parts = ['дела Совета: ' + councilN, 'достижения: ' + achN];
+      if (eventN > 0) parts.push('событие: ' + eventN);
       if (orderN > 0) parts.push('приказ дня готов');
       else if (orderUnpicked) parts.push('приказ дня не выбран');
-      /* Готовые дела Совета/приказ — в «Задания»; если готовы только
-         достижения — в «Награды»; невыбранный приказ ведёт в «Задания»
-         лишь когда других доступных наград нет. */
+      /* Готовые награды события видны/забираются на вкладке «Сейчас»
+         (карточка события + «Забрать всё»), поэтому при них ведём туда.
+         Иначе: дела Совета/приказ — в «Задания», достижения — в «Награды». */
       let target = 'rewards';
-      if (councilN > 0 || orderN > 0) target = 'quests';
+      if (eventN > 0) target = 'now';
+      else if (councilN > 0 || orderN > 0) target = 'quests';
       else if (orderUnpicked && achN <= 0) target = 'quests';
       refs.rewardsTarget = target;
-      const dest = target === 'quests' ? 'Открыть раздел «Задания»' : 'Открыть вкладку «Награды»';
+      const dest = target === 'now' ? 'Открыть раздел «Сейчас»'
+        : (target === 'quests' ? 'Открыть раздел «Задания»' : 'Открыть вкладку «Награды»');
       const title = (has
         ? ('Награды: доступно ' + total + ' (' + parts.join(', ') + ')')
         : (orderUnpicked ? 'Награды: выбери приказ дня (' + parts.join(', ') + ')' : 'Награды: всё получено')) +

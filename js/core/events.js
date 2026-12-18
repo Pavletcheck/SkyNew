@@ -811,10 +811,16 @@
   }
   E.specForKey = specForKey;
 
+  function unavailableError(st) {
+    if (!st || !st.enabled || st.phase === 'disabled') return 'event_disabled';
+    if (st.phase === 'upcoming') return 'event_upcoming';
+    return 'event_ended';
+  }
+
   function localEligible(spec, g) {
     const st = E.state();
     if (!st.enabled || (st.phase !== 'active' && st.phase !== 'catchup')) {
-      return { ok: false, error: st.phase === 'upcoming' ? 'event_upcoming' : 'event_ended' };
+      return { ok: false, error: unavailableError(st) };
     }
     if (!g) return { ok: false, error: 'no_game' };
     if (spec.kind === 'event_door') {
@@ -887,7 +893,7 @@
     const st = E.state();
     if (!st.enabled || (st.phase !== 'active' && st.phase !== 'catchup')) {
       return Promise.resolve({
-        ok: false, error: st.phase === 'upcoming' ? 'event_upcoming' : 'event_ended',
+        ok: false, error: unavailableError(st),
         key: spec.key
       });
     }
@@ -920,7 +926,7 @@
     }
     const st = E.state();
     if (!st.enabled || (st.phase !== 'active' && st.phase !== 'catchup')) {
-      return Promise.resolve({ ok: false, error: st.phase === 'upcoming' ? 'event_upcoming' : 'event_ended', key: key });
+      return Promise.resolve({ ok: false, error: unavailableError(st), key: key });
     }
     if (st.dayKey < door.dayKey) {
       return Promise.resolve({ ok: false, error: 'door_future', key: key });
@@ -952,7 +958,7 @@
     }
     const st = E.state();
     if (!st.enabled || (st.phase !== 'active' && st.phase !== 'catchup')) {
-      return Promise.resolve({ ok: false, error: st.phase === 'upcoming' ? 'event_upcoming' : 'event_ended', key: key });
+      return Promise.resolve({ ok: false, error: unavailableError(st), key: key });
     }
     E.ensureBaseline();
     const pts = E.points();

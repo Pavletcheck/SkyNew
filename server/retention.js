@@ -117,6 +117,19 @@ function dayMs(dayKey) {
   return dailyPrize.dayMs(dayKey);
 }
 
+function isValidDayKey(dayKey) {
+  const t = dayMs(dayKey);
+  if (!Number.isFinite(t)) return false;
+  try {
+    return dayKeyOf(t) === String(dayKey);
+  } catch (e) { return false; }
+}
+
+function serverLedgerView(record) {
+  return (record && isPlainObject(record.economy) && isPlainObject(record.economy.ledger))
+    ? record.economy.ledger : null;
+}
+
 function diffDays(a, b) {
   return dailyPrize.diffDays(a, b);
 }
@@ -193,10 +206,12 @@ function dailyPrizeReward(day, save) {
 /* Подарок возвращения и возвратные дела                               */
 /* ------------------------------------------------------------------ */
 
+/* Кулдаун возврата — по серверному ledger и серверной метке returnMeta.
+   Локальные save.rewardLedger/returnGift.lastClaimAt не доказательство. */
 function lastReturnClaimAt(save, record) {
   let last = 0;
-  function scan(ledger) {
-    if (!isPlainObject(ledger)) return;
+  const ledger = serverLedgerView(record);
+  if (isPlainObject(ledger)) {
     for (const k in ledger) {
       if (!hasOwn(ledger, k) || !ledger[k]) continue;
       const m = /^return:gift:(\d{4}-\d{2}-\d{2})$/.exec(k);
@@ -207,26 +222,25 @@ function lastReturnClaimAt(save, record) {
       if (Number.isFinite(at) && at > last) last = at;
     }
   }
-  if (record && isPlainObject(record.economy)) scan(record.economy.ledger);
-  scan(ledgerOf(save));
-  if (isPlainObject(save) && isPlainObject(save.returnGift)) {
-    const direct = Number(save.returnGift.lastClaimAt);
+  if (record && isPlainObject(record.returnMeta)) {
+    const direct = Number(record.returnMeta.claimedAt);
     if (Number.isFinite(direct) && direct > last) last = direct;
   }
+  void save;
   return last;
 }
 
 function ledgerHasKey(save, record, key) {
-  if (record && isPlainObject(record.economy) && isPlainObject(record.economy.ledger) &&
-      hasOwn(record.economy.ledger, key) && record.economy.ledger[key]) return true;
-  const l = ledgerOf(save);
-  return !!(hasOwn(l, key) && l[key]);
+  const ledger = serverLedgerView(record);
+  return !!(ledger && hasOwn(ledger, key) && ledger[key]);
 }
 
 function resolveReturnGiftKey(text, now) {
   const m = /^return:gift:(\d{4}-\d{2}-\d{2})$/.exec(text);
   if (!m) return null;
-  if (!Number.isFinite(dayMs(m[1]))) return { ok: false, error: 'bad_key' };
+  if (!isValidDayKey(m[1])) return { ok: false, error: 'bad_key' };
+  const nowMs = Number.isFinite(Number(now)) ? Number(now) : serverNow();
+  if (m[1] > dayKeyOf(nowMs)) return { ok: false, error: 'not_eligible', reason: 'day' };
   const cos = cosmeticInfo(RETURN_GIFT_COSMETIC);
   return {
     ok: true, retention: true, kind: 'return_gift', id: 'gift',
@@ -238,10 +252,12 @@ function resolveReturnGiftKey(text, now) {
   };
 }
 
-function resolveReturnQuestKey(text) {
+function resolveReturnQuestKey(text, now) {
   const m = /^return:quest:(\d{4}-\d{2}-\d{2}):([a-z0-9_]+)$/.exec(text);
   if (!m) return null;
-  if (!Number.isFinite(dayMs(m[1]))) return { ok: false, error: 'bad_key' };
+  if (!isValidDayKey(m[1])) return { ok: false, error: 'bad_key' };
+  const nowMs = Number.isFinite(Number(now)) ? Number(now) : serverNow();
+  if (m[1] > dayKeyOf(nowMs)) return { ok: false, error: 'not_eligible', reason: 'day' };
   const quest = RETURN_QUESTS.find(function (q) { return q.id === m[2]; });
   if (!quest) return { ok: false, error: 'unknown_reward' };
   return {
@@ -254,6 +270,41 @@ function resolveReturnQuestKey(text) {
   };
 }
 
+/* Актуальное окно возврата по серверной записи. Не пишет на диск:
+   используется cloud.get/peekMeta и проверкой claim. Если noteActivity
+   ещё не вызывался, отсутствие 3+ дней определяется по record.updated_at. */
+function effectiveReturnMeta(record, nowMs) {
+  if (!isPlainObject(record)) return null;
+  const now = Number.isFinite(Number(nowMs)) ? Number(nowMs) : serverNow();
+  const existing = isPlainObject(record.returnMeta) ? record.returnMeta : null;
+  const prev = Date.parse(String(record.updated_at || ''));
+  const gap = (Number.isFinite(prev) && now >= prev) ? (now - prev) : 0;
+  if (existing) {
+    const at = Number(existing.at) || 0;
+    const claimed = Number(existing.claimedAt) || 0;
+    if (claimed > 0) {
+      // Прошлый возврат уже получен. Новое окно возможно только после
+      // новой серверной тишины 3+ дней и 30-дневного кулдауна.
+      if (gap >= RETURN_MIN_ABSENCE_MS && (now - claimed) >= RETURN_COOLDOWN_MS) {
+        return {
+          at: now, prevUpdatedAt: prev, absentMs: gap,
+          dayKey: dayKeyOf(now), claimedAt: 0
+        };
+      }
+      return existing;
+    }
+    // Открытое окно живёт 7 дней; истёкшее окно не продлеваем задним числом.
+    return existing;
+  }
+  if (gap >= RETURN_MIN_ABSENCE_MS) {
+    return {
+      at: now, prevUpdatedAt: prev, absentMs: gap,
+      dayKey: dayKeyOf(now), claimedAt: 0
+    };
+  }
+  return null;
+}
+
 function eligibilityReturnGift(spec, save, now, record) {
   if (!isPlainObject(save)) return { ok: false, error: 'not_eligible', reason: 'no_save' };
   const today = dayKeyOf(now);
@@ -261,10 +312,13 @@ function eligibilityReturnGift(spec, save, now, record) {
   if ((Number(save.tutorial) || 0) < 6) {
     return { ok: false, error: 'not_eligible', reason: 'tutorial' };
   }
-  if (!record || !isPlainObject(record.returnMeta)) {
+  if (!record) {
     return { ok: false, error: 'not_eligible', reason: 'absence' };
   }
-  const meta = record.returnMeta;
+  const meta = effectiveReturnMeta(record, now);
+  if (!meta || !isPlainObject(meta)) {
+    return { ok: false, error: 'not_eligible', reason: 'absence' };
+  }
   const absentMs = Number(meta.absentMs) || 0;
   if (absentMs < RETURN_MIN_ABSENCE_MS) {
     return { ok: false, error: 'not_eligible', reason: 'absence' };
@@ -304,9 +358,11 @@ function applyReturnGift(save, record, spec, nowTs) {
     until
   );
   if (record && isPlainObject(record)) {
-    const meta = isPlainObject(record.returnMeta) ? Object.assign({}, record.returnMeta) : {};
-    meta.claimedAt = nowTs;
-    record.returnMeta = meta;
+    const meta = effectiveReturnMeta(record, nowTs);
+    const next = meta && isPlainObject(meta) ? Object.assign({}, meta) : {};
+    next.claimedAt = nowTs;
+    if (!(Number(next.at) > 0)) next.at = nowTs;
+    record.returnMeta = next;
   }
   return { ok: true };
 }
@@ -348,18 +404,17 @@ function applyReturnQuest(save, record, spec) {
 /* Первая неделя                                                       */
 /* ------------------------------------------------------------------ */
 
+/* Пройденные шаги «Первой недели» — только серверный ledger. */
 function onboardClaims(save, record) {
   const set = {};
-  function scan(ledger) {
-    if (!isPlainObject(ledger)) return;
-    for (const k in ledger) {
-      if (!hasOwn(ledger, k) || !ledger[k]) continue;
-      const m = /^onboard:([1-7])$/.exec(k);
-      if (m) set[Number(m[1])] = true;
-    }
+  const ledger = serverLedgerView(record);
+  if (!isPlainObject(ledger)) return set;
+  for (const k in ledger) {
+    if (!hasOwn(ledger, k) || !ledger[k]) continue;
+    const m = /^onboard:([1-7])$/.exec(k);
+    if (m) set[Number(m[1])] = true;
   }
-  if (record && isPlainObject(record.economy)) scan(record.economy.ledger);
-  scan(ledgerOf(save));
+  void save;
   return set;
 }
 
@@ -465,7 +520,7 @@ function resolveKey(text, nowMs) {
     if (spec) return spec;
   }
   if (key.indexOf('return:quest:') === 0) {
-    const spec = resolveReturnQuestKey(key);
+    const spec = resolveReturnQuestKey(key, now);
     if (spec) return spec;
   }
   if (key.indexOf('onboard:') === 0) {
@@ -491,7 +546,7 @@ function specFromKind(kind, id, nowMs) {
   }
   if (kind === 'return_quest') {
     if (rawId.indexOf('return:') === 0) return resolveKey(rawId, now);
-    return resolveReturnQuestKey('return:quest:' + rawId) || { ok: false, error: 'bad_key' };
+    return resolveReturnQuestKey('return:quest:' + rawId, now) || { ok: false, error: 'bad_key' };
   }
   if (kind === 'onboard') {
     if (rawId.indexOf('onboard:') === 0) return resolveKey(rawId, now);
@@ -547,6 +602,12 @@ function noteActivity(record, nowMs) {
   const now = Number.isFinite(Number(nowMs)) ? Number(nowMs) : serverNow();
   const gap = now - prev;
   if (gap < RETURN_MIN_ABSENCE_MS) return false;
+  const existing = isPlainObject(record.returnMeta) ? record.returnMeta : null;
+  if (existing && Number(existing.claimedAt) <= 0 &&
+      Number(existing.at) > 0 && (now - Number(existing.at)) <= RETURN_META_WINDOW_MS) {
+    // Уже открытое окно возврата не перезаписываем при каждом put.
+    return false;
+  }
   record.returnMeta = {
     at: now,
     prevUpdatedAt: prev,
@@ -563,7 +624,7 @@ function noteActivity(record, nowMs) {
 
 function isDateOrEmpty(v) {
   if (v === '') return true;
-  return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && Number.isFinite(dayMs(v));
+  return typeof v === 'string' && isValidDayKey(v);
 }
 
 function isTimeNumber(v) {
@@ -576,6 +637,8 @@ function validateGiftStreak(raw) {
   if (raw.lastDay != null && !isDateOrEmpty(raw.lastDay)) return false;
   if (raw.day != null && (typeof raw.day !== 'number' || !Number.isInteger(raw.day) ||
       raw.day < 0 || raw.day > STREAK_CYCLE)) return false;
+  if (typeof raw.day === 'number' && raw.day > 0 &&
+      (typeof raw.lastDay !== 'string' || !raw.lastDay)) return false;
   if (raw.freezeAvailable != null && typeof raw.freezeAvailable !== 'boolean') return false;
   return true;
 }
@@ -591,12 +654,21 @@ function validateReturnGift(raw) {
   if (raw.day != null && !isDateOrEmpty(raw.day)) return false;
   if (raw.lastClaimAt != null && !isTimeNumber(raw.lastClaimAt)) return false;
   if (raw.serverActiveAt != null && !isTimeNumber(raw.serverActiveAt)) return false;
+  if (raw.active === true) {
+    if (typeof raw.day !== 'string' || !isValidDayKey(raw.day)) return false;
+    if (!isTimeNumber(raw.lastClaimAt) || raw.lastClaimAt <= 0) return false;
+    if (!isPlainObject(raw.base)) return false;
+    for (const k of ['collected', 'troopsTrained', 'wins']) {
+      if (!hasOwn(raw.base, k)) return false;
+    }
+  }
   if (raw.base != null) {
     if (!isPlainObject(raw.base)) return false;
     for (const k of ['collected', 'troopsTrained', 'wins']) {
       if (raw.base[k] == null) continue;
       const v = raw.base[k];
-      if (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > MAX_COUNTER) return false;
+      if (typeof v !== 'number' || !Number.isFinite(v) ||
+          Math.floor(v) !== v || v < 0 || v > MAX_COUNTER) return false;
     }
   }
   return true;
@@ -609,13 +681,16 @@ function validateOnboard(raw) {
       raw.step < 0 || raw.step > ONBOARD_STEPS.length)) return false;
   if (raw.startedAt != null && !isTimeNumber(raw.startedAt)) return false;
   if (raw.completedAt != null && !isTimeNumber(raw.completedAt)) return false;
+  if (typeof raw.completedAt === 'number' && raw.completedAt > 0 &&
+      raw.step !== ONBOARD_STEPS.length) return false;
   if (raw.introShown != null && typeof raw.introShown !== 'boolean') return false;
   if (raw.base != null) {
     if (!isPlainObject(raw.base)) return false;
     for (const k of ['collected', 'troopsTrained', 'attacks', 'wins', 'buildLevels', 'tasks']) {
-      if (raw.base[k] == null) continue;
+      if (!hasOwn(raw.base, k)) return false;
       const v = raw.base[k];
-      if (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > MAX_COUNTER) return false;
+      if (typeof v !== 'number' || !Number.isFinite(v) ||
+          Math.floor(v) !== v || v < 0 || v > MAX_COUNTER) return false;
     }
   }
   return true;
@@ -675,6 +750,8 @@ module.exports = {
   applyClaim,
   noteActivity,
   validateDailyPrize,
+  effectiveReturnMeta,
+  isValidDayKey,
   validateGiftStreak,
   validateReturnGift,
   validateOnboard,

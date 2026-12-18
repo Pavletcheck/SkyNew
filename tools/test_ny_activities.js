@@ -206,7 +206,9 @@ async function main() {
 
     const goodEvSave = makeSave({
       eventNy26: {
-        v: 1, at: 1, base: {}, extraPoints: 30, shared: false, intro: false,
+        v: 1, at: 1,
+        base: { attacks: 0, wins: 0, pvpWins: 0, pveStars: 0, pve3: 0, buildLevels: 1, tasks: 0 },
+        extraPoints: 30, shared: false, intro: false,
         drifts: { day: '2026-12-21', cells: [[1, 2], [3, 4], [5, 6]], cleared: [0, 2], total: 11 },
         boss: { stars: 3, best: 100, attempts: 4, last: 123 }
       }
@@ -301,7 +303,7 @@ async function main() {
     }
 
     try {
-      events._setNow(T('2026-12-21T12:00:00+03:00'));
+      events._setNow(T('2026-12-24T12:00:00+03:00'));
       const pDrift = await newPlayer(makeSave({ name: 'ИгрокСугроб0001' }));
       let cl = await pDrift.claim({ key: 'event:ny26:drift:10' });
       ok('HTTP: drift:10 без 10 сугробов отклонён (drift_total)',
@@ -326,6 +328,7 @@ async function main() {
       ok('HTTP: повтор drift:10 не изменил баланс', gs.resources.gems === gemsAfter10);
 
       // total=30: можно забрать 20 и 30, но не 40 (кап 3)
+      events._setNow(T('2026-12-30T12:00:00+03:00'));
       gs.eventNy26.drifts.total = 30;
       r = await pDrift.put(gs);
       ok('HTTP: сейв с drifts.total=30 принят', r.status === 200);
@@ -341,14 +344,17 @@ async function main() {
         cl.status === 400 && cl.json.ok === false && cl.json.error === 'unknown_reward', cl.json);
 
       // босс: до 25.12 нельзя, без 3★ нельзя, с 3★ — один раз
+      events._setNow(T('2026-12-23T12:00:00+03:00'));
       const pBoss = await newPlayer(makeSave({
         name: 'ИгрокМетель0001',
         resources: { gold: 500, elixir: 500, dark: 0, gems: 5 },
         xp: 0,
         eventNy26: {
-          v: 1, at: 1, base: {}, extraPoints: 0, shared: false, intro: false,
+          v: 1, at: 1,
+          base: { attacks: 0, wins: 0, pvpWins: 0, pveStars: 0, pve3: 0, buildLevels: 1, tasks: 0 },
+          extraPoints: 0, shared: false, intro: false,
           drifts: { day: '', cells: [], cleared: [], total: 0 },
-          boss: { stars: 3, best: 100, attempts: 1, last: 1 }
+          boss: { stars: 0, best: 0, attempts: 0, last: 0 }
         }
       }));
       events._setNow(T('2026-12-24T12:00:00+03:00'));
@@ -357,13 +363,13 @@ async function main() {
         cl.status === 403 && cl.json.error === 'not_eligible' && cl.json.reason === 'boss_upcoming', cl.json);
       events._setNow(T('2026-12-25T00:00:00+03:00'));
       let bs = (await pBoss.get()).save;
-      bs.eventNy26.boss.stars = 2;
+      bs.eventNy26.boss = { stars: 2, best: 60, attempts: 1, last: T('2026-12-25T00:00:00+03:00') };
       r = await pBoss.put(bs);
       ok('HTTP: сейв с boss.stars=2 принят', r.status === 200);
       cl = await pBoss.claim({ key: 'event:ny26:boss' });
       ok('HTTP: босс без 3★ отклонён (boss_stars)',
         cl.status === 403 && cl.json.reason === 'boss_stars', cl.json);
-      bs.eventNy26.boss.stars = 3;
+      bs.eventNy26.boss = { stars: 3, best: 100, attempts: 2, last: T('2026-12-25T00:00:00+03:00') };
       r = await pBoss.put(bs);
       ok('HTTP: сейв с boss.stars=3 принят', r.status === 200);
       const bossBeforeGems = bs.resources.gems;
@@ -390,7 +396,9 @@ async function main() {
         name: 'ИгрокДогон00001',
         resources: { gold: 500, elixir: 500, dark: 0, gems: 0 },
         eventNy26: {
-          v: 1, at: 1, base: {}, extraPoints: 0, shared: false, intro: false,
+          v: 1, at: 1,
+          base: { attacks: 0, wins: 0, pvpWins: 0, pveStars: 0, pve3: 0, buildLevels: 1, tasks: 0 },
+          extraPoints: 0, shared: false, intro: false,
           drifts: { day: '', cells: [], cleared: [], total: 10 },
           boss: { stars: 3, best: 100, attempts: 2, last: 1 }
         }
@@ -636,6 +644,39 @@ async function main() {
       ok('клиент kill switch: награда drift не выдаётся', kr.ok === false && g.resources.gems === 1, kr);
     }
 
+    {
+      // P2-3: в catchup/ended стройка/снос не увеличивают drifts.total и не дают очки/опыт.
+      const driftsSeed = { day: '2027-01-14', cells: [[5, 5], [6, 6], [7, 7]], cleared: [], total: 5 };
+      const gCatch = freshGame();
+      setClientNow(T('2027-01-16T12:00:00+03:00'));
+      E.ensureBaseline(gCatch);
+      gCatch.eventNy26.extraPoints = 15;
+      gCatch.xp = 100;
+      gCatch.eventNy26.drifts = clone(driftsSeed);
+      const cRes = E.onBuildingPlaced(5, 5, 1, 1);
+      ok('catchup onBuildingPlaced: сугроб убран, total/очки/опыт не растут',
+        cRes === 1 && gCatch.eventNy26.drifts.total === 5 &&
+        gCatch.eventNy26.extraPoints === 15 && gCatch.xp === 100 &&
+        gCatch.eventNy26.drifts.cleared.indexOf(0) >= 0,
+        { cRes, dr: gCatch.eventNy26.drifts, ep: gCatch.eventNy26.extraPoints, xp: gCatch.xp });
+
+      const gEnd = freshGame();
+      setClientNow(T('2027-01-19T12:00:00+03:00'));
+      gEnd.eventNy26 = {
+        v: 1, at: T('2027-01-14T12:00:00+03:00'),
+        base: { attacks: 0, wins: 0, pvpWins: 0, pveStars: 0, pve3: 0, buildLevels: 1, tasks: 0 },
+        extraPoints: 15, shared: false, intro: false,
+        drifts: clone(driftsSeed),
+        boss: { stars: 0, best: 0, attempts: 0, last: 0 }
+      };
+      gEnd.xp = 100;
+      const eRes = E.onBuildingPlaced(6, 6, 1, 1);
+      ok('ended onBuildingPlaced: сугроб убран, total/очки/опыт не растут',
+        eRes === 1 && gEnd.eventNy26.drifts.total === 5 &&
+        gEnd.eventNy26.extraPoints === 15 && gEnd.xp === 100,
+        { eRes, dr: gEnd.eventNy26.drifts, ep: gEnd.eventNy26.extraPoints, xp: gEnd.xp });
+    }
+
     /* ================================================================ */
     /* 4. Клиент: босс «Остров Метели»                                  */
     /* ================================================================ */
@@ -855,7 +896,9 @@ async function main() {
       const schemaSave = makeSave({
         name: 'ИгрокСхемаАкт01',
         eventNy26: {
-          v: 1, at: Date.now(), base: {}, extraPoints: 25, shared: false, intro: false,
+          v: 1, at: Date.now(),
+          base: { attacks: 0, wins: 0, pvpWins: 0, pveStars: 0, pve3: 0, buildLevels: 1, tasks: 0 },
+          extraPoints: 25, shared: false, intro: false,
           drifts: { day: '2026-12-21', cells: [[1, 2], [3, 4], [5, 6]], cleared: [1], total: 10 },
           boss: { stars: 2, best: 85, attempts: 3, last: 1234 },
           junk: 1

@@ -24,7 +24,12 @@ server/
   cloud.js         # облачные сейвы, ревизии, выдача покупок
   analytics.js     # приём /e и серверные события (purchase/refund/charge/...)
   time.js          # серверное время: Москва UTC+3, день/ISO-неделя
-  events.js        # событие ny2026: окно МСК, каталог дверей/трека/снежинок/летописи
+  economy.js       # каталог наград и идемпотентные /economy/claim|sync (server-ledger)
+  retention.js     # серия подарка дня, возврат (returnMeta), первая неделя
+  events.js        # событие ny2026: окно МСК, strict eventNy26, baseline, награды
+  ny_activities.js # сугробы/босс события ny2026: лимиты и валидация
+  plausibility.js  # античит additive-полей/события/удержания → trust.suspicious
+  snowball.js      # безопасные «снежки» между игроками (record.snowball)
   cosmetics.js     # allowlist косметики и безопасная публичная проекция
   .env.example     # переменные без секретов
   README.md        # этот файл
@@ -742,8 +747,18 @@ node tools/test_pvp.js        # PvP: GCM-токены, record.pvp, лимиты,
 node tools/test_server_ops.js # /health /time /leaderboard kill switch аналитика metrics deploy
 node tools/test_analytics.js  # аналитика
 node tools/test_cloud_saves.js # облачные сейвы
+node tools/test_retention.js   # удержание/возврат/onboard и returnMeta
+node tools/test_events.js      # событие ny2026: окно, baseline, награды, античит
+node tools/test_anticheat_saves.js # правдоподобность/trust.suspicious
+node tools/run_all_tests.js --validate # все тесты + validate_data
 node tools/metrics.js         # CLI-сводка: node tools/metrics.js [--dir server/data] [--json]
 ```
+
+Перед деплоем: `node tools/run_all_tests.js --validate` (включая
+`test_events`/`test_retention`/`test_anticheat_saves`/`test_pvp`), затем
+`node tools/build_release.js --out dist --allow-large`. `NY_EVENT_TEST` /
+`NY_EVENT_NOW` — только для dev/тестов (при `NODE_ENV=production` игнорируются);
+в проде для аварийного отключения события используйте `NY_EVENT_DISABLED=1`.
 
 `tools/metrics.js` читает `analytics/*.jsonl`, `orders.json`, `web.json` и
 `cloud/*.json` (по умолчанию `server/data` или ENV `DATA_DIR`) и печатает

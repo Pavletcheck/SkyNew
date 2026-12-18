@@ -716,10 +716,11 @@
         const r = clearDriftInternal(i, { by: 'build' });
         if (r && r.ok) cleared++;
       } else {
-        // Вне активной фазы просто убираем сугроб, чтобы он не перекрывал здание.
+        // Вне активной фазы (catchup/ended и т.п.) просто помечаем сугроб
+        // убранным, чтобы он не перекрывал здание, но НЕ увеличиваем
+        // drifts.total и не начисляем очки/опыт.
         dr.cleared.push(i);
         dr.cleared.sort(function (a, b) { return a - b; });
-        dr.total += 1;
         g.eventNy26.drifts = dr;
         cleared++;
       }

@@ -43,11 +43,13 @@
   function nyKilled() {
     try {
       var E = window.Sky && window.Sky.Events;
-      if (E && typeof E.hasConfig === 'function' && E.hasConfig()) {
-        var st = E.state();
-        if (st && (st.enabled === false || st.phase === 'disabled')) return true;
-      }
-    } catch (e) { /* ignore */ }
+      // Fail-closed до первого /time: нет конфига события — нет акцента.
+      if (!E || typeof E.state !== 'function' || typeof E.hasConfig !== 'function') return true;
+      if (!E.hasConfig()) return true;
+      var st = E.state();
+      if (!st || st.enabled === false || st.phase === 'disabled' ||
+          st.phase === 'ended' || st.phase === 'upcoming') return true;
+    } catch (e) { return true; }
     return false;
   }
   function nyWinterNow() {
@@ -66,7 +68,10 @@
       var FX = window.Sky && window.Sky.HolidayFX;
       if (FX && typeof FX.isNewYearGreeting === 'function') return !!FX.isNewYearGreeting(t);
     } catch (e) { /* fallback ниже */ }
-    return t >= Date.parse('2026-12-20T00:00:00+03:00') && t <= Date.parse('2027-01-14T23:59:59.999+03:00');
+    // Приветствие только 31.12–01.01 по Москве.
+    var d = new Date(t + 3 * 3600 * 1000);
+    return (d.getUTCFullYear() === 2026 && d.getUTCMonth() === 11 && d.getUTCDate() === 31) ||
+      (d.getUTCFullYear() === 2027 && d.getUTCMonth() === 0 && d.getUTCDate() === 1);
   }
   function nyOverlayHTML() {
     var flakes = '';
