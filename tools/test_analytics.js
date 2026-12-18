@@ -954,11 +954,11 @@ test('клиент: grantOnce → reward_claim (kind/source/key), already и о�
   };
   Sky.State = {
     game: { dailyOrder: { id: 'raid' } },
-    dailyClaim(id) { return { ok: id !== 'bad', reward: 3, currency: 'gems' }; },
-    claimDaily() { return { ok: true, gems: 2 }; },
+    dailyClaim(id) { return { ok: id !== 'bad', reward: 1, currency: 'gems' }; },
+    claimDaily() { return { ok: true, gems: 1 }; },
     claimDailyOrder() {
       return this.game.dailyOrder.id === 'raid'
-        ? { ok: true, reward: 12, bonus: 2500, bonusCurrency: 'gold' }
+        ? { ok: true, reward: 6, bonus: 1250, bonusCurrency: 'gold' }
         : { ok: false };
     }
   };
@@ -990,14 +990,14 @@ test('клиент: grantOnce → reward_claim (kind/source/key), already и о�
   assert.equal(daily.length, 3);
   assert.deepEqual(daily.map((e) => e.props.kind), ['daily', 'weekly', 'gift']);
   assert.equal(daily[0].props.id, 'win');
-  assert.equal(daily[0].props.reward, 3);
-  assert.equal(daily[2].props.gems, 2);
+  assert.equal(daily[0].props.reward, 1);
+  assert.equal(daily[2].props.gems, 1);
 
   const order = events.filter((e) => e.name === 'order_claim');
   assert.equal(order.length, 1);
   assert.equal(order[0].props.id, 'raid');
-  assert.equal(order[0].props.reward, 12);
-  assert.equal(order[0].props.bonus, 2500);
+  assert.equal(order[0].props.reward, 6);
+  assert.equal(order[0].props.bonus, 1250);
 });
 
 test('клиент: payment_start/payment_success после Track.ready несут платформу vk', async () => {

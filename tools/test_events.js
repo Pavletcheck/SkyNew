@@ -167,8 +167,8 @@ async function main() {
     const doorGems = events.doors.reduce((s, d) => s + d.reward.gems, 0);
     const doorXp = events.doors.reduce((s, d) => s + d.reward.xp, 0);
     const doorCos = events.doors.filter((d) => d.cosmetic);
-    ok('двери: 45–55 алмазов, опыт, 3 косметических предмета',
-      doorGems >= 45 && doorGems <= 55 && doorXp > 0 && doorCos.length === 3,
+    ok('двери: 25 алмазов (по 1), 250 опыта, 3 косметических предмета',
+      doorGems === 25 && doorXp === 250 && doorCos.length === 3,
       { doorGems, doorXp, doorCos: doorCos.map((d) => d.cosmetic) });
     ok('двери: косметика — только метки/рамки, без титулов',
       doorCos.length === 3 &&
@@ -184,12 +184,12 @@ async function main() {
     ok('трек: 9 тиров 40..1100',
       JSON.stringify(thresholds) === JSON.stringify([40, 100, 180, 280, 400, 540, 700, 880, 1100]));
     const trackGems = events.track.reduce((s, t) => s + t.reward.gems, 0);
+    const trackXp = events.track.reduce((s, t) => s + t.reward.xp, 0);
     const trackCos = events.track.filter((t) => t.cosmetic);
-    ok('трек: 16–20 алмазов, 4–5 косметических предметов, опыт',
-      trackGems >= 16 && trackGems <= 20 &&
-      trackCos.length >= 4 && trackCos.length <= 5 &&
-      events.track.reduce((s, t) => s + t.reward.xp, 0) > 0,
-      { trackGems, cos: trackCos.length });
+    ok('трек: 9 алмазов (по 1), 178 опыта, 4–5 косметических предметов',
+      trackGems === 9 && trackXp === 178 &&
+      trackCos.length >= 4 && trackCos.length <= 5,
+      { trackGems, trackXp, cos: trackCos.length });
     ok('трек: тир 2 — метка «Хранитель зимних огней», тир 6 — рамка «Легенда Зимнего каравана»',
       trackCos.every((t) => t.cosmetic.kind !== 'title') &&
       trackCos.some((t) => t.tier === 2 && t.cosmetic.id === 'badge_ny_keeper' &&
@@ -200,8 +200,8 @@ async function main() {
       events.snowflakes.length === 6 &&
       events.snowflakes.every((s) => s.reward.gems === 1 && s.reward.xp > 0) &&
       !!events.snowAll.cosmetic);
-    ok('летопись: 10 алмазов + метка «Летописец 2026»',
-      events.yearbook.reward.gems === 10 &&
+    ok('летопись: 5 алмазов + метка «Летописец 2026»',
+      events.yearbook.reward.gems === 5 &&
       events.yearbook.cosmetic.kind === 'badge' &&
       events.yearbook.cosmetic.title === 'Летописец 2026');
     ok('снежинка yearbook_share не дублирует метку «Летописец 2026»',
@@ -378,7 +378,7 @@ async function main() {
       got = await p1.get();
       const doorsOpened = Object.keys(got.save.rewardLedger).filter((k) => k.indexOf('event:ny26:door:') === 0).length;
       ok('в догон открыты все 25 дверей', doorsOpened === 25, doorsOpened);
-      ok('суммарно начислено 47 алмазов за двери',
+      ok('суммарно начислено 25 алмазов за двери',
         got.save.resources.gems === gemsAfterDoor1 + (doorGems - events.doors[0].reward.gems),
         { gems: got.save.resources.gems, expected: gemsAfterDoor1 + doorGems - events.doors[0].reward.gems });
       cl = await p1.claim({ key: 'event:ny26:door:25' });
@@ -519,8 +519,8 @@ async function main() {
 
       /* ---------- летопись ---------- */
       cl = await pSnow.claim({ key: 'event:ny26:yearbook' });
-      ok('летопись забирается один раз: +10 алмазов', cl.status === 200 &&
-        cl.json.ok === true && cl.json.reward.gems === 10, cl.json);
+      ok('летопись забирается один раз: +5 алмазов', cl.status === 200 &&
+        cl.json.ok === true && cl.json.reward.gems === 5, cl.json);
       const gemsYb = (await pSnow.get()).save.resources.gems;
       cl = await pSnow.claim({ key: 'event:ny26:yearbook' });
       ok('летопись повторно — already', cl.status === 200 && cl.json.already === true, cl.json);
@@ -533,7 +533,7 @@ async function main() {
         trophies: 500,
         rewardLedger: {
           'event:ny26:track:2': { at: 1, reward: { gems: 1 } },
-          'event:ny26:yearbook': { at: 1, reward: { gems: 10 } },
+          'event:ny26:yearbook': { at: 1, reward: { gems: 5 } },
           'event:ny26:snow:all': { at: 1, reward: { gems: 0 } }
         },
         cosmetics: {
@@ -669,7 +669,7 @@ async function main() {
           'event:ny26:track:6': { at: 1, reward: { gems: 2 } },
           'event:ny26:track:8': { at: 1, reward: { gems: 2 } },
           'event:ny26:snow:all': { at: 1, reward: { gems: 0 } },
-          'event:ny26:yearbook': { at: 1, reward: { gems: 10 } }
+          'event:ny26:yearbook': { at: 1, reward: { gems: 5 } }
         }
       });
       const cctx = loadClientEventStack(clientSave);

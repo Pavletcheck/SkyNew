@@ -282,7 +282,7 @@
     else claimBtn = '<span class="ev-state lock">' + icon('lock') + 'Недоступно</span>';
     const text = safe(function () { return Ev().yearbookText(); }, '');
     return '<div class="ev-note">' + icon('quest') +
-      '<span>Персональная карточка из твоих реальных достижений на острове. Награда: 10 алмазов, опыт и метка «Летописец 2026» — один раз.</span></div>' +
+      '<span>Персональная карточка из твоих реальных достижений на острове. Награда: ' + ((Ev().yearbook() && Ev().yearbook().reward && Ev().yearbook().reward.gems) || 5) + ' алмазов, опыт и метка «Летописец 2026» — один раз.</span></div>' +
       '<div class="ev-yb-card">' +
         '<div class="ev-yb-head">' + icon('medal') + '<b>Небесная летопись 2026</b>' +
           (y.shared ? '<span class="ev-pill">Поделился</span>' : '') + '</div>' +
@@ -302,14 +302,14 @@
   function defaultDriftInfo() {
     return {
       clearedToday: 0, perDay: 3, total: 0, nextMilestone: 10,
-      pointsPerClear: 3, xpPerClear: 5, claimedMilestones: [],
+      pointsPerClear: 3, xpPerClear: 2, claimedMilestones: [],
       readyMilestones: [], canClearToday: false
     };
   }
   function defaultBossInfo() {
     return {
       stars: 0, best: 0, attempts: 0, claimed: false, ready: false, available: false,
-      windowState: 'disabled', th: 1, reward: { gems: 10, xp: 60 },
+      windowState: 'disabled', th: 1, reward: { gems: 5, xp: 30 },
       cosmetic: { kind: 'badge', id: 'badge_ny_metel', title: 'Покоритель Метели' }
     };
   }
@@ -370,7 +370,7 @@
           '<span>Сугробы сегодня: <b>' + today + '/' + perDay + '</b>, всего: <b>' + fmt(total) + '</b></span></div>' +
         driftBtn + '</div>' +
       '<div class="ev-act-note">Тапни сугроб в деревне — без бригады. За расчистку: +' +
-        fmt(dr.pointsPerClear || 3) + ' к очкам Маяков и +' + fmt(dr.xpPerClear || 5) + ' опыта. ' +
+        fmt(dr.pointsPerClear || 3) + ' к очкам Маяков и +' + fmt(dr.xpPerClear || 2) + ' опыта. ' +
         esc(milestoneInfo) + ' Алмазов за сугробы: ' + claimedM + '/3.' +
         (readyM > 0 ? ' Готово к получению: ' + readyM + '.' : '') + '</div>' +
       (catchup ? '<div class="ev-act-note">Догон: новые сугробы не появляются, но награды за 10/20/30-й сугроб можно забрать.</div>' : '') +
@@ -593,7 +593,9 @@
     Promise.resolve(p).then(function (r) {
       if (!r || !r.ok) { toast(errText(r, 'Награда пока недоступна'), 'bad', '#i-x'); afterAction(); return; }
       sfx('gem');
-      toast(r.already ? 'Награда уже получена' : 'Летопись 2026: +10 алмазов и метка «Летописец 2026»', 'gem', '#i-gift');
+      const rw = r.reward || {};
+      const gems = Math.max(0, Number(rw.gems) || 5);
+      toast(r.already ? 'Награда уже получена' : ('Летопись 2026: +' + gems + ' алмазов и метка «Летописец 2026»'), 'gem', '#i-gift');
       afterAction();
     }, function () { toast('Награда пока недоступна', 'bad', '#i-x'); afterAction(); });
   }
@@ -633,8 +635,10 @@
     Promise.resolve(p).then(function (r) {
       if (!r || !r.ok) { toast(errText(r, 'Награда пока недоступна'), 'bad', '#i-x'); afterAction(); return; }
       sfx('gem');
+      const rw = r.reward || {};
+      const gems = Math.max(0, Number(rw.gems) || 5);
       toast(r.already ? 'Награда уже получена'
-        : 'Остров Метели: +10 алмазов, опыт и метка «Покоритель Метели»', 'gem', '#i-gem');
+        : ('Остров Метели: +' + gems + ' алмазов, опыт и метка «Покоритель Метели»'), 'gem', '#i-gem');
       afterAction();
     }, function () { toast('Награда пока недоступна', 'bad', '#i-x'); afterAction(); });
   }

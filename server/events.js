@@ -144,13 +144,13 @@ function CATCHUP_END_MS() { return CATCHUP_ENDS_AT; }
 /* Каталог наград                                                      */
 /* ------------------------------------------------------------------ */
 
-/* 25 «Снежных дверей»: 20.12 – 13.01. Сумма алмазов 47, опыта 500,
-   немного ресурсов и 3 косметических предмета (дни 7, 14, 25). */
+/* 25 «Снежных дверей»: 20.12 – 13.01. Сумма алмазов 25 (по 1 за дверь),
+   опыта 250, немного ресурсов (150/150/15) и 3 косметических предмета (дни 7, 14, 25). */
 const DOOR_GEMS = [
-  1, 1, 2, 1, 2, 3, 2,
-  1, 2, 1, 3, 2, 1, 2,
-  3, 1, 2, 1, 3, 2, 1,
-  2, 3, 2, 3
+  1, 1, 1, 1, 1, 1, 1,
+  1, 1, 1, 1, 1, 1, 1,
+  1, 1, 1, 1, 1, 1, 1,
+  1, 1, 1, 1
 ];
 const DOOR_COSMETICS = {
   7: 'badge_ny_snowflake',
@@ -158,11 +158,11 @@ const DOOR_COSMETICS = {
   25: 'badge_ny_winter_guest'
 };
 const DOOR_RESOURCES = {
-  5: { gold: 300 },
-  10: { elixir: 300 },
-  15: { gold: 300 },
-  20: { elixir: 300 },
-  23: { dark: 30 }
+  5: { gold: 150 },
+  10: { elixir: 150 },
+  15: { gold: 150 },
+  20: { elixir: 150 },
+  23: { dark: 15 }
 };
 
 function buildDoors() {
@@ -171,7 +171,7 @@ function buildDoors() {
     const dayKey = addDaysKey(DOORS_START_DAY, n - 1);
     const reward = {
       gems: DOOR_GEMS[n - 1] || 0,
-      gold: 0, elixir: 0, dark: 0, xp: 20
+      gold: 0, elixir: 0, dark: 0, xp: 10
     };
     const res = DOOR_RESOURCES[n];
     if (res) {
@@ -203,10 +203,10 @@ function doorForDayKey(dayKey) {
 }
 
 /* 9 бесплатных тиров «Снежных маяков»: 40..1100 очков.
-   Суммарно 18 алмазов, 360 опыта, 5 косметических предметов. */
+   Суммарно 9 алмазов, 178 опыта, 5 косметических предметов. */
 const TRACK_THRESHOLDS = [40, 100, 180, 280, 400, 540, 700, 880, 1100];
-const TRACK_GEMS = [1, 1, 2, 2, 2, 2, 3, 2, 3];
-const TRACK_XP = [20, 25, 30, 35, 40, 45, 50, 55, 60];
+const TRACK_GEMS = [1, 1, 1, 1, 1, 1, 1, 1, 1];
+const TRACK_XP = [10, 12, 15, 17, 20, 22, 25, 27, 30];
 const TRACK_COSMETICS = {
   1: 'badge_ny_lantern',
   2: 'badge_ny_keeper',
@@ -244,29 +244,29 @@ const TRACK = buildTrack();
    - yearbook_share: игрок поделился «Летописью 2026». */
 const SNOWFLAKES = [
   { id: 'door', title: 'Первая дверь', desc: 'Открой любую Снежную дверь',
-    reward: { gems: 1, gold: 0, elixir: 0, dark: 0, xp: 20 } },
+    reward: { gems: 1, gold: 0, elixir: 0, dark: 0, xp: 10 } },
   { id: 'arena', title: 'Победа на Арене', desc: 'Выиграй бой на Арене',
-    reward: { gems: 1, gold: 0, elixir: 0, dark: 0, xp: 20 } },
+    reward: { gems: 1, gold: 0, elixir: 0, dark: 0, xp: 10 } },
   { id: 'star3', title: 'Три звезды', desc: 'Получи новую 3★ в Походе',
-    reward: { gems: 1, gold: 0, elixir: 0, dark: 0, xp: 20 } },
+    reward: { gems: 1, gold: 0, elixir: 0, dark: 0, xp: 10 } },
   { id: 'council', title: 'Совет острова', desc: 'Выполни 3 дела Совета или Приказа',
-    reward: { gems: 1, gold: 0, elixir: 0, dark: 0, xp: 20 } },
+    reward: { gems: 1, gold: 0, elixir: 0, dark: 0, xp: 10 } },
   { id: 'build', title: 'Мастер зимы', desc: 'Улучши здание или Цитадель',
-    reward: { gems: 1, gold: 0, elixir: 0, dark: 0, xp: 20 } },
+    reward: { gems: 1, gold: 0, elixir: 0, dark: 0, xp: 10 } },
   { id: 'yearbook_share', title: 'Летопись острова', desc: 'Поделись «Летописью 2026»',
-    reward: { gems: 1, gold: 0, elixir: 0, dark: 0, xp: 20 } }
+    reward: { gems: 1, gold: 0, elixir: 0, dark: 0, xp: 10 } }
 ];
 const SNOW_ALL = {
   id: 'all',
   title: 'Снежинки архипелага',
-  reward: { gems: 0, gold: 0, elixir: 0, dark: 0, xp: 50 },
+  reward: { gems: 0, gold: 0, elixir: 0, dark: 0, xp: 25 },
   cosmetic: { kind: 'frame', id: 'frame_ny_archipelago', title: 'Снежинки архипелага' }
 };
 
 const YEARBOOK = {
   key: 'event:ny26:yearbook',
   title: 'Небесная летопись 2026',
-  reward: { gems: 10, gold: 0, elixir: 0, dark: 0, xp: 50 },
+  reward: { gems: 5, gold: 0, elixir: 0, dark: 0, xp: 25 },
   cosmetic: { kind: 'badge', id: 'badge_ny_chronicler', title: 'Летописец 2026' }
 };
 

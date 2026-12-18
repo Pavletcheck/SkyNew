@@ -1,4 +1,4 @@
-/* SkyNew — достижения: 5 групп, награды алмазами и +10 опыта.
+/* SkyNew — достижения: 5 групп, награды алмазами и +5 опыта.
  * UI рисует единый хаб «Прогресс» (js/ui/progress_panel.js);
  * здесь остаются данные, прогресс и идемпотентные начисления. */
 (function () {
@@ -115,7 +115,7 @@
     { id: 'village', name: 'Деревня', icon: 'hammer' }
   ];
 
-  /* ---------- список достижений (24, всего 122 алмаза) ----------
+  /* ---------- список достижений (24, всего 53 алмаза) ----------
      Дубли убраны: first_battle (дублировал обучение), th2 (дублировал
      обучение), cups100 (кубки уже ведут лигу). Награды перераспределены
      на Цитадель 5/8/10 и «Три звезды». Старые id в сейвах просто
@@ -124,44 +124,44 @@
     /* Цитадель */
     {
       id: 'th5', group: 'citadel', title: 'Цитадель 5', icon: 'home',
-      desc: 'Улучши цитадель до 5 уровня', goal: 5, reward: 9,
+      desc: 'Улучши цитадель до 5 уровня', goal: 5, reward: 4,
       progress: function (g) { return thOf(g); }
     },
     {
       id: 'th8', group: 'citadel', title: 'Цитадель 8', icon: 'up',
-      desc: 'Улучши цитадель до 8 уровня', goal: 8, reward: 12,
+      desc: 'Улучши цитадель до 8 уровня', goal: 8, reward: 6,
       progress: function (g) { return thOf(g); }
     },
     {
       id: 'th10', group: 'citadel', title: 'Цитадель 10', icon: 'star',
-      desc: 'Прокачай цитадель до максимума', goal: 10, reward: 16,
+      desc: 'Прокачай цитадель до максимума', goal: 10, reward: 8,
       progress: function (g) { return thOf(g); }
     },
 
     /* Бои */
     {
       id: 'battles10', group: 'battles', title: '10 боёв', icon: 'swords',
-      desc: 'Проведи 10 боёв', goal: 10, reward: 3, unit: ['бой', 'боя', 'боёв'],
+      desc: 'Проведи 10 боёв', goal: 10, reward: 1, unit: ['бой', 'боя', 'боёв'],
       progress: function (g) { return num((g && g.stats && g.stats.attacks)); }
     },
     {
       id: 'wins10', group: 'battles', title: '10 побед', icon: 'star',
-      desc: 'Победи в 10 боях', goal: 10, reward: 3, unit: ['победа', 'победы', 'побед'],
+      desc: 'Победи в 10 боях', goal: 10, reward: 1, unit: ['победа', 'победы', 'побед'],
       progress: function (g) { return num((g && g.stats && g.stats.wins)); }
     },
     {
       id: 'wins30', group: 'battles', title: '30 побед', icon: 'shield',
-      desc: 'Победи в 30 боях', goal: 30, reward: 7, unit: ['победа', 'победы', 'побед'],
+      desc: 'Победи в 30 боях', goal: 30, reward: 3, unit: ['победа', 'победы', 'побед'],
       progress: function (g) { return num((g && g.stats && g.stats.wins)); }
     },
     {
       id: 'stars100', group: 'battles', title: '100 звёзд', icon: 'star',
-      desc: 'Собери 100 звёзд в Походе', goal: 100, reward: 7, unit: ['звезда', 'звезды', 'звёзд'],
+      desc: 'Собери 100 звёзд в Походе', goal: 100, reward: 3, unit: ['звезда', 'звезды', 'звёзд'],
       progress: function (g) { return pveStarsTotal(g); }
     },
     {
       id: 'perfect', group: 'battles', title: 'Три звезды', icon: 'star',
-      desc: 'Получи 3★ хотя бы на одном уровне Похода', goal: 3, reward: 6,
+      desc: 'Получи 3★ хотя бы на одном уровне Похода', goal: 3, reward: 3,
       hint: function (g) {
         const p = pveBestStar(g);
         return p >= 3 ? '' : ('Нужно 3★ на уровне Похода · ещё ' + (3 - p));
@@ -170,62 +170,62 @@
     },
     {
       id: 'repel1', group: 'battles', title: 'Первая буря', icon: 'shield',
-      desc: 'Отбей первую бурю', goal: 1, reward: 2, unit: ['буря', 'бури', 'бурь'],
+      desc: 'Отбей первую бурю', goal: 1, reward: 1, unit: ['буря', 'бури', 'бурь'],
       progress: function (g) { return num(g && g.raidsRepelled); }
     },
     {
       id: 'repel10', group: 'battles', title: '10 бурь', icon: 'shield',
-      desc: 'Отбей 10 бурь', goal: 10, reward: 5, unit: ['буря', 'бури', 'бурь'],
+      desc: 'Отбей 10 бурь', goal: 10, reward: 2, unit: ['буря', 'бури', 'бурь'],
       progress: function (g) { return num(g && g.raidsRepelled); }
     },
     {
       id: 'repel50', group: 'battles', title: '50 бурь', icon: 'home',
-      desc: 'Отбей 50 бурь', goal: 50, reward: 8, unit: ['буря', 'бури', 'бурь'],
+      desc: 'Отбей 50 бурь', goal: 50, reward: 4, unit: ['буря', 'бури', 'бурь'],
       progress: function (g) { return num(g && g.raidsRepelled); }
     },
 
     /* Богатство */
     {
       id: 'gold10k', group: 'wealth', title: '10К золота', icon: 'gold',
-      desc: 'Собери 10 000 золота в боях', goal: 10000, reward: 2, unit: 'золота',
+      desc: 'Собери 10 000 золота в боях', goal: 10000, reward: 1, unit: 'золота',
       progress: function (g) { return num(g && g.stats && g.stats.lootGold); }
     },
     {
       id: 'gold100k', group: 'wealth', title: '100К золота', icon: 'gold',
-      desc: 'Собери 100 000 золота в боях', goal: 100000, reward: 3, unit: 'золота',
+      desc: 'Собери 100 000 золота в боях', goal: 100000, reward: 1, unit: 'золота',
       progress: function (g) { return num(g && g.stats && g.stats.lootGold); }
     },
     {
       id: 'gold1m', group: 'wealth', title: 'Миллион золота', icon: 'gold',
-      desc: 'Собери 1 000 000 золота в боях', goal: 1000000, reward: 7, unit: 'золота',
+      desc: 'Собери 1 000 000 золота в боях', goal: 1000000, reward: 3, unit: 'золота',
       progress: function (g) { return num(g && g.stats && g.stats.lootGold); }
     },
     {
       id: 'elix100k', group: 'wealth', title: '100К эфира', icon: 'elixir',
-      desc: 'Собери 100 000 эфира в боях', goal: 100000, reward: 3, unit: 'эфира',
+      desc: 'Собери 100 000 эфира в боях', goal: 100000, reward: 1, unit: 'эфира',
       progress: function (g) { return num(g && g.stats && g.stats.lootElixir); }
     },
 
     /* Армия */
     {
       id: 'troops50', group: 'army', title: '50 воинов', icon: 'shield',
-      desc: 'Обучи 50 воинов', goal: 50, reward: 2, unit: ['воин', 'воина', 'воинов'],
+      desc: 'Обучи 50 воинов', goal: 50, reward: 1, unit: ['воин', 'воина', 'воинов'],
       progress: function (g) { return num(g && g.stats && g.stats.troopsTrained); }
     },
     {
       id: 'troops250', group: 'army', title: '250 воинов', icon: 'people',
-      desc: 'Обучи 250 воинов', goal: 250, reward: 3, unit: ['воин', 'воина', 'воинов'],
+      desc: 'Обучи 250 воинов', goal: 250, reward: 1, unit: ['воин', 'воина', 'воинов'],
       progress: function (g) { return num(g && g.stats && g.stats.troopsTrained); }
     },
     {
       id: 'army_full', group: 'army', title: 'Полная армия', icon: 'people',
-      desc: 'Заполни всю вместимость армии', goal: 1, reward: 5,
+      desc: 'Заполни всю вместимость армии', goal: 1, reward: 2,
       hint: 'Заполни лагерь и очередь тренировки',
       progress: armyFull
     },
     {
       id: 'spell_cauldron', group: 'army', title: 'Котёл чар', icon: 'elixir',
-      desc: 'Построй Котёл чар', goal: 1, reward: 3,
+      desc: 'Построй Котёл чар', goal: 1, reward: 1,
       hint: 'Построй Котёл чар',
       progress: function () {
         return safe(function () {
@@ -235,7 +235,7 @@
     },
     {
       id: 'hero1', group: 'army', title: 'Первый герой', icon: 'star',
-      desc: 'Прокачай героя в Зале героев', goal: 1, reward: 3,
+      desc: 'Прокачай героя в Зале героев', goal: 1, reward: 1,
       hint: 'Прокачай героя в Зале героев',
       progress: heroBest
     },
@@ -243,22 +243,22 @@
     /* Деревня */
     {
       id: 'obst10', group: 'village', title: '10 зарослей', icon: 'trash',
-      desc: 'Убери 10 препятствий', goal: 10, reward: 2, unit: ['заросль', 'заросли', 'зарослей'],
+      desc: 'Убери 10 препятствий', goal: 10, reward: 1, unit: ['заросль', 'заросли', 'зарослей'],
       progress: function (g) { return num(g && g.stats && g.stats.obstacles); }
     },
     {
       id: 'obst50', group: 'village', title: '50 зарослей', icon: 'trash',
-      desc: 'Убери 50 препятствий', goal: 50, reward: 3, unit: ['заросль', 'заросли', 'зарослей'],
+      desc: 'Убери 50 препятствий', goal: 50, reward: 1, unit: ['заросль', 'заросли', 'зарослей'],
       progress: function (g) { return num(g && g.stats && g.stats.obstacles); }
     },
     {
       id: 'build25', group: 'village', title: '25 построек', icon: 'hammer',
-      desc: 'Построй 25 зданий', goal: 25, reward: 3, unit: ['постройка', 'постройки', 'построек'],
+      desc: 'Построй 25 зданий', goal: 25, reward: 1, unit: ['постройка', 'постройки', 'построек'],
       progress: builtCount
     },
     {
       id: 'builder1', group: 'village', title: 'Третья бригада', icon: 'people',
-      desc: 'Найми третью бригаду', goal: 1, reward: 5,
+      desc: 'Найми третью бригаду', goal: 1, reward: 2,
       hint: 'Найми третью бригаду',
       progress: function (g) { return Math.max(0, num(g && g.builders) - 2); }
     }
@@ -342,11 +342,11 @@
       if (!a || g.achievements[a.id]) return;
       if (safeProgress(a, g) < a.goal) return;
       let gemsAdded = a.reward;
-      let xpAdded = 10;
+      let xpAdded = 5;
       let already = false;
       if (Sky.Rewards && typeof Sky.Rewards.grantOnce === 'function') {
         const r = safe(function () {
-          return Sky.Rewards.grantOnce('ach:' + a.id, { gems: a.reward, xp: 10 },
+          return Sky.Rewards.grantOnce('ach:' + a.id, { gems: a.reward, xp: 5 },
             { silent: true, kind: 'achievement', id: a.id });
         }, null);
         if (r && r.ok) {
@@ -354,20 +354,20 @@
             already = true;
           } else {
             gemsAdded = num(r.reward && r.reward.gems != null ? r.reward.gems : a.reward);
-            xpAdded = num(r.reward && r.reward.xp != null ? r.reward.xp : 10);
+            xpAdded = num(r.reward && r.reward.xp != null ? r.reward.xp : 5);
           }
         } else {
           // API недоступен/ошибка — аккуратно начисляем сами
           g.resources = g.resources || {};
           g.resources.gems = (g.resources.gems || 0) + a.reward;
           if (Sky.State && typeof Sky.State.awardXp === 'function') {
-            const gotXp = safe(function () { return Sky.State.awardXp(10, 'ach:' + a.id, true); }, 0);
+            const gotXp = safe(function () { return Sky.State.awardXp(5, 'ach:' + a.id, true); }, 0);
             xpAdded = num(gotXp);
           } else {
             if (!g.xpAwards || typeof g.xpAwards !== 'object') g.xpAwards = {};
             if (!g.xpAwards['ach:' + a.id]) {
               g.xpAwards['ach:' + a.id] = 1;
-              g.xp = num(g.xp) + 10;
+              g.xp = num(g.xp) + 5;
             } else {
               xpAdded = 0;
             }
@@ -377,13 +377,13 @@
         g.resources = g.resources || {};
         g.resources.gems = (g.resources.gems || 0) + a.reward;
         if (Sky.State && typeof Sky.State.awardXp === 'function') {
-          const gotXp = safe(function () { return Sky.State.awardXp(10, 'ach:' + a.id, true); }, 0);
+          const gotXp = safe(function () { return Sky.State.awardXp(5, 'ach:' + a.id, true); }, 0);
           xpAdded = num(gotXp);
         } else {
           if (!g.xpAwards || typeof g.xpAwards !== 'object') g.xpAwards = {};
           if (!g.xpAwards['ach:' + a.id]) {
             g.xpAwards['ach:' + a.id] = 1;
-            g.xp = num(g.xp) + 10;
+            g.xp = num(g.xp) + 5;
           } else {
             xpAdded = 0;
           }

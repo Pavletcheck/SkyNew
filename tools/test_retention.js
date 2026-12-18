@@ -90,15 +90,15 @@ function catalogTests() {
 
   const onboardGems = retention.ONBOARD_STEPS.reduce((s, x) => s + x.reward.gems, 0);
   const onboardXp = retention.ONBOARD_STEPS.reduce((s, x) => s + x.reward.xp, 0);
-  ok('первая неделя: 7 шагов и бюджет ≤40 алмазов',
-    retention.ONBOARD_STEPS.length === 7 && onboardGems <= 40 && onboardGems >= 30 &&
-    onboardXp > 0, { onboardGems, onboardXp });
+  ok('первая неделя: 7 шагов и бюджет 14 алмазов / 53 опыта',
+    retention.ONBOARD_STEPS.length === 7 && onboardGems === 14 && onboardXp === 53,
+    { onboardGems, onboardXp });
   ok('первая неделя: шаги используют существующие счётчики',
     retention.ONBOARD_STEPS.every((s) =>
       ['collected', 'troopsTrained', 'attacks', 'wins', 'buildLevels', 'tasks'].includes(s.stat)));
-  ok('возврат: 3 дела и награда 2–3 алмаза',
+  ok('возврат: 3 дела и подарок 1 алмаз / 15 опыта',
     retention.RETURN_QUESTS.length === 3 &&
-    retention.RETURN_GIFT_REWARD.gems >= 2 && retention.RETURN_GIFT_REWARD.gems <= 3 &&
+    retention.RETURN_GIFT_REWARD.gems === 1 && retention.RETURN_GIFT_REWARD.xp === 15 &&
     retention.RETURN_SHIELD_HOURS === 4, retention.RETURN_GIFT_REWARD);
 
   ok('валидация additive-полей: мусор отклоняется',
@@ -120,7 +120,7 @@ function catalogTests() {
     economics.resolveKey('login:2026-12-18:7', tNow).goldPct === 15 &&
     economics.resolveKey('login:2026-02-31:1', tNow).ok === false &&
     economics.resolveKey('login:2026-12-18:8', tNow).ok === false &&
-    economics.resolveKey('onboard:7', tNow).reward.gems === 5 &&
+    economics.resolveKey('onboard:7', tNow).reward.gems === 2 &&
     economics.resolveKey('return:gift:2026-12-18', tNow).shieldHours === 4 &&
     economics.resolveKey('return:quest:2026-12-18:collect', tNow).reward.gems === 1 &&
     economics.resolveKey('onboard:8', Date.now()).ok === false &&
@@ -547,9 +547,9 @@ async function serverTests() {
       r = await p.claim('return:gift:' + todayKey);
       const reward = r.json && r.json.reward;
       const sAfter = r.json && r.json.save;
-      ok('возврат: подарок выдан — 3 алмаза, 30 опыта, метка, щит 4ч',
+      ok('возврат: подарок выдан — 1 алмаз, 15 опыта, метка, щит 4ч',
         r.status === 200 && r.json.ok === true && r.json.already === false &&
-        reward.gems === 3 && reward.xp === 30 &&
+        reward.gems === 1 && reward.xp === 15 &&
         sAfter.returnGift.active === true && sAfter.returnGift.day === todayKey &&
         sAfter.shieldUntil === Math.floor(fakeNow) + 4 * HOUR_MS &&
         !!sAfter.rewardLedger['return:gift:' + todayKey], { reward, shield: sAfter && sAfter.shieldUntil });
@@ -560,7 +560,7 @@ async function serverTests() {
       ok('возврат: повторно в тот же день → already, без дубля',
         r.status === 200 && r.json.ok === true && r.json.already === true);
       g = await p.get();
-      ok('возврат: алмазы/опыт не удвоились', g.save.resources.gems === 3 && g.save.xp === 30,
+      ok('возврат: алмазы/опыт не удвоились', g.save.resources.gems === 1 && g.save.xp === 15,
         { gems: g.save.resources.gems, xp: g.save.xp });
 
       // Возвратные дела: сначала прогресс не выполнен.
@@ -569,9 +569,9 @@ async function serverTests() {
         r.status === 403 && r.json.error === 'not_eligible', r.json);
       await p.putSave((s) => { s.stats.collected += 300; });
       r = await p.claim('return:quest:' + todayKey + ':collect');
-      ok('возвратное дело collect: +1 алмаз и +15 опыта',
+      ok('возвратное дело collect: +1 алмаз и +7 опыта',
         r.status === 200 && r.json.ok === true && r.json.reward.gems === 1 &&
-        r.json.reward.xp === 15 && r.json.save.rewardLedger['return:quest:' + todayKey + ':collect'], r.json && r.json.reward);
+        r.json.reward.xp === 7 && r.json.save.rewardLedger['return:quest:' + todayKey + ':collect'], r.json && r.json.reward);
       r = await p.claim('return:quest:' + todayKey + ':collect');
       ok('возвратное дело collect повторно → already', r.status === 200 && r.json.already === true);
       await p.putSave((s) => { s.stats.troopsTrained += 3; });
@@ -599,7 +599,7 @@ async function serverTests() {
       r = await p.claim('return:gift:' + retention.dayKeyOf(fakeNow));
       ok('возврат: после 30 дней новый подарок за новую тишину снова доступен',
         r.status === 200 && r.json.ok === true && r.json.already === false &&
-        r.json.reward.gems === 3, r.json && { status: r.status, err: r.json && r.json.error, reward: r.json && r.json.reward });
+        r.json.reward.gems === 1, r.json && { status: r.status, err: r.json && r.json.error, reward: r.json && r.json.reward });
     }
 
     /* ---------------- возврат не укорачивает длинный щит ---------------- */
@@ -681,8 +681,8 @@ async function serverTests() {
             onboard: r.json && r.json.save && r.json.save.onboard });
       }
       g = await p.get();
-      ok('первая неделя: суммарно 32 алмаза и 110 опыта, повторно нельзя',
-        gemsTotal === 32 && xpTotal === 110 && g.save.resources.gems === 32 && g.save.xp === 110 &&
+      ok('первая неделя: суммарно 14 алмазов и 53 опыта, повторно нельзя',
+        gemsTotal === 14 && xpTotal === 53 && g.save.resources.gems === 14 && g.save.xp === 53 &&
         g.save.onboard.step === 7 && g.save.onboard.completedAt > 0,
         { gemsTotal, xpTotal, gems: g.save.resources.gems, xp: g.save.xp });
       r = await p.claim('onboard:7');
@@ -1013,16 +1013,16 @@ function clientTests() {
     ok('клиент возврат: виден после 3+ дней по серверной метке',
       info.canClaim === true && info.absentDays === 4 && info.visible === true, info);
     let r = R.claimReturnGift();
-    ok('клиент возврат: 3 алмаза, 30 опыта, щит 4ч, метка',
-      r.ok && r.reward.gems === 3 && r.reward.xp === 30 &&
-      g.resources.gems === 3 && g.xp === 30 &&
+    ok('клиент возврат: 1 алмаз, 15 опыта, щит 4ч, метка',
+      r.ok && r.reward.gems === 1 && r.reward.xp === 15 &&
+      g.resources.gems === 1 && g.xp === 15 &&
       g.shieldUntil === nowRef.value + 4 * HOUR_MS &&
       g.returnGift.active === true && g.returnGift.day === '2026-12-18' &&
       !!g.rewardLedger['return:gift:2026-12-18'] &&
       C.unlocked(g).includes('badge_returner'),
       { r, shieldUntil: g.shieldUntil, unlocked: C.unlocked(g) });
     ok('аналитика: return_gift_claim записан',
-      tracked.some((e) => e.name === 'return_gift_claim' && e.props.gems === 3));
+      tracked.some((e) => e.name === 'return_gift_claim' && e.props.gems === 1));
     const gemsAfter = g.resources.gems;
     r = R.claimReturnGift();
     ok('клиент возврат: повторно не начисляется', r.already === true && g.resources.gems === gemsAfter);
@@ -1104,12 +1104,12 @@ function clientTests() {
         g.onboard.step === i + 1,
         { info, r, gems: g.resources.gems, xp: g.xp });
     }
-    ok('клиент первая неделя: 32 алмаза и 110 опыта, завершение',
-      gems === 32 && xp === 1111 && g.xp === 1111 && g.resources.gems === 32 &&
+    ok('клиент первая неделя: 14 алмазов и 53 опыта, завершение',
+      gems === 14 && xp === 1054 && g.xp === 1054 && g.resources.gems === 14 &&
       g.onboard.step === 7 && g.onboard.completedAt > 0 &&
       R.onboardInfo().completed === true && R.onboardInfo().active === false);
     ok('клиент первая неделя: повторно нельзя', R.claimOnboardStep().ok === false &&
-      g.resources.gems === 32);
+      g.resources.gems === 14);
     ok('аналитика: onboard_step ×7 и onboard_complete',
       tracked.filter((e) => e.name === 'onboard_step').length === 7 &&
       tracked.filter((e) => e.name === 'onboard_complete').length === 1,
@@ -1191,12 +1191,12 @@ function welcomeTests() {
   let returnState = {
     visible: true, canClaim: true, active: false, absentDays: 4,
     shieldHours: 4,
-    gift: { gems: 3, xp: 30, cosmetic: { kind: 'badge', id: 'badge_returner', title: 'Возвращенец' } },
+    gift: { gems: 1, xp: 15, cosmetic: { kind: 'badge', id: 'badge_returner', title: 'Возвращенец' } },
     cosmetic: { kind: 'badge', id: 'badge_returner', title: 'Возвращенец' },
     quests: [
-      { id: 'collect', title: 'Собери 300 ресурсов', progress: 300, goal: 300, ready: true, claimed: false, reward: { gems: 1, xp: 15 } },
-      { id: 'train', title: 'Обучи 3 войска', progress: 1, goal: 3, ready: false, claimed: false, reward: { gems: 1, xp: 15 } },
-      { id: 'win', title: 'Победи в 1 бою', progress: 0, goal: 1, ready: false, claimed: false, reward: { gems: 1, xp: 20 } }
+      { id: 'collect', title: 'Собери 300 ресурсов', progress: 300, goal: 300, ready: true, claimed: false, reward: { gems: 1, xp: 7 } },
+      { id: 'train', title: 'Обучи 3 войска', progress: 1, goal: 3, ready: false, claimed: false, reward: { gems: 1, xp: 7 } },
+      { id: 'win', title: 'Победи в 1 бою', progress: 0, goal: 1, ready: false, claimed: false, reward: { gems: 1, xp: 10 } }
     ]
   };
   const game = { tutorial: 6, offlineSummary: null };
@@ -1217,7 +1217,7 @@ function welcomeTests() {
       claimReturnGift: function () {
         giftClaims += 1;
         returnState = Object.assign({}, returnState, { canClaim: false, giftClaimedToday: true, active: true, quests: returnState.quests });
-        return { ok: true, already: false, reward: { gems: 3, xp: 30 } };
+        return { ok: true, already: false, reward: { gems: 1, xp: 15 } };
       },
       claimReturnQuest: function (id) {
         questClaims += 1;
@@ -1227,7 +1227,7 @@ function welcomeTests() {
             return q.id === id ? Object.assign({}, q, { claimed: true, ready: false }) : q;
           })
         });
-        return { ok: true, already: false, reward: { gems: 1, xp: 15 } };
+        return { ok: true, already: false, reward: { gems: 1, xp: 7 } };
       }
     },
     UI: {

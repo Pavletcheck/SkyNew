@@ -14,7 +14,7 @@
 
   const QUESTS = [
     {
-      id: 'build', title: 'Построй здание', icon: '#i-hammer', reward: 10,
+      id: 'build', title: 'Построй здание', icon: '#i-hammer', reward: 5,
       done: function (g) {
         let n = 0;
         for (let i = 0; i < g.buildings.length; i++) if ((g.buildings[i].level || 0) > 0) n++;
@@ -22,22 +22,22 @@
       }
     },
     {
-      id: 'knights', title: 'Обучи 3 рыцарей', icon: '#i-shield', reward: 10,
+      id: 'knights', title: 'Обучи 3 рыцарей', icon: '#i-shield', reward: 5,
       done: function (g) { return ((g.army && g.army.knight) || 0) >= 3; }
     },
     {
-      id: 'upgrade1', title: 'Улучши любое здание', icon: '#i-up', reward: 10,
+      id: 'upgrade1', title: 'Улучши любое здание', icon: '#i-up', reward: 5,
       done: function (g) {
         for (let i = 0; i < g.buildings.length; i++) if ((g.buildings[i].level || 0) >= 2) return true;
         return false;
       }
     },
     {
-      id: 'battle', title: 'Проведи первый бой', icon: '#i-swords', reward: 15,
+      id: 'battle', title: 'Проведи первый бой', icon: '#i-swords', reward: 7,
       done: function (g) { return ((g.attackLog && g.attackLog.length) || 0) >= 1; }
     },
     {
-      id: 'th2', title: function () { return 'Улучши ' + thName() + ' до 2'; }, icon: '#i-star', reward: 25,
+      id: 'th2', title: function () { return 'Улучши ' + thName() + ' до 2'; }, icon: '#i-star', reward: 12,
       done: function () { return !!(Sky.State && Sky.State.thLevel && Sky.State.thLevel() >= 2); }
     }
   ];

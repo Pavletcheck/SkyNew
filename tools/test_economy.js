@@ -214,46 +214,46 @@ async function serverTests() {
       return res;
     }
     r = await claim({ kind: 'level', id: 2 });
-    ok('claim level:2 → +5 алмазов, rev=2',
+    ok('claim level:2 → +2 алмаза, rev=2',
       r.status === 200 && r.json.ok === true && r.json.already === false &&
-      r.json.key === 'level:2' && r.json.reward.gems === 5 && r.json.rev === 2 &&
-      r.json.save && gemsOf(r.json.save) === 105, { status: r.status, json: r.json && r.json.rev });
+      r.json.key === 'level:2' && r.json.reward.gems === 2 && r.json.rev === 2 &&
+      r.json.save && gemsOf(r.json.save) === 102, { status: r.status, json: r.json && r.json.rev });
     r = await claim({ kind: 'league', id: 'cliffs' });
-    ok('claim league:cliffs → +10 алмазов',
-      r.status === 200 && r.json.ok === true && r.json.reward.gems === 10 &&
-      gemsOf(r.json.save) === 115 && r.json.rev === 3, r.json && r.json.reward);
+    ok('claim league:cliffs → +5 алмазов',
+      r.status === 200 && r.json.ok === true && r.json.reward.gems === 5 &&
+      gemsOf(r.json.save) === 107 && r.json.rev === 3, r.json && r.json.reward);
     r = await claim({ kind: 'achievement', id: 'th5' });
-    ok('claim ach:th5 → +9 алмазов, +10 опыта, флаг достижения',
-      r.status === 200 && r.json.ok === true && r.json.reward.gems === 9 &&
-      r.json.reward.xp === 10 && gemsOf(r.json.save) === 124 &&
-      r.json.save.xp === 110 && r.json.save.achievements.th5 > 0 &&
+    ok('claim ach:th5 → +4 алмаза, +5 опыта, флаг достижения',
+      r.status === 200 && r.json.ok === true && r.json.reward.gems === 4 &&
+      r.json.reward.xp === 5 && gemsOf(r.json.save) === 111 &&
+      r.json.save.xp === 105 && r.json.save.achievements.th5 > 0 &&
       r.json.save.xpAwards['ach:th5'] === 1 &&
-      r.json.save.rewardLedger['ach:th5'].reward.gems === 9, r.json && r.json.save && r.json.save.xp);
+      r.json.save.rewardLedger['ach:th5'].reward.gems === 4, r.json && r.json.save && r.json.save.xp);
     r = await claim({ kind: 'daily', id: 'collect' });
     const dayKey = timeModule.serverDayKey(timeModule.serverNow());
-    ok('claim daily collect → +2 алмазов, слот claimed',
-      r.status === 200 && r.json.ok === true && r.json.reward.gems === 2 &&
-      gemsOf(r.json.save) === 126 && r.json.save.daily.tasks.collect.claimed === true &&
+    ok('claim daily collect → +1 алмаз, слот claimed',
+      r.status === 200 && r.json.ok === true && r.json.reward.gems === 1 &&
+      gemsOf(r.json.save) === 112 && r.json.save.daily.tasks.collect.claimed === true &&
       r.json.key === 'daily:' + dayKey + ':collect', r.json && r.json.key);
     const weekKey = timeModule.serverWeekKey(timeModule.serverNow());
     r = await claim({ kind: 'weekly', id: 'battles' });
-    ok('claim weekly battles → +8 алмазов, слот claimed',
-      r.status === 200 && r.json.ok === true && r.json.reward.gems === 8 &&
-      gemsOf(r.json.save) === 134 && r.json.save.daily.weekly.battles.claimed === true &&
+    ok('claim weekly battles → +4 алмаза, слот claimed',
+      r.status === 200 && r.json.ok === true && r.json.reward.gems === 4 &&
+      gemsOf(r.json.save) === 116 && r.json.save.daily.weekly.battles.claimed === true &&
       r.json.key === 'weekly:' + weekKey + ':battles', r.json && r.json.key);
     r = await claim({ kind: 'order', id: 'raid' });
-    ok('claim order raid → +12 алмазов и +2500 золота',
-      r.status === 200 && r.json.ok === true && r.json.reward.gems === 12 &&
-      r.json.reward.gold === 2500 && gemsOf(r.json.save) === 146 &&
-      r.json.save.resources.gold === 3500 && r.json.save.dailyOrder.claimed === true &&
+    ok('claim order raid → +6 алмазов и +1250 золота',
+      r.status === 200 && r.json.ok === true && r.json.reward.gems === 6 &&
+      r.json.reward.gold === 1250 && gemsOf(r.json.save) === 122 &&
+      r.json.save.resources.gold === 2250 && r.json.save.dailyOrder.claimed === true &&
       r.json.key === 'order:' + dayKey + ':raid', r.json && r.json.reward);
     const revAfterClaims = r.json.rev;
     ok('ревизия выросла на каждую реальную выдачу (6 наград → rev=7)', revAfterClaims === 7, revAfterClaims);
 
     g = await getSave();
     const saveAfter = g.json.save;
-    ok('save после claim: xp 110, ledger ключей 6, achievements.th5',
-      saveAfter.xp === 110 &&
+    ok('save после claim: xp 105, ledger ключей 6, achievements.th5',
+      saveAfter.xp === 105 &&
       Object.keys(saveAfter.rewardLedger).length === 6 &&
       !!saveAfter.rewardLedger['level:2'] && !!saveAfter.rewardLedger['league:cliffs'] &&
       !!saveAfter.rewardLedger['daily:' + dayKey + ':collect'] &&
@@ -265,20 +265,20 @@ async function serverTests() {
     r = await claim({ key: 'level:2' });
     ok('повторный claim level:2 → already:true, без rev и без начисления',
       r.status === 200 && r.json.ok === true && r.json.already === true &&
-      r.json.reward.gems === 5 && r.json.rev === revAfterClaims, r.json);
+      r.json.reward.gems === 2 && r.json.rev === revAfterClaims, r.json);
     r = await claim({ key: 'level:2', reward: { gems: 999999 } });
     ok('подделка reward в запросе игнорируется',
-      r.status === 200 && r.json.already === true && r.json.reward.gems === 5, r.json);
+      r.status === 200 && r.json.already === true && r.json.reward.gems === 2, r.json);
     g = await getSave();
     ok('после повторов баланс и rev не изменились',
-      g.json.rev === revAfterClaims && gemsOf(g.json.save) === 146, { rev: g.json.rev, gems: gemsOf(g.json.save) });
+      g.json.rev === revAfterClaims && gemsOf(g.json.save) === 122, { rev: g.json.rev, gems: gemsOf(g.json.save) });
 
     /* --- state: журнал серверный + клиентский --- */
     r = await postJson('/economy/state', auth);
     ok('/economy/state отдаёт серверный ledger',
       r.status === 200 && r.json.ok === true && r.json.rev === revAfterClaims &&
       r.json.ledger['level:2'] && r.json.ledger['level:2'].server === true &&
-      r.json.ledger['ach:th5'].reward.xp === 10, r.json && r.json.keys);
+      r.json.ledger['ach:th5'].reward.xp === 5, r.json && r.json.keys);
 
     /* --- чужой игрок --- */
     const token2 = crypto.randomBytes(32).toString('hex');
@@ -301,8 +301,8 @@ async function serverTests() {
     ok('/save/put по VK-подписи', r.status === 200 && r.json.ok === true, r);
     r = await postJson('/economy/claim', { vk: vk, kind: 'level', id: 2 });
     ok('claim по VK-подписи выдаёт level:2',
-      r.status === 200 && r.json.ok === true && r.json.reward.gems === 5 &&
-      r.json.save.resources.gems === 105, r);
+      r.status === 200 && r.json.ok === true && r.json.reward.gems === 2 &&
+      r.json.save.resources.gems === 102, r);
     r = await postJson('/economy/claim', { vk: { vk_user_id: '777001', vk_app_id: APP_ID, sign: 'bad' }, key: 'level:2' });
     ok('claim с плохой VK-подписью → 403 bad_sign',
       r.status === 403 && r.json.error === 'bad_sign', r);
@@ -329,15 +329,15 @@ async function serverTests() {
       r.status === 200 && r.json.ok === true && Array.isArray(r.json.results) &&
       r.json.results.length === 5 &&
       r.json.results[0].ok === true && r.json.results[0].already === false &&
-      r.json.results[0].reward.gems === 3 && r.json.results[0].reward.xp === 10 &&
+      r.json.results[0].reward.gems === 1 && r.json.results[0].reward.xp === 5 &&
       r.json.results[1].ok === true && r.json.results[1].already === false &&
       r.json.results[2].ok === true && r.json.results[2].already === false &&
-      r.json.results[2].reward.gems === 2 &&
+      r.json.results[2].reward.gems === 1 &&
       r.json.results[3].ok === false &&
       r.json.results[4].ok === true && r.json.results[4].already === true, r.json);
-    ok('sync увеличивает rev один раз и начисляет 3+3+2=8 алмазов',
+    ok('sync увеличивает rev один раз и начисляет 1+1+1=3 алмаза',
       r.json.rev === revBeforeSync + 1 &&
-      gemsOf(r.json.save) === 154 && r.json.save.xp === 130 &&
+      gemsOf(r.json.save) === 125 && r.json.save.xp === 115 &&
       r.json.save.achievements.battles10 > 0 && r.json.save.achievements.wins10 > 0 &&
       r.json.save.daily.tasks.train.claimed === true, {
         rev: r.json.rev, expected: revBeforeSync + 1,
@@ -379,14 +379,14 @@ async function serverTests() {
     ok('после перезапуска сервера state/ledger сохранились',
       r.status === 200 && r.json.rev === stateBefore.json.rev &&
       r.json.ledger['level:2'] && r.json.ledger['ach:battles10'] &&
-      r.json.ledger['ach:th5'].reward.gems === 9, r.json && r.json.keys);
+      r.json.ledger['ach:th5'].reward.gems === 4, r.json && r.json.keys);
     r = await postJson('/economy/claim', Object.assign({ key: 'level:2' }, auth));
     ok('повторный claim после перезапуска → already:true, rev не вырос',
       r.status === 200 && r.json.ok === true && r.json.already === true &&
-      r.json.reward.gems === 5 && r.json.rev === stateBefore.json.rev, r.json);
+      r.json.reward.gems === 2 && r.json.rev === stateBefore.json.rev, r.json);
     const gAfter = await getSave();
-    ok('сейв после перезапуска совпадает (gems=154, rev)',
-      gAfter.json.rev === gBefore.json.rev && gemsOf(gAfter.json.save) === 154,
+    ok('сейв после перезапуска совпадает (gems=125, rev)',
+      gAfter.json.rev === gBefore.json.rev && gemsOf(gAfter.json.save) === 125,
       { rev: gAfter.json.rev, gems: gemsOf(gAfter.json.save) });
 
     /* --- проверка, что сервер не ломает сейв: поля на месте --- */
@@ -458,13 +458,13 @@ function parityTests() {
   let achSum = 0;
   for (const a of A.list) {
     const s = economy.catalog.achievements[a.id];
-    if (!s || s.gems !== a.reward || s.goal !== a.goal || s.xp !== 10) {
+    if (!s || s.gems !== a.reward || s.goal !== a.goal || s.xp !== 5) {
       achOk = false; break;
     }
     achSum += a.reward;
   }
-  ok('паритет 24 достижений (id/награда/цель/+10 опыта)',
-    achOk && achSum === 122 && A.totalReward === achSum, { achOk: achOk, sum: achSum });
+  ok('паритет 24 достижений (id/награда/цель/+5 опыта)',
+    achOk && achSum === 53 && A.totalReward === achSum, { achOk: achOk, sum: achSum });
 
   const daily = S._dailyDefs(false);
   const weekly = S._dailyDefs(true);
@@ -503,9 +503,9 @@ function parityTests() {
   ok('паритет формулы уровня/опыта', xpOk);
 
   /* rewardForKey / eligibility: чистые функции */
-  ok('rewardForKey: level:2 → 5 алмазов', economy.rewardForKey('level:2').gems === 5);
-  ok('rewardForKey: ach:th5 → 9 алмазов и 10 опыта',
-    economy.rewardForKey('ach:th5').gems === 9 && economy.rewardForKey('ach:th5').xp === 10);
+  ok('rewardForKey: level:2 → 2 алмаза', economy.rewardForKey('level:2').gems === 2);
+  ok('rewardForKey: ach:th5 → 4 алмаза и 5 опыта',
+    economy.rewardForKey('ach:th5').gems === 4 && economy.rewardForKey('ach:th5').xp === 5);
   ok('rewardForKey: мусор → null',
     economy.rewardForKey('nope') === null && economy.rewardForKey('level:4') === null);
 
@@ -677,11 +677,11 @@ async function clientTests() {
     if (url.indexOf('/economy/claim') >= 0) {
       return mkResponse(200, {
         ok: true, already: false, key: 'level:2',
-        reward: { gems: 5 }, rev: 9,
+        reward: { gems: 2 }, rev: 9,
         save: {
-          resources: { gold: 100, elixir: 100, dark: 0, gems: 105 },
+          resources: { gold: 100, elixir: 100, dark: 0, gems: 102 },
           xp: 100,
-          rewardLedger: { 'level:2': { at: 123, reward: { gems: 5 } } },
+          rewardLedger: { 'level:2': { at: 123, reward: { gems: 2 } } },
           xpAwards: {},
           achievements: {},
           daily: game.daily,
@@ -698,9 +698,9 @@ async function clientTests() {
     fetchCalls[0].body.token === 'b'.repeat(64) &&
     fetchCalls[0].body.kind === 'level' && fetchCalls[0].body.id === 2 &&
     !('reward' in fetchCalls[0].body), fetchCalls[0] && fetchCalls[0].body);
-  ok('клиент: claim применяет server save (gems=105, ledger, rev=9)',
+  ok('клиент: claim применяет server save (gems=102, ledger, rev=9)',
     claimRes.ok === true && claimRes.already === false &&
-    game.resources.gems === 105 &&
+    game.resources.gems === 102 &&
     !!game.rewardLedger['level:2'] &&
     cloud.rev === 9 && state.changedCount > 0,
     { gems: game.resources.gems, rev: cloud.rev, ledger: Object.keys(game.rewardLedger) });
@@ -711,7 +711,7 @@ async function clientTests() {
     if (url.indexOf('/economy/claim') >= 0) {
       return mkResponse(200, {
         ok: true, already: true, key: 'ach:th5',
-        reward: { gems: 9, xp: 10 }, rev: 9
+        reward: { gems: 4, xp: 5 }, rev: 9
       });
     }
     return mkResponse(500, {});
@@ -719,7 +719,7 @@ async function clientTests() {
   const alreadyRes = await CE.claim('achievement', 'th5');
   ok('клиент: already:true не начисляет повторно, но помечает достижение',
     alreadyRes.ok === true && alreadyRes.already === true &&
-    game.resources.gems === 105 &&
+    game.resources.gems === 102 &&
     !!game.rewardLedger['ach:th5'] && !!game.achievements.th5,
     { gems: game.resources.gems, ledger: Object.keys(game.rewardLedger) });
 
@@ -760,15 +760,15 @@ async function clientTests() {
       return mkResponse(200, {
         ok: true, rev: 12,
         results: [
-          { key: 'ach:builder1', kind: 'achievement', id: 'builder1', ok: true, already: false, reward: { gems: 5, xp: 10 } },
-          { key: 'ach:th5', kind: 'achievement', id: 'th5', ok: true, already: false, reward: { gems: 9, xp: 10 } }
+          { key: 'ach:builder1', kind: 'achievement', id: 'builder1', ok: true, already: false, reward: { gems: 2, xp: 5 } },
+          { key: 'ach:th5', kind: 'achievement', id: 'th5', ok: true, already: false, reward: { gems: 4, xp: 5 } }
         ],
         save: {
-          resources: { gold: 0, elixir: 0, dark: 0, gems: 24 },
-          xp: 120,
+          resources: { gold: 0, elixir: 0, dark: 0, gems: 16 },
+          xp: 110,
           rewardLedger: {
-            'ach:builder1': { at: 1, reward: { gems: 5, xp: 10 } },
-            'ach:th5': { at: 2, reward: { gems: 9, xp: 10 } }
+            'ach:builder1': { at: 1, reward: { gems: 2, xp: 5 } },
+            'ach:th5': { at: 2, reward: { gems: 4, xp: 5 } }
           },
           xpAwards: { 'ach:builder1': 1, 'ach:th5': 1 },
           achievements: { builder1: 1, th5: 2 },
@@ -787,9 +787,9 @@ async function clientTests() {
   ok('клиент: claimAll шлёт только kind/id (без reward)',
     Array.isArray(sentClaims) && sentClaims.length === 2 &&
     !('reward' in sentClaims[0]), sentClaims);
-  ok('клиент: claimAll применяет save (gems=24, xp=120, achievement-флаги)',
+  ok('клиент: claimAll применяет save (gems=16, xp=110, achievement-флаги)',
     syncRes.ok === true && syncRes.results.length === 2 &&
-    game.resources.gems === 24 && game.xp === 120 &&
+    game.resources.gems === 16 && game.xp === 110 &&
     !!game.rewardLedger['ach:builder1'] && !!game.rewardLedger['ach:th5'] &&
     !!game.achievements.builder1 && cloud.rev === 12,
     { gems: game.resources.gems, xp: game.xp, rev: cloud.rev });

@@ -22,7 +22,7 @@
 
   const DRIFTS_PER_DAY = 3;
   const DRIFT_POINTS = 3;
-  const DRIFT_XP = 5;
+  const DRIFT_XP = 2;
   const DRIFT_STEP = 10;
   const DRIFT_MAX_MILESTONES = 3;
   const DRIFT_MILESTONES = [10, 20, 30];
@@ -33,7 +33,7 @@
   const BOSS_STARTS_AT = Date.parse('2026-12-25T00:00:00+03:00');
   const BOSS_KEY = 'event:ny26:boss';
   const BOSS_LEVEL_BASE = 900;
-  const BOSS_REWARD = { gems: 10, gold: 0, elixir: 0, dark: 0, xp: 60 };
+  const BOSS_REWARD = { gems: 5, gold: 0, elixir: 0, dark: 0, xp: 30 };
   const BOSS_COSMETIC = { kind: 'badge', id: 'badge_ny_metel', title: 'Покоритель Метели' };
 
   function isObj(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }

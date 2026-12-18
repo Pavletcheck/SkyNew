@@ -14,16 +14,16 @@
   const MAX_REWARD = 1e15;
 
   // Награды за достижение уровня (алмазы). 10-й — особый, далее каждый 5-й.
-  const LEVEL_REWARDS = { 2: 5, 3: 10, 5: 15, 7: 20, 10: 30 };
+  const LEVEL_REWARDS = { 2: 2, 3: 5, 5: 7, 7: 10, 10: 15 };
   const MAX_LEVEL = 99;
 
   // Лиги совпадают с js/ui/pvp.js (Sky.Leagues) по id/порогам.
   const LEAGUES = [
     { id: 'meadows', name: 'Лига Бриза', min: 0, color: '#7bd389', reward: 0 },
-    { id: 'cliffs', name: 'Лига Ветров', min: 400, color: '#8fc7e8', reward: 10 },
-    { id: 'storms', name: 'Лига Гроз', min: 1000, color: '#a78bfa', reward: 15 },
-    { id: 'sky', name: 'Небесная лига', min: 1800, color: '#ffd257', reward: 20 },
-    { id: 'legend', name: 'Легенды небес', min: 3000, color: '#ff9a88', reward: 30 }
+    { id: 'cliffs', name: 'Лига Ветров', min: 400, color: '#8fc7e8', reward: 5 },
+    { id: 'storms', name: 'Лига Гроз', min: 1000, color: '#a78bfa', reward: 7 },
+    { id: 'sky', name: 'Небесная лига', min: 1800, color: '#ffd257', reward: 10 },
+    { id: 'legend', name: 'Легенды небес', min: 3000, color: '#ff9a88', reward: 15 }
   ];
   const LEAGUE_REWARDS = {};
   for (const l of LEAGUES) LEAGUE_REWARDS[l.id] = l.reward;
@@ -195,7 +195,7 @@
     const l = Math.floor(Number(level));
     if (!Number.isFinite(l) || l < 2) return 0;
     if (Object.prototype.hasOwnProperty.call(LEVEL_REWARDS, l)) return LEVEL_REWARDS[l];
-    if (l > 10 && l % 5 === 0 && l <= MAX_LEVEL) return 10;
+    if (l > 10 && l % 5 === 0 && l <= MAX_LEVEL) return 5;
     return 0;
   };
 

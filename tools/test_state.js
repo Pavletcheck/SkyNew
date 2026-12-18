@@ -256,7 +256,7 @@ const gemsBeforeBattle = S.amount('gems');
 S.applyBattleResult(res);
 ok('лут начислен', S.amount('gold') >= goldBefore, { goldBefore, after: S.amount('gold') });
 ok('кубки начислены', S.game.trophies === 25, S.game.trophies);
-ok('гемы за звёзды (1 за звезду)', S.amount('gems') === gemsBeforeBattle + 2 && res.gems === 2,
+ok('гемы за звёзды (halfReward: 2★ → 1)', S.amount('gems') === gemsBeforeBattle + 1 && res.gems === 1,
   { before: gemsBeforeBattle, after: S.amount('gems'), res: res.gems });
 
 // все здания имеют уровни и лимиты
@@ -1941,7 +1941,7 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   const gems1 = S.amount('gems');
   const claim2 = S.dailyClaim('collect', false);
   ok('совет: награду нельзя забрать дважды',
-    claim1.ok && !claim2.ok && gems1 === gems0 + 2 && S.amount('gems') === gems1,
+    claim1.ok && !claim2.ok && gems1 === gems0 + 1 && S.amount('gems') === gems1,
   { claim1, claim2, gems0, gems1, gems2: S.amount('gems') });
 }
 
@@ -3115,39 +3115,39 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   g.pve = { stars: {}, best: {}, current: 3 };
 
   const r1 = S.applyBattleResult({ stars: 3, percent: 100, pvp: false, pveId: 3, loot: {} });
-  // Первый 3★: 3 кристалла за новые звёзды + 1 за первое прохождение (один источник — State).
-  ok('H1: первый 3★ ПвЕ даёт 3 за звёзды + 1 за первое прохождение',
-    r1.gems === 4 && r1.gemsStars === 3 && r1.gemsFirst === 1 && S.amount('gems') === 4,
+  // Первый 3★: 1 алмаз за звёзды (halfReward(3)) + 1 за первое прохождение.
+  ok('H1: первый 3★ ПвЕ даёт 1 за звёзды + 1 за первое прохождение',
+    r1.gems === 2 && r1.gemsStars === 1 && r1.gemsFirst === 1 && S.amount('gems') === 2,
     { gems: r1.gems, stars: r1.gemsStars, first: r1.gemsFirst, bal: S.amount('gems') });
 
   // Кампания фиксирует звёзды после applyBattleResult — повторяем её шаг.
   g.pve.stars[3] = 3;
   const r2 = S.applyBattleResult({ stars: 3, percent: 100, pvp: false, pveId: 3, loot: {} });
   ok('H1: повтор 3★ не увеличивает алмазы',
-    r2.gems === 0 && S.amount('gems') === 4, { gems: r2.gems, bal: S.amount('gems') });
+    r2.gems === 0 && S.amount('gems') === 2, { gems: r2.gems, bal: S.amount('gems') });
 
-  // 1★ → 2★: платим только за новую звезду; на этом бою набрался 2-й
-  // уровень (+5 алмазов награды за уровень, один раз).
+  // 1★ → 2★: за звёзды на этом уровне уже получен максимум halfReward(3)=1;
+  // на этом бою набрался 2-й уровень (+2 алмаза награды за уровень, один раз).
   g.pve.stars[4] = 1;
   g.pve.current = 4;
   const r3 = S.applyBattleResult({ stars: 2, percent: 80, pvp: false, loot: {} });
-  ok('H1: 2★ после 1★ даёт ровно 1 алмаз + награду за 2-й уровень',
-    r3.gems === 1 && S.amount('gems') === 10 &&
-    S.game.rewardLedger['level:2'] && S.game.rewardLedger['level:2'].reward.gems === 5,
+  ok('H1: 2★ после 1★ даёт 0 за звёзды + награду за 2-й уровень (+2)',
+    r3.gems === 0 && S.amount('gems') === 4 &&
+    S.game.rewardLedger['level:2'] && S.game.rewardLedger['level:2'].reward.gems === 2,
     { gems: r3.gems, bal: S.amount('gems'), ledger: S.game.rewardLedger['level:2'] });
 
   // Кампания снова фиксирует звёзды после боя.
   g.pve.stars[4] = 2;
-  // Без pveId уровень берётся из кампании; повтор 3★ — снова 0.
+  // Без pveId уровень берётся из кампании; 3★ после 2★ — тоже 0 (лимит 1 за уровень).
   const r4 = S.applyBattleResult({ stars: 3, percent: 100, pvp: false, loot: {} });
-  ok('H1: 3★ после 2★ даёт 1 алмаз через game.pve.current', r4.gems === 1, r4.gems);
+  ok('H1: 3★ после 2★ не превышает лимит 1 алмаз за звёзды уровня', r4.gems === 0, r4.gems);
   g.pve.stars[4] = 3;
   const r4b = S.applyBattleResult({ stars: 3, percent: 100, pvp: false, loot: {} });
   ok('H1: повторный 3★ через game.pve.current не даёт алмазов', r4b.gems === 0, r4b.gems);
 
-  // ПвП не тронут: 1 алмаз за звезду.
+  // ПвП: половина звёзд, минимум 1 — 1★/2★/3★ дают по 1 алмазу за бой.
   const r5 = S.applyBattleResult({ stars: 2, percent: 50, trophies: 20, loot: {} });
-  ok('H1: ПвП по-прежнему даёт 1 алмаз за звезду', r5.gems === 2, r5.gems);
+  ok('H1: ПвП даёт 1 алмаз за бой (halfReward(2))', r5.gems === 1, r5.gems);
 }
 
 /* ================= M1: шаг 1 обучения и «Собрать всё» ================= */
@@ -3403,7 +3403,7 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   const gemsBefore = S.amount('gems');
   const claimed = S.claimDailyOrder();
   ok('приказ: награда начислена один раз', claimed.ok &&
-    S.amount('gems') === gemsBefore + 8 && S.dailyOrder().claimed, claimed);
+    S.amount('gems') === gemsBefore + 4 && S.dailyOrder().claimed, claimed);
 
   const repeat = S.claimDailyOrder();
   ok('приказ: повторно не выдаётся', !repeat.ok, repeat);

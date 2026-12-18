@@ -1376,7 +1376,7 @@
       });
     const dailyCard = dailyCardHTML(dailyInfo, dailyReady, dailyUntil, dailyBtn);
 
-    /* реклама +2: кулдаун claimAd — час, дневной лимит 5 показов */
+    /* реклама +1: кулдаун claimAd — час, дневной лимит 5 показов */
     const adLeft = adRemaining(g);
     const adUntil = (g.lastAd || 0) + HOUR;
     const adAvailableNow = ads && (S.adAvailable
@@ -1384,7 +1384,7 @@
       : (now - (g.lastAd || 0) >= HOUR));
     const adBlockedDay = ads && (adLeft <= 0 || (!adAvailableNow && adUntil <= now));
     const adReady = ads && !adBlockedDay && adAvailableNow && adLeft > 0;
-    let adBtn, adSub, adReward = 2;
+    let adBtn, adSub, adReward = 1;
     if (adBlockedDay) {
       adSub = 'На сегодня реклама закончилась';
       adReward = null;
@@ -1436,13 +1436,13 @@
 
     const smallCard = ads ? giftCardHTML({
       icon: '#i-gold', tone: 'gold', name: 'Сундук',
-      reward: 4, ready: smallReady,
+      reward: 2, ready: smallReady,
       sub: 'Перезарядка 1 час',
       btn: smallBtn
     }) : '';
     const bigCard = ads ? giftCardHTML({
       icon: '#i-dark', tone: 'purple', name: 'Большой сундук',
-      reward: 8, ready: bigReady,
+      reward: 4, ready: bigReady,
       sub: 'Перезарядка 4 часа',
       btn: bigBtn
     }) : '';
@@ -1589,11 +1589,11 @@
           if (UI.refresh) { try { UI.refresh(); } catch (e) { /* ignore */ } }
           rerender(panel);
         } else if (act === 'ad') {
-          watchAd('ad', 2, panel);
+          watchAd('ad', 1, panel);
         } else if (act === 'small') {
-          watchAd('small', 4, panel);
+          watchAd('small', 2, panel);
         } else if (act === 'big') {
-          watchAd('big', 8, panel);
+          watchAd('big', 4, panel);
         } else if (act === 'builder') {
           const r = S.buyBuilder();
           if (r.ok) {

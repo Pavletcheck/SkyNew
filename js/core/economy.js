@@ -470,12 +470,12 @@
       const R = sky().Rewards;
       if (R && typeof R.levelReward === 'function') return toInt(R.levelReward(level));
     } catch (e) { /* ignore */ }
-    if (level === 2) return 5;
-    if (level === 3) return 10;
-    if (level === 5) return 15;
-    if (level === 7) return 20;
-    if (level === 10) return 30;
-    if (level > 10 && level <= 99 && level % 5 === 0) return 10;
+    if (level === 2) return 2;
+    if (level === 3) return 5;
+    if (level === 5) return 7;
+    if (level === 7) return 10;
+    if (level === 10) return 15;
+    if (level > 10 && level <= 99 && level % 5 === 0) return 5;
     return 0;
   }
 

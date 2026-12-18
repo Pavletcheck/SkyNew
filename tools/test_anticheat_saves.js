@@ -572,7 +572,7 @@ async function checkCloudIntegration() {
     player: good.player, token: good.token, key: 'level:2'
   });
   check('HTTP /economy/claim: честный получает награду уровня 2', claimGood.status === 200 && claimGood.json.ok === true &&
-    claimGood.json.reward && claimGood.json.reward.gems === 5, claimGood.json);
+    claimGood.json.reward && claimGood.json.reward.gems === 2, claimGood.json);
   const claimBad = await request(port, 'POST', '/economy/claim', {
     player: bad.player, token: bad.token, key: 'level:2'
   });

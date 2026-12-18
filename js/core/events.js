@@ -49,10 +49,10 @@
   /* ---------------- каталог (зеркало server/events.js) ---------------- */
 
   const DOOR_GEMS = [
-    1, 1, 2, 1, 2, 3, 2,
-    1, 2, 1, 3, 2, 1, 2,
-    3, 1, 2, 1, 3, 2, 1,
-    2, 3, 2, 3
+    1, 1, 1, 1, 1, 1, 1,
+    1, 1, 1, 1, 1, 1, 1,
+    1, 1, 1, 1, 1, 1, 1,
+    1, 1, 1, 1
   ];
   const DOOR_COSMETICS = {
     7: { kind: 'badge', id: 'badge_ny_snowflake', title: 'Снежинка' },
@@ -60,11 +60,11 @@
     25: { kind: 'badge', id: 'badge_ny_winter_guest', title: 'Зимний гость' }
   };
   const DOOR_RESOURCES = {
-    5: { gold: 300 },
-    10: { elixir: 300 },
-    15: { gold: 300 },
-    20: { elixir: 300 },
-    23: { dark: 30 }
+    5: { gold: 150 },
+    10: { elixir: 150 },
+    15: { gold: 150 },
+    20: { elixir: 150 },
+    23: { dark: 15 }
   };
 
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
@@ -79,7 +79,7 @@
   function buildDoors() {
     const out = [];
     for (let n = 1; n <= DOORS_COUNT; n++) {
-      const reward = { gems: DOOR_GEMS[n - 1] || 0, gold: 0, elixir: 0, dark: 0, xp: 20 };
+      const reward = { gems: DOOR_GEMS[n - 1] || 0, gold: 0, elixir: 0, dark: 0, xp: 10 };
       const res = DOOR_RESOURCES[n];
       if (res) {
         if (res.gold) reward.gold = res.gold;
@@ -99,8 +99,8 @@
   const DOORS = buildDoors();
 
   const TRACK_THRESHOLDS = [40, 100, 180, 280, 400, 540, 700, 880, 1100];
-  const TRACK_GEMS = [1, 1, 2, 2, 2, 2, 3, 2, 3];
-  const TRACK_XP = [20, 25, 30, 35, 40, 45, 50, 55, 60];
+  const TRACK_GEMS = [1, 1, 1, 1, 1, 1, 1, 1, 1];
+  const TRACK_XP = [10, 12, 15, 17, 20, 22, 25, 27, 30];
   const TRACK_COSMETICS = {
     1: { kind: 'badge', id: 'badge_ny_lantern', title: 'Огонёк маяка' },
     2: { kind: 'badge', id: 'badge_ny_keeper', title: 'Хранитель зимних огней' },
@@ -126,26 +126,26 @@
 
   const SNOWFLAKES = [
     { id: 'door', title: 'Первая дверь', desc: 'Открой любую Снежную дверь',
-      reward: { gems: 1, gold: 0, elixir: 0, dark: 0, xp: 20 } },
+      reward: { gems: 1, gold: 0, elixir: 0, dark: 0, xp: 10 } },
     { id: 'arena', title: 'Победа на Арене', desc: 'Выиграй бой на Арене',
-      reward: { gems: 1, gold: 0, elixir: 0, dark: 0, xp: 20 } },
+      reward: { gems: 1, gold: 0, elixir: 0, dark: 0, xp: 10 } },
     { id: 'star3', title: 'Три звезды', desc: 'Получи новую 3★ в Походе',
-      reward: { gems: 1, gold: 0, elixir: 0, dark: 0, xp: 20 } },
+      reward: { gems: 1, gold: 0, elixir: 0, dark: 0, xp: 10 } },
     { id: 'council', title: 'Совет острова', desc: 'Выполни 3 дела Совета или Приказа',
-      reward: { gems: 1, gold: 0, elixir: 0, dark: 0, xp: 20 } },
+      reward: { gems: 1, gold: 0, elixir: 0, dark: 0, xp: 10 } },
     { id: 'build', title: 'Мастер зимы', desc: 'Улучши здание или Цитадель',
-      reward: { gems: 1, gold: 0, elixir: 0, dark: 0, xp: 20 } },
+      reward: { gems: 1, gold: 0, elixir: 0, dark: 0, xp: 10 } },
     { id: 'yearbook_share', title: 'Летопись острова', desc: 'Поделись «Летописью 2026»',
-      reward: { gems: 1, gold: 0, elixir: 0, dark: 0, xp: 20 } }
+      reward: { gems: 1, gold: 0, elixir: 0, dark: 0, xp: 10 } }
   ];
   const SNOW_ALL = {
     id: 'all', title: 'Снежинки архипелага',
-    reward: { gems: 0, gold: 0, elixir: 0, dark: 0, xp: 50 },
+    reward: { gems: 0, gold: 0, elixir: 0, dark: 0, xp: 25 },
     cosmetic: { kind: 'frame', id: 'frame_ny_archipelago', title: 'Снежинки архипелага' }
   };
   const YEARBOOK = {
     title: 'Небесная летопись 2026',
-    reward: { gems: 10, gold: 0, elixir: 0, dark: 0, xp: 50 },
+    reward: { gems: 5, gold: 0, elixir: 0, dark: 0, xp: 25 },
     cosmetic: { kind: 'badge', id: 'badge_ny_chronicler', title: 'Летописец 2026' }
   };
 
@@ -1075,7 +1075,7 @@
     }
     // Летопись
     if (!ledgerHas(g, 'event:ny26:yearbook')) {
-      out.push({ key: 'event:ny26:yearbook', kind: 'event_yearbook', id: 'yearbook', gems: 10, reward: cleanReward(YEARBOOK.reward) });
+      out.push({ key: 'event:ny26:yearbook', kind: 'event_yearbook', id: 'yearbook', gems: YEARBOOK.reward.gems, reward: cleanReward(YEARBOOK.reward) });
     }
     // Сугробы (10/20/30) и босс «Остров Метели»
     const NA = root.Sky && root.Sky.NyActivities;

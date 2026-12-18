@@ -33,33 +33,33 @@ const RETURN_MIN_ABSENCE_MS = 3 * DAY_MS;
 const RETURN_COOLDOWN_MS = 30 * DAY_MS;
 const RETURN_META_WINDOW_MS = 7 * DAY_MS;
 const RETURN_SHIELD_HOURS = 4;
-const RETURN_GIFT_REWARD = { gems: 3, gold: 0, elixir: 0, dark: 0, xp: 30 };
+const RETURN_GIFT_REWARD = { gems: 1, gold: 0, elixir: 0, dark: 0, xp: 15 };
 const RETURN_GIFT_COSMETIC = 'badge_returner';
 const RETURN_QUESTS = [
   { id: 'collect', title: 'Собери 300 ресурсов', stat: 'collected', goal: 300,
-    reward: { gems: 1, gold: 0, elixir: 0, dark: 0, xp: 15 } },
+    reward: { gems: 1, gold: 0, elixir: 0, dark: 0, xp: 7 } },
   { id: 'train', title: 'Обучи 3 войска', stat: 'troopsTrained', goal: 3,
-    reward: { gems: 1, gold: 0, elixir: 0, dark: 0, xp: 15 } },
+    reward: { gems: 1, gold: 0, elixir: 0, dark: 0, xp: 7 } },
   { id: 'win', title: 'Победи в 1 бою', stat: 'wins', goal: 1,
-    reward: { gems: 1, gold: 0, elixir: 0, dark: 0, xp: 20 } }
+    reward: { gems: 1, gold: 0, elixir: 0, dark: 0, xp: 10 } }
 ];
 
-/* Первая неделя: 7 последовательных целей, суммарно 32 алмаза и 110 опыта. */
+/* Первая неделя: 7 последовательных целей, суммарно 14 алмазов и 53 опыта. */
 const ONBOARD_STEPS = [
   { n: 1, id: 'collect', title: 'Собери 200 ресурсов', desc: 'Собирай золото и эфир из жил и коллекторов',
-    stat: 'collected', goal: 200, reward: { gems: 4, gold: 0, elixir: 0, dark: 0, xp: 10 } },
+    stat: 'collected', goal: 200, reward: { gems: 2, gold: 0, elixir: 0, dark: 0, xp: 5 } },
   { n: 2, id: 'train', title: 'Обучи 3 войск', desc: 'Тренируй войска в Тренировочном дворе',
-    stat: 'troopsTrained', goal: 3, reward: { gems: 4, gold: 0, elixir: 0, dark: 0, xp: 10 } },
+    stat: 'troopsTrained', goal: 3, reward: { gems: 2, gold: 0, elixir: 0, dark: 0, xp: 5 } },
   { n: 3, id: 'battle', title: 'Проведи 1 бой', desc: 'Начни бой на Арене или в Походе',
-    stat: 'attacks', goal: 1, reward: { gems: 4, gold: 0, elixir: 0, dark: 0, xp: 15 } },
+    stat: 'attacks', goal: 1, reward: { gems: 2, gold: 0, elixir: 0, dark: 0, xp: 7 } },
   { n: 4, id: 'build', title: 'Улучши здание или Цитадель', desc: 'Подними уровень любого здания',
-    stat: 'buildLevels', goal: 1, reward: { gems: 5, gold: 0, elixir: 0, dark: 0, xp: 15 } },
+    stat: 'buildLevels', goal: 1, reward: { gems: 2, gold: 0, elixir: 0, dark: 0, xp: 7 } },
   { n: 5, id: 'win', title: 'Победи в 1 бою', desc: 'Получи хотя бы одну звезду в бою',
-    stat: 'wins', goal: 1, reward: { gems: 5, gold: 0, elixir: 0, dark: 0, xp: 15 } },
+    stat: 'wins', goal: 1, reward: { gems: 2, gold: 0, elixir: 0, dark: 0, xp: 7 } },
   { n: 6, id: 'task', title: 'Выполни дело Совета или Приказ', desc: 'Забери награду за дело Совета или Приказ дня',
-    stat: 'tasks', goal: 1, reward: { gems: 5, gold: 0, elixir: 0, dark: 0, xp: 20 } },
+    stat: 'tasks', goal: 1, reward: { gems: 2, gold: 0, elixir: 0, dark: 0, xp: 10 } },
   { n: 7, id: 'battle2', title: 'Проведи ещё 2 боя', desc: 'Закрепи первый шаг двумя боями',
-    stat: 'attacks', goal: 2, reward: { gems: 5, gold: 0, elixir: 0, dark: 0, xp: 25 } }
+    stat: 'attacks', goal: 2, reward: { gems: 2, gold: 0, elixir: 0, dark: 0, xp: 12 } }
 ];
 
 function isPlainObject(v) {

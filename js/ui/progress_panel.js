@@ -922,10 +922,10 @@
   function fallbackLeagues() {
     return [
       { id: 'meadows', name: 'Лига Бриза', min: 0, color: '#7bd389', reward: 0 },
-      { id: 'cliffs', name: 'Лига Ветров', min: 400, color: '#8fc7e8', reward: 10 },
-      { id: 'storms', name: 'Лига Гроз', min: 1000, color: '#a78bfa', reward: 15 },
-      { id: 'sky', name: 'Небесная лига', min: 1800, color: '#ffd257', reward: 20 },
-      { id: 'legend', name: 'Легенды небес', min: 3000, color: '#ff9a88', reward: 30 }
+      { id: 'cliffs', name: 'Лига Ветров', min: 400, color: '#8fc7e8', reward: 5 },
+      { id: 'storms', name: 'Лига Гроз', min: 1000, color: '#a78bfa', reward: 7 },
+      { id: 'sky', name: 'Небесная лига', min: 1800, color: '#ffd257', reward: 10 },
+      { id: 'legend', name: 'Легенды небес', min: 3000, color: '#ff9a88', reward: 15 }
     ];
   }
 
@@ -2449,17 +2449,17 @@
           }
           let count = 0;
           let reward = 0;
-          let xp = 10;
+          let xp = 5;
           if (typeof res === 'number') {
             count = res;
           } else if (res && typeof res === 'object') {
             count = num(res.got != null ? res.got : (res.already ? 0 : 1), 0);
             if (res.reward && typeof res.reward === 'object') {
               reward = num(res.reward.gems, 0);
-              if (res.reward.xp != null) xp = num(res.reward.xp, 10);
+              if (res.reward.xp != null) xp = num(res.reward.xp, 5);
             } else {
               reward = num(res.gems, 0);
-              if (res.xp != null) xp = num(res.xp, 10);
+              if (res.xp != null) xp = num(res.xp, 5);
             }
           }
           if (count <= 0) { afterClaim(); return; }
@@ -2496,7 +2496,7 @@
           } catch (e) { reward = 0; }
         }
         sfx('gem');
-        toast('+' + reward + ' алмазов!' + (num(got.xp, 10) ? ' +' + num(got.xp, 10) + ' опыта' : ''), 'gem', '#i-gem');
+        toast('+' + reward + ' алмазов!' + (num(got.xp, 5) ? ' +' + num(got.xp, 5) + ' опыта' : ''), 'gem', '#i-gem');
         afterClaim();
         return;
       }
@@ -2508,7 +2508,7 @@
         const a = A && Array.isArray(A.list) ? A.list.find(function (x) { return x.id === id; }) : null;
         if (a) reward = num(a.reward, 0);
       } catch (e) { reward = 0; }
-      toast('+' + reward + ' алмазов! +10 опыта', 'gem', '#i-gem');
+      toast('+' + reward + ' алмазов! +5 опыта', 'gem', '#i-gem');
       afterClaim();
       return;
     }

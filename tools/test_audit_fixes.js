@@ -700,9 +700,9 @@ async function main() {
           (fakeNow - g.json.returnMeta.at) <= 7 * DAY_MS, g.json.returnMeta);
 
         const cl = await p.claim({ key: 'return:gift:' + todayKey });
-        ok('P1-1: подарок возвращения забирается (3 алмаза, 30 опыта, щит 4ч)',
+        ok('P1-1: подарок возвращения забирается (1 алмаз, 15 опыта, щит 4ч)',
           cl.status === 200 && cl.json.ok === true && cl.json.already === false &&
-          cl.json.reward.gems === 3 && cl.json.reward.xp === 30 &&
+          cl.json.reward.gems === 1 && cl.json.reward.xp === 15 &&
           cl.json.save.returnGift.active === true &&
           cl.json.save.shieldUntil === fakeNow + 4 * HOUR_MS, cl.json);
         rec = server.cloud._read(p.player);
@@ -844,7 +844,7 @@ async function main() {
         { filename: 'js/core/economy.js' });
       const CE = ctx.Sky.Economy;
       fetchImpl = () => ({
-        ok: true, already: false, key: 'level:2', reward: { gems: 5 }, rev: 2,
+        ok: true, already: false, key: 'level:2', reward: { gems: 2 }, rev: 2,
         save: {
           resources: { gold: 1, elixir: 2, dark: 3, gems: 50 },
           xp: 100, rewardLedger: {}, xpAwards: {}, achievements: {},

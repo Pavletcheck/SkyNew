@@ -162,10 +162,10 @@ Sky.Pve = {
 Sky.Leagues = {
   list: [
     { id: 'meadows', name: 'Лига Бриза', min: 0, color: '#7bd389', reward: 0 },
-    { id: 'cliffs', name: 'Лига Ветров', min: 400, color: '#8fc7e8', reward: 10 },
-    { id: 'storms', name: 'Лига Гроз', min: 1000, color: '#a78bfa', reward: 15 },
-    { id: 'sky', name: 'Небесная лига', min: 1800, color: '#ffd257', reward: 20 },
-    { id: 'legend', name: 'Легенды небес', min: 3000, color: '#ff9a88', reward: 30 }
+    { id: 'cliffs', name: 'Лига Ветров', min: 400, color: '#8fc7e8', reward: 5 },
+    { id: 'storms', name: 'Лига Гроз', min: 1000, color: '#a78bfa', reward: 7 },
+    { id: 'sky', name: 'Небесная лига', min: 1800, color: '#ffd257', reward: 10 },
+    { id: 'legend', name: 'Легенды небес', min: 3000, color: '#ff9a88', reward: 15 }
   ],
   progress(trophies) {
     return Sky.Progress.leagueProgress(trophies);
@@ -179,9 +179,9 @@ let orderClaimed = false;
 const dailyReady = { collect: true, train: false, win: false, battles: true };
 const dailyClaimed = { collect: false, train: false, win: true, battles: false };
 const orderDefs = [
-  { id: 'raid', title: 'Дерзкий налёт', desc: 'Выиграй 2 боя', icon: 'swords', goal: 2, reward: 12, bonus: { currency: 'gold', amount: 2500 } },
-  { id: 'build', title: 'Большая стройка', desc: 'Подними 2 уровня зданий', icon: 'hammer', goal: 2, reward: 10 },
-  { id: 'harvest', title: 'Богатый улов', desc: 'Собери 1500 ресурсов', icon: 'gold', goal: 1500, reward: 8 }
+  { id: 'raid', title: 'Дерзкий налёт', desc: 'Выиграй 2 боя', icon: 'swords', goal: 2, reward: 6, bonus: { currency: 'gold', amount: 1250 } },
+  { id: 'build', title: 'Большая стройка', desc: 'Подними 2 уровня зданий', icon: 'hammer', goal: 2, reward: 5 },
+  { id: 'harvest', title: 'Богатый улов', desc: 'Собери 1500 ресурсов', icon: 'gold', goal: 1500, reward: 4 }
 ];
 const game = {
   name: 'Атлант',
@@ -220,15 +220,15 @@ const state = {
   },
   dailyTasks(weekly) {
     if (weekly) {
-      return [{ id: 'battles', title: 'Проведи 5 боёв', icon: 'swords', goal: 5, reward: 8,
+      return [{ id: 'battles', title: 'Проведи 5 боёв', icon: 'swords', goal: 5, reward: 4,
         currency: 'gems', progress: 5, claimed: dailyClaimed.battles, ready: dailyReady.battles && !dailyClaimed.battles }];
     }
     return [
-      { id: 'collect', title: 'Собери 300 ресурсов', icon: 'gold', goal: 300, reward: 2,
+      { id: 'collect', title: 'Собери 300 ресурсов', icon: 'gold', goal: 300, reward: 1,
         currency: 'gems', progress: 300, claimed: dailyClaimed.collect, ready: dailyReady.collect && !dailyClaimed.collect },
-      { id: 'train', title: 'Обучи 5 войск', icon: 'shield', goal: 5, reward: 2,
+      { id: 'train', title: 'Обучи 5 войск', icon: 'shield', goal: 5, reward: 1,
         currency: 'gems', progress: 2, claimed: dailyClaimed.train, ready: false },
-      { id: 'win', title: 'Победи в 1 бою', icon: 'swords', goal: 1, reward: 3,
+      { id: 'win', title: 'Победи в 1 бою', icon: 'swords', goal: 1, reward: 1,
         currency: 'gems', progress: 1, claimed: dailyClaimed.win, ready: false }
     ];
   },
@@ -323,7 +323,7 @@ function click(attrs) {
 // --- 1. Достижения: чистая экономика и исправленные баги ---
 const A = Sky.Achievements;
 ok('достижений 24', A.total === 24 && A.list.length === 24, A.total);
-ok('сумма наград 122 алмаза', A.totalReward === 122, A.totalReward);
+ok('сумма наград 53 алмаза', A.totalReward === 53, A.totalReward);
 ok('дубли first_battle/th2/cups100 убраны',
   !A.list.some(function (a) { return a.id === 'first_battle' || a.id === 'th2' || a.id === 'cups100'; }));
 ok('старые ID в сейве игнорируются (earnedCount=0)', A.earnedCount() === 0, A.earnedCount());
@@ -342,7 +342,7 @@ ok('ready-достижения: th5, perfect, repel1, army_full, builder1 = 5',
   A.claimableCount() === 5, A.claimable().map(function (a) { return a.id; }));
 
 // --- 2. Бейджи Progress совпадают с хабом ---
-// 2 готовых дела Совета + 5 достижений (27 алмазов) = 7 наград.
+// 2 готовых дела Совета + 5 достижений (12 алмазов) = 7 наград.
 const badges0 = Sky.Progress.badges();
 ok('Progress.badges: rewardsTotal = 7, council = 2, ach = 5',
   badges0.rewardsTotal === 7 && badges0.councilCount === 2 && badges0.achCount === 5 &&
@@ -367,8 +367,8 @@ ok('бейджи вкладок скрыты от скринридера, а ari
   /class="pg-tab-badge[^"]*" aria-hidden="true"/.test(html), html.slice(0, 900));
 ok('шапка: имя, уровень, XP, следующая награда',
   /Атлант/.test(html) && /Ур\. 4/.test(html) && /Следующая награда/.test(html));
-ok('блок «Готово к получению»: 7 наград и +37 алмазов',
-  /Готово к получению/.test(html) && /Наград: 7/.test(html) && /\+37 алмазов/.test(html));
+ok('блок «Готово к получению»: 7 наград и +17 алмазов',
+  /Готово к получению/.test(html) && /Наград: 7/.test(html) && /\+17 алмазов/.test(html));
 ok('в «Сейчас» нет дубликата Приказа дня', !/data-pg-action="order-pick"/.test(html) && !/data-pg-sec="order"/.test(html));
 ok('карточка «Испытание Цитадели» с боссом и зданиями',
   /Испытание Цитадели/.test(html) && /К боссу/.test(html) && /К Цитадели/.test(html) &&
@@ -407,7 +407,7 @@ ok('Приказ дня живёт в «Заданиях»: 3 крупных в�
   (html.match(/data-pg-action="order-pick"/g) || []).length === 3 &&
   (html.match(/data-pg-sec="order"/g) || []).length === 1);
 ok('Дела Совета: 3 дневных + 1 недельное', (html.match(/class="pg-task/g) || []).length >= 4 &&
-  /Дела Совета/.test(html) && /Забрать \+2/.test(html) && /В процессе/.test(html) && /Готово/.test(html));
+  /Дела Совета/.test(html) && /Забрать \+1/.test(html) && /В процессе/.test(html) && /Готово/.test(html));
 ok('Обучение: 5 шагов, пока не пройдено', /Обучение/.test(html) && /Шаг 1 из 5/.test(html) && /Шаг 5 из 5/.test(html));
 ok('в заданиях нет под-вкладок и кнопки «Скрыть»', !/Скрыть/.test(html) && !/data-qtab/.test(html));
 
@@ -415,15 +415,15 @@ ok('в заданиях нет под-вкладок и кнопки «Скры�
 click({ 'data-pg-action': 'order-pick', 'data-id': 'raid' });
 ok('приказ выбран', orderPicked === 'raid');
 html = bodyHTML();
-ok('активный приказ показывает прогресс и награду', /Дерзкий налёт/.test(html) && /0 \/ 2/.test(html) && /\+12/.test(html));
+ok('активный приказ показывает прогресс и награду', /Дерзкий налёт/.test(html) && /0 \/ 2/.test(html) && /\+6/.test(html));
 ok('бейдж «Сейчас»/вкладок обновился (без приказа готового: 7)',
   Sky.UI._progressBadges().total === 7 && Sky.UI._progressBadges().orderUnpicked === false);
 
 // --- 5. Вкладка «Награды» ---
 click({ 'data-pg-tab': 'rewards' });
 html = bodyHTML();
-ok('шапка наград: Собрано 0/24, Готово 5 · +27 алмазов',
-  /Собрано 0\/24/.test(html) && /Готово 5 · \+27 алмазов/.test(html));
+ok('шапка наград: Собрано 0/24, Готово 5 · +12 алмазов',
+  /Собрано 0\/24/.test(html) && /Готово 5 · \+12 алмазов/.test(html));
 ok('фильтры: Все/Цитадель/Бои/Богатство/Армия/Деревня',
   ['Все', 'Цитадель', 'Бои', 'Богатство', 'Армия', 'Деревня'].every(function (n) { return html.indexOf(n) >= 0; }));
 ok('сначала «можно забрать»: первая карточка с кнопкой «Забрать»',
@@ -439,16 +439,16 @@ ok('фильтр Бои оставляет только боевые дости�
   /Три звезды/.test(html) && !/Цитадель 5/.test(html) && !/Котёл чар/.test(html));
 click({ 'data-pg-action': 'ach-filter', 'data-filter': 'all' });
 
-// забрать одно достижение (builder1: +5 алмазов, +10 опыта)
+// забрать одно достижение (builder1: +2 алмаза, +5 опыта)
 const gemsBefore = game.resources.gems;
 const xpBefore = game.xp;
 click({ 'data-pg-action': 'claim-ach', 'data-id': 'builder1' });
 ok('достижение builder1 получено', !!game.achievements.builder1);
-ok('+5 алмазов и +10 опыта за достижение',
-  game.resources.gems === gemsBefore + 5 && game.xp === xpBefore + 10,
+ok('+2 алмаза и +5 опыта за достижение',
+  game.resources.gems === gemsBefore + 2 && game.xp === xpBefore + 5,
   { gems: game.resources.gems, xp: game.xp });
 ok('начисление записано в rewardLedger', !!game.rewardLedger['ach:builder1']);
-ok('тост о награде и опыте', toasts.some(function (t) { return /\+5 алмазов! \+10 опыта/.test(t.text); }));
+ok('тост о награде и опыте', toasts.some(function (t) { return /\+2 алмазов! \+5 опыта/.test(t.text); }));
 html = bodyHTML();
 ok('после получения «Собрано 1/24» и «Готово 4»', /Собрано 1\/24/.test(html) && /Готово 4/.test(html));
 
@@ -457,7 +457,8 @@ click({ 'data-pg-tab': 'battles' });
 html = bodyHTML();
 ok('Арена: кубки, лига, пороги и награды лиг',
   /Арена/.test(html) && /Лига Ветров/.test(html) && /400/.test(html) && /1000/.test(html) &&
-  /1800/.test(html) && /3000/.test(html) && /\+10/.test(html) && /\+30/.test(html));
+  /1800/.test(html) && /3000/.test(html) && /\+5/.test(html) && /\+7/.test(html) &&
+  /\+10/.test(html) && /\+15/.test(html));
 ok('формула кубков: 2–3★ / 1★ / −8', /2–3★/.test(html) && /1★/.test(html) && /−8/.test(html));
 ok('Поход: звёзды 4/150 и кнопка «На карту»', /Поход/.test(html) && /4 \/ 150/.test(html) && /На карту/.test(html));
 ok('Защита: тихий час, новые бури, журнал', /Защита/.test(html) && /Тихий час/.test(html) &&
@@ -487,23 +488,23 @@ ok('«Журнал бурь» вызывает UI.openDefense', defenseOpenCalls
 orderProgress = 2; // приказ готов
 Sky.UI.openProgress('quests');
 html = bodyHTML();
-ok('готовый приказ показывает кнопку «Забрать +12» в «Заданиях»', /data-pg-action="order-claim"/.test(html) && /Забрать \+12/.test(html));
+ok('готовый приказ показывает кнопку «Забрать +6» в «Заданиях»', /data-pg-action="order-claim"/.test(html) && /Забрать \+6/.test(html));
 Sky.UI.openProgress('now');
 const gemsBeforeAll = game.resources.gems;
 const xpBeforeAll = game.xp;
 click({ 'data-pg-action': 'claim-all' });
-// осталось: 2 дела (2+8=10) + 4 достижения (9+6+2+5=22) + приказ (12) = 7 наград, +44 алмаза
-ok('«Забрать всё» забрал 7 наград и +44 алмаза',
-  game.resources.gems === gemsBeforeAll + 44,
+// осталось: 2 дела (1+4=5) + 4 достижения (4+3+1+2=10) + приказ (6) = 7 наград, +21 алмаз
+ok('«Забрать всё» забрал 7 наград и +21 алмаз',
+  game.resources.gems === gemsBeforeAll + 21,
   { before: gemsBeforeAll, after: game.resources.gems });
 ok('приказ и дела получены', orderClaimed === true && dailyClaimed.collect === true && dailyClaimed.battles === true);
-ok('оставшиеся 4 достижения получены (+40 XP)', game.xp === xpBeforeAll + 40, { xp: game.xp });
+ok('оставшиеся 4 достижения получены (+20 XP)', game.xp === xpBeforeAll + 20, { xp: game.xp });
 ok('бейдж наград обнулился', Sky.UI._progressBadges().total === 0 && Sky.Progress.badges().rewardsTotal === 0);
 ok('после всего — «Пока всё получено»', /Пока всё получено/.test(bodyHTML()));
 ok('повторный claim-all ничего не начисляет',
   Sky.Progress.claimAllRewards().count === 0);
 const gemsAfterDup = game.resources.gems;
-ok('алмазы не дублируются', gemsAfterDup === gemsBeforeAll + 44, game.resources.gems);
+ok('алмазы не дублируются', gemsAfterDup === gemsBeforeAll + 21, game.resources.gems);
 
 // --- 8. Адаптеры открывают нужную вкладку ---
 Sky.UI.closeModal();

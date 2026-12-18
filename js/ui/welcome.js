@@ -69,8 +69,8 @@
     if (ret.canClaim) {
       parts.push(
         '<div class="welcome-row welcome-ret-gift">' + icon('gift') +
-        '<div><b>Подарок возвращения</b><span>+' + (Number(gift.gems) || 3) + ' алмаза · +' +
-          (Number(gift.xp) || 30) + ' опыта · метка «' + esc(cos) + '» · щит на ' +
+        '<div><b>Подарок возвращения</b><span>+' + (Number(gift.gems) || 1) + ' алмаз · +' +
+          (Number(gift.xp) || 15) + ' опыта · метка «' + esc(cos) + '» · щит на ' +
           (Number(ret.shieldHours) || 4) + ' ч' +
           (days > 0 ? ' · отсутствие ' + days + ' дн.' : '') + '</span></div>' +
         '<button type="button" class="btn btn-green welcome-ret-btn" data-welcome-claim="gift">' +
@@ -243,7 +243,7 @@
           const gems = Math.max(0, Number(res.reward && res.reward.gems) || Number(res.gems) || 0);
           if (UI.toast) {
             UI.toast(act === 'gift'
-              ? 'Подарок возвращения: +' + (gems || 3) + ' алмаза и щит на 4 ч!'
+              ? 'Подарок возвращения: +' + (gems || 1) + ' алмаз и щит на 4 ч!'
               : 'Возвратное дело выполнено: +' + (gems || 1) + ' алмаз!',
               'gem', '#i-gift');
           }

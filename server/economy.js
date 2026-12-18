@@ -150,13 +150,13 @@ function serverMondayKey(ms) {
 /* js/core/state.js)                                                   */
 /* ------------------------------------------------------------------ */
 
-const LEVEL_REWARDS = { 2: 5, 3: 10, 5: 15, 7: 20, 10: 30 };
+const LEVEL_REWARDS = { 2: 2, 3: 5, 5: 7, 7: 10, 10: 15 };
 
 function levelReward(level) {
   const l = Math.floor(Number(level));
   if (!Number.isFinite(l) || l < 2 || l > MAX_LEVEL) return 0;
   if (hasOwn(LEVEL_REWARDS, l)) return LEVEL_REWARDS[l];
-  if (l > 10 && l % 5 === 0) return 10;
+  if (l > 10 && l % 5 === 0) return 5;
   return 0;
 }
 
@@ -168,10 +168,10 @@ for (let l = 2; l <= MAX_LEVEL; l++) {
 
 const LEAGUES = [
   { id: 'meadows', name: 'Лига Бриза', min: 0, gems: 0 },
-  { id: 'cliffs', name: 'Лига Ветров', min: 400, gems: 10 },
-  { id: 'storms', name: 'Лига Гроз', min: 1000, gems: 15 },
-  { id: 'sky', name: 'Небесная лига', min: 1800, gems: 20 },
-  { id: 'legend', name: 'Легенды небес', min: 3000, gems: 30 }
+  { id: 'cliffs', name: 'Лига Ветров', min: 400, gems: 5 },
+  { id: 'storms', name: 'Лига Гроз', min: 1000, gems: 7 },
+  { id: 'sky', name: 'Небесная лига', min: 1800, gems: 10 },
+  { id: 'legend', name: 'Легенды небес', min: 3000, gems: 15 }
 ];
 const LEAGUE_BY_ID = {};
 for (const l of LEAGUES) LEAGUE_BY_ID[l.id] = l;
@@ -330,37 +330,37 @@ function builderCountOf(save) {
   return achNum(save && save.builders);
 }
 
-/* Достижения: id, награда алмазами, +10 опыта, цель и прогресс по save.
+/* Достижения: id, награда алмазами, +5 опыта, цель и прогресс по save.
    Порядок и значения совпадают с LIST в js/ui/achievements.js. */
 const ACHIEVEMENT_LIST = [
-  { id: 'th5', goal: 5, gems: 9, xp: 10, progress: function (s) { return thLevelOf(s); } },
-  { id: 'th8', goal: 8, gems: 12, xp: 10, progress: function (s) { return thLevelOf(s); } },
-  { id: 'th10', goal: 10, gems: 16, xp: 10, progress: function (s) { return thLevelOf(s); } },
+  { id: 'th5', goal: 5, gems: 4, xp: 5, progress: function (s) { return thLevelOf(s); } },
+  { id: 'th8', goal: 8, gems: 6, xp: 5, progress: function (s) { return thLevelOf(s); } },
+  { id: 'th10', goal: 10, gems: 8, xp: 5, progress: function (s) { return thLevelOf(s); } },
 
-  { id: 'battles10', goal: 10, gems: 3, xp: 10, progress: function (s) { return achNum(s && s.stats && s.stats.attacks); } },
-  { id: 'wins10', goal: 10, gems: 3, xp: 10, progress: function (s) { return achNum(s && s.stats && s.stats.wins); } },
-  { id: 'wins30', goal: 30, gems: 7, xp: 10, progress: function (s) { return achNum(s && s.stats && s.stats.wins); } },
-  { id: 'stars100', goal: 100, gems: 7, xp: 10, progress: function (s) { return pveStarsTotal(s); } },
-  { id: 'perfect', goal: 3, gems: 6, xp: 10, progress: function (s) { return pveBestStar(s); } },
-  { id: 'repel1', goal: 1, gems: 2, xp: 10, progress: function (s) { return achNum(s && s.raidsRepelled); } },
-  { id: 'repel10', goal: 10, gems: 5, xp: 10, progress: function (s) { return achNum(s && s.raidsRepelled); } },
-  { id: 'repel50', goal: 50, gems: 8, xp: 10, progress: function (s) { return achNum(s && s.raidsRepelled); } },
+  { id: 'battles10', goal: 10, gems: 1, xp: 5, progress: function (s) { return achNum(s && s.stats && s.stats.attacks); } },
+  { id: 'wins10', goal: 10, gems: 1, xp: 5, progress: function (s) { return achNum(s && s.stats && s.stats.wins); } },
+  { id: 'wins30', goal: 30, gems: 3, xp: 5, progress: function (s) { return achNum(s && s.stats && s.stats.wins); } },
+  { id: 'stars100', goal: 100, gems: 3, xp: 5, progress: function (s) { return pveStarsTotal(s); } },
+  { id: 'perfect', goal: 3, gems: 3, xp: 5, progress: function (s) { return pveBestStar(s); } },
+  { id: 'repel1', goal: 1, gems: 1, xp: 5, progress: function (s) { return achNum(s && s.raidsRepelled); } },
+  { id: 'repel10', goal: 10, gems: 2, xp: 5, progress: function (s) { return achNum(s && s.raidsRepelled); } },
+  { id: 'repel50', goal: 50, gems: 4, xp: 5, progress: function (s) { return achNum(s && s.raidsRepelled); } },
 
-  { id: 'gold10k', goal: 10000, gems: 2, xp: 10, progress: function (s) { return achNum(s && s.stats && s.stats.lootGold); } },
-  { id: 'gold100k', goal: 100000, gems: 3, xp: 10, progress: function (s) { return achNum(s && s.stats && s.stats.lootGold); } },
-  { id: 'gold1m', goal: 1000000, gems: 7, xp: 10, progress: function (s) { return achNum(s && s.stats && s.stats.lootGold); } },
-  { id: 'elix100k', goal: 100000, gems: 3, xp: 10, progress: function (s) { return achNum(s && s.stats && s.stats.lootElixir); } },
+  { id: 'gold10k', goal: 10000, gems: 1, xp: 5, progress: function (s) { return achNum(s && s.stats && s.stats.lootGold); } },
+  { id: 'gold100k', goal: 100000, gems: 1, xp: 5, progress: function (s) { return achNum(s && s.stats && s.stats.lootGold); } },
+  { id: 'gold1m', goal: 1000000, gems: 3, xp: 5, progress: function (s) { return achNum(s && s.stats && s.stats.lootGold); } },
+  { id: 'elix100k', goal: 100000, gems: 1, xp: 5, progress: function (s) { return achNum(s && s.stats && s.stats.lootElixir); } },
 
-  { id: 'troops50', goal: 50, gems: 2, xp: 10, progress: function (s) { return achNum(s && s.stats && s.stats.troopsTrained); } },
-  { id: 'troops250', goal: 250, gems: 3, xp: 10, progress: function (s) { return achNum(s && s.stats && s.stats.troopsTrained); } },
-  { id: 'army_full', goal: 1, gems: 5, xp: 10, progress: function (s) { return armyFullOf(s, Date.now()); } },
-  { id: 'spell_cauldron', goal: 1, gems: 3, xp: 10, progress: function (s) { return spellFactoryLevelOf(s, Date.now()); } },
-  { id: 'hero1', goal: 1, gems: 3, xp: 10, progress: function (s) { return heroBestOf(s); } },
+  { id: 'troops50', goal: 50, gems: 1, xp: 5, progress: function (s) { return achNum(s && s.stats && s.stats.troopsTrained); } },
+  { id: 'troops250', goal: 250, gems: 1, xp: 5, progress: function (s) { return achNum(s && s.stats && s.stats.troopsTrained); } },
+  { id: 'army_full', goal: 1, gems: 2, xp: 5, progress: function (s) { return armyFullOf(s, Date.now()); } },
+  { id: 'spell_cauldron', goal: 1, gems: 1, xp: 5, progress: function (s) { return spellFactoryLevelOf(s, Date.now()); } },
+  { id: 'hero1', goal: 1, gems: 1, xp: 5, progress: function (s) { return heroBestOf(s); } },
 
-  { id: 'obst10', goal: 10, gems: 2, xp: 10, progress: function (s) { return achNum(s && s.stats && s.stats.obstacles); } },
-  { id: 'obst50', goal: 50, gems: 3, xp: 10, progress: function (s) { return achNum(s && s.stats && s.stats.obstacles); } },
-  { id: 'build25', goal: 25, gems: 3, xp: 10, progress: function (s) { return builtCountOf(s); } },
-  { id: 'builder1', goal: 1, gems: 5, xp: 10, progress: function (s) { return Math.max(0, builderCountOf(s) - 2); } }
+  { id: 'obst10', goal: 10, gems: 1, xp: 5, progress: function (s) { return achNum(s && s.stats && s.stats.obstacles); } },
+  { id: 'obst50', goal: 50, gems: 1, xp: 5, progress: function (s) { return achNum(s && s.stats && s.stats.obstacles); } },
+  { id: 'build25', goal: 25, gems: 1, xp: 5, progress: function (s) { return builtCountOf(s); } },
+  { id: 'builder1', goal: 1, gems: 2, xp: 5, progress: function (s) { return Math.max(0, builderCountOf(s) - 2); } }
 ];
 
 const ACHIEVEMENTS = {};
@@ -370,17 +370,17 @@ for (const a of ACHIEVEMENT_LIST) {
 
 /* Совет острова и Приказ дня (зеркало State._dailyDefs/_dailyOrderDefs). */
 const DAILY_TASKS = {
-  collect: { id: 'collect', goal: 300, gems: 2, stat: 'collected' },
-  train: { id: 'train', goal: 5, gems: 2, stat: 'troopsTrained' },
-  win: { id: 'win', goal: 1, gems: 3, stat: 'wins' }
+  collect: { id: 'collect', goal: 300, gems: 1, stat: 'collected' },
+  train: { id: 'train', goal: 5, gems: 1, stat: 'troopsTrained' },
+  win: { id: 'win', goal: 1, gems: 1, stat: 'wins' }
 };
 const WEEKLY_TASKS = {
-  battles: { id: 'battles', goal: 5, gems: 8, stat: 'attacks' }
+  battles: { id: 'battles', goal: 5, gems: 4, stat: 'attacks' }
 };
 const DAILY_ORDERS = {
-  raid: { id: 'raid', goal: 2, stat: 'wins', gems: 12, bonus: { currency: 'gold', amount: 2500 } },
-  build: { id: 'build', goal: 2, stat: 'levels', gems: 10, bonus: { currency: 'elixir', amount: 2500 } },
-  harvest: { id: 'harvest', goal: 1500, stat: 'collected', gems: 8, bonus: { currency: 'gold', amount: 1500 } }
+  raid: { id: 'raid', goal: 2, stat: 'wins', gems: 6, bonus: { currency: 'gold', amount: 1250 } },
+  build: { id: 'build', goal: 2, stat: 'levels', gems: 5, bonus: { currency: 'elixir', amount: 1250 } },
+  harvest: { id: 'harvest', goal: 1500, stat: 'collected', gems: 4, bonus: { currency: 'gold', amount: 750 } }
 };
 
 /* PvE-звёзды и первое прохождение в каталог намеренно не входят:
@@ -1452,6 +1452,7 @@ async function handleEconomyRequest(req, res, url, config, cloud, store, corsHea
           rev: stateRev(auth, cloud),
           save: mutatedSave
         }, headers);
+        return true;
       }
       const error = (upd && upd.error) || 'claim_failed';
       if (error === 'flagged') {

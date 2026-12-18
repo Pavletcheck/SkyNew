@@ -70,17 +70,17 @@ function play(id, stars, percent) {
   const g = S.game;
   const lv1 = Sky.PveData.levels[1];
   const lv5 = Sky.PveData.levels[5];
-  ok('алмазы: у обычного уровня 1 алмаз за первое прохождение, у босса 3',
-    lv1.firstReward.gems === 1 && lv5.firstReward.gems === 3,
+  ok('алмазы: у обычного уровня 1 алмаз за первое прохождение, у босса тоже 1',
+    lv1.firstReward.gems === 1 && lv5.firstReward.gems === 1,
     { lv1: lv1.firstReward.gems, lv5: lv5.firstReward.gems });
 
-  // Первое 3★ обычного уровня: 3 за звёзды + 1 за первое прохождение.
+  // Первое 3★ обычного уровня: 1 за звёзды + 1 за первое прохождение.
   const a = play(1, 3, 100);
-  ok('алмазы: первое 3★ даёт 3+1=4 без двойного счёта',
-    a.res.gems === 4 && a.res.gemsStars === 3 && a.res.gemsFirst === 1 &&
-    a.pr.reward.gems === 4 && a.pr.gems.total === 4 &&
-    a.pr.gems.stars === 3 && a.pr.gems.first === 1 &&
-    S.amount('gems') === 4 && Pve.stars(1) === 3 && g.pve.rewarded[1] === true,
+  ok('алмазы: первое 3★ даёт 1+1=2 без двойного счёта',
+    a.res.gems === 2 && a.res.gemsStars === 1 && a.res.gemsFirst === 1 &&
+    a.pr.reward.gems === 2 && a.pr.gems.total === 2 &&
+    a.pr.gems.stars === 1 && a.pr.gems.first === 1 &&
+    S.amount('gems') === 2 && Pve.stars(1) === 3 && g.pve.rewarded[1] === true,
     { res: a.res, pr: a.pr, gems: S.amount('gems'), pve: g.pve });
   ok('алмазы: onBattleResult возвращает имя уровня и региона',
     a.pr.levelName === lv1.name && a.pr.regionName === lv1.regionName,
@@ -92,35 +92,35 @@ function play(id, stars, percent) {
   ok('алмазы: повтор 3★ даёт 0',
     b.res.gems === 0 && b.res.gemsStars === 0 && b.res.gemsFirst === 0 &&
     b.pr.first === false && b.pr.reward.gems === 0 && b.pr.gems.total === 0 &&
-    S.amount('gems') === 4 && S.amount('gold') === goldAfterFirst,
+    S.amount('gems') === 2 && S.amount('gold') === goldAfterFirst,
     { res: b.res, pr: b.pr, gems: S.amount('gems'), gold: S.amount('gold') });
 
-  // 1★ → 3★: сначала 1+1, затем только 2 новые звезды.
+  // 1★ → 3★: сначала 1 за звезду + 1 за первое; новые звёзды не превышают halfReward(3)=1.
   const c1 = play(2, 1, 50);
   ok('алмазы: первое 1★ даёт 1 за звезду + 1 за первое прохождение',
     c1.res.gems === 2 && c1.res.gemsStars === 1 && c1.res.gemsFirst === 1 &&
-    c1.pr.first === true && S.amount('gems') === 6,
+    c1.pr.first === true && S.amount('gems') === 4,
     { res: c1.res, pr: c1.pr, gems: S.amount('gems') });
   const c2 = play(2, 3, 100);
-  ok('алмазы: 1★→3★ добавляет только 2 алмаза за новые звёзды',
-    c2.res.gems === 2 && c2.res.gemsStars === 2 && c2.res.gemsFirst === 0 &&
-    c2.pr.first === false && c2.pr.gems.total === 2 &&
-    c2.pr.reward.gems === 2 && S.amount('gems') === 8 &&
+  ok('алмазы: 1★→3★ не превышает лимит 1 алмаз за звёзды уровня',
+    c2.res.gems === 0 && c2.res.gemsStars === 0 && c2.res.gemsFirst === 0 &&
+    c2.pr.first === false && c2.pr.gems.total === 0 &&
+    c2.pr.reward.gems === 0 && S.amount('gems') === 4 &&
     Pve.stars(2) === 3 && g.pve.firstGems[2] === true,
     { res: c2.res, pr: c2.pr, gems: S.amount('gems') });
 
-  // Босс: 3 за звёзды + 3 за первое прохождение.
+  // Босс: 1 за звёзды + 1 за первое прохождение.
   const boss = play(5, 3, 100);
-  ok('алмазы: босс за первое 3★ даёт 3+3=6',
-    boss.res.gems === 6 && boss.res.gemsStars === 3 && boss.res.gemsFirst === 3 &&
-    boss.pr.first === true && boss.pr.firstReward.gems === 3 &&
-    boss.pr.reward.gems === 6 && S.amount('gems') === 14 && Pve.stars(5) === 3,
+  ok('алмазы: босс за первое 3★ даёт 1+1=2',
+    boss.res.gems === 2 && boss.res.gemsStars === 1 && boss.res.gemsFirst === 1 &&
+    boss.pr.first === true && boss.pr.firstReward.gems === 1 &&
+    boss.pr.reward.gems === 2 && S.amount('gems') === 6 && Pve.stars(5) === 3,
     { res: boss.res, pr: boss.pr, gems: S.amount('gems') });
 
   // Повтор боя босса — 0.
   const boss2 = play(5, 3, 100);
   ok('алмазы: повтор босса даёт 0',
-    boss2.res.gems === 0 && S.amount('gems') === 14, { res: boss2.res });
+    boss2.res.gems === 0 && S.amount('gems') === 6, { res: boss2.res });
 
   // Журнал: pveId / levelName / regionName.
   const entry = g.attackLog[0];
@@ -155,8 +155,8 @@ function play(id, stars, percent) {
   S.applyBattleResult({ stars: 3, percent: 100, pvp: false, pveId: 1, loot: {} });
   const pr = Pve.onBattleResult(1, { stars: 3, percent: 100 });
   ok('onBattleResult: фактически начисленные алмазы подхватываются из applyBattleResult',
-    pr.reward.gems === 4 && pr.gems.total === 4 && pr.gems.stars === 3 &&
-    pr.gems.first === 1 && S.amount('gems') === 4,
+    pr.reward.gems === 2 && pr.gems.total === 2 && pr.gems.stars === 1 &&
+    pr.gems.first === 1 && S.amount('gems') === 2,
     { reward: pr.reward, gems: pr.gems, bal: S.amount('gems') });
 }
 
@@ -331,7 +331,7 @@ function play(id, stars, percent) {
   for (const k in store) if (k === Sky.Config.SAVE_KEY) delete store[k];
   const a = play(1, 3, 100);
   ok('pending: первая награда частично отложена и алмазы начислены',
-    a.pr.first === true && a.pr.reward.gems === 4 && S.amount('gems') === 4 &&
+    a.pr.first === true && a.pr.reward.gems === 2 && S.amount('gems') === 2 &&
     a.pr.pending.gold > 0 && a.pr.pending.elixir > 0 &&
     a.pr.pendingTotal.gold === a.pr.pending.gold &&
     Pve.pending().gold === a.pr.pending.gold,

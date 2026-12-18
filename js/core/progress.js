@@ -21,10 +21,10 @@
 
   const DEFAULT_LEAGUES = [
     { id: 'meadows', name: 'Лига Бриза', min: 0, color: '#7bd389', reward: 0 },
-    { id: 'cliffs', name: 'Лига Ветров', min: 400, color: '#8fc7e8', reward: 10 },
-    { id: 'storms', name: 'Лига Гроз', min: 1000, color: '#a78bfa', reward: 15 },
-    { id: 'sky', name: 'Небесная лига', min: 1800, color: '#ffd257', reward: 20 },
-    { id: 'legend', name: 'Легенды небес', min: 3000, color: '#ff9a88', reward: 30 }
+    { id: 'cliffs', name: 'Лига Ветров', min: 400, color: '#8fc7e8', reward: 5 },
+    { id: 'storms', name: 'Лига Гроз', min: 1000, color: '#a78bfa', reward: 7 },
+    { id: 'sky', name: 'Небесная лига', min: 1800, color: '#ffd257', reward: 10 },
+    { id: 'legend', name: 'Легенды небес', min: 3000, color: '#ff9a88', reward: 15 }
   ];
   const PVE_MAX_DEFAULT = 50;
   const TOTAL_STARS_DEFAULT = 150;

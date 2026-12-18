@@ -1417,8 +1417,8 @@
       rewardHtml =
         '<div class="pve-note">' + icon('i-check') + '<span>Награда за первое прохождение уже получена</span></div>' +
         '<div class="pve-repeat-note">Повторный бой приносит только добычу из боя. ' +
-          'Новые звёзды дают алмазы: за каждую новую звезду <b>+1</b>' +
-          (isBoss ? ', босс острова: <b>+3</b> за первое прохождение' : '') + '.</div>';
+          'Новые звёзды дают алмазы: до <b>+1</b> за уровень Похода' +
+          (isBoss ? (', босс острова: <b>+' + (reward.gems || 1) + '</b> за первое прохождение') : '') + '.</div>';
     } else {
       rewardHtml =
         '<div class="pve-reward">' +
@@ -1428,7 +1428,7 @@
             rewardCell('i-elixir', 'elixir', reward.elixir, 'эфира') +
             rewardCell('i-gem', 'gem', reward.gems, 'алм.') +
           '</div>' +
-          (isBoss ? '<div class="pve-reward-sub">Босс острова: 3 алмаза за первое прохождение</div>' : '') +
+          (isBoss ? '<div class="pve-reward-sub">Босс острова: ' + (reward.gems || 1) + ' алмаз за первое прохождение</div>' : '') +
         '</div>';
     }
 

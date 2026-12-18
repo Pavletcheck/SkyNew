@@ -107,11 +107,11 @@ function fresh() {
   ok('grantAll выдаёт новое и не дублирует',
     all.ok && all.count === 2 && all.already === 1 &&
     all.total.gems === 5 && all.total.gold === 5 && all.total.xp === 100 &&
-    S.game.resources.gems === 10 && S.game.resources.gold === 5 &&
+    S.game.resources.gems === 7 && S.game.resources.gold === 5 &&
     R.has('k1') && R.has('k2'), all);
-  ok('grantAll: XP через awardXp начислил уровень и его награду',
+  ok('grantAll: XP через awardXp начислил уровень и его награду (+2)',
     S.game.xp === 100 && R.has('level:2') &&
-    S.game.resources.gems === 10, { xp: S.game.xp, gems: S.game.resources.gems });
+    S.game.resources.gems === 7, { xp: S.game.xp, gems: S.game.resources.gems });
 
   ok('grantOnce без игры безопасен', (function () {
     const prev = S.game;
@@ -125,20 +125,20 @@ function fresh() {
 
 /* ================= 2. Награды за уровни ================= */
 {
-  ok('levelReward: таблица 2/3/5/7/10 и каждый 5-й после 10',
-    R.levelReward(1) === 0 && R.levelReward(2) === 5 && R.levelReward(3) === 10 &&
-    R.levelReward(4) === 0 && R.levelReward(5) === 15 && R.levelReward(6) === 0 &&
-    R.levelReward(7) === 20 && R.levelReward(10) === 30 &&
-    R.levelReward(12) === 0 && R.levelReward(15) === 10 &&
-    R.levelReward(20) === 10 && R.levelReward(99) === 0,
+  ok('levelReward: таблица 2/3/5/7/10 и каждый 5-й после 10 → 5',
+    R.levelReward(1) === 0 && R.levelReward(2) === 2 && R.levelReward(3) === 5 &&
+    R.levelReward(4) === 0 && R.levelReward(5) === 7 && R.levelReward(6) === 0 &&
+    R.levelReward(7) === 10 && R.levelReward(10) === 15 &&
+    R.levelReward(12) === 0 && R.levelReward(15) === 5 &&
+    R.levelReward(20) === 5 && R.levelReward(99) === 0,
     [2, 3, 5, 7, 10, 15, 20].map(l => R.levelReward(l)));
   const n1 = R.nextLevelReward(1);
   const n5 = R.nextLevelReward(5);
   const n10 = R.nextLevelReward(10);
   ok('nextLevelReward подсказывает следующую награду',
-    n1 && n1.level === 2 && n1.gems === 5 &&
-    n5 && n5.level === 7 && n5.gems === 20 &&
-    n10 && n10.level === 15 && n10.gems === 10 &&
+    n1 && n1.level === 2 && n1.gems === 2 &&
+    n5 && n5.level === 7 && n5.gems === 10 &&
+    n10 && n10.level === 15 && n10.gems === 5 &&
     R.nextLevelReward(95) === null && R.nextLevelReward(99) === null,
     { n1, n5, n10 });
 
@@ -147,47 +147,47 @@ function fresh() {
   g.resources.gems = 0;
   ok('xpInfo содержит nextReward', (function () {
     const info = S.xpInfo();
-    return info.nextReward && info.nextReward.level === 2 && info.nextReward.gems === 5;
+    return info.nextReward && info.nextReward.level === 2 && info.nextReward.gems === 2;
   })(), S.xpInfo());
 
   S.awardXp(100, 'xp:test:1', true);
-  ok('повышение до 2 ур. даёт +5 алмазов один раз',
-    S.playerLevel(g.xp) === 2 && g.resources.gems === 5 &&
-    R.has('level:2') && g.rewardLedger['level:2'].reward.gems === 5,
+  ok('повышение до 2 ур. даёт +2 алмаза один раз',
+    S.playerLevel(g.xp) === 2 && g.resources.gems === 2 &&
+    R.has('level:2') && g.rewardLedger['level:2'].reward.gems === 2,
     { lvl: S.playerLevel(g.xp), gems: g.resources.gems, ledger: g.rewardLedger['level:2'] });
   // Повторный вызов с тем же ключом не даёт XP/награду.
   S.awardXp(100, 'xp:test:1', true);
-  ok('awardXp с тем же ключом не дублирует', g.resources.gems === 5 && g.xp === 100);
+  ok('awardXp с тем же ключом не дублирует', g.resources.gems === 2 && g.xp === 100);
   // Большой прыжок 2 → 5 (xpForLevel(5)=700).
   g.xp = S.xpForLevel(2); // 100
   g.xpAwards = {};
   S.awardXp(S.xpForLevel(5) - g.xp, 'xp:test:big', true);
-  ok('прыжок через 3,4,5 уровни выдаёт 10+15 (4 без награды)',
-    S.playerLevel(g.xp) === 5 && g.resources.gems === 5 + 10 + 15 &&
+  ok('прыжок через 3,4,5 уровни выдаёт 5+7 (4 без награды)',
+    S.playerLevel(g.xp) === 5 && g.resources.gems === 2 + 5 + 7 &&
     R.has('level:3') && R.has('level:5') && !R.has('level:4'),
     { lvl: S.playerLevel(g.xp), gems: g.resources.gems, ledger: Object.keys(g.rewardLedger) });
-  ok('xpInfo.nextReward после 5 ур. — 7 ур. +20',
+  ok('xpInfo.nextReward после 5 ур. — 7 ур. +10',
     S.xpInfo().nextReward && S.xpInfo().nextReward.level === 7 &&
-    S.xpInfo().nextReward.gems === 20, S.xpInfo());
+    S.xpInfo().nextReward.gems === 10, S.xpInfo());
 
-  // Уровень 10 → 30, далее 15 → 10.
+  // Уровень 10 → 15, далее 15 → 5.
   fresh();
   const g2 = S.game;
   g2.resources.gems = 0;
   g2.xp = S.xpForLevel(9);
   S.awardXp(S.xpForLevel(10) - g2.xp, 'xp:10', true);
-  ok('10-й уровень даёт +30', S.playerLevel(g2.xp) === 10 &&
-    g2.resources.gems === 30 && R.has('level:10'), { gems: g2.resources.gems });
+  ok('10-й уровень даёт +15', S.playerLevel(g2.xp) === 10 &&
+    g2.resources.gems === 15 && R.has('level:10'), { gems: g2.resources.gems });
   S.awardXp(S.xpForLevel(15) - g2.xp, 'xp:15', true);
-  ok('15-й уровень (после 10) даёт +10', S.playerLevel(g2.xp) === 15 &&
-    g2.resources.gems === 40 && R.has('level:15'), { gems: g2.resources.gems });
+  ok('15-й уровень (после 10) даёт +5', S.playerLevel(g2.xp) === 15 &&
+    g2.resources.gems === 20 && R.has('level:15'), { gems: g2.resources.gems });
 }
 
 /* ================= 3. Награды за лиги ================= */
 {
-  ok('leagueReward: Ветров 10, Гроз 15, Небесная 20, Легенды 30',
-    R.leagueReward('cliffs') === 10 && R.leagueReward('storms') === 15 &&
-    R.leagueReward('sky') === 20 && R.leagueReward('legend') === 30 &&
+  ok('leagueReward: Ветров 5, Гроз 7, Небесная 10, Легенды 15',
+    R.leagueReward('cliffs') === 5 && R.leagueReward('storms') === 7 &&
+    R.leagueReward('sky') === 10 && R.leagueReward('legend') === 15 &&
     R.leagueReward('meadows') === 0 && R.leagueReward('unknown') === 0,
     ['cliffs', 'storms', 'sky', 'legend'].map(id => R.leagueReward(id)));
 
@@ -198,30 +198,30 @@ function fresh() {
   g.trophies = 0;
   const r1 = S.applyBattleResult({ stars: 2, percent: 70, pvp: true, trophies: 390, th: 5, loot: {} });
   ok('до порога лиги награды нет', r1.gemsLeague === 0 && !R.has('league:cliffs') &&
-    g.resources.gems === 2, { league: r1.gemsLeague, gems: g.resources.gems });
+    g.resources.gems === 1 && r1.gems === 1, { league: r1.gemsLeague, gems: g.resources.gems });
 
   const r2 = S.applyBattleResult({ stars: 2, percent: 70, pvp: true, trophies: 20, th: 5, loot: {} });
-  ok('переход в Лигу Ветров (400) даёт +10 один раз',
-    g.trophies === 410 && r2.gemsLeague === 10 && R.has('league:cliffs') &&
-    g.rewardLedger['league:cliffs'].reward.gems === 10 &&
-    g.resources.gems === 2 + 2 + 10,
+  ok('переход в Лигу Ветров (400) даёт +5 один раз',
+    g.trophies === 410 && r2.gemsLeague === 5 && R.has('league:cliffs') &&
+    g.rewardLedger['league:cliffs'].reward.gems === 5 &&
+    g.resources.gems === 1 + 1 + 5,
     { trophies: g.trophies, league: r2.gemsLeague, gems: g.resources.gems });
 
   const r3 = S.applyBattleResult({ stars: 3, percent: 100, pvp: true, trophies: 15, th: 5, loot: {} });
   ok('повторный бой в той же лиге не дублирует награду',
-    r3.gemsLeague === 0 && g.resources.gems === 17, { league: r3.gemsLeague, gems: g.resources.gems });
+    r3.gemsLeague === 0 && g.resources.gems === 8, { league: r3.gemsLeague, gems: g.resources.gems });
 
   const r4 = S.applyBattleResult({ stars: 3, percent: 100, pvp: true, trophies: 2600, th: 8, loot: {} });
-  ok('прыжок через Гроз/Небесную/Легенды выдаёт 15+20+30',
-    g.trophies === 3025 && r4.gemsLeague === 65 &&
+  ok('прыжок через Гроз/Небесную/Легенды выдаёт 7+10+15',
+    g.trophies === 3025 && r4.gemsLeague === 32 &&
     R.has('league:storms') && R.has('league:sky') && R.has('league:legend') &&
-    g.resources.gems === 17 + 3 + 65,
+    g.resources.gems === 8 + 1 + 32,
     { trophies: g.trophies, league: r4.gemsLeague, gems: g.resources.gems,
       ledger: Object.keys(g.rewardLedger).filter(k => k.indexOf('league:') === 0) });
 
   const r5 = S.applyBattleResult({ stars: 0, percent: 10, pvp: true, trophies: -8, th: 8, loot: {} });
   ok('поражение (падение кубков) не выдаёт награды',
-    r5.gemsLeague === 0 && g.trophies === 3017 && g.resources.gems === 85,
+    r5.gemsLeague === 0 && g.trophies === 3017 && g.resources.gems === 41,
     { trophies: g.trophies, league: r5.gemsLeague, gems: g.resources.gems });
 }
 
@@ -428,11 +428,11 @@ function fresh() {
   ok('P.summary: collect готов, rewards/badges считают',
     sum.daily.tasks.find(t => t.id === 'collect').ready === true &&
     sum.rewards.daily.count === 1 && sum.rewards.council.count === 1 &&
-    sum.rewards.total === 1 && sum.rewards.gems === 2 &&
+    sum.rewards.total === 1 && sum.rewards.gems === 1 &&
     P.badges().councilCount === 1 && P.badges().hasRewards === true, sum);
   const claim = P.claimDaily('collect', false);
   ok('P.claimDaily: начисляет и закрывает дело',
-    claim.ok && claim.reward === 2 && g.resources.gems === 3 &&
+    claim.ok && claim.reward === 1 && g.resources.gems === 2 &&
     P.summary().rewards.council.count === 0, claim);
   ok('P.claimDaily повторно отклонён', P.claimDaily('collect', false).ok === false);
 
@@ -447,13 +447,13 @@ function fresh() {
     sum.order.progress === 1500 && sum.order.goal === 1500 &&
     sum.order.ready === true && sum.order.claimed === false &&
     sum.rewards.order.ready === true && sum.rewards.order.unpicked === false &&
-    sum.rewards.council.count === 1 && sum.rewards.gems === 8 &&
+    sum.rewards.council.count === 1 && sum.rewards.gems === 4 &&
     P.badges().orderReady === true && P.badges().orderUnpicked === false,
     { order: sum.order, rw: sum.rewards, badges: P.badges() });
   const gemsBeforeOrder = g.resources.gems;
   const oclaim = P.claimOrder();
   ok('P.claimOrder начисляет алмазы и бонус',
-    oclaim.ok && oclaim.reward === 8 && g.resources.gems === gemsBeforeOrder + 8 &&
+    oclaim.ok && oclaim.reward === 4 && g.resources.gems === gemsBeforeOrder + 4 &&
     P.summary().order.claimed === true && P.summary().order.ready === false,
     oclaim);
 
@@ -497,12 +497,12 @@ function fresh() {
   const weeklyTask = g2.daily.weekly.battles;
   ok('claimAllRewards: забирает дела, приказ и достижения',
     all.ok && all.daily.length === 1 && all.weekly.length === 1 &&
-    all.order && all.order.ok && all.order.reward === 8 &&
+    all.order && all.order.ok && all.order.reward === 4 &&
     achCalls === 1 && all.achievements === 1 &&
     dailyTask && dailyTask.claimed === true &&
     weeklyTask && weeklyTask.claimed === true &&
     g2.dailyOrder.claimed === true &&
-    all.gems === 2 + 8 + 8 + 3 && g2.resources.gems === all.gems &&
+    all.gems === 1 + 4 + 4 + 3 && g2.resources.gems === all.gems &&
     all.count === 4, { all, gems: g2.resources.gems, tasks: [dailyTask, weeklyTask], order: g2.dailyOrder });
   const again = P.claimAllRewards();
   ok('claimAllRewards повторно ничего не забирает',

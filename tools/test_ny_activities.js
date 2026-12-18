@@ -9,7 +9,7 @@
  *   - catchup/kill switch/даты: новые сугробы не спавнятся, награды догоняются;
  *   - босс «Остров Метели»: окно 25.12–14.01, catchup-награда, kill switch;
  *   - детерминированная раскладка по Цитадели, 50 уровней/150 звёзд не меняются;
- *   - первое 3★ даёт 10 алмазов + опыт + метку «Покоритель Метели» один раз,
+ *   - первое 3★ даёт 5 алмазов и 30 опыта + метку «Покоритель Метели» один раз,
  *     повторы без алмазов, pve.stars/достижения/гейт Цитадели не тронуты;
  *   - additive-схема/облако, аналитика, UI-хуки и отсутствие чужих терминов.
  */
@@ -177,9 +177,9 @@ async function main() {
       JSON.stringify(events.CATALOG.drifts.milestones) === JSON.stringify([10, 20, 30]) &&
       events.CATALOG.drifts.points === nyAct.DRIFT_POINTS &&
       events.CATALOG.drifts.xp === nyAct.DRIFT_XP);
-    ok('каталог: босс с 25.12, награда 10 алмазов + опыт + метка',
+    ok('каталог: босс с 25.12, награда 5 алмазов и 30 опыта + метка',
       events.CATALOG.boss.startsAt === T('2026-12-25T00:00:00+03:00') &&
-      events.CATALOG.boss.reward.gems === 10 && events.CATALOG.boss.reward.xp > 0 &&
+      events.CATALOG.boss.reward.gems === 5 && events.CATALOG.boss.reward.xp === 30 &&
       events.CATALOG.boss.cosmetic.kind === 'badge' &&
       events.CATALOG.boss.cosmetic.id === 'badge_ny_metel' &&
       events.CATALOG.boss.cosmetic.title === 'Покоритель Метели' &&
@@ -197,9 +197,9 @@ async function main() {
       events.resolveKey('event:ny26:drift:40').error === 'unknown_reward' &&
       events.resolveKey('event:ny26:drift:15').error === 'unknown_reward');
     const sBossKey = events.resolveKey('event:ny26:boss', T('2026-12-25T12:00:00+03:00'));
-    ok('сервер: ключ event:ny26:boss → 10 алмазов, опыт, косметика',
+    ok('сервер: ключ event:ny26:boss → 5 алмазов, 30 опыта, косметика',
       sBossKey.ok && sBossKey.kind === 'event_boss' && sBossKey.key === 'event:ny26:boss' &&
-      sBossKey.reward.gems === 10 && sBossKey.reward.xp === 60 &&
+      sBossKey.reward.gems === 5 && sBossKey.reward.xp === 30 &&
       sBossKey.cosmetic && sBossKey.cosmetic.id === 'badge_ny_metel' &&
       sBossKey.cosmetic.kind === 'badge' &&
       sBossKey.cosmetic.title === 'Покоритель Метели', sBossKey);
@@ -375,18 +375,18 @@ async function main() {
       const bossBeforeGems = bs.resources.gems;
       const bossBeforeXp = bs.xp;
       cl = await pBoss.claim({ key: 'event:ny26:boss' });
-      ok('HTTP: первое 3★ босса — +10 алмазов и опыт',
+      ok('HTTP: первое 3★ босса — +5 алмазов и 30 опыта',
         cl.status === 200 && cl.json.ok === true && cl.json.already === false &&
-        cl.json.reward.gems === 10 && cl.json.reward.xp === 60, cl.json);
+        cl.json.reward.gems === 5 && cl.json.reward.xp === 30, cl.json);
       bs = (await pBoss.get()).save;
-      ok('HTTP: ledger boss и начисление 10 алмазов/60 опыта',
+      ok('HTTP: ledger boss и начисление 5 алмазов/30 опыта',
         !!bs.rewardLedger['event:ny26:boss'] &&
-        bs.resources.gems === bossBeforeGems + 10 && bs.xp === bossBeforeXp + 60,
+        bs.resources.gems === bossBeforeGems + 5 && bs.xp === bossBeforeXp + 30,
         { gems: bs.resources.gems, xp: bs.xp, ledger: bs.rewardLedger['event:ny26:boss'] });
       const bossGemsAfter = bs.resources.gems;
       cl = await pBoss.claim({ key: 'event:ny26:boss' });
       ok('HTTP: повторный босс — already, без алмазов',
-        cl.status === 200 && cl.json.already === true && cl.json.reward.gems === 10, cl.json);
+        cl.status === 200 && cl.json.already === true && cl.json.reward.gems === 5, cl.json);
       bs = (await pBoss.get()).save;
       ok('HTTP: повтор босса не изменил алмазы', bs.resources.gems === bossGemsAfter);
 
@@ -405,10 +405,10 @@ async function main() {
       }));
       cl = await pCatch.claim({ key: 'event:ny26:boss' });
       ok('HTTP: в догон 16.01 награда за 3★ забирается',
-        cl.status === 200 && cl.json.ok === true && cl.json.reward.gems === 10, cl.json);
+        cl.status === 200 && cl.json.ok === true && cl.json.reward.gems === 5, cl.json);
       const cs = (await pCatch.get()).save;
       ok('HTTP: в догон косметика/ledger босса сохранены',
-        !!cs.rewardLedger['event:ny26:boss'] && cs.resources.gems === 10);
+        !!cs.rewardLedger['event:ny26:boss'] && cs.resources.gems === 5);
 
       // kill switch
       process.env.NY_EVENT_DISABLED = '1';
@@ -535,14 +535,14 @@ async function main() {
       const points0 = g.eventNy26.extraPoints;
       const xp0 = g.xp;
       const r1 = E.clearDrift(0);
-      ok('клиент: расчистка даёт +3 очка трека и +5 опыта',
-        r1.ok && r1.points === 3 && r1.xp === 5 &&
-        g.eventNy26.extraPoints === points0 + 3 && g.xp === xp0 + 5 &&
+      ok('клиент: расчистка даёт +3 очка трека и +2 опыта',
+        r1.ok && r1.points === 3 && r1.xp === 2 &&
+        g.eventNy26.extraPoints === points0 + 3 && g.xp === xp0 + 2 &&
         r1.total === 1 && r1.todayCleared === 1, r1);
       const again = E.clearDrift(0);
       ok('клиент: повторный тап по сугробу не начисляет',
         again.ok === false && again.error === 'already_cleared' &&
-        g.eventNy26.extraPoints === points0 + 3 && g.xp === xp0 + 5, again);
+        g.eventNy26.extraPoints === points0 + 3 && g.xp === xp0 + 2, again);
       E.clearDrift(1); E.clearDrift(2);
       ok('клиент: за день снято 3 сугроба',
         E.drifts().clearedToday === 3 && E.drifts().canClearToday === false &&
@@ -568,8 +568,8 @@ async function main() {
         !!g.rewardLedger['event:ny26:drift:20'] &&
         !!g.rewardLedger['event:ny26:drift:30'] &&
         !g.rewardLedger['event:ny26:drift:40']);
-      ok('клиент: очки трека = 90, опыт = 150',
-        g.eventNy26.extraPoints === 90 && g.xp === xp0 + 150,
+      ok('клиент: очки трека = 90, опыт = 60',
+        g.eventNy26.extraPoints === 90 && g.xp === xp0 + 60,
         { ep: g.eventNy26.extraPoints, xp: g.xp });
       const gemsAfter30 = g.resources.gems;
       const milAlready = await E.claimDriftMilestone(10);
@@ -694,7 +694,7 @@ async function main() {
       bi = E.boss();
       ok('босс: 25.12 доступен, окно и карта видны',
         bi.available === true && bi.windowState === 'active' && bi.mapVisible === true &&
-        bi.reward.gems === 10 && bi.cosmetic.title === 'Покоритель Метели', bi);
+        bi.reward.gems === 5 && bi.reward.xp === 30 && bi.cosmetic.title === 'Покоритель Метели', bi);
       const thNow = S.thLevel();
       st = E.startBoss();
       ok('босс: startBoss запускает бой с виртуальным уровнем',
@@ -736,7 +736,7 @@ async function main() {
       ok('босс: раскладка для Цитадели 7 строится', !!base7 && base7.buildings.length > 0);
       cit.level = oldTh; cit.upTo = null; cit.upEnd = null;
 
-      // перезапуск и результаты: 2★ без алмазов, первое 3★ — 10 алмазов + титул
+      // перезапуск и результаты: 2★ без алмазов, первое 3★ — 5 алмазов + метка
       const gemsStart = g.resources.gems;
       const xpStart = g.xp;
       const lvForBattle = st.level;
@@ -770,15 +770,15 @@ async function main() {
       await Promise.resolve();
       ok('босс: первое 3★ — праздничный флаг first и награда',
         br3 && br3.first === true && br3.stars === 3 && br3.bestStars === 3 &&
-        br3.firstReward && br3.firstReward.gems === 10 && br3.firstReward.xp === 60,
+        br3.firstReward && br3.firstReward.gems === 5 && br3.firstReward.xp === 30,
         br3);
-      ok('босс: ledger event:ny26:boss и +10 алмазов один раз',
+      ok('босс: ledger event:ny26:boss и +5 алмазов один раз',
         !!g.rewardLedger['event:ny26:boss'] &&
-        g.rewardLedger['event:ny26:boss'].reward.gems === 10 &&
-        g.resources.gems === gemsStart + 10,
+        g.rewardLedger['event:ny26:boss'].reward.gems === 5 &&
+        g.resources.gems === gemsStart + 5,
         { gems: g.resources.gems, ledger: g.rewardLedger['event:ny26:boss'] });
       ok('босс: опыт за бой и награду начислен',
-        br3 && g.xp > xpBeforeBoss3 + 60, { before: xpBeforeBoss3, after: g.xp });
+        br3 && g.xp > xpBeforeBoss3 + 30, { before: xpBeforeBoss3, after: g.xp });
       ok('босс: метка «Покоритель Метели» открыта и выбирается',
         Sky.Cosmetics.unlocked(g).includes('badge_ny_metel') &&
         Sky.Cosmetics.item('badge_ny_metel').kind === 'badge' &&
@@ -817,7 +817,7 @@ async function main() {
       const prNormal = Pve.onBattleResult(1, resNormal);
       ok('босс: обычный PvE-бой после босса работает как раньше',
         prNormal && prNormal.first === true && Pve.stars(1) === 3 &&
-        g.pve.stars[1] === 3 && resNormal.gems >= 4 && !g.pve.stars[901], { prNormal, pve: g.pve });
+        g.pve.stars[1] === 3 && resNormal.gems >= 2 && !g.pve.stars[901], { prNormal, pve: g.pve });
 
       // аналитика: старт/финал и сугробы без PII
       const names = C.trackCalls.map((x) => x.name);
@@ -839,7 +839,7 @@ async function main() {
       setClientNow(T('2026-12-25T12:00:00+03:00'));
       E.ensureBaseline(g);
       for (let n = 1; n <= 25; n++) g.rewardLedger['event:ny26:door:' + n] = { at: 1, reward: { gems: 0 } };
-      g.rewardLedger['event:ny26:yearbook'] = { at: 1, reward: { gems: 10 } };
+      g.rewardLedger['event:ny26:yearbook'] = { at: 1, reward: { gems: 5 } };
       g.rewardLedger['event:ny26:snow:door'] = { at: 1, reward: { gems: 1 } };
       g.eventNy26.boss = { stars: 3, best: 100, attempts: 2, last: 1 };
       g.eventNy26.drifts = { day: '2026-12-25', cells: [[1, 1], [2, 2], [3, 3]], cleared: [], total: 10 };
@@ -849,14 +849,14 @@ async function main() {
         keys.some((k) => k.key === 'event:ny26:boss'), keys);
       const sum = E.readySummary(g);
       ok('клиент: readySummary суммирует новые награды',
-        sum.ready >= 2 && sum.gems >= 11 && sum.bossStars === 3 &&
+        sum.ready >= 2 && sum.gems >= 6 && sum.bossStars === 3 &&
         sum.bossReady === true && sum.driftsTotal === 10, sum);
       const all = E.claimAllReady({ localOnly: true });
       await Promise.resolve();
       ok('клиент: «Забрать всё» забирает drift:10 и boss',
         all.ok === true && all.count >= 2 &&
         !!g.rewardLedger['event:ny26:drift:10'] && !!g.rewardLedger['event:ny26:boss'] &&
-        g.resources.gems === 11, { all, gems: g.resources.gems });
+        g.resources.gems === 6, { all, gems: g.resources.gems });
 
       setClientNow(T('2027-01-16T12:00:00+03:00'));
       const bi = E.boss();
@@ -872,7 +872,7 @@ async function main() {
       const cl = await E.claimBossReward();
       ok('босс catchup: claimBossReward офлайн-фолбэк выдаёт награду',
         cl.ok === true && !!g.rewardLedger['event:ny26:boss'] &&
-        g.resources.gems === 21, { cl, gems: g.resources.gems });
+        g.resources.gems === 11, { cl, gems: g.resources.gems });
 
       setClientNow(T('2026-12-25T12:00:00+03:00'), 'disabled', false);
       const kb = E.boss();

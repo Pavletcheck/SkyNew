@@ -391,31 +391,31 @@
     } catch (e) { /* fallback */ }
     return Date.now();
   }
-  const RET_RETURN_REWARD = { gems: 3, gold: 0, elixir: 0, dark: 0, xp: 30 };
+  const RET_RETURN_REWARD = { gems: 1, gold: 0, elixir: 0, dark: 0, xp: 15 };
   const RET_RETURN_COSMETIC = { kind: 'badge', id: 'badge_returner', title: 'Возвращенец' };
   const RET_RETURN_QUESTS = [
     { id: 'collect', title: 'Собери 300 ресурсов', desc: 'Собирай золото и эфир из жил и коллекторов',
-      stat: 'collected', goal: 300, reward: { gems: 1, gold: 0, elixir: 0, dark: 0, xp: 15 } },
+      stat: 'collected', goal: 300, reward: { gems: 1, gold: 0, elixir: 0, dark: 0, xp: 7 } },
     { id: 'train', title: 'Обучи 3 войска', desc: 'Тренируй войска в Тренировочном дворе',
-      stat: 'troopsTrained', goal: 3, reward: { gems: 1, gold: 0, elixir: 0, dark: 0, xp: 15 } },
+      stat: 'troopsTrained', goal: 3, reward: { gems: 1, gold: 0, elixir: 0, dark: 0, xp: 7 } },
     { id: 'win', title: 'Победи в 1 бою', desc: 'Получи хотя бы одну звезду в бою',
-      stat: 'wins', goal: 1, reward: { gems: 1, gold: 0, elixir: 0, dark: 0, xp: 20 } }
+      stat: 'wins', goal: 1, reward: { gems: 1, gold: 0, elixir: 0, dark: 0, xp: 10 } }
   ];
   const RET_ONBOARD_STEPS = [
     { n: 1, id: 'collect', title: 'Собери 200 ресурсов', desc: 'Собирай золото и эфир из жил и коллекторов',
-      icon: 'gold', stat: 'collected', goal: 200, reward: { gems: 4, xp: 10 } },
+      icon: 'gold', stat: 'collected', goal: 200, reward: { gems: 2, xp: 5 } },
     { n: 2, id: 'train', title: 'Обучи 3 войск', desc: 'Тренируй войска в Тренировочном дворе',
-      icon: 'shield', stat: 'troopsTrained', goal: 3, reward: { gems: 4, xp: 10 } },
+      icon: 'shield', stat: 'troopsTrained', goal: 3, reward: { gems: 2, xp: 5 } },
     { n: 3, id: 'battle', title: 'Проведи 1 бой', desc: 'Начни бой на Арене или в Походе',
-      icon: 'swords', stat: 'attacks', goal: 1, reward: { gems: 4, xp: 15 } },
+      icon: 'swords', stat: 'attacks', goal: 1, reward: { gems: 2, xp: 7 } },
     { n: 4, id: 'build', title: 'Улучши здание или Цитадель', desc: 'Подними уровень любого здания',
-      icon: 'hammer', stat: 'buildLevels', goal: 1, reward: { gems: 5, xp: 15 } },
+      icon: 'hammer', stat: 'buildLevels', goal: 1, reward: { gems: 2, xp: 7 } },
     { n: 5, id: 'win', title: 'Победи в 1 бою', desc: 'Получи хотя бы одну звезду в бою',
-      icon: 'swords', stat: 'wins', goal: 1, reward: { gems: 5, xp: 15 } },
+      icon: 'swords', stat: 'wins', goal: 1, reward: { gems: 2, xp: 7 } },
     { n: 6, id: 'task', title: 'Выполни дело Совета или Приказ', desc: 'Забери награду за дело Совета или Приказ дня',
-      icon: 'quest', stat: 'tasks', goal: 1, reward: { gems: 5, xp: 20 } },
+      icon: 'quest', stat: 'tasks', goal: 1, reward: { gems: 2, xp: 10 } },
     { n: 7, id: 'battle2', title: 'Проведи ещё 2 боя', desc: 'Закрепи первый шаг двумя боями',
-      icon: 'swords', stat: 'attacks', goal: 2, reward: { gems: 5, xp: 25 } }
+      icon: 'swords', stat: 'attacks', goal: 2, reward: { gems: 2, xp: 12 } }
   ];
 
   function retMskDayKey(ms) {
@@ -2419,9 +2419,9 @@
       }
       g.adCount = Math.max(0, Math.floor(Number(g.adCount) || 0)) + 1;
       g.lastAd = Date.now();
-      g.resources.gems = (g.resources.gems || 0) + 2;
+      g.resources.gems = (g.resources.gems || 0) + 1;
       this.changed();
-      return { ok: true, gems: 2, remaining: this.adRemaining() };
+      return { ok: true, gems: 1, remaining: this.adRemaining() };
     },
 
     /* Начисление по заказам сервера ВК. Берём только chargeable и только те
@@ -2482,21 +2482,21 @@
       if (weekly) {
         return [{
           id: 'battles', title: 'Проведи 5 боёв', icon: 'swords',
-          goal: 5, reward: 8, currency: 'gems', stat: 'attacks'
+          goal: 5, reward: 4, currency: 'gems', stat: 'attacks'
         }];
       }
       return [
         {
           id: 'collect', title: 'Собери 300 ресурсов', icon: 'gold',
-          goal: 300, reward: 2, currency: 'gems', stat: 'collected'
+          goal: 300, reward: 1, currency: 'gems', stat: 'collected'
         },
         {
           id: 'train', title: 'Обучи 5 войск', icon: 'shield',
-          goal: 5, reward: 2, currency: 'gems', stat: 'troopsTrained'
+          goal: 5, reward: 1, currency: 'gems', stat: 'troopsTrained'
         },
         {
           id: 'win', title: 'Победи в 1 бою', icon: 'swords',
-          goal: 1, reward: 3, currency: 'gems', stat: 'wins'
+          goal: 1, reward: 1, currency: 'gems', stat: 'wins'
         }
       ];
     },
@@ -2678,18 +2678,18 @@
       return [
         {
           id: 'raid', title: 'Дерзкий налёт', desc: 'Выиграй 2 боя',
-          icon: 'swords', goal: 2, stat: 'wins', reward: 12,
-          bonus: { currency: 'gold', amount: 2500 }
+          icon: 'swords', goal: 2, stat: 'wins', reward: 6,
+          bonus: { currency: 'gold', amount: 1250 }
         },
         {
           id: 'build', title: 'Большая стройка', desc: 'Подними 2 уровня зданий',
-          icon: 'hammer', goal: 2, stat: 'levels', reward: 10,
-          bonus: { currency: 'elixir', amount: 2500 }
+          icon: 'hammer', goal: 2, stat: 'levels', reward: 5,
+          bonus: { currency: 'elixir', amount: 1250 }
         },
         {
           id: 'harvest', title: 'Богатый улов', desc: 'Собери 1500 ресурсов',
-          icon: 'gold', goal: 1500, stat: 'collected', reward: 8,
-          bonus: { currency: 'gold', amount: 1500 }
+          icon: 'gold', goal: 1500, stat: 'collected', reward: 4,
+          bonus: { currency: 'gold', amount: 750 }
         }
       ];
     },
@@ -4855,10 +4855,17 @@
        через rewardLedger и намеренно не входят в серверный каталог claim
        (иначе алмазы начислились бы дважды). */
 
+    /* halfReward(n): половина фиксированной награды с минимумом 1
+       для положительных значений (1→1, 2→1, 3→1, 10→5). */
+    _rewardHalf(n) {
+      const v = Math.floor(Number(n) || 0);
+      return v > 0 ? Math.max(1, Math.floor(v / 2)) : 0;
+    },
+
     /* H1: алмазы за ПвЕ — только за новые звёзды конкретного уровня.
        Раньше res.gems = stars платило за каждый повтор, и 3★ можно было
-       фармить бесконечно. Теперь за уровень платится максимум 3 алмаза
-       (по одному за новую звезду); повторный 3★ даёт 0. */
+       фармить бесконечно. Теперь награда за звёзды уровня — половина
+       (1★/2★/3★ → максимум 1 алмаз за уровень); повторный 3★ даёт 0. */
     _pveStarGems(res, stars) {
       if (stars <= 0) return 0;
       const id = this._pveLevelId(res);
@@ -4871,7 +4878,9 @@
       const awarded = Math.max(known, Math.max(0, Math.min(3, p.gemStars[id] | 0)));
       if (stars <= awarded) return 0;
       p.gemStars[id] = stars;
-      return stars - awarded;
+      const target = this._rewardHalf(stars);
+      const paid = this._rewardHalf(awarded);
+      return Math.max(0, target - paid);
     },
 
     /* Кристаллы за первое прохождение ПвЕ. Единственный владелец —
@@ -5057,9 +5066,10 @@
         }
       }
       res.gemsLeague = leagueGems;
-      /* Кристаллы. ПвП: 1 алмаз за звезду (как было). ПвЕ: единственный
-         владелец — этот метод: новые звёзды + бонус за первое прохождение.
-         Pve.onBattleResult только фиксирует прогресс/лут и не начисляет гемы. */
+      /* Алмазы. ПвП: половина от звёзд (1★/2★/3★ → 1 алмаз за бой).
+         ПвЕ: единственный владелец — этот метод: новые звёзды (half) +
+         бонус за первое прохождение. Pve.onBattleResult только фиксирует
+         прогресс/лут и не начисляет алмазы. */
       if (isPve) {
         const id = this._pveLevelId(res);
         const firstGems = this._pveFirstGems(id, stars);
@@ -5073,9 +5083,9 @@
           at: this.now()
         };
       } else {
-        res.gemsStars = stars;
+        res.gemsStars = this._rewardHalf(stars);
         res.gemsFirst = 0;
-        res.gems = stars;
+        res.gems = res.gemsStars;
         this._lastPveGems = null;
       }
       if (res.gems) g.resources.gems = (g.resources.gems || 0) + res.gems;

@@ -153,16 +153,19 @@ ok('quests.js не содержит старую CSS-панель', !/\.quest-ta
 ok('tutorialDone после выполнения всех шагов', Q.tutorialDone() === true);
 ok('doneCount = 5', Q.doneCount() === 5, Q.doneCount());
 ok('total = 5', Q.total === 5, Q.total);
-ok('алмазы начислены один раз (10+10+10+15+25=70)', game.resources.gems === 70, game.resources.gems);
+ok('алмазы начислены один раз (5+5+5+7+12=34)', game.resources.gems === 34, game.resources.gems);
 ok('в rewardLedger 5 записей квестов',
   Object.keys(game.rewardLedger).filter(function (k) { return k.indexOf('quest:') === 0; }).length === 5,
   Object.keys(game.rewardLedger));
 Sky.Bus.emit('game:changed');
 Sky.Bus.emit('tick');
-ok('повторный check не дублирует алмазы', game.resources.gems === 70, game.resources.gems);
+ok('повторный check не дублирует алмазы', game.resources.gems === 34, game.resources.gems);
 const list = Q.list();
 ok('list() отдаёт 5 шагов с флагами', list.length === 5 &&
   list.every(function (q) { return q.claimed && q.done && q.title && q.reward > 0; }), list);
+ok('список квестов хранит новые награды (5/5/5/7/12)',
+  JSON.stringify(list.map(function (q) { return q.reward; })) === JSON.stringify([5, 5, 5, 7, 12]),
+  list.map(function (q) { return q.reward; }));
 ok('list() сохраняет иконки и порядок', list[0].id === 'build' && list[4].id === 'th2');
 
 // --- 3. open() ведёт в единый хаб на нужную вкладку ---
