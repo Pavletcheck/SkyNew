@@ -413,7 +413,7 @@ function publicOpponent(record, now, config) {
       dark: clampInt(res.dark, 0, 1e12)
     },
     shieldUntil: clampInt(save.shieldUntil, 0, now + 365 * 24 * 3600 * 1000),
-    cosmetics: cosmeticsModule.publicProjection(save)
+    cosmetics: cosmeticsModule.publicProjection(save, record)
   };
 }
 

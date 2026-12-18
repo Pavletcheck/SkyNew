@@ -335,6 +335,23 @@ test('selectedTitle: только известный титул, иначе null
   assert.equal(S.selectedTitle({ cosmetics: { title: title.id } }), title.id);
 });
 
+test('selectedTitle согласуется с общим Sky.Cosmetics.selected (включая рейтинговый)', () => {
+  const ctx = {};
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(FILE, 'utf8'), ctx, { filename: 'js/core/season.js' });
+  ctx.Sky.Cosmetics = {
+    selected: function (save) {
+      return { title: save && save.cosmetics ? save.cosmetics.title : null, badge: null, frame: null };
+    }
+  };
+  assert.equal(ctx.Sky.Season.selectedTitle({ cosmetics: { title: 'title_rating_week_storm' } }),
+    'title_rating_week_storm');
+  assert.equal(ctx.Sky.Season.selectedTitle({ cosmetics: { title: 'title_wind' } }), 'title_wind');
+  ctx.Sky.Cosmetics.selected = function () { return { title: null, badge: null, frame: null }; };
+  assert.equal(ctx.Sky.Season.selectedTitle({ cosmetics: { title: 'title_wind' } }), null);
+});
+
 test('устойчивость к пустому и битому save', () => {
   const S = freshSeason({});
   const broken = [

@@ -377,8 +377,7 @@
     { day: 4, reward: { gems: 4, gold: 0, elixir: 150, dark: 0, xp: 20 } },
     { day: 5, reward: { gems: 4, gold: 200, elixir: 0, dark: 0, xp: 20 } },
     { day: 6, reward: { gems: 5, gold: 0, elixir: 200, dark: 0, xp: 25 } },
-    { day: 7, reward: { gems: 9, gold: 300, elixir: 0, dark: 0, xp: 40 },
-      cosmetic: { kind: 'title', id: 'title_streak_keeper', title: 'Верный острову' } }
+    { day: 7, reward: { gems: 9, gold: 300, elixir: 0, dark: 0, xp: 40 } }
   ];
   const RET_RETURN_REWARD = { gems: 3, gold: 0, elixir: 0, dark: 0, xp: 30 };
   const RET_RETURN_COSMETIC = { kind: 'badge', id: 'badge_returner', title: 'Возвращенец' };

@@ -624,6 +624,20 @@
     return 'Титул';
   }
 
+  function cosmeticSourceLabel(source) {
+    if (source === 'season') return 'сезон';
+    if (source === 'event') return 'событие';
+    if (source === 'rating') return 'рейтинг';
+    if (source === 'retention') return 'удержание';
+    return '';
+  }
+
+  function cosmeticTitleWithSource(it) {
+    if (!it) return '';
+    const src = cosmeticSourceLabel(it.source);
+    return String(it.title || '') + (src ? ' · ' + src : '');
+  }
+
   function cosmeticsBlockHTML(g, selected) {
     const Cos = Sky.Cosmetics;
     if (!Cos || typeof Cos.unlockedByKind !== 'function') return '';
@@ -638,7 +652,7 @@
       const opts = ['<option value="">' + (list.length ? 'Нет' : 'Пока нет') + '</option>'].concat(
         list.map(function (it) {
           return '<option value="' + esc(it.id) + '"' + (cur === it.id ? ' selected' : '') + '>' +
-            esc(it.title) + '</option>';
+            esc(cosmeticTitleWithSource(it)) + '</option>';
         })
       ).join('');
       return '<div class="prof-cos-row"><label for="prof-cos-' + kind + '">' +
@@ -652,7 +666,7 @@
       const it = Cos.item ? Cos.item(id) : null;
       if (!it) return '';
       return '<span class="prof-cos-chip">' + icon('medal') + '<span>' + esc(cosmeticLabelOf(kind)) +
-        ': ' + esc(it.title) + '</span></span>';
+        ': ' + esc(cosmeticTitleWithSource(it)) + '</span></span>';
     }).filter(Boolean).join('');
     const ev = Sky.Events && typeof Sky.Events.state === 'function'
       ? (function () { try { return Sky.Events.state(); } catch (e) { return null; } })() : null;
@@ -1303,8 +1317,8 @@
         '" data-act="name" aria-label="Изменить имя"' + (m.canName ? '' : ' aria-disabled="true"') +
         '>' + pencilSVG('') + '</button></div>',
       ((cosTitle || cosBadge) ? '      <div class="prof-cos-active">' +
-        (cosTitle ? '<span class="prof-cos-chip">' + icon('star') + '<span>Титул: ' + esc(cosTitle.title) + '</span></span>' : '') +
-        (cosBadge ? '<span class="prof-cos-chip">' + icon('medal') + '<span>Метка: ' + esc(cosBadge.title) + '</span></span>' : '') +
+        (cosTitle ? '<span class="prof-cos-chip">' + icon('star') + '<span>Титул: ' + esc(cosmeticTitleWithSource(cosTitle)) + '</span></span>' : '') +
+        (cosBadge ? '<span class="prof-cos-chip">' + icon('medal') + '<span>Метка: ' + esc(cosmeticTitleWithSource(cosBadge)) + '</span></span>' : '') +
         '</div>' : ''),
       '      <div class="prof-xp-line"><b>' + fmt(xi.xp || 0) + ' опыта</b><span>' + xpLine + '</span></div>',
       '      <span class="prof-xp-bar"><i style="width:' + (xi.pct || 0) + '%"></i></span>',

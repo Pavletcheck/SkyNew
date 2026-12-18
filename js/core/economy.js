@@ -329,7 +329,26 @@
     return Promise.resolve(null);
   }
 
-  function markLedgerLocal(key, reward, kind, id) {
+  function cleanLedgerMeta(metaRaw, kind, id) {
+    const out = {};
+    if (isObj(metaRaw)) {
+      for (const k in metaRaw) {
+        if (!Object.prototype.hasOwnProperty.call(metaRaw, k)) continue;
+        const v = metaRaw[k];
+        if (v == null) continue;
+        if (typeof v === 'string') out[k] = v.slice(0, 80);
+        else if (typeof v === 'number' && Number.isFinite(v)) out[k] = v;
+        else if (typeof v === 'boolean') out[k] = v;
+      }
+    }
+    if (!out.kind && kind) out.kind = String(kind).slice(0, 40);
+    if (!('kind' in out)) out.kind = '';
+    if (!('id' in out) && id != null && id !== '') out.id = String(id).slice(0, 80);
+    if (!('id' in out)) out.id = '';
+    return out;
+  }
+
+  function markLedgerLocal(key, reward, kind, id, metaRaw) {
     const S = stateApi();
     if (!S) return;
     const g = S.game;
@@ -337,8 +356,21 @@
     const rw = cleanReward(reward);
     if (key) {
       if (!isObj(g.rewardLedger)) g.rewardLedger = {};
+      const incoming = cleanLedgerMeta(metaRaw, kind, id);
       if (!g.rewardLedger[key]) {
-        g.rewardLedger[key] = { at: Date.now(), reward: rw, meta: { kind: kind || '', id: id || '' } };
+        g.rewardLedger[key] = { at: Date.now(), reward: rw, meta: incoming };
+      } else {
+        const entry = g.rewardLedger[key];
+        if (!isObj(entry)) {
+          g.rewardLedger[key] = { at: Date.now(), reward: rw, meta: incoming };
+        } else {
+          if (!isObj(entry.meta)) entry.meta = {};
+          for (const k in incoming) {
+            if (!Object.prototype.hasOwnProperty.call(incoming, k)) continue;
+            if (incoming[k] !== '' && incoming[k] != null) entry.meta[k] = incoming[k];
+            else if (!(k in entry.meta)) entry.meta[k] = incoming[k];
+          }
+        }
       }
       if (rw.xp > 0) {
         if (!isObj(g.xpAwards)) g.xpAwards = {};
@@ -363,7 +395,7 @@
     }
   }
 
-  function markClaimedByKey(key, reward, request) {
+  function markClaimedByKey(key, reward, request, metaRaw) {
     const req = isObj(request) ? request : {};
     let kind = req.kind || '';
     let id = req.id != null ? req.id : '';
@@ -381,6 +413,8 @@
       } else if (k.indexOf('order:') === 0) {
         const parts = k.split(':');
         kind = 'order'; id = parts[2] || '';
+      } else if (k.indexOf('rating:week:') === 0) {
+        kind = 'rating_week'; id = k.slice(12);
       } else if (k.indexOf('event:') === 0) {
         kind = 'event';
         id = k.indexOf('event:ny26:') === 0 ? k.slice(6) : k.slice(6);
@@ -394,10 +428,10 @@
         kind = 'onboard'; id = k.slice(8);
       }
     }
-    markLedgerLocal(key, reward, kind, id);
+    markLedgerLocal(key, reward, kind, id, metaRaw);
   }
 
-  function addRewardNoSave(key, reward, request) {
+  function addRewardNoSave(key, reward, request, metaRaw) {
     const S = stateApi();
     if (!S) return;
     const g = S.game;
@@ -416,7 +450,7 @@
     const req = isObj(request) ? request : {};
     const kind = req.kind || '';
     const id = req.id != null ? req.id : '';
-    markLedgerLocal(key, rw, kind, id);
+    markLedgerLocal(key, rw, kind, id, metaRaw);
   }
 
   function levelRewardOf(level) {
@@ -580,17 +614,15 @@
     if (!isObj(res) || res.ok !== true) return;
     if (res.save && isObj(res.save)) {
       applyServerSave(res.save);
-    }
-    if (res.already) {
-      if (!res.save) {
-        markClaimedByKey(res.key, res.reward, request);
-        const S = stateApi();
-        if (S) {
-          try { if (typeof S.changed === 'function') S.changed(); } catch (e) { /* ignore */ }
-        }
+      if (res.key && isObj(res.meta)) markClaimedByKey(res.key, res.reward, request, res.meta);
+    } else if (res.already) {
+      markClaimedByKey(res.key, res.reward, request, res.meta);
+      const S = stateApi();
+      if (S) {
+        try { if (typeof S.changed === 'function') S.changed(); } catch (e) { /* ignore */ }
       }
-    } else if (!res.save) {
-      addRewardNoSave(res.key, res.reward, request);
+    } else {
+      addRewardNoSave(res.key, res.reward, request, res.meta);
       const S = stateApi();
       if (S) {
         try { if (typeof S.changed === 'function') S.changed(); } catch (e) { /* ignore */ }
@@ -658,6 +690,8 @@
           kind: j.kind || kind || '',
           id: j.id != null ? j.id : (id != null ? id : ''),
           reward: reward,
+          meta: isObj(j.meta) ? j.meta : null,
+          cosmetic: isObj(j.cosmetic) ? j.cosmetic : null,
           rev: j.rev,
           save: j.save,
           server: true
@@ -764,7 +798,7 @@
         for (let i = 0; i < results.length; i++) {
           const r = results[i];
           if (!r || r.ok !== true) continue;
-          if (r.already && r.key) markClaimedByKey(r.key, r.reward, list[i]);
+          if (r.already && r.key) markClaimedByKey(r.key, r.reward, list[i], r.meta);
         }
         try {
           const Bus = sky().Bus;
@@ -776,8 +810,8 @@
         for (let i = 0; i < results.length; i++) {
           const r = results[i];
           if (!r || r.ok !== true) continue;
-          if (!r.already) addRewardNoSave(r.key, r.reward, list[i]);
-          else markClaimedByKey(r.key, r.reward, list[i]);
+          if (!r.already) addRewardNoSave(r.key, r.reward, list[i], r.meta);
+          else markClaimedByKey(r.key, r.reward, list[i], r.meta);
         }
         const S = stateApi();
         if (S) { try { if (typeof S.changed === 'function') S.changed(); } catch (e) { /* ignore */ } }

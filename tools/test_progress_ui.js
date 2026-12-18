@@ -539,6 +539,169 @@ ok('index подключает rewards/progress/save_schema без debug.js',
 ok('index содержит новые SVG-символы i-gift/i-quest/i-medal/i-compass',
   /id="i-gift"/.test(index) && /id="i-quest"/.test(index) && /id="i-medal"/.test(index) && /id="i-compass"/.test(index));
 
+// --- 11. Сезонная карточка: выбранный титул/метка/рамка и «Снять» ---
+{
+  const sctx = {
+    console: console,
+    setTimeout: function () { return 0; }, clearTimeout: function () {},
+    addEventListener: function () {}
+  };
+  sctx.window = sctx;
+  const sgame = {
+    name: 'СезонТест', xp: 100, avatar: '',
+    resources: { gems: 0, gold: 0, elixir: 0, dark: 0 },
+    buildings: [{ uid: 1, type: 'citadel', level: 3 }],
+    stats: { attacks: 100, wins: 100 },
+    pve: { stars: { 1: 3, 2: 3, 3: 3 } },
+    achievements: { a: 1 },
+    trophies: 1000,
+    rewardLedger: {
+      'event:ny26:track:2': { at: 1, reward: { gems: 1 } },
+      'rating:week:2026-W51': { at: 1, reward: { gems: 0 }, meta: { cosmetic: 'title_rating_week_storm' } }
+    },
+    cosmetics: {}
+  };
+  const sToasts = [];
+  let sBody = null;
+  class SElem {
+    constructor(tag) {
+      this.tagName = String(tag || 'div').toUpperCase();
+      this.style = {}; this.dataset = {}; this.attrs = {};
+      this.hidden = false; this.disabled = false; this.textContent = '';
+      this.scrollTop = 0; this._children = []; this._classes = new Set();
+      this._listeners = {}; this.isConnected = true; this._inner = '';
+      const self = this;
+      this.classList = {
+        add: function (c) { self._classes.add(c); },
+        remove: function (c) { self._classes.delete(c); },
+        contains: function (c) { return self._classes.has(c); },
+        toggle: function (c, f) {
+          const on = f === undefined ? !self._classes.has(c) : !!f;
+          if (on) self._classes.add(c); else self._classes.delete(c);
+          return on;
+        }
+      };
+    }
+    get innerHTML() { return this._inner; }
+    set innerHTML(v) { this._inner = String(v || ''); }
+    setAttribute(k, v) { this.attrs[k] = String(v); }
+    getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }
+    removeAttribute(k) { delete this.attrs[k]; }
+    addEventListener(t, fn) { (this._listeners[t] = this._listeners[t] || []).push(fn); }
+    appendChild(el) { this._children.push(el); return el; }
+    removeChild(el) { return el; }
+    contains() { return false; }
+    focus() {}
+    querySelector(sel) { return sel === '.modal-body' ? this._body || null : null; }
+    querySelectorAll() { return []; }
+  }
+  const sUI = {
+    _icon: function (id) { return '<svg><use href="#i-' + id + '"/></svg>'; },
+    _style: function () {},
+    toast: function (text, kind) { sToasts.push({ text: text, kind: kind }); },
+    refresh: function () {},
+    _progressRefresh: function () {},
+    closeModal: function () {},
+    modal: function (opts) {
+      const panel = new SElem('div');
+      panel.className = 'modal panel';
+      const body = new SElem('div');
+      body.className = 'modal-body';
+      body._inner = String(opts.bodyHTML || '');
+      panel._body = body;
+      panel._opts = opts;
+      sBody = body;
+      return panel;
+    }
+  };
+  sctx.Sky = {
+    Config: { MAX_TH: 10 },
+    UI: sUI,
+    State: {
+      game: sgame,
+      xpInfo: function () { return { level: 4, xp: sgame.xp, into: 0, need: 100, pct: 0, max: false }; },
+      thLevel: function () { return 3; },
+      formatNumber: function (n) { return String(Math.round(Number(n) || 0)); },
+      changed: function () {},
+      dailyRefresh: function () {},
+      dailyClaimableCount: function () { return 0; },
+      dailyTasks: function () { return []; },
+      unseenRaids: function () { return 0; },
+      dailyOrder: function () { return { picked: false, choices: [] }; }
+    },
+    Achievements: {
+      list: [{ id: 'a1', title: 'Тест', desc: 'Тест', goal: 1, reward: 1, group: 'all', icon: 'star' }],
+      groups: [{ id: 'all', name: 'Все', icon: 'star' }],
+      progress: function () { return 0; },
+      earned: function () { return false; }
+    },
+    Pvp: {}, Pve: {}, Leagues: null,
+    Scenes: { currentName: 'village' },
+    Bus: { on: function () {}, emit: function () {} },
+    Track: { event: function () {} }
+  };
+  vm.createContext(sctx);
+  for (const f of ['js/core/season.js', 'js/core/cosmetics.js', 'js/ui/progress_panel.js']) {
+    vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), sctx, { filename: f });
+  }
+  const SUI = sctx.Sky.UI;
+  const clickSeason = function (attrs) {
+    const t = {
+      closest: function () { return t; },
+      getAttribute: function (k) { return k in attrs ? attrs[k] : null; }
+    };
+    sBody._listeners.click[0]({ target: t, preventDefault: function () {}, stopPropagation: function () {} });
+  };
+  ok('сезонный блок: открытие «Награды» не бросает ReferenceError',
+    SUI.openProgress('rewards') === true);
+  let sh = sBody.innerHTML;
+  ok('сезонный блок: сезонные награды и кнопки выбора отрисованы',
+    /data-pg-sec="season"/.test(sh) && /Ветер перемен/.test(sh) &&
+    /data-pg-action="season-select"/.test(sh) && /aria-pressed="false"/.test(sh),
+    sh.slice(-800));
+  clickSeason({ 'data-pg-action': 'season-select', 'data-id': 'title_wind', 'data-kind': 'title' });
+  ok('сезонный блок: выбор титула сохраняется в cosmetics.title',
+    sgame.cosmetics && sgame.cosmetics.title === 'title_wind' && sgame.cosmetics.title);
+  sh = sBody.innerHTML;
+  ok('сезонный блок: выбранный титул получает кнопку «Снять» и aria-pressed=true',
+    /data-id="title_wind"[^>]*aria-pressed="true"[^>]*aria-label="Снять: Ветер перемен"/.test(sh) &&
+    />Снять</.test(sh) && /Сейчас выбран: <b>Ветер перемен<\/b>/.test(sh),
+    sh.slice(-1200));
+  clickSeason({ 'data-pg-action': 'season-select', 'data-id': 'title_wind', 'data-kind': 'title' });
+  ok('сезонный блок: повторный клик снимает титул',
+    !(sgame.cosmetics && sgame.cosmetics.title) && !/Сейчас выбран:/.test(sBody.innerHTML));
+  clickSeason({ 'data-pg-action': 'season-select', 'data-id': 'badge_scout', 'data-kind': 'badge' });
+  ok('сезонный блок: выбор метки сохраняется', sgame.cosmetics.badge === 'badge_scout');
+  clickSeason({ 'data-pg-action': 'season-select', 'data-id': 'badge_scout', 'data-kind': 'badge' });
+  ok('сезонный блок: снятие метки работает', !(sgame.cosmetics && sgame.cosmetics.badge));
+  clickSeason({ 'data-pg-action': 'season-select', 'data-id': 'frame_sky', 'data-kind': 'frame' });
+  ok('сезонный блок: выбор рамки сохраняется', sgame.cosmetics.frame === 'frame_sky');
+  clickSeason({ 'data-pg-action': 'season-select', 'data-id': 'frame_sky', 'data-kind': 'frame' });
+  ok('сезонный блок: снятие рамки работает', !(sgame.cosmetics && sgame.cosmetics.frame));
+
+  /* Рейтинговый титул выбран: виден в блоке сезона и снимается. */
+  sgame.cosmetics = { title: 'title_rating_week_storm' };
+  SUI.openProgress('rewards');
+  sh = sBody.innerHTML;
+  ok('сезонный блок: выбранный рейтинговый титул виден и имеет «Снять»',
+    /data-pg-season-extra="1"/.test(sh) && /Герой недели/.test(sh) &&
+    /Выбранный титул · рейтинг/.test(sh) &&
+    /data-id="title_rating_week_storm"[^>]*aria-pressed="true"/.test(sh) &&
+    /Сейчас выбран: <b>Герой недели<\/b>/.test(sh), sh.slice(-1000));
+  clickSeason({ 'data-pg-action': 'season-select', 'data-id': 'title_rating_week_storm', 'data-kind': 'title' });
+  ok('сезонный блок: рейтинговый титул снимается кнопкой «Снять»',
+    !(sgame.cosmetics && sgame.cosmetics.title) && !/data-pg-season-extra="1"/.test(sBody.innerHTML));
+
+  /* Шапка «Сейчас»: выбранный титул не дублируется. */
+  sgame.cosmetics = { title: 'title_wind' };
+  SUI.openProgress('now');
+  const heroHtml = sBody.innerHTML;
+  ok('шапка «Сейчас»: выбранный титул показывается один раз',
+    (heroHtml.match(/Ветер перемен/g) || []).length === 1 &&
+    /pg-hero-title/.test(heroHtml) && /Титул · сезон/.test(heroHtml),
+    heroHtml.slice(0, 1200));
+}
+
 if (fail) {
   console.log('\ntest_progress_ui: ' + pass + ' passed, ' + fail + ' failed');
   process.exit(1);

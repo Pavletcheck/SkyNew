@@ -543,7 +543,7 @@ function buildIndexEntry(record, file, sig) {
     xp: xp,
     thPvp: indexTownHallPvp(save),
     thEco: indexTownHallEconomy(save),
-    cosmetics: cosmeticsModule.publicProjection(save),
+    cosmetics: cosmeticsModule.publicProjection(save, record),
     shieldUntil: Number.isFinite(shieldRaw) ? shieldRaw : NaN,
     quietUntil: Number.isFinite(quietRaw) ? quietRaw : NaN,
     ratingWeek: rw.week,

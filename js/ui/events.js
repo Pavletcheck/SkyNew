@@ -307,7 +307,7 @@
     return {
       stars: 0, best: 0, attempts: 0, claimed: false, ready: false, available: false,
       windowState: 'disabled', th: 1, reward: { gems: 10, xp: 60 },
-      cosmetic: { kind: 'title', title: 'Покоритель Метели' }
+      cosmetic: { kind: 'badge', id: 'badge_ny_metel', title: 'Покоритель Метели' }
     };
   }
   function bossStatusText(bs, state) {
@@ -630,7 +630,7 @@
       if (!r || !r.ok) { toast(errText(r, 'Награда пока недоступна'), 'bad', '#i-x'); afterAction(); return; }
       sfx('gem');
       toast(r.already ? 'Награда уже получена'
-        : 'Остров Метели: +10 алмазов, опыт и титул «Покоритель Метели»', 'gem', '#i-gem');
+        : 'Остров Метели: +10 алмазов, опыт и метка «Покоритель Метели»', 'gem', '#i-gem');
       afterAction();
     }, function () { toast('Награда пока недоступна', 'bad', '#i-x'); afterAction(); });
   }
@@ -783,7 +783,7 @@
       method: method || 'copy',
       platform: (Sky.Platform && Sky.Platform.id) ? String(Sky.Platform.id).slice(0, 12) : 'web'
     });
-    if (ok) toast('Летопись скопирована — снежинка «Летописец» станет доступна', 'good', '#i-check');
+    if (ok) toast('Летопись скопирована — снежинка «Летопись острова» станет доступна', 'good', '#i-check');
     else toast('Текст летописи готов к копированию', 'good', '#i-quest');
     afterAction();
   }

@@ -4107,13 +4107,13 @@
       if (br && br.first) {
         pveHtml += '<div class="pve-boss-first">' + iconSvg('i-gem') +
           '<b>Первое покорение на 3★!</b>' +
-          '<span>+10 алмазов · +' + ((br.firstReward && br.firstReward.xp) || 60) + ' опыта · титул «Покоритель Метели»</span></div>';
+          '<span>+10 алмазов · +' + ((br.firstReward && br.firstReward.xp) || 60) + ' опыта · метка «Покоритель Метели»</span></div>';
       } else if (r.stars >= 3) {
         pveHtml += '<div class="pve-res-title">Награда за первое 3★</div>' +
           '<div class="pve-res-empty">Уже получена ранее — повторы приносят только опыт.</div>';
       } else {
         pveHtml += '<div class="pve-res-title">Награда за первое 3★</div>' +
-          '<div class="pve-res-empty">Покори Остров Метели на 3★: 10 алмазов, опыт и титул «Покоритель Метели».</div>';
+          '<div class="pve-res-empty">Покори Остров Метели на 3★: 10 алмазов, опыт и метка «Покоритель Метели».</div>';
       }
       pveHtml += '<div class="pve-res-hint">' + escRes(pveNextStarHint(r)) + '</div>' +
         pveStarLegendResult() + '</div>';

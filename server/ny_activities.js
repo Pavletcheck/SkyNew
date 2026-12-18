@@ -2,7 +2,7 @@
  *   • «Снежные сугробы» — 3 сугроба в московский день, очки трека и
  *     +1 алмаз за каждый 10-й расчищенный сугроб (максимум 3 за событие);
  *   • «Остров Метели» — временный босс Похода 25.12.2026–14.01.2027 (МСК),
- *     награда за первое 3★: 10 алмазов, опыт и титул «Покоритель Метели».
+ *     награда за первое 3★: 10 алмазов, опыт и метка «Покоритель Метели».
  *
  * Модуль чистый: без зависимостей от server/events.js (его подключает
  * events.js), только серверный allowlist косметики. Награды фиксированные,
@@ -25,7 +25,7 @@ const MAX_TS = 4102444800000;
 
 const BOSS_STARTS_AT = Date.parse('2026-12-25T00:00:00+03:00');
 const BOSS_KEY = 'event:ny26:boss';
-const BOSS_COSMETIC_ID = 'title_ny_metel';
+const BOSS_COSMETIC_ID = 'badge_ny_metel';
 const BOSS_REWARD = {
   gems: 10, gold: 0, elixir: 0, dark: 0, xp: 60
 };
@@ -186,7 +186,7 @@ function normalizeBoss(raw, strict) {
 function bossCosmetic() {
   const it = cosmetics.item(BOSS_COSMETIC_ID);
   if (it) return { kind: it.kind, id: it.id, title: it.title };
-  return { kind: 'title', id: BOSS_COSMETIC_ID, title: 'Покоритель Метели' };
+  return { kind: 'badge', id: BOSS_COSMETIC_ID, title: 'Покоритель Метели' };
 }
 
 /* Разбор ключей event:ny26:drift:<milestone> и event:ny26:boss.

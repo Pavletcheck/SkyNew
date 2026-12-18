@@ -27,7 +27,8 @@ const STREAK_CYCLE = 7;
 /* Подарок дня: базовые +2 алмаза сохранены в каждом дне.
    Дни 1–6: суммарно +10 дополнительных алмазов (2/2/2/2/2/3 всего),
    остальное — опыт и небольшие ресурсы. День 7: +7 алмазов (всего 9),
-   опыт и косметический титул из allowlist. */
+   опыт и ресурсы. Титулов за удержание нет (косметика удержания — только
+   метка возвращения). */
 const STREAK_DAYS = [
   { day: 1, reward: { gems: 2, gold: 0, elixir: 0, dark: 0, xp: 10 } },
   { day: 2, reward: { gems: 3, gold: 100, elixir: 0, dark: 0, xp: 15 } },
@@ -35,8 +36,7 @@ const STREAK_DAYS = [
   { day: 4, reward: { gems: 4, gold: 0, elixir: 150, dark: 0, xp: 20 } },
   { day: 5, reward: { gems: 4, gold: 200, elixir: 0, dark: 0, xp: 20 } },
   { day: 6, reward: { gems: 5, gold: 0, elixir: 200, dark: 0, xp: 25 } },
-  { day: 7, reward: { gems: 9, gold: 300, elixir: 0, dark: 0, xp: 40 },
-    cosmetic: 'title_streak_keeper' }
+  { day: 7, reward: { gems: 9, gold: 300, elixir: 0, dark: 0, xp: 40 } }
 ];
 
 const RETURN_MIN_ABSENCE_MS = 3 * DAY_MS;

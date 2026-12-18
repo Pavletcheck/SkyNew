@@ -57,7 +57,7 @@
   const DOOR_COSMETICS = {
     7: { kind: 'badge', id: 'badge_ny_snowflake', title: 'Снежинка' },
     14: { kind: 'frame', id: 'frame_ny_frost', title: 'Морозный узор' },
-    25: { kind: 'title', id: 'title_ny_winter_guest', title: 'Зимний гость' }
+    25: { kind: 'badge', id: 'badge_ny_winter_guest', title: 'Зимний гость' }
   };
   const DOOR_RESOURCES = {
     5: { gold: 300 },
@@ -103,9 +103,9 @@
   const TRACK_XP = [20, 25, 30, 35, 40, 45, 50, 55, 60];
   const TRACK_COSMETICS = {
     1: { kind: 'badge', id: 'badge_ny_lantern', title: 'Огонёк маяка' },
-    2: { kind: 'title', id: 'title_ny_lights', title: 'Хранитель зимних огней' },
+    2: { kind: 'badge', id: 'badge_ny_keeper', title: 'Хранитель зимних огней' },
     4: { kind: 'frame', id: 'frame_ny_lights', title: 'Снежные огни' },
-    6: { kind: 'title', id: 'title_ny_legend', title: 'Легенда Зимнего каравана' },
+    6: { kind: 'frame', id: 'frame_ny_legend', title: 'Легенда Зимнего каравана' },
     8: { kind: 'frame', id: 'frame_ny_caravan', title: 'Зимний караван' }
   };
   function buildTrack() {
@@ -135,7 +135,7 @@
       reward: { gems: 1, gold: 0, elixir: 0, dark: 0, xp: 20 } },
     { id: 'build', title: 'Мастер зимы', desc: 'Улучши здание или Цитадель',
       reward: { gems: 1, gold: 0, elixir: 0, dark: 0, xp: 20 } },
-    { id: 'yearbook_share', title: 'Летописец', desc: 'Поделись «Летописью 2026»',
+    { id: 'yearbook_share', title: 'Летопись острова', desc: 'Поделись «Летописью 2026»',
       reward: { gems: 1, gold: 0, elixir: 0, dark: 0, xp: 20 } }
   ];
   const SNOW_ALL = {

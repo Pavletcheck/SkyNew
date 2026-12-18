@@ -155,7 +155,7 @@ const DOOR_GEMS = [
 const DOOR_COSMETICS = {
   7: 'badge_ny_snowflake',
   14: 'frame_ny_frost',
-  25: 'title_ny_winter_guest'
+  25: 'badge_ny_winter_guest'
 };
 const DOOR_RESOURCES = {
   5: { gold: 300 },
@@ -209,9 +209,9 @@ const TRACK_GEMS = [1, 1, 2, 2, 2, 2, 3, 2, 3];
 const TRACK_XP = [20, 25, 30, 35, 40, 45, 50, 55, 60];
 const TRACK_COSMETICS = {
   1: 'badge_ny_lantern',
-  2: 'title_ny_lights',
+  2: 'badge_ny_keeper',
   4: 'frame_ny_lights',
-  6: 'title_ny_legend',
+  6: 'frame_ny_legend',
   8: 'frame_ny_caravan'
 };
 
@@ -253,7 +253,7 @@ const SNOWFLAKES = [
     reward: { gems: 1, gold: 0, elixir: 0, dark: 0, xp: 20 } },
   { id: 'build', title: 'Мастер зимы', desc: 'Улучши здание или Цитадель',
     reward: { gems: 1, gold: 0, elixir: 0, dark: 0, xp: 20 } },
-  { id: 'yearbook_share', title: 'Летописец', desc: 'Поделись «Летописью 2026»',
+  { id: 'yearbook_share', title: 'Летопись острова', desc: 'Поделись «Летописью 2026»',
     reward: { gems: 1, gold: 0, elixir: 0, dark: 0, xp: 20 } }
 ];
 const SNOW_ALL = {

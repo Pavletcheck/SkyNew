@@ -1083,7 +1083,7 @@ function buildLeaderboard(cloud, limit, options) {
         trophies: trophies,
         xp: xp,
         league: leaderboardLeague(trophies),
-        cosmetics: cosmeticsModule.publicProjection(save),
+        cosmetics: cosmeticsModule.publicProjection(save, record),
         weekGain: weekGain
       });
     }
@@ -1117,7 +1117,7 @@ function buildLeaderboard(cloud, limit, options) {
 }
 
 /* Косметическая награда недельного топа: только оформление.
-   Топ-3 — титул «Гроза недели», топ-4..10 — метка «Ветер недели». */
+   Топ-3 — титул «Герой недели», топ-4..10 — метка «Знамя недели». */
 function weeklyRewardInfo(cloud, player) {
   let nowMs = Date.now();
   try {

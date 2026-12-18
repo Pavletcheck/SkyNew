@@ -34,7 +34,7 @@
   const BOSS_KEY = 'event:ny26:boss';
   const BOSS_LEVEL_BASE = 900;
   const BOSS_REWARD = { gems: 10, gold: 0, elixir: 0, dark: 0, xp: 60 };
-  const BOSS_COSMETIC = { kind: 'title', id: 'title_ny_metel', title: 'Покоритель Метели' };
+  const BOSS_COSMETIC = { kind: 'badge', id: 'badge_ny_metel', title: 'Покоритель Метели' };
 
   function isObj(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
   function hasOwn(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }

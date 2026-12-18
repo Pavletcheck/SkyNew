@@ -894,7 +894,22 @@ function applyClaimInternal(save, record, spec, nowMs, cloudMaxBytes) {
   }
   const stored = alreadyReward(spec, save, record, now);
   if (stored) {
-    return { ok: false, already: true, key: spec.key, reward: stored, kind: spec.kind, id: spec.id };
+    let meta = null;
+    try {
+      const ecoLedger = record && isPlainObject(record.economy) && isPlainObject(record.economy.ledger)
+        ? record.economy.ledger : null;
+      if (ecoLedger && isPlainObject(ecoLedger[spec.key]) && isPlainObject(ecoLedger[spec.key].meta)) {
+        meta = ecoLedger[spec.key].meta;
+      }
+      if (!meta && isPlainObject(save) && isPlainObject(save.rewardLedger) &&
+          isPlainObject(save.rewardLedger[spec.key]) && isPlainObject(save.rewardLedger[spec.key].meta)) {
+        meta = save.rewardLedger[spec.key].meta;
+      }
+    } catch (e) { meta = null; }
+    return {
+      ok: false, already: true, key: spec.key, reward: stored,
+      kind: spec.kind, id: spec.id, meta: meta
+    };
   }
   const elig = eligibility(spec, save, now, record);
   if (!elig.ok) return elig;
@@ -943,6 +958,7 @@ function applyClaimInternal(save, record, spec, nowMs, cloudMaxBytes) {
     reward: reward,
     meta: ledgerMeta
   };
+  const responseMeta = Object.assign({}, isPlainObject(spec.meta) ? spec.meta : {}, ledgerMeta);
 
   if (spec.kind === 'achievement') {
     if (!isPlainObject(save.achievements)) save.achievements = {};
@@ -974,7 +990,8 @@ function applyClaimInternal(save, record, spec, nowMs, cloudMaxBytes) {
     at: nowTs,
     reward: reward,
     kind: spec.kind,
-    id: spec.id
+    id: spec.id,
+    meta: ledgerMeta
   };
   // Журнал не должен разрастаться бесконечно.
   const keys = Object.keys(eco.ledger);
@@ -994,7 +1011,7 @@ function applyClaimInternal(save, record, spec, nowMs, cloudMaxBytes) {
     reward: reward,
     kind: spec.kind,
     id: spec.id,
-    meta: spec.meta || null
+    meta: responseMeta
   };
 }
 
@@ -1224,7 +1241,7 @@ function buildLeaderboard(cloud, limit, options) {
       list.push({
         name: name, th: thLevel, trophies: trophies, xp: xp,
         level: playerLevel(xp), league: leagueNameFor(trophies),
-        cosmetics: cosmeticsModule.publicProjection(save),
+        cosmetics: cosmeticsModule.publicProjection(save, record),
         weekGain: weekGain
       });
     }
@@ -1379,10 +1396,25 @@ async function handleEconomyRequest(req, res, url, config, cloud, store, corsHea
     }
     if (!upd || upd.ok !== true) {
       if (upd && upd.already) {
+        let meta = isPlainObject(upd.meta) ? upd.meta : null;
+        if (!meta && mutatedSave && isPlainObject(mutatedSave.rewardLedger) &&
+            isPlainObject(mutatedSave.rewardLedger[spec.key]) &&
+            isPlainObject(mutatedSave.rewardLedger[spec.key].meta)) {
+          meta = mutatedSave.rewardLedger[spec.key].meta;
+        }
+        const cosmeticItem = meta && typeof meta.cosmetic === 'string'
+          ? cosmeticsModule.item(meta.cosmetic) : null;
         sendJson(res, 200, {
           ok: true, already: true, key: spec.key,
           reward: cleanReward(upd.reward || spec.reward),
-          rev: stateRev(auth, cloud)
+          kind: upd.kind || spec.kind,
+          id: upd.id != null ? upd.id : spec.id,
+          meta: meta,
+          cosmetic: cosmeticItem
+            ? { kind: cosmeticItem.kind, id: cosmeticItem.id, title: cosmeticItem.title }
+            : (spec.cosmetic || null),
+          rev: stateRev(auth, cloud),
+          save: mutatedSave
         }, headers);
         return true;
       }
@@ -1410,6 +1442,9 @@ async function handleEconomyRequest(req, res, url, config, cloud, store, corsHea
       return true;
     }
     const r = upd.result || {};
+    const rMeta = isPlainObject(r.meta) ? r.meta : null;
+    const rCos = rMeta && typeof rMeta.cosmetic === 'string'
+      ? cosmeticsModule.item(rMeta.cosmetic) : null;
     sendJson(res, 200, {
       ok: true,
       already: false,
@@ -1417,6 +1452,8 @@ async function handleEconomyRequest(req, res, url, config, cloud, store, corsHea
       reward: cleanReward(r.reward || spec.reward),
       kind: r.kind || spec.kind,
       id: r.id || spec.id,
+      meta: rMeta,
+      cosmetic: rCos ? { kind: rCos.kind, id: rCos.id, title: rCos.title } : (spec.cosmetic || null),
       rev: upd.rev,
       save: mutatedSave
     }, headers);
@@ -1473,12 +1510,14 @@ async function handleEconomyRequest(req, res, url, config, cloud, store, corsHea
             changed = true;
             results.push({
               key: spec.key, kind: spec.kind, id: spec.id,
-              ok: true, already: false, reward: cleanReward(res.reward)
+              ok: true, already: false, reward: cleanReward(res.reward),
+              meta: isPlainObject(res.meta) ? res.meta : null
             });
           } else if (res.already) {
             results.push({
               key: spec.key, kind: spec.kind, id: spec.id,
-              ok: true, already: true, reward: cleanReward(res.reward || spec.reward)
+              ok: true, already: true, reward: cleanReward(res.reward || spec.reward),
+              meta: isPlainObject(res.meta) ? res.meta : null
             });
           } else {
             results.push({

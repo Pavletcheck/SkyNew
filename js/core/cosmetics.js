@@ -5,13 +5,16 @@
  * server/cosmetics.js; чужие/произвольные id не выбираются и не
  * показываются публично.
  *
+ * Титулы (kind:'title') — только сезон и недельный рейтинг. Событие
+ * выдаёт метки/рамки, удержание — только метку возвращения.
+ *
  * API:
  *   Sky.Cosmetics.items() / item(id) / label(id)
- *   Sky.Cosmetics.unlocked(save)             — доступные id (сезон + событие)
+ *   Sky.Cosmetics.unlocked(save)             — доступные id (сезон + событие + рейтинг + возврат)
  *   Sky.Cosmetics.unlockedByKind(save, kind) — список предметов типа
  *   Sky.Cosmetics.selected(save)             — {title,badge,frame} id|null
  *   Sky.Cosmetics.select(save, kind, id)     — {ok, kind, id} | {ok:false,error}
- *   Sky.Cosmetics.publicProjection(save)     — {kind:{id,title}} только allowlist
+ *   Sky.Cosmetics.publicProjection(save)     — {kind:{id,title}} только allowlist и полученные
  *   Sky.Cosmetics.fromPublic(raw)            — безопасно разобрать проекцию
  */
 (function () {
@@ -32,23 +35,22 @@
     { id: 'badge_storm', kind: 'badge', title: 'Знак бури', source: 'season' },
     { id: 'frame_storm', kind: 'frame', title: 'Рамка «Гроза морей»', source: 'season' },
     { id: 'title_storm', kind: 'title', title: 'Гроза морей', source: 'season' },
-    // Зимний караван / Снежные маяки (ny2026)
+    // Зимний караван / Снежные маяки (ny2026): только метки и рамки.
     { id: 'badge_ny_snowflake', kind: 'badge', title: 'Снежинка', source: 'event' },
     { id: 'frame_ny_frost', kind: 'frame', title: 'Морозный узор', source: 'event' },
-    { id: 'title_ny_winter_guest', kind: 'title', title: 'Зимний гость', source: 'event' },
+    { id: 'badge_ny_winter_guest', kind: 'badge', title: 'Зимний гость', source: 'event' },
     { id: 'badge_ny_lantern', kind: 'badge', title: 'Огонёк маяка', source: 'event' },
-    { id: 'title_ny_lights', kind: 'title', title: 'Хранитель зимних огней', source: 'event' },
+    { id: 'badge_ny_keeper', kind: 'badge', title: 'Хранитель зимних огней', source: 'event' },
     { id: 'frame_ny_lights', kind: 'frame', title: 'Снежные огни', source: 'event' },
-    { id: 'title_ny_legend', kind: 'title', title: 'Легенда Зимнего каравана', source: 'event' },
+    { id: 'frame_ny_legend', kind: 'frame', title: 'Легенда Зимнего каравана', source: 'event' },
     { id: 'frame_ny_caravan', kind: 'frame', title: 'Зимний караван', source: 'event' },
     { id: 'frame_ny_archipelago', kind: 'frame', title: 'Снежинки архипелага', source: 'event' },
     { id: 'badge_ny_chronicler', kind: 'badge', title: 'Летописец 2026', source: 'event' },
-    { id: 'title_ny_metel', kind: 'title', title: 'Покоритель Метели', source: 'event' },
+    { id: 'badge_ny_metel', kind: 'badge', title: 'Покоритель Метели', source: 'event' },
     // Недельный рейтинг (только косметика, без бонусов).
-    { id: 'title_rating_week_storm', kind: 'title', title: 'Гроза недели', source: 'rating' },
-    { id: 'badge_rating_week_wind', kind: 'badge', title: 'Ветер недели', source: 'rating' },
-    // Удержание: 7-дневная серия подарка дня и подарок возвращения.
-    { id: 'title_streak_keeper', kind: 'title', title: 'Верный острову', source: 'retention' },
+    { id: 'title_rating_week_storm', kind: 'title', title: 'Герой недели', source: 'rating' },
+    { id: 'badge_rating_week_wind', kind: 'badge', title: 'Знамя недели', source: 'rating' },
+    // Удержание: подарок возвращения (метка). Титулов за удержание нет.
     { id: 'badge_returner', kind: 'badge', title: 'Возвращенец', source: 'retention' }
   ];
 
@@ -83,16 +85,6 @@
     return kind == null ? true : it.kind === kind;
   };
 
-  function ledgerHasPrefix(g, prefix) {
-    const ledger = g && isObj(g.rewardLedger) ? g.rewardLedger : null;
-    if (!ledger) return false;
-    for (const k in ledger) {
-      if (!hasOwn(ledger, k)) continue;
-      if (k.indexOf(prefix) === 0 && ledger[k]) return true;
-    }
-    return false;
-  }
-
   function ledgerHas(g, key) {
     const ledger = g && isObj(g.rewardLedger) ? g.rewardLedger : null;
     return !!(ledger && hasOwn(ledger, key) && ledger[key]);
@@ -103,21 +95,22 @@
     if (!isObj(g)) return out;
     if (ledgerHas(g, 'event:ny26:door:7')) out.push('badge_ny_snowflake');
     if (ledgerHas(g, 'event:ny26:door:14')) out.push('frame_ny_frost');
-    if (ledgerHas(g, 'event:ny26:door:25')) out.push('title_ny_winter_guest');
+    if (ledgerHas(g, 'event:ny26:door:25')) out.push('badge_ny_winter_guest');
     if (ledgerHas(g, 'event:ny26:track:1')) out.push('badge_ny_lantern');
-    if (ledgerHas(g, 'event:ny26:track:2')) out.push('title_ny_lights');
+    if (ledgerHas(g, 'event:ny26:track:2')) out.push('badge_ny_keeper');
     if (ledgerHas(g, 'event:ny26:track:4')) out.push('frame_ny_lights');
-    if (ledgerHas(g, 'event:ny26:track:6')) out.push('title_ny_legend');
+    if (ledgerHas(g, 'event:ny26:track:6')) out.push('frame_ny_legend');
     if (ledgerHas(g, 'event:ny26:track:8')) out.push('frame_ny_caravan');
     if (ledgerHas(g, 'event:ny26:snow:all')) out.push('frame_ny_archipelago');
     if (ledgerHas(g, 'event:ny26:yearbook')) out.push('badge_ny_chronicler');
-    if (ledgerHas(g, 'event:ny26:boss')) out.push('title_ny_metel');
+    if (ledgerHas(g, 'event:ny26:boss')) out.push('badge_ny_metel');
     return out;
   }
   C.eventUnlocked = eventUnlocked;
 
-  /* Награды удержания (серия 7 дней / возврат) открываются по ключам
-     rewardLedger: клиент и сервер используют одни и те же ключи. */
+  /* Награды удержания: подарок возвращения открывается по ключам
+     rewardLedger return:gift:*; клиент и сервер используют одни и те же
+     ключи. Титулов за серию подарка больше нет. */
   function retentionUnlocked(g) {
     const out = [];
     if (!isObj(g)) return out;
@@ -125,9 +118,6 @@
     if (ledger) {
       for (const k in ledger) {
         if (!hasOwn(ledger, k) || !ledger[k]) continue;
-        if (/^streak:\d{4}-\d{2}-\d{2}:7(?::f)?$/.test(k)) {
-          if (out.indexOf('title_streak_keeper') < 0) out.push('title_streak_keeper');
-        }
         if (k.indexOf('return:gift:') === 0) {
           if (out.indexOf('badge_returner') < 0) out.push('badge_returner');
         }
@@ -178,7 +168,10 @@
       const it = item(id);
       if (it && it.source === 'season') add(id);
     });
-    eventUnlocked(g).forEach(add);
+    eventUnlocked(g).forEach(function (id) {
+      const it = item(id);
+      if (it && it.source === 'event') add(id);
+    });
     ratingUnlocked(g).forEach(function (id) {
       const it = item(id);
       if (it && it.source === 'rating') add(id);
@@ -251,7 +244,8 @@
   };
 
   /* Безопасная проекция для передачи наружу (в публичный рейтинг/разведку
-     сервер её всё равно пересобирает по своему allowlist). */
+     сервер её всё равно пересобирает по своему allowlist и проверке
+     владения). Локально тоже показываем только полученные предметы. */
   C.publicProjection = function (save) {
     const out = {};
     const sel = C.selected(save);

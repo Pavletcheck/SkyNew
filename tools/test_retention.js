@@ -69,15 +69,19 @@ function catalogTests() {
   const extra16 = retention.STREAK_DAYS.slice(0, 6)
     .reduce((s, d) => s + Math.max(0, d.reward.gems - 2), 0);
   ok('дни 1–6: суммарно +10…15 доп. алмазов', extra16 >= 10 && extra16 <= 15, extra16);
-  ok('день 7: 6–8 доп. алмазов и косметика',
+  ok('день 7: 6–8 доп. алмазов и без нового титула',
     retention.STREAK_DAYS[6].reward.gems - 2 >= 6 &&
     retention.STREAK_DAYS[6].reward.gems - 2 <= 8 &&
-    retention.STREAK_DAYS[6].cosmetic === 'title_streak_keeper' &&
+    !retention.STREAK_DAYS[6].cosmetic &&
     retention.STREAK_DAYS.every((d) => d.reward.gems >= 2),
     retention.STREAK_DAYS[6]);
-  ok('косметика удержания в allowlist (title_streak_keeper, badge_returner)',
-    serverCosmetics.isAllowed('title_streak_keeper', 'title') &&
-    serverCosmetics.isAllowed('badge_returner', 'badge'), serverCosmetics.ALLOWLIST);
+  ok('косметика удержания: badge_returner в allowlist, title_streak_keeper удалён',
+    serverCosmetics.isAllowed('badge_returner', 'badge') &&
+    !serverCosmetics.isAllowed('title_streak_keeper') &&
+    !serverCosmetics.isAllowed('title_streak_keeper', 'title') &&
+    serverCosmetics.ITEMS.filter((it) => it.source === 'retention')
+      .every((it) => it.kind !== 'title'),
+    serverCosmetics.ALLOWLIST);
 
   const onboardGems = retention.ONBOARD_STEPS.reduce((s, x) => s + x.reward.gems, 0);
   const onboardXp = retention.ONBOARD_STEPS.reduce((s, x) => s + x.reward.xp, 0);
@@ -594,9 +598,10 @@ function clientTests() {
         g.giftStreak.day === day,
         { r, gems: g.resources.gems, xp: g.xp, ledger: Object.keys(g.rewardLedger) });
     }
-    ok('клиент серия: 31 алмаз и 145 опыта за 7 дней, титул дня 7 открыт',
+    ok('клиент серия: 31 алмаз и 145 опыта за 7 дней, титул за серию не выдаётся',
       expectGems === 31 && expectXp === 1146 && g.xp === 1146 &&
-      C.unlocked(g).includes('title_streak_keeper'), C.unlocked(g));
+      !C.unlocked(g).includes('title_streak_keeper') &&
+      !C.item('title_streak_keeper'), C.unlocked(g));
     const beforeGems = g.resources.gems;
     const dup = S.claimDaily();
     ok('клиент серия: повторный claim в тот же день отклонён', dup.ok === false && g.resources.gems === beforeGems);

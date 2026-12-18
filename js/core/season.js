@@ -205,6 +205,16 @@
   }
 
   function selectedTitle(save) {
+    /* Если модуль косметики подключён — выбранный титул общий для сезона
+       и рейтинга (Sky.Cosmetics.selected). Без него работает старый
+       сезонный фолбэк ниже. */
+    const Cos = root.Sky && root.Sky.Cosmetics;
+    if (Cos && typeof Cos.selected === 'function') {
+      try {
+        const sel = Cos.selected(save);
+        return (sel && typeof sel.title === 'string' && sel.title) ? sel.title : null;
+      } catch (e) { /* fallback ниже */ }
+    }
     const g = gameOf(save);
     if (!g || !isObj(g.cosmetics)) return null;
     const id = g.cosmetics.title;

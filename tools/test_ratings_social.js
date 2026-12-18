@@ -451,6 +451,7 @@ async function httpRatingsTests() {
       meAll.json.weeklyReward.tier === 'top3' &&
       meAll.json.weeklyReward.cosmetic &&
       meAll.json.weeklyReward.cosmetic.id === 'title_rating_week_storm' &&
+      meAll.json.weeklyReward.cosmetic.title === 'Герой недели' &&
       meAll.raw.indexOf('web:') < 0 && meAll.raw.indexOf(creds[0].token) < 0 &&
       meAll.raw.indexOf('"player"') < 0 && meAll.raw.indexOf('"token"') < 0,
       meAll.json);
@@ -468,10 +469,11 @@ async function httpRatingsTests() {
     const meBadge = await request(port, 'POST', '/leaderboard/me', {
       player: creds[3].player, token: creds[3].token, scope: 'week'
     });
-    check('POST /leaderboard/me: #4 получает метку «Ветер недели»',
+    check('POST /leaderboard/me: #4 получает метку «Знамя недели»',
       meBadge.status === 200 && meBadge.json.rank === 4 &&
       meBadge.json.weeklyReward.tier === 'top10' &&
-      meBadge.json.weeklyReward.cosmetic.id === 'badge_rating_week_wind',
+      meBadge.json.weeklyReward.cosmetic.id === 'badge_rating_week_wind' &&
+      meBadge.json.weeklyReward.cosmetic.title === 'Знамя недели',
       meBadge.json.weeklyReward);
 
     const meOut = await request(port, 'POST', '/leaderboard/me', {
@@ -543,9 +545,17 @@ async function httpRatingsTests() {
     const clDup = await request(port, 'POST', '/economy/claim', {
       player: creds[0].player, token: creds[0].token, key: claimKey
     });
-    check('повторный claim награды недели → already, без изменений',
+    check('повторный claim награды недели → already, без изменений, с save/meta',
       clDup.status === 200 && clDup.json.ok && clDup.json.already === true &&
-      server.cloud._read(creds[0].player).save.resources.gems === gems0);
+      server.cloud._read(creds[0].player).save.resources.gems === gems0 &&
+      clDup.json.save && clDup.json.save.rewardLedger &&
+      clDup.json.save.rewardLedger[claimKey] &&
+      clDup.json.save.rewardLedger[claimKey].meta.cosmetic === 'title_rating_week_storm' &&
+      clDup.json.meta && clDup.json.meta.cosmetic === 'title_rating_week_storm' &&
+      clDup.json.cosmetic && clDup.json.cosmetic.kind === 'title' &&
+      clDup.json.cosmetic.id === 'title_rating_week_storm' &&
+      clDup.json.cosmetic.title === 'Герой недели',
+      clDup.json && { meta: clDup.json.meta, cosmetic: clDup.json.cosmetic });
     const meAfterClaim = await request(port, 'POST', '/leaderboard/me', {
       player: creds[0].player, token: creds[0].token, scope: 'week'
     });
@@ -558,10 +568,22 @@ async function httpRatingsTests() {
     const clBadge = await request(port, 'POST', '/economy/claim', {
       player: creds[3].player, token: creds[3].token, key: claimKey
     });
-    check('топ-4..10 получает метку badge_rating_week_wind',
+    check('топ-4..10 получает метку badge_rating_week_wind «Знамя недели»',
       clBadge.status === 200 && clBadge.json.ok &&
       clBadge.json.save.rewardLedger[claimKey].meta.cosmetic === 'badge_rating_week_wind' &&
-      clBadge.json.save.rewardLedger[claimKey].meta.rank === 4);
+      clBadge.json.save.rewardLedger[claimKey].meta.rank === 4 &&
+      clBadge.json.cosmetic && clBadge.json.cosmetic.kind === 'badge' &&
+      clBadge.json.cosmetic.title === 'Знамя недели');
+    const clBadgeDup = await request(port, 'POST', '/economy/claim', {
+      player: creds[3].player, token: creds[3].token, key: claimKey
+    });
+    check('already для метки недели возвращает save и meta.cosmetic',
+      clBadgeDup.status === 200 && clBadgeDup.json.ok && clBadgeDup.json.already === true &&
+      clBadgeDup.json.save && clBadgeDup.json.save.rewardLedger[claimKey] &&
+      clBadgeDup.json.save.rewardLedger[claimKey].meta.cosmetic === 'badge_rating_week_wind' &&
+      clBadgeDup.json.meta && clBadgeDup.json.meta.cosmetic === 'badge_rating_week_wind' &&
+      clBadgeDup.json.cosmetic && clBadgeDup.json.cosmetic.id === 'badge_rating_week_wind',
+      clBadgeDup.json && clBadgeDup.json.meta);
 
     const clOut = await request(port, 'POST', '/economy/claim', {
       player: creds[10].player, token: creds[10].token, key: claimKey
@@ -591,9 +613,81 @@ async function httpRatingsTests() {
       C.unlocked(saveAfterClaim));
     check('клиент: allowlist косметики совпадает с сервером',
       C.ALLOWLIST.length === serverCosmetics.ALLOWLIST.length &&
-      serverCosmetics.ALLOWLIST.every(id => C.ALLOWLIST.indexOf(id) >= 0));
+      serverCosmetics.ALLOWLIST.every(id => C.ALLOWLIST.indexOf(id) >= 0) &&
+      JSON.stringify(C.items().map(it => [it.id, it.kind, it.title, it.source])) ===
+      JSON.stringify(serverCosmetics.ITEMS.map(it => [it.id, it.kind, it.title, it.source])));
+    check('клиент: рейтинговые названия не пересекаются с сезонными',
+      C.label('title_rating_week_storm') === 'Герой недели' &&
+      C.label('badge_rating_week_wind') === 'Знамя недели' &&
+      C.label('title_wind') === 'Ветер перемен' &&
+      C.label('title_storm') === 'Гроза морей');
 
-    /* Выбор косметики виден в публичном рейтинге (allowlist-проекция). */
+    /* Второе устройство / сброс локального ledger: получаем already-ответ
+       через настоящий клиентский Sky.Economy.claim и применяем его. */
+    const secondSave = clone(saveAfterClaim);
+    secondSave.rewardLedger = {};
+    delete secondSave.cosmetics;
+    const secondUnlockedBefore = C.unlocked(secondSave);
+    check('второе устройство: до ответа сервера рейтинговый титул закрыт',
+      secondUnlockedBefore.indexOf('title_rating_week_storm') < 0 &&
+      serverCosmetics.publicProjection(Object.assign({}, secondSave, {
+        cosmetics: { title: 'title_rating_week_storm' }
+      })).title === undefined);
+    const alreadyRes = {
+      ok: true, already: true, key: claimKey,
+      reward: clDup.json.reward, kind: clDup.json.kind, id: clDup.json.id,
+      meta: clDup.json.meta, cosmetic: clDup.json.cosmetic, save: clDup.json.save,
+      rev: clDup.json.rev
+    };
+    const cctx2 = {
+      window: null, console: console,
+      location: { origin: 'http://test.local' },
+      setTimeout: function () { return 0; }, clearTimeout: function () {},
+      fetch: async function () {
+        return { status: 200, json: async () => clone(alreadyRes) };
+      }
+    };
+    cctx2.window = cctx2;
+    vm.createContext(cctx2);
+    const state2 = {
+      game: secondSave,
+      changed: function () {},
+      save: function () { return true; },
+      scheduleSave: function () { return true; }
+    };
+    cctx2.Sky = {
+      State: state2,
+      Bus: { emit: function () {}, on: function () {} },
+      Cloud: {
+        enabled: true, offline: false, conflict: false,
+        authPayload: function () { return { player: creds[0].player, token: creds[0].token }; },
+        flush: function () { return Promise.resolve(null); }
+      }
+    };
+    vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/core/economy.js'), 'utf8'), cctx2,
+      { filename: 'js/core/economy.js' });
+    vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/core/cosmetics.js'), 'utf8'), cctx2,
+      { filename: 'js/core/cosmetics.js' });
+    const ecoClaimRes = await cctx2.Sky.Economy.claim('rating', '2026-W51', { key: claimKey });
+    const C2 = cctx2.Sky.Cosmetics;
+    check('второе устройство: already-ответ применяет save/meta.cosmetic',
+      ecoClaimRes && ecoClaimRes.ok === true && ecoClaimRes.already === true &&
+      secondSave.rewardLedger && secondSave.rewardLedger[claimKey] &&
+      secondSave.rewardLedger[claimKey].meta &&
+      secondSave.rewardLedger[claimKey].meta.cosmetic === 'title_rating_week_storm',
+      secondSave.rewardLedger);
+    check('второе устройство: Cosmetics.unlocked содержит рейтинговый титул',
+      C2.unlocked(secondSave).indexOf('title_rating_week_storm') >= 0,
+      C2.unlocked(secondSave));
+    check('второе устройство: титул выбирается и показывается в профиле',
+      C2.select(secondSave, 'title', 'title_rating_week_storm').ok === true &&
+      C2.selected(secondSave).title === 'title_rating_week_storm');
+    const alreadyPubProj = serverCosmetics.publicProjection(secondSave);
+    check('публичная проекция показывает реально полученный рейтинговый титул',
+      alreadyPubProj.title && alreadyPubProj.title.id === 'title_rating_week_storm' &&
+      alreadyPubProj.title.title === 'Герой недели', alreadyPubProj);
+
+    /* Выбор косметики виден в публичном рейтинге (allowlist+владение). */
     const chosen = clone(saveAfterClaim);
     chosen.cosmetics = { title: 'title_rating_week_storm' };
     server.cloud.put(creds[0].player, cl1.json.rev, chosen);
@@ -602,7 +696,7 @@ async function httpRatingsTests() {
     check('публичный рейтинг показывает выбранный титул недели',
       rowA && rowA.cosmetics && rowA.cosmetics.title &&
       rowA.cosmetics.title.id === 'title_rating_week_storm' &&
-      rowA.cosmetics.title.title === 'Гроза недели', rowA && rowA.cosmetics);
+      rowA.cosmetics.title.title === 'Герой недели', rowA && rowA.cosmetics);
 
     /* Смена недели: старый ключ больше не принимается. */
     setClock(Date.parse('2026-12-21T12:00:00+03:00')); // W52
@@ -1212,7 +1306,7 @@ async function clientTests() {
         weeklyReward: {
           weekKey: '2026-W51', key: 'rating:week:2026-W51', rank: 1, gain: 120,
           eligible: true, claimed: this._meClaimed, tier: 'top3',
-          cosmetic: { kind: 'title', id: 'title_rating_week_storm', title: 'Гроза недели' }
+          cosmetic: { kind: 'title', id: 'title_rating_week_storm', title: 'Герой недели' }
         }
       });
     },
@@ -1247,8 +1341,8 @@ async function clientTests() {
   html = modalState.body.innerHTML;
   check('UI рейтинг: показывает «Моё место», соседей и награду недели',
     html.indexOf('Моё место:') >= 0 && html.indexOf('#1') >= 0 &&
-    html.indexOf('топ 5%') >= 0 && html.indexOf('Гроза недели') >= 0 &&
-    html.indexOf('Забрать: титул «Гроза недели»') >= 0 &&
+    html.indexOf('топ 5%') >= 0 && html.indexOf('Герой недели') >= 0 &&
+    html.indexOf('Забрать: титул «Герой недели»') >= 0 &&
     boardCalls[0] && boardCalls[0].limit === 50 && boardCalls[0].opts.scope === 'all' &&
     meCalls.length >= 1 && meCalls[0].scope === 'all',
     html.slice(-1500));
@@ -1294,7 +1388,7 @@ async function clientTests() {
     claimCalls.length === 1 && claimCalls[0].kind === 'rating' &&
     claimCalls[0].id === '2026-W51' &&
     claimCalls[0].extra && claimCalls[0].extra.key === 'rating:week:2026-W51' &&
-    toasts.some(t => /Получено: титул «Гроза недели»/.test(t.text)),
+    toasts.some(t => /Получено: титул «Герой недели»/.test(t.text)),
     { claimCalls, toasts });
 
   // Пустое состояние рейтинга

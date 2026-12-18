@@ -170,9 +170,11 @@ async function main() {
     ok('двери: 45–55 алмазов, опыт, 3 косметических предмета',
       doorGems >= 45 && doorGems <= 55 && doorXp > 0 && doorCos.length === 3,
       { doorGems, doorXp, doorCos: doorCos.map((d) => d.cosmetic) });
-    ok('двери: косметика только badge/frame/title',
-      doorCos.every((d) => ['title', 'badge', 'frame'].includes(d.cosmetic.kind)) &&
-      new Set(doorCos.map((d) => d.cosmetic.kind)).size === 3);
+    ok('двери: косметика — только метки/рамки, без титулов',
+      doorCos.length === 3 &&
+      doorCos.every((d) => ['badge', 'frame'].includes(d.cosmetic.kind)) &&
+      doorCos.some((d) => d.n === 25 && d.cosmetic.kind === 'badge' &&
+        d.cosmetic.id === 'badge_ny_winter_guest' && d.cosmetic.title === 'Зимний гость'));
     ok('двери: ресурсы скромные',
       events.doors.reduce((s, d) => s + d.reward.gold, 0) <= 1000 &&
       events.doors.reduce((s, d) => s + d.reward.elixir, 0) <= 1000 &&
@@ -188,9 +190,12 @@ async function main() {
       trackCos.length >= 4 && trackCos.length <= 5 &&
       events.track.reduce((s, t) => s + t.reward.xp, 0) > 0,
       { trackGems, cos: trackCos.length });
-    ok('трек: есть титулы «Хранитель зимних огней» и «Легенда Зимнего каравана»',
-      trackCos.some((t) => t.cosmetic.title === 'Хранитель зимних огней') &&
-      trackCos.some((t) => t.cosmetic.title === 'Легенда Зимнего каравана'));
+    ok('трек: тир 2 — метка «Хранитель зимних огней», тир 6 — рамка «Легенда Зимнего каравана»',
+      trackCos.every((t) => t.cosmetic.kind !== 'title') &&
+      trackCos.some((t) => t.tier === 2 && t.cosmetic.id === 'badge_ny_keeper' &&
+        t.cosmetic.kind === 'badge' && t.cosmetic.title === 'Хранитель зимних огней') &&
+      trackCos.some((t) => t.tier === 6 && t.cosmetic.id === 'frame_ny_legend' &&
+        t.cosmetic.kind === 'frame' && t.cosmetic.title === 'Легенда Зимнего каравана'));
     ok('снежинки: 6 детерминированных условий + завершение',
       events.snowflakes.length === 6 &&
       events.snowflakes.every((s) => s.reward.gems === 1 && s.reward.xp > 0) &&
@@ -199,6 +204,10 @@ async function main() {
       events.yearbook.reward.gems === 10 &&
       events.yearbook.cosmetic.kind === 'badge' &&
       events.yearbook.cosmetic.title === 'Летописец 2026');
+    ok('снежинка yearbook_share не дублирует метку «Летописец 2026»',
+      events.snowflakes.some((s) => s.id === 'yearbook_share' && s.title === 'Летопись острова') &&
+      events.snowflakes.every((s) => s.title !== 'Летописец' &&
+        s.title !== events.yearbook.cosmetic.title));
 
     const T = (s) => Date.parse(s);
     const phases = [
@@ -518,12 +527,17 @@ async function main() {
       got = await pSnow.get();
       ok('повторная летопись не начислила алмазы', got.save.resources.gems === gemsYb);
 
-      /* ---------- косметика: публичные проекции ---------- */
+      /* ---------- косметика: публичные проекции и владение ---------- */
       const pvpSave = makeSave({
         name: 'ИгрокПвп000001',
         trophies: 500,
+        rewardLedger: {
+          'event:ny26:track:2': { at: 1, reward: { gems: 1 } },
+          'event:ny26:yearbook': { at: 1, reward: { gems: 10 } },
+          'event:ny26:snow:all': { at: 1, reward: { gems: 0 } }
+        },
         cosmetics: {
-          title: 'title_ny_lights',
+          title: 'title_wind',
           badge: 'badge_ny_chronicler',
           frame: 'frame_ny_archipelago',
           evil: 'u:12345'
@@ -532,35 +546,111 @@ async function main() {
       pvpSave.cosmetics.title_evil = 'magic';
       const pvpRec = { player: 'vk:987654', save: pvpSave, rev: 1 };
       const pub = pvp.publicOpponent(pvpRec, Date.now(), config);
-      ok('PvP publicOpponent: только allowlist-косметика',
-        pub.cosmetics && pub.cosmetics.title && pub.cosmetics.title.id === 'title_ny_lights' &&
-        pub.cosmetics.badge && pub.cosmetics.badge.title === 'Летописец 2026' &&
+      ok('PvP publicOpponent: только allowlist-косметика, полученная игроком',
+        pub.cosmetics && pub.cosmetics.title && pub.cosmetics.title.id === 'title_wind' &&
+        pub.cosmetics.badge && pub.cosmetics.badge.id === 'badge_ny_chronicler' &&
+        pub.cosmetics.badge.title === 'Летописец 2026' &&
         pub.cosmetics.frame && pub.cosmetics.frame.id === 'frame_ny_archipelago' &&
         !pub.cosmetics.evil && !pub.cosmetics.title_evil, pub.cosmetics);
+      ok('PvP publicOpponent: нет внутреннего ключа игрока',
+        !JSON.stringify(pub).includes('vk:987654') && !JSON.stringify(pub).includes('987654'));
+      const fakeCosSave = makeSave({
+        name: 'ИгрокПодделка01', trophies: 0,
+        stats: { attacks: 0, wins: 0, stars: 0, lootGold: 0, lootElixir: 0,
+          collected: 0, spellsUsed: 0, troopsTrained: 0, obstacles: 0, defenses: 0, buildersBought: 0 },
+        rewardLedger: {},
+        cosmetics: { title: 'title_keeper', badge: 'badge_ny_keeper', frame: 'frame_ny_frost' }
+      });
+      ok('publicProjection: неполученные предметы не показываются (сезон/событие)',
+        Object.keys(serverCosmetics.publicProjection(fakeCosSave)).length === 0 &&
+        Object.keys(pvp.publicOpponent({ player: 'vk:2', save: fakeCosSave, rev: 1 }, Date.now(), config).cosmetics).length === 0,
+        serverCosmetics.publicProjection(fakeCosSave));
+      const earnedSeasonSave = makeSave({
+        name: 'ИгрокСезон00001',
+        trophies: 2000,
+        stats: { attacks: 10, wins: 10, stars: 0, lootGold: 0, lootElixir: 0,
+          collected: 0, spellsUsed: 0, troopsTrained: 0, obstacles: 0, defenses: 0, buildersBought: 0 },
+        pve: { stars: { 1: 3, 2: 3, 3: 3, 4: 3, 5: 3 }, best: {}, gemStars: {}, rewarded: {}, firstGems: {} },
+        achievements: { a: 1, b: 1, c: 1 },
+        cosmetics: { title: 'title_keeper', badge: 'badge_scout', frame: 'frame_sky' }
+      });
+      ok('publicProjection: сезонные предметы показываются при достигнутом пороге',
+        serverCosmetics.seasonProgress(earnedSeasonSave) >= 200 &&
+        serverCosmetics.publicProjection(earnedSeasonSave).title.id === 'title_keeper' &&
+        serverCosmetics.publicProjection(earnedSeasonSave).badge.id === 'badge_scout' &&
+        serverCosmetics.publicProjection(earnedSeasonSave).frame.id === 'frame_sky',
+        serverCosmetics.publicProjection(earnedSeasonSave));
       const legacySave = makeSave({ name: 'ИгрокЛегаси001', cosmetics: { title: 'Небесная рамка', badge: 'unknown_evil' } });
       const pubLegacy = pvp.publicOpponent({ player: 'vk:1', save: legacySave, rev: 1 }, Date.now(), config);
       ok('PvP publicOpponent: чужие/старые id не протекают', Object.keys(pubLegacy.cosmetics).length === 0, pubLegacy.cosmetics);
-      ok('PvP publicOpponent: нет внутреннего ключа игрока',
-        !JSON.stringify(pub).includes('vk:987654') && !JSON.stringify(pub).includes('987654'));
+      const oldIdSave = makeSave({
+        name: 'ИгрокСтарыйИд1',
+        rewardLedger: { 'event:ny26:track:2': { at: 1, reward: { gems: 1 } } },
+        cosmetics: { title: 'title_ny_lights', badge: 'badge_ny_keeper' }
+      });
+      ok('старые id косметики не протекают; старый ledger-ключ открывает новую метку',
+        !serverCosmetics.publicProjection(oldIdSave).title &&
+        serverCosmetics.publicProjection(oldIdSave).badge.id === 'badge_ny_keeper');
+      const retFake = makeSave({
+        name: 'ИгрокВозврат001',
+        cosmetics: { badge: 'badge_returner' }
+      });
+      const retReal = makeSave({
+        name: 'ИгрокВозврат002',
+        rewardLedger: { 'return:gift:2026-12-20': { at: 1, reward: { gems: 3 } } },
+        cosmetics: { badge: 'badge_returner' }
+      });
+      ok('publicProjection: метка возвращения только по ключу return:gift:*',
+        !serverCosmetics.publicProjection(retFake).badge &&
+        serverCosmetics.publicProjection(retReal).badge &&
+        serverCosmetics.publicProjection(retReal).badge.id === 'badge_returner');
       ok('allowlist клиента и сервера совпадает по составу',
-        serverCosmetics.ALLOWLIST.length >= 17 &&
+        serverCosmetics.ALLOWLIST.length >= 20 &&
         serverCosmetics.ITEMS.every((it) => serverCosmetics.isAllowed(it.id, it.kind)));
-      ok('allowlist: сезонные и новогодние id',
+      ok('allowlist: source заполнен для всех предметов',
+        serverCosmetics.ITEMS.every((it) => serverCosmetics.SOURCES.includes(it.source)) &&
+        serverCosmetics.item('title_rating_week_storm').source === 'rating' &&
+        serverCosmetics.item('title_wind').source === 'season' &&
+        serverCosmetics.item('badge_ny_keeper').source === 'event' &&
+        serverCosmetics.item('badge_returner').source === 'retention');
+      ok('allowlist: титулы только сезон/рейтинг, событие без титулов',
+        serverCosmetics.ITEMS.filter((it) => it.kind === 'title')
+          .every((it) => it.source === 'season' || it.source === 'rating') &&
+        serverCosmetics.ITEMS.filter((it) => it.source === 'event')
+          .every((it) => it.kind !== 'title') &&
+        serverCosmetics.ITEMS.filter((it) => it.source === 'retention')
+          .every((it) => it.kind !== 'title'));
+      ok('allowlist: сезонные и новогодние id, без старых title_ny_* и title_streak_keeper',
         serverCosmetics.isAllowed('title_wind', 'title') &&
-        serverCosmetics.isAllowed('title_ny_lights', 'title') &&
-        !serverCosmetics.isAllowed('badge_ny_chronicler', 'title'));
+        serverCosmetics.isAllowed('badge_ny_keeper', 'badge') &&
+        !serverCosmetics.isAllowed('badge_ny_chronicler', 'title') &&
+        !serverCosmetics.isAllowed('title_ny_lights') &&
+        !serverCosmetics.isAllowed('title_ny_winter_guest') &&
+        !serverCosmetics.isAllowed('title_ny_legend') &&
+        !serverCosmetics.isAllowed('title_ny_metel') &&
+        !serverCosmetics.isAllowed('title_streak_keeper'));
+      ok('названия косметики не дублируются; рейтинговые не пересекаются с сезонными',
+        new Set(serverCosmetics.ITEMS.map((it) => it.title)).size === serverCosmetics.ITEMS.length &&
+        serverCosmetics.labelOf('title_rating_week_storm') === 'Герой недели' &&
+        serverCosmetics.labelOf('badge_rating_week_wind') === 'Знамя недели' &&
+        serverCosmetics.labelOf('title_wind') === 'Ветер перемен' &&
+        serverCosmetics.labelOf('title_keeper') === 'Хранитель неба' &&
+        serverCosmetics.labelOf('title_storm') === 'Гроза морей');
 
-      /* рейтинг: /leaderboard отдаёт безопасную косметику */
+      /* рейтинг: /leaderboard отдаёт безопасную косметику только полученного */
       const pBoard = await newPlayer(makeSave({
         name: 'ИгрокРейтинг01', trophies: 999,
-        cosmetics: { title: 'title_ny_lights', frame: 'frame_evil' }
+        rewardLedger: { 'event:ny26:track:2': { at: 1, reward: { gems: 1 } } },
+        cosmetics: { badge: 'badge_ny_keeper', frame: 'frame_evil' }
       }));
       r = await req('/leaderboard?limit=20');
       const me = r.json && Array.isArray(r.json.players)
         ? r.json.players.find((p) => p.name === 'ИгрокРейтинг01') : null;
-      ok('/leaderboard: косметика из allowlist',
-        !!me && me.cosmetics && me.cosmetics.title && me.cosmetics.title.title === 'Хранитель зимних огней' &&
-        !me.cosmetics.frame, me && me.cosmetics);
+      ok('/leaderboard: косметика из allowlist и только полученная',
+        !!me && me.cosmetics && me.cosmetics.badge &&
+        me.cosmetics.badge.id === 'badge_ny_keeper' &&
+        me.cosmetics.badge.title === 'Хранитель зимних огней' &&
+        !me.cosmetics.frame && !me.cosmetics.title, me && me.cosmetics);
 
       /* ================================================================ */
       /* 3. Клиент: косметика, офлайн-фолбэк, синхронизация с ledger      */
@@ -589,18 +679,25 @@ async function main() {
         C.ALLOWLIST.length === serverCosmetics.ALLOWLIST.length &&
         serverCosmetics.ALLOWLIST.every((id) => C.ALLOWLIST.includes(id)),
         { client: C.ALLOWLIST.length, server: serverCosmetics.ALLOWLIST.length });
-      ok('клиент: открытая косметика включает сезон и событие',
+      ok('клиент и сервер: паритет allowlist по id/kind/title/source',
+        JSON.stringify(C.items().map((it) => [it.id, it.kind, it.title, it.source])) ===
+        JSON.stringify(serverCosmetics.ITEMS.map((it) => [it.id, it.kind, it.title, it.source])));
+      ok('клиент: открытая косметика включает сезон и событие (новые id)',
         C.unlocked(clientSave).includes('title_wind') &&
         C.unlocked(clientSave).includes('frame_ny_archipelago') &&
         C.unlocked(clientSave).includes('badge_ny_chronicler') &&
-        C.unlocked(clientSave).includes('title_ny_legend'));
+        C.unlocked(clientSave).includes('frame_ny_legend') &&
+        C.unlocked(clientSave).includes('badge_ny_keeper') &&
+        C.unlocked(clientSave).includes('badge_ny_winter_guest'));
       const beforeSel = clone(clientSave);
-      let selRes = C.select(clientSave, 'badge', 'badge_ny_lantern');
-      ok('клиент: можно выбрать открытую метку', selRes.ok && clientSave.cosmetics.badge === 'badge_ny_lantern');
-      selRes = C.select(clientSave, 'frame', 'frame_ny_archipelago');
-      ok('клиент: можно выбрать открытую рамку', selRes.ok && clientSave.cosmetics.frame === 'frame_ny_archipelago');
-      selRes = C.select(clientSave, 'title', 'title_ny_lights');
-      ok('клиент: можно выбрать открытый титул', selRes.ok && clientSave.cosmetics.title === 'title_ny_lights');
+      let selRes = C.select(clientSave, 'badge', 'badge_ny_keeper');
+      ok('клиент: можно выбрать открытую метку', selRes.ok && clientSave.cosmetics.badge === 'badge_ny_keeper');
+      selRes = C.select(clientSave, 'frame', 'frame_ny_legend');
+      ok('клиент: можно выбрать открытую рамку', selRes.ok && clientSave.cosmetics.frame === 'frame_ny_legend');
+      selRes = C.select(clientSave, 'title', 'title_wind');
+      ok('клиент: можно выбрать открытый сезонный титул', selRes.ok && clientSave.cosmetics.title === 'title_wind');
+      selRes = C.select(clientSave, 'title', 'badge_ny_keeper');
+      ok('клиент: событийная метка не выбирается как титул', selRes.ok === false && selRes.error === 'bad_kind', selRes);
       ok('клиент: выбор сохраняет тип и не даёт бонусов',
         clientSave.resources.gems === beforeSel.resources.gems &&
         clientSave.stats.attacks === beforeSel.stats.attacks &&
@@ -611,7 +708,23 @@ async function main() {
       ok('клиент: чужой id отклоняется', selRes.ok === false && selRes.error === 'unknown', selRes);
       const sel = C.selected(clientSave);
       ok('клиент: selected возвращает все три типа',
-        sel.title === 'title_ny_lights' && sel.badge === 'badge_ny_lantern' && sel.frame === 'frame_ny_archipelago', sel);
+        sel.title === 'title_wind' && sel.badge === 'badge_ny_keeper' && sel.frame === 'frame_ny_legend', sel);
+      const oldSelSave = makeSave({
+        name: 'ИгрокСтарыйВыбор',
+        cosmetics: { title: 'title_ny_lights', badge: 'title_ny_metel', frame: 'frame_ny_legacy' }
+      });
+      ok('клиент: старые/неизвестные выбранные id игнорируются без поломки',
+        JSON.stringify(C.selected(oldSelSave)) === JSON.stringify({ title: null, badge: null, frame: null }) &&
+        Object.keys(C.publicProjection(oldSelSave)).length === 0);
+      const fakeClientSave = makeSave({
+        name: 'КлиентПодделка1',
+        stats: { attacks: 0, wins: 0, stars: 0, lootGold: 0, lootElixir: 0,
+          collected: 0, spellsUsed: 0, troopsTrained: 0, obstacles: 0, defenses: 0, buildersBought: 0 },
+        rewardLedger: {},
+        cosmetics: { title: 'title_keeper', badge: 'badge_ny_keeper', frame: 'frame_ny_legend' }
+      });
+      ok('клиент: publicProjection не показывает неполученное',
+        Object.keys(C.publicProjection(fakeClientSave)).length === 0);
       selRes = C.select(clientSave, 'badge', null);
       ok('клиент: снятие выбранной метки', selRes.ok && !C.selected(clientSave).badge);
       ok('клиент: fromPublic отбрасывает неизвестные id',
@@ -808,9 +921,25 @@ async function main() {
       ok('UI: заложены хуки визуала (onVisual/emitVisual/body-класс)',
         typeof CE.onVisual === 'function' && typeof CE.emitVisual === 'function' &&
         /sky-event-active/.test(uiEventsSrc));
-      ok('UI: в профиле есть выбор косметики title/badge/frame',
-        /data-cosmetic/.test(fs.readFileSync(path.join(ROOT, 'js/ui/profile.js'), 'utf8')) &&
-        /unlockedByKind/.test(fs.readFileSync(path.join(ROOT, 'js/ui/profile.js'), 'utf8')));
+      const profileSrc = fs.readFileSync(path.join(ROOT, 'js/ui/profile.js'), 'utf8');
+      ok('UI: в профиле есть выбор косметики title/badge/frame и источник',
+        /data-cosmetic/.test(profileSrc) && /unlockedByKind/.test(profileSrc) &&
+        /cosmeticSourceLabel/.test(profileSrc) && /cosmeticTitleWithSource/.test(profileSrc) &&
+        /'сезон'/.test(profileSrc) && /'рейтинг'/.test(profileSrc) &&
+        /'событие'/.test(profileSrc) && /'удержание'/.test(profileSrc));
+      const evUiSrc2 = fs.readFileSync(path.join(ROOT, 'js/ui/events.js'), 'utf8');
+      const battleSrc = fs.readFileSync(path.join(ROOT, 'js/battle/battle.js'), 'utf8');
+      const stateSrc2 = fs.readFileSync(path.join(ROOT, 'js/core/state.js'), 'utf8');
+      ok('UI: событие/бой показывают метку «Покоритель Метели», без старых титулов',
+        /метка «Покоритель Метели»/.test(evUiSrc2) &&
+        /метка «Покоритель Метели»/.test(battleSrc) &&
+        !/титул «Покоритель Метели»/.test(evUiSrc2) &&
+        !/титул «Покоритель Метели»/.test(battleSrc) &&
+        /Летопись острова/.test(evUiSrc2) &&
+        !/Летописец 2026»/.test(evUiSrc2.replace(/метка «Летописец 2026»/g, '')));
+      ok('клиент: в серии подарка дня нет старого титула, возврат остаётся меткой',
+        !/title_streak_keeper/.test(stateSrc2) &&
+        /badge_returner/.test(stateSrc2));
       ok('API: Progress учитывает готовые награды события',
         /eventRewardsInfo/.test(fs.readFileSync(path.join(ROOT, 'js/core/progress.js'), 'utf8')) &&
         /eventReady/.test(fs.readFileSync(path.join(ROOT, 'js/core/progress.js'), 'utf8')));

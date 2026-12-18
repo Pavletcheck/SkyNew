@@ -9,7 +9,7 @@
  *   - catchup/kill switch/даты: новые сугробы не спавнятся, награды догоняются;
  *   - босс «Остров Метели»: окно 25.12–14.01, catchup-награда, kill switch;
  *   - детерминированная раскладка по Цитадели, 50 уровней/150 звёзд не меняются;
- *   - первое 3★ даёт 10 алмазов + опыт + титул «Покоритель Метели» один раз,
+ *   - первое 3★ даёт 10 алмазов + опыт + метку «Покоритель Метели» один раз,
  *     повторы без алмазов, pve.stars/достижения/гейт Цитадели не тронуты;
  *   - additive-схема/облако, аналитика, UI-хуки и отсутствие чужих терминов.
  */
@@ -177,12 +177,14 @@ async function main() {
       JSON.stringify(events.CATALOG.drifts.milestones) === JSON.stringify([10, 20, 30]) &&
       events.CATALOG.drifts.points === nyAct.DRIFT_POINTS &&
       events.CATALOG.drifts.xp === nyAct.DRIFT_XP);
-    ok('каталог: босс с 25.12, награда 10 алмазов + опыт + титул',
+    ok('каталог: босс с 25.12, награда 10 алмазов + опыт + метка',
       events.CATALOG.boss.startsAt === T('2026-12-25T00:00:00+03:00') &&
       events.CATALOG.boss.reward.gems === 10 && events.CATALOG.boss.reward.xp > 0 &&
-      events.CATALOG.boss.cosmetic.kind === 'title' &&
+      events.CATALOG.boss.cosmetic.kind === 'badge' &&
+      events.CATALOG.boss.cosmetic.id === 'badge_ny_metel' &&
       events.CATALOG.boss.cosmetic.title === 'Покоритель Метели' &&
-      serverCosmetics.isAllowed('title_ny_metel', 'title'));
+      serverCosmetics.isAllowed('badge_ny_metel', 'badge') &&
+      !serverCosmetics.isAllowed('title_ny_metel'));
 
     events._setNow(T('2026-12-25T12:00:00+03:00'));
     const sDriftKey = events.resolveKey('event:ny26:drift:10', T('2026-12-21T12:00:00+03:00'));
@@ -198,7 +200,8 @@ async function main() {
     ok('сервер: ключ event:ny26:boss → 10 алмазов, опыт, косметика',
       sBossKey.ok && sBossKey.kind === 'event_boss' && sBossKey.key === 'event:ny26:boss' &&
       sBossKey.reward.gems === 10 && sBossKey.reward.xp === 60 &&
-      sBossKey.cosmetic && sBossKey.cosmetic.id === 'title_ny_metel' &&
+      sBossKey.cosmetic && sBossKey.cosmetic.id === 'badge_ny_metel' &&
+      sBossKey.cosmetic.kind === 'badge' &&
       sBossKey.cosmetic.title === 'Покоритель Метели', sBossKey);
 
     const goodEvSave = makeSave({
@@ -735,10 +738,11 @@ async function main() {
         { gems: g.resources.gems, ledger: g.rewardLedger['event:ny26:boss'] });
       ok('босс: опыт за бой и награду начислен',
         br3 && g.xp > xpBeforeBoss3 + 60, { before: xpBeforeBoss3, after: g.xp });
-      ok('босс: косметика «Покоритель Метели» открыта и выбирается',
-        Sky.Cosmetics.unlocked(g).includes('title_ny_metel') &&
-        Sky.Cosmetics.select(g, 'title', 'title_ny_metel').ok === true &&
-        g.cosmetics.title === 'title_ny_metel');
+      ok('босс: метка «Покоритель Метели» открыта и выбирается',
+        Sky.Cosmetics.unlocked(g).includes('badge_ny_metel') &&
+        Sky.Cosmetics.item('badge_ny_metel').kind === 'badge' &&
+        Sky.Cosmetics.select(g, 'badge', 'badge_ny_metel').ok === true &&
+        g.cosmetics.badge === 'badge_ny_metel');
       ok('босс: pve.stars/50 уровней/150 звёзд/достижения не тронуты',
         Object.keys(g.pve.stars).length === 0 && Sky.PveData.list.length === 50 &&
         Sky.PveData.totalStars === 150 && Object.keys(g.achievements).length === 0 &&
