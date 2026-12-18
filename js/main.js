@@ -837,7 +837,7 @@
     try { if (Sky.Retention && typeof Sky.Retention.init === 'function') Sky.Retention.init(); } catch (e) { /* ignore */ }
 
     /* Идентификатор для платежей должен совпадать с облачным. */
-    if (cloud && cloud.mode !== 'vk' && Sky.Cloud.webId && Sky.State.game) {
+    if (cloud && cloud.mode === 'web' && Sky.Cloud.webId && Sky.State.game) {
       Sky.State.game.playerId = Sky.Cloud.webId;
     }
 
@@ -896,22 +896,33 @@
     try { await preloadStartArt(); } catch (e) { console.warn('[assets] старт без части графики', e); }
 
     setProgress(1, 'Готово');
-    const authBlocked = !!(Sky.Platform && (
+    const authBlockedVk = !!(Sky.Platform && (
       Sky.Platform.authError === 'invalid_sign' ||
       Sky.Platform.authError === 'bad_app' ||
       Sky.Platform.authError === 'missing_sign'
     ));
+    const authBlockedTg = !!(Sky.Platform && (
+      Sky.Platform.authError === 'invalid_init' ||
+      Sky.Platform.authError === 'missing_init'
+    ));
+    const authBlocked = authBlockedVk || authBlockedTg;
     if (authBlocked) {
       const st = document.getElementById('loader-status');
-      if (st) st.textContent = 'Откройте игру через ВКонтакте';
+      if (st) st.textContent = authBlockedTg
+        ? 'Откройте игру через Telegram'
+        : 'Откройте игру через ВКонтакте';
     }
     const showAuthBlock = function () {
       if (!Sky.UI || !Sky.UI.modal) return;
+      const tg = authBlockedTg && !authBlockedVk;
       Sky.UI.modal({
-        title: 'Запуск не из ВКонтакте',
+        title: tg ? 'Запуск не из Telegram' : 'Запуск не из ВКонтакте',
         icon: '#i-lock',
         bodyHTML: '<div class="modal-text" style="margin:0 0 4px">' +
-          'Не удалось проверить параметры запуска. Откройте игру заново из каталога ВКонтакте.</div>',
+          (tg
+            ? 'Не удалось проверить данные запуска Telegram. Откройте игру заново через кнопку «Играть» в Telegram.'
+            : 'Не удалось проверить параметры запуска. Откройте игру заново из каталога ВКонтакте.') +
+          '</div>',
         actions: [{ label: 'Понятно', kind: 'primary', icon: '#i-check' }],
         dismissible: true
       });

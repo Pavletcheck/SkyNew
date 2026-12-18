@@ -175,6 +175,8 @@ Kill switch: `KILL_VK_PAYMENTS=1` / `KILL_WEB_PAYMENTS=1`. Публичные
 | `PVP_TOKEN_SECRET` | — | Секрет шифрования PvP-токенов соперника (AES-256-GCM). Пусто — берётся `VK_APP_SECRET`/`PRODAMUS_SECRET` или случайный секрет процесса. |
 | `KILL_VK_PAYMENTS` | `0` | `1` — kill switch новых VK-платежей: `chargeable` отклоняется VK-совместимым `error` (200, `critical:false`), `refunded` и облако продолжают работать. |
 | `KILL_WEB_PAYMENTS` | `0` | `1` — kill switch новых Prodamus-платежей: `/pay/link` → `503 {ok:false,error:"payments_disabled"}`; webhook уже созданных платежей/возвратов и `/pay/purchases` работают. |
+| `TELEGRAM_BOT_TOKEN` | — | Токен игрового Telegram-бота из @BotFather для проверки `initData` Mini Apps. Без него `/tg/auth` и `tg:`-авторизация отвечают `503 not_configured`. Только сервер, в клиент не попадает. |
+| `TELEGRAM_AUTH_MAX_AGE_SEC` | `86400` | Максимальный возраст `auth_date` в `initData` (секунды) для Telegram Mini Apps. |
 | `MIN_FREE_MB` | `64` | Минимальный свободный объём диска для `/health`. Меньше — `503 {ok:false,error:"disk_low",freeMb,minFreeMb}`. |
 | `ANALYTICS_DISABLED` | `0` | `1` — не писать серверные события аналитики (`purchase`/`refund`/`charge`/подписки). Платежи работают. |
 | `METRICS_TOKEN` | — | Токен для `GET /metrics` (`X-Metrics-Token` или `Authorization: Bearer`). Если задан — обязателен. Без него `/metrics` доступен только напрямую с loopback (без proxy-заголовков); снаружи Caddy отдаёт 404. |

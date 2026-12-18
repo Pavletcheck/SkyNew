@@ -6,7 +6,7 @@
  * Возвращает true, если маршрут обработан.
  *
  * Маршруты:
- *   POST /economy/state  {player,token} | {vk:{...}} | vk_*&sign
+ *   POST /economy/state  {player,token} | {vk:{...}} | vk_*&sign | {tg:{initData}}
  *        → {ok, now, dayKey, weekKey, rev, ledger, keys}
  *   POST /economy/claim  + {key} | {kind, id}
  *        → {ok, already, key, reward, rev?, save?}
@@ -25,6 +25,7 @@
 'use strict';
 
 const cloudModule = require('./cloud.js');
+const telegram = require('./telegram.js');
 const saveProblem = cloudModule.saveProblem;
 const parseThFilter = cloudModule.parseThFilter;
 const parseLeaderboardScope = cloudModule.parseLeaderboardScope;
@@ -1133,6 +1134,16 @@ function authFromBody(body, config, cloud) {
     const result = cloud.authWeb(player, token);
     if (!result || !result.ok) return { ok: false, error: (result && result.error) || 'token_mismatch' };
     return { ok: true, player: player };
+  }
+  if (telegram.hasTgAuth(body)) {
+    if (!config || !config.telegramBotToken) return { ok: false, error: 'not_configured' };
+    const result = cloud.authTelegram(
+      telegram.tgInitDataFrom(body),
+      config.telegramBotToken,
+      { maxAgeSec: config.telegramAuthMaxAgeSec }
+    );
+    if (!result || !result.ok) return { ok: false, error: (result && result.error) || 'bad_init_data' };
+    return { ok: true, player: result.player };
   }
   const source = isPlainObject(body.vk) ? body.vk : body;
   const vk = vkParamsFrom(body);

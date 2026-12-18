@@ -244,6 +244,8 @@ ALLOWED_ORIGINS=https://game.example.com
 # Опционально:
 # KILL_VK_PAYMENTS=1        # выключить приём новых VK-платежей (refunded работает)
 # KILL_WEB_PAYMENTS=1       # /pay/link -> 503 payments_disabled (webhook/refund работает)
+# TELEGRAM_BOT_TOKEN=...    # токен @BotFather для проверки initData Telegram Mini Apps
+# TELEGRAM_AUTH_MAX_AGE_SEC=86400  # срок жизни auth_date в initData (сек)
 # MIN_FREE_MB=64            # порог свободного диска для /health (disk_low)
 # ANALYTICS_DISABLED=1      # не писать серверные события аналитики
 # ALERT_WEBHOOK_URL=https://hooks.example/...  # алерты skynew-healthcheck.sh

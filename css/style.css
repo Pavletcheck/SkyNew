@@ -777,6 +777,7 @@ textarea:focus-visible,
 .loader-actions .btn { min-width: 150px; }
 /* В ВК юридические страницы сайта не нужны: там действуют документы ВК. */
 body.vk-mode .legal-links { display: none !important; }
+body.tg-mode .legal-links { display: none !important; }
 /* Версия клиента — слева снизу, чтобы игрок понимал, что загружено. */
 .loader-version {
   position: absolute;

@@ -1,6 +1,6 @@
 /* SkyNew — реальные ПвП-нападения через облачные сейвы.
  *
- *  POST /pvp/opponent  {player, token} | {vk:{...}} | vk_*&sign  — сайт/ВК
+ *  POST /pvp/opponent  {player, token} | {vk:{...}} | {tg:{initData}} | vk_*&sign
  *  GET  /pvp/opponent?player=web:<32hex>&token=<64hex>            — совместимо
  *  GET  /pvp/opponent?vk_*&sign=...                               — ВКонтакте
  *      Ищет случайного чужого игрока с облачным сейвом:
@@ -24,11 +24,13 @@
 'use strict';
 
 const crypto = require('crypto');
+const telegram = require('./telegram.js');
 const cosmeticsModule = require('./cosmetics.js');
 const { serverDayKey } = require('./time.js');
 
 const WEB_PLAYER_RE = /^web:[a-f0-9]{32}$/;
 const VK_PLAYER_RE = /^vk:\d+$/;
+const TG_PLAYER_RE = telegram.TG_PLAYER_RE;
 const ATTACK_ID_RE = /^[a-zA-Z0-9_-]{8,64}$/;
 const BUILDING_TYPE_RE = /^[a-z0-9_]{1,40}$/;
 
@@ -135,7 +137,7 @@ function tokenKey(config) {
    Случайный IV на каждый вызов: одинаковый игрок даёт разные токены. */
 function makeOpponentToken(playerKey, config) {
   const key = String(playerKey || '');
-  if (!WEB_PLAYER_RE.test(key) && !VK_PLAYER_RE.test(key)) return '';
+  if (!WEB_PLAYER_RE.test(key) && !VK_PLAYER_RE.test(key) && !TG_PLAYER_RE.test(key)) return '';
   const iv = crypto.randomBytes(TOKEN_IV_BYTES);
   const cipher = crypto.createCipheriv('aes-256-gcm', tokenKey(config), iv);
   cipher.setAAD(Buffer.from(TOKEN_AAD, 'utf8'));
@@ -162,7 +164,7 @@ function decodeOpponentToken(token, config) {
   } catch (e) {
     return null;
   }
-  if (!WEB_PLAYER_RE.test(key) && !VK_PLAYER_RE.test(key)) return null;
+  if (!WEB_PLAYER_RE.test(key) && !VK_PLAYER_RE.test(key) && !TG_PLAYER_RE.test(key)) return null;
   return key;
 }
 
@@ -366,6 +368,16 @@ function authorize(source, config, cloud) {
   if (source && source.player != null) {
     const web = webAuthFrom(source);
     auth = web.ok ? Object.assign({}, web, cloud.authWeb(web.player, web.token)) : web;
+  } else if (telegram.hasTgAuth(source)) {
+    if (!config || !config.telegramBotToken) {
+      auth = { ok: false, error: 'not_configured' };
+    } else {
+      auth = cloud.authTelegram(
+        telegram.tgInitDataFrom(source),
+        config.telegramBotToken,
+        { maxAgeSec: config.telegramAuthMaxAgeSec }
+      );
+    }
   } else {
     auth = cloud.authVk(vkParamsFrom(source), config.appId, config.appSecret);
   }

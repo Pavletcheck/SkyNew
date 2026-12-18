@@ -1009,6 +1009,10 @@
   UI.closeModal = function () {
     closeModalInternal(true);
   };
+  UI._onPlatformBack = function () {
+    if (modalBG && modalBG.parentNode) { UI.closeModal(); return true; }
+    return false;
+  };
 
   UI.confirm = function (o) {
     o = o || {};

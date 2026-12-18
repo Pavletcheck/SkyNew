@@ -99,7 +99,7 @@
   };
 
   Cloud.status = function () {
-    const mode = (Cloud.mode === 'web' || Cloud.mode === 'vk') ? Cloud.mode : null;
+    const mode = (Cloud.mode === 'web' || Cloud.mode === 'vk' || Cloud.mode === 'tg') ? Cloud.mode : null;
     const pending = Cloud.hasUnsynced();
     const online = (typeof navigator === 'undefined' || navigator.onLine !== false);
     let state = 'local';
@@ -453,6 +453,36 @@
     return out;
   }
 
+  function tgInitData() {
+    try {
+      const P = Sky.Platform;
+      if (P && typeof P.tgInitData === 'string' && P.tgInitData) return P.tgInitData;
+    } catch (e) { /* ignore */ }
+    try {
+      const tg = window.Telegram && window.Telegram.WebApp;
+      if (tg && typeof tg.initData === 'string') return tg.initData;
+    } catch (e) { /* ignore */ }
+    return '';
+  }
+
+  function tgUserId() {
+    try {
+      const P = Sky.Platform;
+      if (P && typeof P.tgUserId === 'string' && /^\d{1,20}$/.test(P.tgUserId)) return P.tgUserId;
+    } catch (e) { /* ignore */ }
+    try {
+      const raw = tgInitData();
+      const sp = new URLSearchParams(String(raw || ''));
+      const user = JSON.parse(sp.get('user') || '{}');
+      const id = user && user.id != null ? String(user.id) : '';
+      return /^\d{1,20}$/.test(id) ? id : '';
+    } catch (e) { return ''; }
+  }
+
+  function tgAuthBody() {
+    return { tg: { initData: tgInitData() } };
+  }
+
   function metaRead() {
     try {
       const raw = readLS(META_KEY);
@@ -590,6 +620,34 @@
     Cloud._lastError = '';
     Cloud._noServer = false;
     Cloud._authBlocked = false;
+
+    const tgRaw = tgInitData();
+    const isTg = !!((Sky.Platform && Sky.Platform.id === 'telegram') || tgRaw);
+    if (isTg) {
+      Cloud.mode = 'tg';
+      Cloud.webId = '';
+      Cloud.playerKey = 'tg:' + (tgUserId() || '0');
+      if (!tgRaw) {
+        Cloud.enabled = false;
+        Cloud.offline = false;
+        Cloud._authBlocked = true;
+        Cloud._lastError = 'missing_init';
+        emitStatus();
+        return Promise.resolve(Cloud._offlineResult()).then(finishBind);
+      }
+      Cloud.enabled = true;
+      emitStatus();
+      return Cloud._pull({ gen: gen, signal: signal }).catch(function () {
+        if (stale()) return staleResult();
+        Cloud.offline = true;
+        Cloud._lastError = 'offline';
+        Cloud.enabled = false;
+        setDeferred(true);
+        Cloud._scheduleRetry(Cloud.localRaw);
+        emitStatus();
+        return Cloud._offlineResult();
+      }).then(finishBind);
+    }
 
     if (vk.vk_user_id && vk.sign) {
       Cloud.mode = 'vk';
@@ -771,7 +829,9 @@
     /* POST: токен сейва не должен попадать в query/access-логи.
        GET-вариант остаётся на сервере для старых клиентов. */
     let pending;
-    if (Cloud.mode === 'vk') {
+    if (Cloud.mode === 'tg') {
+      pending = requestJson('/save/get', { method: 'POST', body: tgAuthBody(), signal: signal });
+    } else if (Cloud.mode === 'vk') {
       pending = requestJson('/save/get', { method: 'POST', body: { vk: vkParams() }, signal: signal });
     } else {
       pending = requestJson('/save/get', {
@@ -939,7 +999,9 @@
     if (!save) return Promise.resolve({ ok: false, reason: 'bad_save' });
 
     const body = { rev: Cloud.rev, save: save };
-    if (Cloud.mode === 'vk') {
+    if (Cloud.mode === 'tg') {
+      body.tg = { initData: tgInitData() };
+    } else if (Cloud.mode === 'vk') {
       body.vk = vkParams();
     } else {
       body.player = Cloud.playerKey;
@@ -1165,7 +1227,7 @@
   }
 
   Cloud.exportRecovery = function () {
-    if (Cloud.mode === 'vk') return null;
+    if (Cloud.mode === 'vk' || Cloud.mode === 'tg') return null;
     const webId = currentWebId();
     if (Cloud.mode !== 'web' || !webId) {
       return { ok: false, error: 'web_only' };
@@ -1188,7 +1250,7 @@
   /* Флаг «игрок сохранил/подтвердил код восстановления». Привязан к
      webId, чтобы после смены аккаунта напоминание снова появилось. */
   Cloud.recoveryAcknowledged = function () {
-    if (Cloud.mode === 'vk') return true;
+    if (Cloud.mode === 'vk' || Cloud.mode === 'tg') return true;
     const webId = currentWebId();
     if (!webId) return false;
     return readLS(RECOVERY_ACK_KEY) === webId;
@@ -1204,7 +1266,7 @@
   /* Ротация кода восстановления: сервер меняет token_hash, старый код
      сразу перестаёт работать. Сейв и ревизия не меняются. */
   Cloud.rotateRecovery = function () {
-    if (Cloud.mode === 'vk') return Promise.resolve({ ok: false, error: 'web_only' });
+    if (Cloud.mode === 'vk' || Cloud.mode === 'tg') return Promise.resolve({ ok: false, error: 'web_only' });
     const webId = currentWebId();
     if (Cloud.mode !== 'web' || !webId) {
       return Promise.resolve({ ok: false, error: 'web_only' });
@@ -1428,7 +1490,8 @@
       try {
         if (navigator.sendBeacon) {
           const body = { rev: Cloud.rev, save: parseSave(raw) };
-          if (Cloud.mode === 'vk') body.vk = vkParams();
+          if (Cloud.mode === 'tg') body.tg = { initData: tgInitData() };
+          else if (Cloud.mode === 'vk') body.vk = vkParams();
           else { body.player = Cloud.playerKey; body.token = readLS(TOKEN_KEY); }
           const sent = navigator.sendBeacon(baseUrl() + '/save/put',
             new Blob([JSON.stringify(body)], { type: 'application/json' }));
@@ -1466,6 +1529,11 @@
      в /save/*. Возвращает null, если облако выключено/не авторизовано. */
   Cloud.authPayload = function () {
     if (!Cloud.enabled) return null;
+    if (Cloud.mode === 'tg') {
+      const raw = tgInitData();
+      if (!raw) return null;
+      return { tg: { initData: raw } };
+    }
     if (Cloud.mode === 'vk') {
       const vk = vkParams();
       if (!vk.vk_user_id || !vk.sign) return null;
@@ -1480,9 +1548,11 @@
   /* Удаление облачных данных по требованию игрока (правила ВК 1.1.10). */
   Cloud.deleteAll = function () {
     if (!Cloud.playerKey) return Promise.resolve({ ok: true, local: true });
-    const body = Cloud.mode === 'vk'
-      ? { vk: vkParams() }
-      : { player: Cloud.playerKey, token: readLS(TOKEN_KEY) };
+    const body = Cloud.mode === 'tg'
+      ? { tg: { initData: tgInitData() } }
+      : (Cloud.mode === 'vk'
+        ? { vk: vkParams() }
+        : { player: Cloud.playerKey, token: readLS(TOKEN_KEY) });
     return requestJson('/save/delete', { method: 'POST', body: body }).then(function (res) {
       if (res.status === 200 && res.json && res.json.ok === true) {
         removeLS(META_KEY);

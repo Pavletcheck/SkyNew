@@ -6,7 +6,8 @@
  *
  * Идентичность:
  *   - сайт:  player = "web:<32 hex>", token = "<64 hex>" (хранится хеш);
- *   - ВК:    player = "vk:<vk_user_id>", подпись launch-параметров (sign).
+ *   - ВК:    player = "vk:<vk_user_id>", подпись launch-параметров (sign);
+ *   - Telegram Mini Apps: player = "tg:<telegram_user_id>", initData (HMAC).
  *
  * Покупки: перед выдачей сейва сервер «вплавляет» оплаченные заказы в
  * resources.gems и записывает их ID в gemOrders и в серверный журнал
@@ -19,6 +20,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const telegram = require('./telegram.js');
 const { LEGACY_IDS, migrateLegacySave, migrateLegacyRecord } = require('./legacy_ids.js');
 const { validateName, nameKey } = require('./names.js');
 const eventsModule = require('./events.js');
@@ -910,6 +912,15 @@ class CloudStore {
     return { ok: true, player: 'vk:' + String(userId) };
   }
 
+  authTelegram(initData, botToken, opts) {
+    if (!botToken) return { ok: false, error: 'not_configured' };
+    const result = telegram.validateInitData(initData, botToken, opts);
+    if (!result || !result.ok) {
+      return { ok: false, error: (result && result.error) || 'bad_init_data' };
+    }
+    return { ok: true, player: result.player, user: result.user };
+  }
+
   /* Удаление данных игрока по его требованию (правила ВК 1.1.10). */
   deleteAll(player) {
     const key = String(player);
@@ -1618,6 +1629,15 @@ function webAuthFrom(source, config) {
   return { ok: true, player, token };
 }
 
+function telegramAuthFrom(source, config, cloud) {
+  if (!telegram.hasTgAuth(source)) return null;
+  if (!config || !config.telegramBotToken) return { ok: false, error: 'not_configured' };
+  const raw = telegram.tgInitDataFrom(source);
+  return cloud.authTelegram(raw, config.telegramBotToken, {
+    maxAgeSec: config.telegramAuthMaxAgeSec
+  });
+}
+
 /* Возвращает true, если маршрут обработан. */
 async function handleCloudRequest(req, res, url, config, cloud, corsHeaders, forget) {
   const method = req.method || 'GET';
@@ -1700,6 +1720,8 @@ async function handleCloudRequest(req, res, url, config, cloud, corsHeaders, for
     if (body.player != null) {
       const web = webAuthFrom(body);
       auth = web.ok ? Object.assign({}, web, cloud.authWeb(web.player, web.token)) : web;
+    } else if (telegram.hasTgAuth(body)) {
+      auth = telegramAuthFrom(body, config, cloud);
     } else {
       auth = cloud.authVk(vkParamsFrom(body), config.appId, config.appSecret);
     }
@@ -1784,6 +1806,8 @@ async function handleCloudRequest(req, res, url, config, cloud, corsHeaders, for
     if (body.player != null) {
       const web = webAuthFrom(body);
       auth = web.ok ? Object.assign({}, web, cloud.authWeb(web.player, web.token)) : web;
+    } else if (telegram.hasTgAuth(body)) {
+      auth = telegramAuthFrom(body, config, cloud);
     } else {
       auth = cloud.authVk(vkParamsFrom(body), config.appId, config.appSecret);
     }
@@ -1815,6 +1839,8 @@ async function handleCloudRequest(req, res, url, config, cloud, corsHeaders, for
       if (body.player != null) {
         const web = webAuthFrom(body);
         auth = web.ok ? Object.assign({}, web, cloud.authWeb(web.player, web.token)) : web;
+      } else if (telegram.hasTgAuth(body)) {
+        auth = telegramAuthFrom(body, config, cloud);
       } else {
         auth = cloud.authVk(vkParamsFrom(body), config.appId, config.appSecret);
       }
@@ -1863,6 +1889,8 @@ async function handleCloudRequest(req, res, url, config, cloud, corsHeaders, for
     if (body.player != null) {
       const web = webAuthFrom(body);
       auth = web.ok ? Object.assign({}, web, cloud.authWeb(web.player, web.token)) : web;
+    } else if (telegram.hasTgAuth(body)) {
+      auth = telegramAuthFrom(body, config, cloud);
     } else {
       auth = cloud.authVk(vkParamsFrom(body), config.appId, config.appSecret);
     }

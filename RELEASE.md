@@ -7,6 +7,17 @@
 
 ---
 
+## Изменения 20261218-7 (19.12.2026, Telegram-адаптер на существующем VPS)
+
+- **Серверная авторизация Telegram Mini Apps:** новый модуль `server/telegram.js` проверяет `initData` по HMAC-SHA256 (`WebAppData` → bot token), `signature` (при наличии), `auth_date`, `user.id`; не доверяет `initDataUnsafe`. Добавлен `POST /tg/auth` для проверки запуска и rate limit.
+- **Игрок `tg:<telegram_user_id>`:** поддержка во всех облачных и игровых API — `/save/*`, `/leaderboard/me`, `/economy/*`, `/pvp/*`, снежки, PvP-токены. Отдельный прогресс, без связки с `vk:`/`web:` и без платежей/рекламы в Telegram.
+- **Клиент:** `Sky.Platform` определяет Telegram, подгружает официальный `telegram-web-app.js`, вызывает `ready()/expand()`, отключает вертикальные свайпы, применяет safe-area/`--vvh` и цвета Telegram, ставит `body.tg-mode`, обрабатывает `backButtonClicked` (закрытие модалок/профиля).
+- **Облако:** `Sky.Cloud` получил режим `tg` и `authPayload() → {tg:{initData}}`; `initData` уходит в `/save/get`, `/save/put`, `/save/delete`, `/pvp/*`, `/economy/*`, `/leaderboard/me`. Код восстановления/перенос аккаунта для Telegram скрыт, облачная синхронизация идёт по `tg:<id>`.
+- **UI Telegram:** скрыты покупки/подписка/реклама, установка PWA, полноэкранный режим, юридические ссылки в загрузчике и коды восстановления; в профиле статус «облако Telegram». Caddy-шаблон и `.env.example` дополнены `/tg/*`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_AUTH_MAX_AGE_SEC`.
+- **Тесты:** новый `tools/test_telegram.js` (58 проверок: подпись, срок, `/tg/auth`, облако, экономика, PvP, снежки, клиентские Platform/Cloud/PWA/профиль); всего 42 набора, все зелёные. Версия `20261218-7`.
+
+---
+
 ## Изменения 20261218-6 (18.12.2026, отдельный HUD-ёлочка и окно сезона)
 
 - **В HUD справа сверху под «Награды» добавлена отдельная кнопка-ёлочка «Сезон»** (`data-hud-season`, иконка `#i-tree`) с бейджем готовых сезонных наград; по нажатию открывается отдельное окно «Зимний сезон» (`UI.openEvent`).

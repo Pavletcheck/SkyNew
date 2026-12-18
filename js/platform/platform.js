@@ -24,6 +24,34 @@
     return out;
   }
 
+  function telegramWebApp() {
+    try { return (window.Telegram && window.Telegram.WebApp) || null; }
+    catch (e) { return null; }
+  }
+
+  function telegramLaunchContext() {
+    try {
+      const hash = String((window.location && window.location.hash) || '');
+      const search = String((window.location && window.location.search) || '');
+      if (/(?:^|[#&?])(tgWebAppData|tgWebAppPlatform|tgWebAppVersion|tgWebAppStartParam)=/.test(hash)) return true;
+      if (/(?:^|[?&])(tgWebAppData|tgWebAppPlatform|tgWebAppVersion|tgWebAppStartParam)=/.test(search)) return true;
+    } catch (e) { /* ignore */ }
+    try {
+      const tg = telegramWebApp();
+      if (tg && typeof tg.initData === 'string' && tg.initData) return true;
+    } catch (e) { /* ignore */ }
+    return false;
+  }
+
+  function parseTelegramUserId(raw) {
+    try {
+      const sp = new URLSearchParams(String(raw || ''));
+      const user = JSON.parse(sp.get('user') || '{}');
+      const id = user && user.id != null ? String(user.id) : '';
+      return /^\d{1,20}$/.test(id) ? id : '';
+    } catch (e) { return ''; }
+  }
+
   const P = {
     id: 'local',
     sdk: null,
@@ -31,6 +59,10 @@
     launchParams: null,
     authError: '',
     _vkBound: false,
+    _tgBound: false,
+    tg: null,
+    tgInitData: '',
+    tgUserId: '',
     _saveQueued: null,
     /* Подписка «Небесный пропуск» с сервера (web). null — не загружена. */
     webSubscription: null,
@@ -89,6 +121,27 @@
     async init() {
       await this.loadSdk();
 
+      // Telegram Mini Apps
+      if (telegramLaunchContext() || telegramWebApp()) {
+        const tg = telegramWebApp();
+        this.id = 'telegram';
+        this.tg = tg;
+        this.tgInitData = (tg && typeof tg.initData === 'string') ? tg.initData : '';
+        this.tgUserId = parseTelegramUserId(this.tgInitData);
+        if (tg) {
+          try { if (typeof tg.ready === 'function') tg.ready(); } catch (e) { /* ignore */ }
+          try { if (typeof tg.expand === 'function') tg.expand(); } catch (e) { /* ignore */ }
+          try { if (typeof tg.disableVerticalSwipes === 'function') tg.disableVerticalSwipes(); } catch (e) { /* ignore */ }
+          try { if (typeof tg.setHeaderColor === 'function') tg.setHeaderColor('#1e2942'); } catch (e) { /* ignore */ }
+          try { if (typeof tg.setBackgroundColor === 'function') tg.setBackgroundColor('#1e2942'); } catch (e) { /* ignore */ }
+          this._bindTelegramEvents(tg);
+          this._syncTelegramViewport(tg);
+        }
+        this.applyPlatformMode();
+        await this.verifyLaunch();
+        return this.id;
+      }
+
       // Яндекс Игры
       if (window.YaGames) {
         try {
@@ -141,11 +194,59 @@
       return this._vkContext();
     },
 
+    isTelegramContext() {
+      return this._tgContext();
+    },
+
+    _tgContext() {
+      return telegramLaunchContext();
+    },
+
     /* Скрываем в ВК всё, что относится к standalone-сайту: юридические
        ссылки и оплату картой. Класс на body читает CSS. */
     applyPlatformMode() {
       try {
         document.body.classList.toggle('vk-mode', this._vkContext());
+        document.body.classList.toggle('tg-mode', this.isTelegramContext());
+      } catch (e) { /* ignore */ }
+    },
+
+    _syncTelegramViewport(tg) {
+      try {
+        const root = document.documentElement;
+        if (!root || !root.style) return;
+        const vh = Number(tg && (tg.viewportHeight || tg.viewportStableHeight || 0));
+        if (Number.isFinite(vh) && vh > 0) {
+          root.style.setProperty('--vvh', Math.round(vh) + 'px');
+        }
+        const sa = (tg && tg.safeAreaInset) || {};
+        const ca = (tg && tg.contentSafeAreaInset) || {};
+        const top = Math.max(0, Number(sa.top) || 0) + Math.max(0, Number(ca.top) || 0);
+        const bottom = Math.max(0, Number(sa.bottom) || 0) + Math.max(0, Number(ca.bottom) || 0);
+        if (top > 0) root.style.setProperty('--safe-t', Math.round(top) + 'px');
+        else if (typeof root.style.removeProperty === 'function') root.style.removeProperty('--safe-t');
+        if (bottom > 0) root.style.setProperty('--safe-b', Math.round(bottom) + 'px');
+        else if (typeof root.style.removeProperty === 'function') root.style.removeProperty('--safe-b');
+      } catch (e) { /* ignore */ }
+    },
+
+    _bindTelegramEvents(tg) {
+      if (this._tgBound || !tg || typeof tg.onEvent !== 'function') return;
+      this._tgBound = true;
+      const self = this;
+      try {
+        tg.onEvent('viewportChanged', function () { self._syncTelegramViewport(tg); });
+        tg.onEvent('deactivated', function () {
+          try { if (Sky.Audio && typeof Sky.Audio.suspend === 'function') Sky.Audio.suspend(); } catch (e) { /* ignore */ }
+        });
+        tg.onEvent('activated', function () {
+          try { if (Sky.Audio && typeof Sky.Audio.resume === 'function') Sky.Audio.resume(); } catch (e) { /* ignore */ }
+        });
+        tg.onEvent('backButtonClicked', function () {
+          try {
+            if (Sky.UI && typeof Sky.UI._onPlatformBack === 'function' && Sky.UI._onPlatformBack()) return;
+          } catch (e) { /* ignore */ }
+        });
       } catch (e) { /* ignore */ }
     },
 
@@ -153,6 +254,7 @@
        invalid_sign/bad_app/missing_sign — блокируем запуск;
        offline/no_server — играем офлайн, но без платежей. */
     async verifyLaunch() {
+      if (telegramLaunchContext() || this.id === 'telegram') return this.verifyTelegramLaunch();
       if (!this._vkContext()) return { ok: true, mode: 'local' };
       const params = this.launchParams || this._parseLaunch();
       if (!params.sign || !params.vk_user_id) {
@@ -192,6 +294,58 @@
         if (res.status === 403 || res.status === 400) {
           this.authError = 'invalid_sign';
           return { ok: false, error: 'invalid_sign' };
+        }
+        this.authError = 'offline';
+        return { ok: false, error: 'offline' };
+      } catch (e) {
+        this.authError = 'offline';
+        return { ok: false, error: 'offline' };
+      }
+    },
+
+    /* Проверка initData на сервере (для понятной ошибки на старте).
+       Облако/экономика/PvP сами проверяют initData на каждом запросе. */
+    async verifyTelegramLaunch() {
+      const raw = this.tgInitData || (function () {
+        try {
+          const tg = telegramWebApp();
+          return (tg && typeof tg.initData === 'string') ? tg.initData : '';
+        } catch (e) { return ''; }
+      })();
+      if (!raw) {
+        this.authError = 'missing_init';
+        return { ok: false, error: 'missing_init' };
+      }
+      const base = this.paymentsUrl || (window.location && window.location.origin) || '';
+      try {
+        const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+        const timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 5000);
+        let res;
+        try {
+          res = await fetch(base + '/tg/auth', {
+            method: 'POST',
+            credentials: 'omit',
+            cache: 'no-store',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ initData: raw }),
+            signal: ctrl ? ctrl.signal : undefined
+          });
+        } finally {
+          clearTimeout(timer);
+        }
+        const data = await res.json().catch(function () { return {}; });
+        if (res.ok && data && data.ok === true) {
+          this.authError = '';
+          if (data.user_id != null) this.tgUserId = String(data.user_id);
+          return { ok: true, user_id: data.user_id };
+        }
+        if (res.status === 404 || res.status === 405) {
+          this.authError = 'no_server';
+          return { ok: false, error: 'no_server' };
+        }
+        if (res.status === 403 || res.status === 400) {
+          this.authError = 'invalid_init';
+          return { ok: false, error: 'invalid_init' };
         }
         this.authError = 'offline';
         return { ok: false, error: 'offline' };
@@ -252,6 +406,9 @@
         document.head.appendChild(s);
         setTimeout(() => resolve(false), 6000);
       });
+      if (telegramLaunchContext() && !telegramWebApp()) {
+        return add('https://telegram.org/js/telegram-web-app.js');
+      }
       if (!window.YaGames && /(^|\.)yandex\.(ru|com|net)$/.test(host)) {
         return add('https://yandex.ru/games/sdk/v2');
       }
@@ -337,7 +494,7 @@
        (Sky.Config.PAYMENTS.web === true), адрес API и playerId. */
     canWebPay() {
       return this.webPaymentsEnabled === true && !!this.paymentsUrl &&
-        this.id === 'local' && !this._vkContext() && !!this.playerId();
+        this.id === 'local' && !this._vkContext() && !this._tgContext() && !!this.playerId();
     },
 
     /* vk — покупки за голоса; web — карта/СБП через Prodamus; null — нельзя. */
@@ -496,6 +653,8 @@
         body = { player: auth.player, token: auth.token };
       } else if (auth.vk) {
         body = { vk: auth.vk };
+      } else if (auth.tg) {
+        body = { tg: auth.tg };
       } else {
         return null;
       }
@@ -526,6 +685,8 @@
         body.token = auth.token;
       } else if (auth.vk) {
         body.vk = auth.vk;
+      } else if (auth.tg) {
+        body.tg = auth.tg;
       } else {
         return null;
       }
@@ -572,6 +733,8 @@
         body.token = auth.token;
       } else if (auth.vk) {
         body.vk = auth.vk;
+      } else if (auth.tg) {
+        body.tg = auth.tg;
       } else {
         return null;
       }
@@ -654,7 +817,10 @@
     },
 
     platformName() {
-      return { yandex: 'Яндекс Игры', vk: 'ВКонтакте', local: 'Локально' }[this.id] || this.id;
+      return {
+        yandex: 'Яндекс Игры', vk: 'ВКонтакте',
+        telegram: 'Telegram', local: 'Локально'
+      }[this.id] || this.id;
     }
   };
 

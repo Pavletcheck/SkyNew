@@ -33,6 +33,14 @@
       return !!(Sky.Platform && Sky.Platform.isVkContext && Sky.Platform.isVkContext());
     } catch (e) { return false; }
   }
+  function isTelegramContext() {
+    try {
+      return !!(Sky.Platform && Sky.Platform.isTelegramContext && Sky.Platform.isTelegramContext());
+    } catch (e) { return false; }
+  }
+  function isLinkedPlatform() {
+    return isVkContext() || isTelegramContext();
+  }
 
   /* ---------- PWA: установка и полноэкранный режим ---------- */
   function pwaIsVk() {
@@ -49,7 +57,7 @@
   function pwaButtons() {
     const out = { install: null, fullscreen: null };
     const P = Sky.PWA;
-    if (!P || pwaIsVk()) return out;
+    if (!P || pwaIsVk() || isTelegramContext()) return out;
     try {
       if (typeof P.isStandalone === 'function' && P.isStandalone()) return out;
     } catch (e) { /* ignore */ }
@@ -94,6 +102,7 @@
   /* ---------- статус облака и код восстановления ---------- */
   function cloudStatusInfo(st) {
     const vk = isVkContext() || !!(st && st.mode === 'vk');
+    const tg = isTelegramContext() || !!(st && st.mode === 'tg');
     const state = (st && st.state) ? st.state : 'local';
     if (st && st.localState === 'failed') {
       const cloudSaved = state === 'saved';
@@ -107,7 +116,8 @@
     }
     if (state === 'saved') {
       return {
-        state: state, icon: 'shield', label: vk ? 'Сохранено в облаке ВК' : 'Сохранено в облаке',
+        state: state, icon: 'shield',
+        label: vk ? 'Сохранено в облаке ВК' : (tg ? 'Сохранено в облаке Telegram' : 'Сохранено в облаке'),
         hint: 'Прогресс в безопасности'
       };
     }
@@ -137,8 +147,8 @@
     }
     return {
       state: 'local', icon: 'lock',
-      label: vk ? 'Сохранение в облаке ВК' : 'Локальное сохранение',
-      hint: vk ? 'Подключение к облаку ВК…' : 'Облако пока недоступно'
+      label: vk ? 'Сохранение в облаке ВК' : (tg ? 'Сохранение в облаке Telegram' : 'Локальное сохранение'),
+      hint: vk ? 'Подключение к облаку ВК…' : (tg ? 'Подключение к облаку Telegram…' : 'Облако пока недоступно')
     };
   }
 
@@ -233,7 +243,7 @@
     const st = (Sky.Cloud && typeof Sky.Cloud.status === 'function')
       ? Sky.Cloud.status() : null;
     const info = cloudStatusInfo(st);
-    const codeBtn = isVkContext() ? '' :
+    const codeBtn = isLinkedPlatform() ? '' :
       '<button type="button" class="btn btn-dark prof-cloud-code" data-act="recovery">' +
       icon('shield') + '<span>Код восстановления</span></button>';
     return [
@@ -246,7 +256,7 @@
   }
 
   function recoverySlotHTML() {
-    if (isVkContext()) return '';
+    if (isLinkedPlatform()) return '';
     const show = shouldShowRecoveryReminder();
     const C = Sky.Cloud;
     const key = show ? ('on:' + (C && C.webId ? C.webId : '')) : 'off';
@@ -1007,7 +1017,9 @@
       return;
     }
     if (!C || C.mode !== 'web' || typeof C.exportRecovery !== 'function') {
-      UI.toast('Перенос доступен после входа в облако', 'bad', '#i-cloud');
+      UI.toast(isTelegramContext()
+        ? 'В Telegram прогресс привязан к аккаунту Telegram'
+        : 'Перенос доступен после входа в облако', 'bad', '#i-cloud');
       return;
     }
 
@@ -1345,8 +1357,8 @@
       '    <button type="button" class="btn btn-dark prof-action" data-act="settings">' + icon('gear') + '<span>Настройки</span></button>',
       '    <button type="button" class="btn btn-dark prof-action" data-act="how">' + icon('check') + '<span>Как играть</span></button>',
       '    <button type="button" class="btn btn-dark prof-action" data-act="support">' + icon('people') + '<span>Поддержка</span></button>',
-      isVkContext() ? '' : '    <button type="button" class="btn btn-dark prof-action" data-act="docs">' + icon('shield') + '<span>Документы</span></button>',
-      isVkContext() ? '' : '    <button type="button" class="btn btn-dark prof-action" data-act="recovery">' + icon('shield') + '<span>Перенос аккаунта</span></button>',
+      isLinkedPlatform() ? '' : '    <button type="button" class="btn btn-dark prof-action" data-act="docs">' + icon('shield') + '<span>Документы</span></button>',
+      isLinkedPlatform() ? '' : '    <button type="button" class="btn btn-dark prof-action" data-act="recovery">' + icon('shield') + '<span>Перенос аккаунта</span></button>',
       (isVkContext() && vkNotificationsAvailable())
         ? '    <button type="button" class="btn btn-dark prof-action" data-act="vk-notify">' + icon('people') + '<span>Уведомления ВК</span></button>'
         : '',
@@ -1791,6 +1803,13 @@
 
   UI.openProfile = openProfile;
   UI.closeProfile = closeProfile;
+  {
+    const prevPlatformBack = UI._onPlatformBack;
+    UI._onPlatformBack = function () {
+      if (el) { closeProfile(); return true; }
+      return typeof prevPlatformBack === 'function' ? prevPlatformBack() : false;
+    };
+  }
   UI._profileIsOpen = function () { return !!el; };
   UI._profileModel = model;
 

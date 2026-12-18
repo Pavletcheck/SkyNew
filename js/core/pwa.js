@@ -134,10 +134,24 @@
   /* Режим установки: 'standalone' — уже открыто как приложение;
      'ios' — Safari/iOS (установка вручную через «Поделиться»);
      'android' — есть отложенный beforeinstallprompt (Chrome/Android/десктоп);
-     'none' — установка недоступна или контекст ВК. */
+     'none' — установка недоступна или контекст ВК/Telegram. */
+  function isTelegram() {
+    try {
+      const P = Sky.Platform;
+      if (P && typeof P.isTelegramContext === 'function' && P.isTelegramContext()) return true;
+    } catch (e) { /* ignore */ }
+    try {
+      const doc = getDoc();
+      const body = doc && doc.body;
+      if (body && body.classList && typeof body.classList.contains === 'function' &&
+          body.classList.contains('tg-mode')) return true;
+    } catch (e) { /* ignore */ }
+    return false;
+  }
+
   function installMode() {
     if (isStandalone()) return 'standalone';
-    if (isVK()) return 'none';
+    if (isVK() || isTelegram()) return 'none';
     if (isIOS()) return 'ios';
     if (deferredPrompt) return 'android';
     return 'none';
@@ -204,6 +218,7 @@
 
   function canFullscreen() {
     try {
+      if (isVK() || isTelegram()) return false;
       const doc = getDoc();
       if (!doc || !doc.documentElement) return false;
       const root = doc.documentElement;
@@ -295,7 +310,7 @@
      закрытия и не даёт двум уведомлениям показаться одновременно. */
   function installHintEligible() {
     if (hintShowing) return false;
-    if (!isIOS() || isVK() || isStandalone()) return false;
+    if (!isIOS() || isVK() || isTelegram() || isStandalone()) return false;
     if (hintShown()) return false;
     const doc = getDoc();
     if (!doc) return false;
@@ -337,7 +352,7 @@
   }
 
   function maybeShowInstallHint() {
-    if (!isIOS() || isVK() || isStandalone() || hintShown()) return false;
+    if (!isIOS() || isVK() || isTelegram() || isStandalone() || hintShown()) return false;
     const doc = getDoc();
     if (!doc) return false;
     const scenes = Sky.Scenes;
@@ -367,7 +382,7 @@
   function startInstallHintWatch() {
     if (hintWatchStarted) return;
     hintWatchStarted = true;
-    if (!isIOS() || isVK() || isStandalone() || hintShown()) return;
+    if (!isIOS() || isVK() || isTelegram() || isStandalone() || hintShown()) return;
     if (typeof setTimeout === 'function') {
       hintTimeout = setTimeout(function () {
         try { maybeShowInstallHint(); } catch (e) { /* ignore */ }
@@ -376,7 +391,7 @@
     }
     onBus('scene:changed', function (name) {
       if (name !== 'village') return;
-      if (!isIOS() || isVK() || isStandalone() || hintShown()) return;
+      if (!isIOS() || isVK() || isTelegram() || isStandalone() || hintShown()) return;
       if (typeof setTimeout !== 'function') return;
       setTimeout(function () {
         try { maybeShowInstallHint(); } catch (e) { /* ignore */ }
@@ -384,7 +399,7 @@
     });
     onBus('tutorial:step', function (step) {
       if ((Number(step) || 0) < 6) return;
-      if (!isIOS() || isVK() || isStandalone() || hintShown()) return;
+      if (!isIOS() || isVK() || isTelegram() || isStandalone() || hintShown()) return;
       if (typeof setTimeout !== 'function') return;
       setTimeout(function () {
         try { maybeShowInstallHint(); } catch (e) { /* ignore */ }
@@ -554,6 +569,7 @@
     isStandalone: isStandalone,
     isIOS: isIOS,
     isVK: isVK,
+    isTelegram: isTelegram,
     installMode: installMode,
     canInstall: canInstall,
     promptInstall: promptInstall,

@@ -45,14 +45,14 @@
       const C = sky().Cloud;
       if (C && typeof C.authPayload === 'function') {
         const a = C.authPayload();
-        if (isObj(a) && (a.player || a.vk)) return a;
+        if (isObj(a) && (a.player || a.vk || a.tg)) return a;
       }
     } catch (e) { /* ignore */ }
     try {
       const Eco = sky().Economy;
       if (Eco && typeof Eco.authPayload === 'function') {
         const a = Eco.authPayload();
-        if (isObj(a) && (a.player || a.vk)) return a;
+        if (isObj(a) && (a.player || a.vk || a.tg)) return a;
       }
     } catch (e) { /* ignore */ }
     return null;

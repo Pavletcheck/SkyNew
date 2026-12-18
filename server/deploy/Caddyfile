@@ -7,7 +7,7 @@
 # Снаружи доступен только Caddy (80/443, HTTPS с сертификатом Let's Encrypt).
 # Сервер платежей слушает loopback 127.0.0.1:8787 и из интернета не виден.
 #
-#   /vk/*, /pay/*, /health, /static/* -> reverse_proxy 127.0.0.1:8787
+#   /vk/*, /tg/*, /pay/*, /health, /static/* -> reverse_proxy 127.0.0.1:8787
 #   всё остальное                     -> статика игры из __GAME_ROOT__
 #
 # X-Frame-Options намеренно не ставится: игра должна открываться в iframe ВК.
@@ -65,7 +65,7 @@ __DOMAIN__ {
 	# /e — аналитика (POST JSON, без PII), /time и /leaderboard — публичные,
 	# /leaderboard/me — «моё место» (POST с токеном в теле), /pvp/* — бои и
 	# снежки, /payments/status — статус kill switch, /economy/* — экономика/хаб.
-	@api path /vk/* /pay/* /save/* /pvp/* /e /time /leaderboard /leaderboard/* /payments/* /economy/* /health /static/*
+	@api path /vk/* /tg/* /pay/* /save/* /pvp/* /e /time /leaderboard /leaderboard/* /payments/* /economy/* /health /static/*
 	handle @api {
 		reverse_proxy 127.0.0.1:8787 {
 			header_up X-Real-IP {remote_host}

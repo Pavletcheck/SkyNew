@@ -40,6 +40,7 @@ const { serverNow, serverDayKey, serverWeekKey } = require('./time.js');
 const eventsModule = require('./events.js');
 const cosmeticsModule = require('./cosmetics.js');
 const snowballModule = require('./snowball.js');
+const telegram = require('./telegram.js');
 
 /* Аналитика: модуль создаёт отдельный агент. Require ленивый и в try/catch —
    если server/analytics.js ещё нет, /e отвечает 200 {ok:true, disabled:true}
@@ -210,6 +211,15 @@ function normalizeConfig(source) {
     killWebPayments: /^(1|true|yes|on)$/i.test(
       String(env.KILL_WEB_PAYMENTS == null ? '' : env.KILL_WEB_PAYMENTS).trim()
     ),
+    /* Telegram Mini Apps: токен бота нужен только серверу для проверки
+       initData. Пусто — /tg/auth и tg-авторизация отвечают not_configured. */
+    telegramBotToken: env.TELEGRAM_BOT_TOKEN == null
+      ? ''
+      : String(env.TELEGRAM_BOT_TOKEN).trim(),
+    telegramAuthMaxAgeSec: (function () {
+      const v = parseNonNegativeInt(env.TELEGRAM_AUTH_MAX_AGE_SEC, 86400);
+      return v > 0 ? v : 86400;
+    })(),
     /* Минимальный свободный объём диска для /health (МБ, по умолчанию 64). */
     minFreeMb: parseNonNegativeInt(env.MIN_FREE_MB, 64),
     /* ANALYTICS_DISABLED=1 — не писать серверные события аналитики. */
@@ -1180,6 +1190,7 @@ const METRICS_LATENCY_BUCKETS = [1, 2, 5, 10, 25, 50, 100, 250, 500, 1000, 2500,
 const METRICS_KNOWN_PATHS = new Set([
   '/health', '/time', '/leaderboard', '/leaderboard/me', '/payments/status', '/metrics',
   '/vk/auth', '/vk/payments', '/vk/purchases',
+  '/tg/auth',
   '/pay/link', '/pay/purchases', '/pay/subscription/cancel', '/pay/prodamus/webhook',
   '/e', '/static/gem.png',
   '/save/register', '/save/verify', '/save/name-check', '/save/rotate',
@@ -1197,6 +1208,7 @@ function normalizeMetricsPath(pathname) {
   if (p.indexOf('/pvp/') === 0) return '/pvp/*';
   if (p.indexOf('/economy/') === 0) return '/economy/*';
   if (p.indexOf('/vk/') === 0) return '/vk/*';
+  if (p.indexOf('/tg/') === 0) return '/tg/*';
   if (p.indexOf('/pay/') === 0) return '/pay/*';
   return '/other';
 }
@@ -2229,6 +2241,40 @@ function handleVkAuth(res, url, config, cors) {
   sendJson(res, 200, { ok: true, user_id: Number(params.vk_user_id) }, cors);
 }
 
+/* Проверка запуска Telegram Mini App: клиент присылает raw initData.
+   Используется для понятной ошибки на старте; остальные /save,/pvp,/economy
+   проверяют initData самостоятельно через CloudStore.authTelegram. */
+async function handleTelegramAuth(req, res, config, cors) {
+  if (!config.telegramBotToken) {
+    sendJson(res, 503, { ok: false, error: 'not_configured' }, cors);
+    return;
+  }
+  let body;
+  try {
+    body = await readJsonBody(req, 16 * 1024);
+  } catch (err) {
+    sendJson(res, err && err.statusCode === 413 ? 413 : 400,
+      { ok: false, error: 'bad_json' }, cors);
+    return;
+  }
+  const raw = typeof body.initData === 'string'
+    ? body.initData
+    : telegram.tgInitDataFrom(body);
+  const result = telegram.validateInitData(raw, config.telegramBotToken, {
+    maxAgeSec: config.telegramAuthMaxAgeSec
+  });
+  if (!result.ok) {
+    sendJson(res, 403, { ok: false, error: result.error }, cors);
+    return;
+  }
+  sendJson(res, 200, {
+    ok: true,
+    user_id: result.userId,
+    player: result.player,
+    user: result.user
+  }, cors);
+}
+
 function handleStaticGem(res, cors) {
   res.writeHead(200, Object.assign({
     'Content-Type': 'image/png',
@@ -2461,6 +2507,19 @@ async function handleRequest(req, res, config, store, cloud, metrics) {
       return;
     }
     handleVkAuth(res, url, config, corsHeaders);
+    return;
+  }
+
+  if (url.pathname === '/tg/auth') {
+    if (method !== 'POST') {
+      sendJson(res, 405, { ok: false, error: 'method_not_allowed' }, corsHeaders);
+      return;
+    }
+    if (!rateAllow('tgauth:' + requestIp(req), 60, 60000)) {
+      rateLimited(res, corsHeaders);
+      return;
+    }
+    await handleTelegramAuth(req, res, config, corsHeaders);
     return;
   }
 
@@ -2725,6 +2784,9 @@ function start() {
     log('[payments] WARNING: PRODAMUS_SECRET не задан — /pay/link вернёт 503, webhook отклоняется');
   } else if (!config.prodamusFormUrl) {
     log('[payments] WARNING: PRODAMUS_FORM_URL не задан — /pay/link вернёт 503');
+  }
+  if (!config.telegramBotToken) {
+    log('[payments] WARNING: TELEGRAM_BOT_TOKEN не задан — Telegram-вход отключён');
   }
 
   server.listen(config.port, config.host, () => {
