@@ -21,6 +21,7 @@
 
 const DATA = require('./plausibility_data.js');
 const LEGACY_IDS = require('./legacy_ids.js').LEGACY_IDS;
+const dailyPrize = require('./daily_prize.js');
 
 const GRID = DATA.GRID;
 const ARMY_CAMP_CAP = [20, 30, 35, 40, 45, 50, 55, 60];
@@ -84,10 +85,148 @@ function pveStarsTotal(pve, flags) {
   return total;
 }
 
+function hasStreakKey(ledger, date, day) {
+  if (!isObj(ledger)) return false;
+  const base = 'streak:' + date + ':' + day;
+  return !!(ledger[base] || ledger[base + ':f']);
+}
+
+/* Ежедневный приз входа (dailyPrize) и старая серия (giftStreak):
+   корректные даты/диапазоны, без будущих дат, отрицательных сумм и
+   прыжков дня (день 7 без предыдущих дней серии). */
+function checkRetentionFields(save, flags, nowMs) {
+  const todayKey = dailyPrize.dayKeyOf(nowMs);
+  const ledger = isObj(save.rewardLedger) ? save.rewardLedger : {};
+
+  if (save.dailyPrize != null) {
+    const dp = save.dailyPrize;
+    if (!isObj(dp)) {
+      flags.add('daily_prize');
+    } else {
+      if (dp.v != null && dp.v !== 1) flags.add('daily_prize');
+      const dayOk = dp.day == null ||
+        (isFiniteNum(dp.day) && Number.isInteger(dp.day) && dp.day >= 0 && dp.day <= 7);
+      if (!dayOk) flags.add('daily_prize');
+      const lastOk = dp.lastDay == null ||
+        (typeof dp.lastDay === 'string' &&
+          (dp.lastDay === '' || dailyPrize.isValidDayKey(dp.lastDay)));
+      if (!lastOk) flags.add('daily_prize');
+      if (dayOk && lastOk) {
+        const day = dp.day == null ? 0 : dp.day;
+        const lastDay = typeof dp.lastDay === 'string' ? dp.lastDay : '';
+        if (lastDay && day === 0) flags.add('daily_prize');
+        if (!lastDay && day > 0) flags.add('daily_prize');
+        if (lastDay && lastDay > todayKey) flags.add('daily_prize_future');
+        if (lastDay && day > 0) {
+          if (!ledger['login:' + lastDay + ':' + day]) flags.add('daily_prize_history');
+          if (day > 1) {
+            const prevDate = dailyPrize.addDaysKey(lastDay, -1);
+            if (!prevDate || !ledger['login:' + prevDate + ':' + (day - 1)]) {
+              flags.add('daily_prize_history');
+            }
+          }
+        }
+      }
+    }
+  }
+
+  /* Ключи login:* в rewardLedger: формат, будущие даты, суммы и цепочка. */
+  const loginKeys = [];
+  for (const k of Object.keys(ledger)) {
+    if (!ledger[k]) continue;
+    const m = /^login:(\d{4}-\d{2}-\d{2}):([1-7])$/.exec(k);
+    if (!m) continue;
+    if (!dailyPrize.isValidDayKey(m[1])) {
+      flags.add('daily_prize');
+      continue;
+    }
+    const day = Number(m[2]);
+    const def = dailyPrize.dayDef(day);
+    if (!def) continue;
+    if (m[1] > todayKey) flags.add('daily_prize_future');
+    const entry = ledger[k];
+    if (isObj(entry) && isObj(entry.reward)) {
+      const rw = entry.reward;
+      for (const cur of ['gems', 'gold', 'elixir', 'dark', 'xp']) {
+        if (rw[cur] == null) continue;
+        if (!isFiniteNum(rw[cur]) || rw[cur] < 0) flags.add('daily_prize');
+      }
+      if (isFiniteNum(rw.gems) && rw.gems !== def.gems) flags.add('daily_prize');
+    }
+    loginKeys.push({ date: m[1], day: day });
+  }
+  for (const it of loginKeys) {
+    if (it.day > 1) {
+      const prevDate = dailyPrize.addDaysKey(it.date, -1);
+      if (!prevDate || !ledger['login:' + prevDate + ':' + (it.day - 1)]) {
+        flags.add('daily_prize_history');
+      }
+    }
+  }
+
+  /* Старое поле giftStreak v1 (совместимость загрузки старых сейвов). */
+  if (save.giftStreak != null) {
+    const gs = save.giftStreak;
+    if (!isObj(gs)) {
+      flags.add('gift_streak');
+    } else {
+      if (gs.v != null && gs.v !== 1) flags.add('gift_streak');
+      const dayOk = gs.day == null ||
+        (isFiniteNum(gs.day) && Number.isInteger(gs.day) && gs.day >= 0 && gs.day <= 7);
+      if (!dayOk) flags.add('gift_streak');
+      const lastOk = gs.lastDay == null ||
+        (typeof gs.lastDay === 'string' &&
+          (gs.lastDay === '' || dailyPrize.isValidDayKey(gs.lastDay)));
+      if (!lastOk) flags.add('gift_streak');
+      if (gs.freezeAvailable != null && typeof gs.freezeAvailable !== 'boolean') {
+        flags.add('gift_streak');
+      }
+      if (dayOk && lastOk) {
+        const day = gs.day == null ? 0 : gs.day;
+        const lastDay = typeof gs.lastDay === 'string' ? gs.lastDay : '';
+        if (lastDay && day === 0) flags.add('gift_streak');
+        if (!lastDay && day > 0) flags.add('gift_streak');
+        if (lastDay && lastDay > todayKey) flags.add('gift_streak_future');
+        if (lastDay && day > 0) {
+          if (!hasStreakKey(ledger, lastDay, day)) flags.add('gift_streak_history');
+          if (day > 1) {
+            const prevDate = dailyPrize.addDaysKey(lastDay, -1);
+            if (!prevDate || !hasStreakKey(ledger, prevDate, day - 1)) {
+              flags.add('gift_streak_history');
+            }
+          }
+        }
+      }
+    }
+  }
+
+  /* Старые ключи streak:* — только формат/будущая дата/суммы. */
+  for (const k of Object.keys(ledger)) {
+    if (!ledger[k]) continue;
+    const m = /^streak:(\d{4}-\d{2}-\d{2}):([1-7])(:f)?$/.exec(k);
+    if (!m) continue;
+    if (!dailyPrize.isValidDayKey(m[1])) {
+      flags.add('gift_streak');
+      continue;
+    }
+    if (m[1] > todayKey) flags.add('gift_streak_future');
+    const entry = ledger[k];
+    if (isObj(entry) && isObj(entry.reward)) {
+      for (const cur of ['gems', 'gold', 'elixir', 'dark', 'xp']) {
+        if (entry.reward[cur] == null) continue;
+        if (!isFiniteNum(entry.reward[cur]) || entry.reward[cur] < 0) flags.add('gift_streak');
+      }
+    }
+  }
+}
+
 function evaluateSave(save, options) {
   const opts = options || {};
   const flags = new Set();
   if (!isObj(save)) return { suspicious: true, flags: ['bad_save'] };
+
+  const evalNowMs = isFiniteNum(opts.nowMs) ? opts.nowMs : Date.now();
+  checkRetentionFields(save, flags, evalNowMs);
 
   const buildings = Array.isArray(save.buildings) ? save.buildings : [];
 

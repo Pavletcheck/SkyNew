@@ -393,6 +393,15 @@
     if (kind === 'order' && isObj(g.dailyOrder)) {
       if (!id || g.dailyOrder.id === id) g.dailyOrder.claimed = true;
     }
+    if (key && String(key).indexOf('login:') === 0) {
+      const m = /^login:(\d{4}-\d{2}-\d{2}):([1-7])$/.exec(String(key));
+      if (m) {
+        if (!isObj(g.dailyPrize)) g.dailyPrize = { v: 1, lastDay: '', day: 0 };
+        g.dailyPrize.v = 1;
+        g.dailyPrize.lastDay = m[1];
+        g.dailyPrize.day = Number(m[2]);
+      }
+    }
   }
 
   function markClaimedByKey(key, reward, request, metaRaw) {
@@ -418,6 +427,9 @@
       } else if (k.indexOf('event:') === 0) {
         kind = 'event';
         id = k.indexOf('event:ny26:') === 0 ? k.slice(6) : k.slice(6);
+      } else if (k.indexOf('login:') === 0) {
+        const parts = k.split(':');
+        kind = 'daily_prize'; id = parts[2] || '';
       } else if (k.indexOf('streak:') === 0) {
         kind = 'streak'; id = k.slice(7);
       } else if (k.indexOf('return:quest:') === 0) {
@@ -574,6 +586,13 @@
     if (isObj(save.eventNy26)) {
       const v = clone(save.eventNy26);
       if (isObj(v)) g.eventNy26 = v;
+    }
+    if (isObj(save.dailyPrize)) {
+      const dp = save.dailyPrize;
+      const day = Math.max(0, Math.min(7, Math.floor(Number(dp.day) || 0)));
+      const lastDay = (typeof dp.lastDay === 'string' &&
+        (dp.lastDay === '' || /^\d{4}-\d{2}-\d{2}$/.test(dp.lastDay))) ? dp.lastDay : '';
+      g.dailyPrize = { v: 1, lastDay: lastDay, day: lastDay ? day : 0 };
     }
     if (isObj(save.giftStreak)) {
       const v = clone(save.giftStreak);
@@ -984,6 +1003,10 @@
         return { ok: false, error: 'offline', offline: true };
       });
   };
+
+  /* Применение серверного сейва (в т.ч. после /economy/claim|sync). */
+  Eco.applyServerSave = applyServerSave;
+  Eco.syncServerSave = applyServerSave;
 
   /* Тестовые хелперы (не влияют на игру). */
   Eco._resetForTests = function () {

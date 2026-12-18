@@ -12,6 +12,7 @@ module.exports = {
         4
       ],
       "category": "army",
+      "resource": null,
       "th": [
         1,
         2,
@@ -21,6 +22,16 @@ module.exports = {
         6,
         9,
         10
+      ],
+      "capacity": [
+        20,
+        30,
+        35,
+        40,
+        45,
+        50,
+        55,
+        60
       ]
     },
     "arbalest_tower": {
@@ -31,6 +42,7 @@ module.exports = {
         3
       ],
       "category": "defense",
+      "resource": null,
       "th": [
         2,
         2,
@@ -45,6 +57,21 @@ module.exports = {
         9,
         10,
         10
+      ],
+      "capacity": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
       ]
     },
     "ballista": {
@@ -55,11 +82,18 @@ module.exports = {
         3
       ],
       "category": "defense",
+      "resource": null,
       "th": [
         9,
         9,
         9,
         10
+      ],
+      "capacity": [
+        0,
+        0,
+        0,
+        0
       ]
     },
     "bomb_thrower": {
@@ -70,11 +104,18 @@ module.exports = {
         3
       ],
       "category": "defense",
+      "resource": null,
       "th": [
         8,
         8,
         9,
         10
+      ],
+      "capacity": [
+        0,
+        0,
+        0,
+        0
       ]
     },
     "charodey_tower": {
@@ -85,6 +126,7 @@ module.exports = {
         3
       ],
       "category": "defense",
+      "resource": null,
       "th": [
         5,
         5,
@@ -95,6 +137,17 @@ module.exports = {
         9,
         10,
         10
+      ],
+      "capacity": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
       ]
     },
     "citadel": {
@@ -105,6 +158,7 @@ module.exports = {
         4
       ],
       "category": "other",
+      "resource": null,
       "th": [
         1,
         2,
@@ -116,6 +170,18 @@ module.exports = {
         8,
         9,
         10
+      ],
+      "capacity": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
       ]
     },
     "cloud_catcher": {
@@ -126,6 +192,7 @@ module.exports = {
         3
       ],
       "category": "resource",
+      "resource": "elixir",
       "th": [
         1,
         1,
@@ -140,6 +207,21 @@ module.exports = {
         7,
         8,
         10
+      ],
+      "capacity": [
+        1000,
+        2000,
+        3000,
+        5000,
+        10000,
+        20000,
+        30000,
+        50000,
+        75000,
+        100000,
+        150000,
+        200000,
+        250000
       ]
     },
     "dark_cauldron": {
@@ -150,12 +232,20 @@ module.exports = {
         3
       ],
       "category": "army",
+      "resource": null,
       "th": [
         8,
         8,
         9,
         9,
         10
+      ],
+      "capacity": [
+        1,
+        2,
+        3,
+        4,
+        5
       ]
     },
     "deep_drill": {
@@ -166,6 +256,7 @@ module.exports = {
         3
       ],
       "category": "resource",
+      "resource": "dark",
       "th": [
         7,
         7,
@@ -174,6 +265,15 @@ module.exports = {
         9,
         9,
         10
+      ],
+      "capacity": [
+        160,
+        300,
+        540,
+        840,
+        1280,
+        1800,
+        2400
       ]
     },
     "ether_storage": {
@@ -184,6 +284,7 @@ module.exports = {
         3
       ],
       "category": "storage",
+      "resource": "elixir",
       "th": [
         1,
         2,
@@ -196,6 +297,19 @@ module.exports = {
         5,
         6,
         7
+      ],
+      "capacity": [
+        1500,
+        3000,
+        6000,
+        12000,
+        25000,
+        45000,
+        100000,
+        225000,
+        450000,
+        850000,
+        1750000
       ]
     },
     "gold_barn": {
@@ -206,6 +320,7 @@ module.exports = {
         3
       ],
       "category": "storage",
+      "resource": "gold",
       "th": [
         1,
         2,
@@ -218,6 +333,19 @@ module.exports = {
         5,
         6,
         7
+      ],
+      "capacity": [
+        1500,
+        3000,
+        6000,
+        12000,
+        25000,
+        45000,
+        100000,
+        225000,
+        450000,
+        850000,
+        1750000
       ]
     },
     "gold_vein": {
@@ -228,6 +356,7 @@ module.exports = {
         3
       ],
       "category": "resource",
+      "resource": "gold",
       "th": [
         1,
         1,
@@ -242,6 +371,21 @@ module.exports = {
         7,
         8,
         10
+      ],
+      "capacity": [
+        1000,
+        2000,
+        3000,
+        5000,
+        10000,
+        20000,
+        30000,
+        50000,
+        75000,
+        100000,
+        150000,
+        200000,
+        250000
       ]
     },
     "heroes_hall": {
@@ -252,11 +396,18 @@ module.exports = {
         3
       ],
       "category": "army",
+      "resource": null,
       "th": [
         7,
         8,
         9,
         10
+      ],
+      "capacity": [
+        1,
+        1,
+        2,
+        2
       ]
     },
     "lair": {
@@ -267,6 +418,7 @@ module.exports = {
         3
       ],
       "category": "army",
+      "resource": null,
       "th": [
         7,
         7,
@@ -275,6 +427,15 @@ module.exports = {
         9,
         9,
         10
+      ],
+      "capacity": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
       ]
     },
     "lightning_rod": {
@@ -285,6 +446,7 @@ module.exports = {
         2
       ],
       "category": "defense",
+      "resource": null,
       "th": [
         7,
         7,
@@ -294,6 +456,16 @@ module.exports = {
         8,
         9,
         10
+      ],
+      "capacity": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
       ]
     },
     "masters_house": {
@@ -304,8 +476,12 @@ module.exports = {
         2
       ],
       "category": "other",
+      "resource": null,
       "th": [
         1
+      ],
+      "capacity": [
+        0
       ]
     },
     "mrak_storage": {
@@ -316,6 +492,7 @@ module.exports = {
         3
       ],
       "category": "storage",
+      "resource": "dark",
       "th": [
         7,
         7,
@@ -323,6 +500,14 @@ module.exports = {
         8,
         9,
         9
+      ],
+      "capacity": [
+        10000,
+        17500,
+        40000,
+        75000,
+        140000,
+        180000
       ]
     },
     "rock_thrower": {
@@ -333,6 +518,7 @@ module.exports = {
         3
       ],
       "category": "defense",
+      "resource": null,
       "th": [
         3,
         4,
@@ -342,6 +528,16 @@ module.exports = {
         8,
         9,
         10
+      ],
+      "capacity": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
       ]
     },
     "sky_fortress": {
@@ -352,6 +548,7 @@ module.exports = {
         4
       ],
       "category": "army",
+      "resource": null,
       "th": [
         2,
         4,
@@ -359,6 +556,14 @@ module.exports = {
         8,
         9,
         10
+      ],
+      "capacity": [
+        10,
+        15,
+        20,
+        25,
+        30,
+        35
       ]
     },
     "sky_shield": {
@@ -369,6 +574,7 @@ module.exports = {
         3
       ],
       "category": "defense",
+      "resource": null,
       "th": [
         4,
         4,
@@ -378,6 +584,16 @@ module.exports = {
         8,
         9,
         10
+      ],
+      "capacity": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
       ]
     },
     "spell_cauldron": {
@@ -388,11 +604,19 @@ module.exports = {
         3
       ],
       "category": "army",
+      "resource": null,
       "th": [
         5,
         6,
         7,
         9,
+        10
+      ],
+      "capacity": [
+        2,
+        4,
+        6,
+        8,
         10
       ]
     },
@@ -404,10 +628,16 @@ module.exports = {
         2
       ],
       "category": "defense",
+      "resource": null,
       "th": [
         10,
         10,
         10
+      ],
+      "capacity": [
+        0,
+        0,
+        0
       ]
     },
     "training_yard": {
@@ -418,6 +648,7 @@ module.exports = {
         3
       ],
       "category": "army",
+      "resource": null,
       "th": [
         1,
         1,
@@ -431,6 +662,20 @@ module.exports = {
         8,
         9,
         10
+      ],
+      "capacity": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
       ]
     },
     "trap_geyser": {
@@ -441,12 +686,20 @@ module.exports = {
         1
       ],
       "category": "trap",
+      "resource": null,
       "th": [
         5,
         6,
         8,
         9,
         10
+      ],
+      "capacity": [
+        0,
+        0,
+        0,
+        0,
+        0
       ]
     },
     "trap_icicle": {
@@ -457,12 +710,20 @@ module.exports = {
         1
       ],
       "category": "trap",
+      "resource": null,
       "th": [
         4,
         5,
         7,
         9,
         10
+      ],
+      "capacity": [
+        0,
+        0,
+        0,
+        0,
+        0
       ]
     },
     "trap_mushroom": {
@@ -473,12 +734,20 @@ module.exports = {
         1
       ],
       "category": "trap",
+      "resource": null,
       "th": [
         3,
         5,
         7,
         9,
         10
+      ],
+      "capacity": [
+        0,
+        0,
+        0,
+        0,
+        0
       ]
     },
     "trap_spring": {
@@ -489,12 +758,20 @@ module.exports = {
         1
       ],
       "category": "trap",
+      "resource": null,
       "th": [
         3,
         5,
         7,
         9,
         10
+      ],
+      "capacity": [
+        0,
+        0,
+        0,
+        0,
+        0
       ]
     },
     "trap_tar": {
@@ -505,12 +782,20 @@ module.exports = {
         1
       ],
       "category": "trap",
+      "resource": null,
       "th": [
         3,
         5,
         7,
         9,
         10
+      ],
+      "capacity": [
+        0,
+        0,
+        0,
+        0,
+        0
       ]
     },
     "trap_web": {
@@ -521,12 +806,20 @@ module.exports = {
         1
       ],
       "category": "trap",
+      "resource": null,
       "th": [
         6,
         7,
         8,
         9,
         10
+      ],
+      "capacity": [
+        0,
+        0,
+        0,
+        0,
+        0
       ]
     },
     "troop_workshop": {
@@ -537,6 +830,7 @@ module.exports = {
         3
       ],
       "category": "army",
+      "resource": null,
       "th": [
         3,
         4,
@@ -546,6 +840,16 @@ module.exports = {
         8,
         9,
         10
+      ],
+      "capacity": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
       ]
     },
     "wall": {
@@ -556,6 +860,7 @@ module.exports = {
         1
       ],
       "category": "wall",
+      "resource": null,
       "th": [
         2,
         3,
@@ -567,6 +872,18 @@ module.exports = {
         9,
         9,
         10
+      ],
+      "capacity": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
       ]
     },
     "windmill": {
@@ -577,6 +894,7 @@ module.exports = {
         3
       ],
       "category": "defense",
+      "resource": null,
       "th": [
         6,
         6,
@@ -584,6 +902,14 @@ module.exports = {
         8,
         9,
         10
+      ],
+      "capacity": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
       ]
     },
     "yadrostrel": {
@@ -594,6 +920,7 @@ module.exports = {
         3
       ],
       "category": "defense",
+      "resource": null,
       "th": [
         1,
         1,
@@ -608,6 +935,21 @@ module.exports = {
         9,
         10,
         10
+      ],
+      "capacity": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
       ]
     }
   },

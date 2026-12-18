@@ -4,7 +4,6 @@
   const UI = (Sky.UI = Sky.UI || {});
 
   const HOUR = 3600 * 1000;
-  const DAILY_COOLDOWN = 20 * HOUR;
   const SMALL_COOLDOWN = 1 * HOUR;
   const BIG_COOLDOWN = 4 * HOUR;
   const AD_DAILY_LIMIT = 5;
@@ -554,25 +553,29 @@
     '  font-size:14px;line-height:1.1;white-space:normal;}',
     '.gs-gift-btn svg{width:18px;height:18px;}',
     '.gs-gift.ready .gs-gift-ico{animation:gs-gift-pulse 2.4s ease-in-out infinite;}',
-    /* 7-дневная серия подарка дня */
+    /* Ежедневный приз входа: недельный цикл 7 дней */
     '.gs-daily{grid-column:1/-1;}',
-    '.gs-streak{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:2px 0 0;}',
-    '.gs-streak-cell{position:relative;min-width:0;height:30px;border-radius:10px;display:flex;',
+    '.gs-dp-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:2px 0 0;}',
+    '.gs-dp-cell{min-width:0;padding:4px 1px 3px;border-radius:10px;display:flex;flex-direction:column;',
     '  align-items:center;justify-content:center;gap:1px;background:rgba(3,10,22,.42);',
-    '  border:1.5px solid rgba(255,255,255,.08);font-size:12px;font-weight:900;color:#9fb2d2;line-height:1;}',
-    '.gs-streak-cell b{font-weight:900;}',
-    '.gs-streak-cell i{font-style:normal;font-size:9px;color:#ffcf57;}',
-    '.gs-streak-cell.done{background:linear-gradient(180deg,rgba(84,201,107,.38),rgba(32,100,52,.34));',
+    '  border:1.5px solid rgba(255,255,255,.08);color:#9fb2d2;line-height:1;overflow:hidden;}',
+    '.gs-dp-day{font-size:8.5px;font-weight:900;color:#8fa6c8;letter-spacing:.2px;}',
+    '.gs-dp-gems{display:inline-flex;align-items:center;justify-content:center;gap:1px;font-size:11px;font-weight:900;color:#c8f5ff;}',
+    '.gs-dp-gems svg{width:10px;height:10px;flex:none;}',
+    '.gs-dp-pct{font-style:normal;font-size:8.5px;line-height:1;font-weight:900;color:#ffcf57;white-space:nowrap;}',
+    '.gs-dp-cell.done{background:linear-gradient(180deg,rgba(84,201,107,.38),rgba(32,100,52,.34));',
     '  border-color:rgba(140,240,170,.45);color:#d8ffe2;}',
-    '.gs-streak-cell.now{border-color:rgba(255,207,87,.75);color:#fff3c2;',
+    '.gs-dp-cell.done .gs-dp-day{color:#c8f7d2;}',
+    '.gs-dp-cell.done .gs-dp-gems{color:#e9fff0;}',
+    '.gs-dp-cell.now{border-color:rgba(255,207,87,.75);color:#fff3c2;',
     '  box-shadow:0 0 0 1px rgba(255,207,87,.25),0 0 10px rgba(255,207,87,.22);}',
-    '.gs-streak-cell.gift{border-style:dashed;}',
-    '.gs-streak-meta{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;',
-    '  font-size:10.5px;line-height:1.2;font-weight:800;color:#9fb2d2;}',
-    '.gs-freeze{display:inline-flex;align-items:center;gap:3px;padding:2px 6px;border-radius:999px;',
-    '  background:rgba(95,214,255,.12);border:1px solid rgba(127,224,255,.24);color:#c9f4ff;white-space:nowrap;}',
-    '.gs-freeze.used{background:rgba(255,154,136,.12);border-color:rgba(255,154,136,.28);color:#ffc4b8;}',
-    '.gs-freeze.fire{background:rgba(255,207,87,.14);border-color:rgba(255,207,87,.34);color:#ffe9a8;}',
+    '.gs-dp-cell.now .gs-dp-day{color:#ffe9a8;}',
+    '.gs-dp-cell.day7{border-style:dashed;}',
+    '.gs-dp-meta{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;',
+    '  font-size:10.5px;line-height:1.25;font-weight:800;color:#9fb2d2;}',
+    '.gs-dp-reset{color:#ffcf9a;}',
+    '.gs-dp-got{padding:5px 8px;border-radius:10px;background:rgba(84,201,107,.14);',
+    '  border:1px solid rgba(140,240,170,.32);color:#d8ffe2;font-size:11px;line-height:1.25;font-weight:800;}',
     '.gs-gift-note{display:flex;align-items:center;gap:9px;padding:11px;border-radius:18px;border:2px dashed rgba(127,224,255,.22);',
     '  background:rgba(5,12,24,.24);font-size:12.5px;line-height:1.3;font-weight:700;color:#b9c9e4;}',
     '.gs-gift-note svg{width:28px;height:28px;flex:none;}',
@@ -639,10 +642,13 @@
     '  .gs-gift-ico svg{width:23px;height:23px;}',
     '  .gs-gift-name{font-size:13.5px;}',
     '  .gs-gift-sub{font-size:10.5px;}',
-    '  .gs-streak{gap:3px;}',
-    '  .gs-streak-cell{height:27px;border-radius:8px;font-size:11px;}',
-    '  .gs-streak-meta{font-size:9.5px;gap:4px;}',
-    '  .gs-freeze{padding:2px 5px;}',
+    '  .gs-dp-grid{gap:3px;}',
+    '  .gs-dp-cell{padding:3px 0 2px;border-radius:8px;}',
+    '  .gs-dp-day,.gs-dp-pct{font-size:8px;}',
+    '  .gs-dp-gems{font-size:10px;}',
+    '  .gs-dp-gems svg{width:9px;height:9px;}',
+    '  .gs-dp-meta{font-size:9.5px;gap:4px;}',
+    '  .gs-dp-got{font-size:10.5px;padding:4px 6px;}',
     '  .gs-sub-head{flex-wrap:wrap;}',
     '  .gs-sub-price{margin-left:0;text-align:left;}',
     '}',
@@ -950,58 +956,109 @@
     ].join('');
   }
 
-  function dailyStreakInfo() {
+  const DAILY_PRIZE_DAYS = [
+    { day: 1, gems: 1, goldPct: 5, elixirPct: 5 },
+    { day: 2, gems: 1, goldPct: 6, elixirPct: 6 },
+    { day: 3, gems: 2, goldPct: 8, elixirPct: 8 },
+    { day: 4, gems: 3, goldPct: 10, elixirPct: 10 },
+    { day: 5, gems: 4, goldPct: 11, elixirPct: 11 },
+    { day: 6, gems: 7, goldPct: 13, elixirPct: 13 },
+    { day: 7, gems: 10, goldPct: 15, elixirPct: 15 }
+  ];
+
+  function economyNowMs() {
     try {
-      if (Sky.Retention && typeof Sky.Retention.streakInfo === 'function') {
-        const info = Sky.Retention.streakInfo();
+      if (Sky.Economy && typeof Sky.Economy.now === 'function') {
+        const n = Number(Sky.Economy.now());
+        if (Number.isFinite(n)) return n;
+      }
+    } catch (e) { /* ignore */ }
+    return Date.now();
+  }
+
+  function nextMskMidnightMs(nowMs) {
+    const now = Number.isFinite(Number(nowMs)) ? Number(nowMs) : economyNowMs();
+    const dayStart = Math.floor((now + 3 * HOUR) / (24 * HOUR)) * (24 * HOUR) - 3 * HOUR;
+    return dayStart + 24 * HOUR;
+  }
+
+  /* Дедлайн в шкале локального Date.now() для общего таймера кнопок. */
+  function localDeadline(mskDeadline) {
+    if (!Number.isFinite(Number(mskDeadline)) || Number(mskDeadline) <= 0) return 0;
+    const offset = economyNowMs() - Date.now();
+    return Number(mskDeadline) - offset;
+  }
+
+  function dailyPrizeInfo() {
+    try {
+      if (Sky.Retention && typeof Sky.Retention.dailyPrizeInfo === 'function') {
+        const info = Sky.Retention.dailyPrizeInfo();
         if (info && typeof info === 'object') return info;
       }
     } catch (e) { /* ignore */ }
     try {
       const S = Sky.State;
-      if (S && typeof S.streakPlan === 'function') return S.streakPlan();
+      if (S && typeof S.dailyPrizePlan === 'function') return S.dailyPrizePlan();
     } catch (e) { /* ignore */ }
     return {
-      claimedToday: false, cycleDay: 0, completedDays: 0, nextDay: 1,
-      freezeAvailable: true, freezeUsed: false,
-      reward: { gems: 2, xp: 10 }, nextReward: { gems: 2, xp: 10 }
+      claimedToday: false, cycleDay: 1, completedDays: 0, day: 1, nextDay: 1,
+      reset: false, goldPct: 5, elixirPct: 5,
+      reward: { gems: 1, gold: 0, elixir: 0, dark: 0, xp: 0 },
+      nextReward: { gems: 1, gold: 0, elixir: 0, dark: 0, xp: 0 },
+      lastReward: null, nextMidnight: nextMskMidnightMs()
     };
   }
 
   function dailyCardHTML(info, dailyReady, dailyUntil, dailyBtn) {
-    const next = info.nextReward || info.reward || { gems: 2, xp: 10 };
-    const cur = info.reward || next;
-    const rewardGems = info.claimedToday ? Math.max(2, Number(cur.gems) || 2)
-      : Math.max(2, Number(next.gems) || 2);
-    const completed = Math.max(0, Math.min(7, Math.floor(Number(info.completedDays) || 0)));
+    const claimed = !!info.claimedToday;
+    const cycleDay = Math.max(1, Math.min(7,
+      Math.floor(Number(info.cycleDay) || Number(info.day) || Number(info.nextDay) || 1)));
+    const nextDay = Math.max(1, Math.min(7, Math.floor(Number(info.nextDay) || 1)));
+    const currentDay = claimed
+      ? Math.max(1, Math.min(7, Math.floor(Number(info.day) || cycleDay)))
+      : nextDay;
+    const completed = claimed ? cycleDay : Math.max(0, nextDay - 1);
+    const reward = info.reward || (claimed ? info.lastReward : info.nextReward) ||
+      { gems: 1, gold: 0, elixir: 0 };
+    const rewardGems = Math.max(0, Number(reward.gems) || 0);
+    const curDef = DAILY_PRIZE_DAYS[currentDay - 1] || DAILY_PRIZE_DAYS[0];
+    const pct = Number(curDef.goldPct) || 5;
+
     let cells = '';
     for (let i = 1; i <= 7; i++) {
+      const def = DAILY_PRIZE_DAYS[i - 1];
       const done = i <= completed;
-      const current = !info.claimedToday && i === Number(info.nextDay || 1);
-      const cls = 'gs-streak-cell' + (done ? ' done' : '') +
-        (current ? ' now' : '') + (i === 7 ? ' gift' : '');
-      const dayLabel = i === 7
-        ? 'День 7: косметика и крупный бонус'
-        : 'День ' + i;
-      cells += '<span class="' + cls + '" title="' + esc(dayLabel) + '" aria-label="' + esc(dayLabel) + '">' +
-        '<b>' + i + '</b>' + (i === 7 ? '<i aria-hidden="true">★</i>' : '') + '</span>';
+      const current = i === currentDay;
+      const cls = 'gs-dp-cell' + (done ? ' done' : '') +
+        (current ? ' now' : '') + (i === 7 ? ' day7' : '');
+      const dayLabel = 'День ' + i + ': +' + def.gems + ' ' + gemWord(def.gems) +
+        ', +' + def.goldPct + '% золота и +' + def.elixirPct + '% эфира от склада';
+      cells += '<span class="' + cls + '" title="' + esc(dayLabel) +
+        '" aria-label="' + esc(dayLabel) + '">' +
+        '<b class="gs-dp-day">Д' + i + '</b>' +
+        '<span class="gs-dp-gems">' + icon('#i-gem') + '<b>' + def.gems + '</b></span>' +
+        '<i class="gs-dp-pct">' + def.goldPct + '%</i></span>';
     }
-    let freezeCls = '';
-    let freezeText = 'Заморозка: есть';
-    if (info.freezeUsed) {
-      freezeCls = ' fire';
-      freezeText = 'Заморозка сработает';
-    } else if (!info.freezeAvailable) {
-      freezeCls = ' used';
-      freezeText = 'Заморозка использована';
+
+    const sub = claimed
+      ? ('Сегодня уже получено · день ' + cycleDay + ' из 7')
+      : (dailyReady
+        ? ('День ' + nextDay + ' из 7 · заходи каждый день')
+        : ('День ' + cycleDay + ' из 7'));
+
+    let gotHtml = '';
+    if (claimed) {
+      const got = info.lastReward || info.reward || {};
+      const g = Math.max(0, Math.floor(Number(got.gems) || 0));
+      const gold = Math.max(0, Math.floor(Number(got.gold) || 0));
+      const elixir = Math.max(0, Math.floor(Number(got.elixir) || 0));
+      const gotText = 'Получено: +' + g + ' ' + gemWord(g) +
+        ' · +' + fmtBig(gold) + ' золота · +' + fmtBig(elixir) + ' эфира';
+      gotHtml = '  <div class="gs-dp-got">' + esc(gotText) + '</div>\n';
     }
-    const sub = dailyReady
-      ? (info.claimedToday
-        ? 'Серия за сегодня отмечена · +2 базовых'
-        : 'День ' + (info.nextDay || 1) + ' из 7 · серия растёт')
-      : ('Сегодня отмечено · день ' + (info.cycleDay || 1) + ' из 7');
-    const ariaSeries = 'Серия подарка дня: ' + completed + ' из 7, ' +
-      (dailyReady ? 'следующий день ' + (info.nextDay || 1) : 'сегодня уже получен');
+
+    const ariaSeries = 'Подарок дня: ' + completed + ' из 7, ' +
+      (claimed ? 'сегодня получен день ' + currentDay : 'следующий день ' + nextDay);
     return [
       '<div class="gs-gift gs-daily' + (dailyReady ? ' ready' : ' off') + '" data-tone="green">',
       '  <div class="gs-gift-head">',
@@ -1012,12 +1069,12 @@
       '    </div>',
       '    <div class="gs-gift-reward">' + icon('#i-gem') + '<b>+' + rewardGems + '</b></div>',
       '  </div>',
-      '  <div class="gs-streak" role="img" aria-label="' + esc(ariaSeries) + '">' + cells + '</div>',
-      '  <div class="gs-streak-meta">',
-      '    <span class="gs-freeze' + freezeCls + '">' + esc(freezeText) + '</span>',
-      '    <span>+' + Math.max(0, Number(next.xp) || 0) + ' опыта</span>',
+      '  <div class="gs-dp-grid" role="img" aria-label="' + esc(ariaSeries) + '">' + cells + '</div>',
+      '  <div class="gs-dp-meta">',
+      '    <span>Золото и эфир: ' + pct + '% от склада</span>',
+      '    <span class="gs-dp-reset">Пропустил день — неделя начнётся заново</span>',
       '  </div>',
-      '  ' + dailyBtn,
+      gotHtml + '  ' + dailyBtn,
       '</div>'
     ].join('');
   }
@@ -1027,18 +1084,23 @@
 
   function finishDailyClaim(res, panel, S) {
     if (!res || !res.ok) {
-      toast((res && res.error) || 'Не сейчас', 'bad', '#i-clock');
+      if (res && res.already) {
+        sfx('click');
+      } else {
+        toast((res && res.error) || 'Не сейчас', 'bad', '#i-clock');
+      }
       rerender(panel);
       return;
     }
     if (!res.already) {
-      const gems = Math.max(0, Number(res.gems) || 2);
+      const rw = (res && res.reward && typeof res.reward === 'object') ? res.reward : {};
+      const gems = Math.max(0, Number(res.gems != null ? res.gems : rw.gems) || 0);
+      const gold = Math.max(0, Number(res.gold != null ? res.gold : rw.gold) || 0);
+      const elixir = Math.max(0, Number(res.elixir != null ? res.elixir : rw.elixir) || 0);
       sfx('coin');
-      let msg = '+' + gems + ' ' + gemWord(gems) + '!';
-      if (res.freezeUsed) msg += ' · Заморозка спасла серию';
-      else if (res.day === 7 && res.cosmetic && res.cosmetic.title) {
-        msg += ' · ' + res.cosmetic.title;
-      }
+      let msg = '+' + gems + ' ' + gemWord(gems) +
+        ' · +' + fmtBig(gold) + ' золота · +' + fmtBig(elixir) + ' эфира';
+      if (res.day) msg = 'День ' + res.day + ': ' + msg;
       toast(msg, 'gem', '#i-gem');
       if (UI.refresh) { try { UI.refresh(); } catch (e) { /* ignore */ } }
     } else {
@@ -1297,13 +1359,21 @@
     const thDef = Sky.Data && Sky.Data.buildings && Sky.Data.buildings.citadel;
     const thName = (thDef && thDef.name) || 'Цитадель';
 
-    /* подарок дня + 7-дневная серия */
-    const dailyReady = S.dailyAvailable ? S.dailyAvailable() : false;
-    const dailyUntil = dailyReady ? 0 : (g.lastDaily || 0) + DAILY_COOLDOWN;
-    const dailyInfo = dailyStreakInfo();
+    /* подарок дня: недельный цикл 7 дней, один клейм в московские сутки */
+    const dailyInfo = dailyPrizeInfo();
+    const dailyReady = (S && typeof S.dailyAvailable === 'function')
+      ? !!S.dailyAvailable()
+      : !dailyInfo.claimedToday;
+    const dailyDeadlineMsk = (dailyInfo && Number(dailyInfo.nextMidnight) > 0)
+      ? Number(dailyInfo.nextMidnight) : nextMskMidnightMs();
+    const dailyUntil = dailyReady ? 0 : localDeadline(dailyDeadlineMsk);
+    const localNow = Date.now();
     const dailyBtn = dailyReady
       ? buttonHTML({ label: 'Забрать', icon: '#i-gem', act: 'daily', enabled: true, kind: 'btn-green', cls: 'gs-gift-btn' })
-      : buttonHTML({ until: dailyUntil, enabled: false, kind: 'btn-dark', icon: '#i-clock', cls: 'gs-gift-btn' });
+      : buttonHTML({
+        until: dailyUntil > localNow ? dailyUntil : localNow + 1000,
+        enabled: false, kind: 'btn-dark', icon: '#i-clock', cls: 'gs-gift-btn'
+      });
     const dailyCard = dailyCardHTML(dailyInfo, dailyReady, dailyUntil, dailyBtn);
 
     /* реклама +2: кулдаун claimAd — час, дневной лимит 5 показов */

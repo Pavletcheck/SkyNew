@@ -680,15 +680,24 @@
     return localClaimAllRewards();
   };
 
-  /* Подарок дня — существующий ежедневный подарок State (2 алмаза/20ч).
-     Отдельного «подарка в gemShop» нет: не дублируем и не создаём новых валют. */
+  /* Подарок дня — ежедневный приз входа (недельный цикл 7 дней, один
+     клейм в московские сутки). Онлайн идёт через Sky.Retention/сервер,
+     офлайн — локальный фолбэк через тот же Retention. */
   P.dailyGiftAvailable = function () {
     const S = stateApi();
-    if (!S || typeof S.dailyAvailable !== 'function' || !S.game) return false;
+    if (!S || !S.game) return false;
+    if (S.dailyPrizePlan) {
+      return !safeCall(function () { return S.dailyPrizePlan().claimedToday; }, true);
+    }
+    if (typeof S.dailyAvailable !== 'function') return false;
     return !!safeCall(function () { return S.dailyAvailable(); }, false);
   };
 
   P.claimDailyGift = function () {
+    const Ret = root.Sky && root.Sky.Retention;
+    if (Ret && typeof Ret.claimDailyGift === 'function') {
+      return Ret.claimDailyGift();
+    }
     const S = stateApi();
     if (!S || typeof S.claimDaily !== 'function') return { ok: false, error: 'Нет игры' };
     return S.claimDaily();

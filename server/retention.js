@@ -1,5 +1,6 @@
 /* SkyNew — серверная логика удержания (retention):
- *   1) 7-дневная серия подарка дня (streak:*)
+ *   1) ежедневный приз входа: недельный цикл 7 дней (login:YYYY-MM-DD:day,
+ *      ядро в server/daily_prize.js; заморозки нет, пропуск сбрасывает цикл)
  *   2) «Подарок возвращения» и 3 возвратных дела (return:gift:* / return:quest:*)
  *   3) «Первая неделя» для новичков после обучения (onboard:*)
  *
@@ -10,11 +11,14 @@
  * Все награды бесплатные, детерминированные и идемпотентные: ключ
  * разбирается по каталогу, награда фиксирована сервером, повторный claim
  * не начисляет дважды. Косметика — только оформление (allowlist).
+ * Старые ключи streak:* (включая :f) и поле giftStreak v1 остаются
+ * читаемыми для совместимости сейвов, но новые выдачи по ним не идут.
  */
 'use strict';
 
 const timeModule = require('./time.js');
 const cosmetics = require('./cosmetics.js');
+const dailyPrize = require('./daily_prize.js');
 
 const MSK_OFFSET_MS = 3 * 3600 * 1000;
 const DAY_MS = 24 * 3600 * 1000;
@@ -22,22 +26,8 @@ const HOUR_MS = 3600 * 1000;
 const MAX_TIMESTAMP = 4102444800000;
 const MAX_COUNTER = 1e9;
 
-const STREAK_CYCLE = 7;
-
-/* Подарок дня: базовые +2 алмаза сохранены в каждом дне.
-   Дни 1–6: суммарно +10 дополнительных алмазов (2/2/2/2/2/3 всего),
-   остальное — опыт и небольшие ресурсы. День 7: +7 алмазов (всего 9),
-   опыт и ресурсы. Титулов за удержание нет (косметика удержания — только
-   метка возвращения). */
-const STREAK_DAYS = [
-  { day: 1, reward: { gems: 2, gold: 0, elixir: 0, dark: 0, xp: 10 } },
-  { day: 2, reward: { gems: 3, gold: 100, elixir: 0, dark: 0, xp: 15 } },
-  { day: 3, reward: { gems: 4, gold: 150, elixir: 0, dark: 0, xp: 15 } },
-  { day: 4, reward: { gems: 4, gold: 0, elixir: 150, dark: 0, xp: 20 } },
-  { day: 5, reward: { gems: 4, gold: 200, elixir: 0, dark: 0, xp: 20 } },
-  { day: 6, reward: { gems: 5, gold: 0, elixir: 200, dark: 0, xp: 25 } },
-  { day: 7, reward: { gems: 9, gold: 300, elixir: 0, dark: 0, xp: 40 } }
-];
+const STREAK_CYCLE = dailyPrize.CYCLE;
+const DAILY_PRIZE_DAYS = dailyPrize.DAYS;
 
 const RETURN_MIN_ABSENCE_MS = 3 * DAY_MS;
 const RETURN_COOLDOWN_MS = 30 * DAY_MS;
@@ -120,27 +110,15 @@ function serverNow() {
 }
 
 function dayKeyOf(ms) {
-  const n = Number.isFinite(Number(ms)) ? Number(ms) : serverNow();
-  try {
-    if (timeModule && typeof timeModule.serverDayKey === 'function') {
-      const k = timeModule.serverDayKey(n);
-      if (typeof k === 'string' && k) return k;
-    }
-  } catch (e) { /* fallback */ }
-  return new Date(n + MSK_OFFSET_MS).toISOString().slice(0, 10);
+  return dailyPrize.dayKeyOf(ms);
 }
 
 function dayMs(dayKey) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dayKey || ''))) return NaN;
-  const t = Date.parse(String(dayKey) + 'T00:00:00+03:00');
-  return Number.isFinite(t) ? t : NaN;
+  return dailyPrize.dayMs(dayKey);
 }
 
 function diffDays(a, b) {
-  const ta = dayMs(a);
-  const tb = dayMs(b);
-  if (!Number.isFinite(ta) || !Number.isFinite(tb)) return NaN;
-  return Math.round((tb - ta) / DAY_MS);
+  return dailyPrize.diffDays(a, b);
 }
 
 /* ------------------------------------------------------------------ */
@@ -195,153 +173,20 @@ function progressOf(save, base, stat) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Серия подарка дня                                                    */
+/* Ежедневный приз входа (недельный цикл 7 дней)                       */
 /* ------------------------------------------------------------------ */
 
-function parseStreakEntries(save, record) {
-  const byKey = {};
-  function addFrom(ledger, server) {
-    if (!isPlainObject(ledger)) return;
-    for (const k in ledger) {
-      if (!hasOwn(ledger, k) || !ledger[k]) continue;
-      const m = /^streak:(\d{4}-\d{2}-\d{2}):([1-7])(:f)?$/.exec(k);
-      if (!m) continue;
-      if (!Number.isFinite(dayMs(m[1]))) continue;
-      const entry = ledger[k];
-      const at = isPlainObject(entry) ? Number(entry.at) || dayMs(m[1]) : dayMs(m[1]);
-      const prev = byKey[k];
-      if (!prev || (server && !prev.server) || at > prev.at) {
-        byKey[k] = {
-          key: k,
-          date: m[1],
-          day: Number(m[2]),
-          freeze: !!m[3],
-          at: Number.isFinite(at) ? at : 0,
-          server: !!server
-        };
-      }
-    }
-  }
-  if (record && isPlainObject(record.economy) && isPlainObject(record.economy.ledger)) {
-    addFrom(record.economy.ledger, true);
-  }
-  addFrom(ledgerOf(save), false);
-  const list = Object.keys(byKey).map(function (k) { return byKey[k]; });
-  list.sort(function (a, b) {
-    if (a.date !== b.date) return a.date < b.date ? -1 : 1;
-    if (a.day !== b.day) return a.day - b.day;
-    return a.at - b.at;
-  });
-  // Одна запись на дату (канонический ключ).
-  const byDate = [];
-  for (const e of list) {
-    const last = byDate[byDate.length - 1];
-    if (last && last.date === e.date) byDate[byDate.length - 1] = e;
-    else byDate.push(e);
-  }
-  return byDate;
+function deriveDailyPrizePlan(save, record, nowMs) {
+  return dailyPrize.derivePlan(save, record, nowMs);
 }
 
-function freezeAvailableFromEntries(entries) {
-  if (!Array.isArray(entries) || !entries.length) return true;
-  const latest = entries[entries.length - 1];
-  if (latest.day === STREAK_CYCLE) return true; // цикл завершён, новый начнётся с чистой заморозкой
-  let start = -1;
-  for (let i = entries.length - 1; i >= 0; i--) {
-    if (entries[i].day === 1) { start = i; break; }
-  }
-  const current = start >= 0 ? entries.slice(start) : entries.slice();
-  for (const e of current) if (e.freeze) return false;
-  return true;
-}
-
+/* Совместимые имена: старый код/тесты могли звать deriveStreakPlan/streakInfo. */
 function deriveStreakPlan(save, record, nowMs) {
-  const now = Number.isFinite(Number(nowMs)) ? Number(nowMs) : serverNow();
-  const today = dayKeyOf(now);
-  const entries = parseStreakEntries(save, record);
-  const latest = entries.length ? entries[entries.length - 1] : null;
-  const freezeAvailable = freezeAvailableFromEntries(entries);
-  if (!latest) {
-    return {
-      today: today, entries: entries, last: null, claimedToday: false,
-      cycleDay: 0, completedDays: 0, nextDay: 1, freezeAvailable: true,
-      freezeUsed: false, freezeAfter: true, gapDays: 0, key:
-        'streak:' + today + ':1', reward: cleanReward(STREAK_DAYS[0].reward),
-      cosmetic: cosmeticInfo(STREAK_DAYS[0].cosmetic)
-    };
-  }
-  if (latest.date === today) {
-    const cycleDay = latest.day;
-    const nextDay = cycleDay === STREAK_CYCLE ? 1 : cycleDay + 1;
-    const dayDef = STREAK_DAYS[cycleDay - 1] || STREAK_DAYS[0];
-    return {
-      today: today, entries: entries, last: latest, claimedToday: true,
-      cycleDay: cycleDay, completedDays: cycleDay, nextDay: nextDay,
-      freezeAvailable: freezeAvailable, freezeUsed: false,
-      freezeAfter: cycleDay === STREAK_CYCLE ? true : freezeAvailable,
-      gapDays: 0, key: 'streak:' + today + ':' + cycleDay +
-        (latest.freeze ? ':f' : ''),
-      reward: cleanReward(dayDef.reward), cosmetic: cosmeticInfo(dayDef.cosmetic)
-    };
-  }
-  let gap = diffDays(latest.date, today);
-  if (!Number.isFinite(gap) || gap < 1) gap = 1;
-  let nextDay;
-  let freezeUsed = false;
-  if (gap === 1) {
-    nextDay = latest.day === STREAK_CYCLE ? 1 : latest.day + 1;
-  } else if (gap === 2 && latest.day !== STREAK_CYCLE && freezeAvailable) {
-    /* Пропущен ровно один московский день — тратим заморозку (1 раз за цикл). */
-    nextDay = latest.day + 1;
-    freezeUsed = true;
-  } else {
-    /* Пропуск без заморозки начинает новую серию с дня 1. */
-    nextDay = 1;
-  }
-  const dayDef = STREAK_DAYS[nextDay - 1] || STREAK_DAYS[0];
-  const key = 'streak:' + today + ':' + nextDay + (freezeUsed ? ':f' : '');
-  const freezeAfter = (nextDay === STREAK_CYCLE || nextDay === 1)
-    ? true : (freezeUsed ? false : freezeAvailable);
-  return {
-    today: today, entries: entries, last: latest, claimedToday: false,
-    cycleDay: nextDay, completedDays: nextDay - 1,
-    nextDay: nextDay, freezeAvailable: freezeAvailable,
-    freezeUsed: freezeUsed, freezeAfter: freezeAfter, gapDays: gap,
-    key: key, reward: cleanReward(dayDef.reward),
-    cosmetic: cosmeticInfo(dayDef.cosmetic)
-  };
+  return deriveDailyPrizePlan(save, record, nowMs);
 }
 
-function resolveStreakKey(text, now) {
-  const m = /^streak:(\d{4}-\d{2}-\d{2}):([1-7])(:f)?$/.exec(text);
-  if (!m) return null;
-  if (!Number.isFinite(dayMs(m[1]))) return { ok: false, error: 'bad_key' };
-  const day = Number(m[2]);
-  const def = STREAK_DAYS[day - 1];
-  if (!def) return { ok: false, error: 'unknown_reward' };
-  const key = 'streak:' + m[1] + ':' + day + (m[3] ? ':f' : '');
-  return {
-    ok: true, retention: true, kind: 'streak', id: String(day), key: key,
-    date: m[1], day: day, freezeFlag: !!m[3],
-    reward: cleanReward(def.reward),
-    cosmetic: cosmeticInfo(def.cosmetic),
-    meta: { kind: 'streak', day: day, date: m[1], freeze: !!m[3] }
-  };
-}
-
-function eligibilityStreak(spec, save, now, record) {
-  if (!isPlainObject(save)) return { ok: false, error: 'not_eligible', reason: 'no_save' };
-  const today = dayKeyOf(now);
-  if (spec.date !== today) return { ok: false, error: 'not_eligible', reason: 'day' };
-  const plan = deriveStreakPlan(save, record || null, now);
-  if (plan.claimedToday) return { ok: false, error: 'not_eligible', reason: 'day' };
-  if (spec.day !== plan.nextDay) {
-    return { ok: false, error: 'not_eligible', reason: 'streak' };
-  }
-  if (!!spec.freezeFlag !== !!plan.freezeUsed) {
-    return { ok: false, error: 'not_eligible', reason: 'streak' };
-  }
-  return { ok: true };
+function dailyPrizeReward(day, save) {
+  return dailyPrize.rewardForDay(day, save);
 }
 
 /* ------------------------------------------------------------------ */
@@ -590,7 +435,8 @@ function applyOnboard(save, spec, nowTs) {
 
 function isRetentionKey(text) {
   return typeof text === 'string' &&
-    (text.indexOf('streak:') === 0 ||
+    (text.indexOf('login:') === 0 ||
+      text.indexOf('streak:') === 0 ||
       text.indexOf('return:') === 0 ||
       text.indexOf('onboard:') === 0);
 }
@@ -598,16 +444,21 @@ function isRetentionKey(text) {
 function isRetentionSpec(spec) {
   if (!spec || typeof spec !== 'object') return false;
   if (spec.retention === true) return true;
-  return spec.kind === 'streak' || spec.kind === 'return_gift' ||
+  return spec.kind === 'daily_prize' || spec.kind === 'streak' ||
+    spec.kind === 'return_gift' ||
     spec.kind === 'return_quest' || spec.kind === 'onboard';
 }
 
 function resolveKey(text, nowMs) {
   const now = Number.isFinite(Number(nowMs)) ? Number(nowMs) : serverNow();
   const key = String(text == null ? '' : text);
-  if (key.indexOf('streak:') === 0) {
-    const spec = resolveStreakKey(key, now);
+  if (key.indexOf('login:') === 0) {
+    const spec = dailyPrize.resolveKey(key, now);
     if (spec) return spec;
+  }
+  if (key.indexOf('streak:') === 0) {
+    /* Старые ключи серии с заморозкой больше не выдаются. */
+    return { ok: false, error: 'bad_key' };
   }
   if (key.indexOf('return:gift:') === 0) {
     const spec = resolveReturnGiftKey(key, now);
@@ -627,8 +478,10 @@ function resolveKey(text, nowMs) {
 function specFromKind(kind, id, nowMs) {
   const now = Number.isFinite(Number(nowMs)) ? Number(nowMs) : serverNow();
   const rawId = id == null ? '' : String(id);
+  if (kind === 'daily_prize') {
+    return dailyPrize.specFromKind(kind, id, now);
+  }
   if (kind === 'streak') {
-    if (rawId.indexOf('streak:') === 0) return resolveKey(rawId, now);
     return { ok: false, error: 'bad_key' };
   }
   if (kind === 'return') {
@@ -654,7 +507,7 @@ function specFromKind(kind, id, nowMs) {
 function eligibility(spec, save, nowMs, record) {
   const now = Number.isFinite(Number(nowMs)) ? Number(nowMs) : serverNow();
   if (!spec || !spec.ok) return { ok: false, error: (spec && spec.error) || 'bad_key' };
-  if (spec.kind === 'streak') return eligibilityStreak(spec, save, now, record);
+  if (spec.kind === 'daily_prize') return dailyPrize.eligibility(spec, save, now, record);
   if (spec.kind === 'return_gift') return eligibilityReturnGift(spec, save, now, record);
   if (spec.kind === 'return_quest') return eligibilityReturnQuest(spec, save, now);
   if (spec.kind === 'onboard') return eligibilityOnboard(spec, save, now, record);
@@ -665,18 +518,8 @@ function applyClaim(save, record, spec, nowMs) {
   const now = Number.isFinite(Number(nowMs)) ? Number(nowMs) : serverNow();
   const nowTs = Math.floor(now);
   if (!isPlainObject(save)) return { ok: false, error: 'not_eligible', reason: 'no_save' };
-  if (spec.kind === 'streak') {
-    const plan = deriveStreakPlan(save, record, now);
-    const freezeAfter = (spec.day === STREAK_CYCLE || spec.day === 1)
-      ? true : (spec.freezeFlag ? false : plan.freezeAvailable);
-    save.giftStreak = {
-      v: 1,
-      lastDay: spec.date,
-      day: spec.day,
-      freezeAvailable: freezeAfter
-    };
-    save.lastDaily = nowTs;
-    return { ok: true };
+  if (spec.kind === 'daily_prize') {
+    return dailyPrize.applyClaim(save, record, spec, now);
   }
   if (spec.kind === 'return_gift') {
     return applyReturnGift(save, record, spec, nowTs);
@@ -737,6 +580,10 @@ function validateGiftStreak(raw) {
   return true;
 }
 
+function validateDailyPrize(raw) {
+  return dailyPrize.validateDailyPrize(raw);
+}
+
 function validateReturnGift(raw) {
   if (!isPlainObject(raw)) return false;
   if (raw.v != null && (typeof raw.v !== 'number' || raw.v !== 1)) return false;
@@ -776,6 +623,7 @@ function validateOnboard(raw) {
 
 function validateSaveFields(save) {
   if (!isPlainObject(save)) return true;
+  if (save.dailyPrize != null && !validateDailyPrize(save.dailyPrize)) return 'save_bad_daily_prize';
   if (save.giftStreak != null && !validateGiftStreak(save.giftStreak)) return 'save_bad_gift_streak';
   if (save.returnGift != null && !validateReturnGift(save.returnGift)) return 'save_bad_return_gift';
   if (save.onboard != null && !validateOnboard(save.onboard)) return 'save_bad_onboard';
@@ -783,7 +631,8 @@ function validateSaveFields(save) {
 }
 
 const CATALOG = {
-  streakDays: STREAK_DAYS,
+  dailyPrize: dailyPrize.CATALOG,
+  streakDays: DAILY_PRIZE_DAYS,
   return: {
     minAbsenceMs: RETURN_MIN_ABSENCE_MS,
     cooldownMs: RETURN_COOLDOWN_MS,
@@ -796,7 +645,8 @@ const CATALOG = {
 
 module.exports = {
   STREAK_CYCLE,
-  STREAK_DAYS,
+  STREAK_DAYS: DAILY_PRIZE_DAYS,
+  DAILY_PRIZE_DAYS,
   RETURN_MIN_ABSENCE_MS,
   RETURN_COOLDOWN_MS,
   RETURN_META_WINDOW_MS,
@@ -808,8 +658,13 @@ module.exports = {
   CATALOG,
   cleanReward,
   currentCounters,
+  deriveDailyPrizePlan,
   deriveStreakPlan,
-  parseStreakEntries,
+  dailyPrizeReward,
+  dailyPrizeCapacity: dailyPrize.storageCapacityOfSave,
+  dailyPrizeAlready: dailyPrize.alreadyReward,
+  reconcileDailyPrize: dailyPrize.reconcileOnPut,
+  parseLoginEntries: dailyPrize.parseLoginEntries,
   lastReturnClaimAt,
   onboardClaims,
   isRetentionKey,
@@ -819,10 +674,13 @@ module.exports = {
   eligibility,
   applyClaim,
   noteActivity,
+  validateDailyPrize,
   validateGiftStreak,
   validateReturnGift,
   validateOnboard,
   validateSaveFields,
+  dailyPrizeInternals: dailyPrize,
   dayKeyOf,
+  dayMs,
   serverNow
 };

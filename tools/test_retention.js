@@ -18,6 +18,8 @@ const retention = require('../server/retention.js');
 const economics = require('../server/economy.js');
 const serverCosmetics = require('../server/cosmetics.js');
 const analyticsServer = require('../server/analytics.js');
+const eventsModule = require('../server/events.js');
+const plausibility = require('../server/plausibility.js');
 const metrics = require('../tools/metrics.js');
 const { CloudStore } = require('../server/cloud.js');
 const { createPaymentsServer } = require('../server/payments.js');
@@ -65,20 +67,23 @@ function makeSave(overrides) {
 /* 1. Каталог и чистые функции                                         */
 /* ================================================================== */
 function catalogTests() {
-  ok('каталог серии: 7 дней', retention.STREAK_DAYS.length === 7);
-  const extra16 = retention.STREAK_DAYS.slice(0, 6)
-    .reduce((s, d) => s + Math.max(0, d.reward.gems - 2), 0);
-  ok('дни 1–6: суммарно +10…15 доп. алмазов', extra16 >= 10 && extra16 <= 15, extra16);
-  ok('день 7: 6–8 доп. алмазов и без нового титула',
-    retention.STREAK_DAYS[6].reward.gems - 2 >= 6 &&
-    retention.STREAK_DAYS[6].reward.gems - 2 <= 8 &&
-    !retention.STREAK_DAYS[6].cosmetic &&
-    retention.STREAK_DAYS.every((d) => d.reward.gems >= 2),
-    retention.STREAK_DAYS[6]);
+  const days = retention.DAILY_PRIZE_DAYS;
+  const expected = [
+    { day: 1, gems: 1, goldPct: 5, elixirPct: 5 },
+    { day: 2, gems: 1, goldPct: 6, elixirPct: 6 },
+    { day: 3, gems: 2, goldPct: 8, elixirPct: 8 },
+    { day: 4, gems: 3, goldPct: 10, elixirPct: 10 },
+    { day: 5, gems: 4, goldPct: 11, elixirPct: 11 },
+    { day: 6, gems: 7, goldPct: 13, elixirPct: 13 },
+    { day: 7, gems: 10, goldPct: 15, elixirPct: 15 }
+  ];
+  ok('каталог подарка дня: 7 дней, финальная таблица владельца',
+    JSON.stringify(days) === JSON.stringify(expected), days);
+  ok('в наградах подарка дня нет опыта, мрака и косметики',
+    days.every((d) => d.cosmetic == null && d.xp == null && d.dark == null));
   ok('косметика удержания: badge_returner в allowlist, title_streak_keeper удалён',
-    serverCosmetics.isAllowed('badge_returner', 'badge') &&
     !serverCosmetics.isAllowed('title_streak_keeper') &&
-    !serverCosmetics.isAllowed('title_streak_keeper', 'title') &&
+    serverCosmetics.isAllowed('badge_returner', 'badge') &&
     serverCosmetics.ITEMS.filter((it) => it.source === 'retention')
       .every((it) => it.kind !== 'title'),
     serverCosmetics.ALLOWLIST);
@@ -97,24 +102,45 @@ function catalogTests() {
     retention.RETURN_SHIELD_HOURS === 4, retention.RETURN_GIFT_REWARD);
 
   ok('валидация additive-полей: мусор отклоняется',
+    retention.validateSaveFields({ dailyPrize: { day: 99 } }) === 'save_bad_daily_prize' &&
+    retention.validateSaveFields({ dailyPrize: { v: 1, lastDay: '2026-02-31', day: 1 } }) === 'save_bad_daily_prize' &&
+    retention.validateSaveFields({ dailyPrize: { v: 1, lastDay: '2026-12-18', day: -1 } }) === 'save_bad_daily_prize' &&
     retention.validateSaveFields({ giftStreak: { day: 99 } }) === 'save_bad_gift_streak' &&
     retention.validateSaveFields({ returnGift: { active: 'yes' } }) === 'save_bad_return_gift' &&
     retention.validateSaveFields({ onboard: { step: 8 } }) === 'save_bad_onboard' &&
     retention.validateSaveFields({ onboard: { step: 7, base: { tasks: -1 } } }) === 'save_bad_onboard' &&
+    retention.validateSaveFields({ dailyPrize: { v: 1, lastDay: '2026-12-18', day: 3 } }) === '' &&
     retention.validateSaveFields({ giftStreak: { v: 1, lastDay: '2026-12-18', day: 3, freezeAvailable: true } }) === '');
-  ok('resolveKey: streak/onboard/return и канонические ключи',
-    economics.resolveKey('streak:2026-12-18:3', Date.parse('2026-12-18T10:00:00+03:00')).key === 'streak:2026-12-18:3' &&
-    economics.resolveKey('streak:2026-12-18:3:f', Date.parse('2026-12-18T10:00:00+03:00')).freezeFlag === true &&
-    economics.resolveKey('onboard:7', Date.parse('2026-12-18T10:00:00+03:00')).reward.gems === 5 &&
-    economics.resolveKey('return:gift:2026-12-18', Date.parse('2026-12-18T10:00:00+03:00')).shieldHours === 4 &&
-    economics.resolveKey('return:quest:2026-12-18:collect', Date.parse('2026-12-18T10:00:00+03:00')).reward.gems === 1 &&
-    economics.resolveKey('onboard:8', Date.now()).ok === false &&
-    economics.resolveKey('streak:bad:1', Date.now()).ok === false);
 
-  const plan0 = retention.deriveStreakPlan(makeSave(), null, Date.parse('2026-12-18T10:00:00+03:00'));
-  ok('план серии на пустом сейве: день 1, заморозка есть',
-    plan0.nextDay === 1 && plan0.freezeAvailable === true && plan0.freezeUsed === false &&
-    plan0.key === 'streak:2026-12-18:1', plan0);
+  const tNow = Date.parse('2026-12-18T10:00:00+03:00');
+  const loginSpec = economics.resolveKey('login:2026-12-18:1', tNow);
+  ok('resolveKey: login:<date>:<day> и канонические ключи',
+    loginSpec.ok && loginSpec.kind === 'daily_prize' && loginSpec.key === 'login:2026-12-18:1' &&
+    loginSpec.reward.gems === 1 && loginSpec.goldPct === 5 &&
+    economics.resolveKey('login:2026-12-18:7', tNow).goldPct === 15 &&
+    economics.resolveKey('login:2026-02-31:1', tNow).ok === false &&
+    economics.resolveKey('login:2026-12-18:8', tNow).ok === false &&
+    economics.resolveKey('onboard:7', tNow).reward.gems === 5 &&
+    economics.resolveKey('return:gift:2026-12-18', tNow).shieldHours === 4 &&
+    economics.resolveKey('return:quest:2026-12-18:collect', tNow).reward.gems === 1 &&
+    economics.resolveKey('onboard:8', Date.now()).ok === false &&
+    economics.resolveKey('streak:2026-12-18:3:f', tNow).ok === false);
+
+  const plan0 = retention.deriveDailyPrizePlan(makeSave(), null, tNow);
+  ok('план подарка дня на пустом сейве: день 1, без заморозки',
+    plan0.nextDay === 1 && plan0.reset === false &&
+    plan0.key === 'login:2026-12-18:1' && plan0.reward.gems === 1 &&
+    plan0.reward.gold === 0 && plan0.reward.elixir === 0, plan0);
+  ok('ключи login:* не считаются делами Совета/Приказа (снежинка council)',
+    eventsModule.activitySnapshot({
+      rewardLedger: {
+        'login:2026-12-18:1': { at: 1, reward: { gems: 1, gold: 100, elixir: 100 } },
+        'login:2026-12-17:1': { at: 1, reward: { gems: 1, gold: 100, elixir: 100 } }
+      }
+    }).tasks === 0 &&
+    eventsModule.activitySnapshot({
+      rewardLedger: { 'daily:2026-12-18:collect': { at: 1, reward: { gems: 2 } } }
+    }).tasks === 1);
 
   const rec = { updated_at: new Date(Date.parse('2026-12-10T10:00:00Z')).toISOString() };
   const noted = retention.noteActivity(rec, Date.parse('2026-12-14T10:00:00Z'));
@@ -122,6 +148,57 @@ function catalogTests() {
     noted && rec.returnMeta && rec.returnMeta.absentMs >= 3 * DAY_MS && rec.returnMeta.claimedAt === 0, rec.returnMeta);
   const rec2 = { updated_at: new Date(Date.parse('2026-12-13T10:00:00Z')).toISOString() };
   ok('noteActivity: <3 дней — окна нет', !retention.noteActivity(rec2, Date.parse('2026-12-14T10:00:00Z')) && !rec2.returnMeta);
+
+  /* Plausibility: честный офлайн-сейв не флагуется, прыжки/будущее/минус — да. */
+  const goodSave = makeSave({
+    buildings: [
+      { uid: 1, type: 'citadel', x: 20, y: 20, level: 1 },
+      { uid: 2, type: 'gold_barn', x: 17, y: 27, level: 1 },
+      { uid: 3, type: 'ether_storage', x: 24, y: 27, level: 1 }
+    ],
+    nextUid: 4,
+    rewardLedger: {
+      'login:2026-12-17:1': { at: Date.parse('2026-12-17T10:00:00+03:00'), reward: { gems: 1, gold: 125, elixir: 125 } }
+    },
+    dailyPrize: { v: 1, lastDay: '2026-12-17', day: 1 }
+  });
+  const goodEval = plausibility.evaluateSave(goodSave, { nowMs: tNow });
+  ok('plausibility: честный dailyPrize день 1 не помечен',
+    goodEval.suspicious === false, goodEval);
+
+  const jump = makeSave({
+    rewardLedger: {},
+    dailyPrize: { v: 1, lastDay: '2026-12-17', day: 7 }
+  });
+  const jumpEval = plausibility.evaluateSave(jump, { nowMs: tNow });
+  ok('plausibility: day=7 без истории предыдущих дней помечен',
+    jumpEval.suspicious === true && jumpEval.flags.includes('daily_prize_history'), jumpEval);
+
+  const future = makeSave({
+    rewardLedger: {},
+    dailyPrize: { v: 1, lastDay: '2026-12-25', day: 1 }
+  });
+  const futureEval = plausibility.evaluateSave(future, { nowMs: tNow });
+  ok('plausibility: будущая дата dailyPrize помечена',
+    futureEval.suspicious === true && futureEval.flags.includes('daily_prize_future'), futureEval);
+
+  const oldGood = makeSave({
+    rewardLedger: {
+      'streak:2026-12-17:1': { at: 1, reward: { gems: 2 } },
+      'streak:2026-12-18:2:f': { at: 1, reward: { gems: 3 } }
+    },
+    giftStreak: { v: 1, lastDay: '2026-12-18', day: 2, freezeAvailable: false }
+  });
+  const oldGoodEval = plausibility.evaluateSave(oldGood, { nowMs: tNow });
+  ok('plausibility: старый честный giftStreak v1 и streak:*:f не помечены',
+    oldGoodEval.suspicious === false, oldGoodEval);
+  const oldJump = makeSave({
+    rewardLedger: {},
+    giftStreak: { v: 1, lastDay: '2026-12-18', day: 7, freezeAvailable: true }
+  });
+  const oldJumpEval = plausibility.evaluateSave(oldJump, { nowMs: tNow });
+  ok('plausibility: старый giftStreak day=7 без истории помечен',
+    oldJumpEval.suspicious === true && oldJumpEval.flags.includes('gift_streak_history'), oldJumpEval);
 }
 
 /* ================================================================== */
@@ -191,87 +268,255 @@ async function serverTests() {
   }
 
   try {
-    /* ---------------- серия 7 дней ---------------- */
+    /* ---------------- ежедневный приз входа: 7 дней подряд ---------------- */
     {
-      const p = await newPlayer();
+      const storageSave = {
+        buildings: [
+          { uid: 1, type: 'citadel', x: 20, y: 20, level: 1 },
+          { uid: 2, type: 'gold_barn', x: 17, y: 27, level: 1 },
+          { uid: 3, type: 'ether_storage', x: 24, y: 27, level: 1 }
+        ],
+        nextUid: 4
+      };
+      const p = await newPlayer(storageSave);
       let save = (await p.get()).save;
-      let plan = retention.deriveStreakPlan(save, null, fakeNow);
+      const capGold = retention.dailyPrizeCapacity(save, 'gold');
+      const capElixir = retention.dailyPrizeCapacity(save, 'elixir');
+      ok('сервер: вместимость складов TH1 (склад 1 ур.) = 2500',
+        capGold === 2500 && capElixir === 2500, { capGold, capElixir });
+
+      const pcts = [5, 6, 8, 10, 11, 13, 15];
+      const gemsByDay = [1, 1, 2, 3, 4, 7, 10];
+      let plan = retention.deriveDailyPrizePlan(save, null, fakeNow);
       let r = await p.claim(plan.key);
-      ok('серия день 1: +2 алмаза, +10 опыта, ключ streak:D:1',
+      const day1Gold = Math.floor(2500 * 5 / 100);
+      ok('день 1: 1 алмаз + 5% золота/эфира от склада, ключ login:D:1',
         r.status === 200 && r.json.ok === true && r.json.already === false &&
-        r.json.reward.gems === 2 && r.json.reward.xp === 10 &&
-        r.json.save.rewardLedger['streak:2026-12-18:1'] &&
-        r.json.save.giftStreak.day === 1 && r.json.save.giftStreak.lastDay === '2026-12-18' &&
-        r.json.save.lastDaily === Math.floor(fakeNow), r.json && r.json.reward);
+        r.json.reward.gems === 1 && r.json.reward.gold === day1Gold &&
+        r.json.reward.elixir === day1Gold && r.json.reward.xp === 0 && r.json.reward.dark === 0 &&
+        r.json.save.rewardLedger['login:2026-12-18:1'] &&
+        r.json.save.dailyPrize.day === 1 && r.json.save.dailyPrize.lastDay === '2026-12-18' &&
+        r.json.save.resources.gold === 1000 + day1Gold &&
+        r.json.save.resources.elixir === 1000 + day1Gold,
+        r.json && { reward: r.json.reward, dp: r.json.save && r.json.save.dailyPrize });
+
+      const rec1 = server.cloud._read(p.player);
+      ok('сервер: точная награда и запись в record.economy.ledger',
+        rec1.economy && rec1.economy.ledger['login:2026-12-18:1'] &&
+        rec1.economy.ledger['login:2026-12-18:1'].reward.gold === day1Gold,
+        rec1.economy && rec1.economy.ledger);
 
       r = await p.claim(plan.key);
-      ok('серия: повторный claim в тот же день → already, без дубля',
-        r.status === 200 && r.json.ok === true && r.json.already === true);
+      ok('повторный claim в те же сутки → already с сохранённым reward и save',
+        r.status === 200 && r.json.ok === true && r.json.already === true &&
+        r.json.reward.gems === 1 && r.json.reward.gold === day1Gold &&
+        r.json.reward.elixir === day1Gold && !!r.json.save, r.json);
       save = (await p.get()).save;
-      ok('серия: алмазы не удвоились', save.resources.gems === 2, save.resources.gems);
+      ok('повторный claim: ресурсы не удвоились',
+        save.resources.gems === 1 && save.resources.gold === 1000 + day1Gold &&
+        save.resources.elixir === 1000 + day1Gold, save.resources);
 
-      // Нельзя перескочить день/дату.
-      r = await p.claim('streak:2026-12-18:2');
-      ok('серия: чужой день того же дня → 403 not_eligible',
+      r = await p.claim('login:2026-12-18:2');
+      ok('неверный день той же даты → 403 not_eligible',
         r.status === 403 && r.json.error === 'not_eligible', r.json);
-      r = await p.claim('streak:2026-12-17:2');
-      ok('серия: прошедшая дата → 403 not_eligible',
-        r.status === 403 && r.json.error === 'not_eligible', r.json);
+      r = await p.claim('login:2026-12-17:2');
+      ok('прошедшая дата → 403 not_eligible day',
+        r.status === 403 && r.json.error === 'not_eligible' && r.json.reason === 'day', r.json);
+      r = await p.claim('login:2026-12-19:1');
+      ok('будущая дата → 403 not_eligible day',
+        r.status === 403 && r.json.error === 'not_eligible' && r.json.reason === 'day', r.json);
 
-      let gemsTotal = 2;
-      let xpTotal = 10;
+      let gemsTotal = 1;
+      let goldTotal = 1000 + day1Gold;
+      let elixirTotal = 1000 + day1Gold;
       for (let day = 2; day <= 7; day++) {
         fakeNow += DAY_MS;
         save = (await p.get()).save;
-        plan = retention.deriveStreakPlan(save, null, fakeNow);
-        if (plan.nextDay !== day) {
-          ok('серия день ' + day + ': план совпадает', false, plan);
+        plan = retention.deriveDailyPrizePlan(save, server.cloud._read(p.player), fakeNow);
+        if (plan.nextDay !== day || plan.reset) {
+          ok('день ' + day + ': план совпадает', false, plan);
           break;
         }
         r = await p.claim(plan.key);
-        const def = retention.STREAK_DAYS[day - 1];
-        gemsTotal += def.reward.gems;
-        xpTotal += def.reward.xp;
-        ok('серия день ' + day + ': награда и прогресс',
+        const pct = pcts[day - 1];
+        const addGold = Math.floor(2500 * pct / 100);
+        const addGems = gemsByDay[day - 1];
+        gemsTotal += addGems;
+        goldTotal += addGold;
+        elixirTotal += addGold;
+        ok('день ' + day + ': ' + addGems + ' алм. + ' + pct + '% золота/эфира (' + addGold + ')',
           r.status === 200 && r.json.ok === true && r.json.already === false &&
-          r.json.reward.gems === def.reward.gems && r.json.reward.xp === def.reward.xp &&
-          r.json.save.giftStreak.day === day &&
-          r.json.save.resources.gems === gemsTotal && r.json.save.xp === xpTotal,
-          { day, r: r.json && r.json.reward, gems: r.json && r.json.save && r.json.save.resources.gems });
+          r.json.reward.gems === addGems && r.json.reward.gold === addGold &&
+          r.json.reward.elixir === addGold && r.json.reward.xp === 0 &&
+          r.json.save.dailyPrize.day === day &&
+          r.json.save.resources.gems === gemsTotal &&
+          r.json.save.resources.gold === goldTotal &&
+          r.json.save.resources.elixir === elixirTotal,
+          { day, reward: r.json && r.json.reward, dp: r.json && r.json.save && r.json.save.dailyPrize,
+            res: r.json && r.json.save && r.json.save.resources });
       }
       const dayKey7 = retention.dayKeyOf(fakeNow);
       save = (await p.get()).save;
-      ok('серия: за 7 дней 31 алмаз и 145 опыта; титул дня 7 в ledger',
-        gemsTotal === 31 && xpTotal === 145 && save.xp === 145 &&
-        !!save.rewardLedger['streak:' + dayKey7 + ':7'] &&
-        save.giftStreak.day === 7 && save.giftStreak.freezeAvailable === true,
-        { gemsTotal, xpTotal, ledger: Object.keys(save.rewardLedger) });
+      ok('за 7 дней: 28 алмазов, 1700 золота и 1700 эфира, без титула/косметики',
+        gemsTotal === 28 && goldTotal === 2700 && elixirTotal === 2700 &&
+        save.xp === 0 && save.dailyPrize.day === 7 &&
+        !!save.rewardLedger['login:' + dayKey7 + ':7'] &&
+        !save.rewardLedger['login:' + dayKey7 + ':7'].meta?.cosmetic &&
+        !(save.cosmetics && save.cosmetics.title_streak_keeper),
+        { gemsTotal, goldTotal, elixirTotal, ledger: Object.keys(save.rewardLedger) });
+      const rec7 = server.cloud._read(p.player);
+      ok('record.economy.ledger: 7 ключей login:* с точными суммами',
+        Object.keys(rec7.economy.ledger).filter((k) => k.indexOf('login:') === 0).length === 7 &&
+        rec7.economy.ledger['login:' + dayKey7 + ':7'].reward.gems === 10 &&
+        rec7.economy.ledger['login:' + dayKey7 + ':7'].reward.gold === 375);
 
-      // Заморозка: после завершённого цикла начинаем день 1, пропускаем один день.
+      // После 7-го дня следующий день — новый цикл с дня 1.
       fakeNow += DAY_MS;
       save = (await p.get()).save;
-      plan = retention.deriveStreakPlan(save, null, fakeNow);
+      plan = retention.deriveDailyPrizePlan(save, server.cloud._read(p.player), fakeNow);
       r = await p.claim(plan.key);
-      ok('серия: новый цикл после дня 7 начинается с дня 1',
-        r.status === 200 && plan.nextDay === 1 && r.json.reward.gems === 2, plan);
-      fakeNow += 2 * DAY_MS; // пропущен ровно один московский день
+      ok('после дня 7 новый цикл начинается с дня 1',
+        r.status === 200 && plan.nextDay === 1 && plan.reset === true &&
+        r.json.reward.gems === 1 && r.json.reward.gold === 125, plan);
+
+      // Пропуск дня: сброс на день 1, ключ со днём 2 отклоняется.
+      fakeNow += 2 * DAY_MS;
       save = (await p.get()).save;
-      plan = retention.deriveStreakPlan(save, null, fakeNow);
-      ok('заморозка: пропуск 1 дня продолжает серию (день 2, :f)',
-        plan.nextDay === 2 && plan.freezeUsed === true && /:f$/.test(plan.key), plan);
-      r = await p.claim('streak:' + plan.today + ':2'); // без :f — должно быть отклонено
-      ok('заморозка: ключ без :f отклонён', r.status === 403 && r.json.error === 'not_eligible', r.json);
+      plan = retention.deriveDailyPrizePlan(save, server.cloud._read(p.player), fakeNow);
+      const wrongKey = 'login:' + plan.today + ':2';
+      r = await p.claim(wrongKey);
+      ok('пропуск дня: день 2 после пропуска → 403 not_eligible streak',
+        plan.nextDay === 1 && plan.reset === true && r.status === 403 &&
+        r.json.error === 'not_eligible' && r.json.reason === 'streak', { plan, r: r.json });
       r = await p.claim(plan.key);
-      ok('заморозка: ключ с :f выдан, заморозка израсходована',
-        r.status === 200 && r.json.ok === true && r.json.save.giftStreak.freezeAvailable === false &&
-        r.json.save.rewardLedger[plan.key], r.json && r.json.save && r.json.save.giftStreak);
-      fakeNow += 2 * DAY_MS; // ещё один пропуск, заморозки уже нет
-      save = (await p.get()).save;
-      plan = retention.deriveStreakPlan(save, null, fakeNow);
-      ok('без заморозки: пропуск начинает новую серию с дня 1',
-        plan.nextDay === 1 && plan.freezeUsed === false, plan);
-      r = await p.claim(plan.key);
-      ok('без заморозки: день 1 выдан', r.status === 200 && r.json.save.giftStreak.day === 1, r.json && r.json.save && r.json.save.giftStreak);
+      ok('пропуск дня: новый цикл начислен с дня 1',
+        r.status === 200 && r.json.reward.gems === 1 && r.json.save.dailyPrize.day === 1,
+        r.json && r.json.save && r.json.save.dailyPrize);
+    }
+
+    /* ---------------- МСК-полночь, пустые склады, офлайн-сверка, подделка ---------------- */
+    {
+      fakeNow = Date.parse('2026-12-19T23:59:30+03:00');
+      const p = await newPlayer({ buildings: [{ uid: 1, type: 'citadel', x: 20, y: 20, level: 1 }], nextUid: 2 });
+      let r = await p.claim('login:2026-12-19:1');
+      ok('МСК-полночь: клейм за 30 с до полуночи — день 1, складов нет → 0 ресурсов, алмаз есть',
+        r.status === 200 && r.json.reward.gems === 1 &&
+        r.json.reward.gold === 0 && r.json.reward.elixir === 0, r.json && r.json.reward);
+      r = await p.claim('login:2026-12-19:1');
+      ok('МСК-полночь: повтор в те же сутки → already', r.status === 200 && r.json.already === true);
+      fakeNow += 60 * 1000; // 00:00:30 следующего московского дня
+      r = await p.claim('login:2026-12-20:1');
+      ok('МСК-полночь: после полуночи старый день отклонён',
+        r.status === 403 && r.json.error === 'not_eligible', r.json);
+      r = await p.claim('login:2026-12-20:2');
+      ok('МСК-полночь: в новые сутки доступен день 2',
+        r.status === 200 && r.json.reward.gems === 1, r.json && r.json.reward);
+    }
+
+    /* Офлайн-фолбэк → sync без дубля и продолжение серии */
+    {
+      fakeNow = Date.parse('2026-12-18T10:00:00+03:00');
+      const p = await newPlayer({
+        buildings: [
+          { uid: 1, type: 'citadel', x: 20, y: 20, level: 1 },
+          { uid: 2, type: 'gold_barn', x: 17, y: 27, level: 1 },
+          { uid: 3, type: 'ether_storage', x: 24, y: 27, level: 1 }
+        ],
+        nextUid: 4
+      });
+      const todayKey = retention.dayKeyOf(fakeNow);
+      let save = (await p.get()).save;
+      const reward = retention.dailyPrizeReward(1, save);
+      await p.putSave((s) => {
+        s.resources.gems += reward.gems;
+        s.resources.gold += reward.gold;
+        s.resources.elixir += reward.elixir;
+        s.rewardLedger['login:' + todayKey + ':1'] = { at: fakeNow, reward: reward };
+        s.dailyPrize = { v: 1, lastDay: todayKey, day: 1 };
+      });
+      const rec = server.cloud._read(p.player);
+      ok('офлайн→sync: честный локальный клейм импортирован в record.economy.ledger без флага',
+        rec.economy && rec.economy.ledger['login:' + todayKey + ':1'] &&
+        !(rec.trust && rec.trust.suspicious), { trust: rec.trust, eco: rec.economy });
+      let r = await p.claim('login:' + todayKey + ':1');
+      ok('офлайн→sync: повторный claim → already, точные суммы не удваиваются',
+        r.status === 200 && r.json.already === true &&
+        r.json.reward.gems === reward.gems && r.json.reward.gold === reward.gold &&
+        r.json.save.resources.gems === reward.gems &&
+        r.json.save.resources.gold === 1000 + reward.gold,
+        r.json && { already: r.json.already, reward: r.json.reward, res: r.json.save && r.json.save.resources });
+      fakeNow += DAY_MS;
+      const nextKey = 'login:' + retention.dayKeyOf(fakeNow) + ':2';
+      r = await p.claim(nextKey);
+      ok('офлайн→sync: на следующий день серия продолжается (день 2)',
+        r.status === 200 && r.json.already === false && r.json.reward.gems === 1 &&
+        r.json.reward.gold === Math.floor(2500 * 6 / 100), r.json && { status: r.status, j: r.json && r.json.error, reward: r.json && r.json.reward });
+    }
+
+    /* Поддельный день 7 без серии */
+    {
+      fakeNow = Date.parse('2026-12-18T10:00:00+03:00');
+      const p = await newPlayer({
+        buildings: [
+          { uid: 1, type: 'citadel', x: 20, y: 20, level: 1 },
+          { uid: 2, type: 'gold_barn', x: 17, y: 27, level: 1 },
+          { uid: 3, type: 'ether_storage', x: 24, y: 27, level: 1 }
+        ],
+        nextUid: 4
+      });
+      const today = retention.dayKeyOf(fakeNow);
+      const prev = retention.dailyPrizeInternals.addDaysKey(today, -1);
+      let save = (await p.get()).save;
+      const fakeReward = retention.dailyPrizeReward(7, save);
+      await p.putSave((s) => {
+        s.resources.gems += fakeReward.gems;
+        s.resources.gold += fakeReward.gold;
+        s.resources.elixir += fakeReward.elixir;
+        s.rewardLedger['login:' + prev + ':7'] = { at: fakeNow - DAY_MS, reward: fakeReward };
+        s.dailyPrize = { v: 1, lastDay: prev, day: 7 };
+      });
+      const rec = server.cloud._read(p.player);
+      ok('подделка: day=7 без предыдущих дней помечен plausibility (daily_prize_history)',
+        rec.trust && rec.trust.suspicious === true &&
+        rec.trust.flags.includes('daily_prize_history') &&
+        !(rec.economy && rec.economy.ledger['login:' + prev + ':7']),
+        rec.trust);
+      const spec7 = economics.resolveKey('login:' + today + ':7', fakeNow);
+      const elig7 = retention.eligibility(spec7, save, fakeNow, { economy: { ledger: {} } });
+      ok('подделка: сервер не выдаёт день 7 без серии в ledger',
+        elig7.ok === false && elig7.error === 'not_eligible' && elig7.reason === 'streak', elig7);
+      const before = (await p.get()).save.resources;
+      const r = await p.claim('login:' + today + ':7');
+      ok('подделка: HTTP claim отклонён (flagged), начисления нет',
+        r.status === 403 && r.json.ok === false &&
+        (r.json.error === 'flagged' || r.json.error === 'not_eligible'),
+        r.json);
+      const after = (await p.get()).save.resources;
+      ok('подделка: ресурсы не изменились', JSON.stringify(after) === JSON.stringify(before));
+    }
+
+    /* Старые сейвы giftStreak v1 / streak:*:f */
+    {
+      fakeNow = Date.parse('2026-12-18T10:00:00+03:00');
+      const p = await newPlayer();
+      const today = retention.dayKeyOf(fakeNow);
+      const prev = retention.dailyPrizeInternals.addDaysKey(today, -1);
+      await p.putSave((s) => {
+        s.giftStreak = { v: 1, lastDay: today, day: 2, freezeAvailable: false };
+        s.rewardLedger['streak:' + prev + ':1'] = { at: fakeNow - DAY_MS, reward: { gems: 2 } };
+        s.rewardLedger['streak:' + today + ':2:f'] = { at: fakeNow - HOUR_MS, reward: { gems: 3 } };
+        delete s.dailyPrize;
+      });
+      const g = await p.get();
+      ok('старый сейв: giftStreak v1 и streak:*:f читаются без ошибок, награды не откатываются',
+        g.save.giftStreak.day === 2 && g.save.giftStreak.freezeAvailable === false &&
+        !!g.save.rewardLedger['streak:' + today + ':2:f'] &&
+        !!g.save.rewardLedger['streak:' + prev + ':1']);
+      let r = await p.claim('streak:' + today + ':2:f');
+      ok('старый ключ streak:*:f больше не выдаётся', r.status === 400 && r.json.ok === false, r.json);
+      r = await p.claim('login:' + today + ':1');
+      ok('новый приз на старом сейве стартует с дня 1', r.status === 200 && r.json.reward.gems === 1,
+        r.json && { status: r.status, err: r.json && r.json.error, reward: r.json && r.json.reward });
     }
 
     /* ---------------- возврат ---------------- */
@@ -528,6 +773,7 @@ function clientTests() {
     g.xpAwards = {};
     g.lastDaily = 0;
     g.shieldUntil = 0;
+    g.dailyPrize = { v: 1, lastDay: '', day: 0 };
     g.giftStreak = { v: 1, lastDay: '', day: 0, freezeAvailable: true };
     g.returnGift = {
       v: 1, active: false, day: '', lastClaimAt: 0, serverActiveAt: 0,
@@ -547,12 +793,15 @@ function clientTests() {
       resources: { gold: 10, elixir: 10, dark: 0, gems: 10 }, stats: {}, obstacles: []
     };
     const g = Schema.normalize(Object.assign({}, base, {
+      dailyPrize: { v: 1, lastDay: '2026-12-18', day: '4' },
       giftStreak: { v: 1, lastDay: '2026-12-18', day: '4', freezeAvailable: 0 },
       returnGift: { v: 1, active: 1, day: '2026-12-18', lastClaimAt: '123', serverActiveAt: '-5', base: { collected: -3, troopsTrained: '4', wins: 2 } },
       onboard: { v: 1, step: '2', startedAt: '100', completedAt: 0, introShown: 1, base: { collected: '5', attacks: 1 } },
       oldField: { keep: true }
     }));
     ok('schema: additive-поля удержания нормализуются',
+      g.dailyPrize && g.dailyPrize.v === 1 && g.dailyPrize.lastDay === '2026-12-18' &&
+      g.dailyPrize.day === 4 &&
       g.giftStreak && g.giftStreak.lastDay === '2026-12-18' && g.giftStreak.day === 4 &&
       g.giftStreak.freezeAvailable === true &&
       g.returnGift && g.returnGift.active === false && g.returnGift.lastClaimAt === 123 &&
@@ -561,76 +810,193 @@ function clientTests() {
       g.onboard && g.onboard.step === 2 && g.onboard.startedAt === 100 &&
       g.onboard.introShown === false && g.onboard.base.collected === 5 &&
       g.onboard.base.attacks === 1 && g.oldField && g.oldField.keep === true,
-      { gs: g.giftStreak, rg: g.returnGift, ob: g.onboard });
+      { dp: g.dailyPrize, gs: g.giftStreak, rg: g.returnGift, ob: g.onboard });
     ok('schema: старый сейв без полей валиден',
-      Schema.validate(base) && !Schema.normalize(base).giftStreak);
+      Schema.validate(base) && !Schema.normalize(base).giftStreak &&
+      !Schema.normalize(base).dailyPrize);
     ok('schema: мусор в полях отклоняется',
+      Schema.problem(Object.assign({}, base, { dailyPrize: { day: 99 } })) === 'bad_daily_prize' &&
+      Schema.problem(Object.assign({}, base, { dailyPrize: { v: 1, lastDay: '2026-02-31', day: 1 } })) === 'bad_daily_prize' &&
+      Schema.problem(Object.assign({}, base, { dailyPrize: { v: 1, lastDay: '2026-12-18', day: -1 } })) === 'bad_daily_prize' &&
       Schema.problem(Object.assign({}, base, { giftStreak: { day: 99 } })) === 'bad_gift_streak' &&
       Schema.problem(Object.assign({}, base, { returnGift: { active: 'x' } })) === 'bad_return_gift' &&
       Schema.problem(Object.assign({}, base, { onboard: { step: 8 } })) === 'bad_onboard' &&
       Schema.validate(Object.assign({}, base, {
+        dailyPrize: { v: 1, lastDay: '2026-12-18', day: 2 },
         giftStreak: { v: 1, lastDay: '2026-12-18', day: 2, freezeAvailable: true },
         returnGift: { v: 1, active: true, day: '2026-12-18', lastClaimAt: 1, serverActiveAt: 2, base: { collected: 0, troopsTrained: 0, wins: 0 } },
         onboard: { v: 1, step: 3, startedAt: 1, completedAt: 0, introShown: false, base: { collected: 1, troopsTrained: 0, attacks: 0, wins: 0, buildLevels: 1, tasks: 0 } }
       })));
   }
 
-  /* --- офлайн-серия 7 дней --- */
+  /* --- серверный и клиентский расчёт вместимости совпадают --- */
+  {
+    const cases = [];
+    // TH1 без складов и со складами 1 ур.
+    cases.push({ th: 1, barns: [], ethers: [] });
+    cases.push({ th: 1, barns: [1], ethers: [1] });
+    // TH3: склад 4 ур. (доступен на TH3)
+    cases.push({ th: 3, barns: [4], ethers: [4] });
+    // TH5: склады 6 ур.
+    cases.push({ th: 5, barns: [6, 6], ethers: [6, 6] });
+    // TH8: склады 8 ур. (225k)
+    cases.push({ th: 8, barns: [8, 8, 8], ethers: [8, 8, 8] });
+    // TH10: максимум 4×11 ур. = 8.5M
+    cases.push({ th: 10, barns: [11, 11, 11, 11], ethers: [11, 11, 11, 11] });
+    let uid = 1;
+    let allMatch = true;
+    const mismatch = [];
+    for (const c of cases) {
+      const buildings = [{ uid: uid++, type: 'citadel', x: 20, y: 20, level: c.th }];
+      let bx = 0, by = 0;
+      for (const lvl of c.barns) buildings.push({ uid: uid++, type: 'gold_barn', x: bx, y: by, level: lvl });
+      for (const lvl of c.ethers) buildings.push({ uid: uid++, type: 'ether_storage', x: bx, y: by, level: lvl });
+      const testSave = {
+        v: 1, name: 'Тест', playerId: 'b'.repeat(32), nextUid: uid,
+        buildings: buildings, resources: { gold: 0, elixir: 0, dark: 0, gems: 0 },
+        stats: {}, obstacles: []
+      };
+      const prevGame = S.game;
+      S.game = testSave;
+      const cg = S.capacity('gold');
+      const ce = S.capacity('elixir');
+      S.game = prevGame;
+      const sg = retention.dailyPrizeCapacity(testSave, 'gold');
+      const se = retention.dailyPrizeCapacity(testSave, 'elixir');
+      if (cg !== sg || ce !== se) {
+        allMatch = false;
+        mismatch.push({ c, cg, sg, ce, se });
+      }
+      const d1 = retention.dailyPrizeReward(1, testSave);
+      const d7 = retention.dailyPrizeReward(7, testSave);
+      if (d1.gold !== Math.floor(cg * 5 / 100) || d1.elixir !== Math.floor(ce * 5 / 100) ||
+          d7.gold !== Math.floor(cg * 15 / 100) || d7.elixir !== Math.floor(ce * 15 / 100) ||
+          d1.gems !== 1 || d7.gems !== 10) {
+        allMatch = false;
+        mismatch.push({ c, d1, d7 });
+      }
+    }
+    ok('вместимость и награда дня: сервер == клиент на разных TH/складах',
+      allMatch, mismatch);
+  }
+
+  /* --- офлайн-подарок дня: недельный цикл 7 дней --- */
   {
     nowRef.value = Date.parse('2026-12-18T10:00:00+03:00');
     const g = fresh();
     g.xp = 1001; // выше порога уровня, чтобы не вмешивались награды за уровень
+    const pcts = [5, 6, 8, 10, 11, 13, 15];
+    const gemsByDay = [1, 1, 2, 3, 4, 7, 10];
+    const capGold = S.capacity('gold');
+    const capElixir = S.capacity('elixir');
+    ok('клиент: стартовые склады дают вместимость 2500/2500',
+      capGold === 2500 && capElixir === 2500, { capGold, capElixir });
     let expectGems = 0;
-    let expectXp = 1001;
+    let expectGold = 0;
+    let expectElixir = 0;
     for (let day = 1; day <= 7; day++) {
       if (day > 1) nowRef.value += DAY_MS;
-      const info = R.streakInfo();
-      ok('клиент серия день ' + day + ': план',
-        info.nextDay === day && info.claimedToday === false, info);
+      const info = R.dailyPrizeInfo();
+      ok('клиент день ' + day + ': план',
+        info.nextDay === day && info.claimedToday === false &&
+        info.reset === false, info);
       const r = R.claimDailyGift();
-      const def = retention.STREAK_DAYS[day - 1];
-      expectGems += def.reward.gems;
-      expectXp += def.reward.xp;
-      ok('клиент серия день ' + day + ': офлайн-начисление через ledger',
-        r && r.ok === true && r.gems === def.reward.gems && r.day === day &&
-        g.resources.gems === expectGems && g.xp === expectXp &&
-        !!g.rewardLedger['streak:' + info.today + ':' + day] &&
-        g.giftStreak.day === day,
-        { r, gems: g.resources.gems, xp: g.xp, ledger: Object.keys(g.rewardLedger) });
+      const addGold = Math.floor(capGold * pcts[day - 1] / 100);
+      const addElixir = Math.floor(capElixir * pcts[day - 1] / 100);
+      const addGems = gemsByDay[day - 1];
+      expectGems += addGems;
+      expectGold += addGold;
+      expectElixir += addElixir;
+      ok('клиент день ' + day + ': офлайн-начисление через ledger',
+        r && r.ok === true && r.already === false && r.day === day &&
+        r.gems === addGems && r.gold === addGold && r.elixir === addElixir &&
+        g.resources.gems === expectGems && g.resources.gold === expectGold &&
+        g.resources.elixir === expectElixir &&
+        !!g.rewardLedger['login:' + info.today + ':' + day] &&
+        g.rewardLedger['login:' + info.today + ':' + day].reward.gold === addGold &&
+        g.dailyPrize.day === day && g.dailyPrize.lastDay === info.today,
+        { r, res: g.resources, dp: g.dailyPrize, ledger: Object.keys(g.rewardLedger) });
     }
-    ok('клиент серия: 31 алмаз и 145 опыта за 7 дней, титул за серию не выдаётся',
-      expectGems === 31 && expectXp === 1146 && g.xp === 1146 &&
+    ok('клиент: за 7 дней 28 алмазов, 1700 золота и 1700 эфира; титула/косметики нет',
+      expectGems === 28 && expectGold === 1700 && expectElixir === 1700 &&
+      g.resources.gems === 28 && g.resources.gold === 1700 && g.resources.elixir === 1700 &&
       !C.unlocked(g).includes('title_streak_keeper') &&
-      !C.item('title_streak_keeper'), C.unlocked(g));
-    const beforeGems = g.resources.gems;
+      !C.item('title_streak_keeper') &&
+      !g.rewardLedger['login:' + R.dailyPrizeInfo().today + ':7'].meta?.cosmetic,
+      { expectGems, expectGold, expectElixir, unlocked: C.unlocked(g) });
+    const before = JSON.stringify(g.resources);
     const dup = S.claimDaily();
-    ok('клиент серия: повторный claim в тот же день отклонён', dup.ok === false && g.resources.gems === beforeGems);
+    const dup2 = R.claimDailyGift();
+    ok('клиент: повторный claim в тот же день отклонён без начисления',
+      dup.ok === false && dup2.ok === false && JSON.stringify(g.resources) === before);
     const ledgerBefore = JSON.stringify(g.rewardLedger);
-    R.streakInfo();
-    ok('streakInfo — чистое чтение', JSON.stringify(g.rewardLedger) === ledgerBefore);
-
-    // Заморозка в офлайне.
+    R.dailyPrizeInfo();
+    ok('dailyPrizeInfo — чистое чтение', JSON.stringify(g.rewardLedger) === ledgerBefore);
+    ok('клиент: таймер после клейма — до следующей московской полуночи',
+      g.dailyPrize.lastDay === '2026-12-24' &&
+      S.dailyAvailable() === false &&
+      S.dailyLeft() > 0 && S.dailyLeft() <= 24 * 3600 &&
+      R.dailyPrizeInfo().nextMidnight === Date.parse('2026-12-25T00:00:00+03:00'));
+    // После дня 7 следующий день — новый цикл с дня 1.
     nowRef.value += DAY_MS;
     let r = R.claimDailyGift();
-    ok('клиент серия: после дня 7 новый цикл (день 1)', r.ok && r.day === 1 && r.gems === 2, r);
+    ok('клиент: после дня 7 новый цикл (день 1, reset)',
+      r.ok && r.day === 1 && r.gems === 1 && r.reset === true, r);
+    // Пропуск дня — сброс на день 1.
     nowRef.value += 2 * DAY_MS;
-    const plan = R.streakInfo();
-    ok('клиент заморозка: пропуск 1 дня → день 2, заморозка сработает',
-      plan.nextDay === 2 && plan.freezeUsed === true && plan.freezeAvailable === true, plan);
+    const plan = R.dailyPrizeInfo();
+    ok('клиент: пропуск дня → план дня 1, reset',
+      plan.nextDay === 1 && plan.reset === true && plan.gapDays === 2, plan);
     r = R.claimDailyGift();
-    ok('клиент заморозка: сработала, серия продолжена',
-      r.ok && r.day === 2 && r.freezeUsed === true && g.giftStreak.freezeAvailable === false, r);
-    nowRef.value += 2 * DAY_MS;
-    const p2 = R.streakInfo();
-    r = R.claimDailyGift();
-    ok('клиент заморозка: без заморозки новая серия с дня 1',
-      p2.nextDay === 1 && p2.freezeUsed === false && r.ok && r.day === 1, { p2, r });
-    ok('аналитика: login_streak_claim и streak_freeze_used записаны',
-      tracked.some((e) => e.name === 'login_streak_claim' && e.props.day === 1) &&
-      tracked.some((e) => e.name === 'streak_freeze_used'),
-      tracked.map((e) => e.name));
-    // Проверка «не по lastSeen»: lastSeen свежий, а серверная метка старая.
-    // (В офлайне используется только serverActiveAt.)
+    ok('клиент: после пропуска выдан день 1', r.ok && r.day === 1 && r.reset === true, r);
+    ok('аналитика: daily_prize_claim с day/gems/gold/elixir/reset, без заморозки',
+      tracked.some((e) => e.name === 'daily_prize_claim' && e.props.day === 1 &&
+        e.props.gems === 1 && e.props.gold === 125 && e.props.elixir === 125 &&
+        e.props.reset === true) &&
+      !tracked.some((e) => e.name === 'streak_freeze_used'),
+      tracked.map((e) => ({ n: e.name, p: e.props })));
+  }
+
+  /* --- время решения — через Sky.Economy.now()/offset --- */
+  {
+    nowRef.value = Date.parse('2026-12-18T23:30:00+03:00');
+    const g = fresh();
+    g.dailyPrize = { v: 1, lastDay: '2026-12-18', day: 1 };
+    Sky.Economy = { now: function () { return nowRef.value + 2 * HOUR_MS; } };
+    const info = R.dailyPrizeInfo();
+    ok('клиент: день считается по Sky.Economy.now() (МСК после полуночи)',
+      info.today === '2026-12-19' && info.claimedToday === false &&
+      info.nextDay === 2, { today: info.today, next: info.nextDay });
+    delete Sky.Economy;
+  }
+
+  /* --- старые сейвы: giftStreak v1 + streak:*:f загружаются без ошибок --- */
+  {
+    nowRef.value = Date.parse('2026-12-18T10:00:00+03:00');
+    const g = fresh();
+    g.giftStreak = { v: 1, lastDay: '2026-12-18', day: 2, freezeAvailable: false };
+    g.rewardLedger['streak:2026-12-17:1'] = { at: nowRef.value - DAY_MS, reward: { gems: 2 } };
+    g.rewardLedger['streak:2026-12-18:2:f'] = { at: nowRef.value - HOUR_MS, reward: { gems: 3 } };
+    delete g.dailyPrize;
+    S.save();
+    S.game = null;
+    S.load();
+    const loaded = S.game;
+    ok('клиент: старый сейв с giftStreak v1/streak:*:f загружен, dailyPrize добавлен по умолчанию',
+      loaded && loaded.giftStreak && loaded.giftStreak.day === 2 &&
+      loaded.giftStreak.freezeAvailable === false &&
+      loaded.rewardLedger['streak:2026-12-18:2:f'] &&
+      loaded.rewardLedger['streak:2026-12-17:1'] &&
+      loaded.dailyPrize && loaded.dailyPrize.v === 1 &&
+      loaded.dailyPrize.lastDay === '' && loaded.dailyPrize.day === 0,
+      { gs: loaded && loaded.giftStreak, dp: loaded && loaded.dailyPrize });
+    ok('клиент: старые награды не откатываются (запись streak:7 остаётся, удалённый титул не выдаётся)',
+      !C.unlocked({ rewardLedger: { 'streak:2026-12-10:7': { at: 1, reward: { gems: 9 } } } })
+        .includes('title_streak_keeper'));
+    const r = R.claimDailyGift();
+    ok('клиент: на старом сейве новый приз стартует с дня 1',
+      r.ok && r.day === 1 && r.gems === 1 &&
+      loaded.rewardLedger['login:2026-12-18:1'], { r, ledger: Object.keys(loaded.rewardLedger) });
   }
 
   /* --- офлайн подарок возвращения --- */
@@ -755,9 +1121,12 @@ function clientTests() {
     const gemsSrc = fs.readFileSync(path.join(ROOT, 'js/ui/gems.js'), 'utf8');
     const progressSrc = fs.readFileSync(path.join(ROOT, 'js/ui/progress_panel.js'), 'utf8');
     const indexSrc = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-    ok('gems.js: 7 ячеек серии, заморозка и вызов Retention.claimDailyGift',
-      /gs-streak-cell/.test(gemsSrc) && /Заморозка/.test(gemsSrc) &&
-      /claimDailyGift/.test(gemsSrc) && /for \(let i = 1; i <= 7; i\+\+\)/.test(gemsSrc));
+    ok('gems.js: 7 ячеек подарка дня с алмазами и процентами, без заморозки',
+      /gs-dp-cell/.test(gemsSrc) && /gs-dp-pct/.test(gemsSrc) &&
+      /DAILY_PRIZE_DAYS/.test(gemsSrc) && /claimDailyGift/.test(gemsSrc) &&
+      /Пропустил день/.test(gemsSrc) && /for \(let i = 1; i <= 7; i\+\+\)/.test(gemsSrc) &&
+      !/Заморозка/.test(gemsSrc) && !/Math\.max\(2/.test(gemsSrc) &&
+      !/freezeUsed/.test(gemsSrc) && !/20 \* HOUR/.test(gemsSrc));
     ok('progress_panel.js: компактная карточка «Первая неделя» и действие onboard-claim',
       /pg-onboard/.test(progressSrc) && /Первая неделя/.test(progressSrc) &&
       /data-pg-action="onboard-claim"/.test(progressSrc) &&
@@ -925,16 +1294,24 @@ function welcomeTests() {
 function analyticsAndMetricsTests() {
   const newEvents = [
     'return_visit', 'welcome_back_open', 'return_gift_claim',
-    'return_quest_complete', 'login_streak_claim', 'streak_freeze_used',
+    'return_quest_complete', 'daily_prize_claim', 'login_streak_claim',
     'onboard_step', 'onboard_complete'
   ];
   ok('словари аналитики: новые события на сервере',
     newEvents.every((n) => analyticsServer.EVENT_NAMES.has(n)),
     newEvents.filter((n) => !analyticsServer.EVENT_NAMES.has(n)));
+  ok('словари аналитики: мёртвая streak_freeze_used удалена',
+    !analyticsServer.EVENT_NAMES.has('streak_freeze_used'));
   const clientSrc = fs.readFileSync(path.join(ROOT, 'js/core/analytics.js'), 'utf8');
   ok('словарь клиента содержит новые события',
     newEvents.every((n) => new RegExp('\\b' + n + '\\s*:\\s*1').test(clientSrc)),
     newEvents.filter((n) => !new RegExp('\\b' + n + '\\s*:\\s*1').test(clientSrc)));
+  ok('клиентский словарь без streak_freeze_used',
+    !/\bstreak_freeze_used\s*:\s*1/.test(clientSrc));
+  const metricsSrc = fs.readFileSync(path.join(ROOT, 'tools/metrics.js'), 'utf8');
+  ok('metrics.js: нет мёртвой заморозки, есть метрика дня 7 и сбросов',
+    !/streakFreezeUsedEvents/.test(metricsSrc) && /dailyPrize/.test(metricsSrc) &&
+    /reachedDay7Players/.test(metricsSrc) && /resetEvents/.test(metricsSrc));
 
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'skynew-metrics-ret-'));
   const empty = metrics.collect(dir);
@@ -943,7 +1320,10 @@ function analyticsAndMetricsTests() {
     empty.retention.cohorts.d1.rate === 0 && empty.retention.cohorts.d7.rate === 0 &&
     empty.retention.funnel.firstBattleRate === 0 &&
     empty.retention.returns.shareAfter3Plus === 0 &&
-    empty.retention.streaks.activeShare7 === 0,
+    empty.retention.streaks.activeShare7 === 0 &&
+    empty.retention.dailyPrize.claimEvents === 0 &&
+    empty.retention.dailyPrize.reachedDay7Players === 0 &&
+    empty.retention.dailyPrize.resetEvents === 0,
     empty.retention);
 
   const adir = path.join(dir, 'analytics');
@@ -968,19 +1348,20 @@ function analyticsAndMetricsTests() {
   lines.push(ev(A, 'battle_start', 1, { mode: 'pve', platform: 'vk' }));
   lines.push(ev(A, 'battle_end', 1, { mode: 'pve', stars: 2, win: true, platform: 'vk' }));
   lines.push(ev(A, 'return_visit', 4, { days: 4, event_active: true, platform: 'vk' }));
-  lines.push(ev(A, 'login_streak_claim', 6, { day: 7, freeze_used: false, platform: 'vk' }));
+  lines.push(ev(A, 'daily_prize_claim', 1, { day: 1, gems: 1, gold: 425000, elixir: 425000, reset: false, platform: 'vk' }));
+  lines.push(ev(A, 'daily_prize_claim', 6, { day: 7, gems: 10, gold: 1275000, elixir: 1275000, reset: false, platform: 'vk' }));
   lines.push(ev(A, 'onboard_step', 7, { step: 7, gems: 5, xp: 25, platform: 'vk' }));
   lines.push(ev(A, 'onboard_complete', 7, { steps: 7, platform: 'vk' }));
   // B: первый день 1 дек; 8 дней подряд (серия 7+), но без туториала/боя.
   for (let off = 0; off <= 7; off++) {
     lines.push(ev(B, 'session_start', off, { new: off === 0, first_open: off === 0, tut: 1, platform: 'web' }));
   }
-  lines.push(ev(B, 'login_streak_claim', 2, { day: 3, freeze_used: false, platform: 'web' }));
+  lines.push(ev(B, 'daily_prize_claim', 2, { day: 3, gems: 2, gold: 118000, elixir: 118000, reset: false, platform: 'web' }));
   // C: первый день 10 дек; 2 дня подряд; туториал пройден, бой без победы.
   lines.push(ev(C, 'session_start', 9, { new: true, first_open: true, tut: 6, platform: 'web' }));
   lines.push(ev(C, 'session_start', 10, { new: false, first_open: false, tut: 6, platform: 'web' }));
   lines.push(ev(C, 'battle_start', 10, { mode: 'ai', platform: 'web' }));
-  lines.push(ev(C, 'streak_freeze_used', 10, { day: 2, platform: 'web' }));
+  lines.push(ev(C, 'daily_prize_claim', 10, { day: 1, gems: 1, gold: 0, elixir: 0, reset: true, platform: 'web' }));
   // Битая строка не должна ломать метрики.
   lines.push('{broken json');
   fs.writeFileSync(path.join(adir, '2026-12-01.jsonl'), lines.join('\n') + '\n');
@@ -1014,11 +1395,16 @@ function analyticsAndMetricsTests() {
     r.returns.multiDayPlayers === 3 && r.returns.returned3PlusPlayers === 1 &&
     r.returns.shareAfter3Plus === 0.3333 && r.returns.returnVisit3Events === 1,
     r.returns);
-  ok('metrics: серии 3+/7+ дней и заморозки',
+  ok('metrics: доживаемость до дня 7 и сбросы подарка дня',
+    r.dailyPrize.claimEvents === 4 && r.dailyPrize.playersClaimed === 3 &&
+    r.dailyPrize.reachedDay3Players === 2 && r.dailyPrize.reachedDay7Players === 1 &&
+    Math.abs(r.dailyPrize.day7ReachRate - 0.3333) < 0.001 &&
+    r.dailyPrize.resetEvents === 1 && r.dailyPrize.resetPlayers === 1 &&
     r.streaks.activeStreak3Players === 2 && r.streaks.activeStreak7Players === 1 &&
     r.streaks.claimDay3Players === 2 && r.streaks.claimDay7Players === 1 &&
-    r.streaks.streakFreezeUsedEvents === 1 && r.streaks.loginStreakClaimEvents === 2,
-    r.streaks);
+    r.streaks.dailyPrizeClaimEvents === 4 &&
+    !('streakFreezeUsedEvents' in r.streaks),
+    r.dailyPrize);
   ok('metrics: первая неделя и отсутствие PII/cid в выводе',
     r.onboard.startedPlayers === 1 && r.onboard.completedPlayers === 1 &&
     r.onboard.completeEvents === 1 &&
@@ -1040,15 +1426,30 @@ function cloudTests() {
     cloud.put(player, 0, base).ok === true);
   const g1 = cloud.get(player);
   const save = JSON.parse(JSON.stringify(g1.save));
-  save.giftStreak = { v: 1, lastDay: '2026-12-18', day: 3, freezeAvailable: false };
+  const today = retention.dayKeyOf(Date.now());
+  const prev = retention.dailyPrizeInternals.addDaysKey(today, -1);
+  save.dailyPrize = { v: 1, lastDay: today, day: 2 };
+  save.rewardLedger['login:' + prev + ':1'] = { at: Date.now() - DAY_MS, reward: { gems: 1, gold: 0, elixir: 0 } };
+  save.rewardLedger['login:' + today + ':2'] = { at: Date.now(), reward: { gems: 1, gold: 0, elixir: 0 } };
+  save.giftStreak = { v: 1, lastDay: today, day: 2, freezeAvailable: false };
+  save.rewardLedger['streak:' + prev + ':1'] = { at: Date.now() - DAY_MS, reward: { gems: 2 } };
+  save.rewardLedger['streak:' + today + ':2:f'] = { at: Date.now(), reward: { gems: 3 } };
   save.returnGift = { v: 1, active: true, day: '2026-12-18', lastClaimAt: 1000, serverActiveAt: 1000, base: { collected: 1, troopsTrained: 2, wins: 3 } };
   save.onboard = { v: 1, step: 4, startedAt: 100, completedAt: 0, introShown: true, base: { collected: 1, troopsTrained: 2, attacks: 3, wins: 4, buildLevels: 5, tasks: 6 } };
-  ok('cloud: валидные additive-поля сохраняются',
-    cloud.put(player, g1.rev, save).ok === true);
+  const put2 = cloud.put(player, g1.rev, save);
+  ok('cloud: валидные additive-поля (dailyPrize, giftStreak v1, returnGift, onboard) сохраняются',
+    put2.ok === true, put2);
   const g2 = cloud.get(player);
-  ok('cloud: additive-поля читаются обратно',
-    g2.save.giftStreak.day === 3 && g2.save.returnGift.active === true &&
-    g2.save.onboard.step === 4 && g2.save.onboard.introShown === true);
+  ok('cloud: additive-поля читаются обратно, старые ключи streak:*:f сохранены',
+    g2.save.dailyPrize.day === 2 && g2.save.dailyPrize.lastDay === today &&
+    g2.save.giftStreak.day === 2 && g2.save.returnGift.active === true &&
+    g2.save.onboard.step === 4 && g2.save.onboard.introShown === true &&
+    !!g2.save.rewardLedger['streak:' + today + ':2:f']);
+  const bad0 = JSON.parse(JSON.stringify(g2.save)); bad0.dailyPrize = { day: 99 };
+  ok('cloud: битый dailyPrize отклоняется', cloud.put(player, g2.rev, bad0).error === 'save_bad_daily_prize');
+  const bad0b = JSON.parse(JSON.stringify(g2.save)); bad0b.dailyPrize = { v: 1, lastDay: '2026-02-31', day: 1 };
+  ok('cloud: dailyPrize с несуществующей датой отклоняется',
+    cloud.put(player, g2.rev, bad0b).error === 'save_bad_daily_prize');
   const bad1 = JSON.parse(JSON.stringify(g2.save)); bad1.giftStreak = { day: 99 };
   ok('cloud: битый giftStreak отклоняется', cloud.put(player, g2.rev, bad1).error === 'save_bad_gift_streak');
   const bad2 = JSON.parse(JSON.stringify(g2.save)); bad2.returnGift = { active: 'x' };

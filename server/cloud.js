@@ -1486,6 +1486,10 @@ class CloudStore {
     next.rev = expected + 1;
     next.save = save;
     next.updated_at = now;
+    /* Офлайн-сверка ежедневного приза: переносим в серверный ledger только
+       честную цепочку login:* из save.rewardLedger, продолжающую серверную
+       историю (защита от поддельного дня 7 и дублей на втором устройстве). */
+    try { retentionModule.reconcileDailyPrize(save, next, Date.now()); } catch (e) { /* ignore */ }
     /* Проверка правдоподобности: не отклоняем сейв, только помечаем
        запись additive-полем trust и пересчитываем при каждой записи. */
     const trust = plausibility.evaluateSave(save, {

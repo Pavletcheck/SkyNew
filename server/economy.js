@@ -567,7 +567,10 @@ function normalizeKind(kind) {
   if (k === 'weekly' || k === 'weekly_task') return 'weekly';
   if (k === 'order' || k === 'daily_order' || k === 'dailyorder') return 'order';
   if (k === 'event' || k === 'ny' || k === 'ny2026' || k === 'event_ny26') return 'event';
-  if (k === 'streak' || k === 'dailygift' || k === 'login_streak') return 'streak';
+  if (k === 'login' || k === 'daily_prize' || k === 'dailyprize' ||
+      k === 'login_prize' || k === 'daily_gift' || k === 'dailygift' ||
+      k === 'login_streak') return 'daily_prize';
+  if (k === 'streak') return 'streak';
   if (k === 'return' || k === 'return_gift' || k === 'returngift') return 'return';
   if (k === 'return_quest' || k === 'returnquest') return 'return_quest';
   if (k === 'onboard' || k === 'onboarding' || k === 'first_week') return 'onboard';
@@ -589,7 +592,8 @@ function specFromBody(body, nowMs) {
     // Для порядка можно не передавать id — возьмём из префикса key или
     // потребуем id; здесь только мягкая нормализация чисел.
   }
-  if (kind === 'streak' || kind === 'return' || kind === 'return_quest' || kind === 'onboard') {
+  if (kind === 'daily_prize' || kind === 'streak' || kind === 'return' ||
+      kind === 'return_quest' || kind === 'onboard') {
     const rs = retentionModule.specFromKind(kind, id, now);
     if (rs && rs.ok) rs.reward = cleanReward(rs.reward);
     return rs || { ok: false, error: 'bad_key' };
@@ -817,6 +821,9 @@ function alreadyReward(spec, save, record, nowMs) {
     const entry = ledger[spec.key];
     return cleanReward(entry && entry.reward ? entry.reward : spec.reward);
   }
+  /* Новый ежедневный приз: локальный save.rewardLedger не доказательство —
+     только серверный ledger (офлайн-клеймы сверяются в cloud.put). */
+  if (spec.kind === 'daily_prize') return null;
   if (isPlainObject(save)) {
     if (isPlainObject(save.rewardLedger) && hasOwn(save.rewardLedger, spec.key) &&
         save.rewardLedger[spec.key]) {
@@ -891,6 +898,15 @@ function applyClaimInternal(save, record, spec, nowMs, cloudMaxBytes) {
      облако/игра продолжает работать; флаг снимается легитимным put). */
   if (record && isPlainObject(record.trust) && record.trust.suspicious === true) {
     return { ok: false, error: 'flagged', reason: 'untrusted_save' };
+  }
+  /* Ежедневный приз: дата — строго сегодняшняя московская, сумма
+     пересчитывается сервером по вместимости складов из save.buildings. */
+  if (spec.kind === 'daily_prize') {
+    const today = serverDayKey(now);
+    if (spec.date !== today) {
+      return { ok: false, error: 'not_eligible', reason: 'day' };
+    }
+    spec.reward = cleanReward(retentionModule.dailyPrizeReward(spec.day, save));
   }
   const stored = alreadyReward(spec, save, record, now);
   if (stored) {
@@ -1452,7 +1468,7 @@ async function handleEconomyRequest(req, res, url, config, cloud, store, corsHea
       reward: cleanReward(r.reward || spec.reward),
       kind: r.kind || spec.kind,
       id: r.id || spec.id,
-      meta: rMeta,
+      meta: rMeta || r.meta || spec.meta || null,
       cosmetic: rCos ? { kind: rCos.kind, id: rCos.id, title: rCos.title } : (spec.cosmetic || null),
       rev: upd.rev,
       save: mutatedSave

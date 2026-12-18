@@ -1,14 +1,15 @@
-/* SkyNew — клиентский слой удержания: 7-дневная серия подарка дня,
+/* SkyNew — клиентский слой удержания: ежедневный приз входа (недельный
+ * цикл 7 дней, ключи login:YYYY-MM-DD:day, пропуск сбрасывает цикл),
  * «Подарок возвращения» и «Первая неделя» после обучения.
  *
  * Источник наград онлайн — серверный идемпотентный каталог
  * (/economy/claim|sync), офлайн-фолбэк — локальные методы State с
- * Rewards.grantOnce и теми же ключами (streak:*, return:*, onboard:*).
+ * Rewards.grantOnce и теми же ключами (login:*, return:*, onboard:*).
  * Модуль безопасен без сети и без облака.
  *
  * API:
  *   Sky.Retention.init() / refresh()
- *   Sky.Retention.streakInfo() / claimDailyGift()
+ *   Sky.Retention.dailyPrizeInfo() / claimDailyGift()
  *   Sky.Retention.returnInfo() / claimReturnGift() / claimReturnQuest(id)
  *   Sky.Retention.onboardInfo() / claimOnboardStep()
  */
@@ -76,6 +77,22 @@
     return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
   }
 
+  function rewardGold(r) {
+    const n = Number(r && r.gold);
+    return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+  }
+
+  function rewardElixir(r) {
+    const n = Number(r && r.elixir);
+    return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+  }
+
+  function dayFromLoginKey(key) {
+    const m = /^login:(\d{4}-\d{2}-\d{2}):([1-7])$/.exec(String(key || ''));
+    if (!m) return null;
+    return { date: m[1], day: Number(m[2]) };
+  }
+
   function failResult(res) {
     const code = res && typeof res.error === 'string' ? res.error : '';
     let text = code || 'Не удалось получить награду';
@@ -88,102 +105,122 @@
     return { ok: false, error: text, code: code, reason: (res && res.reason) || '' };
   }
 
-  /* ---------------- серия подарка дня ---------------- */
+  /* ---------------- ежедневный приз входа ---------------- */
 
-  R.streakInfo = function () {
+  R.dailyPrizeInfo = function () {
     const S = stateApi();
-    if (!S || typeof S.streakPlan !== 'function' || !S.game) {
+    if (!S || typeof S.dailyPrizePlan !== 'function' || !S.game) {
       return {
-        today: '', claimedToday: false, cycleDay: 0, completedDays: 0,
-        nextDay: 1, freezeAvailable: true, freezeUsed: false,
-        reward: { gems: 2, xp: 10, gold: 0, elixir: 0, dark: 0 }
+        today: '', lastDay: '', claimedToday: false, cycleDay: 0,
+        completedDays: 0, day: 1, nextDay: 1, gapDays: 0, reset: false,
+        key: '', goldPct: 5, elixirPct: 5,
+        reward: { gems: 1, gold: 0, elixir: 0, dark: 0, xp: 0 },
+        nextReward: { gems: 1, gold: 0, elixir: 0, dark: 0, xp: 0 },
+        lastReward: null, nextMidnight: 0
       };
     }
-    return S.streakPlan(nowMs());
+    return S.dailyPrizePlan(nowMs());
   };
 
-  function trackStreakClaim(result, plan) {
+  /* Совместимое имя старого API. */
+  R.streakInfo = function () {
+    return R.dailyPrizeInfo();
+  };
+
+  function trackDailyPrizeClaim(result, plan) {
     if (!result || !result.ok || result.already) return;
     const day = Number(result.day || (plan && plan.nextDay) || 1);
-    const freeze = !!(result.freezeUsed || (plan && plan.freezeUsed));
     const reward = result.reward || (plan && plan.reward) || {};
-    track('login_streak_claim', {
+    track('daily_prize_claim', {
       day: day,
-      freeze_used: freeze,
       gems: rewardGems(reward) || Number(result.gems) || 0,
-      base: 2
+      gold: rewardGold(reward) || Number(result.gold) || 0,
+      elixir: rewardElixir(reward) || Number(result.elixir) || 0,
+      reset: !!(result.reset || (plan && plan.reset))
     });
-    if (freeze) track('streak_freeze_used', { day: day });
+  }
+
+  function applyLoginStateFromKey(key, fallbackPlan) {
+    const S = stateApi();
+    const g = game();
+    if (!S || !g) return;
+    const parsed = dayFromLoginKey(key);
+    if (parsed) {
+      g.dailyPrize = { v: 1, lastDay: parsed.date, day: parsed.day };
+    } else if (fallbackPlan && fallbackPlan.today && fallbackPlan.nextDay) {
+      g.dailyPrize = {
+        v: 1, lastDay: fallbackPlan.today, day: fallbackPlan.nextDay
+      };
+    }
+    if (S.scheduleSave) S.scheduleSave();
+    if (S.changed) S.changed();
   }
 
   R.claimDailyGift = function () {
     const S = stateApi();
     const g = game();
     if (!S || !g) return { ok: false, error: 'Нет игры' };
-    if (typeof S.dailyAvailable === 'function' && !S.dailyAvailable()) {
-      return { ok: false, error: 'Подарок уже получен' };
-    }
-    const plan = (typeof S.streakPlan === 'function') ? S.streakPlan(nowMs()) : null;
+    const plan = (typeof S.dailyPrizePlan === 'function')
+      ? S.dailyPrizePlan(nowMs())
+      : ((typeof S.streakPlan === 'function') ? S.streakPlan(nowMs()) : null);
     if (!plan || plan.claimedToday) {
-      // Серия за сегодня уже отмечена — работает только базовый подарок +2/20ч.
-      return S.claimDaily();
+      return { ok: false, already: true, error: 'Подарок уже получен' };
     }
     const local = function () { return S.claimDaily(); };
     if (!economyReady()) {
       const r = local();
-      trackStreakClaim(r, plan);
+      trackDailyPrizeClaim(r, plan);
       return r;
     }
     let p;
     try {
-      p = root.Sky.Economy.tryClaim(plan.key, null, local);
+      /* kind/id: сервер сам подставит сегодняшнюю московскую дату и
+         проверит день серии по record.economy.ledger. */
+      p = root.Sky.Economy.tryClaim('daily_prize', plan.nextDay, local);
     } catch (e) {
       const r = local();
-      trackStreakClaim(r, plan);
+      trackDailyPrizeClaim(r, plan);
       return r;
     }
     if (!p || typeof p.then !== 'function') {
       const r = p || local();
-      trackStreakClaim(r, plan);
+      trackDailyPrizeClaim(r, plan);
       return r;
     }
     return p.then(function (res) {
       if (!res) return { ok: false, error: 'claim_failed' };
       if (res._fallback) {
-        trackStreakClaim(res, plan);
+        trackDailyPrizeClaim(res, plan);
         return res;
       }
       if (res.ok === false) return failResult(res);
+      const parsed = dayFromLoginKey(res.key || plan.key);
+      const reward = res.reward || plan.reward;
       if (res.already) {
-        // Сервер уже выдал сегодняшнюю серию (например, на другом устройстве).
-        if (S.game) {
-          S.game.lastDaily = Math.max(Number(S.game.lastDaily) || 0, nowMs());
-          S.game.giftStreak = {
-            v: 1, lastDay: plan.today, day: plan.nextDay,
-            freezeAvailable: plan.freezeAfter
-          };
-          if (S.scheduleSave) S.scheduleSave();
-          if (S.changed) S.changed();
-        }
+        // Сервер уже выдал приз за сегодня (например, на другом устройстве).
+        applyLoginStateFromKey(res.key || plan.key, plan);
         return {
           ok: true, already: true, key: res.key || plan.key,
-          reward: res.reward || plan.reward, gems: 0,
-          day: plan.nextDay, freezeUsed: plan.freezeUsed
+          reward: reward, gems: rewardGems(reward),
+          gold: rewardGold(reward), elixir: rewardElixir(reward),
+          day: parsed ? parsed.day : plan.nextDay,
+          cycleDay: parsed ? parsed.day : plan.nextDay,
+          reset: false
         };
       }
-      const rw = res.reward || plan.reward;
       const out = {
-        ok: true, already: false, key: res.key || plan.key, reward: rw,
-        gems: rewardGems(rw) || rewardGems(plan.reward),
-        baseGems: 2, day: plan.nextDay, cycleDay: plan.nextDay,
-        freezeUsed: plan.freezeUsed, cosmetic: plan.cosmetic,
-        xp: rewardXp(rw), server: true
+        ok: true, already: false, key: res.key || plan.key, reward: reward,
+        gems: rewardGems(reward) || rewardGems(plan.reward),
+        gold: rewardGold(reward), elixir: rewardElixir(reward),
+        day: parsed ? parsed.day : plan.nextDay,
+        cycleDay: parsed ? parsed.day : plan.nextDay,
+        reset: !!plan.reset, xp: 0, server: true
       };
-      trackStreakClaim(out, plan);
+      trackDailyPrizeClaim(out, plan);
       return out;
     }, function () {
       const r = local();
-      trackStreakClaim(r, plan);
+      trackDailyPrizeClaim(r, plan);
       return r;
     });
   };
@@ -489,6 +526,7 @@
     R.trackReturnVisit();
     R.maybeShowOnboardIntro();
     return {
+      dailyPrize: R.dailyPrizeInfo(),
       streak: R.streakInfo(),
       ret: R.returnInfo(),
       onboard: R.onboardInfo()

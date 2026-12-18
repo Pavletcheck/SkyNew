@@ -488,6 +488,28 @@ async function main() {
   check('save: отрицательные алмазы отклонены',
     badPut.status === 400 && badPut.json.error === 'save_bad_resources', badPut.json);
 
+  /* Additive-поля удержания: новый dailyPrize и старый giftStreak. */
+  const retainSave = JSON.parse(JSON.stringify(getAgain.json.save));
+  retainSave.dailyPrize = { v: 1, lastDay: '2026-12-18', day: 1 };
+  retainSave.giftStreak = { v: 1, lastDay: '2026-12-18', day: 1, freezeAvailable: true };
+  retainSave.rewardLedger = {
+    'login:2026-12-18:1': { at: Date.now(), reward: { gems: 1, gold: 0, elixir: 0 } },
+    'streak:2026-12-18:1': { at: Date.now(), reward: { gems: 2 } }
+  };
+  const retainPut = await request(payPort, 'POST', '/save/put', {
+    player: cloudPlayer, token: saveToken, rev: getAgain.json.rev, save: retainSave
+  });
+  check('save: dailyPrize и старые поля удержания принимаются',
+    retainPut.status === 200 && retainPut.json.ok === true, retainPut.json);
+  const badRetain = JSON.parse(JSON.stringify(retainSave));
+  badRetain.dailyPrize = { v: 1, lastDay: '2026-12-18', day: 99 };
+  const badRetainPut = await request(payPort, 'POST', '/save/put', {
+    player: cloudPlayer, token: saveToken, rev: retainPut.json.rev, save: badRetain
+  });
+  check('save: битый dailyPrize отклонён (save_bad_daily_prize)',
+    badRetainPut.status === 400 && badRetainPut.json.error === 'save_bad_daily_prize',
+    badRetainPut.json);
+
   /* Удаление данных по требованию (правила 1.1.10). */
   const del = await request(payPort, 'POST', '/save/delete', {
     player: cloudPlayer, token: saveToken

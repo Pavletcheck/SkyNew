@@ -82,8 +82,8 @@ function collect(dir) {
     returnVisit3Events: 0,
     returnGiftClaimEvents: 0,
     welcomeBackOpenEvents: 0,
-    loginStreakClaimEvents: 0,
-    streakFreezeUsedEvents: 0,
+    dailyPrizeClaimEvents: 0,
+    dailyPrizeResetEvents: 0,
     onboardStepEvents: 0,
     onboardCompleteEvents: 0,
     tutorialStepEvents: 0
@@ -97,7 +97,8 @@ function collect(dir) {
         maxTutorial: 0, tutorialStarted: false,
         battles: 0, wins: 0,
         returnVisit3: false, returned3ByGap: false,
-        maxStreakClaimDay: 0, maxOnboardStep: 0, onboardComplete: false
+        maxDailyPrizeDay: 0, dailyPrizeResets: 0, dailyPrizeStarted: false,
+        maxOnboardStep: 0, onboardComplete: false
       };
       cidStats.set(cid, e);
     }
@@ -169,10 +170,9 @@ function collect(dir) {
         retentionCounters.returnGiftClaimEvents += 1;
       } else if (evName === 'welcome_back_open') {
         retentionCounters.welcomeBackOpenEvents += 1;
-      } else if (evName === 'login_streak_claim') {
-        retentionCounters.loginStreakClaimEvents += 1;
-      } else if (evName === 'streak_freeze_used') {
-        retentionCounters.streakFreezeUsedEvents += 1;
+      } else if (evName === 'daily_prize_claim') {
+        retentionCounters.dailyPrizeClaimEvents += 1;
+        if (props.reset === true) retentionCounters.dailyPrizeResetEvents += 1;
       } else if (evName === 'onboard_step') {
         retentionCounters.onboardStepEvents += 1;
       } else if (evName === 'onboard_complete') {
@@ -209,9 +209,13 @@ function collect(dir) {
             if (toNum(props.days) >= 3) c.returnVisit3 = true;
           } else if (evName === 'return_gift_claim') {
             if (toNum(props.days) >= 3) c.returnVisit3 = true;
-          } else if (evName === 'login_streak_claim') {
+          } else if (evName === 'daily_prize_claim') {
+            c.dailyPrizeStarted = true;
             const day = toNum(props.day);
-            if (Number.isFinite(day) && day > c.maxStreakClaimDay) c.maxStreakClaimDay = Math.floor(day);
+            if (Number.isFinite(day) && day > c.maxDailyPrizeDay) {
+              c.maxDailyPrizeDay = Math.min(7, Math.floor(day));
+            }
+            if (props.reset === true) c.dailyPrizeResets += 1;
           } else if (evName === 'onboard_step') {
             const step = toNum(props.step);
             if (Number.isFinite(step)) {
@@ -247,8 +251,10 @@ function collect(dir) {
   let returned3PlusPlayers = 0;
   let activeStreak3Players = 0;
   let activeStreak7Players = 0;
-  let claimStreak3Players = 0;
-  let claimStreak7Players = 0;
+  let dailyPrizePlayers = 0;
+  let dailyPrizeDay3Players = 0;
+  let dailyPrizeDay7Players = 0;
+  let dailyPrizeResetPlayers = 0;
   let onboardStartedPlayers = 0;
   let onboardCompletedPlayers = 0;
   const dayGroups = new Map();
@@ -281,8 +287,10 @@ function collect(dir) {
     if (c.returnVisit3 || gap3) returned3PlusPlayers += 1;
     if (bestRun >= 3) activeStreak3Players += 1;
     if (bestRun >= 7) activeStreak7Players += 1;
-    if (c.maxStreakClaimDay >= 3) claimStreak3Players += 1;
-    if (c.maxStreakClaimDay >= 7) claimStreak7Players += 1;
+    if (c.dailyPrizeStarted || c.maxDailyPrizeDay > 0) dailyPrizePlayers += 1;
+    if (c.maxDailyPrizeDay >= 3) dailyPrizeDay3Players += 1;
+    if (c.maxDailyPrizeDay >= 7) dailyPrizeDay7Players += 1;
+    if (c.dailyPrizeResets > 0) dailyPrizeResetPlayers += 1;
     if (c.maxOnboardStep >= 1) onboardStartedPlayers += 1;
     if (c.onboardComplete) onboardCompletedPlayers += 1;
 
@@ -357,17 +365,25 @@ function collect(dir) {
       returnGiftClaims: retentionCounters.returnGiftClaimEvents,
       welcomeBackOpens: retentionCounters.welcomeBackOpenEvents
     },
+    dailyPrize: {
+      claimEvents: retentionCounters.dailyPrizeClaimEvents,
+      resetEvents: retentionCounters.dailyPrizeResetEvents,
+      playersClaimed: dailyPrizePlayers,
+      reachedDay3Players: dailyPrizeDay3Players,
+      reachedDay7Players: dailyPrizeDay7Players,
+      day7ReachRate: rateOf(dailyPrizeDay7Players, dailyPrizePlayers),
+      resetPlayers: dailyPrizeResetPlayers
+    },
     streaks: {
       activeStreak3Players: activeStreak3Players,
       activeStreak7Players: activeStreak7Players,
       activeShare3: rateOf(activeStreak3Players, players),
       activeShare7: rateOf(activeStreak7Players, players),
-      claimDay3Players: claimStreak3Players,
-      claimDay7Players: claimStreak7Players,
-      claimShare3: rateOf(claimStreak3Players, players),
-      claimShare7: rateOf(claimStreak7Players, players),
-      loginStreakClaimEvents: retentionCounters.loginStreakClaimEvents,
-      streakFreezeUsedEvents: retentionCounters.streakFreezeUsedEvents
+      claimDay3Players: dailyPrizeDay3Players,
+      claimDay7Players: dailyPrizeDay7Players,
+      claimShare3: rateOf(dailyPrizeDay3Players, players),
+      claimShare7: rateOf(dailyPrizeDay7Players, players),
+      dailyPrizeClaimEvents: retentionCounters.dailyPrizeClaimEvents
     },
     onboard: {
       startedPlayers: onboardStartedPlayers,
@@ -536,8 +552,12 @@ function printHuman(data) {
     lines.push('  возвраты 3+ дней: ' + ret.returned3PlusPlayers + '/' + ret.multiDayPlayers +
       ' (' + Math.round((ret.shareAfter3Plus || 0) * 100) + '%)');
     const s = r.streaks || {};
-    lines.push('  серии: 3+ дней ' + s.activeStreak3Players + ', 7+ дней ' + s.activeStreak7Players +
-      ' (заморозок: ' + (s.streakFreezeUsedEvents || 0) + ')');
+    const dp = r.dailyPrize || {};
+    lines.push('  серии: 3+ дней ' + s.activeStreak3Players + ', 7+ дней ' + s.activeStreak7Players);
+    lines.push('  подарок дня: клеймов ' + (dp.claimEvents || 0) +
+      ', до дня 3 ' + (dp.reachedDay3Players || 0) + '/' + (dp.playersClaimed || 0) +
+      ', до дня 7 ' + (dp.reachedDay7Players || 0) + '/' + (dp.playersClaimed || 0) +
+      ', сбросов ' + (dp.resetEvents || 0) + ' (игроков ' + (dp.resetPlayers || 0) + ')');
     const ob = r.onboard || {};
     lines.push('  первая неделя: начали ' + ob.startedPlayers + ', прошли ' + ob.completedPlayers);
   }

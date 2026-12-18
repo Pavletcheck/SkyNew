@@ -1031,7 +1031,7 @@ test('клиент: payment_start/payment_success после Track.ready нес�
 
 test('клиент: события удержания в словаре и принимаются сервером', async () => {
   const NEW = ['return_visit', 'welcome_back_open', 'return_gift_claim',
-    'return_quest_complete', 'login_streak_claim', 'streak_freeze_used',
+    'return_quest_complete', 'daily_prize_claim', 'login_streak_claim',
     'onboard_step', 'onboard_complete'];
   const client = loadClient();
   for (const name of NEW) {

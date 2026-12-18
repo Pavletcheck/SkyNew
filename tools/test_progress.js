@@ -417,10 +417,11 @@ function fresh() {
   ok('P.dailyGiftAvailable: подарок доступен на старте', P.dailyGiftAvailable() === true);
   const gift1 = P.claimDailyGift();
   const gift2 = P.claimDailyGift();
-  ok('P.claimDailyGift: +2 алмаза один раз',
-    gift1.ok && gift1.gems === 2 && gift2.ok === false &&
-    g.resources.gems === 2 && P.dailyGiftAvailable() === false,
-    { gift1, gift2, gems: g.resources.gems });
+  ok('P.claimDailyGift: день 1 — 1 алмаз и 5% золота/эфира от склада, один раз',
+    gift1.ok && gift1.gems === 1 && gift1.gold === 125 && gift1.elixir === 125 &&
+    gift2.ok === false && g.resources.gems === 1 &&
+    P.dailyGiftAvailable() === false,
+    { gift1, gift2, gems: g.resources.gems, res: g.resources });
 
   g.stats.collected = 300;
   let sum = P.summary();
@@ -431,7 +432,7 @@ function fresh() {
     P.badges().councilCount === 1 && P.badges().hasRewards === true, sum);
   const claim = P.claimDaily('collect', false);
   ok('P.claimDaily: начисляет и закрывает дело',
-    claim.ok && claim.reward === 2 && g.resources.gems === 4 &&
+    claim.ok && claim.reward === 2 && g.resources.gems === 3 &&
     P.summary().rewards.council.count === 0, claim);
   ok('P.claimDaily повторно отклонён', P.claimDaily('collect', false).ok === false);
 

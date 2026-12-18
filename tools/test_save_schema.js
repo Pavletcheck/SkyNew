@@ -394,5 +394,35 @@ function validSave() {
   }), 512 * 1024) === '');
 }
 
+/* ================= dailyPrize / старое giftStreak ================= */
+{
+  const { saveProblem } = require('../server/cloud.js');
+  const base = validSave();
+  const norm = Schema.normalize(Object.assign({}, base, {
+    dailyPrize: { v: 1, lastDay: '2026-12-18', day: '4' },
+    giftStreak: { v: 1, lastDay: '2026-12-18', day: 3, freezeAvailable: false }
+  }));
+  ok('schema: dailyPrize нормализуется, старый giftStreak сохраняется',
+    norm.dailyPrize && norm.dailyPrize.v === 1 &&
+    norm.dailyPrize.lastDay === '2026-12-18' && norm.dailyPrize.day === 4 &&
+    norm.giftStreak && norm.giftStreak.day === 3 &&
+    norm.giftStreak.freezeAvailable === false,
+    { dp: norm.dailyPrize, gs: norm.giftStreak });
+  ok('schema: dailyPrize с битым значением отклоняется',
+    Schema.problem(Object.assign({}, base, { dailyPrize: { day: 99 } })) === 'bad_daily_prize' &&
+    Schema.problem(Object.assign({}, base, { dailyPrize: { v: 1, lastDay: '2026-02-31', day: 1 } })) === 'bad_daily_prize' &&
+    Schema.problem(Object.assign({}, base, { dailyPrize: { v: 1, lastDay: '2026-12-18', day: -1 } })) === 'bad_daily_prize' &&
+    Schema.problem(Object.assign({}, base, { dailyPrize: [] })) === 'bad_daily_prize');
+  ok('сервер: валидный dailyPrize и старый giftStreak принимаются',
+    saveProblem(Object.assign({}, base, {
+      dailyPrize: { v: 1, lastDay: '2026-12-18', day: 2 },
+      giftStreak: { v: 1, lastDay: '2026-12-18', day: 2, freezeAvailable: true }
+    }), 512 * 1024) === '');
+  ok('сервер: битый dailyPrize отклоняется с save_bad_daily_prize',
+    saveProblem(Object.assign({}, base, { dailyPrize: { day: 99 } }), 512 * 1024) === 'save_bad_daily_prize');
+  ok('schema: старый сейв без dailyPrize валиден (поле additive)',
+    Schema.validate(base) && !Schema.normalize(base).dailyPrize);
+}
+
 console.log('\n' + (fail === 0 ? 'ВСЁ ОК' : 'ЕСТЬ ОШИБКИ') + ': ' + pass + ' ок, ' + fail + ' ошибок');
 process.exit(fail ? 1 : 0);

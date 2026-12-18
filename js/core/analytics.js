@@ -91,8 +91,8 @@
     welcome_back_open: 1,
     return_gift_claim: 1,
     return_quest_complete: 1,
+    daily_prize_claim: 1,
     login_streak_claim: 1,
-    streak_freeze_used: 1,
     onboard_step: 1,
     onboard_complete: 1
   };
@@ -986,6 +986,10 @@
       const props = { kind: 'gift' };
       const gems = Number(r.gems);
       if (isFinite(gems) && gems > 0) props.gems = Math.round(gems);
+      const gold = Number(r.gold);
+      if (isFinite(gold) && gold > 0) props.gold = Math.round(gold);
+      const elixir = Number(r.elixir);
+      if (isFinite(elixir) && elixir > 0) props.elixir = Math.round(elixir);
       event('daily_claim', props);
     });
 

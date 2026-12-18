@@ -821,16 +821,37 @@
     return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s.slice(0, 10) : '';
   }
 
+  function validDateOrEmpty(v) {
+    if (typeof v !== 'string') return false;
+    if (v === '') return true;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+    const t = Date.parse(v + 'T00:00:00+03:00');
+    if (!Number.isFinite(t)) return false;
+    return new Date(t + 3 * 3600 * 1000).toISOString().slice(0, 10) === v;
+  }
+
   function normalizeGiftStreak(raw) {
     if (!isObj(raw)) return null;
     return {
       v: 1,
-      lastDay: dateOrEmpty(raw.lastDay),
+      lastDay: validDateOrEmpty(raw.lastDay) ? raw.lastDay : '',
       day: clampInt(raw.day, 0, 0, 7),
       freezeAvailable: typeof raw.freezeAvailable === 'boolean' ? raw.freezeAvailable : true
     };
   }
   Schema.normalizeGiftStreak = normalizeGiftStreak;
+
+  /* Новый ежедневный приз входа: { v:1, lastDay:'YYYY-MM-DD'|'', day:0..7 }.
+     Старое поле giftStreak v1 остаётся для совместимости старых сейвов. */
+  function normalizeDailyPrize(raw) {
+    if (!isObj(raw)) return null;
+    return {
+      v: 1,
+      lastDay: validDateOrEmpty(raw.lastDay) ? raw.lastDay : '',
+      day: clampInt(raw.day, 0, 0, 7)
+    };
+  }
+  Schema.normalizeDailyPrize = normalizeDailyPrize;
 
   function normalizeReturnGift(raw) {
     if (!isObj(raw)) return null;
@@ -872,13 +893,22 @@
   Schema.normalizeOnboard = normalizeOnboard;
 
   function problemRetention(raw) {
+    if (raw.dailyPrize != null) {
+      const dp = raw.dailyPrize;
+      if (!isObj(dp)) return 'bad_daily_prize';
+      if (dp.v != null && (typeof dp.v !== 'number' || dp.v !== 1)) return 'bad_daily_prize';
+      if (dp.lastDay != null && !validDateOrEmpty(dp.lastDay)) return 'bad_daily_prize';
+      if (dp.day != null &&
+          (typeof dp.day !== 'number' || !Number.isFinite(dp.day) ||
+           Math.floor(dp.day) !== dp.day || dp.day < 0 || dp.day > 7)) {
+        return 'bad_daily_prize';
+      }
+    }
     if (raw.giftStreak != null) {
       const gs = raw.giftStreak;
       if (!isObj(gs)) return 'bad_gift_streak';
       if (gs.v != null && (typeof gs.v !== 'number' || gs.v !== 1)) return 'bad_gift_streak';
-      if (gs.lastDay != null &&
-          (typeof gs.lastDay !== 'string' || gs.lastDay.length > 10 ||
-           (gs.lastDay !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(gs.lastDay)))) {
+      if (gs.lastDay != null && !validDateOrEmpty(gs.lastDay)) {
         return 'bad_gift_streak';
       }
       if (gs.day != null &&
@@ -994,6 +1024,12 @@
       else delete g.holidayTree;
     } else if ('holidayTree' in g) {
       delete g.holidayTree;
+    }
+    if (raw.dailyPrize != null) {
+      const dp = normalizeDailyPrize(raw.dailyPrize);
+      if (dp) g.dailyPrize = dp; else delete g.dailyPrize;
+    } else if ('dailyPrize' in g) {
+      delete g.dailyPrize;
     }
     if (raw.giftStreak != null) {
       const gs = normalizeGiftStreak(raw.giftStreak);

@@ -364,21 +364,32 @@
   // журнал боёв: только итоги, без реплеев
   const ATTACK_LOG_MAX = 30;
   const SHIELD_HOURS = 4;
-  /* Удержание: серия подарка дня, возврат, первая неделя. */
+  /* Удержание: ежедневный приз входа (недельный цикл 7 дней), возврат,
+     первая неделя. Заморозки нет: пропуск дня сбрасывает цикл на день 1. */
   const RET_DAY_MS = 24 * 3600 * 1000;
   const RET_MSK_OFFSET_MS = 3 * 3600 * 1000;
   const RET_RETURN_MIN_MS = 3 * RET_DAY_MS;
   const RET_RETURN_COOLDOWN_MS = 30 * RET_DAY_MS;
   const RET_RETURN_SHIELD_HOURS = 4;
-  const RET_STREAK_DAYS = [
-    { day: 1, reward: { gems: 2, gold: 0, elixir: 0, dark: 0, xp: 10 } },
-    { day: 2, reward: { gems: 3, gold: 100, elixir: 0, dark: 0, xp: 15 } },
-    { day: 3, reward: { gems: 4, gold: 150, elixir: 0, dark: 0, xp: 15 } },
-    { day: 4, reward: { gems: 4, gold: 0, elixir: 150, dark: 0, xp: 20 } },
-    { day: 5, reward: { gems: 4, gold: 200, elixir: 0, dark: 0, xp: 20 } },
-    { day: 6, reward: { gems: 5, gold: 0, elixir: 200, dark: 0, xp: 25 } },
-    { day: 7, reward: { gems: 9, gold: 300, elixir: 0, dark: 0, xp: 40 } }
+  const RET_DAILY_PRIZE_DAYS = [
+    { day: 1, gems: 1, goldPct: 5, elixirPct: 5 },
+    { day: 2, gems: 1, goldPct: 6, elixirPct: 6 },
+    { day: 3, gems: 2, goldPct: 8, elixirPct: 8 },
+    { day: 4, gems: 3, goldPct: 10, elixirPct: 10 },
+    { day: 5, gems: 4, goldPct: 11, elixirPct: 11 },
+    { day: 6, gems: 7, goldPct: 13, elixirPct: 13 },
+    { day: 7, gems: 10, goldPct: 15, elixirPct: 15 }
   ];
+
+  function retEconomyNow() {
+    try {
+      if (Sky.Economy && typeof Sky.Economy.now === 'function') {
+        const n = Number(Sky.Economy.now());
+        if (Number.isFinite(n)) return n;
+      }
+    } catch (e) { /* fallback */ }
+    return Date.now();
+  }
   const RET_RETURN_REWARD = { gems: 3, gold: 0, elixir: 0, dark: 0, xp: 30 };
   const RET_RETURN_COSMETIC = { kind: 'badge', id: 'badge_returner', title: 'Возвращенец' };
   const RET_RETURN_QUESTS = [
@@ -413,7 +424,8 @@
   function retDayMs(dayKey) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dayKey || ''))) return NaN;
     const t = Date.parse(String(dayKey) + 'T00:00:00+03:00');
-    return Number.isFinite(t) ? t : NaN;
+    if (!Number.isFinite(t)) return NaN;
+    return retMskDayKey(t) === String(dayKey) ? t : NaN;
   }
   function retDiffDays(a, b) {
     const ta = retDayMs(a), tb = retDayMs(b);
@@ -568,6 +580,7 @@
         daily: null,
         dailyOrder: null,
         rewardLedger: {},
+        dailyPrize: { v: 1, lastDay: '', day: 0 },
         giftStreak: { v: 1, lastDay: '', day: 0, freezeAvailable: true },
         returnGift: {
           v: 1, active: false, day: '', lastClaimAt: 0, serverActiveAt: 0,
@@ -1174,6 +1187,18 @@
             g.giftStreak.day = Math.max(0, Math.min(7, Math.floor(Number(g.giftStreak.day) || 0)));
             g.giftStreak.freezeAvailable = g.giftStreak.freezeAvailable !== false;
             g.giftStreak.v = 1;
+          }
+          if (!g.dailyPrize || typeof g.dailyPrize !== 'object' || Array.isArray(g.dailyPrize)) {
+            g.dailyPrize = { v: 1, lastDay: '', day: 0 };
+          } else {
+            if (typeof g.dailyPrize.lastDay !== 'string' ||
+                (g.dailyPrize.lastDay !== '' &&
+                 (!/^\d{4}-\d{2}-\d{2}$/.test(g.dailyPrize.lastDay) ||
+                  !Number.isFinite(retDayMs(g.dailyPrize.lastDay))))) {
+              g.dailyPrize.lastDay = '';
+            }
+            g.dailyPrize.day = Math.max(0, Math.min(7, Math.floor(Number(g.dailyPrize.day) || 0)));
+            g.dailyPrize.v = 1;
           }
           if (!g.returnGift || typeof g.returnGift !== 'object' || Array.isArray(g.returnGift)) {
             g.returnGift = {
@@ -1850,15 +1875,18 @@
     },
 
     dailyAvailable() {
-      return Date.now() - (this.game.lastDaily || 0) >= 20 * 3600 * 1000;
+      if (!this.game) return false;
+      return !this.dailyPrizePlan().claimedToday;
     },
 
     dailyLeft() {
-      const left = 20 * 3600 * 1000 - (Date.now() - (this.game.lastDaily || 0));
-      return Math.max(0, left / 1000);
+      if (!this.game) return 0;
+      const plan = this.dailyPrizePlan();
+      if (!plan.claimedToday) return 0;
+      return Math.max(0, (plan.nextMidnight - retEconomyNow()) / 1000);
     },
 
-    /* ================= удержание: серия, возврат, первая неделя ================= */
+    /* ================= удержание: ежедневный приз, возврат, первая неделя ================= */
 
     _retLedger() {
       const g = this.game;
@@ -1866,115 +1894,139 @@
         !Array.isArray(g.rewardLedger)) ? g.rewardLedger : {};
     },
 
-    _retStreakEntries() {
+    _retLatestLoginEntry() {
       const ledger = this._retLedger();
-      const byKey = {};
+      let best = null;
       for (const k in ledger) {
         if (!Object.prototype.hasOwnProperty.call(ledger, k) || !ledger[k]) continue;
-        const m = /^streak:(\d{4}-\d{2}-\d{2}):([1-7])(:f)?$/.exec(k);
+        const m = /^login:(\d{4}-\d{2}-\d{2}):([1-7])$/.exec(k);
         if (!m) continue;
         if (!Number.isFinite(retDayMs(m[1]))) continue;
-        const entry = ledger[k];
-        const at = (entry && typeof entry === 'object' && Number(entry.at) > 0)
-          ? Number(entry.at) : retDayMs(m[1]);
-        byKey[k] = {
-          key: k, date: m[1], day: Number(m[2]), freeze: !!m[3],
-          at: Number.isFinite(at) ? at : 0
-        };
+        const cand = { date: m[1], day: Number(m[2]) };
+        if (!best || cand.date > best.date ||
+            (cand.date === best.date && cand.day > best.day)) best = cand;
       }
-      const list = Object.keys(byKey).map(function (k) { return byKey[k]; });
-      list.sort(function (a, b) {
-        if (a.date !== b.date) return a.date < b.date ? -1 : 1;
-        if (a.day !== b.day) return a.day - b.day;
-        return a.at - b.at;
-      });
-      const out = [];
-      for (const e of list) {
-        const last = out[out.length - 1];
-        if (last && last.date === e.date) out[out.length - 1] = e;
-        else out.push(e);
-      }
-      return out;
+      return best;
     },
 
-    _retFreezeAvailable(entries) {
-      if (!Array.isArray(entries) || !entries.length) return true;
-      const latest = entries[entries.length - 1];
-      if (latest.day === 7) return true;
-      let start = -1;
-      for (let i = entries.length - 1; i >= 0; i--) {
-        if (entries[i].day === 1) { start = i; break; }
-      }
-      const cur = start >= 0 ? entries.slice(start) : entries.slice();
-      for (const e of cur) if (e.freeze) return false;
-      return true;
+    _retDailyPrizeDef(day) {
+      const n = Math.floor(Number(day));
+      if (!Number.isInteger(n) || n < 1 || n > 7) return RET_DAILY_PRIZE_DAYS[0];
+      return RET_DAILY_PRIZE_DAYS[n - 1] || RET_DAILY_PRIZE_DAYS[0];
     },
 
-    /* План серии подарка дня на сейчас (чистый расчёт по журналу). */
-    streakPlan(nowArg) {
-      const now = Number.isFinite(Number(nowArg)) ? Number(nowArg) : Date.now();
-      const today = retMskDayKey(now);
-      const entries = this._retStreakEntries();
-      const latest = entries.length ? entries[entries.length - 1] : null;
-      const freezeAvailable = this._retFreezeAvailable(entries);
-      if (!latest) {
-        const def = RET_STREAK_DAYS[0];
-        return {
-          today: today, entries: entries, last: null, lastDay: '',
-          claimedToday: false, cycleDay: 0, completedDays: 0,
-          nextDay: 1, freezeAvailable: true, freezeUsed: false,
-          freezeAfter: true, gapDays: 0, key: 'streak:' + today + ':1',
-          reward: retCopyReward(def.reward),
-          nextReward: retCopyReward(def.reward),
-          cosmetic: def.cosmetic ? Object.assign({}, def.cosmetic) : null
-        };
-      }
-      if (latest.date === today) {
-        const cycleDay = latest.day;
-        const nextDay = cycleDay === 7 ? 1 : cycleDay + 1;
-        const def = RET_STREAK_DAYS[cycleDay - 1] || RET_STREAK_DAYS[0];
-        const nextDef = RET_STREAK_DAYS[nextDay - 1] || RET_STREAK_DAYS[0];
-        return {
-          today: today, entries: entries, last: latest, lastDay: latest.date,
-          claimedToday: true, cycleDay: cycleDay, completedDays: cycleDay,
-          nextDay: nextDay, freezeAvailable: freezeAvailable,
-          freezeUsed: false, freezeAfter: cycleDay === 7 ? true : freezeAvailable,
-          gapDays: 0,
-          key: 'streak:' + today + ':' + cycleDay + (latest.freeze ? ':f' : ''),
-          reward: retCopyReward(def.reward),
-          nextReward: retCopyReward(nextDef.reward),
-          cosmetic: def.cosmetic ? Object.assign({}, def.cosmetic) : null
-        };
-      }
-      let gap = retDiffDays(latest.date, today);
-      if (!Number.isFinite(gap) || gap < 1) gap = 1;
-      let nextDay;
-      let freezeUsed = false;
-      if (gap === 1) {
-        nextDay = latest.day === 7 ? 1 : latest.day + 1;
-      } else if (gap === 2 && latest.day !== 7 && freezeAvailable) {
-        nextDay = latest.day + 1;
-        freezeUsed = true;
-      } else {
-        nextDay = 1;
-      }
-      const def = RET_STREAK_DAYS[nextDay - 1] || RET_STREAK_DAYS[0];
-      const freezeAfter = (nextDay === 7 || nextDay === 1)
-        ? true : (freezeUsed ? false : freezeAvailable);
+    _retDailyPrizeReward(day, save) {
+      const def = this._retDailyPrizeDef(day);
+      const g = save || this.game;
+      let goldCap = 0;
+      let elixirCap = 0;
+      try {
+        if (typeof this.capacity === 'function' && g) {
+          const cg = Number(this.capacity('gold'));
+          const ce = Number(this.capacity('elixir'));
+          if (Number.isFinite(cg) && cg > 0) goldCap = cg;
+          if (Number.isFinite(ce) && ce > 0) elixirCap = ce;
+        }
+      } catch (e) { goldCap = 0; elixirCap = 0; }
       return {
-        today: today, entries: entries, last: latest, lastDay: latest.date,
-        claimedToday: false, cycleDay: nextDay, completedDays: nextDay - 1,
-        nextDay: nextDay, freezeAvailable: freezeAvailable,
-        freezeUsed: freezeUsed, freezeAfter: freezeAfter, gapDays: gap,
-        key: 'streak:' + today + ':' + nextDay + (freezeUsed ? ':f' : ''),
-        reward: retCopyReward(def.reward),
-        nextReward: retCopyReward(def.reward),
-        cosmetic: def.cosmetic ? Object.assign({}, def.cosmetic) : null
+        gems: def.gems,
+        gold: Math.floor(goldCap * def.goldPct / 100),
+        elixir: Math.floor(elixirCap * def.elixirPct / 100),
+        dark: 0,
+        xp: 0
       };
     },
 
-    streakInfo() {
-      return this.streakPlan();
+    _retStoredLoginReward(date, day) {
+      const entry = this._retLedger()['login:' + date + ':' + day];
+      if (!entry || typeof entry !== 'object' || !entry.reward ||
+          typeof entry.reward !== 'object') return null;
+      const rw = retCleanReward(entry.reward);
+      if (rw.gems <= 0 && rw.gold <= 0 && rw.elixir <= 0) return null;
+      return rw;
+    },
+
+    /* План ежедневного приза на сейчас (чистый расчёт, без мутаций).
+       Время — через Sky.Economy.now()/offset (МСК), не Date.now() напрямую. */
+    dailyPrizePlan(nowArg) {
+      const now = Number.isFinite(Number(nowArg)) ? Number(nowArg) : retEconomyNow();
+      const today = retMskDayKey(now);
+      const nextMidnight = retDayMs(today) + RET_DAY_MS;
+      const g = this.game || {};
+      const dp = (g.dailyPrize && typeof g.dailyPrize === 'object' &&
+        !Array.isArray(g.dailyPrize)) ? g.dailyPrize : {};
+      let lastDay = (typeof dp.lastDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dp.lastDay) &&
+        Number.isFinite(retDayMs(dp.lastDay))) ? dp.lastDay : '';
+      let lastDayNum = Math.floor(Number(dp.day) || 0);
+      if (lastDayNum < 0 || lastDayNum > 7) lastDayNum = 0;
+      if (!lastDay) lastDayNum = 0;
+      const latest = this._retLatestLoginEntry();
+      if (latest && (!lastDay || latest.date > lastDay)) {
+        lastDay = latest.date;
+        lastDayNum = latest.day;
+      }
+      const rewardFor = (d) => this._retDailyPrizeReward(d, this.game);
+      const defFor = (d) => this._retDailyPrizeDef(d);
+
+      if (lastDay === today && lastDayNum >= 1) {
+        const cycleDay = lastDayNum;
+        const nextDay = cycleDay === 7 ? 1 : cycleDay + 1;
+        const reward = this._retStoredLoginReward(today, cycleDay) || rewardFor(cycleDay);
+        const nextReward = rewardFor(nextDay);
+        const def = defFor(cycleDay);
+        return {
+          today: today, lastDay: today, claimedToday: true,
+          cycleDay: cycleDay, completedDays: cycleDay, day: cycleDay,
+          nextDay: nextDay, gapDays: 0, reset: false,
+          key: 'login:' + today + ':' + cycleDay,
+          reward: reward, nextReward: nextReward, lastReward: reward,
+          goldPct: def.goldPct, elixirPct: def.elixirPct,
+          nextMidnight: nextMidnight
+        };
+      }
+
+      let nextDay = 1;
+      let reset = false;
+      let gapDays = 0;
+      if (lastDay && lastDayNum >= 1) {
+        const gap = retDiffDays(lastDay, today);
+        if (Number.isFinite(gap) && gap >= 1) {
+          gapDays = gap;
+          if (gap === 1 && lastDayNum < 7) {
+            nextDay = lastDayNum + 1;
+          } else {
+            nextDay = 1;
+            reset = true;
+          }
+        } else {
+          nextDay = 1;
+          reset = true;
+        }
+      }
+      const def = defFor(nextDay);
+      const reward = rewardFor(nextDay);
+      return {
+        today: today, lastDay: lastDay, claimedToday: false,
+        cycleDay: nextDay, completedDays: nextDay - 1, day: nextDay,
+        nextDay: nextDay, gapDays: gapDays, reset: reset,
+        key: 'login:' + today + ':' + nextDay,
+        reward: reward, nextReward: reward, lastReward: null,
+        goldPct: def.goldPct, elixirPct: def.elixirPct,
+        nextMidnight: nextMidnight
+      };
+    },
+
+    dailyPrizeInfo() {
+      return this.dailyPrizePlan();
+    },
+
+    /* Совместимые алиасы старых имён (без заморозки). */
+    streakPlan(nowArg) {
+      return this.dailyPrizePlan(nowArg);
+    },
+
+    streakInfo(nowArg) {
+      return this.dailyPrizePlan(nowArg);
     },
 
     _retCounters() {
@@ -2033,39 +2085,27 @@
       return { ok: true, already: false, reward: clean };
     },
 
-    claimDaily() {
-      const now = Date.now();
-      if (!this.dailyAvailable()) return { ok: false, error: 'Подарок уже получен' };
+    claimDaily(nowArg) {
       const g = this.game;
       if (!g) return { ok: false, error: 'Нет игры' };
-      const plan = this.streakPlan(now);
-      g.lastDaily = now;
-      if (plan.claimedToday) {
-        // Второй подарок за те же московские сутки (20ч кулдаун): только базовые +2.
-        g.resources.gems = (g.resources.gems || 0) + 2;
-        this.changed();
-        return {
-          ok: true, gems: 2, baseGems: 2, day: plan.cycleDay,
-          alreadyStreak: true, freezeUsed: false
-        };
-      }
-      const res = this._retGrantReward(plan.key, plan.reward, {
-        kind: 'streak', day: plan.nextDay, freeze_used: plan.freezeUsed
+      const now = Number.isFinite(Number(nowArg)) ? Number(nowArg) : retEconomyNow();
+      const plan = this.dailyPrizePlan(now);
+      if (plan.claimedToday) return { ok: false, error: 'Подарок уже получен' };
+      const reward = retCopyReward(plan.reward);
+      const res = this._retGrantReward(plan.key, reward, {
+        kind: 'daily_prize', day: plan.nextDay, reset: plan.reset
       });
       if (!res || !res.ok) {
-        g.lastDaily = 0;
         return { ok: false, error: (res && res.error) || 'grant_failed' };
       }
-      g.giftStreak = {
-        v: 1, lastDay: plan.today, day: plan.nextDay,
-        freezeAvailable: plan.freezeAfter
-      };
+      g.dailyPrize = { v: 1, lastDay: plan.today, day: plan.nextDay };
+      g.lastDaily = Math.floor(now);
       this.changed();
       return {
-        ok: true, already: !!res.already, gems: plan.reward.gems,
-        baseGems: 2, day: plan.nextDay, cycleDay: plan.nextDay,
-        freezeUsed: plan.freezeUsed, reward: plan.reward, key: plan.key,
-        cosmetic: plan.cosmetic, xp: plan.reward.xp
+        ok: true, already: !!res.already, key: plan.key, reward: reward,
+        gems: reward.gems, gold: reward.gold, elixir: reward.elixir,
+        day: plan.nextDay, cycleDay: plan.nextDay, reset: plan.reset,
+        xp: 0
       };
     },
 

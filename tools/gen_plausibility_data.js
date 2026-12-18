@@ -28,7 +28,11 @@ for (const id of Object.keys(D.buildings).sort()) {
     unlockTH: b.unlockTH,
     size: b.size,
     category: b.category,
-    th: b.levels.map(function (l) { return l.th || 1; })
+    resource: b.resource || null,
+    th: b.levels.map(function (l) { return l.th || 1; }),
+    /* Ёмкость склада по уровням (0 для не-складов) — для серверного
+       расчёта награды подарка дня без доверия клиенту. */
+    capacity: b.levels.map(function (l) { return l.capacity || 0; })
   };
 }
 const th = D.townHall.levels.map(function (l) {
