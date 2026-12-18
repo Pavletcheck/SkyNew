@@ -42,6 +42,7 @@
   Cloud.webId = '';
   Cloud.rev = 0;
   Cloud.updatedAt = null;
+  Cloud.serverActivityAt = null;
   Cloud.save = null;
   Cloud.credited = 0;
   Cloud.pushLocal = false;
@@ -579,6 +580,7 @@
     Cloud.localRaw = localRaw || null;
     Cloud.save = null;
     Cloud.rev = 0;
+    Cloud.serverActivityAt = null;
     Cloud.credited = 0;
     Cloud.pushLocal = false;
     Cloud.offline = false;
@@ -803,6 +805,10 @@
       Cloud._lastSyncAt = Date.now();
       Cloud.rev = Number(res.json.rev) || 0;
       Cloud.updatedAt = res.json.updated_at || null;
+      {
+        const seen = res.json.updated_at ? Date.parse(res.json.updated_at) : NaN;
+        if (Number.isFinite(seen) && seen > 0) Cloud.serverActivityAt = seen;
+      }
       Cloud.credited = Math.max(0, Math.floor(Number(res.json.credited) || 0));
 
       const local = parseSave(Cloud.localRaw);
@@ -1367,6 +1373,7 @@
       Cloud.enabled = true;
       Cloud.rev = 0;
       Cloud.updatedAt = null;
+      Cloud.serverActivityAt = null;
       Cloud.save = null;
       Cloud._lastError = '';
       Cloud.offline = false;

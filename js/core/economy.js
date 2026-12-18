@@ -384,6 +384,14 @@
       } else if (k.indexOf('event:') === 0) {
         kind = 'event';
         id = k.indexOf('event:ny26:') === 0 ? k.slice(6) : k.slice(6);
+      } else if (k.indexOf('streak:') === 0) {
+        kind = 'streak'; id = k.slice(7);
+      } else if (k.indexOf('return:quest:') === 0) {
+        kind = 'return_quest'; id = k.slice(13);
+      } else if (k.indexOf('return:gift:') === 0) {
+        kind = 'return_gift'; id = k.slice(12);
+      } else if (k.indexOf('onboard:') === 0) {
+        kind = 'onboard'; id = k.slice(8);
       }
     }
     markLedgerLocal(key, reward, kind, id);
@@ -532,6 +540,24 @@
     if (isObj(save.eventNy26)) {
       const v = clone(save.eventNy26);
       if (isObj(v)) g.eventNy26 = v;
+    }
+    if (isObj(save.giftStreak)) {
+      const v = clone(save.giftStreak);
+      if (isObj(v)) g.giftStreak = v;
+    }
+    if (isObj(save.returnGift)) {
+      const v = clone(save.returnGift);
+      if (isObj(v)) g.returnGift = v;
+    }
+    if (isObj(save.onboard)) {
+      const v = clone(save.onboard);
+      if (isObj(v)) g.onboard = v;
+    }
+    if (typeof save.shieldUntil === 'number' && Number.isFinite(save.shieldUntil) && save.shieldUntil >= 0) {
+      g.shieldUntil = save.shieldUntil;
+    }
+    if (typeof save.lastDaily === 'number' && Number.isFinite(save.lastDaily) && save.lastDaily >= 0) {
+      g.lastDaily = save.lastDaily;
     }
     try { if (typeof S.changed === 'function') S.changed(); } catch (e) { /* ignore */ }
     const afterXp = Number(g.xp) || 0;

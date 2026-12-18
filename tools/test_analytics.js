@@ -1029,6 +1029,28 @@ test('клиент: payment_start/payment_success после Track.ready нес�
 /* Запуск                                                              */
 /* ------------------------------------------------------------------ */
 
+test('клиент: события удержания в словаре и принимаются сервером', async () => {
+  const NEW = ['return_visit', 'welcome_back_open', 'return_gift_claim',
+    'return_quest_complete', 'login_streak_claim', 'streak_freeze_used',
+    'onboard_step', 'onboard_complete'];
+  const client = loadClient();
+  for (const name of NEW) {
+    assert.equal(client.Sky.Track.event(name, { days: 3, day: 4, step: 2 }), true, name);
+  }
+  client.Sky.Track.flush();
+  const names = sentEvents(client).map((e) => e.name);
+  for (const name of NEW) assert.ok(names.includes(name), name);
+
+  await withServer(async (ctx) => {
+    const res = await ctx.post({
+      cid: SAMPLE_CID,
+      events: NEW.map((n) => event(n, { days: 3, day: 4, step: 2 }))
+    });
+    assert.equal(res.status, 204);
+    assert.deepEqual(readEvents(ctx).map((e) => e.name), NEW);
+  });
+});
+
 async function main() {
   let passed = 0;
   const failed = [];

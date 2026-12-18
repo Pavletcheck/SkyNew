@@ -784,6 +784,137 @@
     return s;
   }
 
+  /* Additive-поля удержания: серия подарка дня, возврат, первая неделя.
+     Неизвестные поля не ломают старые сейвы; при наличии — строгая форма
+     (зеркало server/retention.js). */
+  function dateOrEmpty(v) {
+    const s = typeof v === 'string' ? v : '';
+    if (!s) return '';
+    return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s.slice(0, 10) : '';
+  }
+
+  function normalizeGiftStreak(raw) {
+    if (!isObj(raw)) return null;
+    return {
+      v: 1,
+      lastDay: dateOrEmpty(raw.lastDay),
+      day: clampInt(raw.day, 0, 0, 7),
+      freezeAvailable: typeof raw.freezeAvailable === 'boolean' ? raw.freezeAvailable : true
+    };
+  }
+  Schema.normalizeGiftStreak = normalizeGiftStreak;
+
+  function normalizeReturnGift(raw) {
+    if (!isObj(raw)) return null;
+    const src = isObj(raw.base) ? raw.base : {};
+    return {
+      v: 1,
+      active: raw.active === true,
+      day: dateOrEmpty(raw.day),
+      lastClaimAt: clampTimestamp(raw.lastClaimAt),
+      serverActiveAt: clampTimestamp(raw.serverActiveAt),
+      base: {
+        collected: clampInt(src.collected, 0, 0, 1e9),
+        troopsTrained: clampInt(src.troopsTrained, 0, 0, 1e9),
+        wins: clampInt(src.wins, 0, 0, 1e9)
+      }
+    };
+  }
+  Schema.normalizeReturnGift = normalizeReturnGift;
+
+  function normalizeOnboard(raw) {
+    if (!isObj(raw)) return null;
+    const src = isObj(raw.base) ? raw.base : {};
+    return {
+      v: 1,
+      step: clampInt(raw.step, 0, 0, 7),
+      startedAt: clampTimestamp(raw.startedAt),
+      completedAt: clampTimestamp(raw.completedAt),
+      introShown: raw.introShown === true,
+      base: {
+        collected: clampInt(src.collected, 0, 0, 1e9),
+        troopsTrained: clampInt(src.troopsTrained, 0, 0, 1e9),
+        attacks: clampInt(src.attacks, 0, 0, 1e9),
+        wins: clampInt(src.wins, 0, 0, 1e9),
+        buildLevels: clampInt(src.buildLevels, 0, 0, 1e9),
+        tasks: clampInt(src.tasks, 0, 0, 1e9)
+      }
+    };
+  }
+  Schema.normalizeOnboard = normalizeOnboard;
+
+  function problemRetention(raw) {
+    if (raw.giftStreak != null) {
+      const gs = raw.giftStreak;
+      if (!isObj(gs)) return 'bad_gift_streak';
+      if (gs.v != null && (typeof gs.v !== 'number' || gs.v !== 1)) return 'bad_gift_streak';
+      if (gs.lastDay != null &&
+          (typeof gs.lastDay !== 'string' || gs.lastDay.length > 10 ||
+           (gs.lastDay !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(gs.lastDay)))) {
+        return 'bad_gift_streak';
+      }
+      if (gs.day != null &&
+          (typeof gs.day !== 'number' || !Number.isFinite(gs.day) ||
+           Math.floor(gs.day) !== gs.day || gs.day < 0 || gs.day > 7)) {
+        return 'bad_gift_streak';
+      }
+      if (gs.freezeAvailable != null && typeof gs.freezeAvailable !== 'boolean') {
+        return 'bad_gift_streak';
+      }
+    }
+    if (raw.returnGift != null) {
+      const rg = raw.returnGift;
+      if (!isObj(rg)) return 'bad_return_gift';
+      if (rg.v != null && (typeof rg.v !== 'number' || rg.v !== 1)) return 'bad_return_gift';
+      if (rg.active != null && typeof rg.active !== 'boolean') return 'bad_return_gift';
+      if (rg.day != null &&
+          (typeof rg.day !== 'string' || rg.day.length > 10 ||
+           (rg.day !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(rg.day)))) {
+        return 'bad_return_gift';
+      }
+      for (const k of ['lastClaimAt', 'serverActiveAt']) {
+        if (rg[k] != null && (typeof rg[k] !== 'number' || !Number.isFinite(rg[k]) ||
+            rg[k] < 0 || rg[k] > MAX_TIMESTAMP)) return 'bad_return_gift';
+      }
+      if (rg.base != null) {
+        if (!isObj(rg.base)) return 'bad_return_gift';
+        for (const k of ['collected', 'troopsTrained', 'wins']) {
+          if (rg.base[k] == null) continue;
+          const v = rg.base[k];
+          if (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > 1e9) {
+            return 'bad_return_gift';
+          }
+        }
+      }
+    }
+    if (raw.onboard != null) {
+      const ob = raw.onboard;
+      if (!isObj(ob)) return 'bad_onboard';
+      if (ob.v != null && (typeof ob.v !== 'number' || ob.v !== 1)) return 'bad_onboard';
+      if (ob.step != null && (typeof ob.step !== 'number' || !Number.isFinite(ob.step) ||
+          Math.floor(ob.step) !== ob.step || ob.step < 0 || ob.step > 7)) {
+        return 'bad_onboard';
+      }
+      for (const k of ['startedAt', 'completedAt']) {
+        if (ob[k] != null && (typeof ob[k] !== 'number' || !Number.isFinite(ob[k]) ||
+            ob[k] < 0 || ob[k] > MAX_TIMESTAMP)) return 'bad_onboard';
+      }
+      if (ob.introShown != null && typeof ob.introShown !== 'boolean') return 'bad_onboard';
+      if (ob.base != null) {
+        if (!isObj(ob.base)) return 'bad_onboard';
+        for (const k of ['collected', 'troopsTrained', 'attacks', 'wins', 'buildLevels', 'tasks']) {
+          if (ob.base[k] == null) continue;
+          const v = ob.base[k];
+          if (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > 1e9) {
+            return 'bad_onboard';
+          }
+        }
+      }
+    }
+    return '';
+  }
+  Schema.problemRetention = problemRetention;
+
   /* Нормализация сейва: возвращает новый объект с дефолтами и клэмпами.
      Неизвестные/будущие поля сохраняются (additive-совместимость). */
   Schema.normalize = function (raw) {
@@ -828,6 +959,24 @@
       else delete g.eventNy26;
     } else if ('eventNy26' in g) {
       delete g.eventNy26;
+    }
+    if (raw.giftStreak != null) {
+      const gs = normalizeGiftStreak(raw.giftStreak);
+      if (gs) g.giftStreak = gs; else delete g.giftStreak;
+    } else if ('giftStreak' in g) {
+      delete g.giftStreak;
+    }
+    if (raw.returnGift != null) {
+      const rg = normalizeReturnGift(raw.returnGift);
+      if (rg) g.returnGift = rg; else delete g.returnGift;
+    } else if ('returnGift' in g) {
+      delete g.returnGift;
+    }
+    if (raw.onboard != null) {
+      const ob = normalizeOnboard(raw.onboard);
+      if (ob) g.onboard = ob; else delete g.onboard;
+    } else if ('onboard' in g) {
+      delete g.onboard;
     }
 
     if (typeof g.playerId !== 'string' || !/^[0-9a-f]{32}$/.test(g.playerId)) {
@@ -1045,6 +1194,8 @@
         }
       }
     }
+    const retentionProblem = problemRetention(raw);
+    if (retentionProblem) return retentionProblem;
     if (raw.namePromptDone != null && typeof raw.namePromptDone !== 'boolean') {
       return 'bad_name_prompt';
     }

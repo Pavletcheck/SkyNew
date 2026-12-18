@@ -86,7 +86,15 @@
     drift_claim: 1,
     event_boss_start: 1,
     event_boss_end: 1,
-    cosmetic_select: 1
+    cosmetic_select: 1,
+    return_visit: 1,
+    welcome_back_open: 1,
+    return_gift_claim: 1,
+    return_quest_complete: 1,
+    login_streak_claim: 1,
+    streak_freeze_used: 1,
+    onboard_step: 1,
+    onboard_complete: 1
   };
 
   /* Имена шины, которые другие модули уже шлют или могут начать слать. */

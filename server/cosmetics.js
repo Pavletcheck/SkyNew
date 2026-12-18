@@ -30,7 +30,10 @@ const ITEMS = [
   { id: 'title_ny_metel', kind: 'title', title: 'Покоритель Метели' },
   // Недельный рейтинг (только косметика, без бонусов).
   { id: 'title_rating_week_storm', kind: 'title', title: 'Гроза недели' },
-  { id: 'badge_rating_week_wind', kind: 'badge', title: 'Ветер недели' }
+  { id: 'badge_rating_week_wind', kind: 'badge', title: 'Ветер недели' },
+  // Удержание: 7-дневная серия подарка дня и подарок возвращения.
+  { id: 'title_streak_keeper', kind: 'title', title: 'Верный острову' },
+  { id: 'badge_returner', kind: 'badge', title: 'Возвращенец' }
 ];
 
 const KINDS = ['title', 'badge', 'frame'];

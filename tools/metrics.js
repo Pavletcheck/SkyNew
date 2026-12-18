@@ -75,6 +75,38 @@ function collect(dir) {
   };
   const analyticsDir = path.join(dir, 'analytics');
   const clientIds = new Set();
+  const DAY_MS = 24 * 3600 * 1000;
+  const cidStats = new Map();
+  let maxDataDay = null;
+  const retentionCounters = {
+    returnVisit3Events: 0,
+    returnGiftClaimEvents: 0,
+    welcomeBackOpenEvents: 0,
+    loginStreakClaimEvents: 0,
+    streakFreezeUsedEvents: 0,
+    onboardStepEvents: 0,
+    onboardCompleteEvents: 0,
+    tutorialStepEvents: 0
+  };
+  const tutorialStepEventCounts = {};
+  function cidEntry(cid) {
+    let e = cidStats.get(cid);
+    if (!e) {
+      e = {
+        firstTs: 0, lastTs: 0, days: new Set(),
+        maxTutorial: 0, tutorialStarted: false,
+        battles: 0, wins: 0,
+        returnVisit3: false, returned3ByGap: false,
+        maxStreakClaimDay: 0, maxOnboardStep: 0, onboardComplete: false
+      };
+      cidStats.set(cid, e);
+    }
+    return e;
+  }
+  function toNum(v) {
+    const n = Number(v);
+    return Number.isFinite(n) ? n : NaN;
+  }
   let files = [];
   try {
     files = fs.readdirSync(analyticsDir).filter((name) => /\.jsonl$/i.test(name)).sort();
@@ -110,12 +142,87 @@ function collect(dir) {
       const evName = item.name.trim().toLowerCase();
       analytics.events += 1;
       analytics.byName[evName] = (analytics.byName[evName] || 0) + 1;
-      if (typeof item.ts === 'number' && isFinite(item.ts)) {
-        if (analytics.firstAt == null || item.ts < analytics.firstAt) analytics.firstAt = item.ts;
-        if (analytics.lastAt == null || item.ts > analytics.lastAt) analytics.lastAt = item.ts;
+      let ts = typeof item.ts === 'number' && isFinite(item.ts) && item.ts > 0 ? item.ts : NaN;
+      if (!Number.isFinite(ts)) {
+        const m = /^(\d{4}-\d{2}-\d{2})/.exec(name);
+        if (m) {
+          const fallback = Date.parse(m[1] + 'T00:00:00Z');
+          if (Number.isFinite(fallback)) ts = fallback;
+        }
+      }
+      if (Number.isFinite(ts)) {
+        if (analytics.firstAt == null || ts < analytics.firstAt) analytics.firstAt = ts;
+        if (analytics.lastAt == null || ts > analytics.lastAt) analytics.lastAt = ts;
+      }
+      const props = (item.props && typeof item.props === 'object' && !Array.isArray(item.props))
+        ? item.props : {};
+      if (evName === 'tutorial_step') {
+        retentionCounters.tutorialStepEvents += 1;
+        const step = toNum(props.step);
+        if (Number.isFinite(step)) {
+          const key = String(Math.floor(step));
+          tutorialStepEventCounts[key] = (tutorialStepEventCounts[key] || 0) + 1;
+        }
+      } else if (evName === 'return_visit') {
+        if (toNum(props.days) >= 3) retentionCounters.returnVisit3Events += 1;
+      } else if (evName === 'return_gift_claim') {
+        retentionCounters.returnGiftClaimEvents += 1;
+      } else if (evName === 'welcome_back_open') {
+        retentionCounters.welcomeBackOpenEvents += 1;
+      } else if (evName === 'login_streak_claim') {
+        retentionCounters.loginStreakClaimEvents += 1;
+      } else if (evName === 'streak_freeze_used') {
+        retentionCounters.streakFreezeUsedEvents += 1;
+      } else if (evName === 'onboard_step') {
+        retentionCounters.onboardStepEvents += 1;
+      } else if (evName === 'onboard_complete') {
+        retentionCounters.onboardCompleteEvents += 1;
       }
       if (typeof item.cid === 'string' && /^[a-f0-9]{32}$/.test(item.cid)) {
         clientIds.add(item.cid);
+        if (Number.isFinite(ts)) {
+          const c = cidEntry(item.cid);
+          if (!c.firstTs || ts < c.firstTs) c.firstTs = ts;
+          if (ts > c.lastTs) c.lastTs = ts;
+          const dayNum = Math.floor(ts / DAY_MS);
+          c.days.add(dayNum);
+          if (maxDataDay == null || dayNum > maxDataDay) maxDataDay = dayNum;
+          if (evName === 'session_start') {
+            const tut = toNum(props.tut);
+            if (Number.isFinite(tut)) {
+              if (tut >= 1) c.tutorialStarted = true;
+              if (tut > c.maxTutorial) c.maxTutorial = Math.floor(tut);
+            }
+          } else if (evName === 'tutorial_step') {
+            const step = toNum(props.step);
+            if (Number.isFinite(step)) {
+              c.tutorialStarted = true;
+              if (step > c.maxTutorial) c.maxTutorial = Math.floor(step);
+            }
+          } else if (evName === 'battle_start') {
+            c.battles += 1;
+          } else if (evName === 'battle_end') {
+            c.battles += 1;
+            const stars = toNum(props.stars);
+            if (props.win === true || (Number.isFinite(stars) && stars > 0)) c.wins += 1;
+          } else if (evName === 'return_visit') {
+            if (toNum(props.days) >= 3) c.returnVisit3 = true;
+          } else if (evName === 'return_gift_claim') {
+            if (toNum(props.days) >= 3) c.returnVisit3 = true;
+          } else if (evName === 'login_streak_claim') {
+            const day = toNum(props.day);
+            if (Number.isFinite(day) && day > c.maxStreakClaimDay) c.maxStreakClaimDay = Math.floor(day);
+          } else if (evName === 'onboard_step') {
+            const step = toNum(props.step);
+            if (Number.isFinite(step)) {
+              const n = Math.floor(step);
+              if (n > c.maxOnboardStep) c.maxOnboardStep = n;
+              if (n >= 7) c.onboardComplete = true;
+            }
+          } else if (evName === 'onboard_complete') {
+            c.onboardComplete = true;
+          }
+        }
       }
     }
   }
@@ -124,6 +231,152 @@ function collect(dir) {
     .map((name) => ({ name: name, count: analytics.byName[name] }))
     .sort((a, b) => b.count - a.count || (a.name < b.name ? -1 : 1))
     .slice(0, 10);
+
+  /* ---------- удержание: когорты, воронка, возвраты, серии ---------- */
+  function round4(v) { return Math.round(v * 10000) / 10000; }
+  function rateOf(part, whole) { return whole > 0 ? round4(part / whole) : 0; }
+
+  const firstDays = new Map();
+  let players = 0;
+  let tutorialStarted = 0;
+  let tutorialCompleted = 0;
+  let firstBattle = 0;
+  let firstWin = 0;
+  let multiDayPlayers = 0;
+  let gap3PlusPlayers = 0;
+  let returned3PlusPlayers = 0;
+  let activeStreak3Players = 0;
+  let activeStreak7Players = 0;
+  let claimStreak3Players = 0;
+  let claimStreak7Players = 0;
+  let onboardStartedPlayers = 0;
+  let onboardCompletedPlayers = 0;
+  const dayGroups = new Map();
+
+  for (const c of cidStats.values()) {
+    players += 1;
+    if (c.tutorialStarted) tutorialStarted += 1;
+    if (c.maxTutorial >= 6) tutorialCompleted += 1;
+    if (c.battles > 0) firstBattle += 1;
+    if (c.wins > 0) firstWin += 1;
+    if (c.days.size >= 2) multiDayPlayers += 1;
+
+    const sortedDays = Array.from(c.days).sort((a, b) => a - b);
+    let gap3 = false;
+    let run = 0;
+    let bestRun = 0;
+    let prev = null;
+    for (const d of sortedDays) {
+      if (prev != null) {
+        const diff = d - prev;
+        if (diff >= 3) gap3 = true;
+        if (diff === 1) run += 1; else run = 1;
+      } else {
+        run = 1;
+      }
+      if (run > bestRun) bestRun = run;
+      prev = d;
+    }
+    if (gap3) gap3PlusPlayers += 1;
+    if (c.returnVisit3 || gap3) returned3PlusPlayers += 1;
+    if (bestRun >= 3) activeStreak3Players += 1;
+    if (bestRun >= 7) activeStreak7Players += 1;
+    if (c.maxStreakClaimDay >= 3) claimStreak3Players += 1;
+    if (c.maxStreakClaimDay >= 7) claimStreak7Players += 1;
+    if (c.maxOnboardStep >= 1) onboardStartedPlayers += 1;
+    if (c.onboardComplete) onboardCompletedPlayers += 1;
+
+    if (c.firstTs > 0) {
+      const fd = Math.floor(c.firstTs / DAY_MS);
+      firstDays.set(fd, (firstDays.get(fd) || 0) + 1);
+      if (!dayGroups.has(fd)) dayGroups.set(fd, []);
+      dayGroups.get(fd).push(c);
+    }
+  }
+
+  const COHORT_DAYS = [1, 3, 7, 14];
+  const cohorts = {};
+  for (const n of COHORT_DAYS) {
+    let eligible = 0;
+    let retained = 0;
+    for (const c of cidStats.values()) {
+      if (!(c.firstTs > 0)) continue;
+      const fd = Math.floor(c.firstTs / DAY_MS);
+      if (maxDataDay == null || maxDataDay < fd + n) continue;
+      eligible += 1;
+      if (c.days.has(fd + n)) retained += 1;
+    }
+    cohorts['d' + n] = {
+      eligible: eligible,
+      retained: retained,
+      rate: rateOf(retained, eligible)
+    };
+  }
+  const cohortsByDay = {};
+  const dayKeys = Array.from(dayGroups.keys()).sort((a, b) => a - b);
+  for (const fd of dayKeys) {
+    const list = dayGroups.get(fd);
+    const key = new Date(fd * DAY_MS).toISOString().slice(0, 10);
+    const row = { size: list.length };
+    for (const n of COHORT_DAYS) {
+      const matured = maxDataDay != null && maxDataDay >= fd + n;
+      let retained = 0;
+      for (const c of list) if (c.days.has(fd + n)) retained += 1;
+      row['d' + n] = {
+        eligible: matured ? list.length : 0,
+        retained: matured ? retained : 0,
+        rate: matured ? rateOf(retained, list.length) : 0
+      };
+    }
+    cohortsByDay[key] = row;
+  }
+
+  const retention = {
+    players: players,
+    newPlayers: firstDays.size ? players : 0,
+    cohorts: cohorts,
+    cohortsByDay: cohortsByDay,
+    funnel: {
+      players: players,
+      tutorialStarted: tutorialStarted,
+      tutorialCompleted: tutorialCompleted,
+      tutorialCompletedRate: rateOf(tutorialCompleted, players),
+      tutorialStepEvents: retentionCounters.tutorialStepEvents,
+      tutorialSteps: tutorialStepEventCounts,
+      firstBattle: firstBattle,
+      firstBattleRate: rateOf(firstBattle, players),
+      firstWin: firstWin,
+      firstWinRate: rateOf(firstWin, players)
+    },
+    returns: {
+      multiDayPlayers: multiDayPlayers,
+      gap3PlusPlayers: gap3PlusPlayers,
+      returned3PlusPlayers: returned3PlusPlayers,
+      shareAfter3Plus: rateOf(returned3PlusPlayers, multiDayPlayers),
+      returnVisit3Events: retentionCounters.returnVisit3Events,
+      returnGiftClaims: retentionCounters.returnGiftClaimEvents,
+      welcomeBackOpens: retentionCounters.welcomeBackOpenEvents
+    },
+    streaks: {
+      activeStreak3Players: activeStreak3Players,
+      activeStreak7Players: activeStreak7Players,
+      activeShare3: rateOf(activeStreak3Players, players),
+      activeShare7: rateOf(activeStreak7Players, players),
+      claimDay3Players: claimStreak3Players,
+      claimDay7Players: claimStreak7Players,
+      claimShare3: rateOf(claimStreak3Players, players),
+      claimShare7: rateOf(claimStreak7Players, players),
+      loginStreakClaimEvents: retentionCounters.loginStreakClaimEvents,
+      streakFreezeUsedEvents: retentionCounters.streakFreezeUsedEvents
+    },
+    onboard: {
+      startedPlayers: onboardStartedPlayers,
+      completedPlayers: onboardCompletedPlayers,
+      completionRate: rateOf(onboardCompletedPlayers, onboardStartedPlayers),
+      stepEvents: retentionCounters.onboardStepEvents,
+      completeEvents: retentionCounters.onboardCompleteEvents
+    }
+  };
 
   /* ---------- заказы VK (голоса) ---------- */
   const vk = {
@@ -240,6 +493,7 @@ function collect(dir) {
     dir: dir,
     generatedAt: new Date().toISOString(),
     analytics: analytics,
+    retention: retention,
     vk: vk,
     web: web,
     cloud: cloud,
@@ -265,6 +519,27 @@ function printHuman(data) {
     for (const item of data.analytics.topEvents) {
       lines.push('    ' + item.name + ': ' + item.count);
     }
+  }
+  if (data.retention) {
+    const r = data.retention;
+    const c = r.cohorts || {};
+    lines.push('  удержание: игроков ' + r.players +
+      ', D1 ' + (c.d1 ? (c.d1.retained + '/' + c.d1.eligible + ' = ' + Math.round(c.d1.rate * 100) + '%') : '0') +
+      ', D3 ' + (c.d3 ? (c.d3.retained + '/' + c.d3.eligible + ' = ' + Math.round(c.d3.rate * 100) + '%') : '0') +
+      ', D7 ' + (c.d7 ? (c.d7.retained + '/' + c.d7.eligible + ' = ' + Math.round(c.d7.rate * 100) + '%') : '0') +
+      ', D14 ' + (c.d14 ? (c.d14.retained + '/' + c.d14.eligible + ' = ' + Math.round(c.d14.rate * 100) + '%') : '0'));
+    const f = r.funnel || {};
+    lines.push('  воронка: туториал ' + f.tutorialCompleted + '/' + f.players +
+      ', первый бой ' + f.firstBattle + '/' + f.players +
+      ', первая победа ' + f.firstWin + '/' + f.players);
+    const ret = r.returns || {};
+    lines.push('  возвраты 3+ дней: ' + ret.returned3PlusPlayers + '/' + ret.multiDayPlayers +
+      ' (' + Math.round((ret.shareAfter3Plus || 0) * 100) + '%)');
+    const s = r.streaks || {};
+    lines.push('  серии: 3+ дней ' + s.activeStreak3Players + ', 7+ дней ' + s.activeStreak7Players +
+      ' (заморозок: ' + (s.streakFreezeUsedEvents || 0) + ')');
+    const ob = r.onboard || {};
+    lines.push('  первая неделя: начали ' + ob.startedPlayers + ', прошли ' + ob.completedPlayers);
   }
   lines.push('');
   lines.push('VK (голоса): заказов ' + data.vk.orders +

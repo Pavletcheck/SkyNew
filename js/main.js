@@ -833,6 +833,8 @@
     try {
       if (Sky.HolidayFX && typeof Sky.HolidayFX.syncLoaderDeco === 'function') Sky.HolidayFX.syncLoaderDeco();
     } catch (e) { /* ignore */ }
+    /* Удержание: первая неделя, серия подарка дня и возврат (аналитика/анонс). */
+    try { if (Sky.Retention && typeof Sky.Retention.init === 'function') Sky.Retention.init(); } catch (e) { /* ignore */ }
 
     /* Идентификатор для платежей должен совпадать с облачным. */
     if (cloud && cloud.mode !== 'vk' && Sky.Cloud.webId && Sky.State.game) {

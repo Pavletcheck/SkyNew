@@ -423,6 +423,65 @@
   }
 
   /* ================================================================
+     «Первая неделя» для новичков после обучения
+     ================================================================ */
+  function onboardInfoSafe() {
+    const S = Sky.State;
+    let info = null;
+    try {
+      const R = Sky.Retention;
+      if (R && typeof R.onboardInfo === 'function') info = R.onboardInfo();
+      else if (S && typeof S.onboardInfo === 'function') info = S.onboardInfo();
+    } catch (e) { info = null; }
+    return info && typeof info === 'object' ? info : null;
+  }
+
+  function onboardCardHTML() {
+    const info = onboardInfoSafe();
+    if (!info || !info.active || info.completed) return '';
+    const total = Math.max(1, num(info.total, 7));
+    const step = Math.max(1, Math.min(total, num(info.step, 1)));
+    const done = Math.max(0, Math.min(total, num(info.completedSteps, step - 1)));
+    const goal = Math.max(1, num(info.goal, 1));
+    const progress = clamp(Math.floor(num(info.progress, 0)), 0, goal);
+    const pct = clamp(Math.round(progress / goal * 100), 0, 100);
+    const ready = !!info.ready;
+    const reward = info.reward && typeof info.reward === 'object' ? info.reward : {};
+    const gems = Math.max(0, num(reward.gems, 0));
+    const xp = Math.max(0, num(reward.xp, 0));
+    const pips = [];
+    for (let i = 1; i <= total; i++) {
+      pips.push('<i class="' + (i <= done ? 'done' : (i === step ? 'now' : '')) + '"></i>');
+    }
+    const side = ready
+      ? '<button type="button" class="btn btn-green pg-claim-btn" data-pg-action="onboard-claim"' +
+        ' data-focus-key="onboard-claim">' + icon('gem') +
+        '<span>Забрать +' + gems + '</span></button>'
+      : '<span class="pg-state wait">' + icon('clock') + 'В процессе</span>';
+    const pill = ready
+      ? '<span class="pg-pill ready">Можно забрать</span>'
+      : '<span class="pg-pill">Шаг ' + step + ' из ' + total + '</span>';
+    return '<section class="pg-card pg-onboard" data-pg-sec="onboard">' +
+      '<div class="pg-card-head"><span class="pg-card-ic">' + icon('quest') + '</span>' +
+        '<div class="pg-card-ttl"><b>Первая неделя</b><span>Простые цели после обучения · ' +
+          done + ' из ' + total + '</span></div>' + pill + '</div>' +
+      '<div class="pg-order-active">' +
+        '<span class="pg-order-ico">' + icon(info.icon || 'star') + '</span>' +
+        '<div class="pg-order-main">' +
+          '<div class="pg-order-name">' + esc(info.title || '') + '</div>' +
+          '<div class="pg-order-desc">' + esc(info.desc || '') + '</div>' +
+          '<div class="pg-bar"><i style="width:' + pct + '%"></i></div>' +
+          '<div class="pg-meta"><span>' + fmt(progress) + ' / ' + fmt(goal) + '</span>' +
+            '<span class="pg-reward">' + icon('gem') + '+' + gems +
+              (xp > 0 ? ' · +' + xp + ' опыта' : '') + '</span></div>' +
+        '</div>' +
+        '<div class="pg-task-side">' + side + '</div>' +
+      '</div>' +
+      '<div class="pg-onboard-pips" aria-hidden="true">' + pips.join('') + '</div>' +
+      '</section>';
+  }
+
+  /* ================================================================
      «Сейчас»
      ================================================================ */
   function profileHeroHTML() {
@@ -1766,10 +1825,13 @@
     const b = computeBadges();
     const panelId = 'pg-panel';
     const labelled = activeView;
+    /* «Первая неделя» живёт в «Заданиях» отдельной карточкой и не
+       дублирует Приказ дня; после 7 шагов карточка исчезает. */
+    const onboardHtml = activeView === 'quests' ? onboardCardHTML() : '';
     return tabsHTML(b) +
       '<div class="pg-panel' + (animate === false ? ' pg-no-anim' : '') + '" role="tabpanel" id="' + panelId + '"' +
       ' aria-labelledby="pg-tab-' + labelled + '" tabindex="0">' +
-      panelHTML() + '</div>';
+      onboardHtml + panelHTML() + '</div>';
   }
 
   function focusActiveTab() {
@@ -2208,6 +2270,39 @@
         toast('+' + sum + ' алмазов!', 'gem', '#i-gem');
       }
       afterClaim();
+      return;
+    }
+    if (action === 'onboard-claim') {
+      sfx('click');
+      let r = null;
+      try {
+        if (Sky.Retention && typeof Sky.Retention.claimOnboardStep === 'function') {
+          r = Sky.Retention.claimOnboardStep();
+        } else if (Sky.State && typeof Sky.State.claimOnboardStep === 'function') {
+          r = Sky.State.claimOnboardStep();
+        }
+      } catch (e) { r = null; }
+      const finish = function (res) {
+        if (!res || !res.ok) {
+          toast((res && res.error) || 'Не сейчас', 'bad', '#i-clock');
+          afterClaim();
+          return;
+        }
+        const rw = res.reward && typeof res.reward === 'object' ? res.reward : {};
+        const gems = Math.max(0, num(rw.gems, 0));
+        const xp = Math.max(0, num(rw.xp, 0));
+        if (!res.already) {
+          sfx('gem');
+          toast('Первая неделя: +' + gems + ' алмазов' + (xp > 0 ? ' и +' + xp + ' опыта' : '') + '!',
+            'gem', '#i-gem');
+        }
+        afterClaim();
+      };
+      if (isThenable(r)) {
+        r.then(finish, function () { toast('Не сейчас', 'bad', '#i-x'); afterClaim(); });
+      } else {
+        finish(r);
+      }
       return;
     }
     if (action === 'order-pick') {

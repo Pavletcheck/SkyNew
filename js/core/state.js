@@ -364,6 +364,76 @@
   // журнал боёв: только итоги, без реплеев
   const ATTACK_LOG_MAX = 30;
   const SHIELD_HOURS = 4;
+  /* Удержание: серия подарка дня, возврат, первая неделя. */
+  const RET_DAY_MS = 24 * 3600 * 1000;
+  const RET_MSK_OFFSET_MS = 3 * 3600 * 1000;
+  const RET_RETURN_MIN_MS = 3 * RET_DAY_MS;
+  const RET_RETURN_COOLDOWN_MS = 30 * RET_DAY_MS;
+  const RET_RETURN_SHIELD_HOURS = 4;
+  const RET_STREAK_DAYS = [
+    { day: 1, reward: { gems: 2, gold: 0, elixir: 0, dark: 0, xp: 10 } },
+    { day: 2, reward: { gems: 3, gold: 100, elixir: 0, dark: 0, xp: 15 } },
+    { day: 3, reward: { gems: 4, gold: 150, elixir: 0, dark: 0, xp: 15 } },
+    { day: 4, reward: { gems: 4, gold: 0, elixir: 150, dark: 0, xp: 20 } },
+    { day: 5, reward: { gems: 4, gold: 200, elixir: 0, dark: 0, xp: 20 } },
+    { day: 6, reward: { gems: 5, gold: 0, elixir: 200, dark: 0, xp: 25 } },
+    { day: 7, reward: { gems: 9, gold: 300, elixir: 0, dark: 0, xp: 40 },
+      cosmetic: { kind: 'title', id: 'title_streak_keeper', title: 'Верный острову' } }
+  ];
+  const RET_RETURN_REWARD = { gems: 3, gold: 0, elixir: 0, dark: 0, xp: 30 };
+  const RET_RETURN_COSMETIC = { kind: 'badge', id: 'badge_returner', title: 'Возвращенец' };
+  const RET_RETURN_QUESTS = [
+    { id: 'collect', title: 'Собери 300 ресурсов', desc: 'Собирай золото и эфир из жил и коллекторов',
+      stat: 'collected', goal: 300, reward: { gems: 1, gold: 0, elixir: 0, dark: 0, xp: 15 } },
+    { id: 'train', title: 'Обучи 3 войска', desc: 'Тренируй войска в Тренировочном дворе',
+      stat: 'troopsTrained', goal: 3, reward: { gems: 1, gold: 0, elixir: 0, dark: 0, xp: 15 } },
+    { id: 'win', title: 'Победи в 1 бою', desc: 'Получи хотя бы одну звезду в бою',
+      stat: 'wins', goal: 1, reward: { gems: 1, gold: 0, elixir: 0, dark: 0, xp: 20 } }
+  ];
+  const RET_ONBOARD_STEPS = [
+    { n: 1, id: 'collect', title: 'Собери 200 ресурсов', desc: 'Собирай золото и эфир из жил и коллекторов',
+      icon: 'gold', stat: 'collected', goal: 200, reward: { gems: 4, xp: 10 } },
+    { n: 2, id: 'train', title: 'Обучи 3 войск', desc: 'Тренируй войска в Тренировочном дворе',
+      icon: 'shield', stat: 'troopsTrained', goal: 3, reward: { gems: 4, xp: 10 } },
+    { n: 3, id: 'battle', title: 'Проведи 1 бой', desc: 'Начни бой на Арене или в Походе',
+      icon: 'swords', stat: 'attacks', goal: 1, reward: { gems: 4, xp: 15 } },
+    { n: 4, id: 'build', title: 'Улучши здание или Цитадель', desc: 'Подними уровень любого здания',
+      icon: 'hammer', stat: 'buildLevels', goal: 1, reward: { gems: 5, xp: 15 } },
+    { n: 5, id: 'win', title: 'Победи в 1 бою', desc: 'Получи хотя бы одну звезду в бою',
+      icon: 'swords', stat: 'wins', goal: 1, reward: { gems: 5, xp: 15 } },
+    { n: 6, id: 'task', title: 'Выполни дело Совета или Приказ', desc: 'Забери награду за дело Совета или Приказ дня',
+      icon: 'quest', stat: 'tasks', goal: 1, reward: { gems: 5, xp: 20 } },
+    { n: 7, id: 'battle2', title: 'Проведи ещё 2 боя', desc: 'Закрепи первый шаг двумя боями',
+      icon: 'swords', stat: 'attacks', goal: 2, reward: { gems: 5, xp: 25 } }
+  ];
+
+  function retMskDayKey(ms) {
+    const n = Number.isFinite(Number(ms)) ? Number(ms) : Date.now();
+    return new Date(n + RET_MSK_OFFSET_MS).toISOString().slice(0, 10);
+  }
+  function retDayMs(dayKey) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dayKey || ''))) return NaN;
+    const t = Date.parse(String(dayKey) + 'T00:00:00+03:00');
+    return Number.isFinite(t) ? t : NaN;
+  }
+  function retDiffDays(a, b) {
+    const ta = retDayMs(a), tb = retDayMs(b);
+    if (!Number.isFinite(ta) || !Number.isFinite(tb)) return NaN;
+    return Math.round((tb - ta) / RET_DAY_MS);
+  }
+  function retCleanReward(raw) {
+    const src = raw && typeof raw === 'object' ? raw : {};
+    const out = {};
+    for (const k of ['gems', 'gold', 'elixir', 'dark', 'xp']) {
+      const n = Number(src[k]);
+      out[k] = Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+    }
+    return out;
+  }
+  function retCopyReward(reward) {
+    const out = retCleanReward(reward);
+    return out;
+  }
   const DEFENSE_WEIGHT = {
     yadrostrel: 10, arbalest_tower: 11, rock_thrower: 12, sky_shield: 12,
     charodey_tower: 14, windmill: 10, lightning_rod: 14,
@@ -499,6 +569,11 @@
         daily: null,
         dailyOrder: null,
         rewardLedger: {},
+        giftStreak: { v: 1, lastDay: '', day: 0, freezeAvailable: true },
+        returnGift: {
+          v: 1, active: false, day: '', lastClaimAt: 0, serverActiveAt: 0,
+          base: { collected: 0, troopsTrained: 0, wins: 0 }
+        },
         settings: { sound: true, music: true, quality: 'auto', sfxVolume: 0.55, musicVolume: 0.30, ambientVolume: 0.15 },
         // Новый игрок сразу начинает с шага 1: обучение не «включается»
         // задним числом и не зависит от того, успела ли сцена деревни.
@@ -1091,6 +1166,36 @@
           g.adCount = Math.max(0, Math.min(50, Math.floor(Number(g.adCount) || 0)));
           // Обучение: старым сейвам не навязываем его заново (M2).
           this.migrateTutorial(g);
+          // Additive-поля удержания: безопасные дефолты для старых сейвов.
+          if (!g.giftStreak || typeof g.giftStreak !== 'object' || Array.isArray(g.giftStreak)) {
+            g.giftStreak = { v: 1, lastDay: '', day: 0, freezeAvailable: true };
+          } else {
+            if (typeof g.giftStreak.lastDay !== 'string' ||
+                !/^(\d{4}-\d{2}-\d{2})?$/.test(g.giftStreak.lastDay)) g.giftStreak.lastDay = '';
+            g.giftStreak.day = Math.max(0, Math.min(7, Math.floor(Number(g.giftStreak.day) || 0)));
+            g.giftStreak.freezeAvailable = g.giftStreak.freezeAvailable !== false;
+            g.giftStreak.v = 1;
+          }
+          if (!g.returnGift || typeof g.returnGift !== 'object' || Array.isArray(g.returnGift)) {
+            g.returnGift = {
+              v: 1, active: false, day: '', lastClaimAt: 0, serverActiveAt: 0,
+              base: { collected: 0, troopsTrained: 0, wins: 0 }
+            };
+          } else {
+            const rg = g.returnGift;
+            rg.v = 1;
+            rg.active = rg.active === true;
+            rg.day = (typeof rg.day === 'string' && /^(\d{4}-\d{2}-\d{2})?$/.test(rg.day)) ? rg.day : '';
+            rg.lastClaimAt = Math.max(0, Number(rg.lastClaimAt) || 0);
+            rg.serverActiveAt = Math.max(0, Number(rg.serverActiveAt) || 0);
+            const rb = (rg.base && typeof rg.base === 'object' && !Array.isArray(rg.base)) ? rg.base : {};
+            rg.base = {
+              collected: Math.max(0, Math.floor(Number(rb.collected) || 0)),
+              troopsTrained: Math.max(0, Math.floor(Number(rb.troopsTrained) || 0)),
+              wins: Math.max(0, Math.floor(Number(rb.wins) || 0))
+            };
+          }
+          this.ensureOnboard(true);
           // Окно паузы тренировки переживает перезапуск; битые значения чиним.
           const tp = g.trainingPause;
           if (!tp || typeof tp !== 'object' || !(Number(tp.until) > 0)) {
@@ -1754,12 +1859,465 @@
       return Math.max(0, left / 1000);
     },
 
+    /* ================= удержание: серия, возврат, первая неделя ================= */
+
+    _retLedger() {
+      const g = this.game;
+      return (g && g.rewardLedger && typeof g.rewardLedger === 'object' &&
+        !Array.isArray(g.rewardLedger)) ? g.rewardLedger : {};
+    },
+
+    _retStreakEntries() {
+      const ledger = this._retLedger();
+      const byKey = {};
+      for (const k in ledger) {
+        if (!Object.prototype.hasOwnProperty.call(ledger, k) || !ledger[k]) continue;
+        const m = /^streak:(\d{4}-\d{2}-\d{2}):([1-7])(:f)?$/.exec(k);
+        if (!m) continue;
+        if (!Number.isFinite(retDayMs(m[1]))) continue;
+        const entry = ledger[k];
+        const at = (entry && typeof entry === 'object' && Number(entry.at) > 0)
+          ? Number(entry.at) : retDayMs(m[1]);
+        byKey[k] = {
+          key: k, date: m[1], day: Number(m[2]), freeze: !!m[3],
+          at: Number.isFinite(at) ? at : 0
+        };
+      }
+      const list = Object.keys(byKey).map(function (k) { return byKey[k]; });
+      list.sort(function (a, b) {
+        if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+        if (a.day !== b.day) return a.day - b.day;
+        return a.at - b.at;
+      });
+      const out = [];
+      for (const e of list) {
+        const last = out[out.length - 1];
+        if (last && last.date === e.date) out[out.length - 1] = e;
+        else out.push(e);
+      }
+      return out;
+    },
+
+    _retFreezeAvailable(entries) {
+      if (!Array.isArray(entries) || !entries.length) return true;
+      const latest = entries[entries.length - 1];
+      if (latest.day === 7) return true;
+      let start = -1;
+      for (let i = entries.length - 1; i >= 0; i--) {
+        if (entries[i].day === 1) { start = i; break; }
+      }
+      const cur = start >= 0 ? entries.slice(start) : entries.slice();
+      for (const e of cur) if (e.freeze) return false;
+      return true;
+    },
+
+    /* План серии подарка дня на сейчас (чистый расчёт по журналу). */
+    streakPlan(nowArg) {
+      const now = Number.isFinite(Number(nowArg)) ? Number(nowArg) : Date.now();
+      const today = retMskDayKey(now);
+      const entries = this._retStreakEntries();
+      const latest = entries.length ? entries[entries.length - 1] : null;
+      const freezeAvailable = this._retFreezeAvailable(entries);
+      if (!latest) {
+        const def = RET_STREAK_DAYS[0];
+        return {
+          today: today, entries: entries, last: null, lastDay: '',
+          claimedToday: false, cycleDay: 0, completedDays: 0,
+          nextDay: 1, freezeAvailable: true, freezeUsed: false,
+          freezeAfter: true, gapDays: 0, key: 'streak:' + today + ':1',
+          reward: retCopyReward(def.reward),
+          nextReward: retCopyReward(def.reward),
+          cosmetic: def.cosmetic ? Object.assign({}, def.cosmetic) : null
+        };
+      }
+      if (latest.date === today) {
+        const cycleDay = latest.day;
+        const nextDay = cycleDay === 7 ? 1 : cycleDay + 1;
+        const def = RET_STREAK_DAYS[cycleDay - 1] || RET_STREAK_DAYS[0];
+        const nextDef = RET_STREAK_DAYS[nextDay - 1] || RET_STREAK_DAYS[0];
+        return {
+          today: today, entries: entries, last: latest, lastDay: latest.date,
+          claimedToday: true, cycleDay: cycleDay, completedDays: cycleDay,
+          nextDay: nextDay, freezeAvailable: freezeAvailable,
+          freezeUsed: false, freezeAfter: cycleDay === 7 ? true : freezeAvailable,
+          gapDays: 0,
+          key: 'streak:' + today + ':' + cycleDay + (latest.freeze ? ':f' : ''),
+          reward: retCopyReward(def.reward),
+          nextReward: retCopyReward(nextDef.reward),
+          cosmetic: def.cosmetic ? Object.assign({}, def.cosmetic) : null
+        };
+      }
+      let gap = retDiffDays(latest.date, today);
+      if (!Number.isFinite(gap) || gap < 1) gap = 1;
+      let nextDay;
+      let freezeUsed = false;
+      if (gap === 1) {
+        nextDay = latest.day === 7 ? 1 : latest.day + 1;
+      } else if (gap === 2 && latest.day !== 7 && freezeAvailable) {
+        nextDay = latest.day + 1;
+        freezeUsed = true;
+      } else {
+        nextDay = 1;
+      }
+      const def = RET_STREAK_DAYS[nextDay - 1] || RET_STREAK_DAYS[0];
+      const freezeAfter = (nextDay === 7 || nextDay === 1)
+        ? true : (freezeUsed ? false : freezeAvailable);
+      return {
+        today: today, entries: entries, last: latest, lastDay: latest.date,
+        claimedToday: false, cycleDay: nextDay, completedDays: nextDay - 1,
+        nextDay: nextDay, freezeAvailable: freezeAvailable,
+        freezeUsed: freezeUsed, freezeAfter: freezeAfter, gapDays: gap,
+        key: 'streak:' + today + ':' + nextDay + (freezeUsed ? ':f' : ''),
+        reward: retCopyReward(def.reward),
+        nextReward: retCopyReward(def.reward),
+        cosmetic: def.cosmetic ? Object.assign({}, def.cosmetic) : null
+      };
+    },
+
+    streakInfo() {
+      return this.streakPlan();
+    },
+
+    _retCounters() {
+      const g = this.game || {};
+      const st = (g.stats && typeof g.stats === 'object') ? g.stats : {};
+      let buildLevels = 0;
+      for (const b of (g.buildings || [])) {
+        if (b && Number(b.level) > 0) buildLevels += Math.min(1000, Math.floor(Number(b.level)));
+      }
+      let tasks = 0;
+      const ledger = this._retLedger();
+      for (const k in ledger) {
+        if (!Object.prototype.hasOwnProperty.call(ledger, k) || !ledger[k]) continue;
+        if (/^(daily|weekly|order):/.test(k)) tasks++;
+      }
+      function n(v) {
+        const x = Number(v);
+        return Number.isFinite(x) && x > 0 ? Math.min(1e9, Math.floor(x)) : 0;
+      }
+      return {
+        collected: n(st.collected), troopsTrained: n(st.troopsTrained),
+        attacks: n(st.attacks), wins: n(st.wins),
+        buildLevels: Math.min(1e9, buildLevels), tasks: Math.min(1e9, tasks)
+      };
+    },
+
+    _retGrantReward(key, reward, meta) {
+      const clean = retCleanReward(reward);
+      const g = this.game;
+      if (!g) return { ok: false, already: false, error: 'no_game', reward: clean };
+      if (key && this._retLedger()[key]) {
+        return { ok: true, already: true, reward: clean };
+      }
+      const R = Sky.Rewards;
+      if (R && typeof R.grantOnce === 'function') {
+        const m = Object.assign({ silent: true }, meta || {});
+        const r = R.grantOnce(key, clean, m);
+        if (r && r.ok) return r;
+      }
+      // Резерв, если модуль наград не подключён (например, в юнит-тестах).
+      if (!g.resources || typeof g.resources !== 'object') g.resources = {};
+      for (const cur of ['gems', 'gold', 'elixir', 'dark']) {
+        if (!clean[cur]) continue;
+        g.resources[cur] = Math.max(0, Math.floor(Number(g.resources[cur]) || 0)) + clean[cur];
+      }
+      if (clean.xp > 0) {
+        if (!g.xpAwards || typeof g.xpAwards !== 'object') g.xpAwards = {};
+        g.xpAwards[key] = 1;
+        if (typeof this.awardXp === 'function') this.awardXp(clean.xp, null, true);
+        else g.xp = Math.max(0, Math.floor(Number(g.xp) || 0)) + clean.xp;
+      }
+      if (key) {
+        if (!g.rewardLedger || typeof g.rewardLedger !== 'object') g.rewardLedger = {};
+        g.rewardLedger[key] = { at: Date.now(), reward: clean, meta: meta || {} };
+      }
+      return { ok: true, already: false, reward: clean };
+    },
+
     claimDaily() {
+      const now = Date.now();
       if (!this.dailyAvailable()) return { ok: false, error: 'Подарок уже получен' };
-      this.game.lastDaily = Date.now();
-      this.game.resources.gems = (this.game.resources.gems || 0) + 2;
+      const g = this.game;
+      if (!g) return { ok: false, error: 'Нет игры' };
+      const plan = this.streakPlan(now);
+      g.lastDaily = now;
+      if (plan.claimedToday) {
+        // Второй подарок за те же московские сутки (20ч кулдаун): только базовые +2.
+        g.resources.gems = (g.resources.gems || 0) + 2;
+        this.changed();
+        return {
+          ok: true, gems: 2, baseGems: 2, day: plan.cycleDay,
+          alreadyStreak: true, freezeUsed: false
+        };
+      }
+      const res = this._retGrantReward(plan.key, plan.reward, {
+        kind: 'streak', day: plan.nextDay, freeze_used: plan.freezeUsed
+      });
+      if (!res || !res.ok) {
+        g.lastDaily = 0;
+        return { ok: false, error: (res && res.error) || 'grant_failed' };
+      }
+      g.giftStreak = {
+        v: 1, lastDay: plan.today, day: plan.nextDay,
+        freezeAvailable: plan.freezeAfter
+      };
       this.changed();
-      return { ok: true, gems: 2 };
+      return {
+        ok: true, already: !!res.already, gems: plan.reward.gems,
+        baseGems: 2, day: plan.nextDay, cycleDay: plan.nextDay,
+        freezeUsed: plan.freezeUsed, reward: plan.reward, key: plan.key,
+        cosmetic: plan.cosmetic, xp: plan.reward.xp
+      };
+    },
+
+    syncServerActivity(ms) {
+      const g = this.game;
+      if (!g) return false;
+      const n = Number(ms);
+      if (!Number.isFinite(n) || n <= 0) return false;
+      if (!g.returnGift || typeof g.returnGift !== 'object' || Array.isArray(g.returnGift)) {
+        g.returnGift = {
+          v: 1, active: false, day: '', lastClaimAt: 0, serverActiveAt: 0,
+          base: { collected: 0, troopsTrained: 0, wins: 0 }
+        };
+      }
+      const cur = Number(g.returnGift.serverActiveAt) || 0;
+      if (n > cur) {
+        g.returnGift.serverActiveAt = Math.floor(n);
+        if (this.scheduleSave) this.scheduleSave();
+        return true;
+      }
+      return false;
+    },
+
+    returnInfo(nowArg) {
+      const g = this.game;
+      const now = Number.isFinite(Number(nowArg)) ? Number(nowArg) : Date.now();
+      try {
+        if (Sky.Cloud && Number.isFinite(Number(Sky.Cloud.serverActivityAt))) {
+          this.syncServerActivity(Sky.Cloud.serverActivityAt);
+        }
+      } catch (e) { /* ignore */ }
+      const rg = (g && g.returnGift && typeof g.returnGift === 'object' && !Array.isArray(g.returnGift))
+        ? g.returnGift : {};
+      const today = retMskDayKey(now);
+      const giftKey = 'return:gift:' + today;
+      const ledger = this._retLedger();
+      const lastClaimAt = Math.max(0, Number(rg.lastClaimAt) || 0);
+      const serverActiveAt = Math.max(0, Number(rg.serverActiveAt) || 0);
+      const absentMs = serverActiveAt > 0 ? Math.max(0, now - serverActiveAt) : 0;
+      const absentDays = Math.floor(absentMs / RET_DAY_MS);
+      const cooldownLeftMs = lastClaimAt > 0
+        ? Math.max(0, RET_RETURN_COOLDOWN_MS - (now - lastClaimAt)) : 0;
+      const giftClaimedToday = !!ledger[giftKey] ||
+        (lastClaimAt > 0 && retMskDayKey(lastClaimAt) === today);
+      const tutorialOk = (Number(g && g.tutorial) || 0) >= 6;
+      const canClaim = !!(g && tutorialOk && !giftClaimedToday &&
+        absentMs >= RET_RETURN_MIN_MS && cooldownLeftMs <= 0);
+      const active = !!(g && rg.active === true && typeof rg.day === 'string' && rg.day);
+      const dayOfReturn = (typeof rg.day === 'string' && rg.day) ? rg.day : '';
+      const base = (rg.base && typeof rg.base === 'object' && !Array.isArray(rg.base))
+        ? rg.base : {};
+      const counters = this._retCounters();
+      const quests = dayOfReturn ? RET_RETURN_QUESTS.map(function (q) {
+        const key = 'return:quest:' + rg.day + ':' + q.id;
+        const claimed = !!ledger[key];
+        const progress = Math.max(0, Math.min(q.goal,
+          (counters[q.stat] || 0) - Math.max(0, Number(base[q.stat]) || 0)));
+        return {
+          id: q.id, title: q.title, desc: q.desc, stat: q.stat,
+          goal: q.goal, progress: progress, claimed: claimed,
+          ready: !claimed && progress >= q.goal, key: key,
+          reward: retCopyReward(q.reward)
+        };
+      }) : [];
+      const anyQuestReady = quests.some(function (q) { return q.ready; });
+      const hasOpenQuests = quests.some(function (q) { return !q.claimed; });
+      return {
+        canClaim: canClaim,
+        visible: canClaim || (active && hasOpenQuests),
+        active: active,
+        day: active ? rg.day : '',
+        absentMs: absentMs,
+        absentDays: absentDays,
+        cooldownLeftMs: cooldownLeftMs,
+        serverActiveAt: serverActiveAt,
+        lastClaimAt: lastClaimAt,
+        giftClaimedToday: giftClaimedToday,
+        key: giftKey,
+        shieldHours: RET_RETURN_SHIELD_HOURS,
+        gift: {
+          gems: RET_RETURN_REWARD.gems,
+          xp: RET_RETURN_REWARD.xp,
+          reward: retCopyReward(RET_RETURN_REWARD),
+          cosmetic: Object.assign({}, RET_RETURN_COSMETIC)
+        },
+        cosmetic: Object.assign({}, RET_RETURN_COSMETIC),
+        quests: quests,
+        anyQuestReady: anyQuestReady
+      };
+    },
+
+    claimReturnGift(nowArg) {
+      const g = this.game;
+      if (!g) return { ok: false, error: 'Нет игры' };
+      const now = Number.isFinite(Number(nowArg)) ? Number(nowArg) : Date.now();
+      const info = this.returnInfo(now);
+      if (info.giftClaimedToday) {
+        return { ok: true, already: true, key: info.key,
+          reward: retCopyReward(RET_RETURN_REWARD) };
+      }
+      if (!info.canClaim) {
+        const reason = (Number(g.tutorial) || 0) < 6 ? 'tutorial'
+          : (info.cooldownLeftMs > 0 ? 'cooldown' : 'absence');
+        return { ok: false, error: reason };
+      }
+      const today = retMskDayKey(now);
+      const res = this._retGrantReward(info.key, RET_RETURN_REWARD, {
+        kind: 'return', day: today
+      });
+      if (!res || !res.ok) return { ok: false, error: (res && res.error) || 'grant_failed' };
+      const counters = this._retCounters();
+      g.returnGift = {
+        v: 1, active: true, day: today, lastClaimAt: now, serverActiveAt: now,
+        base: {
+          collected: counters.collected,
+          troopsTrained: counters.troopsTrained,
+          wins: counters.wins
+        }
+      };
+      const until = now + RET_RETURN_SHIELD_HOURS * 3600 * 1000;
+      g.shieldUntil = Math.max(Number(g.shieldUntil) || 0, until);
+      this.changed();
+      return {
+        ok: true, already: !!res.already, key: info.key,
+        reward: retCopyReward(RET_RETURN_REWARD),
+        shieldUntil: g.shieldUntil, shieldHours: RET_RETURN_SHIELD_HOURS,
+        cosmetic: Object.assign({}, RET_RETURN_COSMETIC)
+      };
+    },
+
+    claimReturnQuest(id, nowArg) {
+      const g = this.game;
+      if (!g) return { ok: false, error: 'Нет игры' };
+      const now = Number.isFinite(Number(nowArg)) ? Number(nowArg) : Date.now();
+      const info = this.returnInfo(now);
+      const q = (info.quests || []).find(function (x) { return x.id === id; });
+      if (!q) return { ok: false, error: info.active ? 'unknown_reward' : 'no_return' };
+      if (q.claimed) return { ok: true, already: true, key: q.key, reward: q.reward };
+      if (!info.active) return { ok: false, error: 'no_return' };
+      if (!q.ready) return { ok: false, error: 'not_ready' };
+      const res = this._retGrantReward(q.key, q.reward, {
+        kind: 'return_quest', quest: q.id, day: info.day
+      });
+      if (!res || !res.ok) return { ok: false, error: (res && res.error) || 'grant_failed' };
+      const ledger = this._retLedger();
+      let all = true;
+      for (const x of RET_RETURN_QUESTS) {
+        if (!ledger['return:quest:' + info.day + ':' + x.id]) { all = false; break; }
+      }
+      if (all) g.returnGift.active = false;
+      this.changed();
+      return {
+        ok: true, already: !!res.already, key: q.key, quest: q.id,
+        reward: retCopyReward(q.reward), allDone: all
+      };
+    },
+
+    ensureOnboard(silent) {
+      const g = this.game;
+      if (!g || (Number(g.tutorial) || 0) < 6) return false;
+      const counters = this._retCounters();
+      function fillBase(src) {
+        const b = (src && typeof src === 'object' && !Array.isArray(src)) ? src : {};
+        return {
+          collected: Math.max(0, Math.floor(Number(b.collected) || 0)),
+          troopsTrained: Math.max(0, Math.floor(Number(b.troopsTrained) || 0)),
+          attacks: Math.max(0, Math.floor(Number(b.attacks) || 0)),
+          wins: Math.max(0, Math.floor(Number(b.wins) || 0)),
+          buildLevels: Math.max(0, Math.floor(Number(b.buildLevels) || 0)),
+          tasks: Math.max(0, Math.floor(Number(b.tasks) || 0))
+        };
+      }
+      if (g.onboard && typeof g.onboard === 'object' && !Array.isArray(g.onboard)) {
+        const ob = g.onboard;
+        ob.v = 1;
+        ob.step = Math.max(0, Math.min(7, Math.floor(Number(ob.step) || 0)));
+        ob.startedAt = Math.max(0, Number(ob.startedAt) || 0);
+        ob.completedAt = Math.max(0, Number(ob.completedAt) || 0);
+        ob.introShown = ob.introShown === true;
+        ob.base = fillBase(ob.base);
+        return false;
+      }
+      g.onboard = {
+        v: 1, step: 0, startedAt: Date.now(), completedAt: 0,
+        introShown: false, base: counters
+      };
+      if (!silent && this.scheduleSave) this.scheduleSave();
+      return true;
+    },
+
+    onboardInfo(nowArg) {
+      const g = this.game;
+      if (!g || (Number(g.tutorial) || 0) < 6) {
+        return { active: false, completed: false, step: 0, total: 7, completedSteps: 0 };
+      }
+      this.ensureOnboard(true);
+      const ob = g.onboard;
+      if (!ob) return { active: false, completed: false, step: 0, total: 7, completedSteps: 0 };
+      const done = Math.max(0, Math.min(7, Math.floor(Number(ob.step) || 0)));
+      const total = RET_ONBOARD_STEPS.length;
+      if (done >= total) {
+        return {
+          active: false, completed: true, step: total, total: total,
+          completedSteps: total, rewardClaimed: true
+        };
+      }
+      const def = RET_ONBOARD_STEPS[done];
+      const counters = this._retCounters();
+      const base = ob.base || {};
+      const progress = Math.max(0, Math.min(def.goal,
+        (counters[def.stat] || 0) - Math.max(0, Number(base[def.stat]) || 0)));
+      return {
+        active: true, completed: false,
+        step: def.n, total: total, completedSteps: done,
+        id: def.id, title: def.title, desc: def.desc, icon: def.icon,
+        stat: def.stat, goal: def.goal, progress: progress,
+        ready: progress >= def.goal,
+        reward: retCopyReward(def.reward), key: 'onboard:' + def.n,
+        introShown: ob.introShown === true
+      };
+    },
+
+    claimOnboardStep(nowArg) {
+      const g = this.game;
+      if (!g) return { ok: false, error: 'Нет игры' };
+      const now = Number.isFinite(Number(nowArg)) ? Number(nowArg) : Date.now();
+      const info = this.onboardInfo(now);
+      if (!info.active) return { ok: false, error: 'Первая неделя уже пройдена' };
+      if (!info.ready) return { ok: false, error: 'Цель ещё не выполнена' };
+      const def = RET_ONBOARD_STEPS[info.step - 1];
+      const res = this._retGrantReward(info.key, def.reward, {
+        kind: 'onboard', step: info.step
+      });
+      if (!res || !res.ok) return { ok: false, error: (res && res.error) || 'grant_failed' };
+      const counters = this._retCounters();
+      const prev = (g.onboard && typeof g.onboard === 'object') ? g.onboard : {};
+      g.onboard = {
+        v: 1, step: info.step,
+        startedAt: Number(prev.startedAt) > 0 ? Number(prev.startedAt) : now,
+        completedAt: info.step === RET_ONBOARD_STEPS.length
+          ? now : Math.max(0, Number(prev.completedAt) || 0),
+        introShown: prev.introShown === true,
+        base: counters
+      };
+      this.changed();
+      return {
+        ok: true, already: !!res.already, step: info.step, key: info.key,
+        reward: retCopyReward(def.reward),
+        completed: info.step === RET_ONBOARD_STEPS.length,
+        next: info.step < RET_ONBOARD_STEPS.length ? info.step + 1 : 0
+      };
     },
 
     /* Дневной лимит рекламы: 5 показов в день (день — по серверному времени,

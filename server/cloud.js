@@ -25,6 +25,7 @@ const eventsModule = require('./events.js');
 const cosmeticsModule = require('./cosmetics.js');
 const plausibility = require('./plausibility.js');
 const timeModule = require('./time.js');
+const retentionModule = require('./retention.js');
 
 const DEFAULT_MAX_BYTES = 512 * 1024;
 const CLOUD_VERSION = 1;
@@ -158,6 +159,9 @@ function saveProblem(save, maxBytes) {
   if (save.eventNy26 != null && !eventsModule.validateEventState(save.eventNy26)) {
     return 'save_bad_event';
   }
+  /* Additive-поля удержания: серия подарка дня, возврат, первая неделя. */
+  const retentionProblem = retentionModule.validateSaveFields(save);
+  if (retentionProblem) return retentionProblem;
 
   const resources = save.resources;
   for (const key of ['gold', 'elixir', 'dark', 'gems']) {
@@ -1439,6 +1443,11 @@ class CloudStore {
       if (!legacyDefault) save.name = named.name;
     }
 
+    /* Фиксация отсутствия 3+ дней по серверной метке record.updated_at
+       ДО того, как она будет обновлена этим сохранением. */
+    if (record) {
+      try { retentionModule.noteActivity(record, Date.now()); } catch (e) { /* ignore */ }
+    }
     const now = new Date().toISOString();
     const prevSave = record && isPlainObject(record.save) ? record.save : null;
     const prevUpdatedAt = record ? record.updated_at : null;

@@ -30,6 +30,7 @@ const parseThFilter = cloudModule.parseThFilter;
 const parseLeaderboardScope = cloudModule.parseLeaderboardScope;
 const eventsModule = require('./events.js');
 const cosmeticsModule = require('./cosmetics.js');
+const retentionModule = require('./retention.js');
 
 let timeModule = null;
 try { timeModule = require('./time.js'); } catch (e) { timeModule = null; }
@@ -396,7 +397,8 @@ const catalog = {
   achievementList: ACHIEVEMENT_LIST,
   daily: DAILY_TASKS,
   weekly: WEEKLY_TASKS,
-  orders: DAILY_ORDERS
+  orders: DAILY_ORDERS,
+  retention: retentionModule.CATALOG
 };
 
 /* ------------------------------------------------------------------ */
@@ -501,6 +503,13 @@ function resolveKey(key, nowMs) {
       meta: { type: 'rating_week', week: m[1] }
     };
   }
+  /* Удержание: серия подарка дня, возврат, первая неделя. */
+  if (retentionModule.isRetentionKey(text)) {
+    const retSpec = retentionModule.resolveKey(text, now);
+    if (!retSpec || !retSpec.ok) return retSpec || { ok: false, error: 'bad_key' };
+    retSpec.reward = cleanReward(retSpec.reward);
+    return retSpec;
+  }
   m = /^level:([0-9]{1,3})$/.exec(text);
   if (m) {
     const spec = levelRewardSpec(m[1]);
@@ -558,6 +567,10 @@ function normalizeKind(kind) {
   if (k === 'weekly' || k === 'weekly_task') return 'weekly';
   if (k === 'order' || k === 'daily_order' || k === 'dailyorder') return 'order';
   if (k === 'event' || k === 'ny' || k === 'ny2026' || k === 'event_ny26') return 'event';
+  if (k === 'streak' || k === 'dailygift' || k === 'login_streak') return 'streak';
+  if (k === 'return' || k === 'return_gift' || k === 'returngift') return 'return';
+  if (k === 'return_quest' || k === 'returnquest') return 'return_quest';
+  if (k === 'onboard' || k === 'onboarding' || k === 'first_week') return 'onboard';
   return '';
 }
 
@@ -575,6 +588,11 @@ function specFromBody(body, nowMs) {
   if (id == null && body.key == null) {
     // Для порядка можно не передавать id — возьмём из префикса key или
     // потребуем id; здесь только мягкая нормализация чисел.
+  }
+  if (kind === 'streak' || kind === 'return' || kind === 'return_quest' || kind === 'onboard') {
+    const rs = retentionModule.specFromKind(kind, id, now);
+    if (rs && rs.ok) rs.reward = cleanReward(rs.reward);
+    return rs || { ok: false, error: 'bad_key' };
   }
   if (kind === 'level') {
     if (typeof id === 'string') id = id.replace(/^level:/, '');
@@ -695,7 +713,7 @@ function hydrateSpecForServer(spec, cloud, player, nowMs) {
   return spec;
 }
 
-function eligibility(specOrKey, save, nowMs) {
+function eligibility(specOrKey, save, nowMs, record) {
   const now = normalizeNow(nowMs);
   const spec = typeof specOrKey === 'string' ? resolveKey(specOrKey, now) : specOrKey;
   if (!spec || !spec.ok) {
@@ -715,6 +733,9 @@ function eligibility(specOrKey, save, nowMs) {
       return { ok: false, error: 'not_eligible', reason: 'rank' };
     }
     return { ok: true };
+  }
+  if (retentionModule.isRetentionSpec(spec)) {
+    return retentionModule.eligibility(spec, save, now, record);
   }
   if (!isPlainObject(save)) {
     return { ok: false, error: 'not_eligible', reason: 'no_save' };
@@ -875,13 +896,23 @@ function applyClaimInternal(save, record, spec, nowMs, cloudMaxBytes) {
   if (stored) {
     return { ok: false, already: true, key: spec.key, reward: stored, kind: spec.kind, id: spec.id };
   }
-  const elig = eligibility(spec, save, now);
+  const elig = eligibility(spec, save, now, record);
   if (!elig.ok) return elig;
 
   const eco = ensureRecordEconomy(record);
   const reward = cleanReward(spec.reward);
   const snap = snapshotSave(save);
   const nowTs = Math.floor(now);
+
+  /* Побочные эффекты удержания (серия/возврат/первая неделя) применяем до
+     общей выдачи награды, чтобы проверка saveProblem видела новые поля. */
+  if (retentionModule.isRetentionSpec(spec)) {
+    const rr = retentionModule.applyClaim(save, record, spec, now);
+    if (!rr || rr.ok !== true) {
+      restoreSave(save, snap);
+      return rr || { ok: false, error: 'claim_failed' };
+    }
+  }
 
   if (!isPlainObject(save.resources)) save.resources = {};
   addResource(save, 'gems', reward.gems);

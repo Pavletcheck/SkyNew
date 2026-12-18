@@ -554,6 +554,25 @@
     '  font-size:14px;line-height:1.1;white-space:normal;}',
     '.gs-gift-btn svg{width:18px;height:18px;}',
     '.gs-gift.ready .gs-gift-ico{animation:gs-gift-pulse 2.4s ease-in-out infinite;}',
+    /* 7-дневная серия подарка дня */
+    '.gs-daily{grid-column:1/-1;}',
+    '.gs-streak{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:2px 0 0;}',
+    '.gs-streak-cell{position:relative;min-width:0;height:30px;border-radius:10px;display:flex;',
+    '  align-items:center;justify-content:center;gap:1px;background:rgba(3,10,22,.42);',
+    '  border:1.5px solid rgba(255,255,255,.08);font-size:12px;font-weight:900;color:#9fb2d2;line-height:1;}',
+    '.gs-streak-cell b{font-weight:900;}',
+    '.gs-streak-cell i{font-style:normal;font-size:9px;color:#ffcf57;}',
+    '.gs-streak-cell.done{background:linear-gradient(180deg,rgba(84,201,107,.38),rgba(32,100,52,.34));',
+    '  border-color:rgba(140,240,170,.45);color:#d8ffe2;}',
+    '.gs-streak-cell.now{border-color:rgba(255,207,87,.75);color:#fff3c2;',
+    '  box-shadow:0 0 0 1px rgba(255,207,87,.25),0 0 10px rgba(255,207,87,.22);}',
+    '.gs-streak-cell.gift{border-style:dashed;}',
+    '.gs-streak-meta{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;',
+    '  font-size:10.5px;line-height:1.2;font-weight:800;color:#9fb2d2;}',
+    '.gs-freeze{display:inline-flex;align-items:center;gap:3px;padding:2px 6px;border-radius:999px;',
+    '  background:rgba(95,214,255,.12);border:1px solid rgba(127,224,255,.24);color:#c9f4ff;white-space:nowrap;}',
+    '.gs-freeze.used{background:rgba(255,154,136,.12);border-color:rgba(255,154,136,.28);color:#ffc4b8;}',
+    '.gs-freeze.fire{background:rgba(255,207,87,.14);border-color:rgba(255,207,87,.34);color:#ffe9a8;}',
     '.gs-gift-note{display:flex;align-items:center;gap:9px;padding:11px;border-radius:18px;border:2px dashed rgba(127,224,255,.22);',
     '  background:rgba(5,12,24,.24);font-size:12.5px;line-height:1.3;font-weight:700;color:#b9c9e4;}',
     '.gs-gift-note svg{width:28px;height:28px;flex:none;}',
@@ -620,6 +639,10 @@
     '  .gs-gift-ico svg{width:23px;height:23px;}',
     '  .gs-gift-name{font-size:13.5px;}',
     '  .gs-gift-sub{font-size:10.5px;}',
+    '  .gs-streak{gap:3px;}',
+    '  .gs-streak-cell{height:27px;border-radius:8px;font-size:11px;}',
+    '  .gs-streak-meta{font-size:9.5px;gap:4px;}',
+    '  .gs-freeze{padding:2px 5px;}',
     '  .gs-sub-head{flex-wrap:wrap;}',
     '  .gs-sub-price{margin-left:0;text-align:left;}',
     '}',
@@ -927,7 +950,126 @@
     ].join('');
   }
 
+  function dailyStreakInfo() {
+    try {
+      if (Sky.Retention && typeof Sky.Retention.streakInfo === 'function') {
+        const info = Sky.Retention.streakInfo();
+        if (info && typeof info === 'object') return info;
+      }
+    } catch (e) { /* ignore */ }
+    try {
+      const S = Sky.State;
+      if (S && typeof S.streakPlan === 'function') return S.streakPlan();
+    } catch (e) { /* ignore */ }
+    return {
+      claimedToday: false, cycleDay: 0, completedDays: 0, nextDay: 1,
+      freezeAvailable: true, freezeUsed: false,
+      reward: { gems: 2, xp: 10 }, nextReward: { gems: 2, xp: 10 }
+    };
+  }
+
+  function dailyCardHTML(info, dailyReady, dailyUntil, dailyBtn) {
+    const next = info.nextReward || info.reward || { gems: 2, xp: 10 };
+    const cur = info.reward || next;
+    const rewardGems = info.claimedToday ? Math.max(2, Number(cur.gems) || 2)
+      : Math.max(2, Number(next.gems) || 2);
+    const completed = Math.max(0, Math.min(7, Math.floor(Number(info.completedDays) || 0)));
+    let cells = '';
+    for (let i = 1; i <= 7; i++) {
+      const done = i <= completed;
+      const current = !info.claimedToday && i === Number(info.nextDay || 1);
+      const cls = 'gs-streak-cell' + (done ? ' done' : '') +
+        (current ? ' now' : '') + (i === 7 ? ' gift' : '');
+      const dayLabel = i === 7
+        ? 'День 7: косметика и крупный бонус'
+        : 'День ' + i;
+      cells += '<span class="' + cls + '" title="' + esc(dayLabel) + '" aria-label="' + esc(dayLabel) + '">' +
+        '<b>' + i + '</b>' + (i === 7 ? '<i aria-hidden="true">★</i>' : '') + '</span>';
+    }
+    let freezeCls = '';
+    let freezeText = 'Заморозка: есть';
+    if (info.freezeUsed) {
+      freezeCls = ' fire';
+      freezeText = 'Заморозка сработает';
+    } else if (!info.freezeAvailable) {
+      freezeCls = ' used';
+      freezeText = 'Заморозка использована';
+    }
+    const sub = dailyReady
+      ? (info.claimedToday
+        ? 'Серия за сегодня отмечена · +2 базовых'
+        : 'День ' + (info.nextDay || 1) + ' из 7 · серия растёт')
+      : ('Сегодня отмечено · день ' + (info.cycleDay || 1) + ' из 7');
+    const ariaSeries = 'Серия подарка дня: ' + completed + ' из 7, ' +
+      (dailyReady ? 'следующий день ' + (info.nextDay || 1) : 'сегодня уже получен');
+    return [
+      '<div class="gs-gift gs-daily' + (dailyReady ? ' ready' : ' off') + '" data-tone="green">',
+      '  <div class="gs-gift-head">',
+      '    <div class="gs-gift-ico" aria-hidden="true">' + icon('#i-star') + '</div>',
+      '    <div class="gs-gift-main">',
+      '      <div class="gs-gift-name">Подарок дня</div>',
+      '      <div class="gs-gift-sub">' + esc(sub) + '</div>',
+      '    </div>',
+      '    <div class="gs-gift-reward">' + icon('#i-gem') + '<b>+' + rewardGems + '</b></div>',
+      '  </div>',
+      '  <div class="gs-streak" role="img" aria-label="' + esc(ariaSeries) + '">' + cells + '</div>',
+      '  <div class="gs-streak-meta">',
+      '    <span class="gs-freeze' + freezeCls + '">' + esc(freezeText) + '</span>',
+      '    <span>+' + Math.max(0, Number(next.xp) || 0) + ' опыта</span>',
+      '  </div>',
+      '  ' + dailyBtn,
+      '</div>'
+    ].join('');
+  }
+
   let buying = false;
+  let dailyBusy = false;
+
+  function finishDailyClaim(res, panel, S) {
+    if (!res || !res.ok) {
+      toast((res && res.error) || 'Не сейчас', 'bad', '#i-clock');
+      rerender(panel);
+      return;
+    }
+    if (!res.already) {
+      const gems = Math.max(0, Number(res.gems) || 2);
+      sfx('coin');
+      let msg = '+' + gems + ' ' + gemWord(gems) + '!';
+      if (res.freezeUsed) msg += ' · Заморозка спасла серию';
+      else if (res.day === 7 && res.cosmetic && res.cosmetic.title) {
+        msg += ' · ' + res.cosmetic.title;
+      }
+      toast(msg, 'gem', '#i-gem');
+      if (UI.refresh) { try { UI.refresh(); } catch (e) { /* ignore */ } }
+    } else {
+      sfx('click');
+    }
+    rerender(panel);
+  }
+
+  function claimDailyFlow(panel, S) {
+    if (dailyBusy) return;
+    let r;
+    try {
+      r = (Sky.Retention && typeof Sky.Retention.claimDailyGift === 'function')
+        ? Sky.Retention.claimDailyGift() : S.claimDaily();
+    } catch (e) {
+      try { r = S.claimDaily(); } catch (e2) { r = { ok: false, error: 'Не сейчас' }; }
+    }
+    if (r && typeof r.then === 'function') {
+      dailyBusy = true;
+      r.then(function (res) {
+        dailyBusy = false;
+        finishDailyClaim(res, panel, S);
+      }, function () {
+        dailyBusy = false;
+        toast('Не сейчас', 'bad', '#i-x');
+        rerender(panel);
+      });
+      return;
+    }
+    finishDailyClaim(r, panel, S);
+  }
 
   /* Web-оплата: сервер создаёт ссылку Prodamus, браузер уходит на оплату.
      Алмазы начислит сервер после webhook, при возврате на /?paid=1. */
@@ -1155,18 +1297,14 @@
     const thDef = Sky.Data && Sky.Data.buildings && Sky.Data.buildings.citadel;
     const thName = (thDef && thDef.name) || 'Цитадель';
 
-    /* подарок дня */
+    /* подарок дня + 7-дневная серия */
     const dailyReady = S.dailyAvailable ? S.dailyAvailable() : false;
     const dailyUntil = dailyReady ? 0 : (g.lastDaily || 0) + DAILY_COOLDOWN;
+    const dailyInfo = dailyStreakInfo();
     const dailyBtn = dailyReady
       ? buttonHTML({ label: 'Забрать', icon: '#i-gem', act: 'daily', enabled: true, kind: 'btn-green', cls: 'gs-gift-btn' })
       : buttonHTML({ until: dailyUntil, enabled: false, kind: 'btn-dark', icon: '#i-clock', cls: 'gs-gift-btn' });
-    const dailyCard = giftCardHTML({
-      icon: '#i-star', tone: 'green', name: 'Подарок дня',
-      reward: 2, ready: dailyReady,
-      sub: dailyReady ? 'Заходи каждый день' : 'Уже получен сегодня',
-      btn: dailyBtn
-    });
+    const dailyCard = dailyCardHTML(dailyInfo, dailyReady, dailyUntil, dailyBtn);
 
     /* реклама +2: кулдаун claimAd — час, дневной лимит 5 показов */
     const adLeft = adRemaining(g);
@@ -1353,10 +1491,7 @@
         ev.stopPropagation();
         const act = t.getAttribute('data-act');
         if (act === 'daily') {
-          const r = S.claimDaily();
-          if (r.ok) { sfx('coin'); toast('+2 ' + gemWord(2) + '!', 'gem', '#i-gem'); }
-          else toast(r.error || 'Не сейчас', 'bad');
-          rerender(panel);
+          claimDailyFlow(panel, S);
         } else if (act === 'buy') {
           if (!payConsent) { toast('Сначала подтвердите согласие', 'bad', '#i-lock'); return; }
           buy(t.getAttribute('data-item') || '', panel);

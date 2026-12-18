@@ -46,7 +46,10 @@
     { id: 'title_ny_metel', kind: 'title', title: 'Покоритель Метели', source: 'event' },
     // Недельный рейтинг (только косметика, без бонусов).
     { id: 'title_rating_week_storm', kind: 'title', title: 'Гроза недели', source: 'rating' },
-    { id: 'badge_rating_week_wind', kind: 'badge', title: 'Ветер недели', source: 'rating' }
+    { id: 'badge_rating_week_wind', kind: 'badge', title: 'Ветер недели', source: 'rating' },
+    // Удержание: 7-дневная серия подарка дня и подарок возвращения.
+    { id: 'title_streak_keeper', kind: 'title', title: 'Верный острову', source: 'retention' },
+    { id: 'badge_returner', kind: 'badge', title: 'Возвращенец', source: 'retention' }
   ];
 
   const BY_ID = {};
@@ -113,6 +116,27 @@
   }
   C.eventUnlocked = eventUnlocked;
 
+  /* Награды удержания (серия 7 дней / возврат) открываются по ключам
+     rewardLedger: клиент и сервер используют одни и те же ключи. */
+  function retentionUnlocked(g) {
+    const out = [];
+    if (!isObj(g)) return out;
+    const ledger = isObj(g.rewardLedger) ? g.rewardLedger : null;
+    if (ledger) {
+      for (const k in ledger) {
+        if (!hasOwn(ledger, k) || !ledger[k]) continue;
+        if (/^streak:\d{4}-\d{2}-\d{2}:7(?::f)?$/.test(k)) {
+          if (out.indexOf('title_streak_keeper') < 0) out.push('title_streak_keeper');
+        }
+        if (k.indexOf('return:gift:') === 0) {
+          if (out.indexOf('badge_returner') < 0) out.push('badge_returner');
+        }
+      }
+    }
+    return out;
+  }
+  C.retentionUnlocked = retentionUnlocked;
+
   function seasonUnlocked(g) {
     const S = root.Sky && root.Sky.Season;
     if (!S || typeof S.unlocked !== 'function') return [];
@@ -159,6 +183,7 @@
       const it = item(id);
       if (it && it.source === 'rating') add(id);
     });
+    retentionUnlocked(g).forEach(add);
     return Object.keys(set);
   };
 
