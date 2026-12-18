@@ -23,6 +23,7 @@ const { LEGACY_IDS, migrateLegacySave, migrateLegacyRecord } = require('./legacy
 const { validateName, nameKey } = require('./names.js');
 const eventsModule = require('./events.js');
 const cosmeticsModule = require('./cosmetics.js');
+const plausibility = require('./plausibility.js');
 
 const DEFAULT_MAX_BYTES = 512 * 1024;
 const CLOUD_VERSION = 1;
@@ -342,6 +343,7 @@ function buildIndexEntry(record, file, sig) {
     size: sig && Number(sig.size) || 0,
     nameKey: nk,
     nameTrim: nameTrim,
+    suspicious: plausibility.isFlaggedRecord(record),
     trophiesValid: trophiesValid,
     trophies: trophies,
     trophiesPvp: trophiesPvp,
@@ -856,8 +858,14 @@ class CloudStore {
       rev: record.rev,
       updated_at: record.updated_at || null,
       economy: record.economy != null ? record.economy : null,
-      pvp: record.pvp != null ? record.pvp : null
+      pvp: record.pvp != null ? record.pvp : null,
+      suspicious: plausibility.isFlaggedRecord(record)
     };
+  }
+
+  isFlagged(player) {
+    const record = this._read(String(player));
+    return !!record && plausibility.isFlaggedRecord(record);
   }
 
   /* Все сохранённые игроки (web и vk). Каталог — источник списка, а поле
@@ -967,6 +975,7 @@ class CloudStore {
     const rows = [];
     for (const entry of this._entries.values()) {
       if (!entry.trophiesValid) continue;
+      if (entry.suspicious) continue;
       if (kind === 'public') {
         if (!Number.isFinite(entry.thPvp) || entry.thPvp < 1) continue;
         rows.push({
@@ -1007,6 +1016,7 @@ class CloudStore {
     if (!this._pvpPoolCache) {
       const arr = [];
       for (const entry of this._entries.values()) {
+        if (entry.suspicious) continue;
         arr.push({
           __indexCandidate: true,
           player: entry.player,
@@ -1090,6 +1100,8 @@ class CloudStore {
     }
 
     const now = new Date().toISOString();
+    const prevSave = record && isPlainObject(record.save) ? record.save : null;
+    const prevUpdatedAt = record ? record.updated_at : null;
     const next = record || {
       version: CLOUD_VERSION,
       player: String(player),
@@ -1104,6 +1116,24 @@ class CloudStore {
     next.rev = expected + 1;
     next.save = save;
     next.updated_at = now;
+    /* Проверка правдоподобности: не отклоняем сейв, только помечаем
+       запись additive-полем trust и пересчитываем при каждой записи. */
+    const trust = plausibility.evaluateSave(save, {
+      prevSave: prevSave,
+      prevUpdatedAt: prevUpdatedAt,
+      paidGems: injected.credited,
+      nowMs: Date.parse(now) || Date.now()
+    });
+    if (trust.suspicious) {
+      next.trust = {
+        suspicious: true,
+        flags: trust.flags,
+        at: now,
+        rev: next.rev
+      };
+    } else if (next.trust != null) {
+      delete next.trust;
+    }
     this._write(player, next);
 
     return {
@@ -1457,5 +1487,7 @@ module.exports = {
   launchSignature,
   saveProblem,
   sha256,
-  DEFAULT_MAX_BYTES
+  DEFAULT_MAX_BYTES,
+  plausibility,
+  evaluateSavePlausibility: plausibility.evaluateSave
 };

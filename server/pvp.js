@@ -402,10 +402,13 @@ function pickOpponent(records, selfKey, attackerTH, attackerTrophies, now) {
   for (let i = 0; i < records.length; i++) {
     const record = records[i];
     if (!record || !record.player || record.player === selfKey) continue;
+    if (record.suspicious === true ||
+        (record.trust && record.trust.suspicious === true)) continue;
     let th;
     let trophies;
     if (record.__indexCandidate === true) {
       /* Лёгкая запись из CloudStore.pvpCandidates(): без полного сейва. */
+      if (record.suspicious === true) continue;
       th = Number(record.th);
       if (!isFinite(th)) th = 0;
       if (th < minDefTH) continue;
@@ -729,6 +732,10 @@ async function handlePvpRequest(req, res, url, config, cloud, corsHeaders) {
       record = allRecords.find(function (r) { return r && r.player === opponentKey; });
     }
     if (!record || !record.save) {
+      sendJson(res, 404, { ok: false, error: 'not_found' }, jsonHeaders);
+      return true;
+    }
+    if (record.trust && record.trust.suspicious === true) {
       sendJson(res, 404, { ok: false, error: 'not_found' }, jsonHeaders);
       return true;
     }

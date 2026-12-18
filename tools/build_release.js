@@ -39,6 +39,22 @@ const PWA_REQUIRED_ICONS = [
   'assets/pwa/icon-512.png',
   'assets/pwa/icon-maskable-512.png'
 ];
+const PWA_REQUIRED_SPLASH = [
+  'assets/pwa/splash-750x1334.png',
+  'assets/pwa/splash-1334x750.png',
+  'assets/pwa/splash-1170x2532.png',
+  'assets/pwa/splash-2532x1170.png',
+  'assets/pwa/splash-1290x2796.png',
+  'assets/pwa/splash-2796x1290.png',
+  'assets/pwa/splash-1536x2048.png',
+  'assets/pwa/splash-2048x1536.png',
+  'assets/pwa/splash-1620x2160.png',
+  'assets/pwa/splash-2160x1620.png',
+  'assets/pwa/splash-1640x2360.png',
+  'assets/pwa/splash-2360x1640.png',
+  'assets/pwa/splash-2048x2732.png',
+  'assets/pwa/splash-2732x2048.png'
+];
 
 function readArgs(argv) {
   const out = { out: 'dist', withAtlas: false, allowLarge: false };
@@ -223,7 +239,7 @@ function normalizeRefPath(ref) {
 
 /* Проверяем PWA-часть релиза: манифест, иконки (реальные размеры PNG),
    apple-touch-icon и service worker. */
-function checkPwaDist(outDir, errors) {
+function checkPwaDist(outDir, errors, version) {
   const manifestPath = path.join(outDir, PWA_MANIFEST_REL);
   if (!fs.existsSync(manifestPath)) {
     errors.push('в dist нет ' + PWA_MANIFEST_REL);
@@ -293,6 +309,41 @@ function checkPwaDist(outDir, errors) {
   for (const rel of PWA_REQUIRED_ICONS) {
     if (!fs.existsSync(path.join(outDir, rel))) errors.push('в dist нет ' + rel);
   }
+  /* Splash-экраны iOS: файлы обязательны, PNG RGB и размер совпадает с именем. */
+  for (const rel of PWA_REQUIRED_SPLASH) {
+    const abs = path.join(outDir, rel);
+    if (!fs.existsSync(abs)) {
+      errors.push('в dist нет splash-экрана ' + rel);
+      continue;
+    }
+    const png = readPngInfo(abs);
+    const sm = /splash-(\d+)x(\d+)\.png$/.exec(rel);
+    if (!png || !sm || png.w !== Number(sm[1]) || png.h !== Number(sm[2])) {
+      errors.push(rel + ': размер PNG не совпадает с именем');
+    } else if (png.colorType !== 2) {
+      errors.push(rel + ': splash должен быть RGB без прозрачности');
+    }
+  }
+  const distIndexPath = path.join(outDir, 'index.html');
+  if (fs.existsSync(distIndexPath)) {
+    const distHtml = fs.readFileSync(distIndexPath, 'utf8');
+    const startupRe = /<link\b[^>]*rel=["']apple-touch-startup-image["'][^>]*>/gi;
+    let startupCount = 0;
+    let sm;
+    while ((sm = startupRe.exec(distHtml))) {
+      startupCount++;
+      const tag = sm[0];
+      const hrefM = /\bhref=["']([^"']+)["']/i.exec(tag);
+      const mediaM = /\bmedia=["']([^"']+)["']/i.exec(tag);
+      if (!hrefM || !hrefM[1].startsWith('assets/pwa/splash-')) {
+        errors.push('index.html: apple-touch-startup-image без assets/pwa/splash-...');
+      }
+      if (mediaM && !/orientation:\s*(?:portrait|landscape)/i.test(mediaM[1])) {
+        errors.push('index.html: apple-touch-startup-image без orientation в media');
+      }
+    }
+    if (startupCount < 2) errors.push('index.html: нет apple-touch-startup-image для iOS');
+  }
   const swPath = path.join(outDir, SW_REL);
   if (!fs.existsSync(swPath)) {
     errors.push('в dist нет ' + SW_REL);
@@ -304,7 +355,28 @@ function checkPwaDist(outDir, errors) {
     if (!/addEventListener\(\s*['"]activate['"]/.test(sw) || !/clients\.claim\s*\(/.test(sw)) {
       errors.push(SW_REL + ': нет activate/clients.claim');
     }
+    if (!/caches\.open\s*\(/.test(sw) || !/respondWith\s*\(/.test(sw)) {
+      errors.push(SW_REL + ': нет офлайн-оболочки (caches/respondWith)');
+    }
+    const verM = /SHELL_VERSION\s*=\s*['"]([^'"]+)['"]/.exec(sw);
+    if (!verM) errors.push(SW_REL + ': нет SHELL_VERSION');
+    else if (version && verM[1] !== version) {
+      errors.push(SW_REL + ': SHELL_VERSION "' + verM[1] + '" не совпадает с версией "' + version + '"');
+    }
   }
+}
+
+/* В прод-сборке не должно быть даже хеша отладочного пароля: debug.js в
+   релиз не попадает, а config.js очищается от DEBUG_PASSWORD_HASH. */
+function stripDebugSecretsFromDist(outDir) {
+  const file = path.join(outDir, 'js', 'config.js');
+  if (!fs.existsSync(file)) return;
+  const text = fs.readFileSync(file, 'utf8');
+  if (!/DEBUG_PASSWORD_HASH/.test(text)) return;
+  const next = text
+    .replace(/^[ \t]*DEBUG_PASSWORD_HASH\s*:\s*'[^']*'\s*,?[ \t]*\r?\n/m, '')
+    .replace(/^[ \t]*\/\*[^\n]*хеш[^\n]*\*\/\r?\n/im, '');
+  fs.writeFileSync(file, next, 'utf8');
 }
 
 function checkDist(outDir, stats, opts, version) {
@@ -314,7 +386,7 @@ function checkDist(outDir, stats, opts, version) {
     errors.push('в dist нет index.html');
     return errors;
   }
-  checkPwaDist(outDir, errors);
+  checkPwaDist(outDir, errors, version);
 
   // Релизная защита от debug-бэкдора: панель с читами не должна попадать
   // в прод, а старый публичный пароль и ?debug=1 не должны упоминаться
@@ -333,6 +405,9 @@ function checkDist(outDir, stats, opts, version) {
     const configText = fs.readFileSync(distConfigPath, 'utf8');
     if (configText.includes(OLD_DEBUG_PASSWORD) || configText.includes(OLD_DEBUG_HASH)) {
       errors.push('в dist/js/config.js остался старый debug-пароль/хеш');
+    }
+    if (/DEBUG_PASSWORD_HASH\s*:/.test(configText) || /DEBUG_PASSWORD_HASH/.test(configText)) {
+      errors.push('в dist/js/config.js остался DEBUG_PASSWORD_HASH');
     }
     if (configText.includes('?debug=1')) {
       errors.push('в dist/js/config.js осталась строка ?debug=1');
@@ -485,6 +560,7 @@ function main() {
   copyDir(PWA_ICONS_DIR, outDir, stats);
   copyDir('css', outDir, stats);
   copyDir('js', outDir, stats);
+  stripDebugSecretsFromDist(outDir);
   copyDir('assets/audio', outDir, stats);
 
   const images = collectManifestImages(manifest, opts);
@@ -507,7 +583,7 @@ function main() {
     if (errors.length > 30) console.error('  … ещё ' + (errors.length - 30));
     process.exit(1);
   }
-  console.log('  проверки: index.html, version.json (' + version + '), PWA (manifest/sw/иконки), манифест и запрещённые файлы — ОК');
+  console.log('  проверки: index.html, version.json (' + version + '), PWA (manifest/sw/иконки/splash), манифест, debug-секреты и запрещённые файлы — ОК');
 
   if (MB > 100 && !opts.allowLarge) {
     console.error('\nВНИМАНИЕ: ' + MB.toFixed(1) + ' МБ — больше лимита Яндекс Игр (100 МБ).');

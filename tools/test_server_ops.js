@@ -745,6 +745,16 @@ async function main() {
     check('Caddyfile: проксирует /time /leaderboard /payments/* /economy/*',
       caddy.indexOf('/time') >= 0 && caddy.indexOf('/leaderboard') >= 0 &&
         caddy.indexOf('/payments/*') >= 0 && caddy.indexOf('/economy/*') >= 0);
+    check('Caddyfile: sw.js/manifest no-cache, PWA-файлы кешируются',
+      /@sw path \/sw\.js/.test(caddy) && /header @sw Cache-Control "no-cache"/.test(caddy) &&
+        /@manifest path \/manifest\.webmanifest/.test(caddy) &&
+        /header @manifest Cache-Control "no-cache"/.test(caddy) &&
+        /@pwafiles path \/assets\/pwa\/\*/.test(caddy));
+    check('Caddyfile: лог редактирует query (format filter -> request>uri query: token/sign/sig)',
+      /format filter\s*\{/.test(caddy) && /wrap json/.test(caddy) &&
+        /request>uri query\s*\{/.test(caddy) &&
+        /delete token/.test(caddy) && /delete sign/.test(caddy) &&
+        /delete sig/.test(caddy) && /delete signature/.test(caddy));
 
     const deployDoc = fs.readFileSync(path.join(deploy, 'README.md'), 'utf8');
     const serverDoc = fs.readFileSync(path.join(ROOT, 'server', 'README.md'), 'utf8');

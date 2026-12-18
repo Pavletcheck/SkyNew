@@ -10,7 +10,8 @@
 """
 import math
 import os
-from PIL import Image, ImageDraw, ImageFilter
+import sys
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT_DIR = os.path.join(ROOT, 'assets', 'pwa')
@@ -178,19 +179,176 @@ def draw_icon(size, content_scale=1.0):
     return out
 
 
+# Типичные iPhone/iPad (портрет + ландшафт): имя splash-<w>x<h>.png.
+# В media-запросах index.html device-width/height — в CSS-пунктах (px/@dpr).
+SPLASH_DEVICES = [
+    (375, 667, 2),     # iPhone SE 2/3, 6/7/8
+    (390, 844, 3),     # iPhone 12/13/14
+    (430, 932, 3),     # iPhone 14/15 Pro Max
+    (768, 1024, 2),    # iPad 9.7 / mini
+    (810, 1080, 2),    # iPad 10.2
+    (820, 1180, 2),    # iPad Air 4/5
+    (1024, 1366, 2),   # iPad Pro 12.9
+]
+
+
+def find_font(size):
+    candidates = [
+        'C:/Windows/Fonts/arialbd.ttf',
+        'C:/Windows/Fonts/segoeuib.ttf',
+        '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
+        '/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf',
+        '/System/Library/Fonts/Supplemental/Arial Bold.ttf',
+    ]
+    for p in candidates:
+        if os.path.exists(p):
+            try:
+                return ImageFont.truetype(p, size)
+            except Exception:
+                pass
+    try:
+        return ImageFont.load_default()
+    except Exception:
+        return None
+
+
+def make_splash(width, height):
+    """Тёмный фон #1e2942 + фирменный жетон с алмазом и надпись SkyNew."""
+    # Градиент на маленьком холсте, растянутый без потери качества.
+    n = 96
+    small = Image.new('RGB', (n, n))
+    px = small.load()
+    top = (44, 66, 108)
+    mid = (30, 41, 66)
+    bottom = (16, 24, 41)
+    for y in range(n):
+        for x in range(n):
+            t = (y / (n - 1)) * 0.80 + (x / (n - 1)) * 0.20
+            if t < 0.5:
+                c = lerp(top, mid, t / 0.5)
+            else:
+                c = lerp(mid, bottom, (t - 0.5) / 0.5)
+            px[x, y] = c
+    bg = small.resize((width, height), Image.BICUBIC)
+
+    # Мягкое золотое свечение в центре.
+    gsize = 96
+    glow = Image.new('RGBA', (gsize, gsize), (0, 0, 0, 0))
+    gpx = glow.load()
+    cx0 = (gsize - 1) / 2.0
+    for y in range(gsize):
+        for x in range(gsize):
+            d = math.hypot(x - cx0, y - cx0) / (gsize * 0.48)
+            if d >= 1:
+                continue
+            gpx[x, y] = (246, 201, 69, int(round(46 * (1 - d) ** 2.2)))
+    glow = glow.resize((width, height), Image.BICUBIC)
+    img = Image.alpha_composite(bg.convert('RGBA'), glow)
+
+    # Жетон рисуем на маленьком тайле с 2x суперсэмплингом (быстро даже для iPad).
+    unit = max(120, int(min(width, height) * 0.30))
+    tile_size = min(unit, 360)
+    S = tile_size * 3
+    tile = Image.new('RGBA', (S, S), (0, 0, 0, 0))
+    cx = cy = S / 2.0
+    k = S * 0.9
+    R = 0.30 * k
+    td = ImageDraw.Draw(tile)
+    # тень
+    td.ellipse([cx - R, cy - R + 0.02 * k, cx + R, cy + R + 0.02 * k], fill=(4, 8, 18, 130))
+    td.ellipse([cx - R, cy - R, cx + R, cy + R], fill=(15, 23, 41, 255))
+    gr = R - 0.016 * k
+    td.ellipse([cx - gr, cy - gr, cx + gr, cy + gr], fill=(255, 207, 87, 255))
+    inner = R - 0.032 * k
+    # поле жетона — вертикальный градиент
+    y0, y1 = int(cy - inner), int(cy + inner) + 1
+    x0, x1 = int(cx - inner), int(cx + inner) + 1
+    tpx = tile.load()
+    r2 = inner * inner
+    for y in range(max(0, y0), min(S, y1)):
+        t = (y - (cy - inner)) / (2.0 * inner)
+        c = lerp((74, 96, 140), (43, 58, 91), t / 0.45) if t < 0.45 \
+            else lerp((43, 58, 91), (22, 32, 54), (t - 0.45) / 0.55)
+        dy = y - cy
+        for x in range(max(0, x0), min(S, x1)):
+            dx = x - cx
+            if dx * dx + dy * dy <= r2:
+                tpx[x, y] = (c[0], c[1], c[2], 255)
+
+    def P(dx, dy):
+        return (cx + dx * k, cy + dy * k)
+
+    gy = -0.020
+    TL, TR = (-0.112, -0.132), (0.112, -0.132)
+    GL, GR = (-0.192, gy), (0.192, gy)
+    B = (0.0, 0.182)
+    CTL, CTR = (-0.068, gy), (0.068, gy)
+    polygon = ImageDraw.Draw(tile)
+    polygon.polygon([P(*TL), P(*TR), P(*CTR), P(*CTL)], fill='#ffe9a8')
+    polygon.polygon([P(*TL), P(*GL), P(*CTL)], fill='#ffd257')
+    polygon.polygon([P(*TR), P(*GR), P(*CTR)], fill='#e2a72a')
+    polygon.polygon([P(*GL), P(0.0, gy), P(*B)], fill='#f6c945')
+    polygon.polygon([P(0.0, gy), P(*GR), P(*B)], fill='#cf8f1c')
+    lw = max(1, int(round(0.009 * k)))
+    for a, b in [(GL, (0.0, gy)), ((0.0, gy), GR), ((0.0, gy), B), (TL, GL), (TR, GR)]:
+        polygon.line([P(*a), P(*b)], fill=(255, 249, 214, 220), width=lw)
+    outline = [TL, TR, GR, B, GL]
+    pts = [P(x, y) for x, y in outline]
+    polygon.line(pts + [pts[0]], fill='#6b420f', width=max(1, int(round(0.015 * k))), joint='curve')
+
+    tile = tile.resize((tile_size, tile_size), Image.LANCZOS)
+    badge_x = int(round((width - tile_size) / 2.0))
+    badge_y = int(round(height * 0.42 - tile_size / 2.0))
+    img.alpha_composite(tile, (badge_x, badge_y))
+
+    d = ImageDraw.Draw(img)
+    font_size = max(28, int(min(width, height) * 0.075))
+    font = find_font(font_size)
+    title_y = int(badge_y + tile_size + font_size * 0.35)
+    try:
+        if font is not None:
+            w1 = d.textlength('Sky', font=font)
+            w2 = d.textlength('New', font=font)
+            total = w1 + w2
+            tx = (width - total) / 2.0
+            d.text((tx, title_y), 'Sky', font=font, fill=(243, 246, 255, 255))
+            d.text((tx + w1, title_y), 'New', font=font, fill=(255, 207, 87, 255))
+    except Exception:
+        pass
+    return img.convert('RGB')
+
+
+def generate_splashes():
+    os.makedirs(OUT_DIR, exist_ok=True)
+    total = 0
+    for (pw, ph, dpr) in SPLASH_DEVICES:
+        for (w, h) in [(pw * dpr, ph * dpr), (ph * dpr, pw * dpr)]:
+            name = 'splash-%dx%d.png' % (w, h)
+            im = make_splash(w, h)
+            path = os.path.join(OUT_DIR, name)
+            im.save(path, 'PNG', optimize=True)
+            size = os.path.getsize(path)
+            total += size
+            print('  %s: %dx%d, %d bytes' % (name, im.width, im.height, size))
+    print('  splash total: %d bytes' % total)
+
+
 def main():
     os.makedirs(OUT_DIR, exist_ok=True)
-    jobs = [
-        ('icon-192.png', 192, 1.0),
-        ('icon-512.png', 512, 1.0),
-        ('icon-maskable-512.png', 512, 0.84),
-        ('apple-touch-icon-180.png', 180, 1.0),
-    ]
-    for name, size, scale in jobs:
-        im = draw_icon(size, scale)
-        path = os.path.join(OUT_DIR, name)
-        im.save(path, 'PNG', optimize=True)
-        print('  %s: %dx%d, %d bytes' % (name, im.width, im.height, os.path.getsize(path)))
+    splash_only = '--splash-only' in sys.argv
+    if not splash_only:
+        jobs = [
+            ('icon-192.png', 192, 1.0),
+            ('icon-512.png', 512, 1.0),
+            ('icon-maskable-512.png', 512, 0.84),
+            ('apple-touch-icon-180.png', 180, 1.0),
+        ]
+        for name, size, scale in jobs:
+            im = draw_icon(size, scale)
+            path = os.path.join(OUT_DIR, name)
+            im.save(path, 'PNG', optimize=True)
+            print('  %s: %dx%d, %d bytes' % (name, im.width, im.height, os.path.getsize(path)))
+    generate_splashes()
 
 
 if __name__ == '__main__':

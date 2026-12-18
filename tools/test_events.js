@@ -443,9 +443,14 @@ async function main() {
       const maxStars = {};
       for (let id = 1; id <= 10; id++) maxStars[id] = 3;
       maxSave.pve = { stars: maxStars, best: {}, gemStars: {}, rewarded: {}, firstGems: {} };
+      /* Легальный максимум TH10 (сумма уровней 28 — как старый фикстур с
+         citadel 30, но без нарушения лимитов античита). */
       maxSave.buildings = [
-        { uid: 1, type: 'citadel', x: 20, y: 20, level: 30, upTo: null, upEnd: null }
+        { uid: 1, type: 'citadel', x: 20, y: 20, level: 10, upTo: null, upEnd: null },
+        { uid: 2, type: 'yadrostrel', x: 0, y: 0, level: 10, upTo: null, upEnd: null },
+        { uid: 3, type: 'arbalest_tower', x: 4, y: 0, level: 8, upTo: null, upEnd: null }
       ];
+      maxSave.nextUid = 4;
       maxSave.rewardLedger = Object.assign({}, maxSave.rewardLedger);
       for (let i = 1; i <= 12; i++) {
         maxSave.rewardLedger['daily:2026-12-21:t' + i] = { at: 1, reward: { gems: 2 } };

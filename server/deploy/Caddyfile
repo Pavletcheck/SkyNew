@@ -37,8 +37,9 @@ __DOMAIN__ {
 	@html path / /index.html
 	header @html Cache-Control "no-cache"
 
-	# Код игры — умеренный кеш (1 час).
-	@js path /js/*
+	# Код игры — умеренный кеш (1 час); версионированные ?v= CSS/JS
+	# service worker дополнительно держит cache-first в офлайн-оболочке.
+	@js path /js/* /css/*
 	header @js Cache-Control "public, max-age=3600"
 
 	# PWA: манифест с правильным MIME и service worker без кеша,
@@ -53,6 +54,10 @@ __DOMAIN__ {
 	# Спрайты и прочие ассеты — умеренный кеш (7 дней).
 	@assets path /assets3d/*
 	header @assets Cache-Control "public, max-age=604800"
+
+	# PWA-иконки/сплэши — кеш на неделю (офлайн-оболочка SW версионируется).
+	@pwafiles path /assets/pwa/*
+	header @pwafiles Cache-Control "public, max-age=604800"
 
 	# Сервер платежей: только эти пути уходят на Node.js. Лимит тела
 	# (256 КБ) проверяет приложение. /pay/prodamus/webhook — уведомления
@@ -82,16 +87,31 @@ __DOMAIN__ {
 	}
 
 	# Доступ-лог в файл с ротацией; ошибки Caddy по-прежнему в journald.
-	# Токен облачного сейва не попадает в URI: новые клиенты шлют его в теле
-	# POST /save/get и /pvp/opponent. Legacy-GET с ?token= ещё принимается
-	# сервером, поэтому на Caddy >= 2.7 можно добавить фильтр query token.
+	# Токен/подписи не должны попадать в лог: новые клиенты шлют токен в
+	# теле POST /save/get и /pvp/opponent, но legacy-GET с ?token=, VK
+	# запуск с ?sign= и платёжные callback'и с ?sig= ещё возможны.
+	# Фильтр query (Caddy >= 2.5, в Ubuntu 24.04 Caddy 2.6+) вырезает
+	# чувствительные query-параметры из поля request>uri в логах.
 	log {
 		output file /var/log/caddy/skynew.log {
 			roll_size 20MiB
 			roll_keep 5
 			roll_keep_for 720h
 		}
-		format json
+		format filter {
+			wrap json
+			fields {
+				request>uri query {
+					delete token
+					delete sign
+					delete sig
+					delete signature
+					delete Sign
+					delete access_token
+					delete vk_access_token_settings
+				}
+			}
+		}
 		level INFO
 	}
 }

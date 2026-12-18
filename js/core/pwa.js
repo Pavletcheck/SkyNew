@@ -29,6 +29,12 @@
   let hintTimeout = null;
   let hintShowing = false;
   let hintMemoryShown = false;
+  let swReg = null;
+  let swWaiting = null;
+  let swUpdateBound = false;
+  let swCoordBound = false;
+  let swApplyTimer = null;
+  let swControllerChanged = false;
 
   function getDoc() {
     try {
@@ -387,6 +393,125 @@
   }
 
   /* ---------- service worker ---------- */
+  function swInBattle() {
+    try {
+      return !!(Sky.Scenes && Sky.Scenes.currentName === 'battle');
+    } catch (e) { return false; }
+  }
+
+  /* Обновление SW применяем только в безопасный момент: не в бою и не
+     посреди активного сохранения/отправки в облако. Страница не
+     перезагружается сама — версию приложения обновляет Sky.Update при
+     старте/возврате на вкладку (и тоже не в бою). */
+  function swSafeToApply() {
+    if (swInBattle()) return false;
+    try {
+      const doc = getDoc();
+      if (doc && doc.visibilityState === 'hidden') return false;
+    } catch (e) { /* ignore */ }
+    try {
+      if (Sky.Cloud && Number(Sky.Cloud._saving) > 0) return false;
+    } catch (e) { /* ignore */ }
+    return true;
+  }
+
+  function swPostSkipWaiting(worker) {
+    const w = worker || swWaiting;
+    if (!w || typeof w.postMessage !== 'function') return false;
+    try {
+      w.postMessage({ type: 'SKIP_WAITING' });
+      swWaiting = null;
+      return true;
+    } catch (e) { return false; }
+  }
+
+  function swScheduleApply(delay) {
+    if (swApplyTimer) return;
+    if (typeof setTimeout !== 'function') return;
+    const ms = typeof delay === 'number' ? delay : 800;
+    swApplyTimer = setTimeout(function () {
+      swApplyTimer = null;
+      applyUpdate();
+    }, ms);
+    if (swApplyTimer && typeof swApplyTimer.unref === 'function') swApplyTimer.unref();
+  }
+
+  function swMarkWaiting(worker) {
+    if (!worker) return;
+    swWaiting = worker;
+    try { emit('pwa:update-available', { waiting: true }); } catch (e) { /* ignore */ }
+    if (swSafeToApply()) swScheduleApply(1200);
+  }
+
+  function swBindRegistration(reg) {
+    if (!reg || swUpdateBound) return;
+    swUpdateBound = true;
+    swReg = reg;
+    const nav = getNav();
+    if (reg.waiting) swMarkWaiting(reg.waiting);
+    try {
+      if (typeof reg.addEventListener === 'function') {
+        reg.addEventListener('updatefound', function () {
+          const nw = reg.installing;
+          if (!nw || typeof nw.addEventListener !== 'function') return;
+          nw.addEventListener('statechange', function () {
+            if (nw.state !== 'installed') return;
+            const controlled = !!(nav && nav.serviceWorker && nav.serviceWorker.controller);
+            if (controlled) swMarkWaiting(nw);
+          });
+        });
+      }
+    } catch (e) { /* ignore */ }
+    try {
+      if (nav && nav.serviceWorker && typeof nav.serviceWorker.addEventListener === 'function') {
+        nav.serviceWorker.addEventListener('controllerchange', function () {
+          swControllerChanged = true;
+          try { emit('pwa:sw-activated', { version: (Sky.Config && Sky.Config.VERSION) || 0 }); } catch (e) { /* ignore */ }
+        });
+      }
+    } catch (e) { /* ignore */ }
+  }
+
+  function swBindCoord() {
+    if (swCoordBound) return;
+    swCoordBound = true;
+    onBus('scene:changed', function (name) {
+      if (name === 'battle') return;
+      if (swWaiting) swScheduleApply(400);
+    });
+    onBus('cloud:status', function (st) {
+      if (!swWaiting) return;
+      if (st && (st.state === 'saved' || !st.pending)) swScheduleApply(400);
+    });
+    try {
+      const doc = getDoc();
+      if (doc && typeof doc.addEventListener === 'function') {
+        doc.addEventListener('visibilitychange', function () {
+          if (doc.visibilityState === 'visible' && swWaiting) swScheduleApply(300);
+        });
+      }
+    } catch (e) { /* ignore */ }
+  }
+
+  /* Применить ожидающий SW сейчас (если безопасно). Sky.Update вызывает
+     это перед перезагрузкой на новую версию, чтобы новый SW не ждал. */
+  function applyUpdate() {
+    if (!swWaiting) {
+      try { if (swReg && swReg.waiting) swWaiting = swReg.waiting; } catch (e) { /* ignore */ }
+    }
+    if (!swWaiting) return false;
+    if (!swSafeToApply()) {
+      swScheduleApply(1500);
+      return false;
+    }
+    return swPostSkipWaiting(swWaiting);
+  }
+
+  function hasPendingUpdate() {
+    if (swWaiting) return true;
+    try { return !!(swReg && swReg.waiting); } catch (e) { return false; }
+  }
+
   function registerServiceWorker() {
     try {
       if (isVK()) return null;
@@ -398,7 +523,11 @@
       const localHost = host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]';
       if (proto !== 'https:' && !(proto === 'http:' && localHost)) return null;
       if (win && win.isSecureContext === false) return null;
-      const p = nav.serviceWorker.register('/sw.js');
+      swBindCoord();
+      const p = nav.serviceWorker.register('/sw.js', { updateViaCache: 'none' });
+      if (p && typeof p.then === 'function') {
+        p.then(function (reg) { swBindRegistration(reg); }, function () { /* не критично */ });
+      }
       if (p && typeof p.catch === 'function') p.catch(function () { /* не критично */ });
       return p;
     } catch (e) { return null; }
@@ -434,6 +563,8 @@
     toggleFullscreen: toggleFullscreen,
     maybeShowInstallHint: maybeShowInstallHint,
     registerServiceWorker: registerServiceWorker,
+    applyUpdate: applyUpdate,
+    hasPendingUpdate: hasPendingUpdate,
     init: init
   };
 

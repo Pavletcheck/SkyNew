@@ -26,6 +26,8 @@
 
   let busy = false;
   let lastWatch = 0;
+  let pendingRemote = '';
+  let battleHookBound = false;
 
   /* Локальная версия: сначала ?v= из адресной строки, затем из src
      нашего скрипта (и на всякий случай — любого скрипта с ?v=). */
@@ -147,6 +149,38 @@
     setTimeout(() => { location.replace(target); }, 60);
   }
 
+  function inBattle() {
+    try { return !!(window.Sky && Sky.Scenes && Sky.Scenes.currentName === 'battle'); } catch (e) { return false; }
+  }
+
+  function schedulePendingReload(remote) {
+    pendingRemote = remote;
+    if (battleHookBound) return;
+    battleHookBound = true;
+    const tryLater = function () {
+      if (!pendingRemote) return;
+      if (inBattle()) return;
+      const r = pendingRemote;
+      pendingRemote = '';
+      try {
+        const p = Update.check();
+        if (p && typeof p.then === 'function') p.catch(function () { /* тихо */ });
+      } catch (e) { /* тихо */ }
+    };
+    try {
+      if (Sky.Bus && typeof Sky.Bus.on === 'function') {
+        Sky.Bus.on('scene:changed', function (name) {
+          if (name !== 'battle') tryLater();
+        });
+      }
+    } catch (e) { /* ignore */ }
+    try {
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible') tryLater();
+      });
+    } catch (e) { /* ignore */ }
+  }
+
   /* Текущая версия клиента (из ?v= или script src) — для экрана загрузки/настроек. */
   Update.version = function () {
     return localVersion();
@@ -171,6 +205,19 @@
         notifyFailed();
         return false;
       }
+
+      // Не подменяем страницу посреди активного боя: запомним версию и
+      // перезагрузимся, как только игрок выйдет из боя/вернётся на вкладку.
+      if (inBattle()) {
+        schedulePendingReload(remote);
+        return false;
+      }
+
+      // Скоординировать с service worker: если новый SW ждёт активации,
+      // просим его skipWaiting до перезагрузки на новую версию.
+      try {
+        if (Sky.PWA && typeof Sky.PWA.applyUpdate === 'function') Sky.PWA.applyUpdate();
+      } catch (e) { /* ignore */ }
 
       reloadWithVersion(remote);
       return true;

@@ -85,6 +85,44 @@ function makeClassList(initial) {
   const apple = pngInfo('assets/pwa/apple-touch-icon-180.png');
   ok('apple-touch-icon-180: PNG 180x180 без прозрачности (RGB)',
     !!apple && apple.w === 180 && apple.h === 180 && apple.colorType === 2, apple);
+  {
+    const html = read('index.html');
+    const splashLinks = [];
+    const re = /<link\b[^>]*rel="apple-touch-startup-image"[^>]*>/g;
+    let m;
+    while ((m = re.exec(html))) splashLinks.push(m[0]);
+    const portrait = splashLinks.filter(function (t) { return /orientation:\s*portrait/.test(t); });
+    const landscape = splashLinks.filter(function (t) { return /orientation:\s*landscape/.test(t); });
+    ok('splash: apple-touch-startup-image для portrait и landscape (>=6 каждого)',
+      portrait.length >= 6 && landscape.length >= 6, { portrait: portrait.length, landscape: landscape.length });
+    ok('splash: есть типичные iPhone (390x844@3) и iPad (1024x1366@2)',
+      /assets\/pwa\/splash-1170x2532\.png/.test(html) &&
+      /assets\/pwa\/splash-1290x2796\.png/.test(html) &&
+      /assets\/pwa\/splash-2048x2732\.png/.test(html) &&
+      /assets\/pwa\/splash-2732x2048\.png/.test(html));
+    let allOk = true;
+    const bad = [];
+    for (const tag of splashLinks) {
+      const hm = /href="([^"]+)"/.exec(tag);
+      const mm = /media="([^"]+)"/.exec(tag);
+      if (!hm || !mm || !/orientation:\s*(portrait|landscape)/.test(mm[1])) { allOk = false; bad.push(tag); continue; }
+      const rel = hm[1];
+      const png = pngInfo(rel);
+      const dim = /splash-(\d+)x(\d+)\.png$/.exec(rel);
+      if (!png || !dim || png.w !== Number(dim[1]) || png.h !== Number(dim[2]) || png.colorType !== 2) {
+        allOk = false;
+        bad.push(rel);
+      }
+    }
+    ok('splash: все файлы существуют, PNG RGB нужного размера и media с orientation',
+      splashLinks.length > 0 && allOk, bad);
+    const totalBytes = splashLinks.reduce(function (sum, tag) {
+      const hm = /href="([^"]+)"/.exec(tag);
+      if (!hm) return sum;
+      try { return sum + fs.statSync(path.join(root, hm[1])).size; } catch (e) { return sum; }
+    }, 0);
+    ok('splash: суммарный размер разумный (<2 МБ)', totalBytes > 0 && totalBytes < 2 * 1024 * 1024, totalBytes);
+  }
   const i512 = pngInfo('assets/pwa/icon-512.png');
   const mask = pngInfo('assets/pwa/icon-maskable-512.png');
   ok('icon-512 и icon-maskable-512: PNG 512x512 RGB',
@@ -93,16 +131,26 @@ function makeClassList(initial) {
     { i512, mask });
 }
 
-/* ================= 2. sw.js ================= */
+/* ================= 2. sw.js (офлайн-оболочка) ================= */
 {
   ok('sw.js: файл есть', exists('sw.js'));
   const sw = read('sw.js');
   const noComments = sw.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
-  ok('sw.js: install + skipWaiting', /addEventListener\(\s*['"]install['"]/.test(noComments) && /skipWaiting\s*\(/.test(noComments));
+  ok('sw.js: install + skipWaiting по сообщению', /addEventListener\(\s*['"]install['"]/.test(noComments) && /skipWaiting\s*\(/.test(noComments) && /SKIP_WAITING/.test(noComments));
   ok('sw.js: activate + clients.claim', /addEventListener\(\s*['"]activate['"]/.test(noComments) && /clients\.claim\s*\(/.test(noComments));
-  ok('sw.js: пустой fetch без respondWith (ничего не кэшируем)',
-    /addEventListener\(\s*['"]fetch['"]/.test(noComments) && !/respondWith\s*\(/.test(noComments));
-  ok('sw.js: нет кэширования caches/ CacheStorage', !/\bcaches\s*\./.test(noComments) && !/\.open\s*\(/.test(noComments));
+  ok('sw.js: offline shell (caches/respondWith) и network-only API',
+    /addEventListener\(\s*['"]fetch['"]/.test(noComments) && /respondWith\s*\(/.test(noComments) &&
+    /caches\.open\s*\(/.test(noComments) && noComments.indexOf('/version.json') >= 0 &&
+    noComments.indexOf('/save/') >= 0 && noComments.indexOf('/economy/') >= 0 &&
+    noComments.indexOf('/pvp/') >= 0);
+  const swInstallBlock = (function () {
+    const a = noComments.indexOf("addEventListener('install'");
+    const b = noComments.indexOf("addEventListener('message'", a);
+    return a >= 0 && b > a ? noComments.slice(a, b) : '';
+  })();
+  ok('sw.js: install не вызывает skipWaiting сам, пока страница не разрешит',
+    swInstallBlock.length > 0 && swInstallBlock.indexOf('skipWaiting') < 0);
+  ok('sw.js: SHELL_VERSION = 20261218-1', /SHELL_VERSION\s*=\s*'20261218-1'/.test(sw));
 }
 
 /* ================= 3. index.html, версия, RELEASE/build/dev_server ================= */
@@ -131,9 +179,11 @@ function makeClassList(initial) {
     /copyRel\(SW_REL/.test(read('tools/build_release.js')) &&
     /copyDir\(PWA_ICONS_DIR/.test(read('tools/build_release.js')));
   const build = read('tools/build_release.js');
-  ok('build_release: checkDist проверяет PWA-манифест, иконки (PNG IHDR) и sw.js',
+  ok('build_release: checkDist проверяет PWA-манифест, иконки (PNG IHDR), splash и sw.js',
     /checkPwaDist/.test(build) && /readPngInfo/.test(build) &&
-    /apple-touch-icon-180\.png/.test(build) && /skipWaiting/.test(build) && /clients\.claim/.test(build));
+    /apple-touch-icon-180\.png/.test(build) && /skipWaiting/.test(build) && /clients\.claim/.test(build) &&
+    /PWA_REQUIRED_SPLASH/.test(build) && /apple-touch-startup-image/.test(build) &&
+    /SHELL_VERSION/.test(build));
   ok('dev_server: MIME application/manifest+json для .webmanifest',
     /\.webmanifest['"]?\s*:\s*['"]application\/manifest\+json/.test(read('tools/dev_server.js')));
   ok('RELEASE.md: раздел «Изменения 20261217-8» с PWA/SW/подсказкой/fullscreen/ландшафтом',
@@ -484,7 +534,7 @@ async function runPwaTests() {
   {
     const env = makeEnv({ serviceWorker: true });
     const p = env.PWA.registerServiceWorker();
-    ok('pwa: sw регистрируется /sw.js в https secure context',
+    ok('pwa: sw регистрируется /sw.js в https secure context (updateViaCache: none)',
       !!p && env.calls.registered.length === 1 && env.calls.registered[0] === '/sw.js', env.calls.registered);
   }
   ok('pwa: sw не регистрируется в ВК',

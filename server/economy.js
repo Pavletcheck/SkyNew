@@ -783,6 +783,11 @@ function addResource(save, cur, amount) {
 function applyClaimInternal(save, record, spec, nowMs, cloudMaxBytes) {
   const now = normalizeNow(nowMs);
   if (!spec || !spec.ok) return { ok: false, error: (spec && spec.error) || 'bad_key' };
+  /* Помеченный античитом сейв не получает серверные награды (обычное
+     облако/игра продолжает работать; флаг снимается легитимным put). */
+  if (record && isPlainObject(record.trust) && record.trust.suspicious === true) {
+    return { ok: false, error: 'flagged', reason: 'untrusted_save' };
+  }
   const stored = alreadyReward(spec, save, record, now);
   if (stored) {
     return { ok: false, already: true, key: spec.key, reward: stored, kind: spec.kind, id: spec.id };
@@ -1072,6 +1077,7 @@ function buildLeaderboard(cloud, limit) {
   if (Array.isArray(records)) {
     for (const record of records) {
       if (!record || !isPlainObject(record.save)) continue;
+      if (isPlainObject(record.trust) && record.trust.suspicious === true) continue;
       const save = record.save;
       const tRaw = save.trophies == null ? 0 : Number(save.trophies);
       if (!Number.isFinite(tRaw) || tRaw < 0 || tRaw > 1e7) continue;
@@ -1222,6 +1228,10 @@ async function handleEconomyRequest(req, res, url, config, cloud, store, corsHea
         return true;
       }
       const error = (upd && upd.error) || 'claim_failed';
+      if (error === 'flagged') {
+        sendJson(res, 403, { ok: false, error: 'flagged', key: spec.key }, headers);
+        return true;
+      }
       if (error === 'not_found') {
         sendJson(res, 404, { ok: false, error: 'not_found' }, headers);
         return true;
@@ -1327,11 +1337,19 @@ async function handleEconomyRequest(req, res, url, config, cloud, store, corsHea
     }
     if (!upd || (upd.ok !== true && !upd.no_change)) {
       const error = (upd && upd.error) || 'sync_failed';
+      if (error === 'flagged') {
+        sendJson(res, 403, { ok: false, error: 'flagged', results: results }, headers);
+        return true;
+      }
       if (error === 'not_found') {
         sendJson(res, 404, { ok: false, error: 'not_found' }, headers);
         return true;
       }
       sendJson(res, 500, { ok: false, error: error }, headers);
+      return true;
+    }
+    if (results.length && results.every(function (r) { return r && r.error === 'flagged'; })) {
+      sendJson(res, 403, { ok: false, error: 'flagged', results: results }, headers);
       return true;
     }
     const rev = upd.ok ? Number(upd.rev) || 0 : stateRev(auth, cloud, currentRev);

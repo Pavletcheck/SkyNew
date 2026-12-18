@@ -19,6 +19,17 @@
   - предложение сменить имя после обучения (`js/ui/profile.js`, id `name-offer`) идёт через очередь и помечает `namePromptDone` при показе; окно «Обучение пройдено!» закрывается пользователем первым;
   - очередь не перебивает внешние модалки (включая напоминание о коде восстановления в профиле) и возобновляется после закрытия профиля/гейта/туториала; автоокно Цитадели дополнительно не открывается поверх профиля/туториала.
 - **Тесты/сборка:** добавлен `tools/test_notice_queue.js`, обновлены `tools/test_ui_p1.js` и `tools/test_pwa.js`; версия `20261218-1`.
+- **PWA офлайн-оболочка (`sw.js`):**
+  - версионированный shell-кэш `skyname-shell-20261218-1`: при install precache’ятся `index.html`, `manifest.webmanifest`, PWA-иконки/сплэши и CSS/JS из `index.html` (со списком из самого index — работает в dev и после build); `assets3d` (17k WebP) целиком не precache’ятся;
+  - навигация — network-first с fallback на закэшированный `index.html`; версионированные `?v=` CSS/JS и manifest/иконки — cache-first; API (`/save/*`, `/economy/*`, `/pvp/*`, `/time`, `/version.json`, `/pay/*`, `/metrics`, `/health` и др.) — только сеть, без перехвата и кэширования; ошибки/не-200 не кэшируются;
+  - ограниченный runtime-кэш `skyname-runtime-v1` для небольших картинок `assets3d` (<=96 КБ, <=32 записей, LRU); старые кэши удаляются на activate;
+  - обновление SW: install не вызывает `skipWaiting` сам; `Sky.PWA` применяет ожидающий SW по сообщению `SKIP_WAITING` только не в бою/не при активном сохранении и не перезагружает страницу сам; `Sky.Update.check()` не перезагружает страницу посреди боя (откладывает до выхода из боя). В ВК SW по-прежнему не регистрируется.
+- **Splash-экраны iOS:** сгенерированы 14 PNG (`assets/pwa/splash-*.png`, тёмный фон #1e2942 + жетон и надпись SkyNew) для типичных iPhone/iPad portrait/landscape, ссылки `apple-touch-startup-image` с `media` в `index.html` (`tools/gen_pwa_icons.py --splash-only`); сборка проверяет размеры/наличие splash.
+- **Античит сейвов (`server/plausibility.js`, `server/plausibility_data.js`):**
+  - серверный валидатор правдоподобности сверяет здания/лимиты Цитадели/уровни/координаты 44×44/uid/героев/исследования/армию/Поход/ресурсы/опыт/кубки и щедрые дельты между ревизиями (с учётом оплаченных алмазов, офлайна/рекламы/наград);
+  - сейв не отклоняется и не теряется: при аномалии запись помечается additive `record.trust = {suspicious:true, flags, at, rev}`, флаг пересчитывается при следующем `put` и снимается после исправления; помеченные исключаются из публичного/экономического рейтинга, PvP-пула и `/economy/claim|sync` (`403 flagged`), trust не отдаётся в публичных полях; индексы/reconcile/delete/name-check учитывают флаг.
+- **Гигиена релиза:** `build_release.js` вырезает `DEBUG_PASSWORD_HASH` из `dist/js/config.js` и падает, если он остался; Caddy access-log режет чувствительные query (`token`, `sign`, `sig`, `signature`) через `format filter`; добавлены `Cache-Control` для `/assets/pwa/*`. Legacy GET-токены и CORS не менялись (совместимость).
+- **Тесты:** добавлены `tools/test_pwa_offline.js`, `tools/test_anticheat_saves.js`; обновлены `test_pwa.js`, `test_debug_build.js`, `test_server_ops.js`; headless Chrome smoke офлайн-оболочки пройден.
 
 ---
 

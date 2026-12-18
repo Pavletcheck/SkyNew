@@ -41,5 +41,13 @@ assert.ok(/OLD_DEBUG_PASSWORD/.test(build) && /OLD_DEBUG_HASH/.test(build),
   'build_release.js должен содержать guard на старый пароль/хеш');
 assert.ok(/debug\.js/.test(build) && /запрещён debug-бэкдор/.test(build),
   'build_release.js должен падать, если debug.js попал в dist');
+assert.ok(/stripDebugSecretsFromDist/.test(build) && /DEBUG_PASSWORD_HASH/.test(build),
+  'build_release.js должен вырезать DEBUG_PASSWORD_HASH из dist/js/config.js');
+assert.ok(/в dist\/js\/config\.js остался DEBUG_PASSWORD_HASH/.test(build),
+  'build_release.js должен падать, если DEBUG_PASSWORD_HASH остался в dist/js/config.js');
+assert.ok(/stripDebugSecretsFromDist\(outDir\)/.test(build),
+  'build_release.js должен вызывать stripDebugSecretsFromDist до проверок');
+assert.ok(/DEBUG_PASSWORD_HASH\s*:\s*'[0-9a-f]{64}'/.test(config),
+  'debug-режим в исходниках/dev должен сохранить DEBUG_PASSWORD_HASH');
 
 console.log('test_debug_build: OK');
