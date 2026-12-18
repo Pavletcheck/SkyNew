@@ -26,6 +26,8 @@
 
 const cloudModule = require('./cloud.js');
 const saveProblem = cloudModule.saveProblem;
+const parseThFilter = cloudModule.parseThFilter;
+const parseLeaderboardScope = cloudModule.parseLeaderboardScope;
 const eventsModule = require('./events.js');
 const cosmeticsModule = require('./cosmetics.js');
 
@@ -484,7 +486,22 @@ function resolveKey(key, nowMs) {
     evSpec.reward = cleanReward(evSpec.reward);
     return evSpec;
   }
-  let m = /^level:([0-9]{1,3})$/.exec(text);
+  /* Недельная награда рейтинга: только косметика (титул/метка).
+     Ранг и условия проверяются сервером по индексу в hydrateSpecForServer. */
+  let m = /^rating:week:([0-9]{4}-W[0-9]{2})$/.exec(text);
+  if (m) {
+    return {
+      ok: true,
+      kind: 'rating_week',
+      id: m[1],
+      date: m[1],
+      key: text,
+      reward: cleanReward({}),
+      cosmetic: null,
+      meta: { type: 'rating_week', week: m[1] }
+    };
+  }
+  m = /^level:([0-9]{1,3})$/.exec(text);
   if (m) {
     const spec = levelRewardSpec(m[1]);
     if (!spec.ok) return spec;
@@ -624,6 +641,60 @@ function slotProgress(slot, value, goal) {
   return Math.max(0, Math.min(goal, diff));
 }
 
+/* Подставляет серверное состояние, которого нет в сейве клиента:
+   - rating_week: текущий недельный ранг из индекса CloudStore;
+   - event_snowball: факт открытия входящего снежка сегодня из record.snowball.
+   Вызывается в /economy/claim и /economy/sync до applyClaimInternal. */
+function hydrateSpecForServer(spec, cloud, player, nowMs) {
+  if (!spec || !spec.ok) return spec;
+  const now = normalizeNow(nowMs);
+  if (spec.kind === 'rating_week') {
+    const week = serverWeekKey(now);
+    if (spec.date !== week) {
+      spec.serverEligibility = { ok: false, error: 'not_eligible', reason: 'week' };
+      return spec;
+    }
+    let info = null;
+    try {
+      if (cloud && typeof cloud.getPlayerRank === 'function') {
+        info = cloud.getPlayerRank(player, { variant: 'public', scope: 'week' });
+      }
+    } catch (e) { info = null; }
+    const rank = info && info.rank ? Number(info.rank) : 0;
+    const gain = info && info.entry ? Math.max(0, Math.floor(Number(info.entry.weekGain) || 0)) : 0;
+    if (!rank || !info.ok) {
+      spec.serverEligibility = { ok: false, error: 'not_eligible', reason: 'rank' };
+      return spec;
+    }
+    if (gain <= 0) {
+      spec.serverEligibility = { ok: false, error: 'not_eligible', reason: 'progress' };
+      return spec;
+    }
+    if (rank > 10) {
+      spec.serverEligibility = { ok: false, error: 'not_eligible', reason: 'rank' };
+      return spec;
+    }
+    const tier = rank <= 3 ? 'top3' : 'top10';
+    const cosmeticId = tier === 'top3' ? 'title_rating_week_storm' : 'badge_rating_week_wind';
+    const it = cosmeticsModule.item(cosmeticId);
+    spec.rating = { rank: rank, gain: gain, tier: tier, weekKey: week };
+    spec.cosmetic = it ? { kind: it.kind, id: it.id, title: it.title } : null;
+    spec.serverEligibility = { ok: true };
+    return spec;
+  }
+  if (spec.kind === 'event_snowball') {
+    let openedDay = '';
+    try {
+      const meta = cloud && typeof cloud.peekMeta === 'function' ? cloud.peekMeta(player) : null;
+      const sb = meta && isPlainObject(meta.snowball) ? meta.snowball : null;
+      openedDay = sb && typeof sb.openedDay === 'string' ? sb.openedDay : '';
+    } catch (e) { openedDay = ''; }
+    spec.snowballConfirmed = !!(spec.day && openedDay === spec.day);
+    return spec;
+  }
+  return spec;
+}
+
 function eligibility(specOrKey, save, nowMs) {
   const now = normalizeNow(nowMs);
   const spec = typeof specOrKey === 'string' ? resolveKey(specOrKey, now) : specOrKey;
@@ -632,6 +703,18 @@ function eligibility(specOrKey, save, nowMs) {
   }
   if (spec.event === eventsModule.EVENT_ID || /^event_/.test(String(spec.kind || ''))) {
     return eventsModule.eligibility(spec, save, now);
+  }
+  if (spec.kind === 'rating_week') {
+    if (spec.serverEligibility && spec.serverEligibility.ok === false) {
+      return spec.serverEligibility;
+    }
+    if (spec.date !== serverWeekKey(now)) {
+      return { ok: false, error: 'not_eligible', reason: 'week' };
+    }
+    if (!spec.rating || !spec.cosmetic) {
+      return { ok: false, error: 'not_eligible', reason: 'rank' };
+    }
+    return { ok: true };
   }
   if (!isPlainObject(save)) {
     return { ok: false, error: 'not_eligible', reason: 'no_save' };
@@ -815,10 +898,19 @@ function applyClaimInternal(save, record, spec, nowMs, cloudMaxBytes) {
   }
 
   if (!isPlainObject(save.rewardLedger)) save.rewardLedger = {};
+  const ledgerMeta = { kind: spec.kind, id: spec.id };
+  if (spec.cosmetic && spec.cosmetic.id) {
+    ledgerMeta.cosmetic = spec.cosmetic.id;
+    ledgerMeta.cosmeticKind = spec.cosmetic.kind;
+  }
+  if (spec.rating) {
+    ledgerMeta.rank = spec.rating.rank;
+    ledgerMeta.tier = spec.rating.tier;
+  }
   save.rewardLedger[spec.key] = {
     at: nowTs,
     reward: reward,
-    meta: { kind: spec.kind, id: spec.id }
+    meta: ledgerMeta
   };
 
   if (spec.kind === 'achievement') {
@@ -1062,10 +1154,15 @@ function leagueNameFor(trophies) {
   return name;
 }
 
-function buildLeaderboard(cloud, limit) {
+function buildLeaderboard(cloud, limit, options) {
+  const opts = options || {};
+  const scope = opts.scope === 'week' ? 'week' : 'all';
+  const th = parseThFilter(opts.th != null ? opts.th : '');
   try {
     if (cloud && typeof cloud.getLeaderboard === 'function') {
-      const board = cloud.getLeaderboard('economy', limit);
+      const board = cloud.getLeaderboard('economy', limit, {
+        scope: scope, th: th.ok && th.active ? th.label : ''
+      });
       if (board && Array.isArray(board.players)) return board;
     }
   } catch (e) { /* fallback на полный скан ниже */ }
@@ -1073,6 +1170,8 @@ function buildLeaderboard(cloud, limit) {
   try {
     if (cloud && typeof cloud.saves === 'function') records = cloud.saves();
   } catch (e) { records = []; }
+  const nowMs = Date.now();
+  const weekKey = serverWeekKey(nowMs);
   const list = [];
   if (Array.isArray(records)) {
     for (const record of records) {
@@ -1081,26 +1180,32 @@ function buildLeaderboard(cloud, limit) {
       const save = record.save;
       const tRaw = save.trophies == null ? 0 : Number(save.trophies);
       if (!Number.isFinite(tRaw) || tRaw < 0 || tRaw > 1e7) continue;
-      const th = Math.max(1, Math.min(100, Math.floor(thLevelOf(save) || 1)));
+      const thLevel = Math.max(1, Math.min(100, Math.floor(thLevelOf(save) || 1)));
+      if (th.ok && th.active && (thLevel < th.min || thLevel > th.max)) continue;
       const xp = Number.isFinite(Number(save.xp)) && Number(save.xp) >= 0 && Number(save.xp) <= MAX_XP
         ? Math.floor(Number(save.xp)) : 0;
       const name = typeof save.name === 'string' && save.name.trim()
         ? save.name.trim().slice(0, 32) : 'Вождь';
       const trophies = Math.floor(tRaw);
+      const rw = isPlainObject(record.ratingWeek) ? record.ratingWeek : {};
+      const weekGain = rw.week === weekKey && Number.isFinite(Number(rw.gained))
+        ? Math.max(0, Math.floor(Number(rw.gained))) : 0;
       list.push({
-        name: name, th: th, trophies: trophies, xp: xp,
+        name: name, th: thLevel, trophies: trophies, xp: xp,
         level: playerLevel(xp), league: leagueNameFor(trophies),
-        cosmetics: cosmeticsModule.publicProjection(save)
+        cosmetics: cosmeticsModule.publicProjection(save),
+        weekGain: weekGain
       });
     }
   }
   list.sort(function (a, b) {
+    if (scope === 'week' && b.weekGain !== a.weekGain) return b.weekGain - a.weekGain;
     if (b.trophies !== a.trophies) return b.trophies - a.trophies;
     if (b.xp !== a.xp) return b.xp - a.xp;
     return a.name < b.name ? -1 : (a.name > b.name ? 1 : 0);
   });
   const players = list.slice(0, limit).map(function (item, index) {
-    return {
+    const row = {
       rank: index + 1,
       name: item.name,
       th: item.th,
@@ -1110,8 +1215,16 @@ function buildLeaderboard(cloud, limit) {
       league: item.league,
       cosmetics: item.cosmetics
     };
+    if (scope === 'week') row.weekGain = item.weekGain;
+    return row;
   });
-  return { updatedAt: new Date().toISOString(), players: players };
+  return {
+    updatedAt: new Date(nowMs).toISOString(),
+    weekKey: weekKey,
+    scope: scope,
+    th: th.ok && th.active ? th.label : null,
+    players: players
+  };
 }
 
 async function handleEconomyRequest(req, res, url, config, cloud, store, corsHeaders) {
@@ -1142,11 +1255,25 @@ async function handleEconomyRequest(req, res, url, config, cloud, store, corsHea
       sendJson(res, 405, { ok: false, error: 'method_not_allowed' }, headers);
       return true;
     }
+    const scope = parseLeaderboardScope(url.searchParams && url.searchParams.get('scope'));
+    if (!scope) {
+      sendJson(res, 400, { ok: false, error: 'bad_scope' }, headers);
+      return true;
+    }
+    const th = parseThFilter(url.searchParams && url.searchParams.get('th'));
+    if (!th.ok) {
+      sendJson(res, 400, { ok: false, error: 'bad_th' }, headers);
+      return true;
+    }
     let limit = 20;
     try { limit = parseLimit(url.searchParams && url.searchParams.get('limit'), 20, 100); } catch (e) { limit = 20; }
-    const board = buildLeaderboard(cloud, limit);
+    const board = buildLeaderboard(cloud, limit, {
+      scope: scope, th: th.active ? th.label : ''
+    });
     sendJson(res, 200, {
-      ok: true, updatedAt: board.updatedAt, players: board.players, top: board.players
+      ok: true, updatedAt: board.updatedAt,
+      weekKey: board.weekKey, scope: scope, th: th.active ? th.label : null,
+      players: board.players, top: board.players
     }, headers);
     return true;
   }
@@ -1201,11 +1328,12 @@ async function handleEconomyRequest(req, res, url, config, cloud, store, corsHea
       return true;
     }
     const now = serverNow();
-    const spec = specFromBody(body, now);
+    let spec = specFromBody(body, now);
     if (!spec.ok) {
       sendJson(res, 400, { ok: false, error: spec.error }, headers);
       return true;
     }
+    spec = hydrateSpecForServer(spec, cloud, auth.player, now);
     let mutatedSave = null;
     let upd;
     try {
@@ -1297,7 +1425,7 @@ async function handleEconomyRequest(req, res, url, config, cloud, store, corsHea
         mutatedSave = save;
         currentRev = Number(record.rev) || 0;
         for (const raw of claims) {
-          const spec = specFromBody(raw, now);
+          let spec = specFromBody(raw, now);
           if (!spec.ok) {
             results.push({
               key: (raw && typeof raw.key === 'string' && raw.key) || null,
@@ -1307,6 +1435,7 @@ async function handleEconomyRequest(req, res, url, config, cloud, store, corsHea
             });
             continue;
           }
+          spec = hydrateSpecForServer(spec, cloud, auth.player, now);
           const res = applyClaimInternal(save, record, spec, now,
             cloud && Number.isFinite(Number(cloud.maxBytes)) ? cloud.maxBytes : undefined);
           if (res.ok) {
@@ -1395,6 +1524,7 @@ module.exports = {
   serverWeekKey,
   serverMondayKey,
   authFromBody,
+  hydrateSpecForServer,
   handleEconomyRequest,
   buildLeaderboard
 };

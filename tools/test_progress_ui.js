@@ -373,6 +373,10 @@ ok('в «Сейчас» нет дубликата Приказа дня', !/data
 ok('карточка «Испытание Цитадели» с боссом и зданиями',
   /Испытание Цитадели/.test(html) && /К боссу/.test(html) && /К Цитадели/.test(html) &&
   /Здания на максимуме/.test(html));
+ok('рейтинг: переключатель периода и фильтр Цитадели в «Сейчас»',
+  /data-pg-action="lb-scope"/.test(html) && /data-scope="week"/.test(html) &&
+  /data-pg-control="lb-th"/.test(html) && /Все Цитадели/.test(html) &&
+  /data-pg-sec="leaderboard"/.test(html));
 
 // --- 3b. Клавиатурная навигация по вкладкам (Left/Right/Home/End) ---
 function keydownTab(tab, key) {

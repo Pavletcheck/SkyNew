@@ -79,6 +79,21 @@
     '.df-empty svg{width:54px;height:54px;display:block;margin:0 auto 8px;opacity:.8;}',
     '.df-revenge{min-height:40px;margin-top:7px;padding:0 11px;font-size:13px;border-radius:12px;}',
     '.df-revenge svg{width:18px;height:18px;}',
+    '.df-btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px;}',
+    '.df-btns .btn{min-height:40px;padding:0 10px;font-size:13px;border-radius:12px;}',
+    '.df-btns .btn svg{width:18px;height:18px;}',
+    '.df-snow-inbox{display:flex;flex-direction:column;gap:6px;padding:8px 9px;border-radius:14px;',
+    '  margin:0 0 10px;background:linear-gradient(135deg,rgba(95,214,255,.12),rgba(255,255,255,.04));',
+    '  border:2px solid rgba(95,214,255,.32);}',
+    '.df-snow-inbox-head{display:flex;align-items:center;gap:6px;font-size:13px;color:#dff4ff;}',
+    '.df-snow-inbox-head svg{width:18px;height:18px;flex:none;}',
+    '.df-snow-inbox-head b{flex:1;min-width:0;}',
+    '.df-snow-inbox-head span{font-size:11px;color:var(--dim);font-weight:800;}',
+    '.df-snow-item{display:flex;align-items:center;gap:7px;padding:6px 7px;border-radius:11px;background:rgba(0,0,0,.2);}',
+    '.df-snow-item-main{flex:1;min-width:0;line-height:1.2;}',
+    '.df-snow-item-main b{display:block;font-size:13px;color:#fff;}',
+    '.df-snow-item-main span{display:block;font-size:11px;color:var(--dim);}',
+    '.df-snow-item .btn{min-height:36px;padding:0 9px;font-size:12px;}',
     '.df-quiet{border-color:rgba(203,182,255,.45);background:rgba(122,82,199,.16);color:#e6ddff;}',
     '@media (max-width:430px){.df-title{font-size:16px;}.df-ico{width:44px;height:44px;}}'
   ].join('\n'));
@@ -118,6 +133,17 @@
       : '<span class="df-safe">Без потерь</span>';
     const age = Date.now() - Number(r.at || 0);
     const canRevenge = !!(r.attackerToken && r.real && age >= 0 && age < 24 * 3600 * 1000 && !r.revengeUsed);
+    const canSnow = !!(r.attackerToken && r.real && age >= 0 && age < 7 * 24 * 3600 * 1000);
+    const btns = [];
+    if (canRevenge) {
+      btns.push('<button type="button" class="btn btn-primary df-revenge" data-revenge="' +
+        esc(r.id) + '">' + icon('swords') + '<span>Ответить</span></button>');
+    }
+    if (canSnow) {
+      btns.push('<button type="button" class="btn btn-dark df-snow" data-snow="' +
+        esc(r.attackerToken) + '" data-snow-source="defense">' +
+        icon('gift') + '<span>Снежок</span></button>');
+    }
     return [
       '<div class="df-card ' + (good ? 'good' : 'bad') + '">',
       '  <div class="df-ico">' + icon(good ? 'shield' : 'x') + '</div>',
@@ -125,8 +151,7 @@
       '    <div class="df-title"><span>Буря №' + Math.max(1, r.id || 1) + '</span>',
       '      <span class="df-stars">' + starsText(r.stars) + '</span></div>',
       '    <div class="df-sub">' + esc(statusText(r)) + ' · ' + sub + '</div>',
-      canRevenge ? '    <button type="button" class="btn btn-primary df-revenge" data-revenge="' +
-        esc(r.id) + '">' + icon('swords') + '<span>Ответить</span></button>' : '',
+      btns.length ? '    <div class="df-btns">' + btns.join('') + '</div>' : '',
       '  </div>',
       '</div>'
     ].join('');
@@ -157,6 +182,32 @@
       '<div><b>Щит предков</b><br>Бури не придут ещё ' + esc(text) + '</div></div>';
   }
 
+  function snowInboxHTML() {
+    const SB = Sky.Snowball;
+    if (!SB || typeof SB.state !== 'function') return '';
+    const s = SB.state();
+    if (!s) return '';
+    const items = Array.isArray(s.items) ? s.items : [];
+    const gem = s.gem || {};
+    const canClaim = gem.claimable === true && !!gem.key;
+    if (!items.length && !canClaim) return '';
+    const kindLabel = function (k) {
+      return k === 'star' ? 'Снежная звезда' : (k === 'frost' ? 'Морозный привет' : 'Снежок');
+    };
+    const rows = items.map(function (it) {
+      return '<div class="df-snow-item"><div class="df-snow-item-main"><b>' +
+        esc(kindLabel(it.kind)) + '</b><span>от ' + esc(it.from) + '</span></div>' +
+        '<button type="button" class="btn btn-green" data-snow-open="' + esc(it.id) + '">' +
+        icon('gift') + '<span>Открыть</span></button></div>';
+    }).join('');
+    const gemHtml = canClaim
+      ? '<button type="button" class="btn btn-primary" data-snow-claim="1">' +
+        icon('gem') + '<span>Забрать +1 алмаз</span></button>' : '';
+    return '<div class="df-snow-inbox"><div class="df-snow-inbox-head">' + icon('gift') +
+      '<b>Снежки от соперников</b><span>' + items.length + ' / ' + (s.limit || 10) + '</span></div>' +
+      rows + gemHtml + '</div>';
+  }
+
   function journalBody(g) {
     const unlocked = !(Sky.State && Sky.State.defenseUnlocked) || Sky.State.defenseUnlocked();
     // В журнале только реальные бури: старые фейковые записи игнорируем.
@@ -164,6 +215,7 @@
       .filter(function (e) { return e && e.real === true; });
     const summary = Sky.State.defenseSummary ? Sky.State.defenseSummary() : { rating: 0, defenses: 0, walls: 0, traps: 0 };
     const top = [
+      snowInboxHTML(),
       shieldBanner(),
       quietBanner(),
       '<div class="df-top">' + icon('shield') +
@@ -219,23 +271,104 @@
     });
     if (panel) {
       const body = panel.querySelector('.modal-body');
+      const rerender = function () {
+        if (body && body.isConnected !== false) body.innerHTML = journalBody(game() || g);
+      };
       if (body) {
         body.addEventListener('click', function (ev) {
-          const btn = ev.target && ev.target.closest ? ev.target.closest('[data-revenge]') : null;
-          if (!btn) return;
-          ev.preventDefault();
-          ev.stopPropagation();
-          const id = Math.floor(Number(btn.getAttribute('data-revenge')) || 0);
-          const entry = (g.defenseLog || []).find(function (e) { return e && Number(e.id) === id; });
-          if (!entry) return;
-          if (!Sky.Pvp || typeof Sky.Pvp.startRevenge !== 'function') {
-            toast('Ответные бури загружаются…', 'bad', '#i-swords');
+          const t = ev.target && ev.target.closest ? ev.target : null;
+          if (!t) return;
+          const revenge = t.closest('[data-revenge]');
+          if (revenge) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            const id = Math.floor(Number(revenge.getAttribute('data-revenge')) || 0);
+            const entry = (g.defenseLog || []).find(function (e) { return e && Number(e.id) === id; });
+            if (!entry) return;
+            if (!Sky.Pvp || typeof Sky.Pvp.startRevenge !== 'function') {
+              toast('Ответные бури загружаются…', 'bad', '#i-swords');
+              return;
+            }
+            sfx('click');
+            Sky.Pvp.startRevenge(entry);
             return;
           }
-          sfx('click');
-          Sky.Pvp.startRevenge(entry);
+          const snowBtn = t.closest('[data-snow]');
+          if (snowBtn) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            const token = snowBtn.getAttribute('data-snow') || '';
+            const SB = Sky.Snowball;
+            if (!SB || typeof SB.send !== 'function') {
+              toast('Снежки сейчас недоступны', 'bad', '#i-lock');
+              return;
+            }
+            sfx('click');
+            Promise.resolve(SB.send(token, 'snow', { source: 'defense' })).then(function (r) {
+              if (r && r.ok) {
+                sfx('gem');
+                toast(r.duplicate ? 'Снежок этому сопернику уже отправлен сегодня'
+                  : 'Снежок отправлен!', 'good', '#i-gift');
+                snowBtn.disabled = true;
+                try { snowBtn.setAttribute('aria-disabled', 'true'); } catch (e) { /* ignore */ }
+              } else {
+                toast((SB.errorText && SB.errorText(r && r.error)) || 'Не удалось отправить снежок', 'bad', '#i-x');
+              }
+            }, function () {
+              toast('Нет связи — снежок не отправлен', 'bad', '#i-x');
+            });
+            return;
+          }
+          const openBtn = t.closest('[data-snow-open]');
+          if (openBtn) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            const SB = Sky.Snowball;
+            if (!SB || typeof SB.open !== 'function') return;
+            sfx('click');
+            Promise.resolve(SB.open(openBtn.getAttribute('data-snow-open') || '')).then(function (r) {
+              if (!r || !r.ok) {
+                toast((SB.errorText && SB.errorText(r && r.error)) || 'Не удалось открыть снежок', 'bad', '#i-x');
+              } else if (r.gemReward && r.gemReward.gems > 0) {
+                sfx('gem');
+                toast('Снежок открыт! +' + r.gemReward.gems + ' алмаз за первый снежок дня', 'gem', '#i-gift');
+              } else if (r.gemDisabled) {
+                toast('Снежок открыт! Награда события сейчас недоступна', 'good', '#i-gift');
+              } else {
+                toast(r.already ? 'Снежок уже открыт' : 'Снежок открыт!', 'good', '#i-gift');
+              }
+              try {
+                if (SB.inbox) Promise.resolve(SB.inbox({ force: true })).then(rerender, function () {});
+              } catch (e) { rerender(); }
+              rerender();
+            });
+            return;
+          }
+          const claimBtn = t.closest('[data-snow-claim]');
+          if (claimBtn) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            const SB = Sky.Snowball;
+            if (!SB || typeof SB.claimGem !== 'function') return;
+            sfx('click');
+            Promise.resolve(SB.claimGem()).then(function (r) {
+              if (r && r.ok) {
+                sfx('gem');
+                toast(r.already ? 'Алмаз за снежок уже получен' : '+1 алмаз за снежок!', 'gem', '#i-gem');
+              } else {
+                toast((SB.errorText && SB.errorText(r && r.error)) || 'Награда пока недоступна', 'bad', '#i-x');
+              }
+              rerender();
+            });
+            return;
+          }
         });
       }
+      try {
+        if (Sky.Snowball && typeof Sky.Snowball.refresh === 'function') {
+          Promise.resolve(Sky.Snowball.refresh({ force: true })).then(function () { if (body) rerender(); }, function () {});
+        }
+      } catch (e) { /* ignore */ }
     }
     refreshHud();
     if (UI._progressRefresh) { try { UI._progressRefresh(); } catch (e) { /* ignore */ } }

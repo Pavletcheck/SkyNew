@@ -32,11 +32,14 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const querystring = require('querystring');
-const { CloudStore, handleCloudRequest } = require('./cloud.js');
-const { handlePvpRequest, townHallLevel } = require('./pvp.js');
+const {
+  CloudStore, handleCloudRequest, parseThFilter, parseLeaderboardScope
+} = require('./cloud.js');
+const { handlePvpRequest, townHallLevel, authorize } = require('./pvp.js');
 const { serverNow, serverDayKey, serverWeekKey } = require('./time.js');
 const eventsModule = require('./events.js');
 const cosmeticsModule = require('./cosmetics.js');
+const snowballModule = require('./snowball.js');
 
 /* Аналитика: модуль создаёт отдельный агент. Require ленивый и в try/catch —
    если server/analytics.js ещё нет, /e отвечает 200 {ok:true, disabled:true}
@@ -1028,14 +1031,19 @@ function leaderboardLeague(trophies) {
 }
 
 /* Топ-N (по умолчанию 50, не больше LEADERBOARD_LIMIT) только по публичным
-   полям: без player/token/сейва/ресурсов. */
-function buildLeaderboard(cloud, limit) {
+   полям: без player/token/сейва/ресурсов. options: {scope, th}. */
+function buildLeaderboard(cloud, limit, options) {
   const max = Number.isFinite(Number(limit))
     ? Math.max(1, Math.min(LEADERBOARD_LIMIT, Math.floor(Number(limit))))
     : LEADERBOARD_LIMIT;
+  const opts = options || {};
+  const scope = opts.scope === 'week' ? 'week' : 'all';
+  const th = parseThFilter(opts.th != null ? opts.th : '');
   try {
     if (cloud && typeof cloud.getLeaderboard === 'function') {
-      const cachedBoard = cloud.getLeaderboard('public', max);
+      const cachedBoard = cloud.getLeaderboard('public', max, {
+        scope: scope, th: th.ok && th.active ? th.label : ''
+      });
       if (cachedBoard && Array.isArray(cachedBoard.players)) return cachedBoard;
     }
   } catch (err) { /* fallback на полный скан ниже */ }
@@ -1045,6 +1053,8 @@ function buildLeaderboard(cloud, limit) {
   } catch (err) {
     records = [];
   }
+  const nowMs = Date.now();
+  const weekKey = serverWeekKey(nowMs);
   const list = [];
   if (Array.isArray(records)) {
     for (let i = 0; i < records.length; i++) {
@@ -1053,8 +1063,10 @@ function buildLeaderboard(cloud, limit) {
       const save = record.save;
       const trophiesRaw = save.trophies == null ? 0 : Number(save.trophies);
       if (!Number.isFinite(trophiesRaw) || trophiesRaw < 0 || trophiesRaw > 10000000) continue;
-      const th = townHallLevel(save);
-      if (!Number.isFinite(th) || th < 1) continue;
+      const thLevel = townHallLevel(save);
+      if (!Number.isFinite(thLevel) || thLevel < 1) continue;
+      const thValue = Math.max(1, Math.min(100, Math.floor(thLevel)));
+      if (th.ok && th.active && (thValue < th.min || thValue > th.max)) continue;
       const xpRaw = save.xp == null ? 0 : Number(save.xp);
       const xp = Number.isFinite(xpRaw) && xpRaw >= 0 && xpRaw <= 1000000000
         ? Math.floor(xpRaw) : 0;
@@ -1062,23 +1074,28 @@ function buildLeaderboard(cloud, limit) {
         ? save.name.trim().slice(0, 32)
         : 'Игрок';
       const trophies = Math.floor(trophiesRaw);
+      const rw = isPlainObject(record.ratingWeek) ? record.ratingWeek : {};
+      const weekGain = rw.week === weekKey && Number.isFinite(Number(rw.gained))
+        ? Math.max(0, Math.floor(Number(rw.gained))) : 0;
       list.push({
         name: name,
-        th: Math.max(1, Math.min(100, Math.floor(th))),
+        th: thValue,
         trophies: trophies,
         xp: xp,
         league: leaderboardLeague(trophies),
-        cosmetics: cosmeticsModule.publicProjection(save)
+        cosmetics: cosmeticsModule.publicProjection(save),
+        weekGain: weekGain
       });
     }
   }
   list.sort(function (a, b) {
+    if (scope === 'week' && b.weekGain !== a.weekGain) return b.weekGain - a.weekGain;
     if (b.trophies !== a.trophies) return b.trophies - a.trophies;
     if (b.xp !== a.xp) return b.xp - a.xp;
     return a.name < b.name ? -1 : (a.name > b.name ? 1 : 0);
   });
   const players = list.slice(0, max).map(function (item, index) {
-    return {
+    const row = {
       rank: index + 1,
       name: item.name,
       th: item.th,
@@ -1087,8 +1104,68 @@ function buildLeaderboard(cloud, limit) {
       league: item.league,
       cosmetics: item.cosmetics
     };
+    if (scope === 'week') row.weekGain = item.weekGain;
+    return row;
   });
-  return { updatedAt: new Date().toISOString(), players: players };
+  return {
+    updatedAt: new Date(nowMs).toISOString(),
+    weekKey: weekKey,
+    scope: scope,
+    th: th.ok && th.active ? th.label : null,
+    players: players
+  };
+}
+
+/* Косметическая награда недельного топа: только оформление.
+   Топ-3 — титул «Гроза недели», топ-4..10 — метка «Ветер недели». */
+function weeklyRewardInfo(cloud, player) {
+  let nowMs = Date.now();
+  try {
+    if (cloud && typeof cloud._now === 'function') {
+      const n = Number(cloud._now());
+      if (Number.isFinite(n)) nowMs = n;
+    }
+  } catch (e) { /* ignore */ }
+  const weekKey = serverWeekKey(nowMs);
+  let info = null;
+  try {
+    info = cloud.getPlayerRank(player, { variant: 'public', scope: 'week' });
+  } catch (e) { info = null; }
+  const wk = info && info.weekKey ? info.weekKey : weekKey;
+  const rank = info && info.rank ? info.rank : null;
+  const gain = info && info.entry ? Math.max(0, Math.floor(Number(info.entry.weekGain) || 0)) : 0;
+  const eligible = !!(rank && gain > 0 && rank <= 10);
+  const tier = eligible ? (rank <= 3 ? 'top3' : 'top10') : null;
+  const cosmeticId = tier === 'top3' ? 'title_rating_week_storm'
+    : (tier === 'top10' ? 'badge_rating_week_wind' : '');
+  const it = cosmeticId ? cosmeticsModule.item(cosmeticId) : null;
+  let claimed = false;
+  const key = 'rating:week:' + wk;
+  try {
+    const meta = typeof cloud.peekMeta === 'function' ? cloud.peekMeta(player) : null;
+    const ledger = meta && isPlainObject(meta.economy) && isPlainObject(meta.economy.ledger)
+      ? meta.economy.ledger : null;
+    if (ledger && ledger[key]) claimed = true;
+  } catch (e) { /* ignore */ }
+  if (!claimed) {
+    try {
+      const p = typeof cloud.peek === 'function' ? cloud.peek(player) : null;
+      if (p && isPlainObject(p.save) && isPlainObject(p.save.rewardLedger) &&
+          p.save.rewardLedger[key]) {
+        claimed = true;
+      }
+    } catch (e) { /* ignore */ }
+  }
+  return {
+    weekKey: wk,
+    key: key,
+    rank: rank,
+    gain: gain,
+    eligible: eligible,
+    claimed: claimed,
+    tier: tier,
+    cosmetic: it ? { kind: it.kind, id: it.id, title: it.title } : null
+  };
 }
 
 function log(message) {
@@ -1101,13 +1178,14 @@ function log(message) {
 
 const METRICS_LATENCY_BUCKETS = [1, 2, 5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 30000];
 const METRICS_KNOWN_PATHS = new Set([
-  '/health', '/time', '/leaderboard', '/payments/status', '/metrics',
+  '/health', '/time', '/leaderboard', '/leaderboard/me', '/payments/status', '/metrics',
   '/vk/auth', '/vk/payments', '/vk/purchases',
   '/pay/link', '/pay/purchases', '/pay/subscription/cancel', '/pay/prodamus/webhook',
   '/e', '/static/gem.png',
   '/save/register', '/save/verify', '/save/name-check', '/save/rotate',
   '/save/delete', '/save/get', '/save/put',
   '/pvp/opponent', '/pvp/target', '/pvp/result',
+  '/pvp/snowball/send', '/pvp/snowball/inbox', '/pvp/snowball/open',
   '/economy/state', '/economy/claim', '/economy/sync',
   '/economy/time', '/economy/leaderboard'
 ]);
@@ -2254,6 +2332,71 @@ async function handleRequest(req, res, config, store, cloud, metrics) {
     return;
   }
 
+  if (url.pathname === '/leaderboard/me') {
+    if (method !== 'POST') {
+      sendJson(res, 405, { ok: false, error: 'method_not_allowed' }, corsHeaders);
+      return;
+    }
+    if (!rateAllow('leaderboardme:' + requestIp(req), 60, 60000)) {
+      rateLimited(res, corsHeaders);
+      return;
+    }
+    let body;
+    try {
+      body = await readJsonBody(req, 16 * 1024);
+    } catch (err) {
+      sendJson(res, err && err.statusCode === 413 ? 413 : 400,
+        { ok: false, error: 'bad_json' }, corsHeaders);
+      return;
+    }
+    const auth = authorize(body, config, cloud);
+    if (!auth || !auth.ok) {
+      sendJson(res, auth && auth.error === 'not_configured' ? 503 : 403,
+        { ok: false, error: (auth && auth.error) || 'unauthorized' }, corsHeaders);
+      return;
+    }
+    const scope = parseLeaderboardScope(body.scope != null ? body.scope : 'all');
+    if (!scope) {
+      sendJson(res, 400, { ok: false, error: 'bad_scope' }, corsHeaders);
+      return;
+    }
+    const th = parseThFilter(body.th != null ? body.th : '');
+    if (!th.ok) {
+      sendJson(res, 400, { ok: false, error: 'bad_th' }, corsHeaders);
+      return;
+    }
+    if (!cloud || typeof cloud.getPlayerRank !== 'function') {
+      sendJson(res, 503, { ok: false, error: 'not_configured' }, corsHeaders);
+      return;
+    }
+    const info = cloud.getPlayerRank(auth.player, {
+      variant: 'public', scope: scope, th: th.active ? th.label : ''
+    });
+    if (!info || info.ok !== true) {
+      sendJson(res, 500, { ok: false, error: 'leaderboard_failed' }, corsHeaders);
+      return;
+    }
+    const total = Math.max(0, Number(info.totalPlayers) || 0);
+    const rank = info.rank ? Number(info.rank) : null;
+    const topPercent = rank && total > 0
+      ? Math.round((rank / total) * 1000) / 10
+      : null;
+    sendJson(res, 200, {
+      ok: true,
+      updatedAt: info.updatedAt,
+      scope: scope,
+      th: th.active ? th.label : null,
+      weekKey: info.weekKey,
+      rank: rank,
+      totalPlayers: total,
+      topPercent: topPercent,
+      me: info.entry || null,
+      neighbors: Array.isArray(info.neighbors) ? info.neighbors : [],
+      weeklyReward: weeklyRewardInfo(cloud, auth.player)
+    }, corsHeaders);
+    return;
+  }
+
   if (url.pathname === '/leaderboard') {
     if (method !== 'GET') {
       sendJson(res, 405, { ok: false, error: 'method_not_allowed' }, corsHeaders);
@@ -2263,14 +2406,29 @@ async function handleRequest(req, res, config, store, cloud, metrics) {
       rateLimited(res, corsHeaders);
       return;
     }
+    const scope = parseLeaderboardScope(url.searchParams.get('scope'));
+    if (!scope) {
+      sendJson(res, 400, { ok: false, error: 'bad_scope' }, corsHeaders);
+      return;
+    }
+    const th = parseThFilter(url.searchParams.get('th'));
+    if (!th.ok) {
+      sendJson(res, 400, { ok: false, error: 'bad_th' }, corsHeaders);
+      return;
+    }
     const limitRaw = Number(url.searchParams.get('limit'));
     const limit = Number.isFinite(limitRaw) && limitRaw >= 1
       ? Math.min(LEADERBOARD_LIMIT, Math.floor(limitRaw))
       : LEADERBOARD_LIMIT;
-    const board = buildLeaderboard(cloud, limit);
+    const board = buildLeaderboard(cloud, limit, {
+      scope: scope, th: th.active ? th.label : ''
+    });
     sendJson(res, 200, {
       ok: true,
       updatedAt: board.updatedAt,
+      weekKey: board.weekKey,
+      scope: scope,
+      th: th.active ? th.label : null,
       players: board.players
     }, corsHeaders);
     return;
@@ -2447,6 +2605,28 @@ async function handleRequest(req, res, config, store, cloud, metrics) {
       return;
     }
     const handled = await handlePvpRequest(req, res, url, config, cloud, corsHeaders);
+    if (handled) return;
+  }
+
+  /* «Снежки»: безопасная социалка (тот же прокси /pvp/*). Отдельный
+     лимит по IP + серверные лимиты по игроку/аккаунту внутри модуля. */
+  if (url.pathname.indexOf('/pvp/snowball/') === 0) {
+    if (!rateAllow('snowball:' + requestIp(req), 40, 60000)) {
+      rateLimited(res, corsHeaders);
+      return;
+    }
+    let handled = false;
+    try {
+      handled = await snowballModule.handleSnowballRequest(
+        req, res, url, config, cloud, corsHeaders
+      );
+    } catch (err) {
+      log('[snowball] ошибка обработчика: ' + (err && err.message ? err.message : String(err)));
+      if (!res.headersSent) {
+        sendJson(res, 500, { ok: false, error: 'snowball_error' }, corsHeaders);
+      }
+      return;
+    }
     if (handled) return;
   }
 

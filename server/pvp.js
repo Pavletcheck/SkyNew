@@ -44,6 +44,32 @@ const MAX_BUILDINGS = 800;
 const BODY_LIMIT = 16 * 1024;
 const REVENGE_TTL_MS = 24 * 3600 * 1000;
 const REVENGE_COOLDOWN_MS = 12 * 3600 * 1000;
+const RECENT_OPPONENT_MS = 7 * 24 * 3600 * 1000;
+const RECENT_ENCOUNTERS = new Map();
+
+function rememberRecentEncounter(attackerKey, opponentToken, nowMs) {
+  if (!attackerKey || !opponentToken) return;
+  const now = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
+  const key = String(attackerKey) + '|' + String(opponentToken).slice(0, 512);
+  RECENT_ENCOUNTERS.set(key, now);
+  if (RECENT_ENCOUNTERS.size > 5000) {
+    const cutoff = now - RECENT_OPPONENT_MS;
+    for (const [k, ts] of RECENT_ENCOUNTERS) {
+      if (ts < cutoff) RECENT_ENCOUNTERS.delete(k);
+    }
+  }
+}
+
+function isRecentEncounter(attackerKey, opponentToken, nowMs) {
+  const now = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
+  const key = String(attackerKey) + '|' + String(opponentToken).slice(0, 512);
+  const ts = RECENT_ENCOUNTERS.get(key);
+  return !!(ts && now - ts >= 0 && now - ts <= RECENT_OPPONENT_MS);
+}
+
+function resetRecentEncountersForTests() {
+  RECENT_ENCOUNTERS.clear();
+}
 const TROPHY_LOSS = 8;
 const TROPHY_OFFER_MIN = 20;
 const TROPHY_OFFER_MAX = 35;
@@ -192,6 +218,16 @@ function normalizePvpState(raw) {
     }
   }
   state.used = used;
+  const recent = {};
+  if (isPlainObject(src.recent)) {
+    let count = 0;
+    for (const key of Object.keys(src.recent)) {
+      if (!/^[a-f0-9]{16}$/.test(key)) continue;
+      const ts = clampInt(src.recent[key], 0, Number.MAX_SAFE_INTEGER);
+      if (ts > 0 && count < 20) { recent[key] = ts; count++; }
+    }
+  }
+  state.recent = recent;
   if (isPlainObject(src.offer) && typeof src.offer.day === 'string') {
     state.offer = {
       day: src.offer.day,
@@ -658,6 +694,9 @@ async function handlePvpRequest(req, res, url, config, cloud, corsHeaders) {
       opponent = pickOpponent(cloud.saves(), auth.player, attackerTH, attackerTrophies, now);
     }
     const publicPart = opponent && opponent.save ? publicOpponent(opponent, now, config) : null;
+    if (publicPart && publicPart.token) {
+      rememberRecentEncounter(auth.player, publicPart.token, now);
+    }
 
     sendJson(res, 200, {
       ok: true,
@@ -922,6 +961,22 @@ async function handlePvpRequest(req, res, url, config, cloud, corsHeaders) {
         state.used = used;
         state.lastTs = now;
       }
+      /* Недавний соперник для «Снежка»: сервер подтвердил реальный бой. */
+      const recent = isPlainObject(state.recent) ? state.recent : {};
+      const cleanedRecent = {};
+      for (const key of Object.keys(recent)) {
+        if (!/^[a-f0-9]{16}$/.test(key)) continue;
+        const ts = Number(recent[key]) || 0;
+        if (ts > 0 && now - ts <= RECENT_OPPONENT_MS) cleanedRecent[key] = ts;
+      }
+      const hash = crypto.createHash('sha256').update(String(opponentKey), 'utf8').digest('hex').slice(0, 16);
+      cleanedRecent[hash] = now;
+      const keys = Object.keys(cleanedRecent);
+      if (keys.length > 20) {
+        keys.sort(function (a, b) { return cleanedRecent[a] - cleanedRecent[b]; });
+        for (let i = 0; i < keys.length - 20; i++) delete cleanedRecent[keys[i]];
+      }
+      state.recent = cleanedRecent;
       return { ok: true };
     };
     const saved = mutatePvpState(cloud, auth.player, commitAttacker);
@@ -969,5 +1024,10 @@ module.exports = {
   trophyDelta,
   REVENGE_TTL_MS,
   REVENGE_COOLDOWN_MS,
+  RECENT_OPPONENT_MS,
+  authorize,
+  rememberRecentEncounter,
+  isRecentEncounter,
+  resetRecentEncountersForTests,
   resetFallbackPvp: function () { FALLBACK_PVP.clear(); }
 };

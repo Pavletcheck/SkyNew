@@ -27,7 +27,10 @@ const ITEMS = [
   { id: 'frame_ny_caravan', kind: 'frame', title: 'Зимний караван' },
   { id: 'frame_ny_archipelago', kind: 'frame', title: 'Снежинки архипелага' },
   { id: 'badge_ny_chronicler', kind: 'badge', title: 'Летописец 2026' },
-  { id: 'title_ny_metel', kind: 'title', title: 'Покоритель Метели' }
+  { id: 'title_ny_metel', kind: 'title', title: 'Покоритель Метели' },
+  // Недельный рейтинг (только косметика, без бонусов).
+  { id: 'title_rating_week_storm', kind: 'title', title: 'Гроза недели' },
+  { id: 'badge_rating_week_wind', kind: 'badge', title: 'Ветер недели' }
 ];
 
 const KINDS = ['title', 'badge', 'frame'];

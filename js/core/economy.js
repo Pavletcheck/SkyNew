@@ -788,18 +788,57 @@
     }).catch(function () { return { ok: false, error: 'offline', network: true }; });
   };
 
-  Eco.leaderboard = function (limit) {
+  function normalizeBoardPlayer(p, idx) {
+    const trophies = Math.max(0, Math.floor(Number(p && p.trophies) || 0));
+    const th = Math.max(1, Math.floor(Number(p && (p.th != null ? p.th : p.citadel)) || 1));
+    const xp = Math.max(0, Math.floor(Number(p && p.xp) || 0));
+    let cosmetics = {};
+    try {
+      const Cos = sky().Cosmetics;
+      if (Cos && typeof Cos.fromPublic === 'function') {
+        cosmetics = Cos.fromPublic(p && p.cosmetics);
+      }
+    } catch (e) { cosmetics = {}; }
+    return {
+      rank: Math.max(1, Math.floor(Number(p && p.rank) || (idx != null ? idx + 1 : 1))),
+      name: String((p && p.name) || 'Вождь').slice(0, 40),
+      th: th,
+      trophies: trophies,
+      xp: xp,
+      level: Math.max(1, Math.floor(Number(p && p.level) || playerLevelOf(xp))),
+      league: String((p && p.league) || ''),
+      weekGain: Math.max(0, Math.floor(Number(p && p.weekGain) || 0)),
+      cosmetics: cosmetics
+    };
+  }
+
+  function boardQuery(limit, options) {
+    const opts = isObj(options) ? options : {};
+    let q = 'limit=' + limit;
+    if (opts.scope === 'week') q += '&scope=week';
+    else if (opts.scope === 'all') {
+      // по умолчанию сервер и так all — не удлиняем URL без нужды
+      if (opts.explicitScope) q += '&scope=all';
+    }
+    if (opts.th != null && String(opts.th).trim() !== '' && String(opts.th) !== 'all') {
+      q += '&th=' + encodeURIComponent(String(opts.th).trim());
+    }
+    return q;
+  }
+
+  Eco.leaderboard = function (limit, options) {
     let lim = Math.floor(Number(limit));
     if (!Number.isFinite(lim) || lim <= 0) lim = 20;
     lim = Math.max(1, Math.min(50, lim));
     if (typeof fetch !== 'function' || !baseUrl()) {
       return Promise.resolve({ ok: false, players: [], error: 'offline', offline: true });
     }
+    const qs = boardQuery(lim, options);
     const load = function (path) {
       return requestJson(path, { method: 'GET', timeout: FETCH_TIMEOUT });
     };
-    return load('/leaderboard?limit=' + lim).then(function (res) {
-      if (res.status === 404) return load('/economy/leaderboard?limit=' + lim);
+    return load('/leaderboard?' + qs).then(function (res) {
+      if (res.status === 404) return load('/economy/leaderboard?' + qs);
       return res;
     }).then(function (res) {
       const j = res && res.json ? res.json : {};
@@ -807,28 +846,14 @@
         const raw = Array.isArray(j.players) ? j.players
           : (Array.isArray(j.top) ? j.top : []);
         const players = raw.slice(0, lim).map(function (p, idx) {
-          const trophies = Math.max(0, Math.floor(Number(p && p.trophies) || 0));
-          const th = Math.max(1, Math.floor(Number(p && (p.th != null ? p.th : p.citadel)) || 1));
-          const xp = Math.max(0, Math.floor(Number(p && p.xp) || 0));
-          let cosmetics = {};
-          try {
-            const Cos = sky().Cosmetics;
-            if (Cos && typeof Cos.fromPublic === 'function') {
-              cosmetics = Cos.fromPublic(p && p.cosmetics);
-            }
-          } catch (e) { cosmetics = {}; }
-          return {
-            rank: Math.max(1, Math.floor(Number(p && p.rank) || (idx + 1))),
-            name: String((p && p.name) || 'Вождь').slice(0, 40),
-            th: th,
-            trophies: trophies,
-            xp: xp,
-            level: Math.max(1, Math.floor(Number(p && p.level) || playerLevelOf(xp))),
-            league: String((p && p.league) || ''),
-            cosmetics: cosmetics
-          };
+          return normalizeBoardPlayer(p, idx);
         });
-        return { ok: true, players: players, updatedAt: j.updatedAt || null };
+        return {
+          ok: true, players: players, updatedAt: j.updatedAt || null,
+          scope: j.scope === 'week' ? 'week' : 'all',
+          th: j.th != null ? String(j.th) : null,
+          weekKey: j.weekKey || null
+        };
       }
       return {
         ok: false, players: [],
@@ -838,6 +863,66 @@
     }).catch(function () {
       return { ok: false, players: [], error: 'offline', offline: true };
     });
+  };
+
+  /* «Моё место» в рейтинге: POST с токеном/подписью в теле (не в query).
+     Ответ сервера уже без player/token; нормализуем и отдаём UI. */
+  Eco.leaderboardMe = function (options) {
+    if (!Eco.ready()) {
+      return Promise.resolve({ ok: false, error: 'offline', offline: true });
+    }
+    const auth = Eco.authPayload();
+    if (!auth) return Promise.resolve({ ok: false, error: 'unauthorized', offline: true });
+    const opts = isObj(options) ? options : {};
+    const body = Object.assign({}, auth);
+    body.scope = opts.scope === 'week' ? 'week' : 'all';
+    if (opts.th != null && String(opts.th).trim() !== '' && String(opts.th) !== 'all') {
+      body.th = String(opts.th).trim();
+    }
+    return requestJson('/leaderboard/me', { method: 'POST', body: body, timeout: FETCH_TIMEOUT })
+      .then(function (res) {
+        if (res.status === 0) return { ok: false, error: 'offline', offline: true };
+        const j = res.json || {};
+        if (res.status !== 200 || j.ok !== true) {
+          return {
+            ok: false,
+            error: j.error || ('http_' + res.status),
+            offline: res.status >= 500 || res.status === 503
+          };
+        }
+        const wr = isObj(j.weeklyReward) ? j.weeklyReward : {};
+        const cosmetic = isObj(wr.cosmetic) ? {
+          id: String(wr.cosmetic.id || '').slice(0, 80),
+          kind: String(wr.cosmetic.kind || '').slice(0, 16),
+          title: String(wr.cosmetic.title || '').slice(0, 80)
+        } : null;
+        return {
+          ok: true,
+          updatedAt: j.updatedAt || null,
+          scope: j.scope === 'week' ? 'week' : 'all',
+          th: j.th != null ? String(j.th) : null,
+          weekKey: j.weekKey || null,
+          rank: Number.isFinite(Number(j.rank)) && Number(j.rank) > 0
+            ? Math.floor(Number(j.rank)) : null,
+          totalPlayers: Math.max(0, Math.floor(Number(j.totalPlayers) || 0)),
+          topPercent: Number.isFinite(Number(j.topPercent)) ? Number(j.topPercent) : null,
+          me: isObj(j.me) ? normalizeBoardPlayer(j.me, null) : null,
+          neighbors: (Array.isArray(j.neighbors) ? j.neighbors : [])
+            .filter(isObj).slice(0, 4).map(function (p) { return normalizeBoardPlayer(p, null); }),
+          weeklyReward: {
+            weekKey: String(wr.weekKey || j.weekKey || ''),
+            key: String(wr.key || '').slice(0, 64),
+            rank: Number.isFinite(Number(wr.rank)) && Number(wr.rank) > 0 ? Math.floor(Number(wr.rank)) : null,
+            gain: Math.max(0, Math.floor(Number(wr.gain) || 0)),
+            eligible: wr.eligible === true,
+            claimed: wr.claimed === true,
+            tier: wr.tier ? String(wr.tier).slice(0, 16) : null,
+            cosmetic: cosmetic
+          }
+        };
+      }).catch(function () {
+        return { ok: false, error: 'offline', offline: true };
+      });
   };
 
   /* Тестовые хелперы (не влияют на игру). */

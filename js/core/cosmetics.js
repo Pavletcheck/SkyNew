@@ -43,7 +43,10 @@
     { id: 'frame_ny_caravan', kind: 'frame', title: 'Зимний караван', source: 'event' },
     { id: 'frame_ny_archipelago', kind: 'frame', title: 'Снежинки архипелага', source: 'event' },
     { id: 'badge_ny_chronicler', kind: 'badge', title: 'Летописец 2026', source: 'event' },
-    { id: 'title_ny_metel', kind: 'title', title: 'Покоритель Метели', source: 'event' }
+    { id: 'title_ny_metel', kind: 'title', title: 'Покоритель Метели', source: 'event' },
+    // Недельный рейтинг (только косметика, без бонусов).
+    { id: 'title_rating_week_storm', kind: 'title', title: 'Гроза недели', source: 'rating' },
+    { id: 'badge_rating_week_wind', kind: 'badge', title: 'Ветер недели', source: 'rating' }
   ];
 
   const BY_ID = {};
@@ -119,6 +122,25 @@
     } catch (e) { return []; }
   }
 
+  /* Недельный рейтинг: косметика открывается записью в rewardLedger с
+     ключом rating:week:<weekKey> (мета cosmetic от сервера). */
+  function ratingUnlocked(g) {
+    const out = [];
+    const ledger = g && isObj(g.rewardLedger) ? g.rewardLedger : null;
+    if (!ledger) return out;
+    for (const k in ledger) {
+      if (!hasOwn(ledger, k) || k.indexOf('rating:week:') !== 0) continue;
+      const e = ledger[k];
+      const meta = e && isObj(e.meta) ? e.meta : {};
+      const id = typeof meta.cosmetic === 'string' ? meta.cosmetic : '';
+      if (!id) continue;
+      const it = item(id);
+      if (it && it.source === 'rating' && out.indexOf(id) < 0) out.push(id);
+    }
+    return out;
+  }
+  C.ratingUnlocked = ratingUnlocked;
+
   C.unlocked = function (save) {
     const g = isObj(save) && isObj(save.game) && !isObj(save.rewardLedger) && !isObj(save.cosmetics)
       ? save.game : save;
@@ -133,6 +155,10 @@
       if (it && it.source === 'season') add(id);
     });
     eventUnlocked(g).forEach(add);
+    ratingUnlocked(g).forEach(function (id) {
+      const it = item(id);
+      if (it && it.source === 'rating') add(id);
+    });
     return Object.keys(set);
   };
 

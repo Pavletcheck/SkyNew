@@ -525,6 +525,15 @@
         elixir: clampNum(loot.elixir, 0, 0, MAX_PENDING),
         dark: clampNum(loot.dark, 0, 0, MAX_PENDING)
       };
+      /* Additive-поле для «Снежка»: непрозрачный токен недавнего соперника. */
+      if (e.opponentToken != null) {
+        if (typeof e.opponentToken === 'string' && e.opponentToken &&
+            e.opponentToken.length <= 512) {
+          e.opponentToken = e.opponentToken.slice(0, 512);
+        } else {
+          delete e.opponentToken;
+        }
+      }
       out.push(e);
     }
     return out;
@@ -1026,6 +1035,15 @@
     if (raw.eventNy26 != null) {
       const evProblem = problemEventNy26(raw.eventNy26);
       if (evProblem) return evProblem;
+    }
+    if (Array.isArray(raw.attackLog)) {
+      for (const entry of raw.attackLog) {
+        if (!isObj(entry)) continue;
+        if (entry.opponentToken != null &&
+            (typeof entry.opponentToken !== 'string' || entry.opponentToken.length > 512)) {
+          return 'bad_attack_log';
+        }
+      }
     }
     if (raw.namePromptDone != null && typeof raw.namePromptDone !== 'boolean') {
       return 'bad_name_prompt';

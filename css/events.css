@@ -258,3 +258,20 @@
   .ev-yb-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
   .event-modal .modal-body{max-height:min(74vh,var(--vvh,100vh) - 170px);}
 }
+
+/* Снежки от соперников (безопасная социалка) */
+.ev-snow-inbox{display:flex;flex-direction:column;gap:6px;padding:8px 9px;border-radius:14px;margin-bottom:8px;
+  background:linear-gradient(135deg,rgba(95,214,255,.12),rgba(255,255,255,.04));
+  border:2px solid rgba(95,214,255,.32);}
+.ev-snow-inbox-head{display:flex;align-items:center;gap:6px;font-size:13px;color:#dff4ff;}
+.ev-snow-inbox-head svg{width:18px;height:18px;flex:none;}
+.ev-snow-inbox-head b{flex:1;min-width:0;}
+.ev-snow-inbox-head span{font-size:11px;color:var(--dim);font-weight:800;}
+.ev-snowball{display:flex;align-items:center;gap:7px;padding:6px 7px;border-radius:11px;background:rgba(0,0,0,.2);}
+.ev-snowball-ico{width:30px;height:30px;flex:none;display:flex;align-items:center;justify-content:center;border-radius:9px;background:rgba(95,214,255,.16);}
+.ev-snowball-ico svg{width:18px;height:18px;}
+.ev-snowball-main{flex:1;min-width:0;line-height:1.2;}
+.ev-snowball-main b{display:block;font-size:13px;color:#fff;}
+.ev-snowball-main span{display:block;font-size:11px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.ev-snowball .ev-claim{min-height:36px;padding:0 9px;font-size:12px;}
+@media (max-width:390px){.ev-snowball .ev-claim{font-size:11.5px;padding:0 7px;}}

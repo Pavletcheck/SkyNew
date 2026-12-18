@@ -543,6 +543,15 @@
       ' · всего ' + fmt(num(info.driftsTotal, 0));
     const bossVal = info.bossClaimed ? 'Покорён'
       : (fmt(num(info.bossStars, 0)) + '/3★' + (info.bossAvailable ? ' · доступен' : ''));
+    let snowLine = '';
+    try {
+      const unread = (Sky.Snowball && typeof Sky.Snowball.unread === 'function')
+        ? Math.max(0, Number(Sky.Snowball.unread()) || 0) : 0;
+      if (unread > 0) {
+        snowLine = '<div class="pg-event-stat"><span>Снежки от соперников</span><b>' +
+          fmt(unread) + '</b></div>';
+      }
+    } catch (e) { snowLine = ''; }
     return '<section class="pg-event" data-pg-sec="event">' +
       '<div class="pg-event-head"><span class="pg-card-ic">' + icon('gift') + '</span>' +
         '<div class="pg-event-ttl"><b>Зимний караван</b><span>Снежные маяки · 20.12 — 14.01, догон до 18.01</span></div>' +
@@ -554,6 +563,7 @@
         '<div class="pg-event-stat"><span>Летопись 2026</span><b>' + esc(yb) + '</b></div>' +
         '<div class="pg-event-stat"><span>Сугробы</span><b>' + esc(driftsVal) + '</b></div>' +
         '<div class="pg-event-stat"><span>Остров Метели</span><b>' + esc(bossVal) + '</b></div>' +
+        snowLine +
       '</div>' +
       '<button type="button" class="btn btn-primary pg-event-btn" data-pg-action="event-open"' +
         ' data-focus-key="event-open">' + icon('gift') +
@@ -1051,37 +1061,135 @@
   /* ================================================================
      P2: Рейтинг (GET /leaderboard через Sky.Economy) и Сезон
      ================================================================ */
-  let leaderboardState = { loading: false, data: null, error: '' };
+  let leaderboardState = {
+    loading: false, data: null, error: '',
+    scope: 'all', th: '', weekKey: null,
+    meLoading: false, me: null, meError: '', meTried: false,
+    claiming: false
+  };
+  let lbSeq = 0;
+  let lbMeSeq = 0;
 
-  function leaderboardRowsHTML(players) {
-    const list = (Array.isArray(players) ? players : []).slice(0, 20);
+  function trackEvent(name, props) {
+    try {
+      if (Sky.Track && typeof Sky.Track.event === 'function') {
+        Sky.Track.event(name, props || {});
+      }
+    } catch (e) { /* ignore */ }
+  }
+
+  function leaderboardRowHTML(p, idx, scope, extraClass) {
+    const rank = Math.max(1, Math.floor(num(p && p.rank, idx + 1)));
+    const name = String((p && p.name) || 'Вождь').slice(0, 32);
+    const th = Math.max(1, Math.floor(num(p && (p.th != null ? p.th : p.citadel), 1)));
+    const cups = Math.max(0, Math.floor(num(p && p.trophies, 0)));
+    const gain = Math.max(0, Math.floor(num(p && p.weekGain, 0)));
+    const top = rank <= 3 ? ' top' : '';
+    let cos = '';
+    try {
+      const clean = (Sky.Cosmetics && typeof Sky.Cosmetics.fromPublic === 'function')
+        ? Sky.Cosmetics.fromPublic(p && p.cosmetics) : {};
+      const parts = [];
+      for (const k of ['title', 'badge', 'frame']) {
+        if (clean[k] && clean[k].title) parts.push('<span>' + esc(clean[k].title) + '</span>');
+      }
+      if (parts.length) cos = '<span class="pg-lb-cos">' + parts.join('') + '</span>';
+    } catch (e) { cos = ''; }
+    const gainHtml = scope === 'week'
+      ? '<small class="pg-lb-gain">+' + fmt(gain) + ' за неделю</small>' : '';
+    return '<div class="pg-lb-row' + top + (extraClass ? ' ' + extraClass : '') +
+      '" data-rank="' + rank + '">' +
+      '<span class="pg-lb-rank">' + rank + '</span>' +
+      '<span class="pg-lb-name"><span class="pg-lb-nm">' + esc(name) + '</span>' + cos + gainHtml + '</span>' +
+      '<span class="pg-lb-th">' + icon('home') + 'Цитадель ' + th + '</span>' +
+      '<span class="pg-lb-cups">' + icon('cup') + fmt(cups) + '</span>' +
+      '</div>';
+  }
+
+  function leaderboardRowsHTML(players, scope) {
+    const list = (Array.isArray(players) ? players : []).slice(0, 50);
     if (!list.length) {
-      return '<div class="pg-note"><span>Пока никто не попал в рейтинг.</span></div>';
+      const st = leaderboardState;
+      let msg = 'Пока никто не попал в рейтинг.';
+      if (st && st.th) msg = 'В этой Цитадели пока никого нет в рейтинге.';
+      else if (st && st.scope === 'week') msg = 'На этой неделе ещё никто не поднялся в кубках.';
+      return '<div class="pg-note"><span>' + esc(msg) + '</span></div>';
     }
     const rows = list.map(function (p, idx) {
-      const rank = Math.max(1, Math.floor(num(p && p.rank, idx + 1)));
-      const name = String((p && p.name) || 'Вождь').slice(0, 32);
-      const th = Math.max(1, Math.floor(num(p && (p.th != null ? p.th : p.citadel), 1)));
-      const cups = Math.max(0, Math.floor(num(p && p.trophies, 0)));
-      const top = rank <= 3 ? ' top' : '';
-      let cos = '';
-      try {
-        const clean = (Sky.Cosmetics && typeof Sky.Cosmetics.fromPublic === 'function')
-          ? Sky.Cosmetics.fromPublic(p && p.cosmetics) : {};
-        const parts = [];
-        for (const k of ['title', 'badge', 'frame']) {
-          if (clean[k] && clean[k].title) parts.push('<span>' + esc(clean[k].title) + '</span>');
-        }
-        if (parts.length) cos = '<span class="pg-lb-cos">' + parts.join('') + '</span>';
-      } catch (e) { cos = ''; }
-      return '<div class="pg-lb-row' + top + '" data-rank="' + rank + '">' +
-        '<span class="pg-lb-rank">' + rank + '</span>' +
-        '<span class="pg-lb-name">' + esc(name) + cos + '</span>' +
-        '<span class="pg-lb-th">' + icon('home') + 'Цитадель ' + th + '</span>' +
-        '<span class="pg-lb-cups">' + icon('cup') + fmt(cups) + '</span>' +
-        '</div>';
+      return leaderboardRowHTML(p, idx, scope || 'all');
     }).join('');
     return '<div class="pg-lb-list">' + rows + '</div>';
+  }
+
+  function leaderboardThOptionsHTML() {
+    const st = leaderboardState;
+    const own = Math.max(1, Math.min(MAX_TH, Math.round(num(
+      safe(function () { return (Sky.State && Sky.State.thLevel) ? Sky.State.thLevel() : 1; }, 1), 1))));
+    const opts = ['<option value="">Все Цитадели</option>'];
+    for (let t = 1; t <= MAX_TH; t++) {
+      opts.push('<option value="' + t + '"' + (String(t) === String(st.th) ? ' selected' : '') + '>' +
+        'Цитадель ' + t + (t === own ? ' · моя' : '') + '</option>');
+    }
+    return opts.join('');
+  }
+
+  function weeklyRewardHTML(res) {
+    const wr = res && res.weeklyReward;
+    if (!wr || !wr.weekKey) return '';
+    const cosmeticKind = wr.cosmetic && wr.cosmetic.kind === 'title' ? 'титул'
+      : (wr.cosmetic && wr.cosmetic.kind === 'badge' ? 'метка' : 'оформление');
+    let status;
+    if (wr.claimed) {
+      status = '<span class="pg-state got">' + icon('check') + 'Награда недели получена ✓</span>';
+    } else if (wr.eligible && wr.cosmetic) {
+      status = '<button type="button" class="btn btn-green pg-claim-btn pg-lb-claim" data-pg-action="lb-claim-week"' +
+        ' data-focus-key="lb-claim-week"' + (leaderboardState.claiming ? ' disabled aria-disabled="true"' : '') + '>' +
+        icon('medal') + '<span>Забрать: ' + cosmeticKind + ' «' + esc(wr.cosmetic.title) + '»</span></button>';
+    } else if (wr.rank && wr.gain > 0) {
+      status = '<span class="pg-state wait">' + icon('clock') + 'Топ-10 недели: сейчас #' + wr.rank + '</span>';
+    } else {
+      status = '<span class="pg-state lock">' + icon('lock') + 'Нужно попасть в топ-10 недели</span>';
+    }
+    return '<div class="pg-lb-weekly">' +
+      '<div class="pg-lb-weekly-info"><b>' + icon('medal') + 'Награда недели</b>' +
+        '<span>Топ-3 — титул, топ-10 — метка. Только косметика, без бонусов к силе.</span></div>' +
+      status + '</div>';
+  }
+
+  function leaderboardMeHTML() {
+    const st = leaderboardState;
+    const E = Sky.Economy;
+    if (!st || !E || typeof E.leaderboardMe !== 'function') return '';
+    if (st.meLoading && !st.me) {
+      return '<div class="pg-lb-me pg-lb-me-loading"><span>Ищем твоё место…</span></div>';
+    }
+    if (st.meError) {
+      return '<div class="pg-lb-me"><div class="pg-lb-me-note">' + esc(st.meError) + '</div></div>';
+    }
+    const res = st.me;
+    if (!res) return '';
+    let inner;
+    if (!res.rank || !res.me) {
+      inner = '<div class="pg-lb-me-note">' +
+        (st.th ? 'В выбранной Цитадели тебя пока нет в рейтинге.'
+          : 'Тебя пока нет в рейтинге — сыграй бой на Арене, чтобы попасть в список.') +
+        '</div>';
+    } else {
+      const rank = Math.max(1, Math.floor(num(res.rank, 1)));
+      const total = Math.max(rank, Math.floor(num(res.totalPlayers, rank)));
+      const pct = res.topPercent != null ? num(res.topPercent, 0)
+        : Math.round(rank / Math.max(1, total) * 1000) / 10;
+      const near = (Array.isArray(res.neighbors) ? res.neighbors : []).map(function (p, idx) {
+        return leaderboardRowHTML(p, idx, st.scope, 'near');
+      }).join('');
+      inner = '<div class="pg-lb-me-line">' + icon('cup') +
+        '<span>Моё место: <b>#' + rank + '</b> из ' + fmt(total) +
+        ' · топ ' + esc(String(pct).replace('.', ',')) + '%</span></div>' +
+        leaderboardRowHTML(res.me, 0, st.scope, 'me') +
+        (near ? '<div class="pg-lb-near"><div class="pg-lb-near-ttl">Рядом в рейтинге</div>' +
+          '<div class="pg-lb-list">' + near + '</div></div>' : '');
+    }
+    return '<div class="pg-lb-me">' + inner + weeklyRewardHTML(res) + '</div>';
   }
 
   function leaderboardHTML() {
@@ -1092,7 +1200,7 @@
     } else if (st && st.error) {
       body = '<div class="pg-note"><span>' + esc(st.error) + '</span></div>';
     } else if (st && Array.isArray(st.data)) {
-      body = leaderboardRowsHTML(st.data);
+      body = leaderboardRowsHTML(st.data, st.scope);
     } else {
       const can = !!(Sky.Economy && typeof Sky.Economy.leaderboard === 'function');
       body = '<div class="pg-note"><span>' +
@@ -1100,45 +1208,209 @@
           : 'Рейтинг недоступен офлайн') + '</span></div>';
     }
     const btnLabel = (st && Array.isArray(st.data)) ? 'Обновить' : 'Показать рейтинг';
+    const controls = '<div class="pg-lb-controls">' +
+      '<div class="pg-lb-scope" role="group" aria-label="Период рейтинга">' +
+        '<button type="button" class="pg-lb-chip' + (st.scope !== 'week' ? ' on' : '') + '"' +
+          ' data-pg-action="lb-scope" data-scope="all" data-focus-key="lb-scope-all"' +
+          ' aria-pressed="' + (st.scope !== 'week' ? 'true' : 'false') + '">За всё время</button>' +
+        '<button type="button" class="pg-lb-chip' + (st.scope === 'week' ? ' on' : '') + '"' +
+          ' data-pg-action="lb-scope" data-scope="week" data-focus-key="lb-scope-week"' +
+          ' aria-pressed="' + (st.scope === 'week' ? 'true' : 'false') + '">Неделя</button>' +
+      '</div>' +
+      '<label class="pg-lb-thwrap"><span class="pg-lb-thlabel">Цитадель</span>' +
+        '<select class="pg-lb-thsel" data-pg-control="lb-th" aria-label="Фильтр по Цитадели"' +
+          ' data-focus-key="lb-th">' + leaderboardThOptionsHTML() + '</select></label>' +
+      '</div>';
     return '<section class="pg-card pg-leaderboard" data-pg-sec="leaderboard">' +
       '<div class="pg-card-head"><span class="pg-card-ic">' + icon('cup') + '</span>' +
         '<div class="pg-card-ttl"><b>Рейтинг</b><span>Лучшие игроки по кубкам</span></div>' +
         '<button type="button" class="btn btn-dark pg-btn pg-lb-btn" data-pg-action="lb-refresh"' +
           ' data-focus-key="lb-refresh">' + icon('cup') + '<span>' + btnLabel + '</span></button>' +
-      '</div>' + body + '</section>';
+      '</div>' + controls + leaderboardMeHTML() + body + '</section>';
   }
 
-  function handleLeaderboardResult(res) {
+  function lbRankBucket(rank) {
+    if (!rank) return 'none';
+    if (rank <= 3) return '1-3';
+    if (rank <= 10) return '4-10';
+    if (rank <= 50) return '11-50';
+    if (rank <= 100) return '51-100';
+    return '100+';
+  }
+
+  function handleLeaderboardResult(res, seq) {
+    if (seq != null && seq !== lbSeq) return;
+    const prev = leaderboardState;
     if (res && res.ok && Array.isArray(res.players)) {
-      leaderboardState = { loading: false, data: res.players.slice(0, 20), error: '' };
+      leaderboardState = Object.assign({}, prev, {
+        loading: false, data: res.players.slice(0, 50), error: '',
+        weekKey: res.weekKey || prev.weekKey || null,
+        scope: res.scope === 'week' ? 'week' : prev.scope,
+        th: res.th != null ? String(res.th) : prev.th
+      });
     } else {
       const offline = !res || res.offline || res.error === 'offline' || res.error === 'server_error';
-      leaderboardState = {
+      leaderboardState = Object.assign({}, prev, {
         loading: false, data: null,
         error: offline ? 'Рейтинг недоступен офлайн' : 'Не удалось загрузить рейтинг'
-      };
+      });
     }
-    if (modalEl && modalEl.isConnected && bodyEl) refreshBody();
+    if (modalEl && modalEl.isConnected && bodyEl) refreshBody({ live: true, animate: false });
+  }
+
+  function handleLeaderboardMeResult(res, seq) {
+    if (seq != null && seq !== lbMeSeq) return;
+    const prev = leaderboardState;
+    if (res && res.ok) {
+      leaderboardState = Object.assign({}, prev, {
+        meLoading: false, me: res, meError: '', meTried: true
+      });
+      trackEvent('leaderboard_my_rank', {
+        scope: res.scope === 'week' ? 'week' : 'all',
+        found: !!(res.rank && res.me),
+        bucket: lbRankBucket(res.rank),
+        filtered: res.th ? 1 : 0
+      });
+    } else {
+      const code = res && res.error;
+      const offline = !res || res.offline || code === 'offline' || code === 'server_error';
+      let msg = 'Не удалось узнать твоё место';
+      if (code === 'unauthorized') msg = 'Войди в облако, чтобы увидеть своё место';
+      else if (offline) msg = 'Нет связи — место в рейтинге не загружено';
+      leaderboardState = Object.assign({}, prev, {
+        meLoading: false, me: null, meError: msg, meTried: true
+      });
+    }
+    if (modalEl && modalEl.isConnected && bodyEl) refreshBody({ live: true, animate: false });
+  }
+
+  function loadLeaderboardMe(seq) {
+    const E = Sky.Economy;
+    const st = leaderboardState;
+    if (!E || typeof E.leaderboardMe !== 'function') {
+      leaderboardState = Object.assign({}, st, { meLoading: false, me: null, meError: '', meTried: false });
+      return;
+    }
+    let unavailable = '';
+    try {
+      if (typeof E.ready === 'function' && !E.ready()) unavailable = 'offline';
+      else if (typeof E.authPayload === 'function' && !E.authPayload()) unavailable = 'unauthorized';
+    } catch (e) { unavailable = ''; }
+    if (unavailable) {
+      const msg = unavailable === 'unauthorized'
+        ? 'Войди в облако, чтобы увидеть своё место'
+        : 'Нет связи — место в рейтинге не загружено';
+      leaderboardState = Object.assign({}, leaderboardState, {
+        meLoading: false, me: null, meError: msg, meTried: true
+      });
+      return;
+    }
+    leaderboardState = Object.assign({}, leaderboardState, {
+      meLoading: true, meError: ''
+    });
+    let p;
+    try {
+      p = E.leaderboardMe({
+        scope: leaderboardState.scope,
+        th: leaderboardState.th || ''
+      });
+    } catch (e) { p = null; }
+    if (!p || typeof p.then !== 'function') {
+      handleLeaderboardMeResult(p || { ok: false, offline: true, error: 'offline' }, seq);
+      return;
+    }
+    p.then(function (res) { handleLeaderboardMeResult(res, seq); },
+      function () { handleLeaderboardMeResult({ ok: false, offline: true, error: 'offline' }, seq); });
   }
 
   function loadLeaderboard() {
-    if (leaderboardState.loading) return;
     const E = Sky.Economy;
+    const st = leaderboardState;
     if (!E || typeof E.leaderboard !== 'function') {
-      leaderboardState = { loading: false, data: null, error: 'Рейтинг недоступен офлайн' };
-      if (modalEl && modalEl.isConnected && bodyEl) refreshBody();
+      leaderboardState = Object.assign({}, st, {
+        loading: false, data: null, error: 'Рейтинг недоступен офлайн', me: null, meError: ''
+      });
+      if (modalEl && modalEl.isConnected && bodyEl) refreshBody({ live: true, animate: false });
       return;
     }
-    leaderboardState = { loading: true, data: leaderboardState.data || null, error: '' };
-    if (modalEl && modalEl.isConnected && bodyEl) refreshBody();
+    const seq = ++lbSeq;
+    leaderboardState = Object.assign({}, st, { loading: true, error: '' });
+    if (modalEl && modalEl.isConnected && bodyEl) refreshBody({ live: true, animate: false });
     let p;
-    try { p = E.leaderboard(20); } catch (e) { p = null; }
+    try {
+      p = E.leaderboard(50, {
+        scope: st.scope,
+        th: st.th || '',
+        explicitScope: true
+      });
+    } catch (e) { p = null; }
     if (!p || typeof p.then !== 'function') {
-      handleLeaderboardResult(p);
+      handleLeaderboardResult(p, seq);
+    } else {
+      p.then(function (res) { handleLeaderboardResult(res, seq); },
+        function () { handleLeaderboardResult({ ok: false, offline: true, error: 'offline' }, seq); });
+    }
+    const meSeq = ++lbMeSeq;
+    loadLeaderboardMe(meSeq);
+    if (leaderboardState.meLoading || leaderboardState.meError) {
+      if (modalEl && modalEl.isConnected && bodyEl) refreshBody({ live: true, animate: false });
+    }
+  }
+
+  function setLeaderboardFilter(patch) {
+    const st = leaderboardState;
+    const next = Object.assign({}, st);
+    if (patch && patch.scope != null) next.scope = patch.scope === 'week' ? 'week' : 'all';
+    if (patch && patch.th != null) next.th = String(patch.th || '').trim();
+    if (next.scope === st.scope && next.th === st.th) return;
+    const ownTH = Math.max(1, Math.min(MAX_TH, Math.round(num(
+      safe(function () { return (Sky.State && Sky.State.thLevel) ? Sky.State.thLevel() : 1; }, 1), 1))));
+    trackEvent('leaderboard_filter', {
+      scope: next.scope,
+      th: next.th ? Math.max(0, Math.floor(Number(next.th) || 0)) : 0,
+      filtered: next.th ? 1 : 0,
+      own: next.th === String(ownTH) ? 1 : 0
+    });
+    leaderboardState = Object.assign({}, next, { me: null, meError: '', meTried: false });
+    sfx('click');
+    loadLeaderboard();
+  }
+
+  function claimWeeklyReward() {
+    const st = leaderboardState;
+    const res = st && st.me;
+    const wr = res && res.weeklyReward;
+    if (!wr || !wr.eligible || wr.claimed || st.claiming) return;
+    const E = Sky.Economy;
+    if (!E || typeof E.claim !== 'function' || (typeof E.ready === 'function' && !E.ready())) {
+      toast('Нет связи с сервером — награда недели не получена', 'bad', '#i-x');
       return;
     }
-    p.then(handleLeaderboardResult, function () {
-      handleLeaderboardResult({ ok: false, offline: true, error: 'offline' });
+    st.claiming = true;
+    if (modalEl && modalEl.isConnected && bodyEl) refreshBody({ live: true, animate: false });
+    let p;
+    try {
+      p = E.claim('rating', wr.weekKey, { key: wr.key || ('rating:week:' + wr.weekKey) });
+    } catch (e) { p = null; }
+    const done = function (r) {
+      leaderboardState.claiming = false;
+      if (r && r.ok) {
+        sfx('gem');
+        const it = wr.cosmetic;
+        const kind = it && it.kind === 'title' ? 'титул' : (it && it.kind === 'badge' ? 'метка' : 'оформление');
+        toast(r.already ? 'Награда недели уже получена'
+          : ('Получено: ' + kind + (it ? ' «' + it.title + '»' : '')), 'gem', '#i-medal');
+        loadLeaderboard();
+        return;
+      }
+      toast(actionErrorText(r, 'Награда недели пока недоступна'), 'bad', '#i-x');
+      if (modalEl && modalEl.isConnected && bodyEl) refreshBody({ live: true, animate: false });
+    };
+    if (!p || typeof p.then !== 'function') { done(p); return; }
+    p.then(done, function () {
+      leaderboardState.claiming = false;
+      toast('Нет связи — награда недели не получена', 'bad', '#i-x');
+      if (modalEl && modalEl.isConnected && bodyEl) refreshBody({ live: true, animate: false });
     });
   }
 
@@ -1596,7 +1868,7 @@
     const onChange = function () {
       if (modalEl && modalEl.isConnected) scheduleRefresh();
     };
-    ['game:changed', 'daily:order', 'level:up', 'pve:reward', 'defense:raid', 'event:changed'].forEach(function (ev) {
+    ['game:changed', 'daily:order', 'level:up', 'pve:reward', 'defense:raid', 'event:changed', 'snowball:changed'].forEach(function (ev) {
       try { Sky.Bus.on(ev, onChange); } catch (e) { /* ignore */ }
     });
     try {
@@ -1852,6 +2124,16 @@
     toast('Журнал бурь загружается…', 'bad', '#i-shield');
   }
 
+  function onBodyChange(ev) {
+    const target = ev && ev.target;
+    if (!target || !target.getAttribute) return;
+    if (target.getAttribute('data-pg-control') === 'lb-th') {
+      const val = target.value != null ? String(target.value)
+        : (target.getAttribute('value') || '');
+      setLeaderboardFilter({ th: val });
+    }
+  }
+
   function onBodyClick(ev) {
     const target = ev.target && ev.target.closest
       ? ev.target.closest('[data-pg-tab],[data-pg-action]') : null;
@@ -2078,6 +2360,15 @@
       loadLeaderboard();
       return;
     }
+    if (action === 'lb-scope') {
+      setLeaderboardFilter({ scope: target.getAttribute('data-scope') || 'all' });
+      return;
+    }
+    if (action === 'lb-claim-week') {
+      sfx('click');
+      claimWeeklyReward();
+      return;
+    }
     if (action === 'season-select') {
       selectSeasonTitle(target.getAttribute('data-id') || '', target.getAttribute('data-kind') || '');
       return;
@@ -2137,6 +2428,9 @@
     try {
       if (Sky.Economy && typeof Sky.Economy.init === 'function') Sky.Economy.init();
     } catch (e) { /* economy необязательна */ }
+    try {
+      if (Sky.Snowball && typeof Sky.Snowball.refresh === 'function') Sky.Snowball.refresh();
+    } catch (e) { /* снежки необязательны */ }
     activeView = next;
     focusedSection = opts.section || (String(view) === 'council' ? 'council' : null);
     sfx('open');
@@ -2156,6 +2450,7 @@
     lastBodyHTML = initialHTML;
     if (bodyEl) {
       bodyEl.addEventListener('click', onBodyClick);
+      bodyEl.addEventListener('change', onBodyChange);
       bodyEl.addEventListener('keydown', onBodyKeydown);
       if (focusedSection) applySectionFocus();
     }

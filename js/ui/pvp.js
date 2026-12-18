@@ -273,7 +273,9 @@
         const entry = g1.attackLog[0] || null;
         if (entry) {
           entry.trophies = actual;
+          if (b.opponentToken) entry.opponentToken = String(b.opponentToken);
           b.logEntry = entry;
+          try { if (Sky.State && typeof Sky.State.scheduleSave === 'function') Sky.State.scheduleSave(); } catch (e) { /* ignore */ }
         }
       }
       if (out && typeof out === 'object') out.trophies = actual;
@@ -1108,6 +1110,26 @@
       '  background:rgba(0,0,0,.2);color:#cdd8ee;font:inherit;font-size:15px;font-weight:800;cursor:pointer;',
       '  min-height:52px;}',
       '.pvp-journal-link svg{width:22px;height:22px;}',
+      '.recon-snow-row{display:flex;justify-content:center;margin-top:6px;}',
+      '.recon-snow{min-height:40px;padding:0 12px;font-size:13px;border-radius:12px;}',
+      '.recon-snow svg{width:18px;height:18px;}',
+      '.pvp-snow-btn{min-height:32px;padding:0 8px;border-radius:10px;border:2px solid rgba(95,214,255,.35);',
+      '  background:rgba(95,214,255,.12);color:#dff4ff;font:inherit;font-size:11.5px;font-weight:800;',
+      '  cursor:pointer;display:inline-flex;align-items:center;gap:3px;white-space:nowrap;}',
+      '.pvp-snow-btn svg{width:15px;height:15px;}',
+      '.pvp-snow-btn:disabled{opacity:.55;cursor:default;}',
+      '.pvp-snow-inbox{display:flex;flex-direction:column;gap:6px;padding:8px 9px;border-radius:13px;',
+      '  margin:0 0 8px;background:linear-gradient(135deg,rgba(95,214,255,.12),rgba(255,255,255,.04));',
+      '  border:2px solid rgba(95,214,255,.32);}',
+      '.pvp-snow-inbox-head{display:flex;align-items:center;gap:6px;font-size:13px;color:#dff4ff;}',
+      '.pvp-snow-inbox-head svg{width:18px;height:18px;flex:none;}',
+      '.pvp-snow-inbox-head b{flex:1;}',
+      '.pvp-snow-inbox-head span{font-size:11px;color:var(--dim);font-weight:800;}',
+      '.pvp-snow-item{display:flex;align-items:center;gap:7px;padding:6px 7px;border-radius:11px;background:rgba(0,0,0,.2);}',
+      '.pvp-snow-item-main{flex:1;min-width:0;line-height:1.2;}',
+      '.pvp-snow-item-main b{display:block;font-size:13px;color:#fff;}',
+      '.pvp-snow-item-main span{display:block;font-size:11px;color:var(--dim);}',
+      '.pvp-snow-item .btn{min-height:36px;padding:0 9px;font-size:12px;}',
 
       '.pvp-jhead{display:flex;align-items:center;gap:8px;padding:9px 11px;border-radius:14px;',
       '  background:rgba(0,0,0,.22);margin-bottom:9px;font-size:13px;color:var(--dim);line-height:1.2;}',
@@ -1328,6 +1350,10 @@
         '<span class="recon-next-row">' + icon('move') + '<span>Следующая</span></span>' +
         '<small class="recon-next-left" data-recon-next-left>' + esc(nextLabel) + '</small></button>',
       '  </div>',
+      (entry.opponent && entry.opponent.token
+        ? '  <div class="recon-snow-row"><button type="button" class="btn btn-dark recon-snow"' +
+          ' data-recon-act="snow">' + icon('gift') + '<span>Снежок</span></button></div>'
+        : ''),
       '</div>'
     ].join('');
   }
@@ -1450,6 +1476,33 @@
         const entryToFight = reconEntry;
         removeReconOverlay();
         start(entryToFight);
+        return;
+      }
+      if (act === 'snow') {
+        const SB = Sky.Snowball;
+        const ent = reconEntry;
+        const token = ent && ent.opponent && ent.opponent.token ? String(ent.opponent.token) : '';
+        if (!SB || typeof SB.send !== 'function' || !token) {
+          toast('Снежки сейчас недоступны', 'bad', '#i-lock');
+          return;
+        }
+        sfx('click');
+        btn.disabled = true;
+        try { btn.setAttribute('aria-disabled', 'true'); } catch (e) { /* ignore */ }
+        Promise.resolve(SB.send(token, 'snow', { source: 'recon' })).then(function (r) {
+          if (r && r.ok) {
+            sfx('gem');
+            toast(r.duplicate ? 'Снежок этому сопернику уже отправлен сегодня'
+              : 'Снежок отправлен!', 'good', '#i-gift');
+          } else {
+            btn.disabled = false;
+            try { btn.removeAttribute('aria-disabled'); } catch (e) { /* ignore */ }
+            toast((SB.errorText && SB.errorText(r && r.error)) || 'Не удалось отправить снежок', 'bad', '#i-x');
+          }
+        }, function () {
+          btn.disabled = false;
+          toast('Нет связи — снежок не отправлен', 'bad', '#i-x');
+        });
         return;
       }
       if (act === 'next') {
@@ -1657,6 +1710,13 @@
     const stars = Math.max(0, Math.min(3, Math.floor((row && row.stars) || 0)));
     const bad = stars === 0;
     const name = rowTitle(row, type);
+    const age = Date.now() - Number((row && row.at) || 0);
+    const snowToken = (type === 'pvp' && row && row.opponentToken &&
+      age >= 0 && age < 7 * 24 * 3600 * 1000) ? String(row.opponentToken) : '';
+    const snowBtn = snowToken
+      ? '<button type="button" class="pvp-snow-btn" data-pvp-snow="' + esc(snowToken) +
+        '" data-pvp-snow-source="journal">' + icon('gift') + '<span>Снежок</span></button>'
+      : '';
     return [
       '<div class="pvp-battle ' + type + (bad ? ' loss' : '') + '">',
       '  <span class="pvp-b-ico">' + (type === 'pve' ? pveFlagSvg() : icon('swords')) + '</span>',
@@ -1668,10 +1728,37 @@
         '<span style="color:var(--dim);font-weight:800">' + Math.round((row && row.percent) || 0) + '%</span>' +
       '</div>',
       '    <div class="pvp-b-sub">' + lootLine(row && row.loot, row && row.trophies) + '</div>',
+      snowBtn ? '    <div class="pvp-b-snow">' + snowBtn + '</div>' : '',
       '  </span>',
       '  <span class="pvp-b-date">' + whenText(row && row.at) + '</span>',
       '</div>'
     ].join('');
+  }
+
+  function journalSnowInboxHTML() {
+    const SB = Sky.Snowball;
+    if (!SB || typeof SB.state !== 'function') return '';
+    const st = SB.state();
+    if (!st) return '';
+    const items = Array.isArray(st.items) ? st.items : [];
+    const gem = st.gem || {};
+    const canClaim = gem.claimable === true && !!gem.key;
+    if (!items.length && !canClaim) return '';
+    const kindLabel = function (k) {
+      return k === 'star' ? 'Снежная звезда' : (k === 'frost' ? 'Морозный привет' : 'Снежок');
+    };
+    const rows = items.map(function (it) {
+      return '<div class="pvp-snow-item"><div class="pvp-snow-item-main"><b>' +
+        esc(kindLabel(it.kind)) + '</b><span>от ' + esc(it.from) + '</span></div>' +
+        '<button type="button" class="btn btn-green" data-pvp-snow-open="' + esc(it.id) + '">' +
+        icon('gift') + '<span>Открыть</span></button></div>';
+    }).join('');
+    const gemHtml = canClaim
+      ? '<button type="button" class="btn btn-primary" data-pvp-snow-claim="1">' +
+        icon('gem') + '<span>Забрать +1 алмаз</span></button>' : '';
+    return '<div class="pvp-snow-inbox"><div class="pvp-snow-inbox-head">' + icon('gift') +
+      '<b>Снежки от соперников</b><span>' + items.length + ' / ' + (st.limit || 10) + '</span></div>' +
+      rows + gemHtml + '</div>';
   }
 
   function journalHeadHTML() {
@@ -1703,13 +1790,88 @@
   function journalHTML() {
     const g = game();
     const list = g && Array.isArray(g.attackLog) ? g.attackLog : [];
+    const inbox = journalSnowInboxHTML();
     if (!list.length) {
-      return journalHeadHTML() +
+      return journalHeadHTML() + inbox +
         '<div class="pvp-empty">' + icon('swords') +
         'Сыграй бой — итоги появятся здесь</div>';
     }
-    return journalHeadHTML() +
+    return journalHeadHTML() + inbox +
       '<div class="pvp-jlist">' + list.map(battleRowHTML).join('') + '</div>';
+  }
+
+  function onJournalClick(ev, body) {
+    const t = ev.target && ev.target.closest ? ev.target : null;
+    if (!t) return;
+    const rerender = function () {
+      if (body && body.isConnected !== false) body.innerHTML = journalHTML();
+    };
+    const snowBtn = t.closest('[data-pvp-snow]');
+    if (snowBtn) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const SB = Sky.Snowball;
+      if (!SB || typeof SB.send !== 'function') {
+        toast('Снежки сейчас недоступны', 'bad', '#i-lock');
+        return;
+      }
+      sfx('click');
+      Promise.resolve(SB.send(snowBtn.getAttribute('data-pvp-snow') || '', 'snow',
+        { source: 'journal' })).then(function (r) {
+        if (r && r.ok) {
+          sfx('gem');
+          toast(r.duplicate ? 'Снежок этому сопернику уже отправлен сегодня'
+            : 'Снежок отправлен!', 'good', '#i-gift');
+          snowBtn.disabled = true;
+          try { snowBtn.setAttribute('aria-disabled', 'true'); } catch (e) { /* ignore */ }
+        } else {
+          toast((SB.errorText && SB.errorText(r && r.error)) || 'Не удалось отправить снежок', 'bad', '#i-x');
+        }
+      }, function () { toast('Нет связи — снежок не отправлен', 'bad', '#i-x'); });
+      return;
+    }
+    const openBtn = t.closest('[data-pvp-snow-open]');
+    if (openBtn) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const SB = Sky.Snowball;
+      if (!SB || typeof SB.open !== 'function') return;
+      sfx('click');
+      Promise.resolve(SB.open(openBtn.getAttribute('data-pvp-snow-open') || '')).then(function (r) {
+        if (!r || !r.ok) {
+          toast((SB.errorText && SB.errorText(r && r.error)) || 'Не удалось открыть снежок', 'bad', '#i-x');
+        } else if (r.gemReward && r.gemReward.gems > 0) {
+          sfx('gem');
+          toast('Снежок открыт! +' + r.gemReward.gems + ' алмаз за первый снежок дня', 'gem', '#i-gift');
+        } else if (r.gemDisabled) {
+          toast('Снежок открыт! Награда события сейчас недоступна', 'good', '#i-gift');
+        } else {
+          toast(r.already ? 'Снежок уже открыт' : 'Снежок открыт!', 'good', '#i-gift');
+        }
+        try {
+          if (SB.inbox) Promise.resolve(SB.inbox({ force: true })).then(rerender, function () {});
+        } catch (e) { rerender(); }
+        rerender();
+      });
+      return;
+    }
+    const claimBtn = t.closest('[data-pvp-snow-claim]');
+    if (claimBtn) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const SB = Sky.Snowball;
+      if (!SB || typeof SB.claimGem !== 'function') return;
+      sfx('click');
+      Promise.resolve(SB.claimGem()).then(function (r) {
+        if (r && r.ok) {
+          sfx('gem');
+          toast(r.already ? 'Алмаз за снежок уже получен' : '+1 алмаз за снежок!', 'gem', '#i-gem');
+        } else {
+          toast((SB.errorText && SB.errorText(r && r.error)) || 'Награда пока недоступна', 'bad', '#i-x');
+        }
+        rerender();
+      });
+    }
   }
 
   function openJournal() {
@@ -1719,13 +1881,29 @@
       return null;
     }
     sfx('open');
-    return UI.modal({
+    const panel = UI.modal({
       title: 'Журнал боёв',
       icon: '#i-swords',
       bodyHTML: journalHTML(),
       actions: [{ label: 'Понятно', kind: 'primary', icon: '#i-check' }],
       dismissible: true
     });
+    if (panel) {
+      try {
+        const body = panel.querySelector('.modal-body');
+        if (body) {
+          body.addEventListener('click', function (ev) {
+            onJournalClick(ev, body);
+          });
+          if (Sky.Snowball && typeof Sky.Snowball.refresh === 'function') {
+            Promise.resolve(Sky.Snowball.refresh({ force: true })).then(function () {
+              if (body.isConnected !== false) body.innerHTML = journalHTML();
+            }, function () { /* офлайн — тихо */ });
+          }
+        }
+      } catch (e) { /* ignore */ }
+    }
+    return panel;
   }
 
   /* ================================================================

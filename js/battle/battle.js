@@ -4243,6 +4243,7 @@
       const b = el('button', 'btn ' + cls + ' pve-res-btn' + (primary ? ' primary' : ''), escRes(label));
       b.addEventListener('click', onClick);
       actionRow.appendChild(b);
+      return b;
     };
 
     if (isPve) {
@@ -4276,6 +4277,33 @@
       }
     } else {
       addBtn('Домой', 'btn-primary', goVillage, true);
+      if (S.pvp && S.pvp.opponentToken && Sky.Snowball &&
+          typeof Sky.Snowball.send === 'function') {
+        const snowBtn = addBtn('Снежок сопернику', 'btn-dark', function () {
+          if (snowBtn.disabled) return;
+          snowBtn.disabled = true;
+          Promise.resolve(Sky.Snowball.send(String(S.pvp.opponentToken), 'snow',
+            { source: 'result' })).then(function (res) {
+            if (res && res.ok) {
+              snowBtn.textContent = res.duplicate ? 'Снежок уже отправлен' : 'Снежок отправлен';
+              if (Sky.UI && Sky.UI.toast) {
+                Sky.UI.toast(res.duplicate ? 'Снежок этому сопернику уже отправлен сегодня'
+                  : 'Снежок отправлен!', 'good', '#i-gift');
+              }
+            } else {
+              snowBtn.disabled = false;
+              if (Sky.UI && Sky.UI.toast) {
+                const msg = (Sky.Snowball.errorText && Sky.Snowball.errorText(res && res.error)) ||
+                  'Не удалось отправить снежок';
+                Sky.UI.toast(msg, 'bad', '#i-x');
+              }
+            }
+          }, function () {
+            snowBtn.disabled = false;
+            if (Sky.UI && Sky.UI.toast) Sky.UI.toast('Нет связи — снежок не отправлен', 'bad', '#i-x');
+          });
+        }, false);
+      }
     }
 
     panel.appendChild(actionRow);

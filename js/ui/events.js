@@ -401,13 +401,49 @@
         '<span>Награды фиксированные, без покупок и случайности. Сугробы и босс не меняют 50 уровней Похода и испытание Цитадели.</span></div>';
   }
 
+  function snowballInboxHTML() {
+    const SB = Sky.Snowball;
+    if (!SB || typeof SB.state !== 'function') return '';
+    const s = safe(function () { return SB.state(); }, null);
+    if (!s) return '';
+    const items = Array.isArray(s.items) ? s.items : [];
+    const gem = s.gem || {};
+    const canClaim = gem.claimable === true && !!gem.key;
+    if (!items.length && !canClaim) return '';
+    const kindLabel = function (k) {
+      return k === 'star' ? 'Снежная звезда' : (k === 'frost' ? 'Морозный привет' : 'Снежок');
+    };
+    const rows = items.map(function (it) {
+      return '<div class="ev-snowball">' +
+        '<span class="ev-snowball-ico">' + icon('gift') + '</span>' +
+        '<div class="ev-snowball-main"><b>' + esc(kindLabel(it.kind)) + '</b>' +
+          '<span>от ' + esc(it.from) + '</span></div>' +
+        '<button type="button" class="btn btn-green ev-claim" data-ev-action="snowball-open"' +
+          ' data-id="' + esc(it.id) + '" data-focus-key="ev-snowball-' + esc(it.id) + '">' +
+          icon('gift') + '<span>Открыть</span></button>' +
+        '</div>';
+    }).join('');
+    const gemHtml = canClaim
+      ? '<button type="button" class="btn btn-primary ev-claim" data-ev-action="snowball-claim"' +
+        ' data-focus-key="ev-snowball-gem">' + icon('gem') + '<span>Забрать +1 алмаз</span></button>'
+      : (gem.claimed && gem.openedToday
+        ? '<span class="ev-state got">' + icon('check') + 'Алмаз за снежок получен</span>' : '');
+    return '<div class="ev-snow-inbox">' +
+      '<div class="ev-snow-inbox-head">' + icon('gift') + '<b>Снежки от соперников</b>' +
+        '<span>' + items.length + ' / ' + (s.limit || 10) + '</span></div>' +
+      rows + gemHtml +
+      '<div class="ev-tip">' + icon('shield') +
+        '<span>Снежки — безопасный жест без текста и ссылок. Первый открытый за день даёт +1 алмаз, не больше одного в день.</span></div>' +
+      '</div>';
+  }
+
   function contentHTML() {
     const state = st();
-    if (activeTab === 'activities') return activitiesHTML(state);
-    if (activeTab === 'track') return trackHTML(state);
-    if (activeTab === 'snow') return snowHTML(state);
-    if (activeTab === 'yearbook') return yearbookHTML(state);
-    return doorsHTML(state);
+    if (activeTab === 'activities') return snowballInboxHTML() + activitiesHTML(state);
+    if (activeTab === 'track') return snowballInboxHTML() + trackHTML(state);
+    if (activeTab === 'snow') return snowballInboxHTML() + snowHTML(state);
+    if (activeTab === 'yearbook') return snowballInboxHTML() + yearbookHTML(state);
+    return snowballInboxHTML() + doorsHTML(state);
   }
 
   function renderHTML() {
@@ -454,7 +490,7 @@
     const onChange = function () {
       if (modalEl && modalEl.isConnected) scheduleRefresh();
     };
-    ['game:changed', 'event:changed', 'economy:claim', 'economy:sync'].forEach(function (name) {
+    ['game:changed', 'event:changed', 'economy:claim', 'economy:sync', 'snowball:changed'].forEach(function (name) {
       try { Sky.Bus.on(name, onChange); } catch (e) { /* ignore */ }
     });
     try {
@@ -684,6 +720,63 @@
     return !!panel;
   }
 
+  function openSnowball(id) {
+    const SB = Sky.Snowball;
+    if (!SB || typeof SB.open !== 'function') {
+      toast('Снежки сейчас недоступны', 'bad', '#i-lock');
+      return;
+    }
+    sfx('click');
+    let p;
+    try { p = SB.open(id); } catch (e) { p = Promise.resolve({ ok: false, error: 'error' }); }
+    Promise.resolve(p).then(function (r) {
+      if (!r || !r.ok) {
+        toast((SB.errorText && SB.errorText(r && r.error)) || 'Не удалось открыть снежок', 'bad', '#i-x');
+        afterAction();
+        return;
+      }
+      if (r.gemReward && r.gemReward.gems > 0) {
+        sfx('gem');
+        toast('Снежок открыт! +' + r.gemReward.gems + ' алмаз за первый снежок дня', 'gem', '#i-gift');
+      } else if (r.gemDisabled) {
+        toast('Снежок открыт! Награда события сейчас недоступна', 'good', '#i-gift');
+      } else {
+        toast(r.already ? 'Снежок уже открыт' : 'Снежок открыт!', 'good', '#i-gift');
+      }
+      afterAction();
+      try {
+        if (SB.inbox) Promise.resolve(SB.inbox({ force: true })).then(function () { afterAction(); }, function () {});
+      } catch (e) { /* ignore */ }
+    }, function () {
+      toast('Не удалось открыть снежок', 'bad', '#i-x');
+      afterAction();
+    });
+  }
+
+  function claimSnowballGem() {
+    const SB = Sky.Snowball;
+    if (!SB || typeof SB.claimGem !== 'function') {
+      toast('Награда пока недоступна', 'bad', '#i-x');
+      return;
+    }
+    sfx('click');
+    let p;
+    try { p = SB.claimGem(); } catch (e) { p = Promise.resolve({ ok: false, error: 'error' }); }
+    Promise.resolve(p).then(function (r) {
+      if (!r || !r.ok) {
+        toast((SB.errorText && SB.errorText(r && r.error)) || 'Награда пока недоступна', 'bad', '#i-x');
+      } else {
+        sfx('gem');
+        const gems = r.already ? 0 : Math.max(0, Number(r.reward && r.reward.gems) || 1);
+        toast(r.already ? 'Алмаз за снежок уже получен' : ('+' + gems + ' алмаз за снежок!'), 'gem', '#i-gem');
+      }
+      afterAction();
+    }, function () {
+      toast('Нет связи — попробуй ещё раз', 'bad', '#i-x');
+      afterAction();
+    });
+  }
+
   function finishShare(method) {
     const ok = safe(function () { return Ev().markShared(); }, false);
     track('event_yearbook_share', {
@@ -774,6 +867,8 @@
     if (action === 'boss-start') { startBossAction(); return; }
     if (action === 'boss-claim') { claimBossRewardAction(); return; }
     if (action === 'boss-map') { goBossMapAction(); return; }
+    if (action === 'snowball-open') { openSnowball(target.getAttribute('data-id') || ''); return; }
+    if (action === 'snowball-claim') { claimSnowballGem(); return; }
   }
 
   function openEvent(view, opts) {
@@ -814,6 +909,12 @@
     if (bodyEl) bodyEl.addEventListener('click', onBodyClick);
     bindBus();
     syncBodyClass();
+    try {
+      if (Sky.Snowball && typeof Sky.Snowball.refresh === 'function') {
+        Promise.resolve(Sky.Snowball.refresh({ force: true })).then(function () { scheduleRefresh(); },
+          function () { /* офлайн — тихо */ });
+      }
+    } catch (e) { /* снежки необязательны */ }
     return true;
   }
 

@@ -24,6 +24,7 @@ const { validateName, nameKey } = require('./names.js');
 const eventsModule = require('./events.js');
 const cosmeticsModule = require('./cosmetics.js');
 const plausibility = require('./plausibility.js');
+const timeModule = require('./time.js');
 
 const DEFAULT_MAX_BYTES = 512 * 1024;
 const CLOUD_VERSION = 1;
@@ -249,6 +250,17 @@ function saveProblem(save, maxBytes) {
        save.lastSeen < 0)) {
     return 'save_bad_last_seen';
   }
+  /* Additive-поле attackLog: непрозрачный токен соперника для «Снежка».
+     Старые записи без поля не ломаем; если поле задано — только строка. */
+  if (Array.isArray(save.attackLog)) {
+    for (const entry of save.attackLog) {
+      if (!isPlainObject(entry)) continue;
+      if (entry.opponentToken != null &&
+          (typeof entry.opponentToken !== 'string' || entry.opponentToken.length > 512)) {
+        return 'save_bad_attack_log';
+      }
+    }
+  }
 
   let bytes;
   try {
@@ -317,6 +329,172 @@ function indexTownHallEconomy(save) {
   return 1;
 }
 
+/* ------------------------------------------------------------------ */
+/* Недельный счётчик кубков и «Снежки» (серверные additive-метаданные)  */
+/* ------------------------------------------------------------------ */
+
+/* Неделя — ISO-неделя по Москве (serverWeekKey, понедельник — первый
+   день). Счётчик живёт в облачной записи record.ratingWeek и считает
+   чистое изменение кубков за текущую неделю; при смене недели
+   сбрасывается только он, общие кубки/лига/прогресс не трогаются.
+   Старые записи без ratingWeek дают 0. */
+function normalizeRatingWeek(raw) {
+  const src = isPlainObject(raw) ? raw : {};
+  const week = typeof src.week === 'string' && /^\d{4}-W\d{2}$/.test(src.week)
+    ? src.week : '';
+  const gainedRaw = Number(src.gained);
+  const gained = Number.isFinite(gainedRaw)
+    ? Math.max(-1e7, Math.min(1e7, Math.trunc(gainedRaw))) : 0;
+  const baseRaw = Number(src.base);
+  const base = Number.isFinite(baseRaw)
+    ? Math.max(0, Math.min(1e7, Math.trunc(baseRaw))) : 0;
+  const atRaw = Number(src.at);
+  const at = Number.isFinite(atRaw) ? Math.max(0, Math.floor(atRaw)) : 0;
+  return { week: week, gained: gained, base: base, at: at };
+}
+
+function trophyIntFor(v) {
+  const n = Number(v);
+  if (!Number.isFinite(n) || n < 0) return 0;
+  return Math.min(1e7, Math.floor(n));
+}
+
+/* Обновляет недельный счётчик при серверной записи сейва. */
+function applyTrophyUpdate(record, prevTrophies, nextTrophies, nowMs) {
+  if (!isPlainObject(record)) return;
+  const now = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
+  const week = timeModule.serverWeekKey(now);
+  const prevT = trophyIntFor(prevTrophies);
+  const nextT = trophyIntFor(nextTrophies);
+  const st = normalizeRatingWeek(record.ratingWeek);
+  const weekChanged = st.week !== week;
+  const prevGain = weekChanged ? 0 : st.gained;
+  const base = weekChanged ? prevT : st.base;
+  const delta = nextT - prevT;
+  record.ratingWeek = {
+    week: week,
+    gained: Math.max(-1e7, Math.min(1e7, prevGain + delta)),
+    base: base,
+    at: Math.floor(now)
+  };
+}
+
+const SNOWBALL_KINDS = ['snow', 'star', 'frost'];
+const SNOWBALL_LIMITS = Object.freeze({
+  sendPerDay: 3,
+  inboxPerDay: 10,
+  inboxTotal: 20,
+  ttlMs: 48 * 3600 * 1000,
+  openedKeepMs: 24 * 3600 * 1000,
+  recentOpponentMs: 7 * 24 * 3600 * 1000
+});
+const SNOWBALL_ID_RE = /^s\d{1,10}$/;
+const DAY_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function cleanSnowballName(raw) {
+  let s = typeof raw === 'string' ? raw : '';
+  s = s.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 32);
+  return s || 'Игрок';
+}
+
+/* record.snowball = {
+ *   sentDay: 'YYYY-MM-DD', sent: 0..3, to: ['<16hex>', ...],  — лимиты отправки
+ *   openedDay: 'YYYY-MM-DD', seq: n,                           — открытия/id
+ *   inbox: [{ i:'s1', f:'Имя', k:'snow', t:ms, o:false }]      — до 10/день
+ * }
+ * Нормализация чистит старые/битые записи, режет TTL и лимиты, чтобы
+ * облачная запись не раздувалась. */
+function normalizeSnowballState(raw, nowMs) {
+  const now = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
+  const today = timeModule.serverDayKey(now);
+  const src = isPlainObject(raw) ? raw : {};
+  const sameSentDay = typeof src.sentDay === 'string' && src.sentDay === today;
+  let sent = sameSentDay ? Math.max(0, Math.min(SNOWBALL_LIMITS.sendPerDay,
+    Math.floor(Number(src.sent) || 0))) : 0;
+  const to = [];
+  if (sameSentDay && Array.isArray(src.to)) {
+    for (const h of src.to.slice(0, 50)) {
+      if (typeof h !== 'string' || !/^[a-f0-9]{16}$/.test(h)) continue;
+      if (to.indexOf(h) >= 0) continue;
+      if (to.length >= SNOWBALL_LIMITS.sendPerDay) break;
+      to.push(h);
+    }
+  }
+  const openedDay = typeof src.openedDay === 'string' && DAY_KEY_RE.test(src.openedDay)
+    ? src.openedDay : '';
+  let seq = Math.max(0, Math.min(1e9, Math.floor(Number(src.seq) || 0)));
+  const inbox = [];
+  if (Array.isArray(src.inbox)) {
+    const cutoff = now - SNOWBALL_LIMITS.ttlMs;
+    const openedCutoff = now - SNOWBALL_LIMITS.openedKeepMs;
+    const perDay = new Map();
+    for (const it of src.inbox.slice(-100)) {
+      if (!isPlainObject(it)) continue;
+      const t = Number(it.t);
+      if (!Number.isFinite(t) || t <= 0 || t > now + 5 * 60 * 1000) continue;
+      if (t < cutoff) continue;
+      const opened = it.o === true;
+      if (opened && t < openedCutoff) continue;
+      const id = typeof it.i === 'string' && SNOWBALL_ID_RE.test(it.i) ? it.i : '';
+      if (!id) continue;
+      const kind = SNOWBALL_KINDS.indexOf(it.k) >= 0 ? it.k : 'snow';
+      const day = timeModule.serverDayKey(t);
+      const count = perDay.get(day) || 0;
+      if (count >= SNOWBALL_LIMITS.inboxPerDay) continue;
+      perDay.set(day, count + 1);
+      const num = Number(id.slice(1)) || 0;
+      if (num > seq) seq = num;
+      inbox.push({ i: id, f: cleanSnowballName(it.f), k: kind, t: Math.floor(t), o: opened });
+    }
+    inbox.sort(function (a, b) { return a.t - b.t; });
+    while (inbox.length > SNOWBALL_LIMITS.inboxTotal) inbox.shift();
+  }
+  return { sentDay: today, sent: sent, to: to, openedDay: openedDay, seq: seq, inbox: inbox };
+}
+
+/* Фильтр по Цитадели: '' / 'all' / '0' — без фильтра; '5' — ровно 5;
+   '1-3' / '1..3' / '1:3' — диапазон 1..100. */
+function parseThFilter(raw) {
+  if (raw == null) return { ok: true, active: false, min: 0, max: 0, label: '' };
+  if (isPlainObject(raw)) {
+    const a = Number(raw.min);
+    const b = Number(raw.max != null ? raw.max : raw.min);
+    if (!Number.isInteger(a) || !Number.isInteger(b) || a < 1 || b < 1 ||
+        a > 100 || b > 100 || a > b) {
+      return { ok: false, error: 'bad_th' };
+    }
+    const active = raw.active !== false;
+    if (!active) return { ok: true, active: false, min: 0, max: 0, label: '' };
+    return {
+      ok: true, active: true, min: a, max: b,
+      label: a === b ? String(a) : a + '-' + b
+    };
+  }
+  const text = String(raw).trim().toLowerCase();
+  if (!text || text === 'all' || text === '*' || text === '0') {
+    return { ok: true, active: false, min: 0, max: 0, label: '' };
+  }
+  const m = /^(\d{1,3})(?:\s*(?:-|\.\.|:)\s*(\d{1,3}))?$/.exec(text);
+  if (!m) return { ok: false, error: 'bad_th' };
+  const a = Number(m[1]);
+  const b = m[2] != null ? Number(m[2]) : a;
+  if (!Number.isInteger(a) || !Number.isInteger(b) ||
+      a < 1 || b < 1 || a > 100 || b > 100 || a > b) {
+    return { ok: false, error: 'bad_th' };
+  }
+  return {
+    ok: true, active: true, min: a, max: b,
+    label: m[2] != null ? a + '-' + b : String(a)
+  };
+}
+
+function parseLeaderboardScope(raw) {
+  const s = String(raw == null ? '' : raw).trim().toLowerCase();
+  if (!s || s === 'all' || s === 'alltime' || s === 'total') return 'all';
+  if (s === 'week' || s === 'weekly') return 'week';
+  return null;
+}
+
 function buildIndexEntry(record, file, sig) {
   if (!isPlainObject(record)) return null;
   if (!Number.isInteger(record.rev) || !isPlainObject(record.save)) return null;
@@ -335,6 +513,7 @@ function buildIndexEntry(record, file, sig) {
   const nk = typeof save.name === 'string' ? nameKey(save.name) : '';
   const shieldRaw = Number(save.shieldUntil);
   const quietRaw = Number(save.quietUntil);
+  const rw = normalizeRatingWeek(record.ratingWeek);
   return {
     player: String(record.player),
     file: file || '',
@@ -352,7 +531,9 @@ function buildIndexEntry(record, file, sig) {
     thEco: indexTownHallEconomy(save),
     cosmetics: cosmeticsModule.publicProjection(save),
     shieldUntil: Number.isFinite(shieldRaw) ? shieldRaw : NaN,
-    quietUntil: Number.isFinite(quietRaw) ? quietRaw : NaN
+    quietUntil: Number.isFinite(quietRaw) ? quietRaw : NaN,
+    ratingWeek: rw.week,
+    ratingGain: rw.gained
   };
 }
 
@@ -386,6 +567,15 @@ class CloudStore {
     this._dirMtimeMs = null;
     this._leaderboardCache = { public: null, economy: null };
     this._pvpPoolCache = null;
+    /* Точка подмены времени (единая с серверными ключами МСК). */
+    const nowFn = typeof opts.now === 'function' ? opts.now : null;
+    this._now = function () {
+      if (nowFn) {
+        const n = Number(nowFn());
+        if (Number.isFinite(n)) return n;
+      }
+      return Date.now();
+    };
     this._scanCount = 0;
     this._parseCount = 0;
     this._suspendInvalidate = false;
@@ -589,6 +779,12 @@ class CloudStore {
     if (!isPlainObject(record.revoked)) record.revoked = {};
     record.player = String(player);
     migrateLegacyRecord(record);
+    /* Additive-метаданные читаем нормализованными: битые/старые значения
+       не ломают индексы и не раздувают запись (TTL снежков чистится). */
+    if (record.ratingWeek != null) record.ratingWeek = normalizeRatingWeek(record.ratingWeek);
+    if (record.snowball != null) {
+      record.snowball = normalizeSnowballState(record.snowball, this._now());
+    }
     const sig = this._statSig(file);
     const fileName = path.basename(file);
     const existing = this._entries.get(String(player));
@@ -859,13 +1055,37 @@ class CloudStore {
       updated_at: record.updated_at || null,
       economy: record.economy != null ? record.economy : null,
       pvp: record.pvp != null ? record.pvp : null,
-      suspicious: plausibility.isFlaggedRecord(record)
+      suspicious: plausibility.isFlaggedRecord(record),
+      ratingWeek: record.ratingWeek != null ? normalizeRatingWeek(record.ratingWeek) : null,
+      snowball: record.snowball != null
+        ? normalizeSnowballState(record.snowball, this._now())
+        : null
     };
   }
 
   isFlagged(player) {
     const record = this._read(String(player));
     return !!record && plausibility.isFlaggedRecord(record);
+  }
+
+  /* Атомарная правка только серверных метаданных записи (снежки/инбокс,
+     недельный счётчик): НЕ меняет save и НЕ поднимает rev, поэтому клиент
+     не получает ложный конфликт синхронизации. */
+  mutateMeta(player, mutate) {
+    const key = String(player || '');
+    if (!key) return { ok: false, error: 'bad_player' };
+    const record = this._read(key);
+    if (!record) return { ok: false, error: 'not_found' };
+    if (typeof mutate !== 'function') return { ok: false, error: 'bad_mutator' };
+    const result = mutate(record, record.save);
+    if (!result || result.ok !== true) {
+      return result && typeof result === 'object'
+        ? result
+        : { ok: false, error: 'meta_failed' };
+    }
+    /* Не меняем rev/updated_at: это не новая ревизия сейва. */
+    this._write(key, record);
+    return Object.assign({ ok: true, rev: record.rev }, result);
   }
 
   /* Все сохранённые игроки (web и vk). Каталог — источник списка, а поле
@@ -899,13 +1119,16 @@ class CloudStore {
     if (!record) return { ok: false, error: 'not_found' };
     if (typeof mutate !== 'function') return { ok: false, error: 'bad_mutator' };
 
+    const beforeTrophies = isPlainObject(record.save) ? record.save.trophies : 0;
     const result = mutate(record.save, record);
     if (!result || result.ok !== true) {
       return result && typeof result === 'object' ? result : { ok: false, error: 'update_failed' };
     }
 
+    applyTrophyUpdate(record, beforeTrophies,
+      isPlainObject(record.save) ? record.save.trophies : 0, this._now());
     record.rev += 1;
-    record.updated_at = new Date().toISOString();
+    record.updated_at = new Date(Date.now()).toISOString();
     this._write(player, record);
     return { ok: true, rev: record.rev, result: result };
   }
@@ -951,62 +1174,179 @@ class CloudStore {
 
   /* Рейтинг из индекса с коротким TTL и инвалидацией при записи.
      variant: 'public' (как payments.js /leaderboard, без level)
-              'economy' (как economy.js /economy/leaderboard, с level). */
-  getLeaderboard(variant, limit) {
+              'economy' (как economy.js /economy/leaderboard, с level).
+     options (обратно совместимо): { scope: 'all'|'week', th: '5'|'1-3'|'1..3' }.
+     Кэш хранит полные отсортированные лёгкие строки (без сейвов), а
+     фильтры/ранги считаются по индексу в памяти — без скана диска. */
+  getLeaderboard(variant, limit, options) {
     const kind = variant === 'economy' ? 'economy' : 'public';
-    this._maybeReconcile();
-    const now = Date.now();
-    let cached = this._leaderboardCache[kind];
-    if (!cached || now - cached.builtAt >= this._leaderboardTtlMs) {
-      cached = this._buildLeaderboardCache(kind, now);
-      this._leaderboardCache[kind] = cached;
-    }
+    const opts = options || {};
+    const scope = opts.scope === 'week' ? 'week' : 'all';
+    const thRaw = opts.th != null ? opts.th : opts.thFilter;
+    const th = parseThFilter(thRaw != null ? thRaw : '');
+    const boardInfo = this._getBoard(kind, scope);
+    const rows = th.ok && th.active
+      ? this._filteredBoard(boardInfo.board, th).rows
+      : boardInfo.board.rows;
     const fallbackLimit = kind === 'economy' ? 100 : 50;
     const max = Number.isFinite(Number(limit))
       ? Math.max(1, Math.min(100, Math.floor(Number(limit))))
       : fallbackLimit;
+    const players = [];
+    const end = Math.min(rows.length, max);
+    for (let i = 0; i < end; i++) {
+      players.push(this._publicLeaderboardRow(rows[i], kind, scope, i + 1));
+    }
     return {
-      updatedAt: cached.updatedAt,
-      players: cached.players.slice(0, max).map((item) => Object.assign({}, item))
+      updatedAt: boardInfo.cache.updatedAt,
+      weekKey: boardInfo.weekKey,
+      scope: scope,
+      th: th.ok && th.active ? th.label : null,
+      players: players
     };
   }
 
-  _buildLeaderboardCache(kind, now) {
-    const rows = [];
+  /* «Моё место» по индексу/кэшу: без полного скана и без внутренних
+     player-id в ответе. Возвращает публичную запись, соседей и ранг
+     внутри выбранных scope/фильтра Цитадели. */
+  getPlayerRank(player, options) {
+    const opts = options || {};
+    const kind = opts.variant === 'economy' ? 'economy' : 'public';
+    const scope = opts.scope === 'week' ? 'week' : 'all';
+    const thRaw = opts.th != null ? opts.th : opts.thFilter;
+    const th = parseThFilter(thRaw != null ? thRaw : '');
+    if (!th.ok) return { ok: false, error: 'bad_th' };
+    const boardInfo = this._getBoard(kind, scope);
+    const view = th.active
+      ? this._filteredBoard(boardInfo.board, th)
+      : { rows: boardInfo.board.rows, byPlayer: boardInfo.board.byPlayer };
+    const total = view.rows.length;
+    const idx = view.byPlayer.has(String(player)) ? view.byPlayer.get(String(player)) : -1;
+    const weekKey = boardInfo.weekKey;
+    if (idx < 0) {
+      return {
+        ok: true, rank: null, totalPlayers: total, entry: null, neighbors: [],
+        weekKey: weekKey, scope: scope, th: th.active ? th.label : null,
+        updatedAt: boardInfo.cache.updatedAt
+      };
+    }
+    const entry = this._publicLeaderboardRow(view.rows[idx], kind, scope, idx + 1);
+    const neighbors = [];
+    if (idx > 0) {
+      neighbors.push(this._publicLeaderboardRow(view.rows[idx - 1], kind, scope, idx));
+    }
+    if (idx + 1 < total) {
+      neighbors.push(this._publicLeaderboardRow(view.rows[idx + 1], kind, scope, idx + 2));
+    }
+    return {
+      ok: true, rank: idx + 1, totalPlayers: total, entry: entry, neighbors: neighbors,
+      weekKey: weekKey, scope: scope, th: th.active ? th.label : null,
+      updatedAt: boardInfo.cache.updatedAt
+    };
+  }
+
+  _getBoard(kind, scope, nowOverride) {
+    this._maybeReconcile();
+    const now = nowOverride != null ? Number(nowOverride) : this._now();
+    const weekKey = timeModule.serverWeekKey(now);
+    let cache = this._leaderboardCache[kind];
+    if (!cache || cache.weekKey !== weekKey || now - cache.builtAt >= this._leaderboardTtlMs ||
+        now < cache.builtAt) {
+      cache = this._buildLeaderboardCache(kind, now, weekKey);
+      this._leaderboardCache[kind] = cache;
+    }
+    return {
+      cache: cache,
+      board: scope === 'week' ? cache.week : cache.all,
+      weekKey: cache.weekKey
+    };
+  }
+
+  _filteredBoard(board, th) {
+    const key = th.min + '-' + th.max;
+    let view = board.filtered.get(key);
+    if (view) return view;
+    const rows = board.rows.filter(function (row) {
+      return row._th >= th.min && row._th <= th.max;
+    });
+    const byPlayer = new Map();
+    for (let i = 0; i < rows.length; i++) byPlayer.set(rows[i]._player, i);
+    view = { rows: rows, byPlayer: byPlayer };
+    if (board.filtered.size > 100) board.filtered.clear();
+    board.filtered.set(key, view);
+    return view;
+  }
+
+  _publicLeaderboardRow(row, kind, scope, rank) {
+    const out = {
+      rank: rank,
+      name: row.name,
+      th: row.th,
+      trophies: row.trophies,
+      xp: row.xp
+    };
+    if (kind === 'economy') out.level = row.level;
+    out.league = row.league;
+    out.cosmetics = row.cosmetics || {};
+    if (scope === 'week') out.weekGain = row.weekGain;
+    return out;
+  }
+
+  _buildLeaderboardCache(kind, now, weekKey) {
+    const allRows = [];
+    const weekRows = [];
+    const curWeek = weekKey || timeModule.serverWeekKey(now);
     for (const entry of this._entries.values()) {
       if (!entry.trophiesValid) continue;
       if (entry.suspicious) continue;
+      let th;
+      let baseName;
       if (kind === 'public') {
         if (!Number.isFinite(entry.thPvp) || entry.thPvp < 1) continue;
-        rows.push({
-          name: entry.nameTrim || 'Игрок',
-          th: Math.max(1, Math.min(100, Math.floor(entry.thPvp))),
-          trophies: entry.trophies,
-          xp: entry.xp,
-          league: leagueNameFor(entry.trophies),
-          cosmetics: entry.cosmetics || {}
-        });
+        th = Math.max(1, Math.min(100, Math.floor(entry.thPvp)));
+        baseName = entry.nameTrim || 'Игрок';
       } else {
-        rows.push({
-          name: entry.nameTrim || 'Вождь',
-          th: Math.max(1, Math.min(100, Math.floor(entry.thEco) || 1)),
-          trophies: entry.trophies,
-          xp: entry.xp,
-          level: playerLevelFor(entry.xp),
-          league: leagueNameFor(entry.trophies),
-          cosmetics: entry.cosmetics || {}
-        });
+        th = Math.max(1, Math.min(100, Math.floor(entry.thEco) || 1));
+        baseName = entry.nameTrim || 'Вождь';
       }
+      const base = {
+        _player: entry.player,
+        _th: th,
+        name: baseName,
+        th: th,
+        trophies: entry.trophies,
+        xp: entry.xp,
+        league: leagueNameFor(entry.trophies),
+        cosmetics: entry.cosmetics || {}
+      };
+      if (kind === 'economy') base.level = playerLevelFor(entry.xp);
+      const gain = entry.ratingWeek === curWeek ? Math.max(0, Math.floor(Number(entry.ratingGain) || 0)) : 0;
+      allRows.push(base);
+      weekRows.push(Object.assign({}, base, { weekGain: gain }));
     }
-    rows.sort(function (a, b) {
+    allRows.sort(function (a, b) {
       if (b.trophies !== a.trophies) return b.trophies - a.trophies;
       if (b.xp !== a.xp) return b.xp - a.xp;
       return a.name < b.name ? -1 : (a.name > b.name ? 1 : 0);
     });
-    const players = rows.slice(0, 100).map(function (item, index) {
-      return Object.assign({ rank: index + 1 }, item);
+    weekRows.sort(function (a, b) {
+      if (b.weekGain !== a.weekGain) return b.weekGain - a.weekGain;
+      if (b.trophies !== a.trophies) return b.trophies - a.trophies;
+      if (b.xp !== a.xp) return b.xp - a.xp;
+      return a.name < b.name ? -1 : (a.name > b.name ? 1 : 0);
     });
-    return { builtAt: now, updatedAt: new Date(now).toISOString(), players: players };
+    const makeBoard = function (rows) {
+      const byPlayer = new Map();
+      for (let i = 0; i < rows.length; i++) byPlayer.set(rows[i]._player, i);
+      return { rows: rows, byPlayer: byPlayer, filtered: new Map() };
+    };
+    return {
+      builtAt: now,
+      updatedAt: new Date(now).toISOString(),
+      weekKey: curWeek,
+      all: makeBoard(allRows),
+      week: makeBoard(weekRows)
+    };
   }
 
   /* Лёгкий пул кандидатов для PvP-подбора: только поля, нужные
@@ -1113,6 +1453,18 @@ class CloudStore {
     };
 
     const injected = this._inject(next, save);
+    const prevSave = record && isPlainObject(record.save) ? record.save : null;
+    const nowMs = this._now();
+    if (prevSave) {
+      applyTrophyUpdate(next, prevSave.trophies, save.trophies, nowMs);
+    } else {
+      next.ratingWeek = {
+        week: timeModule.serverWeekKey(nowMs),
+        gained: 0,
+        base: trophyIntFor(save.trophies),
+        at: Math.floor(nowMs)
+      };
+    }
     next.rev = expected + 1;
     next.save = save;
     next.updated_at = now;
@@ -1489,5 +1841,13 @@ module.exports = {
   sha256,
   DEFAULT_MAX_BYTES,
   plausibility,
-  evaluateSavePlausibility: plausibility.evaluateSave
+  evaluateSavePlausibility: plausibility.evaluateSave,
+  normalizeRatingWeek,
+  applyTrophyUpdate,
+  parseThFilter,
+  parseLeaderboardScope,
+  normalizeSnowballState,
+  cleanSnowballName,
+  SNOWBALL_KINDS,
+  SNOWBALL_LIMITS
 };

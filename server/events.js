@@ -696,6 +696,32 @@ function resolveKey(key, nowMs, env) {
     };
   }
 
+  /* Первый входящий снежок за день: +1 алмаз. Условие подтверждает
+     сервер по record.snowball.openedDay (economy подставляет
+     spec.snowballConfirmed до проверки eligibility). */
+  m = /^event:ny26:snowball:(\d{4}-\d{2}-\d{2})$/.exec(text);
+  if (m) {
+    const date = m[1];
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { ok: false, error: 'unknown_reward' };
+    let checkDay = '';
+    try {
+      const t = Date.parse(date + 'T00:00:00+03:00');
+      if (Number.isFinite(t) && t > 0) checkDay = timeModule.serverDayKey(t);
+    } catch (e) { checkDay = ''; }
+    if (checkDay !== date) return { ok: false, error: 'unknown_reward' };
+    return {
+      ok: true,
+      kind: 'event_snowball',
+      id: 'snowball:' + date,
+      key: 'event:ny26:snowball:' + date,
+      event: EVENT_ID,
+      reward: cleanReward({ gems: 1 }),
+      cosmetic: null,
+      day: date,
+      meta: { event: EVENT_ID, type: 'snowball', day: date }
+    };
+  }
+
   return { ok: false, error: 'bad_key' };
 }
 
@@ -770,6 +796,16 @@ function eligibility(spec, save, nowMs, env) {
   }
   if (spec.kind === 'event_drift' || spec.kind === 'event_boss') {
     return nyActivities.eligibility(spec, save, now);
+  }
+  if (spec.kind === 'event_snowball') {
+    const today = dayKeyOf(now);
+    if (!spec.day || spec.day !== today) {
+      return { ok: false, error: 'not_eligible', reason: 'day' };
+    }
+    if (spec.snowballConfirmed !== true) {
+      return { ok: false, error: 'not_eligible', reason: 'snowball' };
+    }
+    return { ok: true };
   }
   return { ok: false, error: 'bad_key' };
 }

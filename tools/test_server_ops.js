@@ -742,8 +742,9 @@ async function main() {
         hSvc.indexOf('/usr/local/sbin/skynew-healthcheck.sh') >= 0);
 
     const caddy = fs.readFileSync(path.join(deploy, 'Caddyfile'), 'utf8');
-    check('Caddyfile: проксирует /time /leaderboard /payments/* /economy/*',
+    check('Caddyfile: проксирует /time /leaderboard /leaderboard/* /pvp/* /payments/* /economy/*',
       caddy.indexOf('/time') >= 0 && caddy.indexOf('/leaderboard') >= 0 &&
+        caddy.indexOf('/leaderboard/*') >= 0 && caddy.indexOf('/pvp/*') >= 0 &&
         caddy.indexOf('/payments/*') >= 0 && caddy.indexOf('/economy/*') >= 0);
     check('Caddyfile: sw.js/manifest no-cache, PWA-файлы кешируются',
       /@sw path \/sw\.js/.test(caddy) && /header @sw Cache-Control "no-cache"/.test(caddy) &&
