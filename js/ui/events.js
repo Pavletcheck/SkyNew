@@ -89,6 +89,7 @@
 
   function normalizeTab(v) {
     const s = String(v == null ? '' : v);
+    if (s === 'activities' || s === 'drifts' || s === 'boss' || s === 'metel') return 'activities';
     if (s === 'track' || s === 'beacons' || s === 'majaki') return 'track';
     if (s === 'snow' || s === 'collection' || s === 'snowflakes') return 'snow';
     if (s === 'yearbook' || s === 'letopis' || s === 'chronicle') return 'yearbook';
@@ -123,6 +124,7 @@
   function tabsHTML(state) {
     const tabs = [
       { id: 'doors', label: 'Двери', icon: 'gift' },
+      { id: 'activities', label: 'Активности', icon: 'swords' },
       { id: 'track', label: 'Маяки', icon: 'star' },
       { id: 'snow', label: 'Снежинки', icon: 'compass' },
       { id: 'yearbook', label: 'Летопись', icon: 'quest' }
@@ -294,8 +296,114 @@
       '</div>';
   }
 
+  function defaultDriftInfo() {
+    return {
+      clearedToday: 0, perDay: 3, total: 0, nextMilestone: 10,
+      pointsPerClear: 3, xpPerClear: 5, claimedMilestones: [],
+      readyMilestones: [], canClearToday: false
+    };
+  }
+  function defaultBossInfo() {
+    return {
+      stars: 0, best: 0, attempts: 0, claimed: false, ready: false, available: false,
+      windowState: 'disabled', th: 1, reward: { gems: 10, xp: 60 },
+      cosmetic: { kind: 'title', title: 'Покоритель Метели' }
+    };
+  }
+  function bossStatusText(bs, state) {
+    if (!state.enabled || state.phase === 'disabled') return 'Событие сейчас недоступно.';
+    if (state.phase === 'ended') return 'Событие завершено.';
+    if (bs.windowState === 'upcoming') return 'Откроется 25.12.2026 по МСК.';
+    if (bs.windowState === 'catchup') {
+      if (bs.ready) return 'Догон: забери награду за 3★.';
+      if (bs.claimed) return 'Догон награды: всё получено.';
+      return bs.stars >= 3 ? 'Догон: награда уже получена.' : 'Догон: босс уже закрыт.';
+    }
+    if (bs.ready) return 'Условие 3★ выполнено — награда ждёт получения.';
+    if (bs.available) return bs.claimed ? 'Босс доступен для повторов (без алмазов).' : 'Босс доступен — сразись за 3★.';
+    return 'Босс сейчас недоступен.';
+  }
+  function bossCardBodyHTML(bs) {
+    const stars = Math.max(0, Math.min(3, bs.stars | 0));
+    const starStr = '★'.repeat(stars) + '☆'.repeat(3 - stars);
+    return '<div class="ev-boss-stars" aria-label="Звёзды босса">' + esc(starStr) +
+      ' <span>' + stars + '/3★ · Цитадель ' + (bs.th || 1) +
+      ' · попыток: ' + (bs.attempts || 0) + (bs.best ? ' · лучший ' + bs.best + '%' : '') + '</span></div>' +
+      '<div class="ev-act-note">Награда за первое 3★: ' + rewardIcons(bs.reward) +
+      ' ' + cosmeticLabel(bs.cosmetic) + '. Повторы — без алмазов.</div>';
+  }
+  function activitiesHTML(state) {
+    const ev = Ev();
+    const dr = safe(function () { return ev.drifts ? ev.drifts() : null; }, null) || defaultDriftInfo();
+    const bs = safe(function () { return ev.boss ? ev.boss() : null; }, null) || defaultBossInfo();
+    const active = state.phase === 'active';
+    const catchup = state.phase === 'catchup';
+    const today = dr.clearedToday || 0;
+    const perDay = dr.perDay || 3;
+    const total = dr.total || 0;
+    const next = dr.nextMilestone;
+    const leftToNext = next ? Math.max(0, next - total) : 0;
+    const milestoneInfo = next
+      ? ('До следующего алмаза: ещё ' + leftToNext + ' (на ' + next + '-м сугробе).')
+      : 'Все 3 алмаза за сугробы получены.';
+    const claimedM = (dr.claimedMilestones || []).length;
+    const readyM = (dr.readyMilestones || []).length;
+    let driftBtn = '';
+    if (active) {
+      if (dr.canClearToday && today < perDay) {
+        driftBtn = '<button type="button" class="btn btn-green ev-claim" data-ev-action="drift-go"' +
+          ' data-focus-key="ev-drift-go">' + icon('compass') + '<span>Расчистить</span></button>';
+      } else {
+        driftBtn = '<span class="ev-state got">' + icon('check') + 'Сегодня всё</span>';
+      }
+    } else if (catchup) {
+      driftBtn = '<span class="ev-state lock">' + icon('clock') + 'Догон</span>';
+    } else {
+      driftBtn = '<span class="ev-state lock">' + icon('lock') + 'Недоступно</span>';
+    }
+    const driftCard = '<div class="ev-act ev-act-drifts">' +
+      '<div class="ev-act-head"><span class="ev-act-ico">' + icon('compass') + '</span>' +
+        '<div class="ev-act-ttl"><b>Снежные сугробы</b>' +
+          '<span>Сугробы сегодня: <b>' + today + '/' + perDay + '</b>, всего: <b>' + fmt(total) + '</b></span></div>' +
+        driftBtn + '</div>' +
+      '<div class="ev-act-note">Тапни сугроб в деревне — без бригады. За расчистку: +' +
+        fmt(dr.pointsPerClear || 3) + ' к очкам Маяков и +' + fmt(dr.xpPerClear || 5) + ' опыта. ' +
+        esc(milestoneInfo) + ' Алмазов за сугробы: ' + claimedM + '/3.' +
+        (readyM > 0 ? ' Готово к получению: ' + readyM + '.' : '') + '</div>' +
+      (catchup ? '<div class="ev-act-note">Догон: новые сугробы не появляются, но награды за 10/20/30-й сугроб можно забрать.</div>' : '') +
+      '</div>';
+
+    let bossBtns = '';
+    if (bs.ready) {
+      bossBtns += '<button type="button" class="btn btn-green ev-claim" data-ev-action="boss-claim"' +
+        ' data-focus-key="ev-boss-claim">' + icon('gem') + '<span>Забрать награду</span></button>';
+    }
+    if (bs.available) {
+      bossBtns += '<button type="button" class="btn btn-primary ev-claim" data-ev-action="boss-start"' +
+        ' data-focus-key="ev-boss-start">' + icon('swords') + '<span>В бой</span></button>';
+    }
+    if (active || catchup) {
+      bossBtns += '<button type="button" class="btn btn-dark ev-claim" data-ev-action="boss-map"' +
+        ' data-focus-key="ev-boss-map">' + icon('compass') + '<span>На карту</span></button>';
+    }
+    const bossCard = '<div class="ev-act ev-act-boss' + (bs.ready ? ' ready' : '') + (bs.available ? ' open' : '') + '">' +
+      '<div class="ev-act-head"><span class="ev-act-ico">' + icon('swords') + '</span>' +
+        '<div class="ev-act-ttl"><b>Остров Метели</b>' +
+          '<span>Временный босс Похода · 25.12.2026 — 14.01.2027</span></div></div>' +
+      bossCardBodyHTML(bs) +
+      '<div class="ev-act-note">' + esc(bossStatusText(bs, state)) +
+        (bs.claimed ? ' Награда за первое 3★ уже получена.' : '') + '</div>' +
+      (bossBtns ? '<div class="ev-act-actions">' + bossBtns + '</div>' : '') +
+      '</div>';
+
+    return '<div class="ev-act-wrap">' + driftCard + bossCard + '</div>' +
+      '<div class="ev-tip">' + icon('shield') +
+        '<span>Награды фиксированные, без покупок и случайности. Сугробы и босс не меняют 50 уровней Похода и испытание Цитадели.</span></div>';
+  }
+
   function contentHTML() {
     const state = st();
+    if (activeTab === 'activities') return activitiesHTML(state);
     if (activeTab === 'track') return trackHTML(state);
     if (activeTab === 'snow') return snowHTML(state);
     if (activeTab === 'yearbook') return yearbookHTML(state);
@@ -371,6 +479,10 @@
     if (code === 'event_upcoming') return 'Событие ещё не началось';
     if (code === 'event_ended') return 'Событие завершено';
     if (code === 'event_disabled') return 'Событие сейчас недоступно';
+    if (code === 'boss_upcoming') return 'Остров Метели откроется 25 декабря';
+    if (code === 'boss_closed') return 'Остров Метели уже закрыт';
+    if (code === 'boss_stars') return 'Нужно первое прохождение на 3★';
+    if (code === 'drift_total') return 'Нужно расчистить больше сугробов';
     if (code === 'not_eligible' || code === 'points' || code === 'condition' || code === 'snowflakes') {
       return 'Условие ещё не выполнено';
     }
@@ -444,6 +556,132 @@
       toast(r.already ? 'Награда уже получена' : 'Летопись 2026: +10 алмазов и метка «Летописец 2026»', 'gem', '#i-gift');
       afterAction();
     }, function () { toast('Награда пока недоступна', 'bad', '#i-x'); afterAction(); });
+  }
+
+  function startBossAction() {
+    sfx('click');
+    let r;
+    try {
+      const ev = Ev();
+      r = (ev && typeof ev.startBoss === 'function') ? ev.startBoss() : { ok: false, error: 'unavailable' };
+    } catch (e) { r = { ok: false, error: 'error' }; }
+    if (!r || !r.ok) {
+      if (r && r.error === 'army') {
+        toast('Сначала обучи войска', 'bad', '#i-shield');
+      } else if (r && r.error === 'boss_upcoming') {
+        toast('Остров Метели откроется 25 декабря', 'bad', '#i-clock');
+      } else if (r && r.error === 'boss_closed') {
+        toast('Остров Метели уже закрыт', 'bad', '#i-lock');
+      } else if (r && r.error === 'event_disabled') {
+        toast('Событие сейчас недоступно', 'bad', '#i-lock');
+      } else {
+        toast(errText(r, 'Остров Метели сейчас недоступен'), 'bad', '#i-lock');
+      }
+      afterAction();
+      return false;
+    }
+    return true;
+  }
+
+  function claimBossRewardAction() {
+    sfx('click');
+    let p;
+    try {
+      const ev = Ev();
+      p = (ev && typeof ev.claimBossReward === 'function') ? ev.claimBossReward() : Promise.resolve({ ok: false, error: 'unavailable' });
+    } catch (e) { p = Promise.resolve({ ok: false, error: 'error' }); }
+    Promise.resolve(p).then(function (r) {
+      if (!r || !r.ok) { toast(errText(r, 'Награда пока недоступна'), 'bad', '#i-x'); afterAction(); return; }
+      sfx('gem');
+      toast(r.already ? 'Награда уже получена'
+        : 'Остров Метели: +10 алмазов, опыт и титул «Покоритель Метели»', 'gem', '#i-gem');
+      afterAction();
+    }, function () { toast('Награда пока недоступна', 'bad', '#i-x'); afterAction(); });
+  }
+
+  function goDriftAction() {
+    sfx('click');
+    if (UI.closeModal) { try { UI.closeModal(); } catch (e) { /* ignore */ } }
+    if (Sky.Scenes && typeof Sky.Scenes.go === 'function') {
+      try { Sky.Scenes.go('village'); } catch (e) { /* ignore */ }
+    }
+    setTimeout(function () {
+      toast('Сугробы ждут в деревне — нажми на сугроб', 'good', '#i-compass');
+    }, 120);
+  }
+
+  function goBossMapAction() {
+    sfx('click');
+    if (UI.closeModal) { try { UI.closeModal(); } catch (e) { /* ignore */ } }
+    if (Sky.Scenes && typeof Sky.Scenes.go === 'function') {
+      try { Sky.Scenes.go('campaign'); } catch (e) { /* ignore */ }
+    }
+  }
+
+  function openBossModal() {
+    if (!UI.modal) return false;
+    const ev = Ev();
+    if (!ev || typeof ev.boss !== 'function') return false;
+    const state = st();
+    if (!state.enabled || state.phase === 'disabled') {
+      toast('Событие сейчас недоступно', 'bad', '#i-lock');
+      return false;
+    }
+    const bs = ev.boss();
+    const body = '<div class="ev-boss-modal">' +
+      '<div class="ev-act ev-act-boss' + (bs.ready ? ' ready' : '') + (bs.available ? ' open' : '') + '">' +
+        '<div class="ev-act-head"><span class="ev-act-ico">' + icon('swords') + '</span>' +
+          '<div class="ev-act-ttl"><b>Остров Метели</b>' +
+            '<span>Временный босс Похода · 25.12.2026 — 14.01.2027</span></div></div>' +
+        bossCardBodyHTML(bs) +
+        '<div class="ev-act-note">' + esc(bossStatusText(bs, state)) + '</div>' +
+      '</div>' +
+      '<div class="ev-tip">' + icon('shield') +
+        '<span>Сложность подбирается по твоей Цитадели. Звёзды босса хранятся отдельно и не меняют 50 уровней Похода, 150 звёзд и испытание Цитадели.</span></div>' +
+      '</div>';
+    const actions = [{ label: 'Закрыть', kind: 'dark' }];
+    if (bs.ready) {
+      actions.push({
+        label: 'Забрать награду', kind: 'green', icon: '#i-gem',
+        onClick: claimBossRewardAction
+      });
+    }
+    if (bs.available) {
+      const army = safe(function () {
+        return !!(Sky.Pve && typeof Sky.Pve.armyReady === 'function' && Sky.Pve.armyReady());
+      }, false);
+      if (army) {
+        actions.push({
+          label: 'В бой!', kind: 'primary', icon: '#i-swords',
+          onClick: function () { startBossAction(); }
+        });
+      } else {
+        actions.push({
+          label: 'В Тренировочный двор', kind: 'primary', icon: '#i-people',
+          onClick: function () {
+            if (Sky.Scenes && typeof Sky.Scenes.go === 'function') {
+              try { Sky.Scenes.go('village'); } catch (e) { /* ignore */ }
+            }
+            setTimeout(function () {
+              try {
+                if (Sky.Village && typeof Sky.Village.openArmy === 'function') {
+                  Sky.Village.openArmy({ title: 'Тренировочный двор', dark: false });
+                }
+              } catch (e) { /* ignore */ }
+            }, 70);
+          }
+        });
+      }
+    }
+    const panel = UI.modal({
+      title: 'Остров Метели',
+      icon: '#i-swords',
+      bodyHTML: body,
+      actions: actions,
+      dismissible: true
+    });
+    try { if (panel) panel.classList.add('event-modal'); } catch (e) { /* ignore */ }
+    return !!panel;
   }
 
   function finishShare(method) {
@@ -532,6 +770,10 @@
     if (action === 'yearbook') { claimYearbook(); return; }
     if (action === 'yearbook-share') { shareYearbook(); return; }
     if (action === 'share-done') { finishShare('manual'); return; }
+    if (action === 'drift-go') { goDriftAction(); return; }
+    if (action === 'boss-start') { startBossAction(); return; }
+    if (action === 'boss-claim') { claimBossRewardAction(); return; }
+    if (action === 'boss-map') { goBossMapAction(); return; }
   }
 
   function openEvent(view, opts) {
@@ -544,6 +786,7 @@
       return false;
     }
     if (ev.ensureBaseline) { try { ev.ensureBaseline(); } catch (e) { /* ignore */ } }
+    if (ev.syncDrifts) { try { ev.syncDrifts(); } catch (e) { /* ignore */ } }
     const next = normalizeTab(view);
     const wasOpen = !!(modalEl && modalEl.isConnected && bodyEl);
     if (wasOpen) {
@@ -704,6 +947,7 @@
   }
 
   UI.openEvent = openEvent;
+  UI.openBossModal = openBossModal;
   UI._eventIsOpen = function () { return !!(modalEl && modalEl.isConnected); };
   UI._eventRefresh = function () { refreshBody(false); };
   UI._eventShareHooks = { copyText: copyText, finishShare: finishShare };
@@ -713,6 +957,7 @@
     introReady: introReady,
     showIntro: showIntro,
     syncBodyClass: syncBodyClass,
-    normalizeTab: normalizeTab
+    normalizeTab: normalizeTab,
+    openBossModal: openBossModal
   };
 })();

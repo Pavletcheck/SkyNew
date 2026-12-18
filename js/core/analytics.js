@@ -77,6 +77,10 @@
     event_yearbook_open: 1,
     event_yearbook_share: 1,
     event_collection_unlock: 1,
+    drift_clear: 1,
+    drift_claim: 1,
+    event_boss_start: 1,
+    event_boss_end: 1,
     cosmetic_select: 1
   };
 

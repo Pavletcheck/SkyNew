@@ -101,6 +101,7 @@
     lootPops: [],
     pve: null,
     pveResult: null,
+    bossResult: null,
     pveNextId: null,
     pveNextOk: false,
     pvp: null,
@@ -966,6 +967,7 @@
     S.lootPops.length = 0;
     S.result = null;
     S.pveResult = null;
+    S.bossResult = null;
     S.pveNextId = null;
     S.pveNextOk = false;
     S.pvp = null;
@@ -3260,13 +3262,19 @@
       res.pveId = S.pve.id;
       res.levelName = S.pve.name || '';
       res.regionName = S.pve.regionName || '';
+      if (S.pve.eventBoss) res.bossEvent = S.pve.eventBoss;
     } else if (!isPve && S.pvp && S.pvp.name) {
       res.opponentName = String(S.pvp.name);
     }
     try {
       if (Sky.State && Sky.State.applyBattleResult) Sky.State.applyBattleResult(res);
     } catch (e) { console.warn('[battle] результат', e); }
-    if (isPve && Sky.Pve && typeof Sky.Pve.onBattleResult === 'function') {
+    if (isPve && S.pve && S.pve.eventBoss === 'ny2026' &&
+        Sky.Events && typeof Sky.Events.onBossBattleResult === 'function') {
+      try {
+        S.bossResult = Sky.Events.onBossBattleResult(res);
+      } catch (e) { console.warn('[battle] событие-босс', e); }
+    } else if (isPve && Sky.Pve && typeof Sky.Pve.onBattleResult === 'function') {
       try {
         // В res уже лежат реально начисленные алмазы (applyBattleResult).
         S.pveResult = Sky.Pve.onBattleResult(S.pve.id, res);
@@ -4068,9 +4076,18 @@
     const panel = el('div', 'result panel' + (isPve ? ' pve-result' : ''));
 
     const starsHtml = '<div class="big-stars">' + starSvg() + starSvg() + starSvg() + '</div>';
+    const isEventBoss = !!(isPve && S.pve && S.pve.eventBoss === 'ny2026');
 
     let title, sub, statusLine = '';
-    if (isPve && S.pve) {
+    if (isEventBoss && S.pve) {
+      title = 'Остров Метели';
+      const parts = [];
+      if (S.pve.th) parts.push('Цитадель ' + S.pve.th);
+      parts.push(r.percent + '%');
+      sub = parts.join(' · ');
+      statusLine = r.stars >= 3 ? 'Остров Метели покорён!'
+        : r.stars >= 1 ? 'Метель отступает — но не сдалась' : 'Метель не отступила — попробуй ещё';
+    } else if (isPve && S.pve) {
       title = S.pve.name || ('Уровень ' + S.pve.id);
       const parts = [];
       if (S.pve.regionName) parts.push(S.pve.regionName);
@@ -4084,7 +4101,23 @@
     }
 
     let pveHtml = '';
-    if (isPve) {
+    if (isPve && isEventBoss) {
+      const br = S.bossResult;
+      pveHtml += '<div class="pve-res-block pve-boss-block">';
+      if (br && br.first) {
+        pveHtml += '<div class="pve-boss-first">' + iconSvg('i-gem') +
+          '<b>Первое покорение на 3★!</b>' +
+          '<span>+10 алмазов · +' + ((br.firstReward && br.firstReward.xp) || 60) + ' опыта · титул «Покоритель Метели»</span></div>';
+      } else if (r.stars >= 3) {
+        pveHtml += '<div class="pve-res-title">Награда за первое 3★</div>' +
+          '<div class="pve-res-empty">Уже получена ранее — повторы приносят только опыт.</div>';
+      } else {
+        pveHtml += '<div class="pve-res-title">Награда за первое 3★</div>' +
+          '<div class="pve-res-empty">Покори Остров Метели на 3★: 10 алмазов, опыт и титул «Покоритель Метели».</div>';
+      }
+      pveHtml += '<div class="pve-res-hint">' + escRes(pveNextStarHint(r)) + '</div>' +
+        pveStarLegendResult() + '</div>';
+    } else if (isPve) {
       const loot = r.loot || { gold: 0, elixir: 0, dark: 0 };
       let lootRows = '';
       if ((loot.gold | 0) > 0) lootRows += '<span class="pve-rw gold">' + iconSvg('i-gold') + '<b>' + fmtNum(loot.gold) + '</b><small>золота</small></span>';
@@ -4162,6 +4195,7 @@
       (r.trophies >= 0 ? '+' : '') + r.trophies + '</b></div>';
 
     if (isPve) {
+      if (isEventBoss) panel.classList.add('boss-result');
       panel.innerHTML =
         starsHtml +
         '<h2>' + escRes(title) + '</h2>' +
@@ -4180,7 +4214,7 @@
     /* Кандидат «Дальше»: id+1, если следующий уровень открыт и есть войска. */
     let nextId = null;
     let nextName = '';
-    if (isPve && r.stars > 0 && S.pve) {
+    if (isPve && !isEventBoss && r.stars > 0 && S.pve) {
       try {
         const totalLevels = (Sky.PveData && Sky.PveData.list && Sky.PveData.list.length) || 50;
         const cand = Math.round(Number(S.pve.id)) + 1;
@@ -4213,7 +4247,12 @@
 
     if (isPve) {
       const tut3 = Sky.State && Sky.State.game && Number(Sky.State.game.tutorial) === 3;
-      if (tut3) {
+      if (isEventBoss) {
+        if (hasArmy) addBtn('Повторить', 'btn-primary', goRepeat, true);
+        else addBtn('Обучить войска', 'btn-primary', goTrain, true);
+        addBtn('В событие', 'btn-green', goEventBoss);
+        addBtn('Домой', 'btn-dark', goVillage);
+      } else if (tut3) {
         addBtn('Продолжить обучение', 'btn-green', goVillage, true);
         addBtn('К карте', 'btn-dark', goMap);
       } else if (r.stars >= 1) {
@@ -4331,6 +4370,13 @@
   }
 
   function goRepeat() {
+    if (S.pve && S.pve.eventBoss && Sky.Events && typeof Sky.Events.startBoss === 'function') {
+      try {
+        const r = Sky.Events.startBoss();
+        if (r && r.ok) return;
+        if (r && r.error === 'army') { goTrain(); return; }
+      } catch (e) { console.warn('[battle] событие-босс repeat', e); }
+    }
     if (S.pve && Sky.Pve && typeof Sky.Pve.start === 'function') {
       try {
         const r = Sky.Pve.start(S.pve.id);
@@ -4338,6 +4384,19 @@
       } catch (e) { console.warn('[battle] PvE repeat', e); }
     }
     goMap();
+  }
+
+  function goEventBoss() {
+    if (Sky.Scenes && Sky.Scenes.go) {
+      try { Sky.Scenes.go('village'); } catch (e) { /* ignore */ }
+    }
+    setTimeout(function () {
+      try {
+        if (Sky.UI && typeof Sky.UI.openEvent === 'function') {
+          Sky.UI.openEvent('activities', { from: 'boss' });
+        }
+      } catch (e) { /* ignore */ }
+    }, 60);
   }
 
   function goHome() {
@@ -6626,6 +6685,7 @@
       clearTimers();
       S.pve = params.pve || null;
       S.pveResult = null;
+      S.bossResult = null;
       S.pvp = (!S.pve && params.pvp) ? params.pvp : null;
       S.match = (!S.pve && params.match) ? params.match : null;
 

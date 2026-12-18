@@ -306,7 +306,19 @@
       tiersTotal: Math.max(0, Math.floor(num(s.tiersTotal, 0))),
       snowClaimed: Math.max(0, Math.floor(num(s.snowClaimed, 0))),
       snowTotal: Math.max(0, Math.floor(num(s.snowTotal, 0))),
-      yearbookClaimed: !!s.yearbookClaimed
+      yearbookClaimed: !!s.yearbookClaimed,
+      driftsToday: Math.max(0, Math.floor(num(s.driftsToday, 0))),
+      driftsPerDay: Math.max(1, Math.floor(num(s.driftsPerDay, 3))),
+      driftsTotal: Math.max(0, Math.floor(num(s.driftsTotal, 0))),
+      driftsNext: Math.max(0, Math.floor(num(s.driftsNext, 10))),
+      driftReady: !!s.driftReady,
+      bossStars: Math.max(0, Math.min(3, Math.floor(num(s.bossStars, 0)))),
+      bossBest: Math.max(0, Math.min(100, Math.floor(num(s.bossBest, 0)))),
+      bossAttempts: Math.max(0, Math.floor(num(s.bossAttempts, 0))),
+      bossClaimed: !!s.bossClaimed,
+      bossReady: !!s.bossReady,
+      bossAvailable: !!s.bossAvailable,
+      bossState: typeof s.bossState === 'string' ? s.bossState : 'disabled'
     };
   }
 

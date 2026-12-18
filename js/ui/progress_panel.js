@@ -539,6 +539,10 @@
         : (phase === 'catchup' ? '<span class="pg-pill warn">Догон</span>'
           : '<span class="pg-pill">Идёт</span>'));
     const yb = info.yearbookClaimed ? 'Получено' : (info.shared ? 'Можно забрать' : 'Доступна');
+    const driftsVal = fmt(num(info.driftsToday, 0)) + '/' + fmt(num(info.driftsPerDay, 3)) +
+      ' · всего ' + fmt(num(info.driftsTotal, 0));
+    const bossVal = info.bossClaimed ? 'Покорён'
+      : (fmt(num(info.bossStars, 0)) + '/3★' + (info.bossAvailable ? ' · доступен' : ''));
     return '<section class="pg-event" data-pg-sec="event">' +
       '<div class="pg-event-head"><span class="pg-card-ic">' + icon('gift') + '</span>' +
         '<div class="pg-event-ttl"><b>Зимний караван</b><span>Снежные маяки · 20.12 — 14.01, догон до 18.01</span></div>' +
@@ -548,6 +552,8 @@
         '<div class="pg-event-stat"><span>Снежные маяки</span><b>' + fmt(num(info.points, 0)) + ' очков · ' + fmt(num(info.tier, 0)) + '/' + fmt(num(info.tiersTotal, 9)) + '</b></div>' +
         '<div class="pg-event-stat"><span>Снежинки</span><b>' + fmt(num(info.snowClaimed, 0)) + ' / ' + fmt(num(info.snowTotal, 6)) + '</b></div>' +
         '<div class="pg-event-stat"><span>Летопись 2026</span><b>' + esc(yb) + '</b></div>' +
+        '<div class="pg-event-stat"><span>Сугробы</span><b>' + esc(driftsVal) + '</b></div>' +
+        '<div class="pg-event-stat"><span>Остров Метели</span><b>' + esc(bossVal) + '</b></div>' +
       '</div>' +
       '<button type="button" class="btn btn-primary pg-event-btn" data-pg-action="event-open"' +
         ' data-focus-key="event-open">' + icon('gift') +

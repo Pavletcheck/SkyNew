@@ -26,7 +26,8 @@ const ITEMS = [
   { id: 'title_ny_legend', kind: 'title', title: 'Легенда Зимнего каравана' },
   { id: 'frame_ny_caravan', kind: 'frame', title: 'Зимний караван' },
   { id: 'frame_ny_archipelago', kind: 'frame', title: 'Снежинки архипелага' },
-  { id: 'badge_ny_chronicler', kind: 'badge', title: 'Летописец 2026' }
+  { id: 'badge_ny_chronicler', kind: 'badge', title: 'Летописец 2026' },
+  { id: 'title_ny_metel', kind: 'title', title: 'Покоритель Метели' }
 ];
 
 const KINDS = ['title', 'badge', 'frame'];

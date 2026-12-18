@@ -604,6 +604,57 @@
      снимок базовой статистики, extraPoints (резерв под сугробы/босса),
      shared/intro. Зеркалит server/events.js. */
   const EVENT_BASE_KEYS = ['attacks', 'wins', 'pvpWins', 'pveStars', 'pve3', 'buildLevels', 'tasks'];
+  const EVENT_DRIFTS_PER_DAY = 3;
+  const EVENT_COORD_MAX = 200;
+  function normalizeEventDrifts(raw) {
+    const out = { day: '', cells: [], cleared: [], total: 0 };
+    if (!isObj(raw)) return out;
+    if (typeof raw.day === 'string' && (raw.day === '' || /^\d{4}-\d{2}-\d{2}$/.test(raw.day))) {
+      out.day = raw.day.slice(0, 10);
+    }
+    if (Array.isArray(raw.cells)) {
+      const seen = {};
+      for (const c of raw.cells) {
+        if (out.cells.length >= EVENT_DRIFTS_PER_DAY) break;
+        if (!Array.isArray(c) || c.length !== 2) continue;
+        const x = Number(c[0]);
+        const y = Number(c[1]);
+        if (!Number.isFinite(x) || !Number.isFinite(y) ||
+            Math.floor(x) !== x || Math.floor(y) !== y ||
+            x < 0 || y < 0 || x > EVENT_COORD_MAX || y > EVENT_COORD_MAX) continue;
+        const key = x + ',' + y;
+        if (hasOwn(seen, key)) continue;
+        seen[key] = true;
+        out.cells.push([x, y]);
+      }
+    }
+    if (Array.isArray(raw.cleared)) {
+      const seen = {};
+      for (const v of raw.cleared) {
+        if (out.cleared.length >= EVENT_DRIFTS_PER_DAY) break;
+        const n = Number(v);
+        if (!Number.isFinite(n) || Math.floor(n) !== n || n < 0 || n >= EVENT_DRIFTS_PER_DAY) continue;
+        if (hasOwn(seen, n)) continue;
+        seen[n] = true;
+        out.cleared.push(n);
+      }
+      out.cleared.sort(function (a, b) { return a - b; });
+    }
+    out.total = clampInt(raw.total, 0, 0, 100000);
+    return out;
+  }
+  function normalizeEventBoss(raw) {
+    const out = { stars: 0, best: 0, attempts: 0, last: 0 };
+    if (!isObj(raw)) return out;
+    out.stars = clampInt(raw.stars, 0, 0, 3);
+    out.best = clampInt(raw.best, 0, 0, 100);
+    out.attempts = clampInt(raw.attempts, 0, 0, 100000);
+    out.last = clampInt(raw.last, 0, 0, MAX_TIMESTAMP);
+    return out;
+  }
+  Schema.normalizeEventDrifts = normalizeEventDrifts;
+  Schema.normalizeEventBoss = normalizeEventBoss;
+
   function normalizeEventNy26(raw) {
     if (!isObj(raw)) return null;
     const base = {};
@@ -615,10 +666,72 @@
       base: base,
       extraPoints: clampInt(raw.extraPoints, 0, 0, 400),
       shared: raw.shared === true,
-      intro: raw.intro === true
+      intro: raw.intro === true,
+      drifts: normalizeEventDrifts(raw.drifts),
+      boss: normalizeEventBoss(raw.boss)
     };
   }
   Schema.normalizeEventNy26 = normalizeEventNy26;
+
+  function problemEventDrifts(raw) {
+    if (raw == null) return '';
+    if (!isObj(raw)) return 'bad_event';
+    if (raw.day != null) {
+      if (typeof raw.day !== 'string' || raw.day.length > 10 ||
+          (raw.day !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(raw.day))) return 'bad_event';
+    }
+    if (raw.cells != null) {
+      if (!Array.isArray(raw.cells) || raw.cells.length > EVENT_DRIFTS_PER_DAY) return 'bad_event';
+      const seen = {};
+      for (const c of raw.cells) {
+        if (!Array.isArray(c) || c.length !== 2) return 'bad_event';
+        if (typeof c[0] !== 'number' || typeof c[1] !== 'number' ||
+            !Number.isFinite(c[0]) || !Number.isFinite(c[1]) ||
+            Math.floor(c[0]) !== c[0] || Math.floor(c[1]) !== c[1] ||
+            c[0] < 0 || c[1] < 0 || c[0] > EVENT_COORD_MAX || c[1] > EVENT_COORD_MAX) {
+          return 'bad_event';
+        }
+        const key = c[0] + ',' + c[1];
+        if (hasOwn(seen, key)) return 'bad_event';
+        seen[key] = true;
+      }
+    }
+    if (raw.cleared != null) {
+      if (!Array.isArray(raw.cleared) || raw.cleared.length > EVENT_DRIFTS_PER_DAY) return 'bad_event';
+      const seen = {};
+      for (const v of raw.cleared) {
+        if (typeof v !== 'number' || !Number.isFinite(v) ||
+            Math.floor(v) !== v || v < 0 || v >= EVENT_DRIFTS_PER_DAY) return 'bad_event';
+        if (hasOwn(seen, v)) return 'bad_event';
+        seen[v] = true;
+      }
+    }
+    if (raw.total != null) {
+      if (typeof raw.total !== 'number' || !Number.isFinite(raw.total) ||
+          Math.floor(raw.total) !== raw.total || raw.total < 0 || raw.total > 100000) {
+        return 'bad_event';
+      }
+    }
+    return '';
+  }
+
+  function problemEventBoss(raw) {
+    if (raw == null) return '';
+    if (!isObj(raw)) return 'bad_event';
+    const checks = [
+      ['stars', 0, 3], ['best', 0, 100], ['attempts', 0, 100000], ['last', 0, MAX_TIMESTAMP]
+    ];
+    for (const c of checks) {
+      const key = c[0];
+      if (raw[key] == null) continue;
+      const v = raw[key];
+      if (typeof v !== 'number' || !Number.isFinite(v) ||
+          Math.floor(v) !== v || v < c[1] || v > c[2]) {
+        return 'bad_event';
+      }
+    }
+    return '';
+  }
 
   function problemEventNy26(raw) {
     if (raw == null) return '';
@@ -641,6 +754,14 @@
     }
     if (raw.shared != null && typeof raw.shared !== 'boolean') return 'bad_event';
     if (raw.intro != null && typeof raw.intro !== 'boolean') return 'bad_event';
+    if (raw.drifts != null) {
+      const dp = problemEventDrifts(raw.drifts);
+      if (dp) return dp;
+    }
+    if (raw.boss != null) {
+      const bp = problemEventBoss(raw.boss);
+      if (bp) return bp;
+    }
     return '';
   }
 

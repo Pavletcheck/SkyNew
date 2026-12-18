@@ -2432,6 +2432,12 @@
       this.game.buildings.push(b);
       this.syncBuilders();
       this.changed();
+      try {
+        if (Sky.Events && typeof Sky.Events.onBuildingPlaced === 'function') {
+          const sz = d.size || [1, 1];
+          Sky.Events.onBuildingPlaced(b.x, b.y, sz[0], sz[1]);
+        }
+      } catch (e) { /* сугробы не должны ломать стройку */ }
       return { ok: true, building: b };
     },
 
@@ -2533,6 +2539,13 @@
       if (!this.canPlace(b.type, x, y, uid)) return { ok: false, error: 'Здесь нельзя ставить' };
       b.x = x; b.y = y;
       this.changed();
+      try {
+        if (Sky.Events && typeof Sky.Events.onBuildingPlaced === 'function') {
+          const d = this.def(b.type);
+          const sz = (d && d.size) || [1, 1];
+          Sky.Events.onBuildingPlaced(b.x, b.y, sz[0], sz[1]);
+        }
+      } catch (e) { /* сугробы не должны ломать перенос */ }
       return { ok: true };
     },
 

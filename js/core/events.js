@@ -389,15 +389,42 @@
     return out;
   }
 
+  function normalizeActivityFields(raw) {
+    const NA = root.Sky && root.Sky.NyActivities;
+    if (NA && typeof NA.normalizeDrifts === 'function' && typeof NA.normalizeBoss === 'function') {
+      return { drifts: NA.normalizeDrifts(raw.drifts), boss: NA.normalizeBoss(raw.boss) };
+    }
+    const drifts = isObj(raw.drifts)
+      ? {
+          day: typeof raw.drifts.day === 'string' ? raw.drifts.day.slice(0, 10) : '',
+          cells: Array.isArray(raw.drifts.cells) ? clone(raw.drifts.cells.slice(0, 3)) : [],
+          cleared: Array.isArray(raw.drifts.cleared) ? clone(raw.drifts.cleared.slice(0, 3)) : [],
+          total: toInt(raw.drifts.total, 1e9)
+        }
+      : { day: '', cells: [], cleared: [], total: 0 };
+    const boss = isObj(raw.boss)
+      ? {
+          stars: Math.max(0, Math.min(3, toInt(raw.boss.stars, 3))),
+          best: Math.max(0, Math.min(100, toInt(raw.boss.best, 100))),
+          attempts: toInt(raw.boss.attempts, 1e9),
+          last: toInt(raw.boss.last, 4102444800000)
+        }
+      : { stars: 0, best: 0, attempts: 0, last: 0 };
+    return { drifts: drifts, boss: boss };
+  }
+
   function normalizeState(raw) {
     if (!isObj(raw)) return null;
+    const act = normalizeActivityFields(raw);
     return {
       v: 1,
       at: toInt(raw.at, 4102444800000),
       base: cleanBaseline(raw.base),
       extraPoints: Math.max(0, Math.min(MAX_EXTRA, Math.floor(Number(raw.extraPoints) || 0))),
       shared: raw.shared === true,
-      intro: raw.intro === true
+      intro: raw.intro === true,
+      drifts: act.drifts,
+      boss: act.boss
     };
   }
 
@@ -413,13 +440,16 @@
       return false;
     }
     if (!isObj(g.eventNy26)) {
+      const act = normalizeActivityFields({});
       g.eventNy26 = {
         v: 1,
         at: Math.floor(Number.isFinite(Number(nowArg)) ? Number(nowArg) : nowMs()),
         base: snapshot(g),
         extraPoints: 0,
         shared: false,
-        intro: false
+        intro: false,
+        drifts: act.drifts,
+        boss: act.boss
       };
       const S = stateApi();
       try { if (S && typeof S.scheduleSave === 'function') S.scheduleSave(); } catch (e) { /* ignore */ }
@@ -772,6 +802,11 @@
         reward: cleanReward(YEARBOOK.reward), cosmetic: clone(YEARBOOK.cosmetic)
       };
     }
+    const NA = root.Sky && root.Sky.NyActivities;
+    if (NA && typeof NA.specForKey === 'function') {
+      const actSpec = NA.specForKey(k);
+      if (actSpec) return actSpec;
+    }
     return { ok: false, error: 'bad_key' };
   }
   E.specForKey = specForKey;
@@ -804,6 +839,11 @@
     if (spec.kind === 'event_yearbook') {
       if (ledgerHas(g, spec.key)) return { ok: true };
       return { ok: true };
+    }
+    if (spec.kind === 'event_drift' || spec.kind === 'event_boss') {
+      const NA = root.Sky && root.Sky.NyActivities;
+      if (NA && typeof NA.localEligible === 'function') return NA.localEligible(spec, g);
+      return { ok: false, error: 'not_eligible' };
     }
     return { ok: false, error: 'bad_key' };
   }
@@ -1031,6 +1071,12 @@
     if (!ledgerHas(g, 'event:ny26:yearbook')) {
       out.push({ key: 'event:ny26:yearbook', kind: 'event_yearbook', id: 'yearbook', gems: 10, reward: cleanReward(YEARBOOK.reward) });
     }
+    // Сугробы (10/20/30) и босс «Остров Метели»
+    const NA = root.Sky && root.Sky.NyActivities;
+    if (NA && typeof NA.claimableKeys === 'function') {
+      const extra = NA.claimableKeys(g);
+      if (Array.isArray(extra)) for (const it of extra) out.push(it);
+    }
     return out;
   };
 
@@ -1049,6 +1095,10 @@
     const track = g ? E.track(g) : [];
     const snow = g ? E.snow(g) : { claimedCount: 0, items: [] };
     const pts = E.pointsInfo(g);
+    let dr = null;
+    let bs = null;
+    try { if (g && typeof E.drifts === 'function') dr = E.drifts(g); } catch (e) { dr = null; }
+    try { if (g && typeof E.boss === 'function') bs = E.boss(g); } catch (e) { bs = null; }
     return {
       enabled: st.enabled,
       phase: st.phase,
@@ -1065,7 +1115,21 @@
       snowTotal: SNOWFLAKES.length,
       snowAll: !!snow.allClaimedReward,
       yearbookClaimed: !!(y && y.claimed),
-      shared: !!(y && y.shared)
+      shared: !!(y && y.shared),
+      driftsToday: dr ? dr.clearedToday : 0,
+      driftsPerDay: dr ? dr.perDay : 3,
+      driftsTotal: dr ? dr.total : 0,
+      driftsNext: dr ? dr.nextMilestone : 10,
+      driftReady: !!(dr && dr.readyMilestones && dr.readyMilestones.length),
+      driftMilestones: dr ? dr.claimedMilestones.length : 0,
+      bossStars: bs ? bs.stars : 0,
+      bossBest: bs ? bs.best : 0,
+      bossAttempts: bs ? bs.attempts : 0,
+      bossClaimed: !!(bs && bs.claimed),
+      bossReady: !!(bs && bs.ready),
+      bossAvailable: !!(bs && bs.available),
+      bossState: bs ? bs.windowState : 'disabled',
+      bossTh: bs ? bs.th : 1
     };
   };
 
@@ -1130,6 +1194,8 @@
     } catch (e) { /* ignore */ }
   }
   E.emitVisual = emitVisual;
+  E.emitChanged = emitChanged;
+  E.claimKey = claimKey;
   E.isVisualActive = function () {
     const st = E.state();
     return !!(st.enabled && st.phase === 'active');

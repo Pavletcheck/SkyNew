@@ -472,6 +472,9 @@
         base.seed = base.seed || lv.seed;
         // Один источник истины для лута — levels.js; layouts.loot только фолбэк.
         base.loot = this.lootFor(lv, base.loot);
+        // Событийный босс «Остров Метели» не даёт ресурсный лут на повторе:
+        // награда фиксированная через ledger, без фарма.
+        if (lv && lv.eventBoss) base.loot = { gold: 0, elixir: 0, dark: 0 };
         this._cachePut(key, base);
         return cloneBase(base);
       }
@@ -1198,6 +1201,13 @@
     play.innerHTML = icon('i-swords') + '<span class="pve-play-lbl">Уровень 1</span>';
     root.appendChild(play);
 
+    const evBoss = document.createElement('button');
+    evBoss.type = 'button';
+    evBoss.className = 'pve-event-boss hidden';
+    evBoss.setAttribute('data-act', 'event-boss');
+    evBoss.innerHTML = crownSvg() + '<span class="pve-event-boss-lbl">Остров Метели</span>';
+    root.appendChild(evBoss);
+
     const onChromeClick = function (ev) {
       const t = ev.target && ev.target.closest ? ev.target.closest('[data-act]') : null;
       if (t) {
@@ -1205,6 +1215,15 @@
         if (Sky.Audio) Sky.Audio.play('click');
         if (act === 'home') { if (Sky.Scenes) Sky.Scenes.go('village'); return; }
         if (act === 'regions') { openRegionsModal(); return; }
+        if (act === 'event-boss') {
+          if (Sky.EventsUI && typeof Sky.EventsUI.openBossModal === 'function') {
+            Sky.EventsUI.openBossModal();
+          } else if (Sky.Events && typeof Sky.Events.startBoss === 'function') {
+            const r = Sky.Events.startBoss();
+            if (!r || !r.ok) toast((r && r.error === 'army') ? 'Сначала обучи войска' : 'Остров Метели недоступен', 'bad', 'i-lock');
+          }
+          return;
+        }
         if (act === 'claim') {
           const r = Pve.claimPending();
           if (!r.ok) toast('Склады полны — награда ждёт', 'bad', 'i-gold');
@@ -1237,6 +1256,7 @@
     pendingBtn.addEventListener('click', onChromeClick);
     zoom.addEventListener('click', onChromeClick);
     play.addEventListener('click', onChromeClick);
+    evBoss.addEventListener('click', onChromeClick);
   }
 
   function syncDom() {
@@ -1263,6 +1283,26 @@
       play.classList.toggle('locked-next', !st.ok && !st.allDone);
       play.setAttribute('title', st.ok ? ('Уровень ' + st.id + (st.levelName ? ' · ' + st.levelName : '')) : (st.reason || ''));
       play.setAttribute('aria-label', label);
+    }
+
+    const eb = document.querySelector('.pve-event-boss');
+    if (eb) {
+      let show = false;
+      let label = 'Остров Метели';
+      try {
+        const Ev = Sky.Events;
+        if (Ev && typeof Ev.boss === 'function') {
+          const b = Ev.boss();
+          show = !!(b && b.mapVisible);
+          if (b && b.available) label = 'Остров Метели · в бой';
+          else if (b && b.ready) label = 'Остров Метели · награда';
+          else if (b && b.windowState === 'catchup') label = 'Остров Метели · награда';
+        }
+      } catch (e) { show = false; }
+      eb.classList.toggle('hidden', !show);
+      const lbl = eb.querySelector('.pve-event-boss-lbl');
+      if (lbl) lbl.textContent = label;
+      eb.setAttribute('aria-label', label);
     }
 
     const pend = Pve.pending();

@@ -42,7 +42,8 @@
     { id: 'title_ny_legend', kind: 'title', title: 'Легенда Зимнего каравана', source: 'event' },
     { id: 'frame_ny_caravan', kind: 'frame', title: 'Зимний караван', source: 'event' },
     { id: 'frame_ny_archipelago', kind: 'frame', title: 'Снежинки архипелага', source: 'event' },
-    { id: 'badge_ny_chronicler', kind: 'badge', title: 'Летописец 2026', source: 'event' }
+    { id: 'badge_ny_chronicler', kind: 'badge', title: 'Летописец 2026', source: 'event' },
+    { id: 'title_ny_metel', kind: 'title', title: 'Покоритель Метели', source: 'event' }
   ];
 
   const BY_ID = {};
@@ -104,6 +105,7 @@
     if (ledgerHas(g, 'event:ny26:track:8')) out.push('frame_ny_caravan');
     if (ledgerHas(g, 'event:ny26:snow:all')) out.push('frame_ny_archipelago');
     if (ledgerHas(g, 'event:ny26:yearbook')) out.push('badge_ny_chronicler');
+    if (ledgerHas(g, 'event:ny26:boss')) out.push('title_ny_metel');
     return out;
   }
   C.eventUnlocked = eventUnlocked;

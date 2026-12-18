@@ -21,6 +21,7 @@
 
 const timeModule = require('./time.js');
 const cosmetics = require('./cosmetics.js');
+const nyActivities = require('./ny_activities.js');
 
 const EVENT_ID = 'ny2026';
 const MSK_OFFSET_MS = 3 * 3600 * 1000;
@@ -128,6 +129,7 @@ function eventState(nowMs, env) {
     startsAt: START_MS(),
     endsAt: END_MS(),
     catchupEndsAt: CATCHUP_END_MS(),
+    bossStartsAt: nyActivities.BOSS_STARTS_AT,
     doorsStartDay: DOORS_START_DAY,
     doorsCount: DOORS_COUNT,
     active: phase === 'active' || phase === 'catchup'
@@ -273,6 +275,7 @@ const CATALOG = {
   startsAt: STARTS_AT,
   endsAt: ENDS_AT,
   catchupEndsAt: CATCHUP_ENDS_AT,
+  bossStartsAt: nyActivities.BOSS_STARTS_AT,
   doorsStartDay: DOORS_START_DAY,
   doors: DOORS,
   trackThresholds: TRACK_THRESHOLDS.slice(),
@@ -280,6 +283,19 @@ const CATALOG = {
   snowflakes: SNOWFLAKES,
   snowAll: SNOW_ALL,
   yearbook: YEARBOOK,
+  drifts: {
+    perDay: nyActivities.DRIFTS_PER_DAY,
+    points: nyActivities.DRIFT_POINTS,
+    xp: nyActivities.DRIFT_XP,
+    step: nyActivities.DRIFT_STEP,
+    milestones: nyActivities.DRIFT_MILESTONES.slice()
+  },
+  boss: {
+    startsAt: nyActivities.BOSS_STARTS_AT,
+    key: nyActivities.BOSS_KEY,
+    reward: nyActivities.BOSS_REWARD,
+    cosmetic: nyActivities.bossCosmetic()
+  },
   maxExtraPoints: MAX_EXTRA_POINTS
 };
 
@@ -399,13 +415,19 @@ function cleanBaseline(raw) {
 function normalizeEventState(raw, strictCheck) {
   if (raw == null) return null;
   if (!isPlainObject(raw)) return strictCheck ? false : null;
+  const drifts = nyActivities.normalizeDrifts(raw.drifts, !!strictCheck);
+  if (drifts === false) return false;
+  const boss = nyActivities.normalizeBoss(raw.boss, !!strictCheck);
+  if (boss === false) return false;
   const out = {
     v: 1,
     at: toNonNegInt(raw.at, 4102444800000),
     base: cleanBaseline(raw.base),
     extraPoints: 0,
     shared: raw.shared === true,
-    intro: raw.intro === true
+    intro: raw.intro === true,
+    drifts: drifts || nyActivities.defaultDrifts(),
+    boss: boss || nyActivities.defaultBoss()
   };
   if (raw.extraPoints != null) {
     const n = Number(raw.extraPoints);
@@ -455,7 +477,9 @@ function ensureBaseline(save, nowMs, env) {
       base: activitySnapshot(save),
       extraPoints: 0,
       shared: false,
-      intro: false
+      intro: false,
+      drifts: nyActivities.defaultDrifts(),
+      boss: nyActivities.defaultBoss()
     };
     return true;
   }
@@ -467,7 +491,9 @@ function ensureBaseline(save, nowMs, env) {
       base: activitySnapshot(save),
       extraPoints: 0,
       shared: false,
-      intro: false
+      intro: false,
+      drifts: nyActivities.defaultDrifts(),
+      boss: nyActivities.defaultBoss()
     };
     return true;
   }
@@ -652,6 +678,24 @@ function resolveKey(key, nowMs, env) {
     };
   }
 
+  /* Сугробы (event:ny26:drift:<10|20|30>) и босс Острова Метели. */
+  if (text === nyActivities.BOSS_KEY || text.indexOf('event:ny26:drift:') === 0) {
+    const actSpec = nyActivities.resolveKey(text, now);
+    if (!actSpec) return { ok: false, error: 'bad_key' };
+    if (!actSpec.ok) return actSpec;
+    return {
+      ok: true,
+      kind: actSpec.kind,
+      id: actSpec.id,
+      key: actSpec.key,
+      event: EVENT_ID,
+      reward: cleanReward(actSpec.reward),
+      cosmetic: presentCosmetic(actSpec.cosmetic),
+      milestone: actSpec.milestone,
+      meta: actSpec.meta
+    };
+  }
+
   return { ok: false, error: 'bad_key' };
 }
 
@@ -724,6 +768,9 @@ function eligibility(spec, save, nowMs, env) {
   if (spec.kind === 'event_yearbook') {
     return { ok: true };
   }
+  if (spec.kind === 'event_drift' || spec.kind === 'event_boss') {
+    return nyActivities.eligibility(spec, save, now);
+  }
   return { ok: false, error: 'bad_key' };
 }
 
@@ -754,6 +801,7 @@ module.exports = {
   DOORS_START_DAY,
   DOORS_COUNT,
   MAX_EXTRA_POINTS,
+  BOSS_STARTS_AT: nyActivities.BOSS_STARTS_AT,
   CATALOG,
   doors: DOORS,
   track: TRACK,

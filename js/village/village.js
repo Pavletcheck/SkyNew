@@ -123,6 +123,9 @@
       this.buildDock();
       this.stripStumps();
       this.ensureProps();
+      if (Sky.NyVillage && typeof Sky.NyVillage.onEnter === 'function') {
+        try { Sky.NyVillage.onEnter(); } catch (e) { /* ignore */ }
+      }
       this.ensureGround();
       this.fitIsland();
       this.preloadVisibleAssets();
@@ -2029,6 +2032,16 @@
         nySpot = this.nyTreeSpot();
         if (nySpot) list.push({ ny: nySpot, depth: nySpot.x + nySpot.y + 0.55 });
       }
+      if (Sky.NyVillage && typeof Sky.NyVillage.driftsForVillage === 'function') {
+        try {
+          const drs = Sky.NyVillage.driftsForVillage();
+          for (let i = 0; i < drs.length; i++) {
+            const dr = drs[i];
+            if (!dr || dr.cleared) continue;
+            list.push({ dr: dr, depth: dr.x + 0.5 + dr.y + 0.5 + 0.02 });
+          }
+        } catch (e) { /* ignore */ }
+      }
       let ghostItem = null;
       if (this.placing) {
         const def = S.def(this.placing.type);
@@ -2045,6 +2058,11 @@
 
       for (const it of list) {
         if (it.o) this.drawObstacle(ctx, it.o, now);
+        else if (it.dr) {
+          if (Sky.NyVillage && typeof Sky.NyVillage.drawDrift === 'function') {
+            Sky.NyVillage.drawDrift(ctx, it.dr, now);
+          }
+        }
         else if (it.campLayer) this.drawCampLayer(ctx, it.b, it.def, it.campLayer);
         else if (it.b) this.drawBuilding(ctx, it.b, it.def);
         else if (it.ny) {
@@ -3137,6 +3155,9 @@
     },
 
     pickAt(x, y) {
+      if (Sky.NyVillage && typeof Sky.NyVillage.tryClearAt === 'function') {
+        try { if (Sky.NyVillage.tryClearAt(x, y)) return; } catch (e) { /* ignore */ }
+      }
       let o = S.obstacleAt ? S.obstacleAt(x, y) : null;
       if (o && o.kind === 'stump') { this.stripStumps(); o = null; }
       if (o) {
