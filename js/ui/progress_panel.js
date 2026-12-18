@@ -626,7 +626,7 @@
     } catch (e) { snowLine = ''; }
     return '<section class="pg-event" data-pg-sec="event">' +
       '<div class="pg-event-head"><span class="pg-card-ic">' + icon('gift') + '</span>' +
-        '<div class="pg-event-ttl"><b>Зимний караван</b><span>Снежные маяки · 20.12 — 14.01, догон до 18.01</span></div>' +
+        '<div class="pg-event-ttl"><b>Зимний караван</b><span>Снежные маяки · 18.12 — 14.01, догон до 18.01</span></div>' +
         pill + '</div>' +
       '<div class="pg-event-stats">' +
         '<div class="pg-event-stat"><span>Снежные двери</span><b>' + fmt(num(info.doorsClaimed, 0)) + ' / ' + fmt(num(info.doorsTotal, 25)) + '</b></div>' +

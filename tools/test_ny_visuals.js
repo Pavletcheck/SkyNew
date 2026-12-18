@@ -246,12 +246,12 @@ function makeEnv(opts) {
   const posFx = html.indexOf('js/core/holiday_fx.js');
   const posEvents = html.indexOf('js/ui/events.js');
   const posMain = html.indexOf('js/main.js');
-  ok('index: holiday_fx.js подключён с версией 20261218-4 после events.js и до main.js',
+  ok('index: holiday_fx.js подключён с версией 20261218-5 после events.js и до main.js',
     posFx > 0 && posEvents > 0 && posMain > 0 && posFx > posEvents && posFx < posMain &&
-    /src="js\/core\/holiday_fx\.js\?v=20261218-4"/.test(html),
+    /src="js\/core\/holiday_fx\.js\?v=20261218-5"/.test(html),
     { posEvents, posFx, posMain });
-  ok('версия не менялась: version.json=20261218-4, Config.VERSION=1',
-    JSON.parse(read('version.json')).version === '20261218-4' &&
+  ok('версия не менялась: version.json=20261218-5, Config.VERSION=1',
+    JSON.parse(read('version.json')).version === '20261218-5' &&
     /VERSION:\s*1\b/.test(read('js/config.js')));
 
   const fxSrc = read('js/core/holiday_fx.js');
@@ -457,8 +457,8 @@ function makeEnv(opts) {
   ok('салют: вне годов события (31.12.2027) -> null',
     FX.fireworksKindAt(ms('2027-12-31T21:00:00+03:00')) === null);
   ok('окно события/приветствия: границы зимних дат',
-    FX.isWinterWindow(ms('2026-12-20T00:00:00+03:00')) === true &&
-    FX.isWinterWindow(ms('2026-12-19T23:59:59.999+03:00')) === false &&
+    FX.isWinterWindow(ms('2026-12-18T00:00:00+03:00')) === true &&
+    FX.isWinterWindow(ms('2026-12-17T23:59:59.999+03:00')) === false &&
     FX.isWinterWindow(ms('2027-01-14T23:59:59.999+03:00')) === true &&
     FX.isWinterWindow(ms('2027-01-15T00:00:00+03:00')) === false &&
     FX.isNewYearGreeting(ms('2026-12-20T00:00:00+03:00')) === false &&

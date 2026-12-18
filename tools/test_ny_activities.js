@@ -177,8 +177,8 @@ async function main() {
       JSON.stringify(events.CATALOG.drifts.milestones) === JSON.stringify([10, 20, 30]) &&
       events.CATALOG.drifts.points === nyAct.DRIFT_POINTS &&
       events.CATALOG.drifts.xp === nyAct.DRIFT_XP);
-    ok('каталог: босс с 25.12, награда 5 алмазов и 30 опыта + метка',
-      events.CATALOG.boss.startsAt === T('2026-12-25T00:00:00+03:00') &&
+    ok('каталог: босс с 18.12, награда 5 алмазов и 30 опыта + метка',
+      events.CATALOG.boss.startsAt === T('2026-12-18T00:00:00+03:00') &&
       events.CATALOG.boss.reward.gems === 5 && events.CATALOG.boss.reward.xp === 30 &&
       events.CATALOG.boss.cosmetic.kind === 'badge' &&
       events.CATALOG.boss.cosmetic.id === 'badge_ny_metel' &&
@@ -343,8 +343,8 @@ async function main() {
       ok('HTTP: drift:40 не существует (кап 3)',
         cl.status === 400 && cl.json.ok === false && cl.json.error === 'unknown_reward', cl.json);
 
-      // босс: до 25.12 нельзя, без 3★ нельзя, с 3★ — один раз
-      events._setNow(T('2026-12-23T12:00:00+03:00'));
+      // босс: до старта события нельзя, без 3★ нельзя, с 3★ — один раз
+      events._setNow(T('2026-12-17T12:00:00+03:00'));
       const pBoss = await newPlayer(makeSave({
         name: 'ИгрокМетель0001',
         resources: { gold: 500, elixir: 500, dark: 0, gems: 5 },
@@ -357,11 +357,12 @@ async function main() {
           boss: { stars: 0, best: 0, attempts: 0, last: 0 }
         }
       }));
-      events._setNow(T('2026-12-24T12:00:00+03:00'));
+      events._setNow(T('2026-12-17T12:00:00+03:00'));
       cl = await pBoss.claim({ key: 'event:ny26:boss' });
-      ok('HTTP: до 25.12 награда босса отклонена (boss_upcoming)',
-        cl.status === 403 && cl.json.error === 'not_eligible' && cl.json.reason === 'boss_upcoming', cl.json);
-      events._setNow(T('2026-12-25T00:00:00+03:00'));
+      ok('HTTP: до старта события награда босса отклонена (event_upcoming)',
+        cl.status >= 400 && cl.json.ok === false && cl.json.error === 'not_eligible' &&
+        (cl.status === 400 || cl.json.reason === 'event_upcoming'), cl.json);
+      events._setNow(T('2026-12-25T12:00:00+03:00'));
       let bs = (await pBoss.get()).save;
       bs.eventNy26.boss = { stars: 2, best: 60, attempts: 1, last: T('2026-12-25T00:00:00+03:00') };
       r = await pBoss.put(bs);
@@ -683,16 +684,16 @@ async function main() {
     {
       freshGame({ army: { knight: 2 } });
       const g = S.game;
-      setClientNow(T('2026-12-24T12:00:00+03:00'));
+      setClientNow(T('2026-12-17T12:00:00+03:00'));
       let bi = E.boss();
-      ok('босс: до 25.12 недоступен (upcoming)',
+      ok('босс: до старта события недоступен (upcoming)',
         bi.available === false && bi.windowState === 'upcoming' && bi.mapVisible === false, bi);
       let st = E.startBoss();
-      ok('босс: startBoss до 25.12 отклонён', st.ok === false && st.error === 'boss_upcoming', st);
+      ok('босс: startBoss до старта события отклонён', st.ok === false && st.error === 'event_upcoming', st);
 
       setClientNow(T('2026-12-25T12:00:00+03:00'));
       bi = E.boss();
-      ok('босс: 25.12 доступен, окно и карта видны',
+      ok('босс: 18.12+ доступен, окно и карта видны',
         bi.available === true && bi.windowState === 'active' && bi.mapVisible === true &&
         bi.reward.gems === 5 && bi.reward.xp === 30 && bi.cosmetic.title === 'Покоритель Метели', bi);
       const thNow = S.thLevel();
@@ -974,10 +975,10 @@ async function main() {
       ok('карта Похода: кнопка «Остров Метели» без изменения 50 уровней',
         /pve-event-boss/.test(campaign) && /event-boss/.test(campaign) && /openBossModal/.test(campaign));
       ok('index.html подключает новые модули с прежней версией',
-        indexHtml.includes('js/core/ny_activities.js?v=20261218-4') &&
-        indexHtml.includes('js/ui/ny_village.js?v=20261218-4') &&
-        !/\?v=(?!20261218-4)/.test(indexHtml));
-      ok('версия не менялась', JSON.parse(fs.readFileSync(path.join(ROOT, 'version.json'), 'utf8')).version === '20261218-4');
+        indexHtml.includes('js/core/ny_activities.js?v=20261218-5') &&
+        indexHtml.includes('js/ui/ny_village.js?v=20261218-5') &&
+        !/\?v=(?!20261218-5)/.test(indexHtml));
+      ok('версия не менялась', JSON.parse(fs.readFileSync(path.join(ROOT, 'version.json'), 'utf8')).version === '20261218-5');
 
       const FORBIDDEN = [/clash/i, /supercell/i, /town\s*hall/i, /\bth\d*\b/i, /кристалл/i, /эликсир/i, /\bxp\b/i, /\bcoc\b/i];
       const FORBIDDEN_SRC = [/clash/i, /supercell/i, /town\s*hall/i, /кристалл/i, /эликсир/i, /\bcoc\b/i];

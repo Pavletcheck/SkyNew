@@ -31,10 +31,10 @@
   const MSK_OFFSET_MS = 3 * 3600 * 1000;
   const MAX_EXTRA = 400;
 
-  const STARTS_AT = Date.parse('2026-12-20T10:00:00+03:00');
+  const STARTS_AT = Date.parse('2026-12-18T00:00:00+03:00');
   const ENDS_AT = Date.parse('2027-01-14T23:59:59.999+03:00');
   const CATCHUP_ENDS_AT = Date.parse('2027-01-18T23:59:59.999+03:00');
-  const DOORS_START_DAY = '2026-12-20';
+  const DOORS_START_DAY = '2026-12-18';
   const DOORS_COUNT = 25;
 
   const BASELINE_KEYS = ['attacks', 'wins', 'pvpWins', 'pveStars', 'pve3', 'buildLevels', 'tasks'];

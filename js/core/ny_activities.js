@@ -1,6 +1,6 @@
 /* SkyNew — клиентские активности события «Зимний караван / Снежные маяки»:
  *   • «Снежные сугробы» — 3 детерминированных сугроба в московский день;
- *   • «Остров Метели» — временный босс Похода 25.12.2026–14.01.2027 (МСК).
+ *   • «Остров Метели» — временный босс Похода 18.12.2026–14.01.2027 (МСК).
  *
  * Загружается после js/core/events.js и добавляет методы в Sky.Events:
  *   Sky.Events.drifts(save) / syncDrifts(save) / clearDrift(index)
@@ -30,7 +30,7 @@
   const MAX_COUNT = 100000;
   const MAX_TS = 4102444800000;
 
-  const BOSS_STARTS_AT = Date.parse('2026-12-25T00:00:00+03:00');
+  const BOSS_STARTS_AT = Date.parse('2026-12-18T00:00:00+03:00');
   const BOSS_KEY = 'event:ny26:boss';
   const BOSS_LEVEL_BASE = 900;
   const BOSS_REWARD = { gems: 5, gold: 0, elixir: 0, dark: 0, xp: 30 };

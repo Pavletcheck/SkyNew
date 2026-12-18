@@ -20,6 +20,7 @@ const ROOT = path.join(__dirname, '..');
 const PL = require('../server/plausibility.js');
 const DATA = PL.DATA;
 const { CloudStore, sha256 } = require('../server/cloud.js');
+const eventsModule = require('../server/events.js');
 const { createPaymentsServer } = require('../server/payments.js');
 
 let ok = 0;
@@ -436,6 +437,7 @@ function checkCheats() {
 
 /* ================= 4. Интеграция CloudStore / индексы / HTTP ================= */
 async function checkCloudIntegration() {
+  eventsModule._setNow(Date.parse('2026-12-17T12:00:00+03:00'));
   const dir = tmpDir();
   const orders = [];
   const pending = { list: function (player) { return player === globalThis.__buyer ? orders : []; } };

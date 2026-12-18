@@ -675,7 +675,7 @@
         if (st && typeof st.now === 'number' && isFinite(st.now)) now = st.now;
       }
     } catch (e) { /* ignore */ }
-    return now >= Date.parse('2026-12-20T00:00:00+03:00') &&
+    return now >= Date.parse('2026-12-18T00:00:00+03:00') &&
       now <= Date.parse('2027-01-14T23:59:59.999+03:00');
   }
   A.winterChime = function () {

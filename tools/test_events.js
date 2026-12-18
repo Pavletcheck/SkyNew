@@ -160,10 +160,10 @@ async function main() {
     /* 1. Каталог и окно по Москве                                      */
     /* ================================================================ */
     ok('id события ny2026', events.EVENT_ID === 'ny2026' && events.CATALOG.id === 'ny2026');
-    ok('25 дверей с 20.12 по 13.01',
+    ok('25 дверей с 18.12 по 11.01',
       events.doors.length === 25 &&
-      events.doors[0].dayKey === '2026-12-20' &&
-      events.doors[24].dayKey === '2027-01-13');
+      events.doors[0].dayKey === '2026-12-18' &&
+      events.doors[24].dayKey === '2027-01-11');
     const doorGems = events.doors.reduce((s, d) => s + d.reward.gems, 0);
     const doorXp = events.doors.reduce((s, d) => s + d.reward.xp, 0);
     const doorCos = events.doors.filter((d) => d.cosmetic);
@@ -211,9 +211,8 @@ async function main() {
 
     const T = (s) => Date.parse(s);
     const phases = [
-      ['2026-12-19T23:59:59+03:00', 'upcoming'],
-      ['2026-12-20T09:59:59+03:00', 'upcoming'],
-      ['2026-12-20T10:00:00+03:00', 'active'],
+      ['2026-12-17T23:59:59+03:00', 'upcoming'],
+      ['2026-12-18T00:00:00+03:00', 'active'],
       ['2026-12-31T23:59:59+03:00', 'active'],
       ['2027-01-01T00:00:00+03:00', 'active'],
       ['2027-01-14T23:59:59+03:00', 'active'],
@@ -320,11 +319,11 @@ async function main() {
 
     try {
       /* /time и /economy/time отдают event */
-      setNow(T('2026-12-20T10:00:00+03:00'));
+      setNow(T('2026-12-18T00:00:00+03:00'));
       let r = await req('/time');
       ok('/time: поле event с фазой active', r.status === 200 && r.json.event &&
         r.json.event.id === 'ny2026' && r.json.event.phase === 'active' &&
-        r.json.event.dayKey === '2026-12-20', r.json && r.json.event);
+        r.json.event.dayKey === '2026-12-18', r.json && r.json.event);
       r = await req('/economy/time');
       ok('/economy/time: тоже отдаёт event', r.status === 200 && r.json.event &&
         r.json.event.id === 'ny2026', r.json && r.json.event);
@@ -337,7 +336,7 @@ async function main() {
       /* ---------- двери: будущую нельзя, повторную нельзя ---------- */
       const p1 = await newPlayer(makeSave({ name: 'ИгрокДвери0001' }));
       let cl = await p1.claim({ key: 'event:ny26:door:1' });
-      ok('дверь 1 в 20.12 10:00 открывается', cl.status === 200 && cl.json.ok === true &&
+      ok('дверь 1 в 18.12 открывается', cl.status === 200 && cl.json.ok === true &&
         cl.json.already === false && cl.json.reward.gems === events.doors[0].reward.gems, cl.json);
       let got = await p1.get();
       const afterDoor1 = clone(got.save);
@@ -353,7 +352,7 @@ async function main() {
         { before: gemsAfterDoor1, after: got.save.resources.gems });
 
       cl = await p1.claim({ key: 'event:ny26:door:2' });
-      ok('будущую дверь 2 нельзя в 20.12', cl.status === 403 && cl.json.ok === false &&
+      ok('будущую дверь 2 нельзя в 18.12', cl.status === 403 && cl.json.ok === false &&
         cl.json.error === 'not_eligible' && cl.json.reason === 'door_future', cl.json);
 
       /* kill switch отклоняет приём наград */
@@ -735,10 +734,10 @@ async function main() {
       const offlineSave = makeSave({ name: 'ИгрокОфлайн001', rewardLedger: {}, stats: { attacks: 0, wins: 0 } });
       const octx = loadClientEventStack(offlineSave);
       const OEv = octx.Sky.Events;
-      const activeNow = T('2026-12-21T12:00:00+03:00');
+      const activeNow = T('2026-12-19T12:00:00+03:00');
       OEv._setStateForTests({
         id: 'ny2026', enabled: true, phase: 'active', now: activeNow,
-        dayKey: '2026-12-21', startsAt: events.STARTS_AT, endsAt: events.ENDS_AT,
+        dayKey: '2026-12-19', startsAt: events.STARTS_AT, endsAt: events.ENDS_AT,
         catchupEndsAt: events.CATCHUP_ENDS_AT
       }, Date.now());
       const gemsBeforeOffline = offlineSave.resources.gems;
@@ -953,7 +952,7 @@ async function main() {
       ok('index.html подключает новые модули и стили',
         indexHtml.includes('js/core/cosmetics.js') && indexHtml.includes('js/core/events.js') &&
         indexHtml.includes('js/ui/events.js') && indexHtml.includes('css/events.css'));
-      ok('index.html: версия не менялась', (indexHtml.match(/\?v=20261218-4/g) || []).length > 20);
+      ok('index.html: версия не менялась', (indexHtml.match(/\?v=20261218-5/g) || []).length > 20);
       ok('PAYMENTS.web остаётся false',
         /web:\s*false/.test(fs.readFileSync(path.join(ROOT, 'js/config.js'), 'utf8')));
     } finally {

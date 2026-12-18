@@ -32,7 +32,7 @@
   const LOADER_ID = 'sky-ny-loader-deco';
   const TAU = Math.PI * 2;
 
-  const WINTER_START = Date.parse('2026-12-20T00:00:00+03:00');
+  const WINTER_START = Date.parse('2026-12-18T00:00:00+03:00');
   const WINTER_END = Date.parse('2027-01-14T23:59:59.999+03:00');
 
   const FW_COLORS = ['#ffd257', '#ff6b8a', '#7fd8ff', '#b48cff', '#8dff9e', '#ffb347'];

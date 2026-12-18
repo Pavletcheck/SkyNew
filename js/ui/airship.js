@@ -59,7 +59,7 @@
       var FX = window.Sky && window.Sky.HolidayFX;
       if (FX && typeof FX.isWinterWindow === 'function') return !!FX.isWinterWindow(t);
     } catch (e) { /* fallback ниже */ }
-    return t >= Date.parse('2026-12-20T00:00:00+03:00') && t <= Date.parse('2027-01-14T23:59:59.999+03:00');
+    return t >= Date.parse('2026-12-18T00:00:00+03:00') && t <= Date.parse('2027-01-14T23:59:59.999+03:00');
   }
   function nyGreetingNow() {
     if (nyKilled()) return false;

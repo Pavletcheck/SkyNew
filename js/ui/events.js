@@ -115,7 +115,7 @@
   function headerHTML(state) {
     const label = phaseLabel(state.phase);
     return '<div class="ev-head">' +
-      '<div class="ev-head-main"><b>Снежные маяки</b><span>20.12.2026 — 14.01.2027 · догон до 18.01.2027</span></div>' +
+      '<div class="ev-head-main"><b>Снежные маяки</b><span>18.12.2026 — 14.01.2027 · догон до 18.01.2027</span></div>' +
       '<span class="ev-phase ev-phase-' + esc(state.phase) + '">' + esc(label) + '</span>' +
       '</div>' +
       '<div class="ev-subline">' + icon('clock') + '<span>' + esc(phaseLine(state)) + '</span></div>';
@@ -167,7 +167,7 @@
         '</button>';
     }).join('');
     return '<div class="ev-note">' + icon('gift') +
-      '<span>25 бесплатных дверей с 20.12 по 13.01. Пропущенную дверь можно открыть в любой день до 18.01 — без штрафов. ' +
+      '<span>25 бесплатных дверей с 18.12 по 11.01. Пропущенную дверь можно открыть в любой день до 18.01 — без штрафов. ' +
       'Открыто: <b>' + openCount + ' / 25</b>' + (availCount > 0 ? ' · Доступно: <b>' + availCount + '</b>' : '') + '.</span></div>' +
       '<div class="ev-door-grid" role="group" aria-label="Снежные двери">' + cells + '</div>' +
       '<div class="ev-tip">' + icon('star') + '<span>Награды фиксированные: алмазы, опыт, немного ресурсов и косметика. Будущие двери открываются по московскому времени.</span></div>';
@@ -316,7 +316,7 @@
   function bossStatusText(bs, state) {
     if (!state.enabled || state.phase === 'disabled') return 'Событие сейчас недоступно.';
     if (state.phase === 'ended') return 'Событие завершено.';
-    if (bs.windowState === 'upcoming') return 'Откроется 25.12.2026 по МСК.';
+    if (bs.windowState === 'upcoming') return 'Откроется 18.12.2026 по МСК.';
     if (bs.windowState === 'catchup') {
       if (bs.ready) return 'Догон: забери награду за 3★.';
       if (bs.claimed) return 'Догон награды: всё получено.';
@@ -392,7 +392,7 @@
     const bossCard = '<div class="ev-act ev-act-boss' + (bs.ready ? ' ready' : '') + (bs.available ? ' open' : '') + '">' +
       '<div class="ev-act-head"><span class="ev-act-ico">' + icon('swords') + '</span>' +
         '<div class="ev-act-ttl"><b>Остров Метели</b>' +
-          '<span>Временный босс Похода · 25.12.2026 — 14.01.2027</span></div></div>' +
+          '<span>Временный босс Похода · 18.12.2026 — 14.01.2027</span></div></div>' +
       bossCardBodyHTML(bs) +
       '<div class="ev-act-note">' + esc(bossStatusText(bs, state)) +
         (bs.claimed ? ' Награда за первое 3★ уже получена.' : '') + '</div>' +
@@ -676,7 +676,7 @@
       '<div class="ev-act ev-act-boss' + (bs.ready ? ' ready' : '') + (bs.available ? ' open' : '') + '">' +
         '<div class="ev-act-head"><span class="ev-act-ico">' + icon('swords') + '</span>' +
           '<div class="ev-act-ttl"><b>Остров Метели</b>' +
-            '<span>Временный босс Похода · 25.12.2026 — 14.01.2027</span></div></div>' +
+            '<span>Временный босс Похода · 18.12.2026 — 14.01.2027</span></div></div>' +
         bossCardBodyHTML(bs) +
         '<div class="ev-act-note">' + esc(bossStatusText(bs, state)) + '</div>' +
       '</div>' +

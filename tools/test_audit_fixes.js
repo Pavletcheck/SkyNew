@@ -306,15 +306,15 @@ async function main() {
         at: T('2026-12-21T12:00:00+03:00'),
         boss: { stars: 3, best: 100, attempts: 1, last: T('2026-12-21T12:00:00+03:00') }
       });
-      const fbRes = plausibility.evaluateSave(forgeBoss, { nowMs: T('2026-12-21T12:00:00+03:00') });
+      const fbRes = plausibility.evaluateSave(forgeBoss, { nowMs: T('2026-12-17T12:00:00+03:00') });
       ok('plausibility: boss.stars=3 до старта босса помечается event_boss',
         fbRes.flags.includes('event_boss'), fbRes);
 
       const forgeShared = clone(legacy);
       forgeShared.eventNy26 = validEvent({
-        at: T('2026-12-18T12:00:00+03:00'), shared: true
+        at: T('2026-12-17T12:00:00+03:00'), shared: true
       });
-      const fsRes = plausibility.evaluateSave(forgeShared, { nowMs: T('2026-12-18T12:00:00+03:00') });
+      const fsRes = plausibility.evaluateSave(forgeShared, { nowMs: T('2026-12-17T12:00:00+03:00') });
       ok('plausibility: shared=true вне окна события помечается event_shared',
         fsRes.flags.includes('event_shared'), fsRes);
 
@@ -477,7 +477,8 @@ async function main() {
 
     try {
       /* ---------- P0-1/P0-2: поддельный rewardLedger не даёт already/наград ---------- */
-      events._setNow(T('2026-12-21T12:00:00+03:00'));
+      fakeNow = T('2026-12-19T12:00:00+03:00');
+      events._setNow(fakeNow);
       {
         const p = await newPlayer(makeSave({
           name: 'ФейкЛеджер1',
@@ -485,7 +486,7 @@ async function main() {
           rewardLedger: {
             'event:ny26:door:2': { at: fakeNow, reward: { gems: 1, xp: 20 } },
             'event:ny26:door:3': { at: fakeNow, reward: { gems: 2, xp: 20 } },
-            'streak:2026-12-20:6': { at: T('2026-12-20T10:00:00+03:00'), reward: { gems: 5, xp: 25 } }
+            'streak:2026-12-18:1': { at: T('2026-12-18T10:00:00+03:00'), reward: { gems: 1, xp: 5 } }
           }
         }));
         const trustRec = server.cloud._read(p.player).trust;
@@ -599,6 +600,8 @@ async function main() {
         r = await pDriftCheat.claim({ key: 'event:ny26:door:1' });
         ok('claim с поддельным drifts.total → 403 flagged', r.status === 403 && r.json.error === 'flagged', r.json);
 
+        fakeNow = T('2026-12-17T12:00:00+03:00');
+        events._setNow(fakeNow);
         const pBossCheat = await newPlayer(makeSave({
           name: 'ЧитБосс000001',
           eventNy26: validEvent({
@@ -607,19 +610,21 @@ async function main() {
           })
         }));
         rec = server.cloud._read(pBossCheat.player);
-        ok('boss.stars=3 до 25.12 помечается event_boss',
+        ok('boss.stars=3 до старта босса помечается event_boss',
           !!(rec.trust && rec.trust.flags.includes('event_boss')), rec.trust);
-        r = await pBossCheat.claim({ key: 'event:ny26:door:1' });
-        ok('claim с поддельным boss.stars → 403 flagged', r.status === 403 && r.json.error === 'flagged', r.json);
 
-        events._setNow(T('2026-12-18T12:00:00+03:00'));
         const pSharedCheat = await newPlayer(makeSave({
           name: 'ЧитШаринг0001',
-          eventNy26: validEvent({ at: T('2026-12-18T12:00:00+03:00'), shared: true })
+          eventNy26: validEvent({ at: fakeNow, shared: true })
         }));
         rec = server.cloud._read(pSharedCheat.player);
         ok('shared=true вне окна события помечается event_shared',
           !!(rec.trust && rec.trust.flags.includes('event_shared')), rec.trust);
+
+        fakeNow = T('2026-12-18T12:00:00+03:00');
+        events._setNow(fakeNow);
+        r = await pBossCheat.claim({ key: 'event:ny26:door:1' });
+        ok('claim с поддельным boss.stars → 403 flagged', r.status === 403 && r.json.error === 'flagged', r.json);
         r = await pSharedCheat.claim({ key: 'event:ny26:door:1' });
         ok('claim с поддельным shared вне окна отклонён (flagged/not_eligible)',
           r.status >= 400 && r.json.ok === false &&
@@ -627,7 +632,8 @@ async function main() {
           { r: r.json, trust: server.cloud._read(pSharedCheat.player).trust });
         const gShared = await pSharedCheat.get();
         ok('поддельный shared не начислил награду', gShared.json.save.resources.gems === 100);
-        events._setNow(T('2026-12-21T12:00:00+03:00'));
+        fakeNow = T('2026-12-21T12:00:00+03:00');
+        events._setNow(fakeNow);
       }
 
       /* ---------- P0-2: dailyPrizeAlready/onboardClaims/validate ---------- */
@@ -877,7 +883,7 @@ async function main() {
       ok('client disabled: claimDoor → event_disabled', r.ok === false && r.error === 'event_disabled', r);
       r = await E.claimTier(1);
       ok('client disabled: claimTier → event_disabled', r.ok === false && r.error === 'event_disabled', r);
-      E._setStateForTests({ id: 'ny2026', enabled: true, phase: 'upcoming', now: T('2026-12-19T12:00:00+03:00') }, Date.now());
+      E._setStateForTests({ id: 'ny2026', enabled: true, phase: 'upcoming', now: T('2026-12-17T12:00:00+03:00') }, Date.now());
       r = await E.claimDoor(1);
       ok('client upcoming: claimDoor → event_upcoming', r.ok === false && r.error === 'event_upcoming', r);
       E._setStateForTests({ id: 'ny2026', enabled: true, phase: 'ended', now: T('2027-01-20T12:00:00+03:00') }, Date.now());
