@@ -1,8 +1,9 @@
-/* SkyNew — окно события «Зимний караван / Снежные маяки» (ny2026):
- * Снежные двери, трек «Снежные маяки», коллекция «Снежинки архипелага»
- * и «Небесная летопись 2026». Одноразовое приветствие идёт через общую
- * очередь UI.enqueueNotice (id event-ny26-intro). Canvas-визуал (снег,
- * ёлка, фейерверки) — отдельная волна; здесь только хуки и body-классы.
+/* SkyNew — окно сезона «Зимний караван / Снежные маяки» (ny2026) и
+ * сезонной косметики (Sky.Season): Снежные двери, трек «Снежные маяки»,
+ * коллекция «Снежинки архипелага», «Небесная летопись 2026» и вкладка «Сезон».
+ * Открывается отдельной кнопкой-ёлочкой в HUD. Одноразовое приветствие идёт
+ * через общую очередь UI.enqueueNotice (id event-ny26-intro). Canvas-визуал
+ * (снег, ёлка, фейерверки) — отдельная волна; здесь только хуки и body-классы.
  */
 (function () {
   'use strict';
@@ -24,6 +25,18 @@
       ? Sky.State.formatNumber(n || 0) : String(Math.floor(Number(n) || 0));
   }
   function safe(fn, dflt) { try { const r = fn(); return r == null ? dflt : r; } catch (e) { return dflt; } }
+  function num(v, dflt) {
+    const n = Number(v);
+    return isFinite(n) ? n : (dflt == null ? 0 : dflt);
+  }
+  function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+  function cosmeticSourceLabel(source) {
+    if (source === 'season') return 'сезон';
+    if (source === 'event') return 'событие';
+    if (source === 'rating') return 'рейтинг';
+    if (source === 'retention') return 'удержание';
+    return '';
+  }
   function sfx(name) {
     try { if (Sky.Audio && Sky.Audio.play) Sky.Audio.play(name || 'click'); } catch (e) { /* ignore */ }
   }
@@ -93,6 +106,7 @@
     if (s === 'track' || s === 'beacons' || s === 'majaki') return 'track';
     if (s === 'snow' || s === 'collection' || s === 'snowflakes') return 'snow';
     if (s === 'yearbook' || s === 'letopis' || s === 'chronicle') return 'yearbook';
+    if (s === 'season' || s === 'cosmetics' || s === 'cosmetic') return 'season';
     return 'doors';
   }
 
@@ -127,7 +141,8 @@
       { id: 'activities', label: 'Активности', icon: 'swords' },
       { id: 'track', label: 'Маяки', icon: 'star' },
       { id: 'snow', label: 'Снежинки', icon: 'compass' },
-      { id: 'yearbook', label: 'Летопись', icon: 'quest' }
+      { id: 'yearbook', label: 'Летопись', icon: 'quest' },
+      { id: 'season', label: 'Сезон', icon: 'medal' }
     ];
     return '<div class="ev-tabs" role="tablist" aria-label="Разделы события">' +
       tabs.map(function (t) {
@@ -440,8 +455,375 @@
       '</div>';
   }
 
+  /* Сводка события, перенесённая из карточки «Зимний караван» хаба «Награды». */
+  function overviewHTML(state) {
+    const ev = Ev();
+    if (!ev || typeof ev.readySummary !== 'function') return '';
+    const info = safe(function () { return ev.readySummary(); }, null);
+    if (!info || !info.enabled) return '';
+    const phase = (state && state.phase) || info.phase || 'active';
+    if (phase === 'disabled') return '';
+    const pill = phase === 'upcoming'
+      ? '<span class="ev-pill">Скоро</span>'
+      : (phase === 'ended' ? '<span class="ev-pill">Завершено</span>'
+        : (info.ready > 0
+          ? '<span class="ev-pill ev-pill-ready">Награды: ' + fmt(num(info.ready, 0)) + '</span>'
+          : (phase === 'catchup' ? '<span class="ev-pill ev-pill-warn">Догон</span>'
+            : '<span class="ev-pill">Идёт</span>')));
+    const yb = info.yearbookClaimed ? 'Получено' : (info.shared ? 'Можно забрать' : 'Доступна');
+    const driftsVal = fmt(num(info.driftsToday, 0)) + '/' + fmt(num(info.driftsPerDay, 3)) +
+      ' · всего ' + fmt(num(info.driftsTotal, 0));
+    const bossVal = info.bossClaimed ? 'Покорён'
+      : (fmt(num(info.bossStars, 0)) + '/3★' + (info.bossAvailable ? ' · доступен' : ''));
+    let snowLine = '';
+    try {
+      const unread = (Sky.Snowball && typeof Sky.Snowball.unread === 'function')
+        ? Math.max(0, Number(Sky.Snowball.unread()) || 0) : 0;
+      if (unread > 0) {
+        snowLine = '<div class="ev-overview-stat"><span>Снежки от соперников</span><b>' +
+          fmt(unread) + '</b></div>';
+      }
+    } catch (e) { snowLine = ''; }
+    return '<section class="ev-overview" data-ev-sec="overview" aria-label="Сводка сезона">' +
+      '<div class="ev-overview-head"><span class="ev-overview-ic">' + icon('gift') + '</span>' +
+        '<div class="ev-overview-ttl"><b>Зимний караван</b>' +
+          '<span>Снежные маяки · 18.12 — 14.01, догон до 18.01</span></div>' + pill + '</div>' +
+      '<div class="ev-overview-stats">' +
+        '<div class="ev-overview-stat"><span>Снежные двери</span><b>' + fmt(num(info.doorsClaimed, 0)) + ' / ' + fmt(num(info.doorsTotal, 25)) + '</b></div>' +
+        '<div class="ev-overview-stat"><span>Снежные маяки</span><b>' + fmt(num(info.points, 0)) + ' очков · ' + fmt(num(info.tier, 0)) + '/' + fmt(num(info.tiersTotal, 9)) + '</b></div>' +
+        '<div class="ev-overview-stat"><span>Снежинки</span><b>' + fmt(num(info.snowClaimed, 0)) + ' / ' + fmt(num(info.snowTotal, 6)) + '</b></div>' +
+        '<div class="ev-overview-stat"><span>Летопись 2026</span><b>' + esc(yb) + '</b></div>' +
+        '<div class="ev-overview-stat"><span>Сугробы</span><b>' + esc(driftsVal) + '</b></div>' +
+        '<div class="ev-overview-stat"><span>Остров Метели</span><b>' + esc(bossVal) + '</b></div>' +
+        snowLine +
+      '</div></section>';
+  }
+
+  /* ================================================================
+     Сезонная косметика (перенесено из вкладки «Награды» хаба)
+     ================================================================ */
+  function seasonNumber(Sn, g) {
+    let v = Sn.number != null ? Sn.number
+      : (Sn.season != null ? Sn.season
+        : (Sn.currentSeason != null ? Sn.currentSeason
+          : (Sn.current != null ? Sn.current : 1)));
+    if (typeof v === 'function') v = safe(function () { return v.call(Sn, g); }, 1);
+    if (typeof v === 'function') v = safe(function () { return v(g); }, 1);
+    if (v && typeof v === 'object') v = v.number != null ? v.number : (v.id != null ? v.id : 1);
+    return v == null ? 1 : v;
+  }
+
+  function seasonItems(Sn, meta) {
+    if (!Sn) return [];
+    let arr = null;
+    if (meta && Array.isArray(meta.items)) arr = meta.items;
+    else if (meta && Array.isArray(meta.track)) arr = meta.track;
+    if (!arr) {
+      arr = Sn.items;
+      if (typeof arr === 'function') arr = safe(function () { return Sn.items(); }, []);
+      if (!Array.isArray(arr) && Array.isArray(Sn.list)) arr = Sn.list;
+    }
+    if (!Array.isArray(arr)) return [];
+    const out = [];
+    arr.forEach(function (x) {
+      if (!x || x.id == null) return;
+      const id = String(x.id);
+      const points = x.points != null ? x.points
+        : (x.threshold != null ? x.threshold : (x.need != null ? x.need : x.goal));
+      out.push({
+        id: id,
+        kind: x.kind ? String(x.kind) : 'title',
+        title: String(x.title || x.name || id),
+        desc: String(x.desc || x.description || ''),
+        icon: x.icon ? String(x.icon) : 'star',
+        need: points != null ? num(points, 0) : null,
+        points: points != null ? num(points, 0) : null
+      });
+    });
+    return out;
+  }
+
+  function seasonInfo() {
+    const Sn = Sky.Season;
+    if (!Sn || typeof Sn !== 'object') return null;
+    const g = game() || {};
+    const meta = (typeof Sn.seasonInfo === 'function')
+      ? safe(function () { return Sn.seasonInfo(); }, null) : null;
+    const items = seasonItems(Sn, meta);
+    const unlocked = new Set();
+    const addUnlocked = function (v) {
+      if (v == null) return;
+      if (typeof v === 'string' || typeof v === 'number') { unlocked.add(String(v)); return; }
+      if (Array.isArray(v)) {
+        v.forEach(function (x) {
+          if (x == null) return;
+          if (typeof x === 'object') { if (x.id != null) unlocked.add(String(x.id)); }
+          else unlocked.add(String(x));
+        });
+        return;
+      }
+      if (typeof v === 'object') {
+        if (typeof v.has === 'function') {
+          items.forEach(function (it) {
+            try { if (v.has(it.id)) unlocked.add(it.id); } catch (e) { /* ignore */ }
+          });
+          return;
+        }
+        for (const k in v) {
+          if (!Object.prototype.hasOwnProperty.call(v, k) || !v[k]) continue;
+          unlocked.add(typeof v[k] === 'string' ? v[k] : k);
+        }
+      }
+    };
+    if (typeof Sn.unlocked === 'function') {
+      addUnlocked(safe(function () { return Sn.unlocked(g); }, null));
+    }
+    if (typeof Sn.isUnlocked === 'function') {
+      items.forEach(function (it) {
+        if (unlocked.has(it.id)) return;
+        const ok = safe(function () { return Sn.isUnlocked(it.id, g); }, false) ||
+          safe(function () { return Sn.isUnlocked(it, g); }, false);
+        if (ok) unlocked.add(it.id);
+      });
+    }
+    const Cos = Sky.Cosmetics;
+    if (Cos && typeof Cos.unlocked === 'function') {
+      const all = safe(function () { return Cos.unlocked(g); }, null);
+      if (Array.isArray(all)) {
+        all.forEach(function (x) {
+          if (x == null) return;
+          if (typeof x === 'object') { if (x.id != null) unlocked.add(String(x.id)); }
+          else unlocked.add(String(x));
+        });
+      } else if (all && typeof all === 'object') {
+        addUnlocked(all);
+      }
+    }
+
+    let value = 0, goal = 0, pct = 0, hasTrack = false;
+    let track = null;
+    if (typeof Sn.progressFor === 'function') {
+      value = Math.max(0, num(safe(function () { return Sn.progressFor(g); }, 0), 0));
+      hasTrack = true;
+    } else if (typeof Sn.trackFor === 'function') {
+      track = safe(function () { return Sn.trackFor(g); }, null);
+      hasTrack = track != null;
+      if (typeof track === 'number') {
+        value = Math.max(0, num(track, 0));
+      } else if (track && typeof track === 'object') {
+        value = Math.max(0, num(
+          track.value != null ? track.value
+            : (track.score != null ? track.score
+              : (track.progress != null ? track.progress
+                : (track.points != null ? track.points : track.count))), 0));
+        goal = Math.max(0, num(
+          track.goal != null ? track.goal
+            : (track.max != null ? track.max
+              : (track.target != null ? track.target : track.next)), 0));
+        pct = track.pct != null ? clamp(num(track.pct, 0), 0, 100)
+          : (goal > 0 ? clamp(Math.round(value / goal * 100), 0, 100)
+            : (track.maxed ? 100 : 0));
+      }
+      let trackUnlocked = null;
+      if (track && typeof track === 'object' && track.unlocked != null) trackUnlocked = track.unlocked;
+      if (trackUnlocked != null) addUnlocked(trackUnlocked);
+    }
+    if (hasTrack && goal <= 0) {
+      const thresholds = items.map(function (it) { return it.points; })
+        .filter(function (n) { return n != null && n > 0; })
+        .sort(function (a, b) { return a - b; });
+      const maxPts = thresholds.length ? thresholds[thresholds.length - 1] : 0;
+      const nextPts = thresholds.find(function (n) { return n > value; });
+      goal = nextPts != null ? nextPts : maxPts;
+      pct = goal > 0 ? clamp(Math.round(value / goal * 100), 0, 100)
+        : (maxPts > 0 && value >= maxPts ? 100 : 0);
+    }
+    let sel = '';
+    const CosSel = Sky.Cosmetics;
+    if (CosSel && typeof CosSel.selected === 'function') {
+      const csel = safe(function () { return CosSel.selected(g); }, null);
+      if (csel && typeof csel.title === 'string') sel = csel.title;
+    }
+    if (!sel && typeof Sn.selectedTitle === 'function') {
+      const t = safe(function () { return Sn.selectedTitle(g); }, null);
+      if (typeof t === 'string') sel = t;
+    } else if (!sel && g && g.cosmetics && typeof g.cosmetics === 'object' &&
+               typeof g.cosmetics.title === 'string') {
+      const it = items.find(function (x) { return x.id === g.cosmetics.title; });
+      sel = (it && (!it.kind || it.kind === 'title')) ? g.cosmetics.title : '';
+    }
+    const seasonNum = (meta && meta.number != null && Sn.number == null && Sn.season == null)
+      ? meta.number : seasonNumber(Sn, g);
+    return {
+      number: seasonNum,
+      title: meta && meta.title ? String(meta.title) : '',
+      items: items,
+      unlocked: unlocked,
+      track: track,
+      value: value,
+      goal: goal,
+      pct: pct,
+      selected: sel,
+      hasTrack: hasTrack
+    };
+  }
+
+  function seasonCardHTML() {
+    const info = seasonInfo();
+    if (!info) {
+      return '<div class="ev-note">' + icon('star') +
+        '<span>Косметические награды сезона появятся позже.</span></div>';
+    }
+    const g = game() || {};
+    const selCos = (Sky.Cosmetics && typeof Sky.Cosmetics.selected === 'function')
+      ? safe(function () { return Sky.Cosmetics.selected(g); }, null) : null;
+    const list = info.items.length
+      ? info.items.map(function (it) {
+        const open = info.unlocked.has(it.id);
+        const kind = it.kind || 'title';
+        const active = selCos ? selCos[kind] === it.id : info.selected === it.id;
+        const kindLabel = kind === 'badge' ? 'Метка' : (kind === 'frame' ? 'Рамка' : 'Титул');
+        let side;
+        if (active) {
+          side = '<button type="button" class="btn btn-dark ev-season-btn" data-ev-action="season-select"' +
+            ' data-id="' + esc(it.id) + '" data-kind="' + esc(kind) + '" data-focus-key="ev-season-' + esc(it.id) + '"' +
+            ' aria-pressed="true" aria-label="' + esc('Снять: ' + it.title) + '">' +
+            icon('check') + '<span>Снять</span></button>';
+        } else if (open) {
+          side = '<button type="button" class="btn btn-green ev-season-btn" data-ev-action="season-select"' +
+            ' data-id="' + esc(it.id) + '" data-kind="' + esc(kind) + '" data-focus-key="ev-season-' + esc(it.id) + '"' +
+            ' aria-pressed="false">' +
+            icon('star') + '<span>' + kindLabel + '</span></button>';
+        } else {
+          side = '<span class="ev-state lock">' + icon('lock') + '<span>Закрыто</span></span>';
+        }
+        return '<div class="ev-season-item' + (open ? ' ready' : '') + (active ? ' got' : '') + '">' +
+          '<span class="ev-season-ico">' + icon(it.icon || 'star') + '</span>' +
+          '<div class="ev-season-main">' +
+            '<div class="ev-season-name">' + esc(it.title) + '</div>' +
+            (it.desc ? '<div class="ev-season-desc"><span>' + esc(it.desc) + '</span></div>' : '') +
+          '</div>' +
+          '<div class="ev-season-side">' + side + '</div>' +
+          '</div>';
+      }).join('')
+      : '<div class="ev-note"><span>Косметические награды сезона появятся позже.</span></div>';
+    let extraSelHTML = '';
+    const Cos = Sky.Cosmetics;
+    if (info.selected && !info.items.some(function (it) { return it.id === info.selected; }) &&
+        Cos && typeof Cos.item === 'function') {
+      const sit = safe(function () { return Cos.item(info.selected); }, null);
+      if (sit && sit.kind === 'title') {
+        const src = cosmeticSourceLabel(sit.source);
+        extraSelHTML = '<div class="ev-season-item got" data-ev-season-extra="1">' +
+          '<span class="ev-season-ico">' + icon('star') + '</span>' +
+          '<div class="ev-season-main">' +
+            '<div class="ev-season-name">' + esc(sit.title) + '</div>' +
+            '<div class="ev-season-desc"><span>Выбранный титул' + (src ? ' · ' + esc(src) : '') + '</span></div>' +
+          '</div>' +
+          '<div class="ev-season-side">' +
+            '<button type="button" class="btn btn-dark ev-season-btn" data-ev-action="season-select"' +
+            ' data-id="' + esc(sit.id) + '" data-kind="title" data-focus-key="ev-season-' + esc(sit.id) + '"' +
+            ' aria-pressed="true" aria-label="' + esc('Снять: ' + sit.title) + '">' +
+            icon('check') + '<span>Снять</span></button>' +
+          '</div></div>';
+      }
+    }
+    const trackLine = info.hasTrack
+      ? '<div class="ev-season-meta"><span>Активность: ' + fmt(info.value) +
+          (info.goal > 0 ? ' / ' + fmt(info.goal) : '') + '</span>' +
+          '<span>' + info.unlocked.size + ' / ' + info.items.length + ' открыто</span></div>' +
+        '<div class="ev-bar"><i style="width:' + clamp(info.pct, 0, 100) + '%"></i></div>'
+      : '<div class="ev-season-meta"><span>Открыто: ' + info.unlocked.size + ' / ' + info.items.length + '</span></div>';
+    let activeItem = info.selected
+      ? info.items.find(function (it) { return it.id === info.selected; }) : null;
+    if (!activeItem && info.selected && Cos && typeof Cos.item === 'function') {
+      activeItem = safe(function () { return Cos.item(info.selected); }, null);
+    }
+    return '<section class="ev-season" data-ev-sec="season">' +
+      '<div class="ev-season-head">' + icon('star') + '<b>Сезон ' + esc(String(info.number)) + '</b>' +
+        '<span>' + (info.title ? esc(info.title) : 'Бесплатная косметика') + '</span></div>' +
+      '<div class="ev-note">' + icon('star') +
+        '<span>Титул — только украшение, он не даёт преимуществ в бою.' +
+        (activeItem ? ' Сейчас выбран: <b>' + esc(activeItem.title) + '</b>.' : '') + '</span></div>' +
+      trackLine +
+      '<div class="ev-season-list">' + extraSelHTML + list + '</div>' +
+      '</section>';
+  }
+
+  function selectSeasonTitle(id, kindHint) {
+    const info = seasonInfo();
+    const g = game();
+    if (!info || !g) { toast('Сезон пока недоступен', 'bad', '#i-star'); return; }
+    const Sn = Sky.Season;
+    const Cos = Sky.Cosmetics;
+    let it = info.items.find(function (x) { return x.id === id; }) || null;
+    if (!it && id && Cos && typeof Cos.item === 'function') {
+      it = safe(function () { return Cos.item(id); }, null);
+    }
+    const kind = (it && it.kind) || kindHint || 'title';
+    const kindLabel = kind === 'badge' ? 'Метка' : (kind === 'frame' ? 'Рамка' : 'Титул');
+    const curSel = (Cos && typeof Cos.selected === 'function')
+      ? safe(function () { return Cos.selected(g); }, { title: null, badge: null, frame: null })
+      : { title: info.selected, badge: null, frame: null };
+    const clear = !id || curSel[kind] === id;
+    if (id && !clear) {
+      let unlocked = info.unlocked.has(id);
+      if (Cos && typeof Cos.unlocked === 'function') {
+        const all = safe(function () { return Cos.unlocked(g); }, null);
+        if (Array.isArray(all)) unlocked = all.indexOf(id) >= 0;
+      }
+      if (!unlocked) {
+        toast('Этот предмет ещё не открыт', 'bad', '#i-lock');
+        return;
+      }
+    }
+    if (Cos && typeof Cos.select === 'function') {
+      const r = safe(function () { return Sky.Cosmetics.select(g, kind, clear ? null : id); }, null);
+      if (!r || r.ok === false) {
+        const err = r && r.error;
+        toast(err === 'locked' ? 'Этот предмет ещё не открыт'
+          : (err === 'unknown' || err === 'bad_id' ? 'Такого предмета нет' : 'Не удалось выбрать предмет'),
+          'bad', '#i-star');
+        return;
+      }
+      try {
+        if (Sky.Track && typeof Sky.Track.event === 'function') {
+          Sky.Track.event('cosmetic_select', { kind: kind, id: clear ? '' : String(id || '').slice(0, 40), active: clear ? 0 : 1 });
+        }
+      } catch (e) { /* ignore */ }
+      toast(clear ? (kindLabel + ' снят') : (kindLabel + ' выбран: ' + (it ? it.title : id)), 'good', '#i-star');
+    } else if (kind === 'title' && Sn && typeof Sn.setTitle === 'function') {
+      const r = safe(function () { return Sn.setTitle(g, clear ? null : id); }, null);
+      if (!r || r.ok === false) {
+        const err = r && r.error;
+        toast(err === 'locked' ? 'Этот титул ещё не открыт'
+          : (err === 'unknown' || err === 'bad_id' ? 'Такого титула нет' : 'Не удалось выбрать титул'),
+          'bad', '#i-star');
+        return;
+      }
+      toast(clear ? 'Титул снят' : ('Титул выбран: ' + (it ? it.title : id)), 'good', '#i-star');
+    } else {
+      if (!g.cosmetics || typeof g.cosmetics !== 'object' || Array.isArray(g.cosmetics)) {
+        g.cosmetics = {};
+      }
+      if (clear) {
+        if (g.cosmetics[kind]) {
+          delete g.cosmetics[kind];
+          toast(kindLabel + ' снят', 'good', '#i-star');
+        }
+      } else {
+        g.cosmetics[kind] = id;
+        toast(kindLabel + ' выбран: ' + (it ? it.title : id), 'good', '#i-star');
+      }
+    }
+    sfx('click');
+    try { if (Sky.State && typeof Sky.State.changed === 'function') Sky.State.changed(); } catch (e) { /* ignore */ }
+    afterAction();
+  }
+
   function contentHTML() {
     const state = st();
+    if (activeTab === 'season') return seasonCardHTML();
     if (activeTab === 'activities') return snowballInboxHTML() + activitiesHTML(state);
     if (activeTab === 'track') return snowballInboxHTML() + trackHTML(state);
     if (activeTab === 'snow') return snowballInboxHTML() + snowHTML(state);
@@ -451,7 +833,7 @@
 
   function renderHTML() {
     const state = st();
-    return headerHTML(state) + tabsHTML(state) +
+    return headerHTML(state) + overviewHTML(state) + tabsHTML(state) +
       '<div class="ev-panel" role="tabpanel" id="ev-panel" aria-labelledby="ev-tab-' +
       activeTab + '" tabindex="0">' + contentHTML() + '</div>';
   }
@@ -519,7 +901,7 @@
     if (code === 'event_upcoming') return 'Событие ещё не началось';
     if (code === 'event_ended') return 'Событие завершено';
     if (code === 'event_disabled') return 'Событие сейчас недоступно';
-    if (code === 'boss_upcoming') return 'Остров Метели откроется 25 декабря';
+    if (code === 'boss_upcoming') return 'Остров Метели откроется 18 декабря';
     if (code === 'boss_closed') return 'Остров Метели уже закрыт';
     if (code === 'boss_stars') return 'Нужно первое прохождение на 3★';
     if (code === 'drift_total') return 'Нужно расчистить больше сугробов';
@@ -611,7 +993,7 @@
       if (r && r.error === 'army') {
         toast('Сначала обучи войска', 'bad', '#i-shield');
       } else if (r && r.error === 'boss_upcoming') {
-        toast('Остров Метели откроется 25 декабря', 'bad', '#i-clock');
+        toast('Остров Метели откроется 18 декабря', 'bad', '#i-clock');
       } else if (r && r.error === 'boss_closed') {
         toast('Остров Метели уже закрыт', 'bad', '#i-lock');
       } else if (r && r.error === 'event_disabled') {
@@ -871,6 +1253,10 @@
     if (action === 'yearbook') { claimYearbook(); return; }
     if (action === 'yearbook-share') { shareYearbook(); return; }
     if (action === 'share-done') { finishShare('manual'); return; }
+    if (action === 'season-select') {
+      selectSeasonTitle(target.getAttribute('data-id') || '', target.getAttribute('data-kind') || '');
+      return;
+    }
     if (action === 'drift-go') { goDriftAction(); return; }
     if (action === 'boss-start') { startBossAction(); return; }
     if (action === 'boss-claim') { claimBossRewardAction(); return; }
@@ -879,7 +1265,7 @@
     if (action === 'snowball-claim') { claimSnowballGem(); return; }
   }
 
-  const TAB_ORDER = ['doors', 'activities', 'track', 'snow', 'yearbook'];
+  const TAB_ORDER = ['doors', 'activities', 'track', 'snow', 'yearbook', 'season'];
 
   function switchTab(next, focus) {
     next = normalizeTab(next);
@@ -921,13 +1307,16 @@
     const ev = Ev();
     if (!ev) return false;
     const state = st();
-    if (!state.enabled || state.phase === 'disabled') {
-      toast('Событие сейчас недоступно', 'bad', '#i-lock');
-      return false;
+    let next = normalizeTab(view);
+    const disabled = !state.enabled || state.phase === 'disabled';
+    if (disabled) {
+      /* Косметика сезона доступна и при выключенном событии (ёлочка ведёт на «Сезон»). */
+      if (next === 'season' || (opts && opts.from === 'hud-tree')) next = 'season';
+      else { toast('Событие сейчас недоступно', 'bad', '#i-lock'); return false; }
+    } else {
+      if (ev.ensureBaseline) { try { ev.ensureBaseline(); } catch (e) { /* ignore */ } }
+      if (ev.syncDrifts) { try { ev.syncDrifts(); } catch (e) { /* ignore */ } }
     }
-    if (ev.ensureBaseline) { try { ev.ensureBaseline(); } catch (e) { /* ignore */ } }
-    if (ev.syncDrifts) { try { ev.syncDrifts(); } catch (e) { /* ignore */ } }
-    const next = normalizeTab(view);
     const wasOpen = !!(modalEl && modalEl.isConnected && bodyEl);
     if (wasOpen) {
       activeTab = next;
@@ -941,8 +1330,8 @@
     if (activeTab === 'yearbook') track('event_yearbook_open', { phase: state.phase });
     sfx('open');
     const panel = UI.modal({
-      title: 'Зимний караван',
-      icon: '#i-gift',
+      title: 'Зимний сезон',
+      icon: '#i-tree',
       bodyHTML: renderHTML(),
       actions: [{ label: 'Понятно', kind: 'primary', icon: '#i-check' }],
       dismissible: true
@@ -1017,7 +1406,7 @@
       icon: '#i-gift',
       bodyHTML: '<div class="ev-intro">' +
         '<div class="ev-intro-lead">' + icon('gift') + '<b>Снежные маяки уже ждут на острове!</b></div>' +
-        '<p>С 20 декабря по 14 января идёт бесплатное событие: 25 «Снежных дверей», трек «Снежные маяки», ' +
+        '<p>С 18 декабря по 14 января идёт бесплатное событие: 25 «Снежных дверей», трек «Снежные маяки», ' +
         'коллекция «Снежинки архипелага» и «Небесная летопись 2026».</p>' +
         '<p>Пропущенные двери можно открыть в любой день до 18 января — без штрафов. ' +
         'Все награды фиксированные, без покупок и случайности.</p>' +

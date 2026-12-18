@@ -344,8 +344,10 @@
     const orderPick = !order.picked;
     const councilCount = dailyReady.length + weeklyReady.length + (orderReady ? 1 : 0);
     const councilGems = dailyGems + weeklyGems + orderGems;
-    const total = councilCount + achievements.ready + event.ready;
-    const totalGems = councilGems + achievements.gems + event.gems;
+    /* Сезон/событие учитываются отдельно (вкладка «Сезон» в окне ёлочки):
+       в «Награды» и «Забрать всё» они больше не попадают. */
+    const total = councilCount + achievements.ready;
+    const totalGems = councilGems + achievements.gems;
 
     const rewards = {
       total: total,
@@ -484,7 +486,8 @@
     return S.dailyClaim(id, !!weekly);
   };
 
-  function localClaimAllRewards() {
+  function localClaimAllRewards(opts) {
+    const excludeEvent = !!(opts && opts.excludeEvent);
     const S = stateApi();
     const g = game();
     if (!S || !g) {
@@ -547,13 +550,17 @@
       result.count += result.achievements;
     }
 
-    /* Награды события «Зимний караван / Снежные маяки» (офлайн-путь). */
-    const Ev = root.Sky && root.Sky.Events;
-    if (Ev && typeof Ev.claimAllReady === 'function') {
-      const er = safeCall(function () { return Ev.claimAllReady({ localOnly: true }); }, null);
-      if (isObj(er)) {
-        result.event = er;
-        if (er.count > 0) result.count += Math.max(0, Math.floor(num(er.count, 0)));
+    /* Награды события «Зимний караван / Снежные маяки» (офлайн-путь).
+       При excludeEvent (кнопка «Забрать всё» в «Наградах») их не трогаем:
+       сезон забирается в отдельном окне ёлочки. */
+    if (!excludeEvent) {
+      const Ev = root.Sky && root.Sky.Events;
+      if (Ev && typeof Ev.claimAllReady === 'function') {
+        const er = safeCall(function () { return Ev.claimAllReady({ localOnly: true }); }, null);
+        if (isObj(er)) {
+          result.event = er;
+          if (er.count > 0) result.count += Math.max(0, Math.floor(num(er.count, 0)));
+        }
       }
     }
 
@@ -568,10 +575,11 @@
     };
   }
 
-  function claimAllOnline() {
+  function claimAllOnline(opts) {
+    const excludeEvent = !!(opts && opts.excludeEvent);
     const S = stateApi();
     const g = game();
-    if (!S || !g) return localClaimAllRewards();
+    if (!S || !g) return localClaimAllRewards(opts);
     const daily = dailyTasks(false).filter(function (t) { return t && t.ready && !t.claimed && t.id; });
     const weekly = dailyTasks(true).filter(function (t) { return t && t.ready && !t.claimed && t.id; });
     const order = rawOrder();
@@ -602,10 +610,11 @@
       requests.push({ kind: 'achievement', id: a.id });
       meta.push({ type: 'ach', id: a.id, reward: num(a.reward, 0) });
     });
-    /* Событие: готовые двери/тиры/снежинки/летопись уходят тем же пакетом. */
+    /* Событие: готовые двери/тиры/снежинки/летопись уходят тем же пакетом,
+       кроме режима excludeEvent (хаб «Награды»). */
     const Ev = root.Sky && root.Sky.Events;
     let eventClaims = [];
-    if (Ev && typeof Ev.claimableKeys === 'function') {
+    if (!excludeEvent && Ev && typeof Ev.claimableKeys === 'function') {
       eventClaims = safeCall(function () { return Ev.claimableKeys(); }, []) || [];
       if (!Array.isArray(eventClaims)) eventClaims = [];
     }
@@ -614,15 +623,15 @@
       requests.push({ key: it.key });
       meta.push({ type: 'event', key: it.key, reward: num(it.gems, 0), gems: num(it.gems, 0) });
     });
-    if (!requests.length) return localClaimAllRewards();
+    if (!requests.length) return localClaimAllRewards(opts);
 
     let p;
     try { p = root.Sky.Economy.claimAll(requests); }
-    catch (e) { return localClaimAllRewards(); }
-    if (!p || typeof p.then !== 'function') return localClaimAllRewards();
+    catch (e) { return localClaimAllRewards(opts); }
+    if (!p || typeof p.then !== 'function') return localClaimAllRewards(opts);
     return p.then(function (res) {
       if (!res || res.ok === false) {
-        if (res && res.network) return localClaimAllRewards();
+        if (res && res.network) return localClaimAllRewards(opts);
         const E = root.Sky && root.Sky.Economy;
         const msg = (E && typeof E.errorText === 'function' && res && res.error)
           ? E.errorText(res.error) : '';
@@ -671,13 +680,13 @@
       }
       return result;
     }).catch(function () {
-      return localClaimAllRewards();
+      return localClaimAllRewards(opts);
     });
   }
 
-  P.claimAllRewards = function () {
-    if (economyOnline()) return claimAllOnline();
-    return localClaimAllRewards();
+  P.claimAllRewards = function (opts) {
+    if (economyOnline()) return claimAllOnline(opts);
+    return localClaimAllRewards(opts);
   };
 
   /* Подарок дня — ежедневный приз входа (недельный цикл 7 дней, один

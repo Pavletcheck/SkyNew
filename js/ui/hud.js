@@ -185,6 +185,9 @@
       '    <button type="button" class="hud-r-rewards sky-pill-btn" data-hud-rewards title="Награды" aria-label="Награды">' +
         ICON('gift') + '<span class="hud-r-lbl">Награды</span>' +
         '<em class="hud-r-badge" data-reward-badge hidden>0</em></button>',
+      '    <button type="button" class="hud-r-season sky-pill-btn" data-hud-season title="Сезон" aria-label="Сезон">' +
+        ICON('tree') + '<span class="hud-r-lbl">Сезон</span>' +
+        '<em class="hud-r-badge" data-season-badge hidden>0</em></button>',
       '  </div>',
       '</div>'
     ].join('');
@@ -221,16 +224,14 @@
           let council = pb.councilCount != null ? n(pb.councilCount) : n(pb.council);
           if (pb.councilCount != null) council = Math.max(0, council - orderReady);
           const achievements = pb.achCount != null ? n(pb.achCount) : n(pb.achievements);
-          const eventReady = n(pb.eventReady);
           const orderUnpicked = !!pb.orderUnpicked;
           const total = pb.rewardsTotal != null ? n(pb.rewardsTotal)
-            : (pb.total != null ? n(pb.total) : council + achievements + orderReady + eventReady);
+            : (pb.total != null ? n(pb.total) : council + achievements + orderReady);
           if (pb.rewardsTotal != null || pb.councilCount != null || pb.achCount != null ||
-              pb.eventReady != null || pb.orderUnpicked != null) {
+              pb.orderUnpicked != null) {
             return {
               council: council,
               achievements: achievements,
-              event: eventReady,
               orderReady: orderReady,
               orderUnpicked: orderUnpicked,
               total: total
@@ -267,21 +268,34 @@
         else orderUnpicked = true;
       }
     } catch (e) { /* тихо */ }
-    let eventReady = 0;
-    try {
-      if (Sky.Events && typeof Sky.Events.readySummary === 'function') {
-        const es = Sky.Events.readySummary();
-        eventReady = Math.max(0, Math.floor(Number(es && es.ready) || 0));
-      }
-    } catch (e) { eventReady = 0; }
     return {
       council: council,
       achievements: achievements,
-      event: eventReady,
       orderReady: orderReady,
       orderUnpicked: orderUnpicked,
-      total: council + achievements + orderReady + eventReady
+      total: council + achievements + orderReady
     };
+  }
+
+  function seasonStatus() {
+    const out = {
+      hasEvent: false,
+      enabled: false,
+      phase: 'disabled',
+      ready: 0
+    };
+    try {
+      if (Sky.Events && typeof Sky.Events.readySummary === 'function') {
+        const es = Sky.Events.readySummary();
+        if (es && typeof es === 'object') {
+          out.hasEvent = true;
+          out.enabled = !!es.enabled;
+          out.phase = es.phase || 'disabled';
+          out.ready = Math.max(0, Math.floor(Number(es.ready) || 0));
+        }
+      }
+    } catch (e) { /* тихо */ }
+    return out;
   }
 
   function nextRewardLabel(level, max, need, into) {
@@ -362,6 +376,8 @@
     refs.levelText = root.querySelector('[data-level]');
     refs.rewardsBtn = root.querySelector('[data-hud-rewards]');
     refs.rewardBadge = root.querySelector('[data-reward-badge]');
+    refs.seasonBtn = root.querySelector('[data-hud-season]');
+    refs.seasonBadge = root.querySelector('[data-season-badge]');
 
     const uiRoot = document.getElementById('ui');
     if (uiRoot) uiRoot.classList.add('hud-d-active');
@@ -384,12 +400,16 @@
     if (refs.trophyPill) refs.trophyPill.addEventListener('click', function () { openProgressHub('battles'); });
     refs.rewardsTarget = 'rewards';
     if (refs.rewardsBtn) refs.rewardsBtn.addEventListener('click', function () {
-      /* Кнопка «Награды» ведёт туда, где есть что забрать: событие — в
-         «Сейчас» (карточка события), дела Совета/приказ — в «Задания»,
-         достижения — в «Награды». */
-      if (refs.rewardsTarget === 'now') openProgressHub('now');
-      else if (refs.rewardsTarget === 'quests') openProgressHub('quests');
+      /* Кнопка «Награды» ведёт туда, где есть что забрать: дела Совета/приказ —
+         в «Задания», достижения — в «Награды». Сезон открывается ёлочкой. */
+      if (refs.rewardsTarget === 'quests') openProgressHub('quests');
       else openProgressHub('rewards');
+    });
+    if (refs.seasonBtn) refs.seasonBtn.addEventListener('click', function () {
+      if (typeof UI.openEvent === 'function') {
+        try { UI.openEvent('doors', { from: 'hud-tree' }); return; } catch (e) { /* ниже */ }
+      }
+      if (UI.toast) UI.toast('Сезон сейчас недоступен', 'bad', '#i-tree');
     });
     const builders = root.querySelector('[data-pill="builders"]');
     if (builders) builders.addEventListener('click', openBuilders);
@@ -451,22 +471,17 @@
       }
       const councilN = Math.max(0, parseInt(b.council, 10) || 0);
       const achN = Math.max(0, parseInt(b.achievements, 10) || 0);
-      const eventN = Math.max(0, parseInt(b.event, 10) || 0);
       const orderN = Math.max(0, parseInt(b.orderReady, 10) || 0);
       const parts = ['дела Совета: ' + councilN, 'достижения: ' + achN];
-      if (eventN > 0) parts.push('событие: ' + eventN);
       if (orderN > 0) parts.push('приказ дня готов');
       else if (orderUnpicked) parts.push('приказ дня не выбран');
-      /* Готовые награды события видны/забираются на вкладке «Сейчас»
-         (карточка события + «Забрать всё»), поэтому при них ведём туда.
-         Иначе: дела Совета/приказ — в «Задания», достижения — в «Награды». */
+      /* Сезон и событие живут в отдельном окне ёлочки; «Награды» ведут
+         только к делам Совета/приказу и достижениям. */
       let target = 'rewards';
-      if (eventN > 0) target = 'now';
-      else if (councilN > 0 || orderN > 0) target = 'quests';
+      if (councilN > 0 || orderN > 0) target = 'quests';
       else if (orderUnpicked && achN <= 0) target = 'quests';
       refs.rewardsTarget = target;
-      const dest = target === 'now' ? 'Открыть раздел «Сейчас»'
-        : (target === 'quests' ? 'Открыть раздел «Задания»' : 'Открыть вкладку «Награды»');
+      const dest = target === 'quests' ? 'Открыть раздел «Задания»' : 'Открыть вкладку «Награды»';
       const title = (has
         ? ('Награды: доступно ' + total + ' (' + parts.join(', ') + ')')
         : (orderUnpicked ? 'Награды: выбери приказ дня (' + parts.join(', ') + ')' : 'Награды: всё получено')) +
@@ -474,6 +489,30 @@
       refs.rewardsBtn.title = title;
       refs.rewardsBtn.setAttribute('aria-label', title);
       refs.rewardsBtn.setAttribute('aria-haspopup', 'dialog');
+    }
+
+    /* Отдельная кнопка ёлочки: сезон, зимнее событие и сезонная косметика. */
+    const season = seasonStatus();
+    if (refs.seasonBtn) {
+      const ready = season.ready;
+      const has = ready > 0;
+      refs.seasonBtn.classList.toggle('has-reward', has);
+      if (refs.seasonBadge) {
+        refs.seasonBadge.hidden = !has;
+        refs.seasonBadge.textContent = has ? (ready > 99 ? '99+' : String(ready)) : '0';
+      }
+      let status = '';
+      if (season.hasEvent && season.enabled) {
+        if (season.phase === 'upcoming') status = ' · скоро';
+        else if (season.phase === 'active') status = ' · идёт';
+        else if (season.phase === 'catchup') status = ' · догон';
+        else if (season.phase === 'ended') status = ' · завершено';
+      }
+      const title = 'Сезон' + status +
+        (has ? ' · доступно наград: ' + ready : '') + '. Открыть окно сезона';
+      refs.seasonBtn.title = title;
+      refs.seasonBtn.setAttribute('aria-label', title);
+      refs.seasonBtn.setAttribute('aria-haspopup', 'dialog');
     }
 
     /* Медальон уровня: кольцо опыта и aria с опытом и следующей наградой. */
@@ -878,6 +917,7 @@
 
     if (Sky.Bus) {
       Sky.Bus.on('game:changed', function () { refresh(); syncHudBottom(); });
+      Sky.Bus.on('event:changed', refresh);
       Sky.Bus.on('tick', refresh);
       Sky.Bus.on('scene:changed', function () {
         syncHudBottom();

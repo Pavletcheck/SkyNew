@@ -1086,11 +1086,6 @@
   .pg-lb-me { padding: 7px 8px; }
 }
 
-/* ---------- РЎРµР·РѕРЅ: Р±РµСЃРїР»Р°С‚РЅР°СЏ РєРѕСЃРјРµС‚РёРєР° ---------- */
-.pg-season { margin-top: 4px; }
-.pg-season-item.ready .pg-task-name { color: #c9f7d2; }
-.pg-season-item.got { border-color: rgba(255, 207, 87, .55); background: rgba(255, 207, 87, .10); }
-.pg-season-btn { min-height: 36px; padding: 0 10px; font-size: 13px; }
 .pg-hero-title {
   display: inline-flex;
   align-items: center;
@@ -1153,7 +1148,7 @@
     animation: none !important;
     transition: none !important;
   }
-  .pg-lb-row, .pg-season-btn, .pg-lb-btn { transition: none !important; }
+  .pg-lb-row, .pg-lb-btn { transition: none !important; }
 }
 
 /* Первая неделя: компактные точки прогресса */

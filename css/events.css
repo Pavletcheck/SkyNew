@@ -12,7 +12,7 @@
 .ev-phase-ended,.ev-phase-disabled{background:rgba(0,0,0,.25);color:var(--dim);}
 .ev-subline{display:flex;align-items:center;gap:6px;margin:2px 0 9px;font-size:12px;color:#c9d6ee;line-height:1.25;}
 .ev-subline svg{width:16px;height:16px;flex:none;}
-.ev-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin:0 0 9px;}
+.ev-tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin:0 0 9px;}
 .ev-tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
   min-height:48px;padding:5px 3px;border-radius:13px;border:2px solid rgba(255,255,255,.08);
   background:rgba(0,0,0,.2);color:var(--dim);font-size:11.5px;font-weight:800;cursor:pointer;}
@@ -194,22 +194,48 @@
 .recon-cosmetics span{font-size:10px;font-weight:800;color:#ffe9a8;background:rgba(255,207,87,.16);
   border:1px solid rgba(255,207,87,.35);border-radius:999px;padding:1px 5px;}
 
-/* Карточка события в хабе «Прогресс» */
-.pg-event{padding:10px 11px;border-radius:16px;margin:0 0 9px;
+/* Сводка сезона в окне ёлочки (перенесено из карточки события хаба) */
+.ev-overview{padding:10px 11px;border-radius:16px;margin:0 0 9px;
   background:linear-gradient(135deg,rgba(95,214,255,.16),rgba(255,207,87,.12));
   border:2px solid rgba(255,207,87,.45);}
-.pg-event-head{display:flex;align-items:center;gap:7px;margin-bottom:5px;}
-.pg-event-head .pg-card-ic{width:34px;height:34px;border-radius:11px;display:flex;align-items:center;
+.ev-overview-head{display:flex;align-items:center;gap:7px;margin-bottom:5px;}
+.ev-overview-ic{width:34px;height:34px;border-radius:11px;display:flex;align-items:center;
   justify-content:center;background:rgba(0,0,0,.22);flex:none;}
-.pg-event-head .pg-card-ic svg{width:22px;height:22px;}
-.pg-event-ttl{flex:1;min-width:0;line-height:1.15;}
-.pg-event-ttl b{display:block;font-size:15px;font-weight:900;color:#ffe9a8;}
-.pg-event-ttl span{display:block;font-size:11.5px;color:#c9d6ee;margin-top:1px;}
-.pg-event-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:7px 0;}
-.pg-event-stat{padding:5px 7px;border-radius:10px;background:rgba(0,0,0,.2);min-width:0;}
-.pg-event-stat span{display:block;font-size:10px;color:var(--dim);}
-.pg-event-stat b{display:block;font-size:12.5px;color:#fff;margin-top:1px;}
-.pg-event-btn{width:100%;min-height:38px;font-size:13px;border-radius:12px;}
+.ev-overview-ic svg{width:22px;height:22px;}
+.ev-overview-ttl{flex:1;min-width:0;line-height:1.15;}
+.ev-overview-ttl b{display:block;font-size:15px;font-weight:900;color:#ffe9a8;}
+.ev-overview-ttl span{display:block;font-size:11.5px;color:#c9d6ee;margin-top:1px;}
+.ev-overview-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:7px 0 0;}
+.ev-overview-stat{padding:5px 7px;border-radius:10px;background:rgba(0,0,0,.2);min-width:0;}
+.ev-overview-stat span{display:block;font-size:10px;color:var(--dim);}
+.ev-overview-stat b{display:block;font-size:12.5px;color:#fff;margin-top:1px;}
+.ev-pill-ready{background:rgba(84,201,107,.24);border-color:rgba(84,201,107,.55);color:#b8f7c4;}
+.ev-pill-warn{background:rgba(255,207,87,.18);border-color:rgba(255,207,87,.5);color:#ffe9a8;}
+
+/* Сезонная косметика (вкладка «Сезон» в окне ёлочки) */
+.ev-season{margin:0 0 6px;}
+.ev-season-head{display:flex;align-items:center;gap:6px;margin:0 0 6px;font-size:14px;}
+.ev-season-head svg{width:20px;height:20px;flex:none;}
+.ev-season-head b{font-size:15px;font-weight:900;color:#ffe9a8;}
+.ev-season-head span{margin-left:auto;font-size:11.5px;color:#b9c7e2;font-weight:800;text-align:right;}
+.ev-season-meta{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;
+  margin:7px 0 5px;font-size:11.5px;color:#b9c7e2;font-weight:800;}
+.ev-season-meta span{min-width:0;}
+.ev-season-list{display:flex;flex-direction:column;gap:7px;margin-top:8px;}
+.ev-season-item{display:grid;grid-template-columns:42px minmax(0,1fr) auto;gap:8px;align-items:center;
+  padding:9px;border-radius:15px;background:rgba(0,0,0,.22);border:2px solid rgba(255,255,255,.06);}
+.ev-season-item.ready{border-color:rgba(84,201,107,.55);background:rgba(84,201,107,.1);}
+.ev-season-item.got{border-color:rgba(255,207,87,.55);background:rgba(255,207,87,.1);}
+.ev-season-ico{width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;
+  background:rgba(0,0,0,.25);flex:none;}
+.ev-season-ico svg{width:27px;height:27px;}
+.ev-season-main{min-width:0;}
+.ev-season-name{font-size:14.5px;font-weight:900;line-height:1.15;color:#fff;}
+.ev-season-item.ready .ev-season-name{color:#c9f7d2;}
+.ev-season-desc{font-size:11.5px;color:var(--dim);line-height:1.25;margin-top:2px;}
+.ev-season-side{flex:none;display:flex;align-items:center;justify-content:flex-end;}
+.ev-season-btn{min-height:36px;padding:0 10px;font-size:12.5px;border-radius:11px;white-space:nowrap;}
+.ev-season-btn svg{width:17px;height:17px;}
 
 .welcome-ny26{display:flex;align-items:center;gap:8px;padding:9px 10px;border-radius:14px;
   background:linear-gradient(135deg,rgba(95,214,255,.16),rgba(255,207,87,.12));
@@ -244,9 +270,15 @@
 }
 
 @media (max-width:430px){
-  .ev-tabs{gap:3px;}
-  .ev-tab{font-size:10px;padding:4px 1px;min-height:50px;}
+  .ev-tabs{grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;}
+  .ev-tab{font-size:10px;padding:4px 1px;min-height:46px;}
   .ev-tab svg{width:18px;height:18px;}
+  .ev-season-item{grid-template-columns:38px minmax(0,1fr);gap:7px 9px;}
+  .ev-season-ico{width:38px;height:38px;}
+  .ev-season-ico svg{width:24px;height:24px;}
+  .ev-season-side{grid-column:1 / -1;justify-content:stretch;}
+  .ev-season-side .ev-season-btn{width:100%;}
+  .ev-season-side .ev-state{width:100%;justify-content:center;}
   .ev-act-head{flex-wrap:wrap;}
   .ev-act-head .ev-claim{min-height:34px;font-size:11.5px;}
 }

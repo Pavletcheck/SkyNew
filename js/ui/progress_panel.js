@@ -595,54 +595,6 @@
     };
   }
 
-  /* ================================================================
-     Карточка события «Зимний караван / Снежные маяки»
-     ================================================================ */
-  function eventCardHTML() {
-    const Ev = Sky.Events;
-    if (!Ev || typeof Ev.readySummary !== 'function') return '';
-    const info = safe(function () { return Ev.readySummary(); }, null);
-    if (!info || !info.enabled || !info.active && info.phase !== 'upcoming') return '';
-    const state = safe(function () { return Ev.state(); }, null) || {};
-    const phase = state.phase || info.phase || 'active';
-    const pill = phase === 'upcoming'
-      ? '<span class="pg-pill">Скоро</span>'
-      : (info.ready > 0 ? '<span class="pg-pill ready">Награды: ' + info.ready + '</span>'
-        : (phase === 'catchup' ? '<span class="pg-pill warn">Догон</span>'
-          : '<span class="pg-pill">Идёт</span>'));
-    const yb = info.yearbookClaimed ? 'Получено' : (info.shared ? 'Можно забрать' : 'Доступна');
-    const driftsVal = fmt(num(info.driftsToday, 0)) + '/' + fmt(num(info.driftsPerDay, 3)) +
-      ' · всего ' + fmt(num(info.driftsTotal, 0));
-    const bossVal = info.bossClaimed ? 'Покорён'
-      : (fmt(num(info.bossStars, 0)) + '/3★' + (info.bossAvailable ? ' · доступен' : ''));
-    let snowLine = '';
-    try {
-      const unread = (Sky.Snowball && typeof Sky.Snowball.unread === 'function')
-        ? Math.max(0, Number(Sky.Snowball.unread()) || 0) : 0;
-      if (unread > 0) {
-        snowLine = '<div class="pg-event-stat"><span>Снежки от соперников</span><b>' +
-          fmt(unread) + '</b></div>';
-      }
-    } catch (e) { snowLine = ''; }
-    return '<section class="pg-event" data-pg-sec="event">' +
-      '<div class="pg-event-head"><span class="pg-card-ic">' + icon('gift') + '</span>' +
-        '<div class="pg-event-ttl"><b>Зимний караван</b><span>Снежные маяки · 18.12 — 14.01, догон до 18.01</span></div>' +
-        pill + '</div>' +
-      '<div class="pg-event-stats">' +
-        '<div class="pg-event-stat"><span>Снежные двери</span><b>' + fmt(num(info.doorsClaimed, 0)) + ' / ' + fmt(num(info.doorsTotal, 25)) + '</b></div>' +
-        '<div class="pg-event-stat"><span>Снежные маяки</span><b>' + fmt(num(info.points, 0)) + ' очков · ' + fmt(num(info.tier, 0)) + '/' + fmt(num(info.tiersTotal, 9)) + '</b></div>' +
-        '<div class="pg-event-stat"><span>Снежинки</span><b>' + fmt(num(info.snowClaimed, 0)) + ' / ' + fmt(num(info.snowTotal, 6)) + '</b></div>' +
-        '<div class="pg-event-stat"><span>Летопись 2026</span><b>' + esc(yb) + '</b></div>' +
-        '<div class="pg-event-stat"><span>Сугробы</span><b>' + esc(driftsVal) + '</b></div>' +
-        '<div class="pg-event-stat"><span>Остров Метели</span><b>' + esc(bossVal) + '</b></div>' +
-        snowLine +
-      '</div>' +
-      '<button type="button" class="btn btn-primary pg-event-btn" data-pg-action="event-open"' +
-        ' data-focus-key="event-open">' + icon('gift') +
-        '<span>' + (info.ready > 0 ? 'Открыть событие · наград: ' + info.ready : 'Открыть событие') + '</span></button>' +
-      '</section>';
-  }
-
   function readyBlockHTML() {
     const info = claimableSummary();
     const has = info.total > 0;
@@ -913,7 +865,7 @@
       '<div class="pg-bar big"><i style="width:' + pct + '%"></i></div>' +
       '<div class="pg-filters" role="group" aria-label="Фильтр достижений">' + filters + '</div>' +
       '<div class="pg-ach-list">' + cards + '</div>' +
-      '</section>' + seasonCardHTML();
+      '</section>';
   }
 
   /* ================================================================
@@ -1486,314 +1438,6 @@
     });
   }
 
-  function seasonNumber(Sn, g) {
-    let v = Sn.number != null ? Sn.number
-      : (Sn.season != null ? Sn.season
-        : (Sn.currentSeason != null ? Sn.currentSeason
-          : (Sn.current != null ? Sn.current : 1)));
-    if (typeof v === 'function') v = safe(function () { return v.call(Sn, g); }, 1);
-    if (typeof v === 'function') v = safe(function () { return v(g); }, 1);
-    if (v && typeof v === 'object') v = v.number != null ? v.number : (v.id != null ? v.id : 1);
-    return v == null ? 1 : v;
-  }
-
-  function seasonItems(Sn, meta) {
-    if (!Sn) return [];
-    let arr = null;
-    if (meta && Array.isArray(meta.items)) arr = meta.items;
-    else if (meta && Array.isArray(meta.track)) arr = meta.track;
-    if (!arr) {
-      arr = Sn.items;
-      if (typeof arr === 'function') arr = safe(function () { return Sn.items(); }, []);
-      if (!Array.isArray(arr) && Array.isArray(Sn.list)) arr = Sn.list;
-    }
-    if (!Array.isArray(arr)) return [];
-    const out = [];
-    arr.forEach(function (x) {
-      if (!x || x.id == null) return;
-      const id = String(x.id);
-      const points = x.points != null ? x.points
-        : (x.threshold != null ? x.threshold : (x.need != null ? x.need : x.goal));
-      out.push({
-        id: id,
-        kind: x.kind ? String(x.kind) : 'title',
-        title: String(x.title || x.name || id),
-        desc: String(x.desc || x.description || ''),
-        icon: x.icon ? String(x.icon) : 'star',
-        need: points != null ? num(points, 0) : null,
-        points: points != null ? num(points, 0) : null
-      });
-    });
-    return out;
-  }
-
-  function seasonInfo() {
-    const Sn = Sky.Season;
-    if (!Sn || typeof Sn !== 'object') return null;
-    const g = game() || {};
-    const meta = (typeof Sn.seasonInfo === 'function')
-      ? safe(function () { return Sn.seasonInfo(); }, null) : null;
-    const items = seasonItems(Sn, meta);
-    const unlocked = new Set();
-    const addUnlocked = function (v) {
-      if (v == null) return;
-      if (typeof v === 'string' || typeof v === 'number') { unlocked.add(String(v)); return; }
-      if (Array.isArray(v)) {
-        v.forEach(function (x) {
-          if (x == null) return;
-          if (typeof x === 'object') { if (x.id != null) unlocked.add(String(x.id)); }
-          else unlocked.add(String(x));
-        });
-        return;
-      }
-      if (typeof v === 'object') {
-        if (typeof v.has === 'function') {
-          items.forEach(function (it) {
-            try { if (v.has(it.id)) unlocked.add(it.id); } catch (e) { /* ignore */ }
-          });
-          return;
-        }
-        for (const k in v) {
-          if (!Object.prototype.hasOwnProperty.call(v, k) || !v[k]) continue;
-          unlocked.add(typeof v[k] === 'string' ? v[k] : k);
-        }
-      }
-    };
-    if (typeof Sn.unlocked === 'function') {
-      addUnlocked(safe(function () { return Sn.unlocked(g); }, null));
-    }
-    if (typeof Sn.isUnlocked === 'function') {
-      items.forEach(function (it) {
-        if (unlocked.has(it.id)) return;
-        const ok = safe(function () { return Sn.isUnlocked(it.id, g); }, false) ||
-          safe(function () { return Sn.isUnlocked(it, g); }, false);
-        if (ok) unlocked.add(it.id);
-      });
-    }
-
-    let value = 0, goal = 0, pct = 0, hasTrack = false;
-    let track = null;
-    if (typeof Sn.progressFor === 'function') {
-      value = Math.max(0, num(safe(function () { return Sn.progressFor(g); }, 0), 0));
-      hasTrack = true;
-    } else if (typeof Sn.trackFor === 'function') {
-      track = safe(function () { return Sn.trackFor(g); }, null);
-      hasTrack = track != null;
-      if (typeof track === 'number') {
-        value = Math.max(0, num(track, 0));
-      } else if (track && typeof track === 'object') {
-        value = Math.max(0, num(
-          track.value != null ? track.value
-            : (track.score != null ? track.score
-              : (track.progress != null ? track.progress
-                : (track.points != null ? track.points : track.count))), 0));
-        goal = Math.max(0, num(
-          track.goal != null ? track.goal
-            : (track.max != null ? track.max
-              : (track.target != null ? track.target : track.next)), 0));
-        pct = track.pct != null ? clamp(num(track.pct, 0), 0, 100)
-          : (goal > 0 ? clamp(Math.round(value / goal * 100), 0, 100)
-            : (track.maxed ? 100 : 0));
-      }
-      let trackUnlocked = null;
-      if (track && typeof track === 'object' && track.unlocked != null) trackUnlocked = track.unlocked;
-      if (trackUnlocked != null) addUnlocked(trackUnlocked);
-    }
-    if (hasTrack && goal <= 0) {
-      const thresholds = items.map(function (it) { return it.points; })
-        .filter(function (n) { return n != null && n > 0; })
-        .sort(function (a, b) { return a - b; });
-      const maxPts = thresholds.length ? thresholds[thresholds.length - 1] : 0;
-      const nextPts = thresholds.find(function (n) { return n > value; });
-      goal = nextPts != null ? nextPts : maxPts;
-      pct = goal > 0 ? clamp(Math.round(value / goal * 100), 0, 100)
-        : (maxPts > 0 && value >= maxPts ? 100 : 0);
-    }
-    /* Выбранный титул — общий для сезона/рейтинга: берём из
-       Sky.Cosmetics.selected, чтобы сезонный блок и профиль не расходились
-       с реальным выбранным титулом (включая рейтинговый). */
-    let sel = '';
-    const Cos = Sky.Cosmetics;
-    if (Cos && typeof Cos.selected === 'function') {
-      const csel = safe(function () { return Cos.selected(g); }, null);
-      if (csel && typeof csel.title === 'string') sel = csel.title;
-    }
-    if (!sel && typeof Sn.selectedTitle === 'function') {
-      const t = safe(function () { return Sn.selectedTitle(g); }, null);
-      if (typeof t === 'string') sel = t;
-    } else if (!sel && g && g.cosmetics && typeof g.cosmetics === 'object' &&
-               typeof g.cosmetics.title === 'string') {
-      const it = items.find(function (x) { return x.id === g.cosmetics.title; });
-      sel = (it && (!it.kind || it.kind === 'title')) ? g.cosmetics.title : '';
-    }
-    const seasonNum = (meta && meta.number != null && Sn.number == null && Sn.season == null)
-      ? meta.number : seasonNumber(Sn, g);
-    return {
-      number: seasonNum,
-      title: meta && meta.title ? String(meta.title) : '',
-      items: items,
-      unlocked: unlocked,
-      track: track,
-      value: value,
-      goal: goal,
-      pct: pct,
-      selected: sel,
-      hasTrack: hasTrack
-    };
-  }
-
-  function seasonCardHTML() {
-    const info = seasonInfo();
-    if (!info) return '';
-    const g = game() || {};
-    const selCos = (Sky.Cosmetics && typeof Sky.Cosmetics.selected === 'function')
-      ? safe(function () { return Sky.Cosmetics.selected(g); }, null) : null;
-    const list = info.items.length
-      ? info.items.map(function (it) {
-        const open = info.unlocked.has(it.id);
-        const kind = it.kind || 'title';
-        const active = selCos ? selCos[kind] === it.id : info.selected === it.id;
-        const kindLabel = kind === 'badge' ? 'Метка' : (kind === 'frame' ? 'Рамка' : 'Титул');
-        let side;
-        if (active) {
-          side = '<button type="button" class="btn btn-dark pg-claim-btn pg-season-btn" data-pg-action="season-select"' +
-            ' data-id="' + esc(it.id) + '" data-kind="' + esc(kind) + '" data-focus-key="season-' + esc(it.id) + '"' +
-            ' aria-pressed="true" aria-label="' + esc('Снять: ' + it.title) + '">' +
-            icon('check') + '<span>Снять</span></button>';
-        } else if (open) {
-          side = '<button type="button" class="btn btn-green pg-claim-btn pg-season-btn" data-pg-action="season-select"' +
-            ' data-id="' + esc(it.id) + '" data-kind="' + esc(kind) + '" data-focus-key="season-' + esc(it.id) + '"' +
-            ' aria-pressed="false">' +
-            icon('star') + '<span>' + kindLabel + '</span></button>';
-        } else {
-          side = '<span class="pg-state lock">' + icon('lock') + '<span>Закрыто</span></span>';
-        }
-        return '<div class="pg-task pg-season-item' + (open ? ' ready' : '') + (active ? ' got' : '') + '">' +
-          '<span class="pg-task-ico">' + icon(it.icon || 'star') + '</span>' +
-          '<div class="pg-task-main">' +
-            '<div class="pg-task-name">' + esc(it.title) + '</div>' +
-            (it.desc ? '<div class="pg-meta"><span>' + esc(it.desc) + '</span></div>' : '') +
-          '</div>' +
-          '<div class="pg-task-side">' + side + '</div>' +
-          '</div>';
-      }).join('')
-      : '<div class="pg-note"><span>Косметические награды сезона появятся позже.</span></div>';
-    /* Выбранный титул может быть рейтинговым (не из сезонного списка):
-       показываем его отдельной строкой с рабочей кнопкой «Снять». */
-    let extraSelHTML = '';
-    const Cos = Sky.Cosmetics;
-    if (info.selected && !info.items.some(function (it) { return it.id === info.selected; }) &&
-        Cos && typeof Cos.item === 'function') {
-      const sit = safe(function () { return Cos.item(info.selected); }, null);
-      if (sit && sit.kind === 'title') {
-        const src = cosmeticSourceLabel(sit.source);
-        extraSelHTML = '<div class="pg-task pg-season-item got" data-pg-season-extra="1">' +
-          '<span class="pg-task-ico">' + icon('star') + '</span>' +
-          '<div class="pg-task-main">' +
-            '<div class="pg-task-name">' + esc(sit.title) + '</div>' +
-            '<div class="pg-meta"><span>Выбранный титул' + (src ? ' · ' + esc(src) : '') + '</span></div>' +
-          '</div>' +
-          '<div class="pg-task-side">' +
-            '<button type="button" class="btn btn-dark pg-claim-btn pg-season-btn" data-pg-action="season-select"' +
-            ' data-id="' + esc(sit.id) + '" data-kind="title" data-focus-key="season-' + esc(sit.id) + '"' +
-            ' aria-pressed="true" aria-label="' + esc('Снять: ' + sit.title) + '">' +
-            icon('check') + '<span>Снять</span></button>' +
-          '</div></div>';
-      }
-    }
-    const trackLine = info.hasTrack
-      ? '<div class="pg-meta"><span>Активность: ' + fmt(info.value) +
-          (info.goal > 0 ? ' / ' + fmt(info.goal) : '') + '</span>' +
-          '<span>' + info.unlocked.size + ' / ' + info.items.length + ' открыто</span></div>' +
-        '<div class="pg-bar"><i style="width:' + clamp(info.pct, 0, 100) + '%"></i></div>'
-      : '<div class="pg-meta"><span>Открыто: ' + info.unlocked.size + ' / ' + info.items.length + '</span></div>';
-    let activeItem = info.selected
-      ? info.items.find(function (it) { return it.id === info.selected; }) : null;
-    if (!activeItem && info.selected && Cos && typeof Cos.item === 'function') {
-      activeItem = safe(function () { return Cos.item(info.selected); }, null);
-    }
-    return '<section class="pg-sec pg-season" data-pg-sec="season">' +
-      '<div class="pg-sec-head">' + icon('star') + '<b>Сезон ' + esc(String(info.number)) + '</b>' +
-        '<span>' + (info.title ? esc(info.title) : 'Бесплатная косметика') + '</span></div>' +
-      '<div class="pg-note good">' + icon('star') +
-        '<span>Титул — только украшение, он не даёт преимуществ в бою.' +
-        (activeItem ? ' Сейчас выбран: <b>' + esc(activeItem.title) + '</b>.' : '') + '</span></div>' +
-      trackLine +
-      '<div class="pg-list">' + extraSelHTML + list + '</div>' +
-      '</section>';
-  }
-
-  function selectSeasonTitle(id, kindHint) {
-    const info = seasonInfo();
-    const g = game();
-    if (!info || !g) { toast('Сезон пока недоступен', 'bad', '#i-star'); return; }
-    const Sn = Sky.Season;
-    const Cos = Sky.Cosmetics;
-    let it = info.items.find(function (x) { return x.id === id; }) || null;
-    if (!it && id && Cos && typeof Cos.item === 'function') {
-      it = safe(function () { return Cos.item(id); }, null);
-    }
-    const kind = (it && it.kind) || kindHint || 'title';
-    const kindLabel = kind === 'badge' ? 'Метка' : (kind === 'frame' ? 'Рамка' : 'Титул');
-    const curSel = (Cos && typeof Cos.selected === 'function')
-      ? safe(function () { return Cos.selected(g); }, { title: null, badge: null, frame: null })
-      : { title: info.selected, badge: null, frame: null };
-    const clear = !id || curSel[kind] === id;
-    if (id && !clear) {
-      let unlocked = info.unlocked.has(id);
-      if (Cos && typeof Cos.unlocked === 'function') {
-        const all = safe(function () { return Cos.unlocked(g); }, null);
-        if (Array.isArray(all)) unlocked = all.indexOf(id) >= 0;
-      }
-      if (!unlocked) {
-        toast('Этот предмет ещё не открыт', 'bad', '#i-lock');
-        return;
-      }
-    }
-    if (Cos && typeof Cos.select === 'function') {
-      const r = safe(function () { return Sky.Cosmetics.select(g, kind, clear ? null : id); }, null);
-      if (!r || r.ok === false) {
-        const err = r && r.error;
-        toast(err === 'locked' ? 'Этот предмет ещё не открыт'
-          : (err === 'unknown' || err === 'bad_id' ? 'Такого предмета нет' : 'Не удалось выбрать предмет'),
-          'bad', '#i-star');
-        return;
-      }
-      try {
-        if (Sky.Track && typeof Sky.Track.event === 'function') {
-          Sky.Track.event('cosmetic_select', { kind: kind, id: clear ? '' : String(id || '').slice(0, 40), active: clear ? 0 : 1 });
-        }
-      } catch (e) { /* ignore */ }
-      toast(clear ? (kindLabel + ' снят' ) : (kindLabel + ' выбран: ' + (it ? it.title : id)), 'good', '#i-star');
-    } else if (kind === 'title' && Sn && typeof Sn.setTitle === 'function') {
-      const r = safe(function () { return Sn.setTitle(g, clear ? null : id); }, null);
-      if (!r || r.ok === false) {
-        const err = r && r.error;
-        toast(err === 'locked' ? 'Этот титул ещё не открыт'
-          : (err === 'unknown' || err === 'bad_id' ? 'Такого титула нет' : 'Не удалось выбрать титул'),
-          'bad', '#i-star');
-        return;
-      }
-      toast(clear ? 'Титул снят' : ('Титул выбран: ' + (it ? it.title : id)), 'good', '#i-star');
-    } else {
-      if (!g.cosmetics || typeof g.cosmetics !== 'object' || Array.isArray(g.cosmetics)) {
-        g.cosmetics = {};
-      }
-      if (clear) {
-        if (g.cosmetics[kind]) {
-          delete g.cosmetics[kind];
-          toast(kindLabel + ' снят', 'good', '#i-star');
-        }
-      } else {
-        g.cosmetics[kind] = id;
-        toast(kindLabel + ' выбран: ' + (it ? it.title : id), 'good', '#i-star');
-      }
-    }
-    sfx('click');
-    try { if (Sky.State && typeof Sky.State.changed === 'function') Sky.State.changed(); } catch (e) { /* ignore */ }
-    afterClaim();
-  }
-
   /* ================================================================
      Каркас модалки и вкладки
      ================================================================ */
@@ -1877,8 +1521,8 @@
     }
     if (activeView === 'rewards') return rewardsHTML();
     if (activeView === 'battles') return battlesHTML();
-    /* Приказ дня живёт в «Заданиях» — в «Сейчас» не дублируем его. */
-    return profileHeroHTML() + readyBlockHTML() + eventCardHTML() +
+    /* Карточка события переехала в отдельное окно ёлочки в HUD. */
+    return profileHeroHTML() + readyBlockHTML() +
       '<div class="pg-now-grid">' + citadelCardHTML() + '</div>' +
       leaderboardHTML();
   }
@@ -2118,7 +1762,7 @@
     const before = claimableSummary();
     if (Sky.Progress && typeof Sky.Progress.claimAllRewards === 'function') {
       let r = null;
-      try { r = Sky.Progress.claimAllRewards(); } catch (e) { r = null; }
+      try { r = Sky.Progress.claimAllRewards({ excludeEvent: true }); } catch (e) { r = null; }
       if (isThenable(r)) {
         r.then(function (res) { applyClaimAllResult(res, before); },
           function () { toast('Не удалось забрать награды', 'bad', '#i-x'); afterClaim(); });
@@ -2524,19 +2168,6 @@
     if (action === 'lb-claim-week') {
       sfx('click');
       claimWeeklyReward();
-      return;
-    }
-    if (action === 'season-select') {
-      selectSeasonTitle(target.getAttribute('data-id') || '', target.getAttribute('data-kind') || '');
-      return;
-    }
-    if (action === 'event-open') {
-      sfx('click');
-      closeHub();
-      if (typeof UI.openEvent === 'function') {
-        try { UI.openEvent('doors', { from: 'hub' }); return; } catch (e) { /* ниже */ }
-      }
-      toast('Событие загружается…', 'bad', '#i-gift');
       return;
     }
     if (action === 'ach-filter') {

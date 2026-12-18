@@ -540,7 +540,7 @@ ok('index подключает rewards/progress/save_schema без debug.js',
 ok('index содержит новые SVG-символы i-gift/i-quest/i-medal/i-compass',
   /id="i-gift"/.test(index) && /id="i-quest"/.test(index) && /id="i-medal"/.test(index) && /id="i-compass"/.test(index));
 
-// --- 11. Сезонная карточка: выбранный титул/метка/рамка и «Снять» ---
+// --- 11. Сезонная косметика: перенесена в окно ёлочки, не в «Награды» ---
 {
   const sctx = {
     console: console,
@@ -564,6 +564,7 @@ ok('index содержит новые SVG-символы i-gift/i-quest/i-medal/
   };
   const sToasts = [];
   let sBody = null;
+  let sPanel = null;
   class SElem {
     constructor(tag) {
       this.tagName = String(tag || 'div').toUpperCase();
@@ -602,8 +603,13 @@ ok('index содержит новые SVG-символы i-gift/i-quest/i-medal/
     toast: function (text, kind) { sToasts.push({ text: text, kind: kind }); },
     refresh: function () {},
     _progressRefresh: function () {},
-    closeModal: function () {},
+    closeModal: function () {
+      if (sPanel) sPanel.isConnected = false;
+      sPanel = null;
+      sBody = null;
+    },
     modal: function (opts) {
+      if (sPanel) sPanel.isConnected = false;
       const panel = new SElem('div');
       panel.className = 'modal panel';
       const body = new SElem('div');
@@ -611,6 +617,7 @@ ok('index содержит новые SVG-символы i-gift/i-quest/i-medal/
       body._inner = String(opts.bodyHTML || '');
       panel._body = body;
       panel._opts = opts;
+      sPanel = panel;
       sBody = body;
       return panel;
     }
@@ -639,64 +646,97 @@ ok('index содержит новые SVG-символы i-gift/i-quest/i-medal/
     Pvp: {}, Pve: {}, Leagues: null,
     Scenes: { currentName: 'village' },
     Bus: { on: function () {}, emit: function () {} },
-    Track: { event: function () {} }
+    Track: { event: function () {} },
+    Events: {
+      state: function () {
+        return { id: 'ny2026', enabled: true, phase: 'active', now: 1,
+          dayKey: '2026-12-18', startsAt: 1, endsAt: 2, catchupEndsAt: 3 };
+      },
+      readySummary: function () {
+        return { enabled: true, active: true, phase: 'active', ready: 0,
+          doorsClaimed: 0, doorsTotal: 25, points: 0, tier: 0, tiersTotal: 9,
+          snowClaimed: 0, snowTotal: 6, yearbookClaimed: false, shared: false,
+          driftsToday: 0, driftsPerDay: 3, driftsTotal: 0,
+          bossClaimed: false, bossStars: 0, bossAvailable: true };
+      },
+      doors: function () { return []; },
+      drifts: function () { return null; },
+      boss: function () { return null; },
+      ensureBaseline: function () {},
+      syncDrifts: function () {}
+    }
   };
   vm.createContext(sctx);
-  for (const f of ['js/core/season.js', 'js/core/cosmetics.js', 'js/ui/progress_panel.js']) {
+  for (const f of ['js/core/season.js', 'js/core/cosmetics.js', 'js/ui/progress_panel.js', 'js/ui/events.js']) {
     vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), sctx, { filename: f });
   }
   const SUI = sctx.Sky.UI;
-  const clickSeason = function (attrs) {
+  const clickEv = function (attrs) {
     const t = {
       closest: function () { return t; },
       getAttribute: function (k) { return k in attrs ? attrs[k] : null; }
     };
+    if (!sBody || !sBody._listeners.click || !sBody._listeners.click[0]) {
+      ok('окно сезона: обработчик клика привязан', false);
+      return;
+    }
     sBody._listeners.click[0]({ target: t, preventDefault: function () {}, stopPropagation: function () {} });
   };
-  ok('сезонный блок: открытие «Награды» не бросает ReferenceError',
+
+  /* В «Наградах» сезонной карточки больше нет. */
+  ok('сезон: «Награды» открываются без ошибок и без сезонной карточки',
     SUI.openProgress('rewards') === true);
+  let hubHtml = bodyHTML();
+  ok('сезон: в «Наградах» нет data-pg-sec="season" и списка сезонной косметики',
+    !/data-pg-sec="season"/.test(hubHtml) && !/pg-season/.test(hubHtml) &&
+    !/Ветер перемен/.test(hubHtml), hubHtml.slice(-600));
+
+  /* Сезонная косметика живёт во вкладке «Сезон» окна ёлочки. */
+  ok('сезон: окно ёлочки открывает вкладку «Сезон»',
+    SUI.openEvent('season', { from: 'test' }) === true);
   let sh = sBody.innerHTML;
-  ok('сезонный блок: сезонные награды и кнопки выбора отрисованы',
-    /data-pg-sec="season"/.test(sh) && /Ветер перемен/.test(sh) &&
-    /data-pg-action="season-select"/.test(sh) && /aria-pressed="false"/.test(sh),
-    sh.slice(-800));
-  clickSeason({ 'data-pg-action': 'season-select', 'data-id': 'title_wind', 'data-kind': 'title' });
-  ok('сезонный блок: выбор титула сохраняется в cosmetics.title',
+  ok('сезон: вкладка «Сезон» и косметика отрисованы в окне ёлочки',
+    /data-ev-tab="season"/.test(sh) && /data-ev-sec="season"/.test(sh) &&
+    /Ветер перемен/.test(sh) && /data-ev-action="season-select"/.test(sh) &&
+    /aria-pressed="false"/.test(sh),
+    sh.slice(-900));
+  clickEv({ 'data-ev-action': 'season-select', 'data-id': 'title_wind', 'data-kind': 'title' });
+  ok('сезон: выбор титула сохраняется в cosmetics.title',
     sgame.cosmetics && sgame.cosmetics.title === 'title_wind' && sgame.cosmetics.title);
   sh = sBody.innerHTML;
-  ok('сезонный блок: выбранный титул получает кнопку «Снять» и aria-pressed=true',
+  ok('сезон: выбранный титул получает кнопку «Снять» и aria-pressed=true',
     /data-id="title_wind"[^>]*aria-pressed="true"[^>]*aria-label="Снять: Ветер перемен"/.test(sh) &&
     />Снять</.test(sh) && /Сейчас выбран: <b>Ветер перемен<\/b>/.test(sh),
     sh.slice(-1200));
-  clickSeason({ 'data-pg-action': 'season-select', 'data-id': 'title_wind', 'data-kind': 'title' });
-  ok('сезонный блок: повторный клик снимает титул',
+  clickEv({ 'data-ev-action': 'season-select', 'data-id': 'title_wind', 'data-kind': 'title' });
+  ok('сезон: повторный клик снимает титул',
     !(sgame.cosmetics && sgame.cosmetics.title) && !/Сейчас выбран:/.test(sBody.innerHTML));
-  clickSeason({ 'data-pg-action': 'season-select', 'data-id': 'badge_scout', 'data-kind': 'badge' });
-  ok('сезонный блок: выбор метки сохраняется', sgame.cosmetics.badge === 'badge_scout');
-  clickSeason({ 'data-pg-action': 'season-select', 'data-id': 'badge_scout', 'data-kind': 'badge' });
-  ok('сезонный блок: снятие метки работает', !(sgame.cosmetics && sgame.cosmetics.badge));
-  clickSeason({ 'data-pg-action': 'season-select', 'data-id': 'frame_sky', 'data-kind': 'frame' });
-  ok('сезонный блок: выбор рамки сохраняется', sgame.cosmetics.frame === 'frame_sky');
-  clickSeason({ 'data-pg-action': 'season-select', 'data-id': 'frame_sky', 'data-kind': 'frame' });
-  ok('сезонный блок: снятие рамки работает', !(sgame.cosmetics && sgame.cosmetics.frame));
+  clickEv({ 'data-ev-action': 'season-select', 'data-id': 'badge_scout', 'data-kind': 'badge' });
+  ok('сезон: выбор метки сохраняется', sgame.cosmetics.badge === 'badge_scout');
+  clickEv({ 'data-ev-action': 'season-select', 'data-id': 'badge_scout', 'data-kind': 'badge' });
+  ok('сезон: снятие метки работает', !(sgame.cosmetics && sgame.cosmetics.badge));
+  clickEv({ 'data-ev-action': 'season-select', 'data-id': 'frame_sky', 'data-kind': 'frame' });
+  ok('сезон: выбор рамки сохраняется', sgame.cosmetics.frame === 'frame_sky');
+  clickEv({ 'data-ev-action': 'season-select', 'data-id': 'frame_sky', 'data-kind': 'frame' });
+  ok('сезон: снятие рамки работает', !(sgame.cosmetics && sgame.cosmetics.frame));
 
   /* Рейтинговый титул выбран: виден в блоке сезона и снимается. */
   sgame.cosmetics = { title: 'title_rating_week_storm' };
-  SUI.openProgress('rewards');
+  SUI.openEvent('season', { from: 'test' });
   sh = sBody.innerHTML;
-  ok('сезонный блок: выбранный рейтинговый титул виден и имеет «Снять»',
-    /data-pg-season-extra="1"/.test(sh) && /Герой недели/.test(sh) &&
+  ok('сезон: выбранный рейтинговый титул виден и имеет «Снять»',
+    /data-ev-season-extra="1"/.test(sh) && /Герой недели/.test(sh) &&
     /Выбранный титул · рейтинг/.test(sh) &&
     /data-id="title_rating_week_storm"[^>]*aria-pressed="true"/.test(sh) &&
     /Сейчас выбран: <b>Герой недели<\/b>/.test(sh), sh.slice(-1000));
-  clickSeason({ 'data-pg-action': 'season-select', 'data-id': 'title_rating_week_storm', 'data-kind': 'title' });
-  ok('сезонный блок: рейтинговый титул снимается кнопкой «Снять»',
-    !(sgame.cosmetics && sgame.cosmetics.title) && !/data-pg-season-extra="1"/.test(sBody.innerHTML));
+  clickEv({ 'data-ev-action': 'season-select', 'data-id': 'title_rating_week_storm', 'data-kind': 'title' });
+  ok('сезон: рейтинговый титул снимается кнопкой «Снять»',
+    !(sgame.cosmetics && sgame.cosmetics.title) && !/data-ev-season-extra="1"/.test(sBody.innerHTML));
 
   /* Шапка «Сейчас»: выбранный титул не дублируется. */
   sgame.cosmetics = { title: 'title_wind' };
   SUI.openProgress('now');
-  const heroHtml = sBody.innerHTML;
+  const heroHtml = sBody ? sBody.innerHTML : '';
   ok('шапка «Сейчас»: выбранный титул показывается один раз',
     (heroHtml.match(/Ветер перемен/g) || []).length === 1 &&
     /pg-hero-title/.test(heroHtml) && /Титул · сезон/.test(heroHtml),

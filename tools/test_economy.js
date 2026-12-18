@@ -975,9 +975,9 @@ async function uiTests() {
     lastBody._listeners.click[0]({ target: t, preventDefault() {}, stopPropagation() {} });
   }
 
-  /* сезон не загружен — секция не показывается */
+  /* сезон перенесён в окно ёлочки — в «Наградах» его нет */
   Sky.UI.openProgress('rewards');
-  ok('UI: без Sky.Season секция сезона не рисуется и ничего не падает',
+  ok('UI: без Sky.Season секции сезона в «Наградах» нет и ничего не падает',
     html().length > 0 && html().indexOf('data-pg-sec="season"') < 0);
 
   /* рейтинг без данных/экономики */
@@ -1013,7 +1013,7 @@ async function uiTests() {
     h.indexOf('Цитадель 7') >= 0 && h.indexOf('2500') >= 0 &&
     h.indexOf('data-rank="1"') >= 0, h.slice(-600));
 
-  /* сезон: рендер, выбор и снятие титула */
+  /* сезон перенесён в отдельное окно ёлочки: в «Наградах» не рендерится */
   Sky.Season = {
     number: 3,
     items: [
@@ -1026,33 +1026,10 @@ async function uiTests() {
   game.trophies = 1200;
   Sky.UI.openProgress('rewards');
   h = html();
-  ok('UI: сезон показывает номер, прогресс и бесплатные титулы',
-    h.indexOf('Сезон 3') >= 0 && h.indexOf('Ветер небес') >= 0 &&
-    h.indexOf('Повелитель гроз') >= 0 && h.indexOf('4 / 10') >= 0 &&
-    h.indexOf('data-pg-action="season-select"') >= 0, h.slice(-800));
-  click({ 'data-pg-action': 'season-select', 'data-id': 'sky_wind' });
-  ok('UI: выбор титула сохраняется в g.cosmetics.title',
-    game.cosmetics && game.cosmetics.title === 'sky_wind',
-    game.cosmetics);
-  h = html();
-  ok('UI: выбранный титул показывается как активный (кнопка «Снять»)',
-    h.indexOf('Снять') >= 0 && h.indexOf('Сейчас выбран') >= 0);
-  click({ 'data-pg-action': 'season-select', 'data-id': 'sky_wind' });
-  ok('UI: повторный клик снимает титул',
-    !game.cosmetics || !game.cosmetics.title, game.cosmetics);
+  ok('UI: сезон не дублируется в «Наградах» (перенесён в окно ёлочки)',
+    h.indexOf('data-pg-sec="season"') < 0 && h.indexOf('pg-season') < 0 &&
+    h.indexOf('Ветер небес') < 0 && h.indexOf('Сезон 3') < 0, h.slice(-500));
 
-  /* закрытый титул нельзя выбрать */
-  click({ 'data-pg-action': 'season-select', 'data-id': 'storm_lord' });
-  ok('UI: закрытый титул не выбирается',
-    !game.cosmetics || !game.cosmetics.title);
-
-  /* сезон с пустым списком не падает */
-  Sky.Season = { number: 4, items: [], unlocked: function () { return []; }, trackFor: function () { return null; } };
-  Sky.UI.openProgress('rewards');
-  ok('UI: сезон с пустым списком рисуется без ошибок',
-    html().indexOf('Сезон 4') >= 0);
-
-  /* реальный js/core/season.js: сезон, прогресс активности, выбор/снятие титула */
   delete Sky.Season;
   vm.runInContext(fs.readFileSync(path.join(root, 'js/core/season.js'), 'utf8'), ctx, { filename: 'js/core/season.js' });
   const realSeason = Sky.Season;
@@ -1067,17 +1044,13 @@ async function uiTests() {
   Sky.UI.closeModal();
   Sky.UI.openProgress('rewards');
   h = html();
-  ok('UI: реальный сезон рендерит номер, активность и титулы',
-    h.indexOf('Сезон ' + seasonMeta.number) >= 0 &&
-    h.indexOf(titleItem.title) >= 0 &&
-    h.indexOf('Активность:') >= 0 &&
-    h.indexOf('pg-season') >= 0, h.slice(-600));
-  click({ 'data-pg-action': 'season-select', 'data-id': titleItem.id });
-  ok('UI: реальный Season.setTitle сохраняет титул в g.cosmetics.title',
-    game.cosmetics && game.cosmetics.title === titleItem.id, game.cosmetics);
-  click({ 'data-pg-action': 'season-select', 'data-id': titleItem.id });
-  ok('UI: реальный Season.setTitle снимает титул и чистит cosmetics',
-    !game.cosmetics || !game.cosmetics.title, game.cosmetics);
+  ok('UI: реальный сезон тоже не рендерится в «Наградах» и ничего не падает',
+    h.indexOf('Сезон ' + seasonMeta.number) < 0 && h.indexOf('pg-season') < 0 &&
+    h.indexOf(titleItem.title) < 0, h.slice(-600));
+  const evSrc = fs.readFileSync(path.join(root, 'js/ui/events.js'), 'utf8');
+  ok('UI: сезонная косметика и выбор перенесены в окно ёлочки',
+    /data-ev-sec="season"/.test(evSrc) && /data-ev-action="season-select"/.test(evSrc) &&
+    /selectSeasonTitle/.test(evSrc) && /Сезон /.test(evSrc));
 }
 
 (async function main() {

@@ -922,13 +922,29 @@ async function main() {
     /* ================================================================ */
     {
       const hud = fs.readFileSync(path.join(ROOT, 'js/ui/hud.js'), 'utf8');
-      ok('P2 HUD: награды события в счётчике/подписи и ведут в «Сейчас»',
-        /eventN\s*>\s*0/.test(hud) && /target\s*=\s*'now'/.test(hud) &&
-        /событие:\s*' \+ eventN/.test(hud) &&
-        /refs\.rewardsTarget === 'now'\)\s*openProgressHub\('now'\)/.test(hud) &&
-        /Открыть раздел «Сейчас»/.test(hud));
+      ok('P2 HUD: ёлочка сезона отдельно от «Наград», открывает окно события',
+        /data-hud-season/.test(hud) && /data-season-badge/.test(hud) &&
+        /ICON\('tree'\)/.test(hud) && /UI\.openEvent\('doors',\s*\{\s*from:\s*'hud-tree'\s*\}\)/.test(hud) &&
+        /seasonStatus\(\)/.test(hud) &&
+        !/target\s*=\s*'now'/.test(hud) && !/eventN/.test(hud) &&
+        /has-reward/.test(hud) && /data-season-badge/.test(hud));
+      ok('P2 HUD: награды события больше не считаются в кнопке «Награды»',
+        /Сезон и событие живут в отдельном окне ёлочки/.test(hud) &&
+        /let target = 'rewards'/.test(hud) &&
+        !/событие:\s*' \+ eventN/.test(hud) &&
+        /total: council \+ achievements \+ orderReady/.test(hud));
 
       const uiEvents = fs.readFileSync(path.join(ROOT, 'js/ui/events.js'), 'utf8');
+      ok('P2 UI окна сезона: сводка, сезонная вкладка и выбор косметики',
+        /data-ev-sec="overview"/.test(uiEvents) && /data-ev-sec="season"/.test(uiEvents) &&
+        /data-ev-action="season-select"/.test(uiEvents) && /label: 'Сезон'/.test(uiEvents) &&
+        /normalizeTab/.test(uiEvents) && /'season'/.test(uiEvents) &&
+        /selectSeasonTitle/.test(uiEvents) && /afterAction\(\);/.test(uiEvents));
+      ok('P2 UI окна сезона: карточка события убрана из хаба «Награды»',
+        !/eventCardHTML|seasonCardHTML|pg-event|pg-season/.test(
+          fs.readFileSync(path.join(ROOT, 'js/ui/progress_panel.js'), 'utf8')) &&
+        !/pg-event|pg-season/.test(fs.readFileSync(path.join(ROOT, 'css/events.css'), 'utf8')) &&
+        !/pg-season/.test(fs.readFileSync(path.join(ROOT, 'css/progress.css'), 'utf8')));
       ok('P2 UI события: ARIA вкладок и клавиатура (стрелки/Home/End)',
         /role="tabpanel"/.test(uiEvents) && /aria-controls="ev-panel"/.test(uiEvents) &&
         /aria-labelledby="ev-tab-/.test(uiEvents) && /tabindex="' \+ \(on \? '0' : '-1'\)/.test(uiEvents) &&

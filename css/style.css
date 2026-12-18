@@ -266,6 +266,14 @@ body.sky-profile-open #dock {
   pointer-events:none;}
 #hud .hud-r-badge[hidden]{display:none;}
 #hud .hud-r-rewards.remind .hud-r-badge{background:linear-gradient(180deg,#ffe28a,#ffcf57);color:#3a2a00;border-color:#0f1729;}
+#hud .hud-r-season{position:relative;display:flex;align-items:center;justify-content:center;gap:4px;
+  width:100%;height:36px;min-height:36px;padding:0 5px;border-radius:12px;border:2px solid #0f1729;
+  background:linear-gradient(180deg,#2f7d57,#174a35);color:#e8fff0;
+  font-size:12.5px;font-weight:900;line-height:1;white-space:nowrap;
+  box-shadow:0 3px 0 rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.14);}
+#hud .hud-r-season svg{width:18px;height:18px;flex:none;}
+#hud .hud-r-season:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.3);}
+#hud .hud-r-season.has-reward{background:linear-gradient(180deg,#8aea9e,#43b45b);color:#0d3a18;}
 
 #hud .hud-bar{position:relative;display:flex;align-items:center;justify-content:flex-start;gap:6px;
   width:100%;height:36px;padding:0 7px 5px 8px;border-radius:12px;border:2px solid #0f1729;
@@ -330,7 +338,7 @@ body.sky-profile-open #dock {
   -webkit-tap-highlight-color:transparent;
 }
 
-.hud-medal:focus-visible, .hud-r-cup:focus-visible, .hud-r-rewards:focus-visible,
+.hud-medal:focus-visible, .hud-r-cup:focus-visible, .hud-r-rewards:focus-visible, .hud-r-season:focus-visible,
 button:focus-visible,
 [role="button"]:focus-visible,
 a[href]:focus-visible,
@@ -1130,6 +1138,9 @@ body.vk-mode .legal-links { display: none !important; }
   #hud .hud-r-rewards { height: 30px; min-height: 30px; padding: 0 4px; border-radius: 10px;
     font-size: 11.5px; gap: 3px; }
   #hud .hud-r-rewards svg { width: 15px; height: 15px; }
+  #hud .hud-r-season { height: 26px; min-height: 26px; padding: 0 4px; border-radius: 10px;
+    font-size: 10.5px; gap: 3px; }
+  #hud .hud-r-season svg { width: 14px; height: 14px; }
   #hud .hud-r-lbl { font-size: 11.5px; }
   #hud .hud-r-badge { top: -5px; right: -4px; min-width: 16px; height: 16px; padding: 0 4px; font-size: 10px; }
   #hud .hud-bar { height: 38px; padding: 0 5px 4px 6px; border-radius: 10px;
@@ -1207,7 +1218,7 @@ body.vk-mode .legal-links { display: none !important; }
   .btn, .dock-btn, .card, .bar > i, .battle-hint,
   .result .big-stars svg, .collect-all { transition: none !important; }
   .btn:active, .dock-btn:active, .card:active,
-  .hud-medal:active, .hud-r-cup:active, .hud-r-rewards:active { transform: none; }
+  .hud-medal:active, .hud-r-cup:active, .hud-r-rewards:active, .hud-r-season:active { transform: none; }
 }
 
 /* ============ возрастной гейт 12+ ============ */
