@@ -249,7 +249,9 @@ async function main() {
         pve: { stars: { 1: 3 }, best: { 1: 100 }, gemStars: {}, rewarded: {}, firstGems: {} },
         buildings: [{ uid: 1, type: 'citadel', x: 20, y: 20, level: 3, upTo: null, upEnd: null }],
         rewardLedger: {
-          'daily:2026-12-26:collect': { at: eventNow - 1000, reward: { gems: 2 } }
+          'daily:2026-12-26:collect': { at: eventNow - 1000, reward: { gems: 2 } },
+          'login:2026-12-25:1': { at: eventNow - 2 * DAY_MS, reward: { gems: 1, gold: 0, elixir: 0, dark: 0, xp: 0 } },
+          'login:2026-12-26:2': { at: eventNow - 1000, reward: { gems: 1, gold: 0, elixir: 0, dark: 0, xp: 0 } }
         },
         eventNy26: validEvent({
           at: eventNow - 1000,
@@ -266,7 +268,7 @@ async function main() {
           v: 1, step: 2, startedAt: eventNow - 5000, completedAt: 0, introShown: true,
           base: { collected: 10, troopsTrained: 5, attacks: 3, wins: 2, buildLevels: 1, tasks: 0 }
         },
-        giftStreak: { v: 1, lastDay: '2026-12-26', day: 2, freezeAvailable: true },
+        dailyPrize: { v: 1, lastDay: '2026-12-26', day: 2 },
         holidayTree: { x: 5, y: 5 }
       });
       events._setNow(eventNow);
@@ -276,7 +278,7 @@ async function main() {
 
       const legacy = makeSave({ name: 'ЛегасиБезПолей' });
       delete legacy.eventNy26; delete legacy.returnGift; delete legacy.onboard;
-      delete legacy.giftStreak; delete legacy.holidayTree;
+      delete legacy.giftStreak; delete legacy.dailyPrize; delete legacy.holidayTree;
       ok('plausibility: легаси без новых полей не помечен',
         plausibility.evaluateSave(legacy, { nowMs: eventNow }).suspicious === false);
 
@@ -502,13 +504,14 @@ async function main() {
           r.status === 403 && r.json.error === 'not_eligible' && r.json.reason === 'door_future', r.json);
 
         r = await p.claim({ key: 'streak:2026-12-20:6' });
-        ok('поддельный streak:вчера:6 отклонён по дате (не already)',
-          r.status === 403 && r.json.error === 'not_eligible' && !r.json.already, r.json);
+        ok('старый ключ streak больше не поддерживается (не already)',
+          r.status === 400 && r.json.ok === false && !r.json.already && r.json.error === 'bad_key', r.json);
 
-        r = await p.claim({ key: 'streak:2026-12-21:1' });
-        ok('честный streak сегодня: сервер ведёт день 1 с серверного ledger',
+        const loginToday = retention.dayKeyOf(retention.serverNow());
+        r = await p.claim({ key: 'login:' + loginToday + ':1' });
+        ok('честный daily login сегодня: сервер ведёт день 1 с серверного ledger',
           r.status === 200 && r.json.ok === true && r.json.already === false &&
-          r.json.reward.gems === retention.STREAK_DAYS[0].reward.gems, r.json);
+          r.json.reward.gems === 1, r.json);
 
         /* onboard: поддельные onboard:1..6 не считаются историей сервера */
         const pOb = await newPlayer(makeSave({
@@ -627,30 +630,30 @@ async function main() {
         events._setNow(T('2026-12-21T12:00:00+03:00'));
       }
 
-      /* ---------- P0-2: parseStreakEntries/onboardClaims/validate ---------- */
+      /* ---------- P0-2: dailyPrizeAlready/onboardClaims/validate ---------- */
       {
         const saveFake = makeSave({
           rewardLedger: {
-            'streak:2026-12-20:1': { at: fakeNow, reward: { gems: 2 } },
+            'login:2026-12-20:1': { at: fakeNow, reward: { gems: 1, gold: 0, elixir: 0, dark: 0, xp: 0 } },
             'onboard:1': { at: fakeNow, reward: { gems: 4 } }
           }
         });
-        ok('parseStreakEntries игнорирует локальный save.rewardLedger',
-          retention.parseStreakEntries(saveFake, null, T('2026-12-21T12:00:00+03:00')).length === 0);
+        const dpSpec = { ok: true, kind: 'daily_prize', key: 'login:2026-12-20:1', reward: { gems: 1 } };
+        ok('dailyPrizeAlready игнорирует локальный save.rewardLedger',
+          retention.dailyPrizeAlready(dpSpec, saveFake, null) === null);
         ok('onboardClaims игнорирует локальный save.rewardLedger',
           Object.keys(retention.onboardClaims(saveFake, null)).length === 0);
         const recLedger = {
           economy: {
             ledger: {
-              'streak:2026-12-20:1': { at: T('2026-12-20T10:00:00+03:00'), reward: { gems: 2 } },
-              'streak:2099-01-01:2': { at: T('2026-12-20T10:00:00+03:00'), reward: { gems: 2 } },
+              'login:2026-12-20:1': { at: T('2026-12-20T10:00:00+03:00'), reward: { gems: 1, gold: 0, elixir: 0, dark: 0, xp: 0 } },
+              'login:2099-01-01:2': { at: T('2026-12-20T10:00:00+03:00'), reward: { gems: 1, gold: 0, elixir: 0, dark: 0, xp: 0 } },
               'onboard:1': { at: T('2026-12-20T10:00:00+03:00'), reward: { gems: 4 } }
             }
           }
         };
-        const parsed = retention.parseStreakEntries(makeSave(), recLedger, T('2026-12-21T12:00:00+03:00'));
-        ok('parseStreakEntries: серверный ledger читается, будущая дата отброшена',
-          parsed.length === 1 && parsed[0].date === '2026-12-20' && parsed[0].day === 1, parsed);
+        const parsedDp = retention.dailyPrizeAlready(dpSpec, makeSave(), recLedger);
+        ok('dailyPrizeAlready: читает серверный ledger', !!parsedDp && parsedDp.gems === 1, parsedDp);
         const obClaims = retention.onboardClaims(makeSave(), recLedger);
         ok('onboardClaims: читает только серверный ledger', obClaims[1] === true && !obClaims[2], obClaims);
 
@@ -849,8 +852,7 @@ async function main() {
           eventNy26: validEvent(),
           returnGift: { v: 1, active: true, day: '2026-12-25', lastClaimAt: 1, serverActiveAt: 1, base: { collected: 0, troopsTrained: 0, wins: 0 } },
           onboard: { v: 1, step: 1, startedAt: 1, completedAt: 0, introShown: false, base: { collected: 0, troopsTrained: 0, attacks: 0, wins: 0, buildLevels: 1, tasks: 0 } },
-          giftStreak: { v: 1, lastDay: '2026-12-25', day: 2, freezeAvailable: true },
-          dailyPrize: { day: '2026-12-25', claimed: true }
+          dailyPrize: { v: 1, lastDay: '2026-12-25', day: 2 }
         }
       });
       await CE.claim('level', 2);
@@ -858,8 +860,8 @@ async function main() {
         stateGame.holidayTree && stateGame.holidayTree.x === 7 && stateGame.holidayTree.y === 8 &&
         !!stateGame.eventNy26 && stateGame.returnGift && stateGame.returnGift.active === true &&
         stateGame.onboard && stateGame.onboard.step === 1 &&
-        stateGame.giftStreak && stateGame.giftStreak.day === 2 &&
-        stateGame.dailyPrize && stateGame.dailyPrize.claimed === true &&
+        stateGame.dailyPrize && stateGame.dailyPrize.day === 2 &&
+        stateGame.dailyPrize.lastDay === '2026-12-25' &&
         stateGame.resources.gems === 50,
         { ht: stateGame.holidayTree, dp: stateGame.dailyPrize, gems: stateGame.resources.gems });
     }
