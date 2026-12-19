@@ -111,8 +111,13 @@
     '.lab-job:empty{display:none;}',
     '.lab-job-card{display:flex;align-items:center;gap:9px;padding:8px;margin:2px 0 8px;',
     '  border-radius:16px;background:rgba(255,207,87,.1);border:3px solid var(--accent,#ffcf57);}',
-    '.lab-job-art{width:58px;height:58px;flex:none;}',
+    '.lab-job-art{position:relative;width:58px;height:58px;flex:none;}',
     '.lab-job-art canvas{width:100%;height:100%;display:block;}',
+    '.lab-art .uc-unit-img,.lab-job-art .uc-unit-img{position:absolute;inset:0;width:100%;height:100%;',
+    '  object-fit:contain;opacity:0;visibility:hidden;pointer-events:none;z-index:1;',
+    '  filter:drop-shadow(0 2px 2px rgba(0,0,0,.28));}',
+    '.lab-art.has-img canvas,.lab-job-art.has-img canvas{visibility:hidden;}',
+    '.lab-art.has-img .uc-unit-img,.lab-job-art.has-img .uc-unit-img{opacity:1;visibility:visible;}',
     '.lab-job-mid{flex:1;min-width:0;}',
     '.lab-job-name{font-size:15px;font-weight:800;line-height:1.15;white-space:nowrap;',
     '  overflow:hidden;text-overflow:ellipsis;}',
@@ -217,6 +222,38 @@
     ctx.fill();
     ctx.stroke();
     ctx.restore();
+  }
+
+  function unitIconPath(id) {
+    try {
+      if (Sky.Assets && typeof Sky.Assets.unitPortraitPath === 'function') {
+        const p = Sky.Assets.unitPortraitPath(id, 'icon');
+        if (p) return p;
+      }
+    } catch (e) { /* ignore */ }
+    return 'assets3d/troop_portraits/' + id + '/icon.webp';
+  }
+
+  function bindUnitImage(root) {
+    if (!root || !root.querySelectorAll) return;
+    root.querySelectorAll('.uc-unit-img').forEach(function (img) {
+      if (img.__unitBound) return;
+      img.__unitBound = true;
+      const art = img.parentNode;
+      const show = function () {
+        if (img.naturalWidth > 0) art.classList.add('has-img');
+      };
+      const fail = function () {
+        art.classList.remove('has-img');
+        if (img.parentNode) img.parentNode.removeChild(img);
+      };
+      if (img.complete) {
+        if (img.naturalWidth > 0) show(); else fail();
+        return;
+      }
+      img.addEventListener('load', show);
+      img.addEventListener('error', fail);
+    });
   }
 
   function drawUnit(canvas, id) {
@@ -348,7 +385,9 @@
     return [
       '<div class="' + cls + '" data-unit="' + esc(u.id) + '">',
       '  <div class="lab-top">',
-      '    <div class="lab-art"><canvas></canvas><span class="lab-lvl-badge">' + st.cur + '</span></div>',
+      '    <div class="lab-art"><canvas></canvas>' +
+        '<img class="uc-unit-img" src="' + esc(unitIconPath(u.id)) + '" alt="" decoding="async" draggable="false">' +
+        '<span class="lab-lvl-badge">' + st.cur + '</span></div>',
       '    <div class="lab-mid">',
       '      <div class="lab-name">' + esc(u.name || u.id) + '</div>',
       '      <div class="lab-level">' + levelLine(st.cur, st.next) + '</div>',
@@ -444,8 +483,9 @@
       return;
     }
     gridEl.innerHTML = list.map(cardHTML).join('');
-    gridEl.querySelectorAll('.lab-card').forEach(function (card) {
+    gridEl.querySelectorAll('.lab-card[data-unit]').forEach(function (card) {
       const id = card.getAttribute('data-unit');
+      bindUnitImage(card);
       drawUnit(card.querySelector('canvas'), id);
     });
     gridEl.querySelectorAll('[data-research]').forEach(function (btn) {
@@ -488,7 +528,9 @@
     const poor = S.amount('gems') < boost;
     jobEl.innerHTML = [
       '<div class="lab-job-card">',
-      '  <div class="lab-job-art"><canvas></canvas></div>',
+      '  <div class="lab-job-art"><canvas></canvas>' +
+        (isSpell ? '' : '<img class="uc-unit-img" src="' + esc(unitIconPath(id)) + '" alt="" decoding="async" draggable="false">') +
+        '</div>',
       '  <div class="lab-job-mid">',
       '    <div class="lab-job-name">' + esc((d && d.name) || id) + ' · Ур. ' + (job.to - 1) + ' → ' + job.to + '</div>',
       '    <div class="lab-job-sub"><span>' + (isSpell ? 'Заклинание изучается…' : 'Свиток пишется…') +
@@ -501,7 +543,10 @@
       '</div>'
     ].join('');
     if (isSpell) drawSpell(jobEl.querySelector('canvas'), id);
-    else drawUnit(jobEl.querySelector('canvas'), job.unitId);
+    else {
+      bindUnitImage(jobEl);
+      drawUnit(jobEl.querySelector('canvas'), job.unitId);
+    }
     const btn = jobEl.querySelector('[data-boost]');
     if (btn) btn.addEventListener('click', function () {
       if (btn.getAttribute('data-boost') === '1') {
@@ -720,6 +765,7 @@
       const redraw = function () {
         if (!labEl || !document.body.contains(labEl)) return;
         labEl.querySelectorAll('.lab-card[data-unit]').forEach(function (card) {
+          bindUnitImage(card);
           drawUnit(card.querySelector('canvas'), card.getAttribute('data-unit'));
         });
         labEl.querySelectorAll('.lab-card[data-spell]').forEach(function (card) {
@@ -728,7 +774,10 @@
         const job = researchJob();
         if (job && jobEl) {
           if (job.kind === 'spell') drawSpell(jobEl.querySelector('canvas'), job.spellId);
-          else drawUnit(jobEl.querySelector('canvas'), job.unitId);
+          else {
+            bindUnitImage(jobEl);
+            drawUnit(jobEl.querySelector('canvas'), job.unitId);
+          }
         }
       };
       busOff.push(Sky.Bus.on('assets:item', redraw));

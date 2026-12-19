@@ -103,6 +103,16 @@ const TROOPS = [
     /\.preset-ico\.has-img \.uc-unit-img\{opacity:1;visibility:visible;\}/.test(panels));
   ok('UI войск: при ошибке загрузки портрета картинка убирается, canvas-fallback остаётся',
     /function bindUnitImage[\s\S]{0,900}art\.classList\.remove\('has-img'\)[\s\S]{0,120}removeChild\(img\)/.test(panels));
+  ok('мастерская и лента боя: используют те же 3D-портреты (uc-unit-img) с canvas-fallback',
+    /uc-unit-img/.test(read('js/ui/lab.js')) &&
+    /troop_portraits/.test(read('js/ui/lab.js')) &&
+    /function bindUnitImage/.test(read('js/ui/lab.js')) &&
+    /uc-unit-img/.test(read('js/battle/battle.js')) &&
+    /troop_portraits/.test(read('js/battle/battle.js')) &&
+    /heroes_new\/' \+ id \+ '\/icon\.webp/.test(read('js/battle/battle.js')) &&
+    /\.troop-card \.uc-unit-img\s*\{/.test(read('css/style.css')) &&
+    /\.troop-card\.has-img \.uc-unit-img\s*\{\s*opacity:\s*1;\s*visibility:\s*visible;\s*\}/.test(read('css/style.css')) &&
+    /\.lab-art\.has-img \.uc-unit-img,\.lab-job-art\.has-img \.uc-unit-img\{opacity:1;visibility:visible;\}/.test(read('js/ui/lab.js')));
   ok('UI войск: аватары профиля для войск используют новый portrait.webp',
     /troop_portraits\/' \+ id \+ '\/portrait\.webp/.test(profile) &&
     /avatarSrc\('unit:' \+ id\)/.test(profile));

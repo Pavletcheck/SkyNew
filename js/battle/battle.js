@@ -4646,6 +4646,24 @@
         cv.style.width = compact ? '56px' : '66px';
         cv.style.height = compact ? '56px' : '66px';
         card.appendChild(cv);
+        // 3D-портрет (иконка) поверх canvas-fallback: войска — из troop_portraits,
+        // герои — из heroes_new. Если картинка не загрузилась, canvas остаётся.
+        const portrait = document.createElement('img');
+        portrait.className = 'uc-unit-img';
+        portrait.alt = '';
+        portrait.decoding = 'async';
+        portrait.draggable = false;
+        portrait.style.width = compact ? '56px' : '66px';
+        portrait.style.height = compact ? '56px' : '66px';
+        portrait.onload = function () {
+          if (portrait.naturalWidth > 0) card.classList.add('has-img');
+        };
+        portrait.onerror = function () {
+          card.classList.remove('has-img');
+          if (portrait.parentNode) portrait.parentNode.removeChild(portrait);
+        };
+        portrait.src = trayPortraitSrc(id, def, isHero);
+        card.appendChild(portrait);
         const nm = el('span', '', def.name || id);
         nm.style.position = 'relative';
         nm.style.fontSize = compact ? '11px' : '12px';
@@ -4902,6 +4920,17 @@
       syncHud();
       updateHint();
     }
+  }
+
+  function trayPortraitSrc(id, def, isHero) {
+    if (isHero) return 'assets3d/heroes_new/' + id + '/icon.webp';
+    try {
+      if (Sky.Assets && typeof Sky.Assets.unitPortraitPath === 'function') {
+        const p = Sky.Assets.unitPortraitPath(id, 'icon');
+        if (p) return p;
+      }
+    } catch (e) { /* ignore */ }
+    return 'assets3d/troop_portraits/' + id + '/icon.webp';
   }
 
   function drawThumb(canvas, id) {
