@@ -600,6 +600,64 @@ function stepBattle(S, dt, frames) {
     { res: res, a1: a1.hp, a2: a2.hp });
 }
 
+/* ================= 7. Регрессии аудита: смена цели, taunt, смерть FX ================= */
+{
+  // Защитник не «залипает» на мёртвой цели и выбирает следующего атакующего.
+  const S = fresh({ th: 2, heroes: [{ id: 'strazh', level: 2, x: 11, y: 9 }] });
+  const def = defenderOf(S, 'strazh');
+  def.abilityReadyAt = 9999;
+  const a1 = addAttacker(S, 'knight', 11.5, 8.5, { hp: 100, maxHp: 100 });
+  const a2 = addAttacker(S, 'knight', 12.5, 8.5, { hp: 100, maxHp: 100 });
+  def.target = a1;
+  T.damageUnit(a1, 1e6, 'unit');
+  T.updateDefenderHero(def, 0.05);
+  ok('защитник после смерти цели переключается на следующего атакующего',
+    a1.dead === true && def.target === a2, { dead: a1.dead, target: def.target && def.target.id });
+}
+
+{
+  // Бастион защитного Стража перенацеливает наземные башни/пушки на него.
+  const S = fresh({ th: 2, heroes: [{ id: 'strazh', level: 2, x: 11, y: 9 }] });
+  const def = defenderOf(S, 'strazh');
+  const att = addAttacker(S, 'knight', 13.5, 9.5, { hp: 100000, maxHp: 100000 });
+  S.clock = 2;
+  T.activateDefenderAbility(def, def.def.ability);
+  const tower = {
+    type: 'yadrostrel', cx: def.x + 1.5, cy: def.y + 0.5,
+    meta: { targets: 'both', range: 8, minRange: 0 }
+  };
+  ok('Бастион защитного Стража перенацеливает башню на него',
+    T.forcedHeroTarget(tower) === def && T.pickDefenseTarget(tower) === def,
+    { forced: T.forcedHeroTarget(tower) && T.forcedHeroTarget(tower).id, att: att.id });
+}
+
+{
+  // После смерти Искрожреца/Грозодержца их FX не наносят урон.
+  const S = fresh({ th: 5, heroes: [{ id: 'iskrozhrets', level: 1, x: 11, y: 9 }] });
+  const def = defenderOf(S, 'iskrozhrets');
+  const att = addAttacker(S, 'knight', 11.5, 8.5, { hp: 100000, maxHp: 100000 });
+  S.clock = 2;
+  T.activateDefenderAbility(def, def.def.ability);
+  T.damageUnit(def, 1e9, 'unit');
+  const hpBefore = att.hp;
+  for (let i = 0; i < 20; i++) { S.clock += 0.2; T.updateDefenderFx(0.2); }
+  ok('Пламенное дыхание убитого защитника прекращает урон и снимается',
+    att.hp === hpBefore && !S.defenderFx.some(f => f.kind === 'flame_breath'),
+    { hp: att.hp, before: hpBefore, fx: S.defenderFx.length });
+
+  const S2 = fresh({ th: 9, heroes: [{ id: 'grozoderzhets', level: 1, x: 11, y: 9 }] });
+  const def2 = defenderOf(S2, 'grozoderzhets');
+  const att2 = addAttacker(S2, 'knight', 11.5, 8.5, { hp: 100000, maxHp: 100000 });
+  S2.clock = 2;
+  T.activateDefenderAbility(def2, def2.def.ability);
+  T.damageUnit(def2, 1e9, 'unit');
+  const hp2 = att2.hp;
+  for (let i = 0; i < 20; i++) { S2.clock += 0.2; T.updateDefenderFx(0.2); }
+  ok('Гроза убитого защитника прекращает урон и снимается',
+    att2.hp === hp2 && !S2.defenderFx.some(f => f.kind === 'storm'),
+    { hp: att2.hp, before: hp2, fx: S2.defenderFx.length });
+}
+
 if (fail) {
   console.log('test_hero_defense: ' + pass + ' passed, ' + fail + ' failed');
   process.exit(1);

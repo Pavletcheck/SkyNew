@@ -34,6 +34,8 @@ const TG_PLAYER_RE = telegram.TG_PLAYER_RE;
 const ATTACK_ID_RE = /^[a-zA-Z0-9_-]{8,64}$/;
 const BUILDING_TYPE_RE = /^[a-z0-9_]{1,40}$/;
 const HERO_IDS = ['strazh', 'ohotnica', 'iskrozhrets', 'klinok', 'grozoderzhets'];
+let HERO_UNIT_DATA = {};
+try { HERO_UNIT_DATA = require('./plausibility_data.js').units || {}; } catch (e) { HERO_UNIT_DATA = {}; }
 
 const MAX_LOG = 20;
 const MAX_ATTACK_IDS = 200;
@@ -412,15 +414,27 @@ function publicOpponent(record, now, config) {
     : 'Игрок';
   const trophyOffer = trophyOfferFor(record.player, now, record.pvp);
 
-  /* Защитники базы: только открытые герои (level > 0) с реальными уровнями.
-     Клиент привяжет их к Залу героев из buildings. */
+  /* Защитники базы: только открытые герои (level > 0) с реальными уровнями,
+     допустимыми по Цитадели и порогу открытия; без Зала героев защитников
+     нет. Клиент привяжет их к Залу героев из buildings. */
   const heroes = [];
-  if (isPlainObject(save.heroes)) {
+  let oppHasHall = false;
+  for (let i = 0; i < out.length; i++) {
+    if (out[i] && out[i].type === 'heroes_hall') { oppHasHall = true; break; }
+  }
+  if (oppHasHall && isPlainObject(save.heroes)) {
     for (const id of HERO_IDS) {
       const h = save.heroes[id];
-      if (!isPlainObject(h)) continue;
-      const lvl = clampInt(h.level, 0, 10);
-      if (lvl > 0) heroes.push({ id: id, level: lvl });
+      const def = HERO_UNIT_DATA[id];
+      if (!isPlainObject(h) || !def) continue;
+      const unlock = Math.max(1, def.unlockTH || 1);
+      if (unlock > th) continue;
+      const maxLvl = Math.min(10, def.maxLevel || 10, th);
+      const lvl = Number(h.level);
+      if (!isFinite(lvl) || Math.floor(lvl) !== lvl || lvl <= 0 || lvl > maxLvl) continue;
+      const req = Array.isArray(def.th) ? def.th[lvl - 1] : 0;
+      if (req != null && req > th) continue;
+      heroes.push({ id: id, level: lvl });
     }
   }
 

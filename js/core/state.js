@@ -1057,7 +1057,7 @@
           g.spells = g.spells || {};
           g.spellQueue = g.spellQueue || [];
           g.heroes = g.heroes || {};
-          this.migrateHeroes();
+          const heroesMigrated = this.migrateHeroes();
           this.syncHeroUnlocks();
           // Исследования появились позже: старым сейвам переносим прежний
           // уровень войск (по лаборатории и Цитадели), чтобы прогресс не пропал.
@@ -1250,7 +1250,10 @@
           }
           this._dirty = false;
           // Старому сейву без playerId выдали новый — сохраняем.
-          if (typeof oldPlayerId !== 'string' || !/^[0-9a-f]{32}$/.test(oldPlayerId)) {
+          // Мигрированных героев (king/queen/prince → новые) тоже сразу
+          // отправляем в облако, иначе сервер продолжит видеть старые id.
+          if (heroesMigrated ||
+              typeof oldPlayerId !== 'string' || !/^[0-9a-f]{32}$/.test(oldPlayerId)) {
             this.scheduleSave();
           }
           return g;

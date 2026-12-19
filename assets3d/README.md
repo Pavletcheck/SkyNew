@@ -138,14 +138,18 @@ assets3d/
 * **Превью**: `assets3d/preview_facilities.html` — 8 карточек с ползунком уровня,
   у складов/бура ещё ползунок заполнения и полоса всех 10 уровней.
 
-## Войска (22 юнита)
+## Войска и герои (20 войск + 5 героев)
 
 * **Один риг, один рост.** Скелет (root → hip → head / arm_l / arm_r → weapon, leg_l / leg_r)
   считается в Python-матрицах, без арматуры: части — отдельные меши, привязанные к суставам,
   у каждой своя inverted-hull обводка. Тиры меняют **материалы и сменные меши**, не размер.
-* **22 юнита**: knight, arbalest, skripun, velikan, gromoboy, dirizhablik, charoplet, tselitel, lancer,
-  zemlekop, vihrevaya, king, queen, stone_guard, frost_guard, valunshchik, sky_serpent, young_serpent, bes,
-  flame_hound, kavaleriya, zaklinatelnitsa. Четыре типа сборки: human (большинство), flyer (драконы, бес,
+* **20 обычных войск**: knight, arbalest, skripun, velikan, gromoboy, dirizhablik, charoplet, tselitel,
+  lancer, zemlekop, vihrevaya, stone_guard, frost_guard, valunshchik, sky_serpent, young_serpent, bes,
+  flame_hound, kavaleriya, zaklinatelnitsa.
+* **5 героев** (`strazh`, `ohotnica`, `iskrozhrets`, `klinok`, `grozoderzhets`) — собственный риг
+  `hero_unit_model.py` / `build_hero_units.py` / `tools/encode_hero_units.py`, один тир `t01`
+  на уровни 1–10, 8 направлений, анимации idle/walk/attack/death (704 WebP, ~8 МБ).
+  Портреты и иконки для Зала героев — в `assets3d/heroes_new/`. Четыре типа сборки: human (большинство), flyer (драконы, бес,
   лавовый гончий — walk = полёт, взмах крыльями), dirizhablik (корзина + оболочка) и
   cavalry (id `kavaleriya`: конь + всадник с копьём). Спека на юнита — SPEC в unit_extra.py.
 * **5 визуальных тиров** (ключ = минимальный уровень): 1 (1–2) простое снаряжение, 3 (3–4)

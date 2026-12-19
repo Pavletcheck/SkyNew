@@ -308,10 +308,10 @@
     '  padding:6px;display:flex;flex-direction:column;align-items:center;gap:3px;box-shadow:0 4px 0 rgba(0,0,0,.3);}',
     '.uc-art{position:relative;width:100%;height:74px;}',
     '.uc-art canvas{width:100%;height:100%;display:block;}',
-    '.uc-hero-img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:none;',
-    '  pointer-events:none;z-index:1;filter:drop-shadow(0 2px 2px rgba(0,0,0,.28));}',
+    '.uc-hero-img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;',
+    '  opacity:0;visibility:hidden;pointer-events:none;z-index:1;filter:drop-shadow(0 2px 2px rgba(0,0,0,.28));}',
     '.uc-art.has-img canvas{visibility:hidden;}',
-    '.uc-art.has-img .uc-hero-img{display:block;}',
+    '.uc-art.has-img .uc-hero-img{opacity:1;visibility:visible;}',
     '.hero-card.resting .uc-hero-img{filter:grayscale(.55) brightness(.82) drop-shadow(0 2px 2px rgba(0,0,0,.28));}',
     '.hero-card:not(.owned) .uc-hero-img{filter:grayscale(.7) brightness(.72);}',
     '.unit-card.locked-training_yard .uc-art canvas{filter:grayscale(.85) brightness(.72);}',
@@ -432,8 +432,11 @@
     '@media (max-width:699px){',
     '  .hero-card .uc-btns .btn{height:36px;min-height:36px;font-size:13px;}',
     '  .uc-hero-boost{min-height:30px;font-size:11.5px;}',
+    '  .hero-card .uc-lvl{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
+    '  .uc-hero-note{width:100%;max-width:100%;}',
     '}',
     '@media (max-width:370px){.heroes-grid{gap:6px;}.heroes-grid .hero-card{padding:4px;}',
+    '  .hero-card .uc-btns .btn{font-size:12px;padding:0 4px;overflow:hidden;text-overflow:ellipsis;}',
     '  .heroes-grid .hero-card .uc-art{height:68px;}',
     '  .hero-card .uc-name{font-size:12px;}.uc-hero-role{font-size:9.5px;}.uc-hero-ab{font-size:10px;}',
     '  .hero-det-art{width:72px;height:88px;}}',
@@ -1814,7 +1817,7 @@
     let cls = 'btn btn-primary uc-add';
     let dis = '';
     if (!unlocked) {
-      label = 'Нужна ' + thName() + ' ' + unlock;
+      label = thName() + ' ' + unlock;
       dis = ' disabled';
       cls += ' poor';
     } else if (!next) {
@@ -1833,7 +1836,7 @@
         cls += ' poor';
         note = altarUp ? 'Идёт улучшение Зала героев' : 'Построй Зал героев';
       } else if (thLocked) {
-        label = 'Нужна ' + thName() + ' ' + thNeed;
+        label = thName() + ' ' + thNeed;
         dis = ' disabled';
         cls += ' poor';
       } else {
@@ -1872,7 +1875,7 @@
         (recoverLeft > 0 && !upgrading ? ' resting' : '') + (upgrading ? ' upgrading' : '') +
         '" data-hero="' + esc(u.id) + '">',
       '  <div class="uc-art"><canvas></canvas>' +
-        '<img class="uc-hero-img" src="assets3d/heroes_new/' + esc(u.id) + '/icon.webp" alt="" loading="lazy" draggable="false">' +
+        '<img class="uc-hero-img" src="assets3d/heroes_new/' + esc(u.id) + '/icon.webp" alt="" decoding="async" draggable="false">' +
         (!unlocked ? '<div class="uc-lock">' + icon('lock') + '<b>' + esc(thName() + ' ' + unlock) + '</b></div>' : '') +
         '</div>',
       '  <div class="uc-name" title="' + esc(u.name || u.id) + '">' + esc(u.name || u.id) + '</div>',
@@ -1980,7 +1983,7 @@
       '<div class="hero-det" data-hero-det="' + esc(id) + '">',
       '  <div class="hero-det-head">',
       '    <div class="uc-art hero-det-art"><canvas></canvas>' +
-        '<img class="uc-hero-img" src="assets3d/heroes_new/' + esc(id) + '/icon.webp" alt="" loading="lazy" draggable="false"></div>',
+        '<img class="uc-hero-img" src="assets3d/heroes_new/' + esc(id) + '/portrait.webp" alt="" decoding="async" draggable="false"></div>',
       '    <div class="hero-det-info">',
       '      <div class="hero-det-name">' + esc(u.name || id) + '</div>',
       '      <div class="uc-hero-role">' + esc(role.label) + '</div>',
@@ -2531,9 +2534,11 @@
       if (Sky.State && typeof Sky.State.syncHeroUnlocks === 'function') Sky.State.syncHeroUnlocks();
     } catch (e) { /* ignore */ }
     const list = ids.map(unitOf).filter(Boolean);
+    const hallUp = !!(Sky.State.isBuildingUpgrading && Sky.State.isBuildingUpgrading('heroes_hall'));
     const note = !altar
-      ? '<div class="heroes-note">' + icon('lock') +
-        '<span>Сначала построй <b>Зал героев</b>.</span></div>'
+      ? (hallUp
+        ? '<div class="heroes-note">' + icon('clock') + '<span>Идёт улучшение <b>Зала героев</b>.</span></div>'
+        : '<div class="heroes-note">' + icon('lock') + '<span>Сначала построй <b>Зал героев</b>.</span></div>')
       : '';
     return [
       '<div class="heroes-panel">',
@@ -2594,6 +2599,7 @@
           const poor = ((Sky.State.amount && Sky.State.amount('gems')) || 0) < boost;
           btn.classList.toggle('poor', poor);
           btn.setAttribute('data-hup-poor', poor ? '1' : '0');
+          btn.setAttribute('aria-label', 'Ускорить улучшение за ' + boost + ' алмазов');
         }
       });
       if (expired) refreshHeroesPanel(panel);

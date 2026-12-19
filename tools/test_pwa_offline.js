@@ -52,9 +52,10 @@ const UPDATE_SRC = read('js/core/update.js');
   ok('sw: network-only API список содержит обязательные пути',
     ['/save/', '/economy/', '/pvp/', '/time', '/version.json', '/pay/', '/metrics', '/health']
       .every(function (p) { return sw.indexOf("'" + p + "'") >= 0; }));
-  ok('sw: runtime-кэш ограничен (<=32 записей, <=96 КБ на файл)',
-    /RUNTIME_MAX_ENTRIES\s*=\s*(?:[1-9]|[12][0-9]|3[0-2])\b/.test(sw) &&
-    /RUNTIME_MAX_ENTRY_BYTES\s*=\s*96\s*\*\s*1024/.test(sw));
+  ok('sw: runtime-кэш ограничен (<=128 записей, <=96 КБ на файл, суммарный лимит 3 МБ)',
+    /RUNTIME_MAX_ENTRIES\s*=\s*(?:[1-9]|[1-9][0-9]|1[01][0-9]|12[0-8])\b/.test(sw) &&
+    /RUNTIME_MAX_ENTRY_BYTES\s*=\s*96\s*\*\s*1024/.test(sw) &&
+    /RUNTIME_MAX_TOTAL_BYTES\s*=\s*3\s*\*\s*1024\s*\*\s*1024/.test(sw));
   ok('index: есть apple-touch-startup-image portrait и landscape', (function () {
     const html = read('index.html');
     return (html.match(/rel="apple-touch-startup-image"[^>]*orientation: portrait/g) || []).length >= 6 &&
@@ -360,12 +361,26 @@ async function runSwVmTests() {
   const smallOffText = smallOff.response ? await smallOff.response.text() : '';
   ok('runtime: закэшированная картинка доступна офлайн', smallOffText === 'WEBP');
   env.state.offline = false;
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 140; i++) {
     await env.fetchEvent('https://skynew.space/assets3d/lru-' + i + '.webp');
   }
   const runtimeKeys = Array.from(runtime.map.keys());
-  ok('runtime: LRU-лимит записей соблюдается (<=32)', runtimeKeys.length <= 32 && runtimeKeys.length > 0 &&
+  ok('runtime: LRU-лимит записей соблюдается (<=128)', runtimeKeys.length <= 128 && runtimeKeys.length > 0 &&
     !runtimeKeys.some(function (k) { return /test-small\.webp$/.test(k); }), runtimeKeys.length);
+  /* суммарный лимит байт: 128 записей по 30 КБ = 3.9 МБ > 3 МБ, старые вытесняются */
+  env.state.responseOverrides = {};
+  for (let i = 0; i < 140; i++) {
+    env.state.responseOverrides['/assets3d/bytes-' + i + '.webp'] = new Response('x', {
+      status: 200, headers: { 'Content-Type': 'image/webp', 'Content-Length': '30000' }
+    });
+    await env.fetchEvent('https://skynew.space/assets3d/bytes-' + i + '.webp');
+  }
+  const byteKeys = Array.from(runtime.map.keys());
+  ok('runtime: суммарный лимит 3 МБ соблюдается (старые кадры вытесняются)',
+    byteKeys.length > 0 && byteKeys.length <= Math.floor((3 * 1024 * 1024) / 30000) &&
+    !byteKeys.some(function (k) { return /bytes-0\.webp$/.test(k); }) &&
+    byteKeys.some(function (k) { return /bytes-139\.webp$/.test(k); }), byteKeys.length);
+  runtime.map.clear();
 
   /* --- activate: удаляет старые кэши и делает clients.claim --- */
   const old1 = await env.caches.open('skyname-shell-20200101-1');

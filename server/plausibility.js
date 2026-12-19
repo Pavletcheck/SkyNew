@@ -721,6 +721,17 @@ function evaluateSave(save, options) {
 
   /* Герои: уровень в пределах maxLevel и требований Цитадели. */
   if (isObj(save.heroes)) {
+    let hasHeroesHall = false;
+    if (Array.isArray(save.buildings)) {
+      for (const b of save.buildings) {
+        if (!isObj(b) || b.wall) continue;
+        const bt = LEGACY_IDS[b.type] || b.type;
+        if ((bt === 'heroes_hall' || bt === 'hero_hall') && isFiniteNum(b.level) && b.level >= 1) {
+          hasHeroesHall = true;
+          break;
+        }
+      }
+    }
     for (const id of Object.keys(save.heroes)) {
       const h = save.heroes[id];
       if (!isObj(h)) continue;
@@ -730,6 +741,16 @@ function evaluateSave(save, options) {
       if (!isFiniteNum(lvl) || !Number.isInteger(lvl) || lvl < 0 ||
           lvl > u.maxLevel || (lvl >= 1 && u.th[lvl - 1] > thLevel)) {
         flags.add('hero_level');
+      }
+      // Уровни выше 1-го качаются только в Зале героев.
+      if (lvl > 1 && !hasHeroesHall) flags.add('hero_level');
+      if (h.upgrading === true) {
+        const up = h.upTo;
+        if (!hasHeroesHall || !isFiniteNum(lvl) || !Number.isInteger(lvl) || lvl < 1 ||
+            !isFiniteNum(up) || !Number.isInteger(up) || up !== lvl + 1 ||
+            up > u.maxLevel || (up >= 1 && u.th[up - 1] > thLevel)) {
+          flags.add('hero_level');
+        }
       }
       if (h.upTo != null && h.upTo !== 0) {
         const up = h.upTo;

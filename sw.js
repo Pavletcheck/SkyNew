@@ -21,13 +21,13 @@
  */
 'use strict';
 
-const SHELL_VERSION = '20261218-14';
+const SHELL_VERSION = '20261218-15';
 const SHELL_CACHE = 'skyname-shell-' + SHELL_VERSION;
 const RUNTIME_CACHE = 'skyname-runtime-v1';
 
-const RUNTIME_MAX_ENTRIES = 32;
+const RUNTIME_MAX_ENTRIES = 128;
 const RUNTIME_MAX_ENTRY_BYTES = 96 * 1024; // ~96 КБ на файл
-// 32 * 96 КБ ≈ 3 МБ — верхняя оценка runtime-кэша.
+// Суммарный лимит runtime-кэша (реальный LRU по Content-Length).
 const RUNTIME_MAX_TOTAL_BYTES = 3 * 1024 * 1024;
 
 const NETWORK_ONLY_PREFIXES = [
@@ -299,8 +299,27 @@ async function cacheFirstShell(request, url) {
 async function trimRuntimeCache(cache) {
   try {
     const keys = await cache.keys();
-    while (keys.length > RUNTIME_MAX_ENTRIES) {
-      const old = keys.shift();
+    if (!keys.length) return;
+    const sizes = [];
+    let total = 0;
+    for (let i = 0; i < keys.length; i++) {
+      let len = 0;
+      try {
+        const res = await cache.match(keys[i]);
+        if (res && res.headers && res.headers.get) {
+          const n = Number(res.headers.get('content-length'));
+          if (Number.isFinite(n) && n > 0) len = n;
+        }
+      } catch (e) { /* ignore */ }
+      sizes.push(len);
+      total += len;
+    }
+    let drop = 0;
+    while (keys.length - drop > RUNTIME_MAX_ENTRIES ||
+           (total > RUNTIME_MAX_TOTAL_BYTES && keys.length - drop > 1)) {
+      const old = keys[drop];
+      total -= sizes[drop] || 0;
+      drop++;
       if (old) await cache.delete(old);
     }
   } catch (e) { /* ignore */ }

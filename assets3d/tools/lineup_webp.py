@@ -2,8 +2,9 @@ import os, sys
 from PIL import Image, ImageDraw
 
 ORDER = ["arbalest", "skripun", "velikan", "gromoboy", "charoplet", "tselitel",
-         "lancer", "zemlekop", "vihrevaya", "king", "queen", "stone_guard", "frost_guard",
-         "valunshchik", "sky_serpent", "young_serpent", "bes", "flame_hound", "dirizhablik", "kavaleriya"]
+         "lancer", "zemlekop", "vihrevaya", "stone_guard", "frost_guard",
+         "valunshchik", "sky_serpent", "young_serpent", "bes", "flame_hound", "dirizhablik", "kavaleriya",
+         "strazh", "ohotnica", "iskrozhrets", "klinok", "grozoderzhets"]
 ROOT = r"assets3d/units"
 DIRS = [0, 45, 90, 135, 180, 225, 270, 315]
 

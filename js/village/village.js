@@ -1951,10 +1951,13 @@
       const anim = moving ? 'walk' : 'idle';
       const dirDeg = (u.dir * 180 / Math.PI + 360) % 360;
       const A = Sky.Assets;
+      const meta = A && A.unitAnimMeta ? A.unitAnimMeta(u.id, u.level || 1, anim) : null;
+      const fps = (meta && meta.fps) || (moving ? 10 : 4);
+      const count = (meta && meta.count) || (moving ? 6 : 2);
+      const frame = Math.floor(now / 1000 * fps + u.seed) % count;
       const rec = A && A.unitFrame
         ? A.unitFrame(u.id, u.level || 1, anim,
-            A.unitDirIndex(u.id, dirDeg),
-            moving ? Math.floor(now / 1000 * 10 + u.seed) % 6 : Math.floor(now / 1000 * 4 + u.seed) % 2)
+            A.unitDirIndex(u.id, dirDeg), frame)
         : null;
       const bob = (qAllows('motion') && !qReduced()) ? Math.sin(now * 0.004 + u.seed) * 1.2 : 0;
       if (rec) {

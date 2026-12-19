@@ -525,6 +525,42 @@ for (const b of bases) {
   r.hp += b.hp; r.loot += b.loot;
 }
 
+/* Валидатор не пропускает некорректных героев/позиции/отсутствие Зала. */
+{
+  const bad = Sky.PveLayouts.validate({
+    th: 1,
+    buildings: [{ type: 'citadel', level: 1, x: 20, y: 20 }],
+    walls: [], traps: [],
+    heroes: [
+      { id: 'grozoderzhets', level: 99, x: 0, y: 0 },
+      { id: 'strazh', level: 99, x: 20, y: 20 }
+    ],
+    loot: {}
+  });
+  ok('validate: без Зала героев защитники отбрасываются', !!bad && bad.heroes.length === 0,
+    bad && bad.heroes);
+  const bad2 = Sky.PveLayouts.validate({
+    th: 2,
+    buildings: [
+      { type: 'citadel', level: 2, x: 20, y: 20 },
+      { type: 'heroes_hall', level: 1, x: 10, y: 10 }
+    ],
+    walls: [], traps: [],
+    heroes: [
+      { id: 'grozoderzhets', level: 1, x: 8, y: 8 },
+      { id: 'strazh', level: 9, x: 8, y: 9 },
+      { id: 'strazh', level: 2, x: 10, y: 10 },
+      { id: 'strazh', level: 2, x: 8, y: 8 },
+      { id: 'ohotnica', level: 1, x: 9, y: 9 }
+    ],
+    loot: {}
+  });
+  ok('validate: закрытый герой/уровень выше Цитадели/наложение/занятая клетка отбрасываются',
+    !!bad2 && bad2.heroes.length === 1 && bad2.heroes[0].id === 'strazh' &&
+      bad2.heroes[0].level === 2 && bad2.heroes[0].x === 8 && bad2.heroes[0].y === 8,
+    bad2 && bad2.heroes);
+}
+
 console.log('');
 console.log('TH | баз | стен ср. | зданий ср. | лов. ср. | HP ср.   | лут ср.  | стены 1→5');
 console.log('---+-----+----------+------------+----------+----------+----------+------------------');

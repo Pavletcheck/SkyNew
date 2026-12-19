@@ -1359,7 +1359,7 @@
 
   function targetLost(t) {
     if (!t) return true;
-    if (isDefenderUnit(t)) return !!t.dead;
+    if (isDefenderUnit(t) || t.team === 'attacker' || t.team === 'defender') return !!t.dead;
     return !!(t.destroyed || t.hidden);
   }
 
@@ -1970,7 +1970,10 @@
     const ix = clamp(Math.floor(x), 0, N - 1);
     const iy = clamp(Math.floor(y), 0, N - 1);
     if (S.grid.blocked && S.grid.blocked[iy * N + ix]) return true;
-    if (S.grid.wallRef && S.grid.wallRef[iy * N + ix]) return true;
+    if (S.grid.wallRef) {
+      const w = S.grid.wallRef[iy * N + ix];
+      if (w && !w.destroyed) return true;
+    }
     return false;
   }
 
@@ -2124,8 +2127,9 @@
   }
 
   function defenderStormStrike(fx) {
-    const list = [];
     const src = fx.owner || null;
+    if (fx.owner && fx.owner.dead) return;
+    const list = [];
     for (let i = 0; i < S.units.length; i++) {
       const a = S.units[i];
       if (!a || a.dead || isDefenderUnit(a)) continue;
@@ -2315,6 +2319,7 @@
         }
         fx.x = owner.x; fx.y = owner.y;
       } else if (fx.kind === 'flame_breath') {
+        if (!owner || owner.dead) continue;
         const dps = fx.dps || 0;
         const burnDps = dps * (fx.burnFactor || 0.35);
         for (let k = 0; k < S.units.length; k++) {
@@ -2356,6 +2361,7 @@
           addEffect('slash', fx.x + Math.cos(ang) * rr, fx.y + Math.sin(ang) * rr, 0.22, 14);
         }
       } else if (fx.kind === 'storm') {
+        if (!owner || owner.dead) continue;
         while (fx.strikesLeft > 0 && S.clock >= fx.nextStrikeAt) {
           defenderStormStrike(fx);
           fx.strikesLeft--;
@@ -2504,7 +2510,7 @@
       if (!u.target || targetLost(u.target)) u.target = defenderPickTarget(u, acquireR);
     }
     maybeUseDefenderAbility(u);
-    if (u.target && targetLost(u.target)) u.target = defenderPickTarget(u, acquireR);
+    if (u.target && targetLost(u.target)) u.target = null;
     const t = u.target;
     if (t) {
       const d = Math.hypot(t.x - u.x, t.y - u.y);
@@ -3587,17 +3593,30 @@
   // «Несокрушимый бастион»: наземные башни/пушки в радиусе действия
   // переключаются на Стражa Цитадели.
   function forcedHeroTarget(d) {
-    if (!d || !S.heroFx || !S.heroFx.length) return null;
-    for (let i = 0; i < S.heroFx.length; i++) {
-      const fx = S.heroFx[i];
-      if (fx.kind !== 'bastion' || S.clock >= fx.until) continue;
-      const h = heroUnitOf(fx.heroId);
-      if (!h || h.dead) continue;
-      if (!canHit(d, h)) continue;
+    const matches = function (fx, h) {
+      if (!h || h.dead) return false;
+      if (!canHit(d, h)) return false;
       const dist = Math.hypot(h.x - d.cx, h.y - d.cy);
-      if (dist > fx.r + 0.25) continue;
-      if (dist > defenseRange(d) || dist < d.meta.minRange) continue;
-      return h;
+      if (dist > fx.r + 0.25) return false;
+      if (dist > defenseRange(d) || dist < d.meta.minRange) return false;
+      return true;
+    };
+    if (S.heroFx && S.heroFx.length) {
+      for (let i = 0; i < S.heroFx.length; i++) {
+        const fx = S.heroFx[i];
+        if (fx.kind !== 'bastion' || S.clock >= fx.until) continue;
+        const h = heroUnitOf(fx.heroId);
+        if (matches(fx, h)) return h;
+      }
+    }
+    if (S.defenderFx && S.defenderFx.length) {
+      for (let i = 0; i < S.defenderFx.length; i++) {
+        const fx = S.defenderFx[i];
+        if (fx.kind !== 'bastion' || S.clock >= fx.until) continue;
+        const h = fx.owner;
+        if (!isDefenderUnit(h)) continue;
+        if (matches(fx, h)) return h;
+      }
     }
     return null;
   }
@@ -4030,7 +4049,7 @@
     // пересчитываем пути: теперь к цели можно пройти через стены
     for (let i = 0; i < S.units.length; i++) {
       const u = S.units[i];
-      if (u.dead || u.role === 'tselitel') continue;
+      if (u.dead || u.role === 'tselitel' || isDefenderUnit(u)) continue;
       if (u.target && u.target.wall && (u.target.jumpedUntil > S.clock)) u.target = null;
       u.path = null;
       u.pathT = 0;
@@ -4512,6 +4531,20 @@
       S.order.push(id);
     }
     for (const id in S.army) S.order.push(id);
+    // Заранее подтягиваем боевые кадры (attack/death) героев, которые
+    // участвуют в бою: свои выбранные + защитники базы. Не блокирует старт.
+    try {
+      const AA = Sky.Assets;
+      if (AA && typeof AA.preloadUnitAnims === 'function') {
+        for (const hid in S.heroSet) {
+          AA.preloadUnitAnims(hid, heroLevelOf(hid), ['attack', 'death']);
+        }
+        const dh = (S.enemy && Array.isArray(S.enemy.heroes)) ? S.enemy.heroes : [];
+        for (let di = 0; di < dh.length; di++) {
+          if (dh[di] && dh[di].id) AA.preloadUnitAnims(dh[di].id, dh[di].level, ['attack', 'death']);
+        }
+      }
+    } catch (e) { /* ignore */ }
 
     // верхняя панель (слева; кнопки — отдельным правым столбиком)
     const top = el('div', 'battle-top');
@@ -6637,19 +6670,30 @@
     if (Sky.Assets && Sky.Assets.unitFrame && Sky.Assets.hasUnit && Sky.Assets.hasUnit(u.id)) {
       let anim = 'idle';
       let dir = u.moveDir || (u.face < 0 ? Math.PI : 0);
-      let frame = Math.floor(now / 1000 * 4 + u.bob) % 2;
       if (u.dead && u.deathT != null) {
         anim = 'death';
         dir = u.deathDir || dir;
-        frame = Math.min(4, Math.floor(u.deathT * 12));
       } else if (u.anim > 0) {
         anim = 'attack';
         dir = u.attackDir || dir;
-        frame = Math.min(4, Math.floor(Math.max(0, 0.42 - u.anim) * 12));
       } else if (u.wasMoving) {
         anim = 'walk';
         dir = u.moveDir || dir;
-        frame = Math.floor(now / 1000 * 10 + u.bob) % 6;
+      }
+      const meta = Sky.Assets.unitAnimMeta
+        ? Sky.Assets.unitAnimMeta(u.id, u.level, anim)
+        : null;
+      const fps = (meta && meta.fps) || 10;
+      const count = (meta && meta.count) || (anim === 'walk' ? 6 : (anim === 'idle' ? 2 : 5));
+      let frame;
+      if (anim === 'death') {
+        frame = Math.min(count - 1, Math.floor(u.deathT * fps));
+      } else if (anim === 'attack') {
+        frame = Math.min(count - 1, Math.floor(Math.max(0, 0.42 - u.anim) * fps));
+      } else if (anim === 'walk') {
+        frame = Math.floor(now / 1000 * fps + u.bob) % count;
+      } else {
+        frame = Math.floor(now / 1000 * fps + u.bob) % count;
       }
       const deg = (dir * 180 / Math.PI + 360) % 360;
       const di = Sky.Assets.unitDirIndex(u.id, deg);
@@ -6685,16 +6729,20 @@
         }
         return;
       }
-      // Есть 3D-юнит, но кадр ещё грузится: только тень, без 2D-дубля.
-      const sh = 14;
-      ctx.save();
-      ctx.globalAlpha = 0.18;
-      ctx.fillStyle = '#000';
-      ctx.beginPath();
-      ctx.ellipse(p.x, p.y, sh, sh * 0.42, 0, 0, TAU);
-      ctx.fill();
-      ctx.restore();
-      return;
+      // Кадр не загрузился окончательно — откатываемся на процедурный арт.
+      // Пока кадр ещё грузится: только тень, без 2D-дубля.
+      if (!(Sky.Assets.unitFrameFailed &&
+          Sky.Assets.unitFrameFailed(u.id, u.level, anim, di, frame))) {
+        const sh = 14;
+        ctx.save();
+        ctx.globalAlpha = 0.18;
+        ctx.fillStyle = '#000';
+        ctx.beginPath();
+        ctx.ellipse(p.x, p.y, sh, sh * 0.42, 0, 0, TAU);
+        ctx.fill();
+        ctx.restore();
+        return;
+      }
     }
 
     if (Sky.Art && typeof Sky.Art.drawUnit === 'function') {
@@ -7255,7 +7303,7 @@
       if (sp.id !== 'heal' || sp.instant) continue;
       for (let i = 0; i < S.units.length; i++) {
         const u = S.units[i];
-        if (u.dead || u.hp >= u.maxHp) continue;
+        if (u.dead || u.hp >= u.maxHp || isDefenderUnit(u)) continue;
         if (!inSpellRadius(sp, u.x, u.y, 0.15)) continue;
         const p = Sky.Iso.project(u.x, u.y);
         for (let k = 0; k < 2; k++) {

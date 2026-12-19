@@ -1644,20 +1644,31 @@
     const hlist = Array.isArray(raw.heroes) ? raw.heroes : [];
     const seenHero = Object.create(null);
     const unitTable = (Sky.Data && Sky.Data.units) || {};
-    for (let i = 0; i < hlist.length; i++) {
-      const h = hlist[i];
-      if (!h || typeof h.id !== 'string' || seenHero[h.id]) continue;
-      const def = unitTable[h.id];
-      if (!def || def.kind !== 'hero') continue;
-      const hx = h.x | 0, hy = h.y | 0;
-      if (hx < 0 || hy < 0 || hx >= N || hy >= N) continue;
-      const maxLvl = (def.levels && def.levels.length) || 10;
-      seenHero[h.id] = 1;
-      heroOut.push({
-        id: h.id,
-        level: clamp(h.level | 0 || 1, 1, maxLvl),
-        x: hx, y: hy
-      });
+    const hasHeroHall = out.some(function (b) {
+      return b && (b.type === 'heroes_hall' || b.type === 'hero_hall');
+    });
+    if (hasHeroHall) {
+      for (let i = 0; i < hlist.length; i++) {
+        const h = hlist[i];
+        if (!h || typeof h.id !== 'string' || seenHero[h.id]) continue;
+        const def = unitTable[h.id];
+        if (!def || def.kind !== 'hero') continue;
+        if ((def.unlockTH || 1) > th) continue;
+        if (typeof h.level !== 'number' || !Number.isInteger(h.level) || h.level < 1) continue;
+        const maxLvl = Math.min((def.levels && def.levels.length) || 10, th);
+        if (h.level > maxLvl) continue;
+        const ld = def.levels && def.levels[h.level - 1];
+        if (ld && (ld.th || 1) > th) continue;
+        if (typeof h.x !== 'number' || typeof h.y !== 'number' ||
+            !Number.isInteger(h.x) || !Number.isInteger(h.y)) continue;
+        const hx = h.x, hy = h.y;
+        // Защитники стоят в проходимых клетках не у края карты и не в зданиях.
+        if (hx < 2 || hy < 2 || hx >= N - 2 || hy >= N - 2) continue;
+        if (occ[hy * N + hx]) continue;
+        occ[hy * N + hx] = 1;
+        seenHero[h.id] = 1;
+        heroOut.push({ id: h.id, level: h.level, x: hx, y: hy });
+      }
     }
 
     const loot = raw.loot || {};

@@ -718,11 +718,7 @@
     if (panel) setTimeout(function () {
       if (panel === 'shop') openShop();
       else if (panel === 'army') Sky.UI.openArmy();
-      else if (panel === 'heroes') {
-        Sky.UI.openArmy();
-        const t = document.querySelector('.atab[data-tab="heroes"]');
-        if (t) t.click();
-      }
+      else if (panel === 'heroes') Sky.UI.openHeroes();
       else if (panel === 'sheet') openSheetFor('yadrostrel');
       else if (panel === 'mine') openSheetFor('gold_vein');
       else if (panel === 'boost') {

@@ -1010,8 +1010,8 @@
       opts = opts || {};
       const g = state || (window.Sky && Sky.State && Sky.State.game) || null;
       const out = [];
-      const add = (id, level) => {
-        const part = this._collectUnitTierPaths(id, level);
+      const add = (id, level, anims) => {
+        const part = this._collectUnitTierPaths(id, level, anims);
         for (let i = 0; i < part.length; i++) out.push(part[i]);
       };
       const heroes = Object.create(null);
@@ -1037,12 +1037,25 @@
           add(t.unitId, this._unitLevelFor(g, t.unitId));
         }
       }
-      /* Героев держим всегда: их арт нужен на алтаре и в карточках,
-         даже пока герой не открыт. */
-      for (const id in heroes) {
-        add(id, this._heroLevelFor(g, id));
+      /* Герои в деревне: только открытые (level > 0) и только idle/walk для
+         патруля. Боевые кадры (attack/death) догружаются лениво при бою,
+         чтобы стартовая загрузка не тянула 8 МБ спрайтов закрытых героев. */
+      if (g && g.heroes && typeof g.heroes === 'object') {
+        for (const id in heroes) {
+          const h = g.heroes[id];
+          if (!h || !(Number(h.level) > 0)) continue;
+          add(id, this._heroLevelFor(g, id), ['idle', 'walk']);
+        }
       }
       return this._uniquePaths(out);
+    },
+
+    /* Одноразовая догрузка выбранных анимаций юнита (например, attack/death
+       для героев, которых берут в бой). Не блокирует игру. */
+    preloadUnitAnims(id, level, anims) {
+      const list = this._collectUnitTierPaths(id, level, anims);
+      if (!list.length) return Promise.resolve(null);
+      return this.preload(list);
     },
 
     preloadArmy(state, opts) {
@@ -1307,6 +1320,39 @@
         if (d < bd) { bd = d; best = i; }
       }
       return best;
+    },
+
+    /* Метаданные анимации юнита из манифеста: count/fps/loop. Нужны бою и
+       патрулю, чтобы не хардкодить 6 кадров/12 fps у разных юнитов/героев. */
+    unitAnimMeta(id, level, anim) {
+      const u = this._units[id];
+      if (!u) return null;
+      const tier = this._pickUnitTier(u, level);
+      if (!tier) return null;
+      const A = tier.anims[anim] || tier.anims.idle || tier.anims.walk;
+      if (!A || !A.frames.length) return null;
+      return { count: Math.max(1, A.count || 1), fps: A.fps || 10, loop: !!A.loop };
+    },
+
+    /* Был ли кадр окончательно помечен как недоступный (ошибка загрузки/404).
+       Пока rec === null и failed === false — кадр ещё грузится (рисуем тень);
+       при failed — откатываемся на процедурный арт, а не на вечную тень. */
+    unitFrameFailed(id, level, anim, dirIndex, frameIndex) {
+      const u = this._units[id];
+      if (!u) return false;
+      const tier = this._pickUnitTier(u, level);
+      if (!tier) return false;
+      const A = tier.anims[anim] || tier.anims.idle || tier.anims.walk;
+      if (!A || !A.frames.length) return false;
+      const dirs = u.dirs.length || 1;
+      let di = Math.round(num(dirIndex, 0));
+      di = ((di % dirs) + dirs) % dirs;
+      const count = Math.max(1, A.count || 1);
+      let fi = Math.round(num(frameIndex, 0));
+      if (A.loop) fi = ((fi % count) + count) % count;
+      else fi = Math.max(0, Math.min(count - 1, fi));
+      const path = A.frames[di * count + fi];
+      return !!(path && this._failed[path]);
     },
 
     /* Кадр юнита: тир по уровню, ближайшее направление, ленивая загрузка. */

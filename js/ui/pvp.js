@@ -334,15 +334,20 @@
     const unitTable = (Sky.Data && Sky.Data.units) || {};
     const order = ['strazh', 'ohotnica', 'iskrozhrets', 'klinok', 'grozoderzhets'];
     const raw = op && (op.heroes || (op.save && op.save.heroes));
+    const oppTh = clamp(Math.round(Number(op && op.th) || 1), 1, maxTH());
     const list = [];
     const seen = Object.create(null);
     function addHero(id, rawLevel) {
       if (typeof id !== 'string' || seen[id]) return;
       const def = unitTable[id];
       if (!def || def.kind !== 'hero') return;
+      const unlock = Math.max(1, def.unlockTH || 1);
+      if (unlock > oppTh) return;
       const lvl = Math.round(Number(rawLevel));
       if (!isFinite(lvl) || lvl <= 0) return;
-      const maxLvl = (def.levels && def.levels.length) || 10;
+      const maxLvl = Math.min(((def.levels && def.levels.length) || 10), oppTh);
+      if (maxLvl <= 0) return;
+      if (def.levels && def.levels[lvl - 1] && (def.levels[lvl - 1].th || 1) > oppTh) return;
       seen[id] = 1;
       list.push({ id: id, level: clamp(lvl, 1, maxLvl) });
     }

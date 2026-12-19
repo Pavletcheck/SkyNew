@@ -435,6 +435,12 @@ function checkCheats() {
     const s2c = makeMidSave();
     s2c.heroes.klinok = { level: 1, restUntil: 0, recoverUntil: 0, abilityReadyAt: 0, upgrading: false, upTo: 0, upEnd: 0, upTime: 0 };
     check('чит: герой открыт раньше порога Цитадели (klinok на TH5)', byFlag(s2c, 'hero_level'));
+    const s2d = makeMidSave();
+    s2d.heroes.strazh.level = 4; // уровень выше 1 без Зала героев
+    check('чит: прокачанный герой без Зала героев', byFlag(s2d, 'hero_level'));
+    const s2e = makeMidSave();
+    s2e.heroes.strazh = { level: 2, restUntil: 0, recoverUntil: 0, abilityReadyAt: 0, upgrading: true, upTo: 5, upEnd: Date.now() + 60000, upTime: 60000 };
+    check('чит: улучшение героя скачет через уровень (upTo != level+1)', byFlag(s2e, 'hero_level'));
     const s3 = makeMidSave();
     s3.research.levels.knight = 99;
     check('чит: уровень исследования выше максимума', byFlag(s3, 'research_level'));

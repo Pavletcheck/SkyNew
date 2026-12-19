@@ -27,6 +27,70 @@
     sound: true, music: true, quality: 'auto',
     sfxVolume: 0.55, musicVolume: 0.30, ambientVolume: 0.15
   };
+  const HERO_DEFAULT = {
+    strazh: { unlockTH: 1, maxLevel: 10 },
+    ohotnica: { unlockTH: 3, maxLevel: 10 },
+    iskrozhrets: { unlockTH: 5, maxLevel: 10 },
+    klinok: { unlockTH: 7, maxLevel: 10 },
+    grozoderzhets: { unlockTH: 9, maxLevel: 10 }
+  };
+
+  /* Герои в сейве: только известные 5 героев, без king/queen/prince и
+     мусорных ключей; уровень зажат по текущей Цитадели и порогу открытия,
+     таймеры/улучшение нормализованы. */
+  function normalizeHeroes(rawHeroes, thLevel) {
+    if (!isObj(rawHeroes)) return rawHeroes;
+    const data = (root.Sky && root.Sky.Data && root.Sky.Data.units) || null;
+    const th = clampInt(thLevel, 1, 1, 10);
+    const out = {};
+    const ids = Object.keys(HERO_DEFAULT);
+    for (let i = 0; i < ids.length; i++) {
+      const id = ids[i];
+      if (!hasOwn(rawHeroes, id)) continue;
+      const src = rawHeroes[id];
+      if (!isObj(src)) continue;
+      const def = (data && data[id]) || HERO_DEFAULT[id];
+      const unlock = Math.max(1, def.unlockTH || HERO_DEFAULT[id].unlockTH || 1);
+      const levelsLen = (def.levels && def.levels.length) || def.maxLevel || 10;
+      const maxLvl = th >= unlock ? Math.min(levelsLen, th) : 0;
+      const lvl = clampInt(src.level, 0, 0, maxLvl);
+      const h = { level: lvl };
+      const recover = clampNum(src.recoverUntil != null ? src.recoverUntil : src.restUntil,
+        0, 0, MAX_TIMESTAMP);
+      h.recoverUntil = recover;
+      h.restUntil = recover;
+      h.abilityReadyAt = clampNum(src.abilityReadyAt, 0, 0, MAX_TIMESTAMP);
+      let upTo = clampInt(src.upTo, 0, 0, maxLvl);
+      let upgrading = src.upgrading === true && lvl > 0 && upTo > lvl;
+      if (upgrading && upTo !== lvl + 1) {
+        // Улучшение возможно только на следующий уровень.
+        if (lvl + 1 <= maxLvl) upTo = lvl + 1; else upgrading = false;
+      }
+      if (!upgrading) {
+        h.upgrading = false;
+        h.upTo = 0;
+        h.upEnd = 0;
+        h.upTime = 0;
+      } else {
+        const upEnd = clampNum(src.upEnd, 0, 0, MAX_TIMESTAMP);
+        if (!upEnd) {
+          h.upgrading = false;
+          h.upTo = 0;
+          h.upEnd = 0;
+          h.upTime = 0;
+        } else {
+          h.upgrading = true;
+          h.upTo = upTo;
+          h.upEnd = upEnd;
+          h.upTime = clampNum(src.upTime, 0, 0, MAX_TIMESTAMP);
+        }
+      }
+      out[id] = h;
+    }
+    return out;
+  }
+  Schema.normalizeHeroes = normalizeHeroes;
+
   const BAD_KEYS = { __proto__: true, constructor: true, prototype: true };
 
   /* Легаси-id внутренних ассетов до релиза 20261217-4: старые сейвы
@@ -1179,6 +1243,17 @@
     g.obstacles = obstacles;
     g.nextUid = nextUid;
     g.lastObstacle = clampNum(g.lastObstacle, 0, 0, MAX_TIMESTAMP);
+    // Герои: убираем старых king/queen/prince и неизвестные ключи, зажимаем
+    // уровни по Цитадели/порогу открытия (как State.syncHeroUnlocks).
+    if (isObj(raw.heroes)) {
+      let thLvl = 1;
+      for (let i = 0; i < buildings.length; i++) {
+        if (buildings[i] && buildings[i].type === 'citadel') thLvl = Math.max(thLvl, buildings[i].level || 1);
+      }
+      g.heroes = normalizeHeroes(raw.heroes, thLvl);
+    } else if (g.heroes !== undefined) {
+      delete g.heroes;
+    }
 
     g.attackLog = normalizeAttackLog(raw.attackLog);
     g.defenseLog = normalizeDefenseLog(raw.defenseLog);

@@ -260,7 +260,7 @@ if (hero1) {
     !/Получает на 20% меньше/.test(body) && !/8 сек: щит 35%/.test(body) &&
     !/class="uc-hero-stats"/.test(body) && !/class="uc-passive"/.test(body) && !/class="uc-ability"/.test(body));
   ok('карточка героя: статусы закрыт / улучшение / восстановление / откат с data-атрибутами',
-    /class="uc-lock"/.test(body) && /Закрыт · Цитадель 7/.test(body) && /Нужна Цитадель 7/.test(body) &&
+    /class="uc-lock"/.test(body) && /Закрыт · Цитадель 7/.test(body) && />Цитадель 7<\/button>/.test(body) &&
     /data-hup="ohotnica"/.test(body) && /data-hup-time/.test(body) && /data-hup-bar/.test(body) &&
     /data-hup-boost="ohotnica"/.test(body) && /data-hup-cost/.test(body) &&
     /data-rest="iskrozhrets"/.test(body) && /data-cd="iskrozhrets"/.test(body));

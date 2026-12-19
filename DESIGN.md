@@ -103,7 +103,7 @@ Sky.State.game = {
   buildings:[{uid, type, level, x, y, upTo, upEnd, lastCollect, stored}],
   army:{unitId:count},
   training:[{unitId, count, endAt}],
-  heroes:{king:{level}, queen:{level}},
+  heroes:{strazh:{level, upgrading, upTo, upEnd}, ohotnica:{level}, ...},
   spells:{lightning:count},
   spellQueue:[{id,count,startAt,endAt}],
   research:{levels:{unitId:lvl}, job:{unitId,to,startAt,endAt}},

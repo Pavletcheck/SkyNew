@@ -201,11 +201,6 @@
     } else if (kind === 'crown') {
       poly(ctx, [[hx - 11, hy - 8], [hx - 11, hy - 17], [hx - 5, hy - 12], [hx, hy - 20], [hx + 5, hy - 12], [hx + 11, hy - 17], [hx + 11, hy - 8]], P_GOLD, P_GOLD_D, 1.8);
       ell(ctx, hx, hy - 11, 2.2, 2.2, '#e5533d', false);
-    } else if (kind === 'queencrown') {
-      poly(ctx, [[hx - 10, hy - 8], [hx - 9, hy - 16], [hx - 4, hy - 12], [hx, hy - 19], [hx + 4, hy - 12], [hx + 9, hy - 16], [hx + 10, hy - 8]], P_GOLD, P_GOLD_D, 1.6);
-      ell(ctx, hx, hy - 12, 2, 2, '#c96ff0', false);
-      ell(ctx, hx - 6, hy - 10, 1.4, 1.4, '#57d36b', false);
-      ell(ctx, hx + 6, hy - 10, 1.4, 1.4, '#57d36b', false);
     } else if (kind === 'zemlekop') {
       ctx.beginPath();
       ctx.arc(hx, hy - 2, 11.8, Math.PI * 1.02, Math.PI * 1.98);

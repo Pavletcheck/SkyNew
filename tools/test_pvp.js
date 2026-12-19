@@ -271,16 +271,33 @@ async function clientChecks() {
       !!nearHall && heroes.every(h => Number.isInteger(h.x) && Number.isInteger(h.y)),
       heroes);
 
-    // Объект-карта уровней и отсутствие Зала героев.
+    // Объект-карта уровней и фильтрация по порогу открытия (искрожрец — с Цит.5).
     const mapEnemy = Sky.Pvp._enemyFromOpponent({
       th: 4, buildings: op.buildings,
-      heroes: { strazh: { level: 3 }, iskrozhrets: 1 }
+      heroes: { strazh: { level: 3 }, ohotnica: 1, iskrozhrets: 1 }
     });
-    check('клиент: enemyFromOpponent принимает карту героев save.heroes',
+    check('клиент: enemyFromOpponent принимает карту героев save.heroes и режет закрытых',
       !!mapEnemy && mapEnemy.heroes.length === 2 &&
         mapEnemy.heroes.some(h => h.id === 'strazh' && h.level === 3) &&
-        mapEnemy.heroes.some(h => h.id === 'iskrozhrets' && h.level === 1),
+        mapEnemy.heroes.some(h => h.id === 'ohotnica' && h.level === 1) &&
+        !mapEnemy.heroes.some(h => h.id === 'iskrozhrets'),
       mapEnemy && mapEnemy.heroes);
+    // Уровень выше текущей Цитадели зажимается, а не прокидывается как есть.
+    const cappedEnemy = Sky.Pvp._enemyFromOpponent({
+      th: 2, buildings: op.buildings,
+      heroes: { strazh: 2, klinok: 7, grozoderzhets: 10 }
+    });
+    check('клиент: состав защитников ограничен порогом открытия Цитадели соперника',
+      !!cappedEnemy && cappedEnemy.heroes.length === 1 &&
+        cappedEnemy.heroes[0].id === 'strazh' && cappedEnemy.heroes[0].level === 2,
+      cappedEnemy && cappedEnemy.heroes);
+    const cheatedEnemy = Sky.Pvp._enemyFromOpponent({
+      th: 2, buildings: op.buildings,
+      heroes: { strazh: 9 }
+    });
+    check('клиент: завышенный уровень защитника (выше Цитадели) отбрасывается',
+      !!cheatedEnemy && cheatedEnemy.heroes.length === 0,
+      cheatedEnemy && cheatedEnemy.heroes);
     const noHall = Sky.Pvp._enemyFromOpponent({
       th: 4, heroes: op.heroes,
       buildings: [{ type: 'citadel', x: 20, y: 20, level: 4 }]
@@ -564,7 +581,7 @@ async function clientChecks() {
       { trophies: g2.trophies, entry: entry2, gold: g2.resources.gold, battle: battle2 });
   }
 
-  /* ---------- сервер: publicOpponent отдаёт только открытых героев ---------- */
+  /* ---------- сервер: publicOpponent отдаёт только валидных героев ---------- */
   {
     const pub = publicOpponent({
       player: 'web:' + 'b'.repeat(32),
@@ -572,24 +589,58 @@ async function clientChecks() {
         th: 2,
         name: 'Защитник',
         resources: { gold: 10, elixir: 20, dark: 0 },
-        buildings: [{ type: 'citadel', x: 20, y: 20, level: 2 }],
+        buildings: [
+          { type: 'citadel', x: 20, y: 20, level: 2 },
+          { type: 'heroes_hall', x: 10, y: 10, level: 1 }
+        ],
         heroes: {
           strazh: { level: 2 },
-          ohotnica: { level: 0 },
+          ohotnica: { level: 1 },
           klinok: { level: 7 },
           grozoderzhets: { level: 999 },
           hacker: { level: 5 }
         }
       }
     }, Date.now(), { pvpTokenSecret: 'test-secret' });
-    check('сервер: publicOpponent.heroes — только известные открытые герои с уровнями',
-      !!pub && Array.isArray(pub.heroes) && pub.heroes.length === 3 &&
-        JSON.stringify(pub.heroes) === JSON.stringify([
-          { id: 'strazh', level: 2 },
-          { id: 'klinok', level: 7 },
-          { id: 'grozoderzhets', level: 10 }
-        ]),
+    check('сервер: publicOpponent.heroes — только открытые по TH герои с валидными уровнями',
+      !!pub && Array.isArray(pub.heroes) && pub.heroes.length === 1 &&
+        JSON.stringify(pub.heroes) === JSON.stringify([{ id: 'strazh', level: 2 }]),
       pub && pub.heroes);
+    const pub9 = publicOpponent({
+      player: 'web:' + 'c'.repeat(32),
+      save: {
+        th: 9,
+        name: 'Защитник9',
+        resources: { gold: 10, elixir: 20, dark: 0 },
+        buildings: [
+          { type: 'citadel', x: 20, y: 20, level: 9 },
+          { type: 'heroes_hall', x: 10, y: 10, level: 1 }
+        ],
+        heroes: {
+          strazh: { level: 9 }, ohotnica: { level: 7 }, iskrozhrets: { level: 5 },
+          klinok: { level: 3 }, grozoderzhets: { level: 1 }
+        }
+      }
+    }, Date.now(), { pvpTokenSecret: 'test-secret' });
+    check('сервер: publicOpponent.heroes на TH9 — все пятеро с уровнями 9/7/5/3/1',
+      !!pub9 && JSON.stringify(pub9.heroes) === JSON.stringify([
+        { id: 'strazh', level: 9 }, { id: 'ohotnica', level: 7 },
+        { id: 'iskrozhrets', level: 5 }, { id: 'klinok', level: 3 },
+        { id: 'grozoderzhets', level: 1 }
+      ]), pub9 && pub9.heroes);
+    const pubNoHall = publicOpponent({
+      player: 'web:' + 'd'.repeat(32),
+      save: {
+        th: 5,
+        name: 'БезЗала',
+        resources: { gold: 10, elixir: 20, dark: 0 },
+        buildings: [{ type: 'citadel', x: 20, y: 20, level: 5 }],
+        heroes: { strazh: { level: 1 }, ohotnica: { level: 1 } }
+      }
+    }, Date.now(), { pvpTokenSecret: 'test-secret' });
+    check('сервер: publicOpponent.heroes без Зала героев — пусто',
+      !!pubNoHall && Array.isArray(pubNoHall.heroes) && pubNoHall.heroes.length === 0,
+      pubNoHall && pubNoHall.heroes);
   }
 }
 
