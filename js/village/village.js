@@ -1963,8 +1963,9 @@
             A.unitDirIndex(u.id, dirDeg), frame)
         : null;
       const bob = (qAllows('motion') && !qReduced()) ? Math.sin(now * 0.004 + u.seed) * 1.2 : 0;
+      const heroScale = u.hero ? 1.5 : 1;
       if (rec) {
-        const sh = rec.w * 0.15;
+        const sh = rec.w * 0.15 * heroScale;
         ctx.save();
         ctx.globalAlpha = 0.18;
         ctx.fillStyle = '#000';
@@ -1972,7 +1973,11 @@
         ctx.ellipse(p.x, p.y, sh, sh * 0.42, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
-        ctx.drawImage(rec.img, p.x - rec.ax, p.y + bob - rec.ay, rec.w, rec.h);
+        ctx.save();
+        ctx.translate(p.x, p.y + bob);
+        if (heroScale !== 1) ctx.scale(heroScale, heroScale);
+        ctx.drawImage(rec.img, -rec.ax, -rec.ay, rec.w, rec.h);
+        ctx.restore();
         return;
       }
       if (Sky.Art && typeof Sky.Art.drawUnit === 'function') {
@@ -1980,7 +1985,7 @@
         ctx.translate(p.x, p.y + bob);
         Sky.Art.drawUnit(ctx, {
           type: u.id, time: now, anim, flip: Math.cos(u.dir) < 0,
-          scale: 0.78, team: 'none'
+          scale: 0.78 * heroScale, team: 'none'
         });
         ctx.restore();
       }

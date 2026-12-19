@@ -1062,6 +1062,45 @@
       return this.preload(this._collectArmyPaths(state, opts), opts);
     },
 
+    /* Предзагрузка всех спрайтов зданий/стен конкретной вражеской базы
+       (перед входом в PvE-бой, пока крутится заставка). Для вращающейся
+       обороны берём начальный угол 0; для складов — текущее заполнение 0.5
+       (как в бою); для стен — все формы стыков. Плюс idle/walk защитников. */
+    preloadBattleBase(enemy, opts) {
+      opts = opts || {};
+      const self = this;
+      const out = [];
+      const addSrc = function (src) {
+        if (!src) return;
+        const type = src.type || (src.wall ? 'wall' : null);
+        if (!type || !self._types[type]) return;
+        const level = Math.max(1, Math.round(num(src.level, 1)) || 1);
+        let part;
+        if (type === 'wall') {
+          part = self._collectBuildingPaths(type, [level], {});
+        } else {
+          part = self._collectBuildingPaths(type, [level], {
+            angle: 0,
+            thumbOnly: true,
+            states: type === 'lightning_rod' ? ['main', 'hidden'] : null
+          });
+        }
+        for (let k = 0; k < part.length; k++) out.push(part[k]);
+      };
+      const blist = (enemy && Array.isArray(enemy.buildings)) ? enemy.buildings : [];
+      for (let i = 0; i < blist.length; i++) addSrc(blist[i]);
+      const wlist = (enemy && Array.isArray(enemy.walls)) ? enemy.walls : [];
+      for (let i = 0; i < wlist.length; i++) addSrc(wlist[i]);
+      const hlist = (enemy && Array.isArray(enemy.heroes)) ? enemy.heroes : [];
+      for (let i = 0; i < hlist.length; i++) {
+        const h = hlist[i];
+        if (!h || !h.id || !self._units[h.id]) continue;
+        const part = self._collectUnitTierPaths(h.id, h.level || 1, ['idle', 'walk']);
+        for (let k = 0; k < part.length; k++) out.push(part[k]);
+      }
+      return this.preload(this._uniquePaths(out), opts);
+    },
+
     /* Стартовый набор: деревня (текущий + следующий уровень) и армия.
        Один прогресс-бар на всё, ~5–20 МБ вместо 247 МБ. */
     preloadEssential(state, opts) {

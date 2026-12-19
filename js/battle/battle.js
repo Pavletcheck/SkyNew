@@ -4604,7 +4604,7 @@
     // подсказка
     const hint = el('div', 'battle-hint', 'Выбери войско');
     hint.id = 'b-hint';
-    hint.style.bottom = 'calc(124px + var(--safe-b))';
+    hint.style.bottom = 'calc(136px + var(--safe-b))';
     root.appendChild(hint);
 
     // лента войск
@@ -4628,14 +4628,16 @@
         card.setAttribute('tabindex', '0');
         card.setAttribute('aria-pressed', 'false');
         if (compact) {
-          card.style.width = isHero ? '78px' : '58px';
-          card.style.minWidth = isHero ? '78px' : '58px';
-          card.style.height = isHero ? '84px' : '82px';
+          card.style.width = isHero ? '84px' : '64px';
+          card.style.minWidth = isHero ? '84px' : '64px';
+          card.style.height = '94px';
         } else if (isHero) {
-          card.style.width = '86px';
-          card.style.minWidth = '86px';
-          card.style.height = '88px';
+          card.style.width = '92px';
+          card.style.minWidth = '92px';
+          card.style.height = '108px';
         }
+        const artSize = compact ? '58px' : '68px';
+        const artTop = compact ? '10px' : '14px';
         if (isHero) {
           card.style.borderColor = '#ffcf57';
           card.style.boxShadow = '0 0 0 2px rgba(255,207,87,.25), 0 4px 0 rgba(0,0,0,.3)';
@@ -4643,8 +4645,9 @@
         const cv = document.createElement('canvas');
         cv.width = 132;
         cv.height = 132;
-        cv.style.width = compact ? '56px' : '66px';
-        cv.style.height = compact ? '56px' : '66px';
+        cv.style.width = artSize;
+        cv.style.height = artSize;
+        cv.style.top = artTop;
         card.appendChild(cv);
         // 3D-портрет (иконка) поверх canvas-fallback: войска — из troop_portraits,
         // герои — из heroes_new. Если картинка не загрузилась, canvas остаётся.
@@ -4653,8 +4656,9 @@
         portrait.alt = '';
         portrait.decoding = 'async';
         portrait.draggable = false;
-        portrait.style.width = compact ? '56px' : '66px';
-        portrait.style.height = compact ? '56px' : '66px';
+        portrait.style.width = artSize;
+        portrait.style.height = artSize;
+        portrait.style.top = artTop;
         portrait.onload = function () {
           if (portrait.naturalWidth > 0) card.classList.add('has-img');
         };
@@ -4703,7 +4707,7 @@
           heroLabel = el('span', '', 'ГЕРОЙ');
           heroLabel.style.position = 'absolute';
           heroLabel.style.left = '4px';
-          heroLabel.style.bottom = compact ? '20px' : '22px';
+          heroLabel.style.bottom = compact ? '20px' : '24px';
           heroLabel.style.zIndex = '3';
           heroLabel.style.fontSize = compact ? '9px' : '9.5px';
           heroLabel.style.fontWeight = '900';
@@ -6703,6 +6707,8 @@
   function drawUnit(ctx, u, now) {
     const p = Sky.Iso.project(u.x, u.y);
     const jumpLift = jumpLiftPx(u);
+    // Герои визуально на 50% крупнее обычных войск (только рендер, не баланс).
+    const heroScale = (u.def && u.def.kind === 'hero') ? 1.5 : 1;
 
     // Временные призывы рисуем сами: у них нет спрайтов/SPEC в units.js.
     if (u.tempKind === 'skeleton') { drawSkeletonUnit(ctx, u, now, p, jumpLift); return; }
@@ -6740,7 +6746,7 @@
       const di = Sky.Assets.unitDirIndex(u.id, deg);
       const rec = Sky.Assets.unitFrame(u.id, u.level, anim, di, frame);
       if (rec) {
-        const sh = rec.w * 0.17;
+        const sh = rec.w * 0.17 * heroScale;
         ctx.save();
         ctx.globalAlpha = u.dead ? 0.1 : (jumpLift > 0 ? 0.13 : 0.2);
         ctx.fillStyle = '#000';
@@ -6755,6 +6761,7 @@
         if (alpha > 0.01) {
           ctx.save();
           ctx.translate(p.x, p.y - jumpLift);
+          if (heroScale !== 1) ctx.scale(heroScale, heroScale);
           ctx.globalAlpha *= alpha;
           ctx.drawImage(rec.img, -rec.ax, -rec.ay, rec.w, rec.h);
           ctx.restore();
@@ -6763,7 +6770,7 @@
           ctx.save();
           ctx.globalAlpha = Math.min(0.55, u.hitT * 3);
           ctx.beginPath();
-          ctx.arc(p.x, p.y - jumpLift - 34, 18, 0, TAU);
+          ctx.arc(p.x, p.y - jumpLift - 34 * heroScale, 18 * heroScale, 0, TAU);
           ctx.fillStyle = '#fff';
           ctx.fill();
           ctx.restore();
@@ -6774,7 +6781,7 @@
       // Пока кадр ещё грузится: только тень, без 2D-дубля.
       if (!(Sky.Assets.unitFrameFailed &&
           Sky.Assets.unitFrameFailed(u.id, u.level, anim, di, frame))) {
-        const sh = 14;
+        const sh = 14 * heroScale;
         ctx.save();
         ctx.globalAlpha = 0.18;
         ctx.fillStyle = '#000';
@@ -6797,7 +6804,7 @@
           time: now,
           anim,
           flip: u.face < 0,
-          scale: 1,
+          scale: heroScale,
           team: 'none'
         });
         ctx.restore();

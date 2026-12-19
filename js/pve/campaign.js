@@ -184,6 +184,9 @@
     return out;
   }
 
+  let splashBusy = false;
+  let splashSeq = 0;
+
   const Pve = {
     regions: (Sky.PveData && Sky.PveData.regions) || [],
     levels: (Sky.PveData && Sky.PveData.levels) || {},
@@ -525,14 +528,75 @@
         p.fromMap = true;
       }
       if (Sky.State && Sky.State.scheduleSave) Sky.State.scheduleSave();
-      try {
-        Sky.Scenes.go('battle', { th: lv.th, pve: lv, seed: lv.seed });
-      } catch (e) {
-        console.error('[pve] не удалось начать бой', e);
-        return { ok: false, error: 'Ошибка запуска боя' };
+      if (splashBusy) return { ok: false, error: 'Загрузка уже идёт', code: 'busy' };
+      const seq = ++splashSeq;
+      const launch = () => {
+        if (seq !== splashSeq) return;
+        try {
+          Sky.Scenes.go('battle', { th: lv.th, pve: lv, seed: lv.seed });
+        } catch (e) {
+          console.error('[pve] не удалось начать бой', e);
+          return;
+        }
+        this.pregen(id + 1);
+      };
+
+      /* Заставка загрузки как в PvP: пока дирижабль летит к острову,
+         предзагружаем спрайты зданий/стен базы (и защитников), чтобы база
+         открылась уже полностью с 3D-ассетами, а не с процедурными заглушками. */
+      const A = Sky.Assets;
+      const canSplash = !!(Sky.Airship && typeof Sky.Airship.show === 'function' &&
+        A && A.ready && typeof A.preloadBattleBase === 'function' &&
+        typeof Promise === 'function');
+      if (!canSplash) {
+        launch();
+        return { ok: true, level: lv };
       }
-      this.pregen(id + 1);
-      return { ok: true, level: lv };
+      let base = null;
+      try { base = this.generate(lv); } catch (e) { base = null; }
+      if (!base) {
+        launch();
+        return { ok: true, level: lv };
+      }
+      splashBusy = true;
+      let splash = null;
+      try { splash = Sky.Airship.show('Дирижабль летит к острову…'); } catch (e) { splash = null; }
+      if (!splash) { splashBusy = false; launch(); return { ok: true, level: lv }; }
+      const startedAt = Date.now();
+      const MIN_SPLASH_MS = 700;
+      const MAX_PRELOAD_MS = 7000;
+      let finished = false;
+      const finish = () => {
+        if (finished) return;
+        finished = true;
+        const left = MIN_SPLASH_MS - (Date.now() - startedAt);
+        const wait = left > 0 ? new Promise((res) => setTimeout(res, left)) : Promise.resolve();
+        wait.then(() => {
+          try { splash.hide(); } catch (e) { /* ignore */ }
+          if (seq === splashSeq) splashBusy = false;
+          if (seq !== splashSeq) return;
+          launch();
+        });
+      };
+      let job = null;
+      try {
+        job = A.preloadBattleBase(base, {
+          onProgress: (done, total) => {
+            if (finished || !total) return;
+            try {
+              splash.update('Дирижабль летит к острову… ' +
+                Math.min(100, Math.round(done / total * 100)) + '%');
+            } catch (e) { /* ignore */ }
+          }
+        });
+      } catch (e) { job = null; }
+      if (!job || typeof job.then !== 'function') {
+        finish();
+      } else {
+        const cap = new Promise((res) => setTimeout(res, MAX_PRELOAD_MS));
+        Promise.race([job.then(() => {}, () => {}), cap]).then(finish, finish);
+      }
+      return { ok: true, level: lv, loading: true };
     },
 
     /* Вызывается сценой боя после результата.

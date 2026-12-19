@@ -966,7 +966,7 @@ body.tg-mode .legal-links { display: none !important; }
 .troop-tray::-webkit-scrollbar { display: none; }
 .troop-card {
   position: relative;
-  width: 70px; min-width: 70px; height: 88px;
+  width: 78px; min-width: 78px; height: 100px;
   border-radius: 16px;
   border: 3px solid var(--line);
   background: linear-gradient(180deg, #46588a, #2b3a5b);
@@ -981,8 +981,8 @@ body.tg-mode .legal-links { display: none !important; }
   outline: 3px solid #ffe28a;
   outline-offset: 2px;
 }
-.troop-card canvas { position: absolute; top: -4px; left: 50%; transform: translateX(-50%); width: 66px; height: 66px; }
-.troop-card .uc-unit-img { position: absolute; top: -4px; left: 50%; transform: translateX(-50%); width: 66px; height: 66px;
+.troop-card canvas { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); width: 68px; height: 68px; }
+.troop-card .uc-unit-img { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); width: 68px; height: 68px;
   object-fit: contain; opacity: 0; visibility: hidden; pointer-events: none; z-index: 1;
   filter: drop-shadow(0 2px 2px rgba(0,0,0,.28)); }
 .troop-card.has-img canvas { visibility: hidden; }
@@ -997,7 +997,7 @@ body.tg-mode .legal-links { display: none !important; }
 .battle-hint {
   position: absolute;
   left: 50%; transform: translateX(-50%);
-  bottom: calc(110px + var(--safe-b));
+  bottom: calc(136px + var(--safe-b));
   background: rgba(20,29,47,.86);
   border-radius: 999px;
   padding: 8px 18px;
