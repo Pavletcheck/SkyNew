@@ -140,6 +140,10 @@
         hint = 'Код восстановления устарел — войдите с новым кодом';
       } else if (err === 'too_large') {
         hint = 'Сейв слишком большой для облака';
+      } else if (err === 'name_taken') {
+        hint = 'Это имя уже занято — выберите другое в профиле';
+      } else if (err === 'name_bad_chars' || err === 'name_bad_length' || err === 'name_forbidden') {
+        hint = 'Имя не подходит — выберите другое в профиле';
       } else if (err === 'conflict') {
         hint = 'Прогресс обновлён с другого устройства';
       }

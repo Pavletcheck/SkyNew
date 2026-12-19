@@ -246,12 +246,12 @@ function makeEnv(opts) {
   const posFx = html.indexOf('js/core/holiday_fx.js');
   const posEvents = html.indexOf('js/ui/events.js');
   const posMain = html.indexOf('js/main.js');
-  ok('index: holiday_fx.js подключён с версией 20261218-8 после events.js и до main.js',
+  ok('index: holiday_fx.js подключён с версией 20261218-9 после events.js и до main.js',
     posFx > 0 && posEvents > 0 && posMain > 0 && posFx > posEvents && posFx < posMain &&
-    /src="js\/core\/holiday_fx\.js\?v=20261218-8"/.test(html),
+    /src="js\/core\/holiday_fx\.js\?v=20261218-9"/.test(html),
     { posEvents, posFx, posMain });
-  ok('версия не менялась: version.json=20261218-8, Config.VERSION=1',
-    JSON.parse(read('version.json')).version === '20261218-8' &&
+  ok('версия не менялась: version.json=20261218-9, Config.VERSION=1',
+    JSON.parse(read('version.json')).version === '20261218-9' &&
     /VERSION:\s*1\b/.test(read('js/config.js')));
 
   const fxSrc = read('js/core/holiday_fx.js');

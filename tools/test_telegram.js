@@ -559,6 +559,100 @@ async function clientTests() {
       delReq.body.tg.initData === env.Sky.Platform.tgInitData, delReq && delReq.body);
   }
 
+  /* Cloud: первый импорт локального сейва в новый TG-аккаунт с занятым
+     именем (например, localStorage общий с сайтом) — сервер отвечает
+     400 name_taken; клиент должен выдать новое имя и сохранить прогресс. */
+  {
+    const initialSave = makeSave({ name: 'Ks1MaX' });
+    const puts = [];
+    let writtenLocal = '';
+    const env = loadCloudEnv({
+      fetch: function (req) {
+        if (req.url.indexOf('/save/get') >= 0) {
+          return Promise.resolve({ status: 200, json: function () {
+            return Promise.resolve({ ok: true, save: null, rev: 0, credited: 0 });
+          } });
+        }
+        if (req.url.indexOf('/save/put') >= 0) {
+          puts.push(req.body);
+          if (req.body && req.body.save && req.body.save.name === 'Ks1MaX') {
+            return Promise.resolve({ status: 400, json: function () {
+              return Promise.resolve({ ok: false, error: 'name_taken', message: 'Это имя уже занято' });
+            } });
+          }
+          return Promise.resolve({ status: 200, json: function () {
+            return Promise.resolve({
+              ok: true, rev: 1, updated_at: '2026-12-19T12:00:00.000Z', credited: 0
+            });
+          } });
+        }
+        return Promise.resolve({ status: 200, json: function () { return Promise.resolve({ ok: true }); } });
+      }
+    });
+    const C = env.Cloud;
+    env.Sky.Names = {
+      randomPlayerName: function () { return 'Игрок4815162342'; },
+      validateName: function (n) { return { ok: n === 'Игрок4815162342', name: n }; }
+    };
+    env.Sky.State = {
+      game: { name: 'Ks1MaX' },
+      _writeLocal: function (raw) { writtenLocal = raw; }
+    };
+    await C.init(null);
+    ok('client Cloud: пустой сервер -> первый импорт (_firstUpload)',
+      C._firstUpload === true, { firstUpload: C._firstUpload });
+    const pushRes = await C.push(JSON.stringify(initialSave));
+    ok('client Cloud: name_taken на первом импорте -> автопереименование и retry',
+      pushRes && pushRes.ok === true && C.rev === 1 && puts.length === 2 &&
+      puts[0].save.name === 'Ks1MaX' && puts[1].save.name === 'Игрок4815162342' &&
+      puts[1].rev === 0,
+      { res: pushRes, names: puts.map((p) => p.save && p.save.name), rev: C.rev });
+    ok('client Cloud: после автопереименования имя обновлено в State/локали/облаке',
+      env.Sky.State.game.name === 'Игрок4815162342' &&
+      C.localRaw.indexOf('Игрок4815162342') >= 0 &&
+      C.localRaw.indexOf('Ks1MaX') < 0 &&
+      writtenLocal.indexOf('Игрок4815162342') >= 0 &&
+      C._firstUpload === false,
+      { stateName: env.Sky.State.game.name, firstUpload: C._firstUpload });
+  }
+
+  /* Cloud: у существующего аккаунта имя не переименовывается молча. */
+  {
+    const serverSave = makeSave({ name: 'СтароеИмя' });
+    const puts = [];
+    const env = loadCloudEnv({
+      fetch: function (req) {
+        if (req.url.indexOf('/save/get') >= 0) {
+          return Promise.resolve({ status: 200, json: function () {
+            return Promise.resolve({
+              ok: true, save: serverSave, rev: 3,
+              updated_at: '2026-12-19T12:00:00.000Z', credited: 0
+            });
+          } });
+        }
+        if (req.url.indexOf('/save/put') >= 0) {
+          puts.push(req.body);
+          return Promise.resolve({ status: 400, json: function () {
+            return Promise.resolve({ ok: false, error: 'name_taken', message: 'Это имя уже занято' });
+          } });
+        }
+        return Promise.resolve({ status: 200, json: function () { return Promise.resolve({ ok: true }); } });
+      }
+    });
+    const C = env.Cloud;
+    env.Sky.Names = {
+      randomPlayerName: function () { return 'Игрок9999999999'; },
+      validateName: function (n) { return { ok: true, name: n }; }
+    };
+    env.Sky.State = { game: { name: 'ЧужоеИмя' }, _writeLocal: function () {} };
+    await C.init(null);
+    const res = await C.push(JSON.stringify(makeSave({ name: 'ЧужоеИмя' })));
+    ok('client Cloud: name_taken в существующем аккаунте -> без молчаливого переименования',
+      res && res.ok === false && res.reason === 'name_taken' && puts.length === 1 &&
+      env.Sky.State.game.name === 'ЧужоеИмя' && C._lastError === 'name_taken',
+      { res: res, puts: puts.length, stateName: env.Sky.State.game.name, err: C._lastError });
+  }
+
   /* Cloud: нет initData -> облако не создаёт web-аккаунт. */
   {
     const env = loadCloudEnv({ initData: '', fetch: function () {

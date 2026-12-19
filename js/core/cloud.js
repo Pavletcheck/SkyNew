@@ -76,6 +76,7 @@
   Cloud._noServer = false;
   Cloud._authBlocked = false;
   Cloud._needPull = false;
+  Cloud._firstUpload = false;
 
   /* Отмена запланированного retry (успешная отправка/импорт/восстановление). */
   function clearRetry() {
@@ -620,6 +621,7 @@
     Cloud._lastError = '';
     Cloud._noServer = false;
     Cloud._authBlocked = false;
+    Cloud._firstUpload = false;
 
     const tgRaw = tgInitData();
     const isTg = !!((Sky.Platform && Sky.Platform.id === 'telegram') || tgRaw);
@@ -892,6 +894,10 @@
       const meta = metaRead();
       const serverSave = res.json.save && typeof res.json.save === 'object' ? res.json.save : null;
       const forceServer = readLS(FORCE_SERVER_KEY) === '1';
+      /* Пока сервер не отдал запись, это первый импорт локального сейва
+         в новый облачный аккаунт: имя из локальной копии может быть
+         занято (см. обработку name_* в _pushNow). */
+      Cloud._firstUpload = !serverSave;
 
       if (!serverSave) {
         /* На сервере пусто — переносим локальный прогресс. */
@@ -989,142 +995,220 @@
     });
   };
 
+  function makeFreshPlayerName(oldName) {
+    let N = null;
+    try { N = Sky.Names; } catch (e) { N = null; }
+    for (let i = 0; i < 8; i++) {
+      let name = '';
+      try {
+        if (N && typeof N.randomPlayerName === 'function') name = String(N.randomPlayerName() || '');
+      } catch (e) { name = ''; }
+      if (!name) name = 'Игрок' + String(1000000000 + Math.floor(Math.random() * 9000000000));
+      if (!name || name === oldName) continue;
+      try {
+        if (N && typeof N.validateName === 'function') {
+          const v = N.validateName(name);
+          if (v && v.ok === false) continue;
+        }
+      } catch (e) { /* ignore */ }
+      return name;
+    }
+    return '';
+  }
+
+  /* Первый импорт локального сейва в новый облачный аккаунт (например,
+     Telegram): имя из локальной копии может быть занято другим игроком.
+     Меняем только name, сохраняем локально и повторяем отправку с новым именем. */
+  function autoRenameImportedSave(save, newName) {
+    const oldName = save && save.name;
+    if (!save || !newName) return '';
+    save.name = newName;
+    let renamedRaw = '';
+    try { renamedRaw = JSON.stringify(save); } catch (e) { return ''; }
+    Cloud.localRaw = renamedRaw;
+    try {
+      const S = Sky.State;
+      if (S && S.game && typeof S.game === 'object' &&
+          (S.game.name == null || S.game.name === oldName)) {
+        S.game.name = newName;
+      }
+      if (S && typeof S._writeLocal === 'function') S._writeLocal(renamedRaw);
+      else if (Sky.Config && Sky.Config.SAVE_KEY) writeSaveLocal(Sky.Config.SAVE_KEY, renamedRaw);
+    } catch (e) { /* ignore */ }
+    try {
+      if (Cloud._dirty && typeof Cloud._dirty === 'string') {
+        const d = JSON.parse(Cloud._dirty);
+        if (d && typeof d === 'object' && d.name === oldName) {
+          d.name = newName;
+          Cloud._dirty = JSON.stringify(d);
+        }
+      }
+    } catch (e) { /* ignore */ }
+    try {
+      if (Cloud.save && typeof Cloud.save === 'object' && Cloud.save.name === oldName) {
+        Cloud.save.name = newName;
+      }
+    } catch (e) { /* ignore */ }
+    return renamedRaw;
+  }
+
   Cloud.push = function (raw, options) {
     return withSyncLock(function () { return Cloud._pushNow(raw, options); });
   };
 
   Cloud._pushNow = function (raw, options) {
     if (!Cloud.enabled) return Promise.resolve({ ok: false, reason: 'disabled' });
-    const save = parseSave(raw);
-    if (!save) return Promise.resolve({ ok: false, reason: 'bad_save' });
-
-    const body = { rev: Cloud.rev, save: save };
-    if (Cloud.mode === 'tg') {
-      body.tg = { initData: tgInitData() };
-    } else if (Cloud.mode === 'vk') {
-      body.vk = vkParams();
-    } else {
-      body.player = Cloud.playerKey;
-      body.token = readLS(TOKEN_KEY);
-    }
+    if (!parseSave(raw)) return Promise.resolve({ ok: false, reason: 'bad_save' });
 
     Cloud._saving += 1;
     emitStatus();
+    let finished = false;
     const finish = function (result) {
-      Cloud._saving = Math.max(0, Cloud._saving - 1);
-      emitStatus();
+      if (!finished) {
+        finished = true;
+        Cloud._saving = Math.max(0, Cloud._saving - 1);
+        emitStatus();
+      }
       return result;
     };
 
-    return requestJson('/save/put', { method: 'POST', body: body }).then(function (res) {
-      if (res.status === 200 && res.json && res.json.ok === true) {
-        Cloud.offline = false;
-        Cloud.conflict = false;
-        Cloud._lastError = '';
-        Cloud._authBlocked = false;
-        Cloud._everSynced = true;
-        Cloud._lastSyncAt = Date.now();
-        Cloud.rev = Number(res.json.rev) || Cloud.rev + 1;
-        Cloud.updatedAt = res.json.updated_at || null;
-        if (res.json && Object.prototype.hasOwnProperty.call(res.json, 'returnMeta')) {
-          Cloud.returnMeta = normReturnMeta(res.json.returnMeta);
-        }
-        {
-          const seen = res.json.updated_at ? Date.parse(res.json.updated_at) : NaN;
-          if (Number.isFinite(seen) && seen > 0) Cloud.serverActivityAt = seen;
-        }
-        Cloud.credited = Math.max(0, Math.floor(Number(res.json.credited) || 0));
-        Cloud._lastPushed = raw;
-        Cloud._lastPushAt = Date.now();
-        if (Cloud._dirty === raw) Cloud._dirty = null;
-        resetRetryBackoff();
-        metaWrite(Cloud.rev, Cloud.updatedAt);
-        announceRev();
-        if (Cloud.credited > 0) {
-          /* Сервер вплавил покупки в присланный сейв. Чтобы клиент не
-             затёр их следующей отправкой, сразу добавляем те же заказы
-             в текущую игру. */
-          const list = Array.isArray(res.json.orders) ? res.json.orders : [];
-          if (Sky.State && Sky.State.game && list.length) {
-            const g = Sky.State.game;
-            if (!g.gemOrders || typeof g.gemOrders !== 'object') g.gemOrders = {};
-            if (!g.resources || typeof g.resources !== 'object') g.resources = {};
-            for (const item of list) {
-              const id = item && item.order_id != null ? String(item.order_id) : '';
-              if (!id || g.gemOrders[id] != null) continue;
-              g.gemOrders[id] = Date.now();
-              g.resources.gems = Math.max(0, Math.floor(Number(g.resources.gems) || 0)) +
-                Math.max(0, Math.floor(Number(item.gems) || 0));
-            }
-            Cloud._lastPushed = '';
-            if (Sky.State.changed) Sky.State.changed();
+    const send = function (rawNow, renames) {
+      const save = parseSave(rawNow);
+      if (!save) return Promise.resolve(finish({ ok: false, reason: 'bad_save' }));
+      const body = { rev: Cloud.rev, save: save };
+      if (Cloud.mode === 'tg') {
+        body.tg = { initData: tgInitData() };
+      } else if (Cloud.mode === 'vk') {
+        body.vk = vkParams();
+      } else {
+        body.player = Cloud.playerKey;
+        body.token = readLS(TOKEN_KEY);
+      }
+
+      return requestJson('/save/put', { method: 'POST', body: body }).then(function (res) {
+        if (res.status === 200 && res.json && res.json.ok === true) {
+          Cloud.offline = false;
+          Cloud.conflict = false;
+          Cloud._lastError = '';
+          Cloud._authBlocked = false;
+          Cloud._everSynced = true;
+          Cloud._firstUpload = false;
+          Cloud._lastSyncAt = Date.now();
+          Cloud.rev = Number(res.json.rev) || Cloud.rev + 1;
+          Cloud.updatedAt = res.json.updated_at || null;
+          if (res.json && Object.prototype.hasOwnProperty.call(res.json, 'returnMeta')) {
+            Cloud.returnMeta = normReturnMeta(res.json.returnMeta);
           }
-          try { Sky.Bus.emit('cloud:credited', { gems: Cloud.credited }); } catch (e) { /* ignore */ }
+          {
+            const seen = res.json.updated_at ? Date.parse(res.json.updated_at) : NaN;
+            if (Number.isFinite(seen) && seen > 0) Cloud.serverActivityAt = seen;
+          }
+          Cloud.credited = Math.max(0, Math.floor(Number(res.json.credited) || 0));
+          Cloud._lastPushed = rawNow;
+          Cloud._lastPushAt = Date.now();
+          if (Cloud._dirty === rawNow) Cloud._dirty = null;
+          resetRetryBackoff();
+          metaWrite(Cloud.rev, Cloud.updatedAt);
+          announceRev();
+          if (Cloud.credited > 0) {
+            /* Сервер вплавил покупки в присланный сейв. Чтобы клиент не
+               затёр их следующей отправкой, сразу добавляем те же заказы
+               в текущую игру. */
+            const list = Array.isArray(res.json.orders) ? res.json.orders : [];
+            if (Sky.State && Sky.State.game && list.length) {
+              const g = Sky.State.game;
+              if (!g.gemOrders || typeof g.gemOrders !== 'object') g.gemOrders = {};
+              if (!g.resources || typeof g.resources !== 'object') g.resources = {};
+              for (const item of list) {
+                const id = item && item.order_id != null ? String(item.order_id) : '';
+                if (!id || g.gemOrders[id] != null) continue;
+                g.gemOrders[id] = Date.now();
+                g.resources.gems = Math.max(0, Math.floor(Number(g.resources.gems) || 0)) +
+                  Math.max(0, Math.floor(Number(item.gems) || 0));
+              }
+              Cloud._lastPushed = '';
+              if (Sky.State.changed) Sky.State.changed();
+            }
+            try { Sky.Bus.emit('cloud:credited', { gems: Cloud.credited }); } catch (e) { /* ignore */ }
+          }
+          return finish({ ok: true, rev: Cloud.rev, credited: Cloud.credited });
         }
-        return finish({ ok: true, rev: Cloud.rev, credited: Cloud.credited });
-      }
 
-      if (res.status === 409) {
-        Cloud.conflict = true;
-        Cloud._conflictReason = 'conflict';
-        Cloud._lastError = 'conflict';
-        Cloud.rev = Number(res.json && res.json.rev) || Cloud.rev;
-        /* Не теряем ни отправленный снимок, ни более свежий локальный. */
-        const latest = Cloud._dirty || Cloud.localRaw || raw;
-        backupConflict(raw);
-        if (latest && latest !== raw) backupConflict(latest);
-        clearRetry();
-        clearQueueTimer();
-        try {
-          Sky.Bus.emit('cloud:conflict', {
-            rev: Cloud.rev, backedUp: true, backupKey: CONFLICT_KEY
-          });
-        } catch (e) { /* ignore */ }
-        return finish({ ok: false, reason: 'conflict', rev: Cloud.rev });
-      }
+        if (res.status === 409) {
+          Cloud.conflict = true;
+          Cloud._conflictReason = 'conflict';
+          Cloud._lastError = 'conflict';
+          Cloud.rev = Number(res.json && res.json.rev) || Cloud.rev;
+          /* Не теряем ни отправленный снимок, ни более свежий локальный. */
+          const latest = Cloud._dirty || Cloud.localRaw || rawNow;
+          backupConflict(rawNow);
+          if (latest && latest !== rawNow) backupConflict(latest);
+          clearRetry();
+          clearQueueTimer();
+          try {
+            Sky.Bus.emit('cloud:conflict', {
+              rev: Cloud.rev, backedUp: true, backupKey: CONFLICT_KEY
+            });
+          } catch (e) { /* ignore */ }
+          return finish({ ok: false, reason: 'conflict', rev: Cloud.rev });
+        }
 
-      if (res.status === 403) {
-        /* Старый токен после ротации кода на другом устройстве: не
-           затираем локальный прогресс и не долбим сервер повторами. */
-        Cloud.enabled = false;
-        Cloud.offline = false;
-        Cloud._authBlocked = true;
-        Cloud._lastError = (res.json && res.json.error) || 'unauthorized';
-        clearRetry();
-        clearQueueTimer();
-        return finish({ ok: false, reason: Cloud._lastError, status: 403 });
-      }
+        if (res.status === 403) {
+          /* Старый токен после ротации кода на другом устройстве: не
+             затираем локальный прогресс и не долбим сервер повторами. */
+          Cloud.enabled = false;
+          Cloud.offline = false;
+          Cloud._authBlocked = true;
+          Cloud._lastError = (res.json && res.json.error) || 'unauthorized';
+          clearRetry();
+          clearQueueTimer();
+          return finish({ ok: false, reason: Cloud._lastError, status: 403 });
+        }
 
-      if (res.status === 413) {
-        Cloud.enabled = false;
-        Cloud.offline = false;
-        Cloud._lastError = 'too_large';
-        clearRetry();
-        if (window.console) console.warn('[cloud] сейв больше лимита сервера');
-        return finish({ ok: false, reason: 'too_large' });
-      }
-      /* Сервер отклонил имя (занято/запрещено): не крутим бесконечный
-         retry, показываем ошибку синхронизации. */
-      if (res.status === 400 && res.json && typeof res.json.error === 'string' &&
-          res.json.error.indexOf('name_') === 0) {
-        Cloud.offline = false;
-        Cloud._lastError = res.json.error;
-        clearRetry();
-        clearQueueTimer();
-        try { emitStatus(); } catch (e) { /* ignore */ }
-        return finish({ ok: false, reason: res.json.error, status: 400 });
-      }
+        if (res.status === 413) {
+          Cloud.enabled = false;
+          Cloud.offline = false;
+          Cloud._lastError = 'too_large';
+          clearRetry();
+          if (window.console) console.warn('[cloud] сейв больше лимита сервера');
+          return finish({ ok: false, reason: 'too_large' });
+        }
+        /* Сервер отклонил имя (занято/запрещено). При первом импорте
+           локального сейва в новый аккаунт автоматически выдаём свободное
+           «ИгрокXXXXXXXXXX» и повторяем — иначе игрок навсегда остаётся
+           без облака. Для уже существующего аккаунта не переименовываем
+           молча: показываем ошибку синхронизации. */
+        if (res.status === 400 && res.json && typeof res.json.error === 'string' &&
+            res.json.error.indexOf('name_') === 0) {
+          if (Cloud._firstUpload && renames < 3) {
+            const fresh = makeFreshPlayerName(save.name);
+            const renamedRaw = fresh ? autoRenameImportedSave(save, fresh) : '';
+            if (renamedRaw) {
+              emitStatus();
+              return send(renamedRaw, renames + 1);
+            }
+          }
+          Cloud.offline = false;
+          Cloud._lastError = res.json.error;
+          clearRetry();
+          clearQueueTimer();
+          try { emitStatus(); } catch (e) { /* ignore */ }
+          return finish({ ok: false, reason: res.json.error, status: 400 });
+        }
 
-      Cloud._lastError = res.status >= 500 ? 'server' : 'error';
-      Cloud.offline = (typeof navigator !== 'undefined' && navigator.onLine === false);
-      Cloud._scheduleRetry(raw);
-      return finish({ ok: false, reason: 'error', status: res.status });
-    }).catch(function () {
-      Cloud.offline = true;
-      Cloud._lastError = 'offline';
-      Cloud._scheduleRetry(raw);
-      return finish({ ok: false, reason: 'offline' });
-    });
+        Cloud._lastError = res.status >= 500 ? 'server' : 'error';
+        Cloud.offline = (typeof navigator !== 'undefined' && navigator.onLine === false);
+        Cloud._scheduleRetry(rawNow);
+        return finish({ ok: false, reason: 'error', status: res.status });
+      }).catch(function () {
+        Cloud.offline = true;
+        Cloud._lastError = 'offline';
+        Cloud._scheduleRetry(rawNow);
+        return finish({ ok: false, reason: 'offline' });
+      });
+    };
+
+    return send(raw, 0);
   };
 
   /* Retry не запоминает старый снимок: в момент срабатывания всегда берётся
