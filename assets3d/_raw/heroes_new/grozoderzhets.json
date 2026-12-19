@@ -1,0 +1,72 @@
+{
+ "id": "grozoderzhets",
+ "canvas": [
+  512,
+  640
+ ],
+ "flip_x_on_export": true,
+ "camera": {
+  "type": "ORTHO",
+  "azimuth_deg": 35.0,
+  "elevation_deg": 20.0,
+  "ortho_scale": 3.0692,
+  "px_per_unit": 208.52,
+  "sensor_fit": "VERTICAL"
+ },
+ "anchor": [
+  244.8,
+  602.66
+ ],
+ "shadow": {
+  "x": 244.8,
+  "y": 602.66,
+  "rx": 95.92,
+  "ry": 32.81,
+  "alpha": 0.2
+ },
+ "glow": [
+  {
+   "x": 359.05,
+   "y": 132.53,
+   "r": 54.22,
+   "color": "#8fe8ff",
+   "strength": 0.62
+  },
+  {
+   "x": 300.13,
+   "y": 125.82,
+   "r": 50.04,
+   "color": "#8fe8ff",
+   "strength": 0.58
+  },
+  {
+   "x": 77.55,
+   "y": 227.09,
+   "r": 35.45,
+   "color": "#9ff0ff",
+   "strength": 0.48
+  },
+  {
+   "x": 204.13,
+   "y": 336.45,
+   "r": 29.19,
+   "color": "#7fe8ff",
+   "strength": 0.38
+  },
+  {
+   "x": 382.44,
+   "y": 197.37,
+   "r": 37.53,
+   "color": "#7fe8ff",
+   "strength": 0.32
+  },
+  {
+   "x": 159.19,
+   "y": 143.9,
+   "r": 37.53,
+   "color": "#7fe8ff",
+   "strength": 0.32
+  }
+ ],
+ "raw_png": "assets3d/_raw/heroes_new/grozoderzhets.png"
+}

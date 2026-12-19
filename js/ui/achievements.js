@@ -95,7 +95,17 @@
     }, 0);
   }
   function heroBest() {
-    return Math.max(heroLevelOf('king'), heroLevelOf('queen'), heroLevelOf('prince'));
+    let ids = ['strazh', 'ohotnica', 'iskrozhrets', 'klinok', 'grozoderzhets'];
+    if (Sky.State && typeof Sky.State.heroIds === 'function') {
+      const list = safe(function () { return Sky.State.heroIds(); }, null);
+      if (Array.isArray(list) && list.length) ids = list;
+    }
+    let best = 0;
+    for (let i = 0; i < ids.length; i++) {
+      const lvl = heroLevelOf(ids[i]);
+      if (lvl > best) best = lvl;
+    }
+    return best;
   }
   function thOf(g) {
     return safe(function () { return Sky.State.thLevel ? Sky.State.thLevel() : 1; }, 1);

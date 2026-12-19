@@ -1,0 +1,58 @@
+{
+ "id": "klinok",
+ "canvas": [
+  512,
+  640
+ ],
+ "flip_x_on_export": true,
+ "camera": {
+  "type": "ORTHO",
+  "azimuth_deg": 35.0,
+  "elevation_deg": 20.0,
+  "ortho_scale": 3.3044,
+  "px_per_unit": 193.678,
+  "sensor_fit": "VERTICAL"
+ },
+ "anchor": [
+  253.91,
+  527.34
+ ],
+ "shadow": {
+  "x": 253.91,
+  "y": 527.34,
+  "rx": 108.46,
+  "ry": 37.1,
+  "alpha": 0.28
+ },
+ "glow": [
+  {
+   "x": 64.25,
+   "y": 171.01,
+   "r": 42.61,
+   "color": "#ffd257",
+   "strength": 0.5
+  },
+  {
+   "x": 420.12,
+   "y": 137.75,
+   "r": 38.74,
+   "color": "#ffd257",
+   "strength": 0.44
+  },
+  {
+   "x": 216.34,
+   "y": 301.64,
+   "r": 23.24,
+   "color": "#ffb04a",
+   "strength": 0.36
+  },
+  {
+   "x": 205.03,
+   "y": 198.14,
+   "r": 17.43,
+   "color": "#ffe27a",
+   "strength": 0.32
+  }
+ ],
+ "raw_png": "assets3d/_raw/heroes_new/klinok.png"
+}

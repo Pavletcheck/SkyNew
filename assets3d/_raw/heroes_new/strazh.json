@@ -1,0 +1,44 @@
+{
+ "id": "strazh",
+ "canvas": [
+  512,
+  640
+ ],
+ "flip_x_on_export": true,
+ "camera": {
+  "type": "ORTHO",
+  "azimuth_deg": 35.0,
+  "elevation_deg": 20.0,
+  "ortho_scale": 3.0532,
+  "px_per_unit": 209.618,
+  "sensor_fit": "VERTICAL"
+ },
+ "anchor": [
+  278.74,
+  561.14
+ ],
+ "shadow": {
+  "x": 278.74,
+  "y": 561.14,
+  "rx": 129.96,
+  "ry": 44.45,
+  "alpha": 0.3
+ },
+ "glow": [
+  {
+   "x": 296.25,
+   "y": 390.24,
+   "r": 33.54,
+   "color": "#8fe8ff",
+   "strength": 0.5
+  },
+  {
+   "x": 240.87,
+   "y": 380.69,
+   "r": 20.96,
+   "color": "#8fe8ff",
+   "strength": 0.32
+  }
+ ],
+ "raw_png": "assets3d/_raw/heroes_new/strazh.png"
+}

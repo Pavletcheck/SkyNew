@@ -551,11 +551,7 @@
         buildings: [],
         army: {},
         training: [],
-        heroes: {
-          king: { level: 0, restUntil: 0, upgrading: false, upTo: 0, upEnd: 0, upTime: 0 },
-          queen: { level: 0, restUntil: 0, upgrading: false, upTo: 0, upEnd: 0, upTime: 0 },
-          prince: { level: 0, restUntil: 0, upgrading: false, upTo: 0, upEnd: 0, upTime: 0 }
-        },
+        heroes: {},
         spells: {},
         spellQueue: [],
         research: { levels: {}, spells: { levels: {}, migrated: true }, job: null },
@@ -629,6 +625,8 @@
       // сразу завершает шаг «Собери 50 золота».
       const startMine = g.buildings.find(b => b.type === 'gold_vein');
       if (startMine) startMine.stored = 50;
+      this.migrateHeroes();
+      this.syncHeroUnlocks();
       this.syncBuilders();
       // стартовые заросли: 14–16 препятствий на свободных клетках
       const nObs = 14 + Math.floor(Math.random() * 3);
@@ -1060,6 +1058,7 @@
           g.spellQueue = g.spellQueue || [];
           g.heroes = g.heroes || {};
           this.migrateHeroes();
+          this.syncHeroUnlocks();
           // Исследования появились позже: старым сейвам переносим прежний
           // уровень войск (по лаборатории и Цитадели), чтобы прогресс не пропал.
           if (!g.research || typeof g.research !== 'object') {
@@ -4128,15 +4127,23 @@
     },
 
     /* ================= герои ================= */
+    // Порядок героев утверждён: он же используется в UI, бою и патруле.
+    HERO_ORDER: ['strazh', 'ohotnica', 'iskrozhrets', 'klinok', 'grozoderzhets'],
+
     heroIds() {
       const units = (Sky.Data && Sky.Data.units) || {};
       const out = [];
-      for (const id in units) if (units[id] && units[id].kind === 'hero') out.push(id);
+      for (const id of this.HERO_ORDER) {
+        if (units[id] && units[id].kind === 'hero' && out.indexOf(id) < 0) out.push(id);
+      }
+      for (const id in units) {
+        if (units[id] && units[id].kind === 'hero' && out.indexOf(id) < 0) out.push(id);
+      }
       return out;
     },
 
-    // Состояние героя всегда объект: старые сейвы не знают об отдыхе
-    // и таймерах улучшения, поэтому дозаполняем поля и чиним битые значения.
+    // Состояние героя всегда объект: старые сейвы не знают об откате
+    // способностей и восстановлении, поэтому дозаполняем поля и чиним битые.
     _heroState(id) {
       const g = this.game;
       if (!g || !id) return null;
@@ -4144,12 +4151,18 @@
       let h = g.heroes[id];
       if (!h || typeof h !== 'object') {
         h = g.heroes[id] = {
-          level: 0, restUntil: 0, upgrading: false, upTo: 0, upEnd: 0, upTime: 0
+          level: 0, restUntil: 0, recoverUntil: 0, abilityReadyAt: 0,
+          upgrading: false, upTo: 0, upEnd: 0, upTime: 0
         };
       }
       if (typeof h.level !== 'number' || !isFinite(h.level) || h.level < 0) h.level = 0;
       h.level = Math.floor(h.level);
       if (typeof h.restUntil !== 'number' || !isFinite(h.restUntil) || h.restUntil < 0) h.restUntil = 0;
+      if (typeof h.recoverUntil !== 'number' || !isFinite(h.recoverUntil) || h.recoverUntil < 0) h.recoverUntil = 0;
+      if (typeof h.abilityReadyAt !== 'number' || !isFinite(h.abilityReadyAt) || h.abilityReadyAt < 0) h.abilityReadyAt = 0;
+      // Старый сейв хранил отдых в restUntil: переносим в recoverUntil.
+      if (!h.recoverUntil && h.restUntil > 0) h.recoverUntil = h.restUntil;
+      h.restUntil = h.recoverUntil;
       if (typeof h.upgrading !== 'boolean') h.upgrading = !!h.upgrading;
       if (typeof h.upTo !== 'number' || !isFinite(h.upTo) || h.upTo < 0) h.upTo = 0;
       h.upTo = Math.floor(h.upTo);
@@ -4165,13 +4178,64 @@
       return h;
     },
 
-    // Миграция сейвов: у всех героев из данных должны быть level/restUntil.
+    _heroDef(id) {
+      return (Sky.Data && Sky.Data.units && Sky.Data.units[id]) || null;
+    },
+
+    // Стоимость перехода на целевой уровень N (2..10): ровно 80% МАКС.
+    // ёмкости эликсира Цитадели уровня N. Централизованно, чтобы не зависеть
+    // от текущей заполненности или уровня Цитадели игрока.
+    heroUpgradeCost(targetLevel) {
+      const lvl = Math.floor(Number(targetLevel) || 0);
+      if (lvl <= 1) return 0;
+      const levels = (Sky.Data && Sky.Data.townHall && Sky.Data.townHall.levels) || [];
+      const ld = levels[Math.min(levels.length, lvl) - 1];
+      const cap = Number(ld && ld.storageCap && ld.storageCap.elixir) || 0;
+      return cap > 0 ? Math.round(cap * 0.8) : 0;
+    },
+
+    // Время перехода на уровень N: 15 мин × 2^(N−2).
+    heroUpgradeTime(targetLevel) {
+      const lvl = Math.floor(Number(targetLevel) || 0);
+      if (lvl <= 1) return 0;
+      return 900 * Math.pow(2, lvl - 2);
+    },
+
+    // Миграция старых сейвов: убираем king/queen/prince и выдаём новых
+    // героев 1 уровня по текущей Цитадели. Идемпотентно.
     migrateHeroes() {
       const g = this.game;
-      if (!g) return;
-      const ids = this.heroIds();
-      if (!ids.length) ids.push('king', 'queen', 'prince');
-      for (const id of ids) this._heroState(id);
+      if (!g) return false;
+      if (!g.heroes || typeof g.heroes !== 'object') g.heroes = {};
+      let changed = false;
+      for (const old of ['king', 'queen', 'prince']) {
+        if (Object.prototype.hasOwnProperty.call(g.heroes, old)) {
+          delete g.heroes[old];
+          changed = true;
+        }
+      }
+      return this.syncHeroUnlocks() || changed;
+    },
+
+    // Автооткрытие героев по Цитадели: 1/3/5/7/9 -> сразу 1 уровень.
+    syncHeroUnlocks() {
+      const g = this.game;
+      if (!g) return false;
+      if (!g.heroes || typeof g.heroes !== 'object') g.heroes = {};
+      let changed = false;
+      const th = this.thLevel();
+      for (const id of this.heroIds()) {
+        const u = this._heroDef(id);
+        if (!u) continue;
+        const h = this._heroState(id);
+        if (!h) continue;
+        const unlock = Math.max(1, u.unlockTH || 1);
+        if (th >= unlock && h.level < 1) {
+          h.level = 1;
+          changed = true;
+        }
+      }
+      return changed;
     },
 
     heroAltarLevel() {
@@ -4184,23 +4248,69 @@
       return (h && h.level) || 0;
     },
 
-    // Минуты отдыха после боя: у каждого героя своё значение из данных.
-    heroRestMinutes(id) {
-      const u = Sky.Data && Sky.Data.units && Sky.Data.units[id];
-      const m = Number(u && u.restMinutes);
-      if (!isFinite(m) || m <= 0) return 15;
-      return Math.max(1, Math.min(60, Math.round(m)));
+    // Шаг отката способностей: +10% / +12% / +15% базы за уровень.
+    heroCooldownStep(id) {
+      const u = this._heroDef(id);
+      const raw = Number((u && (u.cooldownStep != null ? u.cooldownStep : (u.ability && u.ability.cooldownStep))));
+      return isFinite(raw) && raw >= 0 ? raw : 0.1;
     },
 
-    heroRestLeft(id) {
+    // Постоянный откат способности в секундах: 1800 × (1 + step × (L−1)).
+    heroAbilityCooldown(id) {
+      const u = this._heroDef(id);
+      if (!u || u.kind !== 'hero') return 0;
+      const lvl = Math.max(1, this.heroLevel(id));
+      const step = this.heroCooldownStep(id);
+      return Math.round(1800 * (1 + step * (lvl - 1)));
+    },
+
+    heroAbilityReadyAt(id) {
+      const h = this._heroState(id);
+      return (h && h.abilityReadyAt) || 0;
+    },
+
+    heroAbilityCooldownLeft(id) {
       if (this.heroLevel(id) <= 0) return 0;
       const h = this._heroState(id);
       if (!h) return 0;
-      return Math.max(0, (h.restUntil - this.now()) / 1000);
+      return Math.max(0, (h.abilityReadyAt - this.now()) / 1000);
+    },
+
+    heroCanUseAbility(id) {
+      if (this.heroLevel(id) <= 0) return false;
+      return this.heroAbilityCooldownLeft(id) <= 0;
+    },
+
+    // Запуск отката в момент активации способности в бою.
+    markHeroAbilityUsed(id) {
+      if (this.heroLevel(id) <= 0) return { ok: false, error: 'Герой не открыт' };
+      const h = this._heroState(id);
+      if (!h) return { ok: false, error: 'Нет героя' };
+      const now = this.now();
+      const cooldown = this.heroAbilityCooldown(id);
+      h.abilityReadyAt = now + cooldown * 1000;
+      this.changed();
+      return { ok: true, cooldown: cooldown, readyAt: h.abilityReadyAt };
+    },
+
+    // Восстановление после гибели идёт вместе с откатом способности.
+    heroRecoverLeft(id) {
+      if (this.heroLevel(id) <= 0) return 0;
+      const h = this._heroState(id);
+      if (!h) return 0;
+      return Math.max(0, (h.recoverUntil - this.now()) / 1000);
+    },
+
+    heroRestLeft(id) {
+      return this.heroRecoverLeft(id);
+    },
+
+    heroIsRecovering(id) {
+      return this.heroRecoverLeft(id) > 0;
     },
 
     heroIsResting(id) {
-      return this.heroRestLeft(id) > 0;
+      return this.heroIsRecovering(id);
     },
 
     heroIsUpgrading(id) {
@@ -4209,24 +4319,32 @@
     },
 
     canBattleHero(id) {
-      return this.heroLevel(id) > 0 && !this.heroIsResting(id) && !this.heroIsUpgrading(id);
+      return this.heroLevel(id) > 0 && !this.heroIsRecovering(id) && !this.heroIsUpgrading(id);
     },
 
-    // После боя герои уходят на отдых. Возвращает список, чтобы UI/тесты
-    // могли показать, кто и на сколько выбыл.
+    // Погибшие в бою герои выбывают до конца отката способности:
+    // если способность готова — откат стартует сейчас; если уже шёл —
+    // восстановление заканчивается вместе с ним.
+    heroDied(id) {
+      return this.restHeroes([id]).rested[0] || null;
+    },
+
     restHeroes(ids) {
       const now = this.now();
       const rested = [];
       if (!Array.isArray(ids)) return { rested: rested };
       for (const id of ids) {
         if (!id || this.heroLevel(id) <= 0) continue;
-        // Герой на улучшении не может уйти на отдых: бригада уже занята.
+        // Герой на улучшении не может выбыть: бригада уже занята.
         if (this.heroIsUpgrading(id)) continue;
-        const minutes = this.heroRestMinutes(id);
         const h = this._heroState(id);
-        const until = now + minutes * 60000;
-        if (!(h.restUntil > until)) h.restUntil = until;
-        rested.push({ id: id, until: until, minutes: minutes });
+        const cooldown = this.heroAbilityCooldown(id);
+        if (!(h.abilityReadyAt > now)) h.abilityReadyAt = now + cooldown * 1000;
+        const until = h.abilityReadyAt;
+        if (!(h.recoverUntil > until)) h.recoverUntil = until;
+        h.restUntil = h.recoverUntil;
+        const seconds = Math.max(0, (until - now) / 1000);
+        rested.push({ id: id, until: until, seconds: seconds, minutes: seconds / 60, cooldown: cooldown });
       }
       if (rested.length) this.changed();
       return { rested: rested };
@@ -4265,6 +4383,7 @@
     upgradeHero(id) {
       const u = Sky.Data.units[id];
       if (!u || u.kind !== 'hero') return { ok: false, error: 'Нет героя' };
+      this.syncHeroUnlocks();
       if (!this.heroAltarLevel()) {
         return {
           ok: false,
@@ -4273,18 +4392,23 @@
       }
       const h = this._heroState(id);
       if (h.upgrading) return { ok: false, error: 'Герой уже улучшается' };
-      if (this.heroIsResting(id)) return { ok: false, error: 'Герой отдыхает' };
+      if (this.heroIsRecovering(id)) return { ok: false, error: 'Герой отдыхает' };
       const lvl = this.heroLevel(id);
+      if (lvl < 1) {
+        const need = Math.max(1, u.unlockTH || 1);
+        return { ok: false, error: 'Нужна Цитадель ' + need };
+      }
       const next = lvl + 1;
       const ld = u.levels[next - 1];
       if (!ld) return { ok: false, error: 'Максимальный уровень' };
-      if ((ld.th || 1) > this.thLevel()) return { ok: false, error: 'Нужна Цитадель выше' };
-      if (!this.canAfford(ld.cost || 0, ld.currency || 'dark')) return { ok: false, error: 'Не хватает ресурсов' };
+      const th = this.thLevel();
+      if (next > th || (ld.th || 1) > th) return { ok: false, error: 'Нужна Цитадель выше' };
+      const cost = this.heroUpgradeCost(next);
+      const currency = ld.currency || 'elixir';
+      if (!this.canAfford(cost, currency)) return { ok: false, error: 'Не хватает ресурсов' };
       if (this.freeBuilders() <= 0) return { ok: false, error: 'Нет свободных бригад' };
-      this.spend(ld.cost || 0, ld.currency || 'dark');
-      const secs = Math.max(0, Math.round(ld.time || 0));
-      // Найм 1-го уровня в данных без времени остаётся мгновенным:
-      // это открытие героя, а не улучшение.
+      this.spend(cost, currency);
+      const secs = Math.max(0, Math.round(this.heroUpgradeTime(next)));
       if (secs <= 0) {
         h.level = next;
         h.upgrading = false;
@@ -5299,12 +5423,14 @@
 
     // Рейтинг обороны: пушки/башни (вес типа × уровень), стены, ловушки,
     // прокачанные герои и сама Цитадель. Герои усиливают «Журнал бурь».
+    // Пять героев открываются раньше и дают суммарно сопоставимый бонус
+    // прежним трём: вес одного героя 4 + уровень (макс. 70 против ~78).
     heroDefenseBonus() {
       if (!this.game) return 0;
       let bonus = 0;
       for (const id of this.heroIds()) {
         const lvl = this.heroLevel(id);
-        if (lvl > 0) bonus += 6 + lvl * 2;
+        if (lvl > 0) bonus += 4 + lvl;
       }
       return bonus;
     },
@@ -5539,7 +5665,10 @@
           const wasNew = !b.level || b.level <= 0;
           if (b.upTo != null) {
             b.level = b.upTo;
-            if (b.type === 'citadel') this.syncBuilders();
+            if (b.type === 'citadel') {
+              this.syncBuilders();
+              this.syncHeroUnlocks();
+            }
           }
           b.upTo = null;
           b.upEnd = null;

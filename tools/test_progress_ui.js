@@ -101,7 +101,7 @@ const Sky = {
   },
   Data: {
     buildings: { citadel: { name: 'Цитадель' } },
-    units: { king: { name: 'Король' } }
+    units: { strazh: { name: 'Страж Цитадели' } }
   },
   UI: {
     _icon(id) { return '<svg><use href="#i-' + id + '"/></svg>'; },
@@ -185,7 +185,7 @@ const orderDefs = [
 ];
 const game = {
   name: 'Атлант',
-  avatar: 'unit:king',
+  avatar: 'unit:strazh',
   xp: 250,
   resources: { gems: 0, gold: 0, elixir: 0, dark: 0 },
   buildings: [{ type: 'citadel', level: 5, uid: 1 }],

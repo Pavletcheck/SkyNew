@@ -308,6 +308,12 @@
     '  padding:6px;display:flex;flex-direction:column;align-items:center;gap:3px;box-shadow:0 4px 0 rgba(0,0,0,.3);}',
     '.uc-art{position:relative;width:100%;height:74px;}',
     '.uc-art canvas{width:100%;height:100%;display:block;}',
+    '.uc-hero-img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:none;',
+    '  pointer-events:none;z-index:1;filter:drop-shadow(0 2px 2px rgba(0,0,0,.28));}',
+    '.uc-art.has-img canvas{visibility:hidden;}',
+    '.uc-art.has-img .uc-hero-img{display:block;}',
+    '.hero-card.resting .uc-hero-img{filter:grayscale(.55) brightness(.82) drop-shadow(0 2px 2px rgba(0,0,0,.28));}',
+    '.hero-card:not(.owned) .uc-hero-img{filter:grayscale(.7) brightness(.72);}',
     '.unit-card.locked-training_yard .uc-art canvas{filter:grayscale(.85) brightness(.72);}',
     '.unit-card.locked-training_yard .uc-cost{opacity:.55;}',
     '.unit-card.locked-training_yard .uc-btns .btn{filter:grayscale(.8) brightness(.85);opacity:.7;}',
@@ -347,18 +353,28 @@
     '.hero-locked canvas{width:100%;height:100%;display:block;filter:brightness(0) opacity(.34);}',
     '.hero-locked b{font-size:14px;}',
     '.hero-locked span{font-size:12px;color:var(--dim);}',
-    '.heroes-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:10px;margin:8px 0 2px;}',
+    '.heroes-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:8px 0 2px;}',
     '.heroes-grid .unit-card{margin:0;}',
     '.heroes-grid .hero-card .uc-art{height:92px;}',
     '.hero-card .uc-btns .btn{font-size:16px;white-space:normal;line-height:1.05;padding:0 4px;}',
     '.heroes-note{display:flex;align-items:center;gap:8px;background:rgba(0,0,0,.2);border-radius:14px;',
     '  padding:8px 10px;margin:0 0 4px;font-size:14px;line-height:1.25;color:#c9d6ee;text-align:left;}',
+    '.heroes-hint{font-size:12px;line-height:1.25;color:#b9c8e2;text-align:center;margin:0 0 4px;}',
     '.heroes-note svg{width:24px;height:24px;flex:none;}',
     '.heroes-note b{color:#fff;}',
     '.uc-hero-note{display:flex;align-items:center;justify-content:center;gap:4px;',
     '  font-size:11.5px;line-height:1.1;color:#ffcf9a;text-align:center;}',
     '.uc-hero-note svg{width:14px;height:14px;flex:none;}',
-    '.uc-ability{font-size:11px;line-height:1.15;color:#ffe28a;text-align:center;margin-top:2px;}',
+    '.uc-hero-time{display:flex;align-items:center;justify-content:center;gap:3px;font-size:11px;',
+    '  line-height:1.1;color:#cfe0ff;}',
+    '.uc-hero-time svg{width:13px;height:13px;flex:none;}',
+    '.uc-passive{font-size:10px;line-height:1.15;color:#cfe6ff;text-align:center;margin-top:2px;}',
+    '.uc-passive b{display:block;color:#e8f4ff;font-weight:900;}',
+    '.uc-passive span{display:block;color:#aebfe0;}',
+    '.uc-ability{font-size:10.5px;line-height:1.15;color:#ffe28a;text-align:center;margin-top:3px;}',
+    '.uc-ability b{display:block;font-weight:900;}',
+    '.uc-ability span{display:block;color:#d7cba2;}',
+    '.uc-ability i{display:block;font-style:normal;color:#b9c8e2;font-size:10px;margin-top:1px;}',
     '.uc-hero-stats{display:flex;flex-direction:column;gap:1px;margin-top:2px;',
     '  font-size:10.5px;line-height:1.1;color:#c3cee4;min-width:0;}',
     '.uc-hero-stats span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
@@ -376,17 +392,19 @@
     '.uc-hero-boost svg{width:17px;height:17px;flex:none;}',
     '.uc-hero-boost.poor{filter:grayscale(.5) brightness(.9);opacity:.85;}',
     '.uc-hero-boost:active{transform:translateY(1px);box-shadow:0 1px 0 rgba(0,0,0,.28);}',
-    '@media (max-width:430px){',
-    '  .heroes-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;}',
+    '@media (max-width:699px){',
+    '  .heroes-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;}',
     '  .heroes-grid .hero-card{padding:5px;}',
     '  .heroes-grid .hero-card .uc-art{height:74px;}',
     '  .hero-card .uc-name{font-size:13px;}',
     '  .hero-card .uc-lvl{font-size:12px;}',
     '  .hero-card .uc-ability{font-size:10px;}',
+    '  .hero-card .uc-passive{font-size:9.5px;}',
     '  .hero-card .uc-hero-stats{font-size:9.5px;}',
     '  .uc-hero-boost{font-size:12px;min-height:38px;}',
     '}',
-    '@media (max-width:370px){.heroes-grid{gap:6px;}.heroes-grid .hero-card .uc-art{height:78px;}}',
+    '@media (min-width:760px){.heroes-grid{grid-template-columns:repeat(5,minmax(0,1fr));}}',
+    '@media (max-width:370px){.heroes-grid{gap:6px;}.heroes-grid .hero-card .uc-art{height:72px;}}',
 
     /* --- шаблоны армии --- */
     '.army-presets-wrap{flex:none;margin:0 auto 7px;width:100%;max-width:980px;}',
@@ -1244,6 +1262,7 @@
         drawUnit(card.querySelector('canvas'), card.getAttribute('data-unit'));
       });
       document.querySelectorAll('.unit-card[data-hero]').forEach(function (card) {
+        bindHeroImage(card);
         drawUnit(card.querySelector('canvas'), card.getAttribute('data-hero'));
       });
       if (sheetEl && sheetB && sheetEl.querySelector('canvas')) {
@@ -1711,14 +1730,21 @@
   function heroCardHTML(u, opts) {
     opts = opts || {};
     const lvl = (Sky.State.heroLevel && Sky.State.heroLevel(u.id)) || 0;
-    const next = (u.levels && u.levels[lvl]) || null;
+    const th = opts.th != null ? opts.th : thLevel();
+    const unlock = Math.max(1, u.unlockTH || 1);
+    const unlocked = lvl > 0;
     const altar = opts.altar != null ? opts.altar : heroAltarLvl();
     const altarUp = !!(Sky.State.isBuildingUpgrading && Sky.State.isBuildingUpgrading('heroes_hall'));
-    const th = opts.th != null ? opts.th : thLevel();
-    const thNeed = Math.max((u.unlockTH || 1), next ? (next.th || 1) : 0);
+    const levelsLen = (u.levels && u.levels.length) || 10;
+    const maxLvl = Math.min(levelsLen, Math.max(1, Math.min(10, th)));
+    const next = unlocked && u.levels && lvl < u.levels.length ? (u.levels[lvl] || null) : null;
+    const thNeed = !unlocked ? unlock : Math.max(unlock, next ? (next.th || 1) : 0);
     const altarLocked = altar <= 0;
-    const thLocked = thNeed > th;
-    const restLeft = (Sky.State.heroRestLeft && Sky.State.heroRestLeft(u.id)) || 0;
+    const thLocked = !unlocked ? unlock > th : (!!next && thNeed > th);
+    const recoverLeft = (Sky.State.heroRecoverLeft && Sky.State.heroRecoverLeft(u.id)) ||
+      (Sky.State.heroRestLeft && Sky.State.heroRestLeft(u.id)) || 0;
+    const cdLeft = (Sky.State.heroAbilityCooldownLeft && Sky.State.heroAbilityCooldownLeft(u.id)) || 0;
+    const cdTotal = (Sky.State.heroAbilityCooldown && Sky.State.heroAbilityCooldown(u.id)) || 0;
     const curDef = lvl > 0 ? (u.levels && u.levels[lvl - 1]) : null;
     const heroState = (Sky.State.game && Sky.State.game.heroes && Sky.State.game.heroes[u.id]) || null;
     const upgrading = !!(heroState && heroState.upgrading && heroState.upTo);
@@ -1727,16 +1753,30 @@
     const upPct = upTotal > 0 ? Math.max(0, Math.min(100, (1 - upLeft / upTotal) * 100)) : 0;
     const boost = upgrading ? ((Sky.State.heroBoostCost && Sky.State.heroBoostCost(u.id)) || 0) : 0;
     const gems = (Sky.State.amount && Sky.State.amount('gems')) || 0;
+    const nextCost = next
+      ? ((Sky.State.heroUpgradeCost && Sky.State.heroUpgradeCost(next.lvl || (lvl + 1))) || next.cost || 0)
+      : 0;
+    const nextCur = next ? (next.currency || 'elixir') : 'elixir';
+    const nextTime = next
+      ? (next.time || ((Sky.State.heroUpgradeTime && Sky.State.heroUpgradeTime(next.lvl || (lvl + 1))) || 0))
+      : 0;
     let label = 'Максимум';
     let costHTML = '';
     let note = '';
     let cls = 'btn btn-primary uc-add';
     let dis = '';
-    if (!next) {
+    if (!unlocked) {
+      label = 'Нужна ' + thName() + ' ' + unlock;
+      dis = ' disabled';
+      cls += ' poor';
+      note = 'Откроется на ' + thWhere() + ' ' + unlock;
+    } else if (!next) {
       dis = ' disabled';
     } else {
       if (!upgrading) {
-        costHTML = '<div class="uc-cost dark">' + icon('#i-dark') + '<span>' + fmt(next.cost || 0) + '</span></div>';
+        costHTML = '<div class="uc-cost ' + curClass(nextCur) + '">' + icon(curIcon(nextCur)) +
+          '<span>' + fmt(nextCost) + '</span></div>' +
+          '<div class="uc-hero-time">' + icon('clock') + '<span>' + timeStr(nextTime) + '</span></div>';
       }
       if (altarLocked) {
         label = altarUp ? 'Зал улучшается' : 'Нужен Зал';
@@ -1748,14 +1788,18 @@
         dis = ' disabled';
         cls += ' poor';
       } else {
-        label = lvl > 0 ? 'Улучшить' : 'Нанять';
-        const afford = !!(Sky.State.canAfford && Sky.State.canAfford(next.cost || 0, next.currency || 'dark'));
+        label = 'Улучшить';
+        const afford = !!(Sky.State.canAfford && Sky.State.canAfford(nextCost, nextCur));
         if (!afford) cls += ' poor';
       }
     }
-    const restHTML = !upgrading && restLeft > 0
+    const restHTML = recoverLeft > 0 && !upgrading
       ? '<div class="uc-hero-note uc-rest" data-rest="' + esc(u.id) + '">' + icon('clock') +
-        '<span>' + esc(restLabel(restLeft)) + '</span></div>'
+        '<span>' + esc(restLabel(recoverLeft)) + '</span></div>'
+      : '';
+    const cdHTML = cdLeft > 0
+      ? '<div class="uc-hero-note uc-cd" data-cd="' + esc(u.id) + '">' + icon('clock') +
+        '<span>' + esc(cdLabel(cdLeft)) + '</span></div>'
       : '';
     const upHTML = upgrading
       ? '<div class="uc-hero-up" data-hup="' + esc(u.id) + '">' +
@@ -1768,9 +1812,16 @@
         '<span data-hup-cost>' + boost + '</span></button>' +
         '</div>'
       : '';
+    const passiveHTML = u.passive
+      ? '<div class="uc-passive" title="' + esc(u.passive.desc || '') + '">' +
+        '<b>Пассивка: ' + esc(u.passive.name || '') + '</b>' +
+        '<span>' + esc(u.passive.desc || '') + '</span></div>'
+      : '';
     const abHTML = u.ability
-      ? '<div class="uc-ability" title="' + esc(u.ability.desc || '') + '">⚡ ' +
-        esc(u.ability.name || 'Способность') + '</div>'
+      ? '<div class="uc-ability" title="' + esc(u.ability.desc || '') + '">' +
+        '<b>⚡ ' + esc(u.ability.name || 'Способность') + '</b>' +
+        '<span>' + esc(u.ability.desc || '') + '</span>' +
+        (cdTotal > 0 ? '<i>Откат: ' + timeStr(cdTotal) + '</i>' : '') + '</div>'
       : '';
     const heroStat = function (label, key) {
       const a = curDef && curDef[key] != null ? curDef[key] : null;
@@ -1785,28 +1836,39 @@
       heroStat('Урон', 'dps') + heroStat('HP', 'hp') + '</div>';
     return [
       '<div class="unit-card hero-card' + (lvl > 0 ? ' owned' : '') +
-        (restLeft > 0 && !upgrading ? ' resting' : '') + (upgrading ? ' upgrading' : '') +
+        (recoverLeft > 0 && !upgrading ? ' resting' : '') + (upgrading ? ' upgrading' : '') +
         '" data-hero="' + esc(u.id) + '">',
-      '  <div class="uc-art"><canvas></canvas></div>',
+      '  <div class="uc-art"><canvas></canvas>' +
+        '<img class="uc-hero-img" src="assets3d/heroes_new/' + esc(u.id) + '/icon.webp" alt="" loading="lazy" draggable="false">' +
+        (!unlocked ? '<div class="uc-lock">' + icon('lock') + '<b>' + esc(thName() + ' ' + unlock) + '</b></div>' : '') +
+        '</div>',
       '  <div class="uc-name">' + esc(u.name || u.id) + '</div>',
-      '  <div class="uc-lvl">' + (lvl > 0 ? 'Уровень ' + lvl : 'Не нанят') +
+      '  <div class="uc-lvl">' + (unlocked ? 'Уровень ' + lvl + ' / ' + maxLvl : 'Закрыт') +
         (upgrading ? ' <span class="uc-next">→ ' + (heroState.upTo | 0) + '</span>' : '') + '</div>',
       heroStatsHTML,
+      passiveHTML,
       abHTML,
       restHTML,
+      cdHTML,
       costHTML,
       note ? '  <div class="uc-hero-note">' + icon('lock') + '<span>' + esc(note) + '</span></div>' : '',
       upHTML,
-      upgrading ? '' : ('  <div class="uc-btns">' +
+      (upgrading || !unlocked) && !unlocked ? ('  <div class="uc-btns">' +
         '<button type="button" class="' + cls + '"' + dis + '>' + label + '</button>' +
-        '</div>'),
+        '</div>') : (upgrading ? '' : ('  <div class="uc-btns">' +
+        '<button type="button" class="' + cls + '"' + dis + '>' + label + '</button>' +
+        '</div>')),
       '</div>'
     ].join('');
   }
 
   function restLabel(sec) {
     const t = (Sky.State && Sky.State.formatTime) ? Sky.State.formatTime(sec) : (Math.ceil(sec) + 'с');
-    return 'Отдых ' + t;
+    return 'Восстановление ' + t;
+  }
+  function cdLabel(sec) {
+    const t = (Sky.State && Sky.State.formatTime) ? Sky.State.formatTime(sec) : (Math.ceil(sec) + 'с');
+    return 'Откат способности ' + t;
   }
 
   // Завершение улучшения видно и с закрытым Залом героев.
@@ -2327,9 +2389,13 @@
   function heroPanelBodyHTML() {
     const altar = heroAltarLvl();
     const th = thLevel();
-    const king = unitOf('king') || { id: 'king', name: 'Король', unlockTH: 7 };
-    const queen = unitOf('queen') || { id: 'queen', name: 'Королева', unlockTH: 9 };
-    const prince = unitOf('prince') || { id: 'prince', name: 'Ветряной принц', unlockTH: 9 };
+    const ids = (Sky.State && typeof Sky.State.heroIds === 'function')
+      ? Sky.State.heroIds()
+      : ['strazh', 'ohotnica', 'iskrozhrets', 'klinok', 'grozoderzhets'];
+    try {
+      if (Sky.State && typeof Sky.State.syncHeroUnlocks === 'function') Sky.State.syncHeroUnlocks();
+    } catch (e) { /* ignore */ }
+    const list = ids.map(unitOf).filter(Boolean);
     const note = !altar
       ? '<div class="heroes-note">' + icon('lock') +
         '<span>Сначала построй <b>Зал героев</b>.</span></div>'
@@ -2337,7 +2403,8 @@
     return [
       '<div class="heroes-panel">',
       note,
-      '  <div class="heroes-grid">' + [king, queen, prince].map(function (u) {
+      '  <div class="heroes-hint">Максимальный уровень героя равен уровню Цитадели. Герои открываются на Цитаделях 1/3/5/7/9.</div>',
+      '  <div class="heroes-grid">' + list.map(function (u) {
         return heroCardHTML(u, { altar: altar, th: th });
       }).join('') + '</div>',
       '</div>'
@@ -2358,10 +2425,18 @@
       let expired = false;
       panel.querySelectorAll('[data-rest]').forEach(function (el) {
         const id = el.getAttribute('data-rest');
-        const left = (Sky.State.heroRestLeft && Sky.State.heroRestLeft(id)) || 0;
+        const left = (Sky.State.heroRecoverLeft && Sky.State.heroRecoverLeft(id)) ||
+          (Sky.State.heroRestLeft && Sky.State.heroRestLeft(id)) || 0;
         if (left <= 0) { expired = true; return; }
         const span = el.querySelector('span');
         if (span) span.textContent = restLabel(left);
+      });
+      panel.querySelectorAll('[data-cd]').forEach(function (el) {
+        const id = el.getAttribute('data-cd');
+        const left = (Sky.State.heroAbilityCooldownLeft && Sky.State.heroAbilityCooldownLeft(id)) || 0;
+        if (left <= 0) { expired = true; return; }
+        const span = el.querySelector('span');
+        if (span) span.textContent = cdLabel(left);
       });
       panel.querySelectorAll('[data-hup]').forEach(function (el) {
         const id = el.getAttribute('data-hup');
@@ -2420,10 +2495,33 @@
     });
   }
 
+  /* Blender-иконка героя ложится поверх процедурного canvas; если файл не
+     загрузился — картинка убирается, остаётся canvas-fallback. */
+  function bindHeroImage(card) {
+    if (!card) return;
+    const img = card.querySelector('.uc-hero-img');
+    if (!img) return;
+    const art = img.parentNode;
+    const show = function () {
+      if (img.naturalWidth > 0) art.classList.add('has-img');
+    };
+    const fail = function () {
+      art.classList.remove('has-img');
+      if (img.parentNode) img.parentNode.removeChild(img);
+    };
+    if (img.complete) {
+      if (img.naturalWidth > 0) show(); else fail();
+      return;
+    }
+    img.addEventListener('load', show);
+    img.addEventListener('error', fail);
+  }
+
   function bindHeroesPanel(panel) {
     if (!panel) return;
     panel.querySelectorAll('[data-hero]').forEach(function (card) {
       const id = card.getAttribute('data-hero');
+      bindHeroImage(card);
       drawUnit(card.querySelector('canvas'), id);
       bindHeroCard(card, function () { refreshHeroesPanel(panel); });
     });

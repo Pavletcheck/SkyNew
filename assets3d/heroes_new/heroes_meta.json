@@ -1,0 +1,411 @@
+{
+ "note": "New hero visual assets rendered in Blender (EEVEE, toon, outline #2b2338). portrait.webp is 512x640 RGBA flipped horizontally (faces screen-right); icon.webp is 256x256 tight full-body fit. Do not edit manifest.json here.",
+ "canvas": [
+  512,
+  640
+ ],
+ "icon": [
+  256,
+  256
+ ],
+ "flip_x_on_export": true,
+ "outline": "#2b2338",
+ "heroes": {
+  "strazh": {
+   "title": "Страж Цитадели",
+   "title_en": "Citadel Guard",
+   "portrait": "assets3d/heroes_new/strazh/portrait.webp",
+   "icon": "assets3d/heroes_new/strazh/icon.webp",
+   "canvas": [
+    512,
+    640
+   ],
+   "icon_size": [
+    256,
+    256
+   ],
+   "anchor": [
+    233.26,
+    561.14
+   ],
+   "content_bbox": [
+    40,
+    41,
+    472,
+    599
+   ],
+   "shadow": {
+    "x": 233.26,
+    "y": 561.14,
+    "rx": 129.96,
+    "ry": 44.45,
+    "alpha": 0.3
+   },
+   "glow": [
+    {
+     "x": 215.75,
+     "y": 390.24,
+     "r": 33.54,
+     "color": "#8fe8ff",
+     "strength": 0.5
+    },
+    {
+     "x": 271.13,
+     "y": 380.69,
+     "r": 20.96,
+     "color": "#8fe8ff",
+     "strength": 0.32
+    }
+   ],
+   "camera": {
+    "type": "ORTHO",
+    "azimuth_deg": 35.0,
+    "elevation_deg": 20.0,
+    "ortho_scale": 3.0532,
+    "px_per_unit": 209.618,
+    "sensor_fit": "VERTICAL"
+   },
+   "raw_png": "assets3d/_raw/heroes_new/strazh.png",
+   "bytes": {
+    "portrait": 44638,
+    "icon": 17896
+   },
+   "source": "assets3d/heroes_new/heroes_model.py"
+  },
+  "ohotnica": {
+   "title": "Эфирная охотница",
+   "title_en": "Ether Huntress",
+   "portrait": "assets3d/heroes_new/ohotnica/portrait.webp",
+   "icon": "assets3d/heroes_new/ohotnica/icon.webp",
+   "canvas": [
+    512,
+    640
+   ],
+   "icon_size": [
+    256,
+    256
+   ],
+   "anchor": [
+    261.62,
+    550.26
+   ],
+   "content_bbox": [
+    75,
+    36,
+    481,
+    603
+   ],
+   "shadow": {
+    "x": 261.62,
+    "y": 550.26,
+    "rx": 101.77,
+    "ry": 34.81,
+    "alpha": 0.28
+   },
+   "glow": [
+    {
+     "x": 412.06,
+     "y": 336.48,
+     "r": 55.12,
+     "color": "#8ff4ff",
+     "strength": 0.6
+    },
+    {
+     "x": 305.56,
+     "y": 278.74,
+     "r": 33.92,
+     "color": "#6ff0ff",
+     "strength": 0.38
+    },
+    {
+     "x": 175.31,
+     "y": 224.26,
+     "r": 25.44,
+     "color": "#6ff0ff",
+     "strength": 0.34
+    },
+    {
+     "x": 175.31,
+     "y": 435.45,
+     "r": 25.44,
+     "color": "#6ff0ff",
+     "strength": 0.34
+    },
+    {
+     "x": 255.54,
+     "y": 94.9,
+     "r": 38.16,
+     "color": "#6ff0ff",
+     "strength": 0.38
+    },
+    {
+     "x": 217.79,
+     "y": 419.95,
+     "r": 19.08,
+     "color": "#8ff4ff",
+     "strength": 0.32
+    },
+    {
+     "x": 217.79,
+     "y": 296.43,
+     "r": 19.08,
+     "color": "#8ff4ff",
+     "strength": 0.32
+    }
+   ],
+   "camera": {
+    "type": "ORTHO",
+    "azimuth_deg": 35.0,
+    "elevation_deg": 20.0,
+    "ortho_scale": 3.0186,
+    "px_per_unit": 212.018,
+    "sensor_fit": "VERTICAL"
+   },
+   "raw_png": "assets3d/_raw/heroes_new/ohotnica.png",
+   "bytes": {
+    "portrait": 43432,
+    "icon": 17306
+   },
+   "source": "assets3d/heroes_new/heroes_model.py"
+  },
+  "iskrozhrets": {
+   "title": "Искрожрец",
+   "title_en": "Ember Priest",
+   "portrait": "assets3d/heroes_new/iskrozhrets/portrait.webp",
+   "icon": "assets3d/heroes_new/iskrozhrets/icon.webp",
+   "canvas": [
+    512,
+    640
+   ],
+   "icon_size": [
+    256,
+    256
+   ],
+   "anchor": [
+    241.31,
+    543.27
+   ],
+   "content_bbox": [
+    82,
+    13,
+    400,
+    599
+   ],
+   "shadow": {
+    "x": 241.31,
+    "y": 543.27,
+    "rx": 124.49,
+    "ry": 42.58,
+    "alpha": 0.3
+   },
+   "glow": [
+    {
+     "x": 172.26,
+     "y": 94.22,
+     "r": 75.45,
+     "color": "#ffb347",
+     "strength": 0.56
+    },
+    {
+     "x": 348.72,
+     "y": 259.54,
+     "r": 41.5,
+     "color": "#ffc23a",
+     "strength": 0.5
+    },
+    {
+     "x": 282.58,
+     "y": 311.32,
+     "r": 24.52,
+     "color": "#ff9a3a",
+     "strength": 0.36
+    },
+    {
+     "x": 264.04,
+     "y": 509.07,
+     "r": 30.18,
+     "color": "#ff8a2b",
+     "strength": 0.26
+    }
+   ],
+   "camera": {
+    "type": "ORTHO",
+    "azimuth_deg": 35.0,
+    "elevation_deg": 20.0,
+    "ortho_scale": 3.393,
+    "px_per_unit": 188.626,
+    "sensor_fit": "VERTICAL"
+   },
+   "raw_png": "assets3d/_raw/heroes_new/iskrozhrets.png",
+   "bytes": {
+    "portrait": 45046,
+    "icon": 15518
+   },
+   "source": "assets3d/heroes_new/heroes_model.py"
+  },
+  "klinok": {
+   "title": "Клинок Зари",
+   "title_en": "Dawn Blade",
+   "portrait": "assets3d/heroes_new/klinok/portrait.webp",
+   "icon": "assets3d/heroes_new/klinok/icon.webp",
+   "canvas": [
+    512,
+    640
+   ],
+   "icon_size": [
+    256,
+    256
+   ],
+   "anchor": [
+    258.09,
+    527.34
+   ],
+   "content_bbox": [
+    41,
+    57,
+    496,
+    583
+   ],
+   "shadow": {
+    "x": 258.09,
+    "y": 527.34,
+    "rx": 108.46,
+    "ry": 37.1,
+    "alpha": 0.28
+   },
+   "glow": [
+    {
+     "x": 447.75,
+     "y": 171.01,
+     "r": 42.61,
+     "color": "#ffd257",
+     "strength": 0.5
+    },
+    {
+     "x": 91.88,
+     "y": 137.75,
+     "r": 38.74,
+     "color": "#ffd257",
+     "strength": 0.44
+    },
+    {
+     "x": 295.66,
+     "y": 301.64,
+     "r": 23.24,
+     "color": "#ffb04a",
+     "strength": 0.36
+    },
+    {
+     "x": 306.97,
+     "y": 198.14,
+     "r": 17.43,
+     "color": "#ffe27a",
+     "strength": 0.32
+    }
+   ],
+   "camera": {
+    "type": "ORTHO",
+    "azimuth_deg": 35.0,
+    "elevation_deg": 20.0,
+    "ortho_scale": 3.3044,
+    "px_per_unit": 193.678,
+    "sensor_fit": "VERTICAL"
+   },
+   "raw_png": "assets3d/_raw/heroes_new/klinok.png",
+   "bytes": {
+    "portrait": 51876,
+    "icon": 21648
+   },
+   "source": "assets3d/heroes_new/heroes_model.py"
+  },
+  "grozoderzhets": {
+   "title": "Грозодержец",
+   "title_en": "Storm Lord",
+   "portrait": "assets3d/heroes_new/grozoderzhets/portrait.webp",
+   "icon": "assets3d/heroes_new/grozoderzhets/icon.webp",
+   "canvas": [
+    512,
+    640
+   ],
+   "icon_size": [
+    256,
+    256
+   ],
+   "anchor": [
+    267.2,
+    602.66
+   ],
+   "content_bbox": [
+    40,
+    50,
+    474,
+    603
+   ],
+   "shadow": {
+    "x": 267.2,
+    "y": 602.66,
+    "rx": 95.92,
+    "ry": 32.81,
+    "alpha": 0.2
+   },
+   "glow": [
+    {
+     "x": 152.95,
+     "y": 132.53,
+     "r": 54.22,
+     "color": "#8fe8ff",
+     "strength": 0.62
+    },
+    {
+     "x": 211.87,
+     "y": 125.82,
+     "r": 50.04,
+     "color": "#8fe8ff",
+     "strength": 0.58
+    },
+    {
+     "x": 434.45,
+     "y": 227.09,
+     "r": 35.45,
+     "color": "#9ff0ff",
+     "strength": 0.48
+    },
+    {
+     "x": 307.87,
+     "y": 336.45,
+     "r": 29.19,
+     "color": "#7fe8ff",
+     "strength": 0.38
+    },
+    {
+     "x": 129.56,
+     "y": 197.37,
+     "r": 37.53,
+     "color": "#7fe8ff",
+     "strength": 0.32
+    },
+    {
+     "x": 352.81,
+     "y": 143.9,
+     "r": 37.53,
+     "color": "#7fe8ff",
+     "strength": 0.32
+    }
+   ],
+   "camera": {
+    "type": "ORTHO",
+    "azimuth_deg": 35.0,
+    "elevation_deg": 20.0,
+    "ortho_scale": 3.0692,
+    "px_per_unit": 208.52,
+    "sensor_fit": "VERTICAL"
+   },
+   "raw_png": "assets3d/_raw/heroes_new/grozoderzhets.png",
+   "bytes": {
+    "portrait": 50076,
+    "icon": 19468
+   },
+   "source": "assets3d/heroes_new/heroes_model.py"
+  }
+ }
+}

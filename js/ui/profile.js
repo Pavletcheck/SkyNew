@@ -699,8 +699,9 @@
   }
 
   const AVATAR_PRESETS = [
-    'king', 'queen', 'prince', 'knight', 'arbalest', 'charoplet',
-    'sky_serpent', 'skripun', 'velikan', 'vihrevaya', 'zaklinatelnitsa', 'young_serpent'
+    'strazh', 'ohotnica', 'iskrozhrets', 'klinok', 'grozoderzhets',
+    'knight', 'arbalest', 'charoplet', 'sky_serpent', 'skripun',
+    'velikan', 'vihrevaya', 'zaklinatelnitsa', 'young_serpent'
   ];
 
   function avatarSrc(a) {

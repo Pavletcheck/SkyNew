@@ -145,7 +145,11 @@ for (const lv of levels) {
   let overLimit = null, overLevel = null;
   for (const b of build) {
     counts[b.type] = (counts[b.type] || 0) + 1;
-    const lim = limits[b.type] || 0;
+    // Зал героев в ПвЕ обязателен с Цитадели 1 (минимум 1), даже если
+    // старые данные/лимиты ещё отдают 0; после обновления данных lim=1.
+    const lim = b.type === 'heroes_hall'
+      ? Math.max(1, limits.heroes_hall | 0)
+      : (limits[b.type] || 0);
     if (counts[b.type] > lim) overLimit = [b.type, counts[b.type], lim];
     const def = Sky.Data.buildings[b.type];
     const maxLvl = maxLevelFor(def, lv.th);
@@ -153,6 +157,13 @@ for (const lv of levels) {
   }
   ok(tag + ' лимиты соблюдены', !overLimit, overLimit);
   ok(tag + ' уровни не выше TH', !overLevel, overLevel);
+
+  // Зал героев: есть на всех Цитаделях 1..10 (герои патрулируют и защищают базу)
+  const hallList = build.filter(b => b.type === 'heroes_hall');
+  ok(tag + ' есть Зал героев (ровно 1)', hallList.length === 1, hallList.length);
+  if (lv.params === 5) {
+    ok(tag + ' босс имеет Зал героев', hallList.length === 1, hallList.length);
+  }
 
   // все доступные типы зданий присутствуют, босс использует полные лимиты
   const absent = [];
@@ -345,9 +356,27 @@ for (const lv of levels) {
     id: lv.id, th: lv.th, param: lv.params, spec: base.specId,
     role: base.role, buildings: build.length, walls: walls.length,
     traps: traps.length, hp: hp, loot: base.loot.gold, rings: base.rings,
-    compartments: base.compartments
+    compartments: base.compartments, hall: hallList.length
   });
 }
+
+// Зал героев на всех TH 1..10 (по 5 уровней на Цитадель)
+const hallByTh = {};
+for (const b of bases) {
+  hallByTh[b.th] = hallByTh[b.th] || 0;
+  if (b.hall === 1) hallByTh[b.th]++;
+}
+ok('Зал героев присутствует на всех 50 уровнях (TH1..TH10)',
+  bases.length === 50 && bases.every(b => b.hall === 1),
+  bases.filter(b => b.hall !== 1).map(b => b.id + ':TH' + b.th + ':h' + b.hall));
+ok('на каждой Цитадели 1..10 Зал героев есть во всех 5 базах',
+  [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].every(th => hallByTh[th] === 5), hallByTh);
+
+// В данных архетипов не осталось ссылок на удалённых героев king/queen/prince
+ok('архетипы не ссылаются на удалённых героев (king/queen/prince)',
+  !/\b(?:king|queen|prince)\b/i.test(JSON.stringify(Sky.PveLayoutData.archetypes)),
+  Sky.PveLayoutData.archetypes.filter(a =>
+    /\b(?:king|queen|prince)\b/i.test(JSON.stringify(a))).map(a => a.id));
 
 // все 26 архетипов должны встретиться среди 50 уровней
 const usedSpecs = new Set(bases.map(b => b.spec).filter(Boolean));

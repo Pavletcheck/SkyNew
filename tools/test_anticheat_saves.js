@@ -95,9 +95,11 @@ function baseSave(over) {
     builders: 2,
     trophies: 0,
     heroes: {
-      king: { level: 0, restUntil: 0, upgrading: false, upTo: 0, upEnd: 0, upTime: 0 },
-      queen: { level: 0, restUntil: 0, upgrading: false, upTo: 0, upEnd: 0, upTime: 0 },
-      prince: { level: 0, restUntil: 0, upgrading: false, upTo: 0, upEnd: 0, upTime: 0 }
+      strazh: { level: 1, restUntil: 0, recoverUntil: 0, abilityReadyAt: 0, upgrading: false, upTo: 0, upEnd: 0, upTime: 0 },
+      ohotnica: { level: 0, restUntil: 0, recoverUntil: 0, abilityReadyAt: 0, upgrading: false, upTo: 0, upEnd: 0, upTime: 0 },
+      iskrozhrets: { level: 0, restUntil: 0, recoverUntil: 0, abilityReadyAt: 0, upgrading: false, upTo: 0, upEnd: 0, upTime: 0 },
+      klinok: { level: 0, restUntil: 0, recoverUntil: 0, abilityReadyAt: 0, upgrading: false, upTo: 0, upEnd: 0, upTime: 0 },
+      grozoderzhets: { level: 0, restUntil: 0, recoverUntil: 0, abilityReadyAt: 0, upgrading: false, upTo: 0, upEnd: 0, upTime: 0 }
     },
     army: {},
     training: [],
@@ -152,9 +154,11 @@ function makeMidSave() {
     xp: 25000,
     trophies: 1450,
     heroes: {
-      king: { level: 0, restUntil: 0, upgrading: false, upTo: 0, upEnd: 0, upTime: 0 },
-      queen: { level: 0, restUntil: 0, upgrading: false, upTo: 0, upEnd: 0, upTime: 0 },
-      prince: { level: 0, restUntil: 0, upgrading: false, upTo: 0, upEnd: 0, upTime: 0 }
+      strazh: { level: 1, restUntil: 0, recoverUntil: 0, abilityReadyAt: 0, upgrading: false, upTo: 0, upEnd: 0, upTime: 0 },
+      ohotnica: { level: 1, restUntil: 0, recoverUntil: 0, abilityReadyAt: 0, upgrading: false, upTo: 0, upEnd: 0, upTime: 0 },
+      iskrozhrets: { level: 1, restUntil: 0, recoverUntil: 0, abilityReadyAt: 0, upgrading: false, upTo: 0, upEnd: 0, upTime: 0 },
+      klinok: { level: 0, restUntil: 0, recoverUntil: 0, abilityReadyAt: 0, upgrading: false, upTo: 0, upEnd: 0, upTime: 0 },
+      grozoderzhets: { level: 0, restUntil: 0, recoverUntil: 0, abilityReadyAt: 0, upgrading: false, upTo: 0, upEnd: 0, upTime: 0 }
     },
     army: { knight: 30, velikan: 5, arbalest: 20 },
     research: { levels: { knight: 3, arbalest: 3, velikan: 2 }, spells: { levels: { lightning: 3, heal: 1 }, migrated: true }, job: null },
@@ -215,9 +219,11 @@ function makeMaxLegalSave() {
     xp: 1000000,
     trophies: 100000,
     heroes: {
-      king: { level: 40, restUntil: 0, upgrading: false, upTo: 0, upEnd: 0, upTime: 0 },
-      queen: { level: 40, restUntil: 0, upgrading: false, upTo: 0, upEnd: 0, upTime: 0 },
-      prince: { level: 10, restUntil: 0, upgrading: false, upTo: 0, upEnd: 0, upTime: 0 }
+      strazh: { level: 10, restUntil: 0, recoverUntil: 0, abilityReadyAt: 0, upgrading: false, upTo: 0, upEnd: 0, upTime: 0 },
+      ohotnica: { level: 10, restUntil: 0, recoverUntil: 0, abilityReadyAt: 0, upgrading: false, upTo: 0, upEnd: 0, upTime: 0 },
+      iskrozhrets: { level: 10, restUntil: 0, recoverUntil: 0, abilityReadyAt: 0, upgrading: false, upTo: 0, upEnd: 0, upTime: 0 },
+      klinok: { level: 10, restUntil: 0, recoverUntil: 0, abilityReadyAt: 0, upgrading: false, upTo: 0, upEnd: 0, upTime: 0 },
+      grozoderzhets: { level: 10, restUntil: 0, recoverUntil: 0, abilityReadyAt: 0, upgrading: false, upTo: 0, upEnd: 0, upTime: 0 }
     },
     army: army,
     research: research,
@@ -421,8 +427,14 @@ function checkCheats() {
     s.pve.stars[999] = 3;
     check('чит: звёзды Похода вне каталога', byFlag(s, 'pve_stars'));
     const s2 = makeMidSave();
-    s2.heroes.king.level = 99;
+    s2.heroes.strazh.level = 99;
     check('чит: уровень героя выше максимума', byFlag(s2, 'hero_level'));
+    const s2b = makeMidSave();
+    s2b.heroes.strazh.level = 6; // TH5, максимум = 5
+    check('чит: уровень героя выше текущей Цитадели', byFlag(s2b, 'hero_level'));
+    const s2c = makeMidSave();
+    s2c.heroes.klinok = { level: 1, restUntil: 0, recoverUntil: 0, abilityReadyAt: 0, upgrading: false, upTo: 0, upEnd: 0, upTime: 0 };
+    check('чит: герой открыт раньше порога Цитадели (klinok на TH5)', byFlag(s2c, 'hero_level'));
     const s3 = makeMidSave();
     s3.research.levels.knight = 99;
     check('чит: уровень исследования выше максимума', byFlag(s3, 'research_level'));

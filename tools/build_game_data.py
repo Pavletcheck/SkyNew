@@ -35,7 +35,7 @@ OUT_DIR = ROOT / "js" / "data"
 
 MAX_TH = 10
 DPS_SCALE = 1.1
-HERO_ALTAR_UNLOCK = 7  # алтарь открывается вместе с Королём
+HERO_ALTAR_UNLOCK = 1  # Зал героев доступен с Цитадели 1 (Страж Цитадели)
 
 CURRENCY = {"золото": "gold", "эликсир": "elixir", "т. эликсир": "dark"}
 
@@ -356,10 +356,10 @@ BUILDING_SPECS = [
          size=(2, 2), color="#c0873f", targets="ground", range=0,
          attackSpeed=0, damageType="none", splashRadius=0, projectile="none",
          desc="Даёт одну бригаду: чем больше хижин, тем больше улучшений идёт параллельно."),
-    dict(id="heroes_hall", name="Алтарь героя", table="army", src="Зал героев", category="army",
+    dict(id="heroes_hall", name="Зал героев", table="army", src="Зал героев", category="army",
          size=(3, 3), color="#c9b037", targets="ground", range=0,
          attackSpeed=0, damageType="none", splashRadius=0, projectile="none",
-         desc="Алтарь героя: здесь герои отдыхают после боя, восстанавливаются и получают новые уровни."),
+         desc="Зал героев: здесь герои восстанавливаются после гибели и получают новые уровни."),
 ]
 
 # ---------------------------------------------------------------------------
@@ -412,6 +412,8 @@ def limits_by_th() -> dict[str, dict[int, int]]:
             out[bid][th] = to_int(raw, 0) if raw not in ("", "-", "—") else 0
     out["masters_house"] = dict(BUILDER_HUT_LIMITS)
     out["citadel"] = {th: 1 for th in range(1, MAX_TH + 1)}
+    # Зал героев открыт с TH1 и всегда в одном экземпляре.
+    out["heroes_hall"] = {th: 1 for th in range(1, MAX_TH + 1)}
     # стена: столбец «Стена» задаёт количество сегментов
     for th in range(1, MAX_TH + 1):
         out["wall"][th] = to_int(TH_ROWS[th]["Стен, шт"], 0) or 0
@@ -519,6 +521,12 @@ def build_army(spec) -> dict:
         if spec["id"] == "heroes_hall":
             slots = parse_extra(row["Доп. параметры"], "Hero Slots")
             entry["capacity"] = int(slots) if slots else 1
+            if lvl == 1:
+                # Утверждённый стартовый Зал героев: доступен с TH1.
+                entry.update({
+                    "lvl": 1, "th": HERO_ALTAR_UNLOCK, "hp": 800,
+                    "capacity": 1, "cost": 1000, "currency": "elixir", "time": 60,
+                })
         if spec["id"] in ("training_yard", "lair"):
             # множитель времени обучения: 1.0 на 1 ур. и -2.5% за уровень
             entry["trainTime"] = round(max(0.6, 1.0 - 0.025 * (lvl - 1)), 2)
@@ -788,38 +796,83 @@ UNIT_SPECS = [
          desc="Морозный танк: при гибели замораживает оборону вокруг себя."),
 ]
 
+# Утверждённое обновление героев (CSV 10_geroi.csv отсутствует в репозитории,
+# поэтому все 5 героев заданы синтетическими уровнями по формулам).
+# Стоимость перехода на уровень N = 80% макс. эликсира Цитадели N,
+# время = 15 мин × 2^(N−2); DPS/HP линейно от базы; откат способности
+# 1800 с × (1 + cooldown_step × (L−1)).
+HERO_ELIXIR_CAPS = {
+    1: 2500, 2: 8500, 3: 100000, 4: 500000, 5: 1000000,
+    6: 2000000, 7: 4000000, 8: 6000000, 9: 8000000, 10: 8500000,
+}
+
 HERO_SPECS = [
-    dict(id="king", name="Король", src="Король варваров", unlock=7, range=1.0, attackSpeed=1.2,
-         speed=16, color="#e0a030", projectile="none", rest_minutes=15,
-         ability=dict(id="cry", name="Клич", duration=8, radius=7, factor=1.45,
-                      color="#ffcf57",
-                      desc="Боевой клич: союзники рядом бьют сильнее и двигаются быстрее."),
-         lvl1_override={"dps": 102, "hp": 1445},
-         desc="Король — танковый герой ближнего боя. Держит удар и разбрасывает врагов вокруг себя."),
-    dict(id="queen", name="Королева", src="Королева лучниц", unlock=9, range=5.0, attackSpeed=0.75,
-         speed=24, color="#c060a0", projectile="arrow", rest_minutes=20,
-         ability=dict(id="arrow_rain", name="Ливень стрел", duration=2.5, radius=5, factor=4,
-                      color="#c060a0",
-                      desc="Залп по области: осыпает стрелами скопление обороны."),
-         desc="Королева — дальний герой: наносит огромный урон с безопасной дистанции."),
-    # Третий герой не из CSV: уровни задаются здесь, чтобы генератор работал без
-    # правок таблиц. 10 уровней, TH9, цена в мраке.
-    dict(id="prince", name="Ветряной принц", src="Ветряной принц", unlock=9, range=1.2,
-         attackSpeed=1.0, speed=22, color="#6fd6e6", projectile="none", flying=True,
-         rest_minutes=10,
-         ability=dict(id="vortex", name="Вихрь", duration=6, radius=5, factor=1.6,
-                      missChance=0.35, color="#6fd6e6",
-                      desc="Вихрь: замедляет оборону в зоне и сбивает ей прицел."),
-         synthetic_levels=[
-             dict(lvl=i, th=9,
-                  dps=[118, 122, 126, 130, 135, 140, 145, 150, 156, 162][i - 1],
-                  hp=[700, 730, 760, 795, 825, 860, 895, 930, 965, 1000][i - 1],
-                  cost=[0, 5000, 5500, 6000, 6500, 7000, 7500, 8000, 8500, 10000][i - 1],
-                  time=[0, 864, 1728, 3456, 4320, 5184, 6048, 6912, 7776, 8640][i - 1])
-             for i in range(1, 11)
-         ],
-         desc="Ветряной принц — воздушный герой: летает над стенами и обрушивает на оборону вихрь."),
+    dict(id="strazh", name="Страж Цитадели", unlock=1, targets="ground", range=1.0,
+         attackSpeed=1.3, speed=15, color="#e0a030", projectile="none",
+         dps1=45, dps_step=0.10, hp1=650, hp_step=0.12, cooldown_step=0.10,
+         passive=dict(id="stone_skin", name="Каменная плоть", defenseReduction=0.2,
+                      desc="Получает на 20% меньше урона от башен и пушек (не от ловушек и заклинаний)."),
+         ability=dict(id="bastion", name="Несокрушимый бастион", duration=8, radius=6,
+                      shieldPct=0.35, allyDamageBonus=0.2, color="#e0a030",
+                      desc="8 сек: щит 35% макс. HP герою; наземные башни и пушки в радиусе 6 переключаются на героя; союзные войска в радиусе 6 получают +20% урона."),
+         desc="Страж Цитадели — ближний танк, который держит удар и защищает союзников."),
+    dict(id="ohotnica", name="Эфирная охотница", unlock=3, targets="ground", range=6.0,
+         attackSpeed=0.85, speed=23, color="#7fd6c2", projectile="arrow",
+         dps1=75, dps_step=0.09, hp1=260, hp_step=0.07, cooldown_step=0.12,
+         passive=dict(id="deadeye", name="Точный выстрел", every=4, critMult=2.2,
+                      desc="Каждый 4-й выстрел — гарантированный крит ×2.2."),
+         ability=dict(id="falcon_volley", name="Соколиный залп", radius=7, maxTargets=5,
+                      factor=2, duration=0.6, color="#7fd6c2",
+                      desc="До 5 самых крепких целей обороны в радиусе 7 получают по 200% DPS; если целей меньше 5 — остальные стрелы добивают главную цель."),
+         desc="Эфирная охотница — дальний стрелок с точными критическими выстрелами."),
+    dict(id="iskrozhrets", name="Искрожрец", unlock=5, targets="ground", range=3.5,
+         attackSpeed=1.1, speed=17, color="#ff7a3c", projectile="fire",
+         dps1=52, dps_step=0.10, hp1=420, hp_step=0.09, cooldown_step=0.15,
+         passive=dict(id="heat", name="Жар", burnDuration=3, burnFactor=0.35,
+                      desc="Атака поджигает цель на 3 сек на 35% DPS/сек; эффект обновляется и не складывается."),
+         ability=dict(id="flame_breath", name="Пламенное дыхание", duration=4, radius=4.5,
+                      factor=2.6, centerRange=5, color="#ff7a3c",
+                      desc="4 сек обжигает зону радиусом 4.5 у скопления обороны: 260% DPS/сек всем зданиям в зоне и поджигает их."),
+         desc="Искрожрец — огненный маг, поджигающий цель и выжигающий скопления обороны."),
+    dict(id="klinok", name="Клинок Зари", unlock=7, targets="ground", range=1.0,
+         attackSpeed=0.75, speed=25, color="#ffcf57", projectile="none",
+         dps1=70, dps_step=0.11, hp1=520, hp_step=0.08, cooldown_step=0.12,
+         passive=dict(id="battle_lust", name="Жажда боя", hpStep=0.25, perStep=0.06, maxStacks=3,
+                      desc="+6% скорости атаки за каждые потерянные 25% HP (макс +18% при HP ≤25%)."),
+         ability=dict(id="sun_slash", name="Солнечный разрез", duration=3, radius=3.5,
+                      factor=2.4, healPct=0.25, healCapPct=0.3, color="#ffcf57",
+                      desc="3 сек рубит оборону в радиусе 3.5 вокруг себя: 240% DPS/сек; лечится на 25% нанесённого урона (не более 30% макс. HP за активацию)."),
+         desc="Клинок Зари — ближний ассасин, который ускоряется в бою и лечится от нанесённого урона."),
+    dict(id="grozoderzhets", name="Грозодержец", unlock=9, targets="both", flying=True,
+         range=5.5, attackSpeed=0.95, speed=21, color="#9a7cff", projectile="lightning",
+         dps1=85, dps_step=0.10, hp1=480, hp_step=0.09, cooldown_step=0.15,
+         passive=dict(id="chain_lightning", name="Цепная молния", jumpRadius=3, jumps=[0.45, 0.25],
+                      desc="Основная цель получает 100% DPS, молния перескакивает на 2 ближайшие обороны в радиусе 3 на 45% и 25% DPS."),
+         ability=dict(id="storm", name="Гроза", duration=6, radius=7,
+                      strikes=8, interval=0.75, mainFactor=0.9, splashFactor=0.45,
+                      splashRadius=2, color="#9a7cff",
+                      desc="6 сек, 8 разрядов с интервалом 0.75 с по скоплению обороны в радиусе 7: основной цели 90% DPS, соседям в радиусе 2 — 45% DPS."),
+         desc="Грозодержец — летающий маг, который бьёт цепной молнией и обрушивает грозу на оборону."),
 ]
+
+
+def synthetic_hero_levels(spec: dict) -> list[dict]:
+    levels = []
+    for lvl in range(1, 11):
+        cost = 0 if lvl <= 1 else round(HERO_ELIXIR_CAPS[lvl] * 0.8)
+        time = 0 if lvl <= 1 else 900 * (2 ** (lvl - 2))
+        levels.append({
+            "lvl": lvl,
+            "th": max(spec["unlock"], lvl),
+            "dps": round(spec["dps1"] * (1 + spec["dps_step"] * (lvl - 1))),
+            "hp": round(spec["hp1"] * (1 + spec["hp_step"] * (lvl - 1))),
+            "cost": cost,
+            "currency": "elixir",
+            "time": time,
+            "trainTime": 0,
+            "labLevel": 0,
+        })
+    return levels
 
 
 def build_unit_levels(spec) -> list[dict]:
@@ -880,32 +933,7 @@ def build_units() -> dict:
             units[spec["id"]]["targets"] = "ground"
 
     for spec in HERO_SPECS:
-        levels = []
-        hero_rows = HERO_BY_NAME.get(spec["src"], [])
-        if spec.get("synthetic_levels"):
-            levels = [dict(l, currency="dark", trainTime=0, labLevel=0)
-                      for l in spec["synthetic_levels"]]
-        for row in ([] if spec.get("synthetic_levels") else hero_rows):
-            th = to_int(row["Мин. TH"])
-            if th is None or th > MAX_TH:
-                continue
-            lvl = to_int(row["Уровень"])
-            dps = to_float(row["DPS/эффект"])
-            hp = to_float(row["HP"])
-            if lvl == 1 and "lvl1_override" in spec:
-                dps = spec["lvl1_override"]["dps"]
-                hp = spec["lvl1_override"]["hp"]
-            levels.append({
-                "lvl": lvl,
-                "th": max(th, spec["unlock"]),
-                "dps": scaled_dps(dps),
-                "hp": round_hp(hp),
-                "cost": snap(to_float(row["Стоимость"]), 500),
-                "currency": "dark",
-                "time": table_time(to_float(row["Время (сек)"])),
-                "trainTime": 0,
-                "labLevel": 0,
-            })
+        levels = synthetic_hero_levels(spec)
         units[spec["id"]] = {
             "id": spec["id"],
             "name": spec["name"],
@@ -914,13 +942,14 @@ def build_units() -> dict:
             "housing": 0,
             "unlockTH": spec["unlock"],
             "unlockBarracks": 0,
-            "targets": "ground",
+            "targets": spec.get("targets", "ground"),
             "speed": spec["speed"],
             "attackSpeed": spec["attackSpeed"],
             "range": spec["range"],
             "projectile": spec["projectile"],
             "color": spec["color"],
-            "restMinutes": spec.get("rest_minutes", 15),
+            "cooldownStep": spec.get("cooldown_step", 0.10),
+            "passive": spec.get("passive"),
             "ability": spec.get("ability"),
             "desc": spec["desc"],
             "levels": levels,
@@ -1386,14 +1415,15 @@ def build_balance_md(buildings, units, spells, citadel, warnings) -> str:
     add("1. **TH11+ вырезано.** Орёл-артиллерия, скаттершот, монолит, башня заклинаний, "
         "мульти-башни, кузница, дом питомцев, мастерская, отряды и питомцы не сгенерированы. "
         "Их список лежит в `Sky.Data.meta.comingSoon`.")
-    add("2. **Королева открывается на TH9** (по ТЗ). В исходных данных она появляется на TH8; "
-        "из-за этого её уровни 1–30 доступны на TH9 (уровни 1–10 из таблицы «подтянуты» до TH9).")
+    add("2. **Герои обновлены (5 новых)**: Страж Цитадели (TH1), Эфирная охотница (TH3), "
+        "Искрожрец (TH5), Клинок Зари (TH7), Грозодержец (TH9). Уровни синтетические: "
+        "DPS/HP по формулам, цена — 80% макс. эликсира целевой Цитадели, время ×2 за уровень.")
     add("3. **Заклинания открываются раньше, чем в исходных данных:** лечение на TH5 (там TH6), ярость на TH6 (TH7). "
         "Яд и Проклятие — с TH8, как в таблице. Значения урона/лечения — из таблицы, цены и время готовки — дизайнерские.")
     add("4. **Ледяной голем** в исходных данных открывается на TH11. Оставлен в игре как «предпросмотр» на TH10 "
         "с одним уровнем и помечен в таблице; при желании можно убрать.")
-    add("5. **Король, уровень 1**: в исходной таблице у него три варианта (TH4/TH5/TH6), CSV взял самый слабый. "
-        "Так как герой у нас открывается на TH7, взят вариант TH6–7 (102 DPS / 1445 HP), чтобы прогрессия 1→2 не прыгала вдвое.")
+    add("5. **Старые герои king/queen/prince удалены**; вместо них 5 новых героев "
+        "с автооткрытием на Цитадели 1/3/5/7/9. Зал героев открыт с TH1 (1000 эфира, 60 с).")
     add("6. **Хижины строителей** не описаны в CSV (в оригинале покупаются за кристаллы). "
         "Лимит задан дизайнерски: 2 на TH1–2, 3 на TH3–6, 4 на TH7–8, 5 на TH9–10.")
     add("7. **Стоимость обучения войск** фиксирована по типу войск и не растёт с уровнем: "

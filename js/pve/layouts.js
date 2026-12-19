@@ -111,6 +111,28 @@
     return d.levels[i] || null;
   }
 
+  /* Зал героев в ПвЕ-базе обязателен с Цитадели 1 (герои патрулируют
+     базу и участвуют в защите). После обновления данных unlockTH=1 и
+     limits.heroes_hall=1 это правило возвращает ровно те же значения;
+     нужно как страховка от устаревших лимитов/данных. */
+  const PVE_FORCE_MIN = { heroes_hall: 1 };
+
+  function pveUnlockTH(type, def) {
+    const unlock = (def && def.unlockTH) || 1;
+    if (Object.prototype.hasOwnProperty.call(PVE_FORCE_MIN, type)) {
+      return Math.min(unlock, 1);
+    }
+    return unlock;
+  }
+
+  function pveLimitFor(type, limits) {
+    const lim = (limits && limits[type]) | 0;
+    if (Object.prototype.hasOwnProperty.call(PVE_FORCE_MIN, type)) {
+      return Math.max(lim, PVE_FORCE_MIN[type]);
+    }
+    return lim;
+  }
+
   function thDataFor(th) {
     const t = Sky.Data && Sky.Data.townHall;
     if (!t || !t.levels || !t.levels.length) return null;
@@ -1216,8 +1238,8 @@
     for (let oi = 0; oi < BUILD_ORDER.length; oi++) {
       const type = BUILD_ORDER[oi];
       const def = defOf(type);
-      if (!def || (def.unlockTH || 1) > th) continue;
-      const lim = limits[type] | 0;
+      if (!def || pveUnlockTH(type, def) > th) continue;
+      const lim = pveLimitFor(type, limits);
       if (!lim) continue;
       const total = countOf(lim);
       const zones = zonesFor(type);

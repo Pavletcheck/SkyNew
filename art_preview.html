@@ -150,7 +150,7 @@
     'knight', 'arbalest', 'velikan', 'skripun', 'gromoboy', 'dirizhablik',
     'charoplet', 'tselitel', 'sky_serpent', 'lancer', 'young_serpent', 'zemlekop',
     'bes', 'kavaleriya', 'vihrevaya', 'stone_guard', 'zaklinatelnitsa', 'flame_hound',
-    'valunshchik', 'frost_guard', 'king', 'queen'
+    'valunshchik', 'frost_guard', 'strazh', 'ohotnica', 'iskrozhrets', 'klinok', 'grozoderzhets'
   ];
   const B_RU = {
     citadel: 'Ратуша', wall: 'Стена', yadrostrel: 'Пушка', arbalest_tower: 'Башня лучников',
@@ -161,7 +161,7 @@
     airship: 'Лагерь', training_yard: 'Казарма', lair: 'Тёмная казарма',
     spell_cauldron: 'Фабрика заклинаний', dark_cauldron: 'Тёмная фабрика',
     troop_workshop: 'Лаборатория', sky_fortress: 'Замок клана', masters_house: 'Домик строителя',
-    heroes_hall: 'Алтарь героев'
+    heroes_hall: 'Зал героев'
   };
   const U_RU = {
     knight: 'Рыцарь', arbalest: 'Лучница', velikan: 'Гигант', skripun: 'Гоблин',
@@ -169,7 +169,8 @@
     sky_serpent: 'Дракон', lancer: 'Латник', young_serpent: 'Дракончик', zemlekop: 'Шахтёр',
     bes: 'Бес', kavaleriya: 'Кавалерия', vihrevaya: 'Валькирия', stone_guard: 'Голем',
     zaklinatelnitsa: 'Ведьма', flame_hound: 'Лавовый гончий', valunshchik: 'Камнемёт',
-    frost_guard: 'Ледяной голем', king: 'Король', queen: 'Королева'
+    frost_guard: 'Ледяной голем', strazh: 'Страж Цитадели', ohotnica: 'Эфирная охотница',
+    iskrozhrets: 'Искрожрец', klinok: 'Клинок Зари', grozoderzhets: 'Грозодержец'
   };
   const MAT_TIER = {
     1: 'дерево · чугун', 2: 'дерево · сталь', 3: 'дерево · сталь', 4: 'сталь · обручи',
@@ -1057,7 +1058,7 @@
   ['citadel', 'yadrostrel', 'gold_vein', 'airship', 'charodey_tower', 'sky_fortress'].forEach(function (t) {
     thumbItems.push(makeThumb('b', t, nameB(t)));
   });
-  ['knight', 'arbalest', 'velikan', 'sky_serpent', 'king', 'queen'].forEach(function (t) {
+  ['knight', 'arbalest', 'velikan', 'sky_serpent', 'strazh', 'ohotnica', 'iskrozhrets', 'klinok', 'grozoderzhets'].forEach(function (t) {
     thumbItems.push(makeThumb('u', t, nameU(t)));
   });
 

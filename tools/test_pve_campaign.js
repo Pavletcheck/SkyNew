@@ -402,6 +402,39 @@ function play(id, stars, percent) {
   ok('кэш: генерация остаётся детерминированной', d1 === d2);
 }
 
+/* ================= 8b. Зал героев на всех Цитаделях 1..10 ================= */
+{
+  fresh();
+  const noBase = [], hallBad = [];
+  const hallByTh = {};
+  for (let id = 1; id <= 50; id++) {
+    const base = Pve.generate(id);
+    if (!base || !Array.isArray(base.buildings)) { noBase.push(id); continue; }
+    const halls = base.buildings.filter(b => b && !b.wall && b.type === 'heroes_hall');
+    if (halls.length === 1) hallByTh[base.th] = (hallByTh[base.th] || 0) + 1;
+    if (halls.length !== 1) hallBad.push({ id, th: base.th, halls: halls.length });
+  }
+  ok('базы TH1..TH10 (50 уровней) генерируются без ошибок',
+    noBase.length === 0, noBase);
+  ok('Зал героев есть ровно 1 на каждом из 50 уровней, включая TH1',
+    hallBad.length === 0 && [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].every(th => hallByTh[th] === 5),
+    { hallBad: hallBad.slice(0, 5), hallByTh });
+
+  // EnemyBase (ПвП/фолбэк): Зал героев тоже на всех TH, включая TH1.
+  const ebBad = [];
+  for (let th = 1; th <= 10; th++) {
+    const eb = Sky.EnemyBase.generate(th, 20261219 + th);
+    const blds = eb.buildings.filter(b => !b.wall);
+    const halls = blds.filter(b => b.type === 'heroes_hall');
+    const row = Sky.Data.townHall.levels[th - 1];
+    if (halls.length !== 1 || blds.length > row.maxBuildings) {
+      ebBad.push({ th, halls: halls.length, bld: blds.length, max: row.maxBuildings });
+    }
+  }
+  ok('EnemyBase: Зал героев на TH1..TH10, лимит построек не превышен',
+    ebBad.length === 0, ebBad);
+}
+
 /* ================= 9. Стены ПвЕ не дублируются после cloneBase + resetCombat ================= */
 {
   fresh();

@@ -31,8 +31,8 @@
   "counts": {
     "buildings": 27,
     "buildingLevels": 213,
-    "units": 23,
-    "unitLevels": 190,
+    "units": 25,
+    "unitLevels": 150,
     "spells": 12,
     "spellLevels": 52,
     "townHallLevels": 10

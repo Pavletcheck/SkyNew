@@ -204,11 +204,11 @@ function freshBattle() {
   freshBattle();
   const S = Sky.Battle.state;
   S.army = { knight: 5 };
-  S.heroSet = { king: true };
+  S.heroSet = { strazh: true };
   S.clock = 0;
   const knight = baseUnit('knight', { x: 10.5, y: 10.5, hp: 50, maxHp: 100, housing: 1 });
   const tselitel = baseUnit('tselitel', { role: 'tselitel', x: 10.6, y: 10.5 });
-  const hero = baseUnit('king', { def: { id: 'king', kind: 'hero', housing: 0 }, x: 10.4, y: 10.5, housing: 0 });
+  const hero = baseUnit('strazh', { def: { id: 'strazh', kind: 'hero', housing: 0 }, x: 10.4, y: 10.5, housing: 0 });
   S.units = [knight, tselitel, hero];
 
   const made = T.cloneFriendlyTroops(10.5, 10.5, { count: 5, duration: 4, radius: 3, lvl: 1 });

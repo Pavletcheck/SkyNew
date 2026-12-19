@@ -311,7 +311,7 @@ const ACTIVE_FILES = [
   const posMain = index.indexOf('js/main.js');
   ok('index: quality.js подключён до iso.js/main.js с той же версией',
     posQ > 0 && posIso > posQ && posMain > posQ &&
-    /src="js\/core\/quality\.js\?v=20261218-12"/.test(index), { posQ, posIso });
+    /src="js\/core\/quality\.js\?v=20261218-13"/.test(index), { posQ, posIso });
 
   const main = read('js/main.js');
   ok('main: цикл использует Quality.targetFps и sampleFrame, пауза hidden',

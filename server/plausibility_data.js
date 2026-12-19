@@ -390,7 +390,7 @@ module.exports = {
     },
     "heroes_hall": {
       "maxLevel": 4,
-      "unlockTH": 7,
+      "unlockTH": 1,
       "size": [
         3,
         3
@@ -398,16 +398,16 @@ module.exports = {
       "category": "army",
       "resource": null,
       "th": [
+        1,
         7,
-        8,
         9,
         10
       ],
       "capacity": [
         1,
         1,
-        2,
-        2
+        1,
+        1
       ]
     },
     "lair": {
@@ -992,7 +992,7 @@ module.exports = {
         "troop_workshop": 0,
         "sky_fortress": 0,
         "masters_house": 2,
-        "heroes_hall": 0
+        "heroes_hall": 1
       }
     },
     {
@@ -1033,7 +1033,7 @@ module.exports = {
         "troop_workshop": 0,
         "sky_fortress": 1,
         "masters_house": 2,
-        "heroes_hall": 0
+        "heroes_hall": 1
       }
     },
     {
@@ -1074,7 +1074,7 @@ module.exports = {
         "troop_workshop": 1,
         "sky_fortress": 1,
         "masters_house": 3,
-        "heroes_hall": 0
+        "heroes_hall": 1
       }
     },
     {
@@ -1115,7 +1115,7 @@ module.exports = {
         "troop_workshop": 1,
         "sky_fortress": 1,
         "masters_house": 3,
-        "heroes_hall": 0
+        "heroes_hall": 1
       }
     },
     {
@@ -1156,7 +1156,7 @@ module.exports = {
         "troop_workshop": 1,
         "sky_fortress": 1,
         "masters_house": 3,
-        "heroes_hall": 0
+        "heroes_hall": 1
       }
     },
     {
@@ -1197,7 +1197,7 @@ module.exports = {
         "troop_workshop": 1,
         "sky_fortress": 1,
         "masters_house": 3,
-        "heroes_hall": 0
+        "heroes_hall": 1
       }
     },
     {
@@ -1458,6 +1458,42 @@ module.exports = {
         10
       ]
     },
+    "grozoderzhets": {
+      "kind": "hero",
+      "maxLevel": 10,
+      "unlockTH": 9,
+      "housing": 0,
+      "th": [
+        9,
+        9,
+        9,
+        9,
+        9,
+        9,
+        9,
+        9,
+        9,
+        10
+      ]
+    },
+    "iskrozhrets": {
+      "kind": "hero",
+      "maxLevel": 10,
+      "unlockTH": 5,
+      "housing": 0,
+      "th": [
+        5,
+        5,
+        5,
+        5,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ]
+    },
     "kavaleriya": {
       "kind": "troop",
       "maxLevel": 6,
@@ -1472,9 +1508,9 @@ module.exports = {
         10
       ]
     },
-    "king": {
+    "klinok": {
       "kind": "hero",
-      "maxLevel": 40,
+      "maxLevel": 10,
       "unlockTH": 7,
       "housing": 0,
       "th": [
@@ -1485,38 +1521,8 @@ module.exports = {
         7,
         7,
         7,
-        7,
-        7,
-        7,
-        8,
-        8,
-        8,
-        8,
-        8,
-        8,
-        8,
-        8,
-        8,
         8,
         9,
-        9,
-        9,
-        9,
-        9,
-        9,
-        9,
-        9,
-        9,
-        9,
-        10,
-        10,
-        10,
-        10,
-        10,
-        10,
-        10,
-        10,
-        10,
         10
       ]
     },
@@ -1549,69 +1555,21 @@ module.exports = {
         10
       ]
     },
-    "prince": {
+    "ohotnica": {
       "kind": "hero",
       "maxLevel": 10,
-      "unlockTH": 9,
+      "unlockTH": 3,
       "housing": 0,
       "th": [
+        3,
+        3,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
         9,
-        9,
-        9,
-        9,
-        9,
-        9,
-        9,
-        9,
-        9,
-        9
-      ]
-    },
-    "queen": {
-      "kind": "hero",
-      "maxLevel": 40,
-      "unlockTH": 9,
-      "housing": 0,
-      "th": [
-        9,
-        9,
-        9,
-        9,
-        9,
-        9,
-        9,
-        9,
-        9,
-        9,
-        9,
-        9,
-        9,
-        9,
-        9,
-        9,
-        9,
-        9,
-        9,
-        9,
-        9,
-        9,
-        9,
-        9,
-        9,
-        9,
-        9,
-        9,
-        9,
-        9,
-        10,
-        10,
-        10,
-        10,
-        10,
-        10,
-        10,
-        10,
-        10,
         10
       ]
     },
@@ -1652,6 +1610,24 @@ module.exports = {
         8,
         8,
         9,
+        9,
+        10
+      ]
+    },
+    "strazh": {
+      "kind": "hero",
+      "maxLevel": 10,
+      "unlockTH": 1,
+      "housing": 0,
+      "th": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
         9,
         10
       ]

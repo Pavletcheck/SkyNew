@@ -43598,5 +43598,35 @@
    "assets3d/holiday_tree/tree_glow_6.webp",
    "assets3d/holiday_tree/tree_glow_7.webp"
   ]
+ },
+ "heroes_new": {
+  "note": "New hero portrait/icon assets from Blender EEVEE toon (transparent WebP). Lazy-loaded for hero cards; sources in assets3d/heroes_new/README.md.",
+  "heroes": {
+   "strazh": {
+    "title": "Страж Цитадели",
+    "portrait": "assets3d/heroes_new/strazh/portrait.webp",
+    "icon": "assets3d/heroes_new/strazh/icon.webp"
+   },
+   "ohotnica": {
+    "title": "Эфирная охотница",
+    "portrait": "assets3d/heroes_new/ohotnica/portrait.webp",
+    "icon": "assets3d/heroes_new/ohotnica/icon.webp"
+   },
+   "iskrozhrets": {
+    "title": "Искрожрец",
+    "portrait": "assets3d/heroes_new/iskrozhrets/portrait.webp",
+    "icon": "assets3d/heroes_new/iskrozhrets/icon.webp"
+   },
+   "klinok": {
+    "title": "Клинок Зари",
+    "portrait": "assets3d/heroes_new/klinok/portrait.webp",
+    "icon": "assets3d/heroes_new/klinok/icon.webp"
+   },
+   "grozoderzhets": {
+    "title": "Грозодержец",
+    "portrait": "assets3d/heroes_new/grozoderzhets/portrait.webp",
+    "icon": "assets3d/heroes_new/grozoderzhets/icon.webp"
+   }
+  }
  }
 }

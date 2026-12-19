@@ -171,7 +171,7 @@
       id: 'th9_crows', th: 9, name: 'Вороны', style: 'crows',
       purpose: 'farm', symmetry: 4, geometry: 'square', gates: 3, wideGate: true,
       deadzone: true, thBand: true, compartments: 6, density: 0.55,
-      weak: ['queen_raid', 'flame_airship_raid', 'stone_guards']
+      weak: ['grozoderzhets_raid', 'flame_airship_raid', 'stone_guards']
     },
     {
       id: 'th9_islands', th: 9, name: 'Острова', style: 'island',
@@ -183,7 +183,7 @@
       id: 'th9_asym_anti3', th: 9, name: 'Асимметричный анти-3', style: 'anti_3star',
       purpose: 'war', symmetry: 1, geometry: 'square', gates: 3,
       compartments: 6, density: 0.68,
-      weak: ['queen_raid', 'flame_airship_raid', 'citadel_snipe']
+      weak: ['grozoderzhets_raid', 'flame_airship_raid', 'citadel_snipe']
     },
 
     /* ---------------- TH10 ---------------- */
@@ -191,16 +191,16 @@
       id: 'th10_anti_zemlekop', th: 10, name: 'Анти-шахтёр', style: 'anti_zemlekop',
       purpose: 'war', symmetry: 2, geometry: 'square', gates: 3, wideGate: true,
       compartments: 9, density: 0.7,
-      weak: ['queen_raid', 'flame_airship_raid', 'valunshchiks']
+      weak: ['grozoderzhets_raid', 'flame_airship_raid', 'valunshchiks']
     },
     {
       id: 'th10_inferno_ring', th: 10, name: 'Кольцо с инферно', style: 'ring',
       purpose: 'hybrid', symmetry: 4, geometry: 'square', gates: 3,
       compartments: 9, density: 0.8,
-      weak: ['zemlekops', 'queen_raid', 'kavaleriya']
+      weak: ['zemlekops', 'grozoderzhets_raid', 'kavaleriya']
     },
     {
-      id: 'th10_qc_box', th: 10, name: 'Коробка против QC', style: 'anti_queen',
+      id: 'th10_qc_box', th: 10, name: 'Коробка против грозодержца', style: 'anti_grozoderzhets',
       purpose: 'war', symmetry: 2, geometry: 'square', gates: 3,
       compartments: 9, density: 0.85,
       weak: ['zemlekops', 'flame_airship_raid', 'valunshchiks']

@@ -1021,8 +1021,7 @@
           if (data[id] && data[id].kind === 'hero') heroes[id] = 1;
         }
       }
-      heroes.king = 1;
-      heroes.queen = 1;
+      for (const id of ['strazh', 'ohotnica', 'iskrozhrets', 'klinok', 'grozoderzhets']) heroes[id] = 1;
 
       if (g && g.army && typeof g.army === 'object') {
         for (const id in g.army) {
@@ -1122,8 +1121,7 @@
             if (g.training[i] && g.training[i].unitId) armyIds[g.training[i].unitId] = 1;
           }
         }
-        armyIds.king = 1;
-        armyIds.queen = 1;
+        for (const id of ['strazh', 'ohotnica', 'iskrozhrets', 'klinok', 'grozoderzhets']) armyIds[id] = 1;
         // 3) текущая армия: ближайшие два визуальных тира
         for (const id in armyIds) {
           const isHero = !!(window.Sky && Sky.Data && Sky.Data.units && Sky.Data.units[id] &&

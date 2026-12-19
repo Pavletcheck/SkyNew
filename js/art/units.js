@@ -10,7 +10,7 @@
   const capsule = U.capsule, line = U.line, star = U.star, glow = U.glow, coin = U.coin;
   const prism = U.prism;
 
-  const FLY = { dirizhablik: 1, sky_serpent: 1, young_serpent: 1, bes: 1, flame_hound: 1, tselitel: 1, prince: 1 };
+  const FLY = { dirizhablik: 1, sky_serpent: 1, young_serpent: 1, bes: 1, flame_hound: 1, tselitel: 1, grozoderzhets: 1 };
 
   const SPEC = {
     knight: {
@@ -75,21 +75,31 @@
       belt: '#f6c945', boots: '#3f2d1c', hat: 'none', weapon: 'boulder', scale: 1.3, big: true
     },
     frost_guard: { special: 'frost_guard' },
-    king: {
-      skin: '#ffc99a', cloth: '#d8a52a', cloth2: '#b07f14', pants: '#8a5a2b',
-      belt: '#6b4522', boots: '#4a3a30', hat: 'crown', weapon: 'hammer', hair: '#c98a4b',
-      cape: '#c0392b', beard: '#d8a05a', scale: 1.16
+    strazh: {
+      skin: '#ffc99a', cloth: '#b9c6d8', cloth2: '#7f8fa8', pants: '#58657a',
+      belt: '#f6c945', boots: '#4a4a55', hat: 'knight', weapon: 'hammer', hair: '#8a6a4a',
+      cape: '#6f7f96', scale: 1.18, big: true
     },
-    queen: {
-      skin: '#ffd2a8', cloth: '#8a5ab8', cloth2: '#6a3f96', pants: '#8a5ab8',
-      belt: '#f6c945', boots: '#5a3f7a', hat: 'queencrown', weapon: 'bow', hair: '#e8823a',
-      dress: '#9a6ac9', scale: 1.12
+    ohotnica: {
+      skin: '#ffd8b0', cloth: '#2f9e9a', cloth2: '#1f7472', pants: '#2f7f7a',
+      belt: '#f6c945', boots: '#1f4f4f', hat: 'none', weapon: 'bow', hair: '#d8fbff',
+      cape: '#7fd6c2', dress: '#3fb8b0', scale: 1.06
     },
-    prince: {
-      skin: '#ffe0bb', cloth: '#5fc8d8', cloth2: '#3f9fb4', pants: '#4fb2c4',
-      belt: '#f6c945', boots: '#2f6f80', hat: 'none', weapon: 'none', hair: '#eaf6ff',
-      cape: '#a8ecf7', wings: 'feather', wingsCol1: '#bfefff', wingsCol2: '#7fd0e8',
-      dress: '#8fe0ec', scale: 1.1
+    iskrozhrets: {
+      skin: '#ffd2a8', cloth: '#d94a2a', cloth2: '#9a2f1c', pants: '#7a2a1c',
+      belt: '#f6c945', boots: '#4a2318', hat: 'none', weapon: 'staff', hair: '#ff8a3c',
+      cape: '#ffb347', dress: '#e05a2a', orbCol: '#ffb347', scale: 1.08
+    },
+    klinok: {
+      skin: '#ffe0bb', cloth: '#2f3550', cloth2: '#1f243a', pants: '#1f243a',
+      belt: '#f6c945', boots: '#2a2030', hat: 'hood', weapon: 'bigsword', hair: '#ffcf57',
+      cape: '#ffcf57', scale: 1.04
+    },
+    grozoderzhets: {
+      skin: '#e8dcff', cloth: '#5f4fc9', cloth2: '#3d3190', pants: '#4a3fa8',
+      belt: '#e8dcff', boots: '#2f2880', hat: 'charoplet', weapon: 'staff', hair: '#f2ecff',
+      cape: '#9a7cff', wings: 'feather', wingsCol1: '#d8ccff', wingsCol2: '#8f6fff',
+      dress: '#6f5fd8', orbCol: '#d8ccff', scale: 1.1
     }
   };
 
@@ -1150,32 +1160,66 @@
       poly(ctx, [[-25, -21 + h.y], [-22, -15 + h.y], [-28, -16 + h.y]], spec.cloth2, OL, 1.2);
     }
 
-    // король/королева: плащ уже, молот/лук уже; добавим детали
-    if (type === 'king') {
-      // борода и усы уже в spec
-      ell(ctx, -14, -28, 5, 6, '#c0392b', OL, 1.6);
+    // новые герои: узнаваемые детали
+    if (type === 'strazh') {
+      // каменный щит за спиной
+      ell(ctx, -14, -20, 9, 11, '#8f9fb5', OL, 2);
+      ell(ctx, -14, -20, 4.2, 5.2, '#d8e2ef', false);
+      rrect(ctx, -16, -22, 4, 4, 1.2, '#f6c945', '#8a5a10', 1);
     }
-    if (type === 'queen') {
-      // диадема в волосах
-      for (let i = 0; i < 3; i++) star(ctx, -8 + i * 8, -51, 2.2, 'rgba(255,240,170,0.9)', false);
+    if (type === 'ohotnica') {
+      // эфирный ободок и искры у лука
+      const pulse = 0.55 + Math.sin(t * 0.005) * 0.2;
+      ctx.save();
+      ctx.globalAlpha *= pulse;
+      glow(ctx, 0, -48 + h.y, 20, 'rgba(127,214,194,0.45)');
+      ctx.restore();
+      ctx.beginPath();
+      ctx.ellipse(0, -50 + h.y, 11, 3.2, 0, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(220,255,250,0.85)';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      star(ctx, h.hand.x + 4, h.hand.y - 4, 2.2, 'rgba(220,255,250,0.95)', false);
     }
-    if (type === 'prince') {
-      // воздушный вихрь у ног
-      const spin = t * 0.004;
+    if (type === 'iskrozhrets') {
+      // пламя над плечами и в ладони
+      const pulse = 0.55 + Math.sin(t * 0.007) * 0.25;
+      ctx.save();
+      ctx.globalAlpha *= pulse;
+      glow(ctx, h.hand.x + 3, h.hand.y - 3, 15, 'rgba(255,140,60,0.6)');
+      ctx.restore();
       for (let i = 0; i < 3; i++) {
-        ctx.save();
-        ctx.translate(0, -4 + h.y);
-        ctx.rotate(spin + i * 2.1);
-        ctx.beginPath();
-        ctx.ellipse(0, 0, 17 + i * 4, 5.5 + i * 1.6, 0, 0, Math.PI * 1.45);
-        ctx.strokeStyle = 'rgba(150,240,255,' + (0.55 - i * 0.13).toFixed(2) + ')';
-        ctx.lineWidth = 2.2 - i * 0.45;
-        ctx.stroke();
-        ctx.restore();
+        const fx2 = -8 + i * 8 + Math.sin(t * 0.006 + i) * 2;
+        poly(ctx, [[fx2 - 3, -48 + h.y], [fx2, -57 + h.y - (i % 2) * 3], [fx2 + 3, -48 + h.y]],
+          i % 2 ? '#ffcf57' : '#ff7a3c', false);
       }
-      // лёгкий ободок-диадема
-      poly(ctx, [[-8, -50], [-7, -55], [-2, -52], [3, -56], [8, -51]], '#bfefff', '#5fb6cc', 1.3);
-      star(ctx, 0, -57, 2, 'rgba(220,250,255,0.95)', false);
+      star(ctx, h.hand.x + 3, h.hand.y - 3, 2.8, '#fff2b0', false);
+    }
+    if (type === 'klinok') {
+      // солнечный блик на клинке
+      const pulse = 0.55 + Math.sin(t * 0.008) * 0.25;
+      ctx.save();
+      ctx.globalAlpha *= pulse;
+      glow(ctx, h.hand.x + 8, h.hand.y - 8, 16, 'rgba(255,226,120,0.55)');
+      ctx.restore();
+      star(ctx, h.hand.x + 9, h.hand.y - 10, 3.2, 'rgba(255,246,190,0.95)', false);
+    }
+    if (type === 'grozoderzhets') {
+      // разряды вокруг посоха
+      const pulse = 0.55 + Math.sin(t * 0.009) * 0.25;
+      ctx.save();
+      ctx.globalAlpha *= pulse;
+      glow(ctx, h.hand.x + 4, h.hand.y - 4, 16, 'rgba(170,140,255,0.6)');
+      ctx.restore();
+      ctx.strokeStyle = '#f2ecff';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(h.hand.x - 4, h.hand.y - 10);
+      ctx.lineTo(h.hand.x, h.hand.y - 4);
+      ctx.lineTo(h.hand.x - 3, h.hand.y);
+      ctx.lineTo(h.hand.x + 4, h.hand.y - 5);
+      ctx.stroke();
+      star(ctx, h.hand.x + 5, h.hand.y - 9, 2.6, '#fff7b0', false);
     }
     if (type === 'zaklinatelnitsa') {
       // зелье в руке

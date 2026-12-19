@@ -269,14 +269,16 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
 
 // №20: улучшение героя идёт по таймеру и занимает бригаду
 {
+  S.game.resources.elixir = 1e7;
   S.game.resources.dark = 1e6;
-  const altar = S.place('heroes_hall', 10, 4);
-  ok('№20 алтарь героев ставится', altar.ok, altar);
-  if (altar.ok) { altar.building.upEnd = Date.now() - 1; S.tick(true); }
-  ok('№20 алтарь достроен', S.heroAltarLevel() > 0, S.heroAltarLevel());
+  ok('№20 герои открыты автоматически на TH10 (5 героев, 1 ур.)',
+    S.heroIds().join(',') === 'strazh,ohotnica,iskrozhrets,klinok,grozoderzhets' &&
+    S.heroIds().every(id => S.heroLevel(id) === 1), S.heroIds().map(id => [id, S.heroLevel(id)]));
 
-  const hire = S.upgradeHero('king');
-  ok('№20 герой нанят (1 ур. мгновенно)', hire.ok && S.heroLevel('king') === 1, hire);
+  const altar = S.place('heroes_hall', 10, 4);
+  ok('№20 зал героев ставится', altar.ok, altar);
+  if (altar.ok) { altar.building.upEnd = Date.now() - 1; S.tick(true); }
+  ok('№20 зал героев достроен', S.heroAltarLevel() > 0, S.heroAltarLevel());
 
   const cannon10 = S.game.buildings.find(b => b.type === 'yadrostrel');
   const mine10 = S.game.buildings.find(b => b.type === 'gold_vein');
@@ -284,25 +286,27 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   const j2 = S.upgrade(mine10.uid);
   ok('№20 все бригады заняты', j1.ok && j2.ok && S.freeBuilders() === 0, { j1, j2, free: S.freeBuilders() });
 
-  const noBrigade = S.upgradeHero('king');
+  const noBrigade = S.upgradeHero('strazh');
   ok('№20 без свободной бригады улучшение запрещено', !noBrigade.ok && /бригад/.test(noBrigade.error), noBrigade);
 
   // освобождаем бригаду и запускаем таймер
   cannon10.upEnd = Date.now() - 1;
   S.tick(true);
-  const upHero = S.upgradeHero('king');
-  const h = S.game.heroes.king;
+  const elixirBefore = S.amount('elixir');
+  const upHero = S.upgradeHero('strazh');
+  const h = S.game.heroes.strazh;
   ok('№20 улучшение героя запускает таймер и занимает бригаду',
-    upHero.ok && S.heroLevel('king') === 1 && h.upgrading === true &&
+    upHero.ok && S.heroLevel('strazh') === 1 && h.upgrading === true &&
     h.upTo === 2 && h.upEnd > Date.now() && S.freeBuilders() === 0 &&
-    S.activeJobs() === 2 && S.heroUpgradeLeft('king') > 0,
-    { upHero, h, free: S.freeBuilders(), jobs: S.activeJobs() });
+    S.activeJobs() === 2 && S.heroUpgradeLeft('strazh') > 0 &&
+    elixirBefore - S.amount('elixir') === 6800 && upHero.job.seconds === 900,
+    { upHero, h, free: S.freeBuilders(), jobs: S.activeJobs(), spent: elixirBefore - S.amount('elixir') });
 
-  // герой на улучшении не может в бой и на отдых
-  S.restHeroes(['king']);
-  ok('№20 улучшаемого героя нельзя в бой и на отдых',
-    !S.canBattleHero('king') && S.heroRestLeft('king') === 0,
-    { battle: S.canBattleHero('king'), rest: S.heroRestLeft('king') });
+  // герой на улучшении не может в бой и на восстановление
+  S.restHeroes(['strazh']);
+  ok('№20 улучшаемого героя нельзя в бой и на восстановление',
+    !S.canBattleHero('strazh') && S.heroRestLeft('strazh') === 0,
+    { battle: S.canBattleHero('strazh'), rest: S.heroRestLeft('strazh') });
 
   let heroEvent = null;
   const offHero = Sky.Bus.on('hero:upgraded', p => { heroEvent = p; });
@@ -310,35 +314,37 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   S.tick(true);
   offHero();
   ok('№20 таймер завершает улучшение, освобождает бригаду и шлёт событие',
-    S.heroLevel('king') === 2 && !h.upgrading && h.upTo === 0 && h.upEnd === 0 &&
+    S.heroLevel('strazh') === 2 && !h.upgrading && h.upTo === 0 && h.upEnd === 0 &&
     S.freeBuilders() === 1 && !!heroEvent && heroEvent.level === 2,
-    { lvl: S.heroLevel('king'), h, free: S.freeBuilders(), heroEvent });
+    { lvl: S.heroLevel('strazh'), h, free: S.freeBuilders(), heroEvent });
 
-  // отдыхающего героя нельзя отправить на улучшение
-  S.restHeroes(['king']);
-  const restingUp = S.upgradeHero('king');
-  ok('№20 отдыхающего героя нельзя улучшать',
+  // погибшего (восстанавливающегося) героя нельзя отправить на улучшение
+  S.restHeroes(['strazh']);
+  const restingUp = S.upgradeHero('strazh');
+  ok('№20 восстанавливающегося героя нельзя улучшать',
     !restingUp.ok && restingUp.error === 'Герой отдыхает',
-    { restingUp, rest: S.heroRestLeft('king') });
+    { restingUp, rest: S.heroRestLeft('strazh') });
+  h.recoverUntil = 0;
   h.restUntil = 0;
+  h.abilityReadyAt = 0;
 }
 
 // №20б: ускорение героя считается по общей формуле (1 алмаз / 10 минут)
 {
-  S.game.resources.dark = 1e6;
+  S.game.resources.elixir = 1e7;
   S.game.resources.gems = 10000;
   // Изолируем проверку стоимости от наград за новый уровень (xp).
   S.game.xp = 0;
-  const up = S.upgradeHero('king');
-  const left = S.heroUpgradeLeft('king');
-  const cost = S.heroBoostCost('king');
+  const up = S.upgradeHero('strazh');
+  const left = S.heroUpgradeLeft('strazh');
+  const cost = S.heroBoostCost('strazh');
   const gems0 = S.amount('gems');
-  const boost = S.heroBoost('king');
+  const boost = S.heroBoost('strazh');
   ok('№20б герой: цена ускорения = boostCost, уровень выдаётся сразу',
     up.ok && cost === S.boostCost(left) && boost.ok && boost.cost === cost &&
-    S.amount('gems') === gems0 - cost && S.heroLevel('king') === 3 &&
-    !S.game.heroes.king.upgrading,
-    { up, left, cost, boost, gems0, gems: S.amount('gems'), lvl: S.heroLevel('king') });
+    S.amount('gems') === gems0 - cost && S.heroLevel('strazh') === 3 &&
+    !S.game.heroes.strazh.upgrading,
+    { up, left, cost, boost, gems0, gems: S.amount('gems'), lvl: S.heroLevel('strazh') });
 }
 
 // №1: «Собрать всё» не уничтожает остаток при полном складе
@@ -531,9 +537,9 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   ok('Стены остаются мгновенными (в CSV времени нет)',
     B.wall.levels.every(function (l) { return l.time === 0; }),
     B.wall.levels.map(function (l) { return l.time; }));
-  ok('Герой: найм мгновенный, 2-й уровень Короля — 2 часа',
-    Sky.Data.units.king.levels[0].time === 0 && Sky.Data.units.king.levels[1].time === 7200,
-    { l1: Sky.Data.units.king.levels[0].time, l2: Sky.Data.units.king.levels[1].time });
+  ok('Герой: открытие мгновенное, 2-й уровень Стража — 15 минут',
+    Sky.Data.units.strazh.levels[0].time === 0 && Sky.Data.units.strazh.levels[1].time === 900,
+    { l1: Sky.Data.units.strazh.levels[0].time, l2: Sky.Data.units.strazh.levels[1].time });
   ok('Исследования: время из таблицы (рыцарь 2 ур. — 30 мин, дракон 5 ур. — 3 дня)',
     Sky.Data.units.knight.levels[1].researchTime === 1800 &&
     Sky.Data.units.sky_serpent.levels[4].researchTime === 259200,
@@ -1815,9 +1821,9 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   g.resources.elixir = 1e9;
   g.resources.dark = 1e6;
   const altar = S.place('heroes_hall', 0, 0, true).building;
-  const hire = S.upgradeHero('king');
+  const hire = S.upgradeHero('strazh');
   const up = S.upgrade(altar.uid);
-  const blockedHero = S.upgradeHero('king');
+  const blockedHero = S.upgradeHero('ohotnica');
   ok('Алтарь: улучшение блокирует найм/улучшение героя',
     hire.ok && up.ok && S.isBuildingUpgrading('heroes_hall') &&
     !blockedHero.ok && blockedHero.error === 'Зал героев улучшается',
@@ -2467,144 +2473,522 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
     picked.map(u => u.flying));
 }
 
-/* ================= третий герой, отдых, способности ================= */
+/* ================= новые герои: данные, открытие, стоимость, откат ================= */
+const HERO_IDS5 = ['strazh', 'ohotnica', 'iskrozhrets', 'klinok', 'grozoderzhets'];
 {
-  const P = Sky.Data.units.prince;
-  ok('третий герой: Ветряной принц — TH9, 10 уровней, мрак, воздух',
-    !!P && P.kind === 'hero' && P.unlockTH === 9 && P.levels.length === 10 &&
-    P.flying === true && P.levels.every(l => l.th === 9 && l.currency === 'dark'),
-    P && { th: P.unlockTH, n: P.levels.length, flying: P.flying });
-  ok('третий герой: DPS и HP растут от 1 к 10 уровню',
-    !!P && P.levels[9].dps > P.levels[0].dps && P.levels[9].hp > P.levels[0].hp,
-    P && [P.levels[0], P.levels[9]]);
-  ok('герои: отдых 10/15/20 мин, у всех есть способность',
-    Sky.Data.units.prince.restMinutes === 10 &&
-    Sky.Data.units.king.restMinutes === 15 &&
-    Sky.Data.units.queen.restMinutes === 20 &&
-    ['king', 'queen', 'prince'].every(id => !!Sky.Data.units[id].ability),
-    ['king', 'queen', 'prince'].map(id => Sky.Data.units[id].restMinutes));
+  ok('герои: порядок ids', S.heroIds().join(',') === HERO_IDS5.join(','), S.heroIds());
+  const U = Sky.Data.units;
+  ok('герои: старых king/queen/prince нет в данных',
+    !U.king && !U.queen && !U.prince);
+  const spec = {
+    strazh: { unlock: 1, dps: 45, hp: 650, sp: 15, as: 1.3, rg: 1.0, pr: 'none', tg: 'ground' },
+    ohotnica: { unlock: 3, dps: 75, hp: 260, sp: 23, as: 0.85, rg: 6.0, pr: 'arrow', tg: 'ground' },
+    iskrozhrets: { unlock: 5, dps: 52, hp: 420, sp: 17, as: 1.1, rg: 3.5, pr: 'fire', tg: 'ground' },
+    klinok: { unlock: 7, dps: 70, hp: 520, sp: 25, as: 0.75, rg: 1.0, pr: 'none', tg: 'ground' },
+    grozoderzhets: { unlock: 9, dps: 85, hp: 480, sp: 21, as: 0.95, rg: 5.5, pr: 'lightning', tg: 'both' }
+  };
+  for (const id of HERO_IDS5) {
+    const h = U[id];
+    const sp = spec[id];
+    ok('герой ' + id + ': база и параметры',
+      !!h && h.kind === 'hero' && h.unlockTH === sp.unlock &&
+      h.levels[0].dps === sp.dps && h.levels[0].hp === sp.hp &&
+      h.speed === sp.sp && h.attackSpeed === sp.as && h.range === sp.rg &&
+      h.projectile === sp.pr && h.targets === sp.tg &&
+      !!h.ability && !!h.passive,
+      h && { l1: h.levels[0], unlock: h.unlockTH, speed: h.speed });
+  }
+  ok('герой grozoderzhets: летающий', U.grozoderzhets.flying === true);
+  ok('герои: lvl10 DPS/HP по формулам',
+    U.strazh.levels[9].dps === 86 && U.strazh.levels[9].hp === 1352 &&
+    U.ohotnica.levels[9].dps === 136 && U.ohotnica.levels[9].hp === 424 &&
+    U.iskrozhrets.levels[9].dps === 99 && U.iskrozhrets.levels[9].hp === 760 &&
+    U.klinok.levels[9].dps === 139 && U.klinok.levels[9].hp === 894 &&
+    U.grozoderzhets.levels[9].dps === 162 && U.grozoderzhets.levels[9].hp === 869,
+    HERO_IDS5.map(id => [id, U[id].levels[9].dps, U[id].levels[9].hp]));
+
+  // автооткрытие по Цитадели 1/3/5/7/9
+  S.newGame();
+  const g0 = S.game;
+  const expectOpen = (th, n) => {
+    S.th().level = th;
+    S.syncHeroUnlocks();
+    return HERO_IDS5.filter(id => S.heroLevel(id) === 1).length === n &&
+      HERO_IDS5.every((id, i) => i < n ? S.heroLevel(id) === 1 : S.heroLevel(id) === 0);
+  };
+  ok('открытие героев: Цитадель 1 → только Страж',
+    expectOpen(1, 1) && S.heroLevel('strazh') === 1 && S.heroLevel('ohotnica') === 0);
+  ok('открытие героев: Цитадель 3 → +Эфирная охотница', expectOpen(3, 2));
+  ok('открытие героев: Цитадель 5 → +Искрожрец', expectOpen(5, 3));
+  ok('открытие героев: Цитадель 7 → +Клинок Зари', expectOpen(7, 4));
+  ok('открытие героев: Цитадель 9 → +Грозодержец', expectOpen(9, 5));
+  ok('открытие героев: на Цитадели 9 у Грозодержца 1 ур., у всех 5 открыто',
+    S.heroIds().every(id => S.heroLevel(id) === 1));
+  S.th().level = 10;
+  S.syncHeroUnlocks();
+  ok('макс. уровень героя = уровень Цитадели (th в данных)',
+    HERO_IDS5.every(id => Sky.Data.units[id].levels.every((lv, i) =>
+      lv.th === Math.max(Sky.Data.units[id].unlockTH, i + 1))));
+
+  // стоимость (80% макс. эликсира целевой Цитадели) и время ×2
+  const EXPECT_COST = [0, 6800, 80000, 400000, 800000, 1600000, 3200000, 4800000, 6400000, 6800000];
+  const EXPECT_TIME = [0, 900, 1800, 3600, 7200, 14400, 28800, 57600, 115200, 230400];
+  let costOk = true, timeOk = true, dataOk = true;
+  for (const id of HERO_IDS5) {
+    const h = Sky.Data.units[id];
+    for (let lvl = 1; lvl <= 10; lvl++) {
+      if (S.heroUpgradeCost(lvl) !== EXPECT_COST[lvl - 1]) costOk = false;
+      if (S.heroUpgradeTime(lvl) !== EXPECT_TIME[lvl - 1]) timeOk = false;
+      const ld = h.levels[lvl - 1];
+      if (ld.cost !== EXPECT_COST[lvl - 1] || ld.time !== EXPECT_TIME[lvl - 1] ||
+          ld.currency !== 'elixir' || ld.th !== Math.max(h.unlockTH, lvl)) dataOk = false;
+    }
+  }
+  ok('стоимость героя: 80% макс. эликсира целевой Цитадели (2..10)', costOk);
+  ok('время героя: 15 мин × 2^(N−2), 9→10 = 230400 с', timeOk);
+  ok('данные уровней героев: цена/время/эликсир/th совпадают', dataOk);
+
+  // откат по уровням и шагам 0.10 / 0.12 / 0.15
+  S.newGame();
+  S.th().level = 10;
+  S.syncHeroUnlocks();
+  const CD_EXPECT = {
+    strazh: [1800, 1980, 2160, 2340, 2520, 2700, 2880, 3060, 3240, 3420],
+    ohotnica: [1800, 2016, 2232, 2448, 2664, 2880, 3096, 3312, 3528, 3744],
+    iskrozhrets: [1800, 2070, 2340, 2610, 2880, 3150, 3420, 3690, 3960, 4230],
+    klinok: [1800, 2016, 2232, 2448, 2664, 2880, 3096, 3312, 3528, 3744],
+    grozoderzhets: [1800, 2070, 2340, 2610, 2880, 3150, 3420, 3690, 3960, 4230]
+  };
+  let cdOk = true;
+  for (const id of HERO_IDS5) {
+    for (let lvl = 1; lvl <= 10; lvl++) {
+      S.game.heroes[id].level = lvl;
+      if (S.heroAbilityCooldown(id) !== CD_EXPECT[id][lvl - 1]) cdOk = false;
+    }
+  }
+  ok('откат способностей: 1800×(1+step×(L−1)) по шагам 10/12/15%', cdOk,
+    HERO_IDS5.map(id => S.heroAbilityCooldown(id)));
+
+  // TH1: Зал героев доступен и по средствам; апгрейд героя требует TH цели
+  S.newGame();
+  const g1 = S.game;
+  ok('Зал героев: доступен на TH1, лимит 1, цена <= 2500 эфира',
+    Sky.Data.buildings.heroes_hall.unlockTH === 1 &&
+    S.limitOf('heroes_hall') === 1 &&
+    S.unlocked('heroes_hall') === true &&
+    S.buildCost('heroes_hall').cost <= S.capacity('elixir') &&
+    S.buildCost('heroes_hall').cost === 1000,
+    { limit: S.limitOf('heroes_hall'), cost: S.buildCost('heroes_hall'), cap: S.capacity('elixir') });
+  const placeHall1 = S.place('heroes_hall', 0, 0, true);
+  ok('Зал героев строится на TH1', placeHall1.ok, placeHall1);
+  g1.resources.elixir = 1e7;
+  const noTH = S.upgradeHero('strazh');
+  ok('герой: переход 1→2 требует Цитадель 2', !noTH.ok && /Цитадель/.test(noTH.error || ''), noTH);
+  ok('герой: helper стоимости 1→2 = 6800 даже на TH1', S.heroUpgradeCost(2) === 6800);
 }
 
 {
-  // найм третьего героя, отдых и вклад героев в рейтинг обороны
+  // особый тест: grozoderzhets на Цитадели 9, 1→2 стоит ровно 6800
   S.newGame();
-  S.game.obstacles = [];
-  S.game.lastObstacle = Date.now();
+  const g = S.game;
+  g.obstacles = [];
+  S.th().level = 9;
+  S.syncHeroUnlocks();
+  g.resources.elixir = 1e7;
+  const hall = S.place('heroes_hall', 0, 0, true);
+  ok('Зал героев на TH9 поставлен', hall.ok, hall);
+  const before = S.amount('elixir');
+  const up = S.upgradeHero('grozoderzhets');
+  ok('grozoderzhets TH9: 1→2 стоит ровно 6800 эфира и 900 с',
+    up.ok && before - S.amount('elixir') === 6800 && S.amount('elixir') === 1e7 - 6800 &&
+    up.job.seconds === 900 && g.heroes.grozoderzhets.upTo === 2 &&
+    g.heroes.grozoderzhets.upTime === 900 * 1000,
+    { up, spent: before - S.amount('elixir'), elixir: S.amount('elixir') });
+  g.heroes.grozoderzhets.upgrading = false;
+  g.heroes.grozoderzhets.upTo = 0;
+  g.heroes.grozoderzhets.upEnd = 0;
+  g.heroes.grozoderzhets.level = 9;
+  const blockedMax = S.upgradeHero('grozoderzhets');
+  ok('grozoderzhets: 9→10 на TH9 запрещено (макс = TH)',
+    !blockedMax.ok && /Цитадель/.test(blockedMax.error || ''), blockedMax);
+}
+
+{
+  // рейтинг обороны и сводка с 5 новыми героями
+  S.newGame();
   const g = S.game;
   S.th().level = 9;
-  g.resources.gold = 1e9;
-  g.resources.elixir = 1e6;
-  g.resources.dark = 1e9;
-  const baseRating = S.defenseRating();
-  const altar = S.place('heroes_hall', 10, 4);
-  if (altar.ok) { altar.building.upEnd = Date.now() - 1; S.tick(true); }
-  const hirePrince = S.upgradeHero('prince');
-  const hireKing = S.upgradeHero('king');
-  const hireQueen = S.upgradeHero('queen');
-  ok('третий герой нанимается в Зале героев на TH9',
-    !!(altar.ok && altar.building) && hirePrince.ok && S.heroLevel('prince') === 1, { altar, hirePrince });
-
+  S.syncHeroUnlocks();
   const bonus = S.heroDefenseBonus();
-  ok('рейтинг обороны растёт от уровней героев',
-    S.defenseRating() > baseRating && bonus === 3 * (6 + 2),
-    { baseRating, rating: S.defenseRating(), bonus });
-  const sum = S.defenseSummary();
-  ok('сводка обороны считает героев', sum.heroes === 3 && sum.heroBonus === bonus, sum);
-
-  const rest = S.restHeroes(['king', 'queen', 'prince']);
-  const by = {};
-  for (const r of rest.rested) by[r.id] = r;
-  ok('после боя герои уходят на отдых 10/15/20 мин',
-    by.prince && by.prince.minutes === 10 &&
-    by.king && by.king.minutes === 15 &&
-    by.queen && by.queen.minutes === 20 &&
-    S.heroRestLeft('prince') > 9 * 60 && S.heroRestLeft('prince') <= 10 * 60,
-    { prince: S.heroRestLeft('prince'), king: S.heroRestLeft('king'), queen: S.heroRestLeft('queen') });
-  ok('отдыхающего героя нельзя взять в бой',
-    !S.canBattleHero('prince') && !S.canBattleHero('king') && !S.canBattleHero('queen') &&
-    S.heroIsResting('prince'), S.canBattleHero('prince'));
+  ok('защита: 5 героев 1 ур. дают бонус 5×(4+1)=25',
+    bonus === 25 && S.heroDefenseBonus() === bonus, bonus);
+  ok('защита: рейтинг и сводка учитывают 5 героев',
+    S.defenseSummary().heroes === 5 && S.defenseSummary().heroBonus === bonus &&
+    S.defenseRating() >= bonus, S.defenseSummary());
+  g.heroes.strazh.level = 5;
+  ok('защита: бонус растёт с уровнем (4+уровень)',
+    S.heroDefenseBonus() === (4 + 5) + 4 * 5, S.heroDefenseBonus());
 }
 
 {
-  // миграция старых сейвов: без Принца и без restUntil
+  // постоянный откат способности + восстановление погибших вместе с откатом
   S.newGame();
-  S.game.heroes = { king: { level: 2 }, queen: { level: 1 } };
+  const g = S.game;
+  S.th().level = 5;
+  S.syncHeroUnlocks();
+  const cdStrazh = S.heroAbilityCooldown('strazh');
+  const used = S.markHeroAbilityUsed('strazh');
+  ok('откат: markHeroAbilityUsed ставит abilityReadyAt и блокирует способность',
+    used.ok && S.heroAbilityReadyAt('strazh') > Date.now() &&
+    S.heroAbilityCooldownLeft('strazh') > cdStrazh - 5 &&
+    S.heroAbilityCooldownLeft('strazh') <= cdStrazh &&
+    !S.heroCanUseAbility('strazh'), { used, cd: S.heroAbilityCooldownLeft('strazh') });
+  ok('выживший герой доступен в бою даже при откате способности',
+    S.canBattleHero('strazh') === true);
+
+  const readyBefore = g.heroes.strazh.abilityReadyAt;
+  S.restHeroes(['strazh']);
+  ok('гибель при уже идущем откате: восстановление = конец отката',
+    g.heroes.strazh.recoverUntil === readyBefore &&
+    !S.canBattleHero('strazh') && S.heroIsResting('strazh') &&
+    S.heroRestLeft('strazh') > 0, g.heroes.strazh);
+
+  const died = S.heroDied('ohotnica');
+  const hO = g.heroes.ohotnica;
+  ok('гибель без отката: запускает откат с now и recoverUntil = abilityReadyAt',
+    !!died && hO.abilityReadyAt > Date.now() &&
+    hO.recoverUntil === hO.abilityReadyAt &&
+    Math.abs(S.heroAbilityCooldownLeft('ohotnica') - S.heroRestLeft('ohotnica')) < 0.01 &&
+    !S.canBattleHero('ohotnica'),
+    { died, h: hO, cd: S.heroAbilityCooldownLeft('ohotnica'), rest: S.heroRestLeft('ohotnica') });
+
+  // когда таймер вышел — герой восстановлен и способность готова одновременно
+  hO.abilityReadyAt = Date.now() - 1;
+  hO.recoverUntil = Date.now() - 1;
+  ok('после таймера герой восстановлен и способность готова',
+    S.canBattleHero('ohotnica') && S.heroCanUseAbility('ohotnica') &&
+    S.heroRestLeft('ohotnica') === 0 && S.heroAbilityCooldownLeft('ohotnica') === 0);
+}
+
+{
+  // миграция старых сейвов: king/queen/prince удаляются, новые по TH
+  S.newGame();
+  S.game.buildings.find(b => b.type === 'citadel').level = 5;
+  S.game.heroes = { king: { level: 2 }, queen: { level: 1 }, prince: { level: 3 } };
   store[Sky.Config.SAVE_KEY] = JSON.stringify(S.game);
   S.game = null;
   S.load();
   const h = S.game.heroes;
-  ok('миграция: старый сейв получает Принца и поля таймеров героя',
-    !!h.prince && h.prince.level === 0 && h.prince.restUntil === 0 &&
-    h.prince.upgrading === false && h.prince.upTo === 0 && h.prince.upEnd === 0 &&
-    h.king.level === 2 && h.king.restUntil === 0 && h.queen.restUntil === 0,
-    h);
+  ok('миграция: старые герои удалены, новые открыты по Цитадели 5',
+    !h.king && !h.queen && !h.prince &&
+    h.strazh.level === 1 && h.ohotnica.level === 1 && h.iskrozhrets.level === 1 &&
+    h.klinok.level === 0 && h.grozoderzhets.level === 0,
+    Object.keys(h));
+  ok('миграция: поля отката/восстановления нормализованы',
+    HERO_IDS5.every(id => typeof h[id].abilityReadyAt === 'number' &&
+      typeof h[id].recoverUntil === 'number' && h[id].abilityReadyAt >= 0 && h[id].recoverUntil >= 0));
+  // идемпотентность: уровень, прокачанный после миграции, не сбрасывается
+  h.strazh.level = 2;
+  store[Sky.Config.SAVE_KEY] = JSON.stringify(S.game);
+  S.game = null;
+  S.load();
+  ok('миграция идемпотентна: прокачанный уровень сохраняется',
+    S.game.heroes.strazh.level === 2 && S.game.heroes.ohotnica.level === 1 &&
+    !S.game.heroes.king);
 }
 
 {
-  // способности в бою: бафф, залп, вихрь и «одна активация за бой»
+  // способности и пассивки в бою
   const BT = Sky.Battle && Sky.Battle._test;
   const st = Sky.Battle.state;
   const makeEnemy = () => ({
     th: 9, seed: 11, size: Sky.Config.GRID,
     buildings: [
-      { type: 'citadel', level: 1, x: 16, y: 16 },
+      { type: 'citadel', level: 1, x: 18, y: 18 },
       { type: 'yadrostrel', level: 5, x: 12, y: 12 },
-      { type: 'arbalest_tower', level: 5, x: 13, y: 12 }
+      { type: 'arbalest_tower', level: 5, x: 15, y: 12 },
+      { type: 'rock_thrower', level: 5, x: 12, y: 15 },
+      { type: 'charodey_tower', level: 5, x: 15, y: 15 }
     ],
     walls: [], traps: [], loot: { gold: 0, elixir: 0, dark: 0 }
   });
-  const mkHero = (id, x, y) => ({
+  const mkHero = (id, x, y, extra) => Object.assign({
     id, x, y, dead: false, hp: 1000, maxHp: 1000, dps: 150,
-    attackSpeed: 1, range: 1, speed: 1, flying: false, target: null
-  });
-  const setupHeroes = () => {
-    st.heroSet = { king: true, queen: true, prince: true };
-    st.heroUsed = { king: true, queen: true, prince: true };
+    attackSpeed: 1, range: 1, speed: 1, flying: false, target: null,
+    def: Sky.Data.units[id] || { id, kind: 'troop', housing: 1 }
+  }, extra || {});
+  const prep = () => {
+    if (!S.game) S.newGame();
+    S.th().level = 10;
+    S.syncHeroUnlocks();
+    for (const id of HERO_IDS5) {
+      const h = S.game.heroes[id];
+      h.level = Math.max(1, h.level || 1);
+      h.abilityReadyAt = 0;
+      h.recoverUntil = 0;
+      h.restUntil = 0;
+      h.upgrading = false;
+    }
+    BT.resetCombat(makeEnemy());
     st.clock = 0;
+    st.heroSet = {};
+    st.heroUsed = {};
+    for (const id of HERO_IDS5) { st.heroSet[id] = true; st.heroUsed[id] = true; }
   };
 
-  BT.resetCombat(makeEnemy());
-  setupHeroes();
-  const king = mkHero('king', 11, 12);
-  const ally = mkHero('knight', 11.5, 12);
-  const far = mkHero('knight', 30, 30);
-  st.units = [king, ally, far];
-  const kingAb = BT.heroAbilityOf('king');
-  const cry = BT.activateHeroAbility('king');
-  BT.updateHeroAbilities(0.2);
-  ok('способности: «Клич» Короля баффает союзников в зоне',
-    !!kingAb && kingAb.id === 'cry' && cry.ok &&
-    BT.cryMult(ally) > 1.4 && BT.cryMult(far) === 1,
-    { ab: kingAb && kingAb.id, ally: ally.cryFactor, far: far.cryFactor });
-  const cryAgain = BT.activateHeroAbility('king');
-  ok('способности: одна активация на героя за бой',
-    cryAgain.ok === false && /использована/.test(cryAgain.error || ''),
-    cryAgain);
+  // Страж: Каменная плоть и Несокрушимый бастион
+  prep();
+  {
+    const tank = mkHero('strazh', 10, 10, { hp: 1000, maxHp: 1000 });
+    BT.damageUnit(tank, 100, 'defense');
+    ok('Страж: Каменная плоть −20% от башен/пушек',
+      tank.hp === 920 && tank.maxHp === 1000, tank.hp);
+    BT.damageUnit(tank, 100, 'trap');
+    ok('Страж: ловушки наносят полный урон', tank.hp === 820, tank.hp);
+    BT.damageUnit(tank, 100, 'unit');
+    ok('Страж: прочий урон не режется', tank.hp === 720, tank.hp);
+  }
+  prep();
+  {
+    const hero = mkHero('strazh', 13.5, 13.5, { maxHp: 1000, hp: 1000 });
+    const ally = mkHero('knight', 14, 13.5);
+    const far = mkHero('knight', 35, 35);
+    st.units = [hero, ally, far];
+    // одна оборона рядом, одна далеко
+    st.defenses.forEach((d, i) => {
+      if (i === 0) { d.cx = 13.5; d.cy = 13.5; }
+      else { d.cx = 35; d.cy = 35; }
+    });
+    const bast = BT.activateHeroAbility('strazh');
+    BT.updateHeroAbilities(0.1);
+    ok('Страж: бастион даёт щит 35% макс. HP',
+      bast.ok && Math.abs(hero.shield - 350) < 0.01, { ok: bast.ok, shield: hero.shield });
+    ok('Страж: союзники в радиусе 6 получают +20% урона',
+      BT.bastionMult(ally) === 1.2 && BT.bastionMult(far) === 1,
+      { ally: ally.bastionFactor, far: far.bastionFactor });
+    ok('Страж: наземные башни в радиусе 6 переключаются на героя',
+      BT.forcedHeroTarget(st.defenses[0]) === hero &&
+      BT.forcedHeroTarget(st.defenses[1]) === null,
+      { near: !!BT.forcedHeroTarget(st.defenses[0]), far: !!BT.forcedHeroTarget(st.defenses[1]) });
+    BT.damageUnit(hero, 100, 'defense');
+    ok('Страж: щит поглощает урон (с учётом −20%)',
+      hero.hp === 1000 && Math.abs(hero.shield - 270) < 0.01, { hp: hero.hp, shield: hero.shield });
+    const again = BT.activateHeroAbility('strazh');
+    ok('Страж: одна активация за бой + постоянный откат',
+      again.ok === false && /использована|перезаряжается/.test(again.error || '') &&
+      S.heroAbilityCooldownLeft('strazh') > 1700, { again, cd: S.heroAbilityCooldownLeft('strazh') });
+  }
 
-  BT.resetCombat(makeEnemy());
-  setupHeroes();
-  const queen = mkHero('queen', 10, 10);
-  st.units = [queen];
-  const yadrostrel = st.defenses.filter(d => d.type === 'yadrostrel')[0];
-  const yadrostrelHp = yadrostrel ? yadrostrel.hp : 0;
-  const rain = BT.activateHeroAbility('queen');
-  BT.updateHeroAbilities(1);
-  ok('способности: «Ливень стрел» бьёт оборону по области',
-    rain.ok && !!yadrostrel && yadrostrel.hp < yadrostrelHp,
-    { ok: rain.ok, before: yadrostrelHp, after: yadrostrel && yadrostrel.hp });
+  // Охотница: Точный выстрел и Соколиный залп
+  prep();
+  {
+    const hero = mkHero('ohotnica', 5, 5, { dps: 100, attackSpeed: 1, range: 0.5 });
+    const b = st.buildings[0];
+    b.hp = 1e9; b.maxHp = 1e9; b.destroyed = false;
+    hero.target = b;
+    const dmgs = [];
+    for (let i = 0; i < 4; i++) {
+      st.projectiles = [];
+      hero.atkCd = 0;
+      BT.unitAttack(hero, b);
+      const p = st.projectiles[st.projectiles.length - 1];
+      dmgs.push(p ? p.dmg : 0);
+    }
+    ok('Охотница: каждый 4-й выстрел — гарантированный крит ×2.2',
+      Math.abs(dmgs[0] - 100) < 0.01 && Math.abs(dmgs[3] - 220) < 0.01 &&
+      Math.abs(dmgs[1] - 100) < 0.01, dmgs);
+  }
+  prep();
+  {
+    const hero = mkHero('ohotnica', 13.5, 13.5, { dps: 150 });
+    st.units = [hero];
+    const list = st.defenses.slice(0, 4);
+    list.forEach((d, i) => {
+      d.cx = 13.5 + i * 0.5; d.cy = 13.5;
+      d.hp = d.maxHp = 100000 - i * 1000;
+    });
+    const main = list[0];
+    const volley = BT.activateHeroAbility('ohotnica');
+    ok('Охотница: Соколиный залп бьёт до 5 целей по 200% DPS',
+      volley.ok && Math.abs((main.maxHp - main.hp) - 600) < 0.01 &&
+      list.slice(1).every(d => Math.abs((d.maxHp - d.hp) - 300) < 0.01),
+      { ok: volley.ok, main: main.maxHp - main.hp, others: list.slice(1).map(d => d.maxHp - d.hp) });
+  }
 
-  BT.resetCombat(makeEnemy());
-  setupHeroes();
-  const prince = mkHero('prince', 10, 10);
-  prince.flying = true;
-  st.units = [prince];
-  const vortex = BT.activateHeroAbility('prince');
-  BT.updateHeroAbilities(0.1);
-  const slowed = st.defenses.filter(d => d.heroSlowUntil > st.clock && d.heroMissChance > 0);
-  ok('способности: «Вихрь» Принца замедляет и сбивает прицел обороны',
-    vortex.ok && slowed.length >= 1 &&
-    slowed[0].heroSlowFactor > 1 && slowed[0].heroMissChance >= 0.3,
-    slowed.map(d => ({ t: d.type, slow: d.heroSlowFactor, miss: d.heroMissChance })));
+  // Искрожрец: Жар и Пламенное дыхание
+  prep();
+  {
+    const hero = mkHero('iskrozhrets', 13.5, 13.5, { dps: 100, attackSpeed: 1, range: 0.5 });
+    const d = st.defenses[0];
+    d.hp = 100000; d.maxHp = 100000; d.destroyed = false;
+    hero.target = d;
+    hero.atkCd = 0;
+    BT.unitAttack(hero, d);
+    ok('Искрожрец: Жар поджигает цель на 3 с на 35% DPS/сек',
+      d.heroBurnUntil > st.clock && Math.abs(d.heroBurnDps - 35) < 0.01,
+      { until: d.heroBurnUntil, dps: d.heroBurnDps });
+    const hp0 = d.hp;
+    BT.updateHeroBurns(1);
+    ok('Искрожрец: поджог наносит 35% DPS в секунду',
+      Math.abs((hp0 - d.hp) - 35) < 0.2, hp0 - d.hp);
+    st.clock = 0.5;
+    hero.atkCd = 0;
+    const burnBefore = d.heroBurnDps;
+    BT.unitAttack(hero, d);
+    ok('Искрожрец: поджог обновляется и не стакается',
+      d.heroBurnDps === burnBefore && d.heroBurnUntil === st.clock + 3,
+      { dps: d.heroBurnDps, until: d.heroBurnUntil });
+  }
+  prep();
+  {
+    const hero = mkHero('iskrozhrets', 13.5, 13.5, { dps: 150 });
+    st.units = [hero];
+    const list = st.defenses.slice(0, 3);
+    list.forEach((d, i) => {
+      d.cx = 13.5 + i * 0.4; d.cy = 13.5;
+      d.hp = 100000; d.maxHp = 100000;
+    });
+    const breath = BT.activateHeroAbility('iskrozhrets');
+    BT.updateHeroAbilities(1);
+    ok('Искрожрец: Пламенное дыхание — 260% DPS/сек зоне и поджог',
+      breath.ok && list.every(d => Math.abs((100000 - d.hp) - (390 + 52.5)) < 0.01 &&
+        d.heroBurnUntil > st.clock && Math.abs(d.heroBurnDps - 52.5) < 0.01),
+      { ok: breath.ok, hp: list.map(d => 100000 - d.hp), burn: list.map(d => d.heroBurnDps) });
+  }
+
+  // Клинок Зари: Жажда боя и Солнечный разрез
+  prep();
+  {
+    const u = mkHero('klinok', 10, 10, { maxHp: 1000, hp: 1000 });
+    const cdAt = (hp) => { u.hp = hp; return BT.attackCooldownFor(u, 1); };
+    const full = cdAt(1000), p75 = cdAt(750), p50 = cdAt(500), p25 = cdAt(250), p10 = cdAt(100);
+    ok('Клинок: Жажда боя +6% скорости атаки за 25% потерянного HP (макс +18%)',
+      Math.abs(full - 1) < 1e-6 && Math.abs(p75 - 1 / 1.06) < 1e-6 &&
+      Math.abs(p50 - 1 / 1.12) < 1e-6 && Math.abs(p25 - 1 / 1.18) < 1e-6 &&
+      Math.abs(p10 - 1 / 1.18) < 1e-6, { full, p75, p50, p25, p10 });
+  }
+  prep();
+  {
+    const hero = mkHero('klinok', 13.5, 13.5, { dps: 150, hp: 500, maxHp: 1000 });
+    st.units = [hero];
+    const d = st.defenses[0];
+    d.cx = 13.5; d.cy = 13.5; d.hp = 100000; d.maxHp = 100000;
+    st.defenses.slice(1).forEach(x => { x.cx = 40; x.cy = 40; });
+    const slash = BT.activateHeroAbility('klinok');
+    BT.updateHeroAbilities(1);
+    const fx = st.heroFx.find(f => f.kind === 'sun_slash');
+    ok('Клинок: Солнечный разрез — 240% DPS/сек по обороне вокруг',
+      slash.ok && Math.abs((100000 - d.hp) - 360) < 0.01,
+      { ok: slash.ok, dmg: 100000 - d.hp });
+    ok('Клинок: лечение 25% нанесённого урона',
+      Math.abs(hero.hp - 590) < 0.01, hero.hp);
+    ok('Клинок: потолок лечения 30% макс. HP за активацию',
+      !!fx && Math.abs(fx.healCap - 300) < 0.01, fx && fx.healCap);
+    if (fx) {
+      fx.healed = 299;
+      hero.hp = 100;
+      BT.updateHeroAbilities(1);
+      ok('Клинок: лечение не превышает оставшийся потолок',
+        Math.abs(hero.hp - 101) < 0.01, { hp: hero.hp, healed: fx.healed });
+    }
+  }
+
+  // Грозодержец: Цепная молния и Гроза
+  prep();
+  {
+    const hero = mkHero('grozoderzhets', 10, 10, { dps: 100, attackSpeed: 1, range: 0.5, flying: true });
+    st.units = [hero];
+    const d0 = st.defenses[0], d1 = st.defenses[1], d2 = st.defenses[2];
+    d0.cx = 10; d0.cy = 10; d0.hp = 100000; d0.maxHp = 100000;
+    d1.cx = 11; d1.cy = 10; d1.hp = 100000; d1.maxHp = 100000;
+    d2.cx = 12; d2.cy = 10; d2.hp = 100000; d2.maxHp = 100000;
+    hero.target = d0;
+    hero.atkCd = 0;
+    BT.unitAttack(hero, d0);
+    ok('Грозодержец: Цепная молния перескакивает на 2 обороны (45% и 25%)',
+      Math.abs((100000 - d1.hp) - 45) < 0.01 &&
+      Math.abs((100000 - d2.hp) - 25) < 0.01,
+      { d1: 100000 - d1.hp, d2: 100000 - d2.hp });
+  }
+  prep();
+  {
+    const hero = mkHero('grozoderzhets', 13.5, 13.5, { dps: 150, flying: true });
+    st.units = [hero];
+    const list = st.defenses.slice(0, 2);
+    const main = list[0], near = list[1];
+    main.cx = 13.5; main.cy = 13.5; main.hp = 100000; main.maxHp = 100000;
+    near.cx = 14.5; near.cy = 13.5; near.hp = 100000; near.maxHp = 100000;
+    st.defenses.slice(2).forEach(d => { d.cx = 40; d.cy = 40; });
+    const storm = BT.activateHeroAbility('grozoderzhets');
+    const fx = st.heroFx.find(f => f.kind === 'storm');
+    BT.updateHeroAbilities(0);
+    ok('Грозодержец: Гроза — первый разряд 90% DPS основной, 45% соседям',
+      storm.ok && Math.abs((100000 - main.hp) - 135) < 0.01 &&
+      Math.abs((100000 - near.hp) - 67.5) < 0.01,
+      { ok: storm.ok, main: 100000 - main.hp, near: 100000 - near.hp });
+    for (let i = 0; i < 7; i++) {
+      st.clock += 0.75;
+      BT.updateHeroAbilities(0);
+    }
+    const mainLoss = 100000 - main.hp, nearLoss = 100000 - near.hp;
+    ok('Грозодержец: Гроза — 8 разрядов с интервалом 0.75 с',
+      !!fx && fx.strikesLeft === 0 && fx.strikesDone === 8 &&
+      Math.abs((mainLoss + nearLoss) - (135 + 67.5) * 8) < 0.05 &&
+      mainLoss >= 67.5 * 8 - 0.05 && nearLoss >= 67.5 * 8 - 0.05,
+      fx && { left: fx.strikesLeft, done: fx.strikesDone, main: mainLoss, near: nearLoss });
+  }
+
+  // Откат в бою, выжившие без отдыха, погибшие восстанавливаются с откатом
+  prep();
+  {
+    const strazh = mkHero('strazh', 13.5, 13.5, { maxHp: 1000, hp: 1000 });
+    const ohot = mkHero('ohotnica', 12.5, 13.5);
+    const klin = mkHero('klinok', 12, 13.5);
+    st.units = [strazh, ohot, klin];
+    BT.activateHeroAbility('strazh');
+    S.markHeroAbilityUsed('ohotnica');
+    BT.killUnit(klin);
+    BT.killUnit(strazh);
+    BT.finish('win');
+    const hs = S.game.heroes.strazh, hk = S.game.heroes.klinok, ho = S.game.heroes.ohotnica;
+    ok('смерть в бою: использованный откат сохраняется, восстановление = откату',
+      hs.recoverUntil > 0 && hs.recoverUntil === hs.abilityReadyAt &&
+      !S.canBattleHero('strazh'), { h: hs });
+    ok('смерть в бою: без отката он запускается с now, восстановление = ему',
+      hk.recoverUntil > 0 && hk.recoverUntil === hk.abilityReadyAt &&
+      Math.abs(S.heroAbilityCooldownLeft('klinok') - 1800) < 10 &&
+      !S.canBattleHero('klinok'), { h: hk, cd: S.heroAbilityCooldownLeft('klinok') });
+    ok('выживший герой не уходит на отдых даже при откате способности',
+      ho.recoverUntil === 0 && S.canBattleHero('ohotnica') === true &&
+      S.heroAbilityCooldownLeft('ohotnica') > 1700, { h: ho, cd: S.heroAbilityCooldownLeft('ohotnica') });
+  }
+  prep();
+  {
+    // новый бой: способность на откате недоступна, но герой воюет
+    S.markHeroAbilityUsed('strazh');
+    BT.resetCombat(makeEnemy());
+    st.heroSet = { strazh: true };
+    st.heroUsed = { strazh: true };
+    const hero = mkHero('strazh', 13.5, 13.5, { maxHp: 1000, hp: 1000 });
+    st.units = [hero];
+    const blocked = BT.activateHeroAbility('strazh');
+    ok('постоянный откат: в новом бою способность недоступна с таймером',
+      blocked.ok === false && /перезаряжается/.test(blocked.error || '') &&
+      blocked.cooldownLeft > 1700, blocked);
+    const d = st.defenses[0];
+    d.cx = 13.5; d.cy = 13.5; d.hp = 100000; d.maxHp = 100000;
+    hero.target = d; hero.atkCd = 0;
+    BT.unitAttack(hero, d);
+    ok('постоянный откат: герой продолжает воевать обычными атаками',
+      d.hp < 100000, d.hp);
+    S.game.heroes.strazh.abilityReadyAt = 0;
+    BT.resetCombat(makeEnemy());
+    st.heroSet = { strazh: true };
+    st.heroUsed = { strazh: true };
+    st.units = [mkHero('strazh', 13.5, 13.5, { maxHp: 1000, hp: 1000 })];
+    const ready = BT.activateHeroAbility('strazh');
+    ok('после окончания отката способность снова доступна', ready.ok === true, ready);
+  }
 }
 
 {

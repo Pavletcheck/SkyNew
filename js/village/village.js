@@ -1714,12 +1714,17 @@
       const g = S.game;
       const roster = [];
       if (!g) return roster;
-      // Герои занимают место в патруле в первую очередь.
+      // Герои занимают место в патруле в первую очередь (открытые, по порядку).
       const heroes = g.heroes || {};
-      const heroIds = ['king', 'queen', 'prince'];
+      const state = Sky.State;
+      const heroIds = (state && typeof state.heroIds === 'function')
+        ? state.heroIds()
+        : (S.heroIds ? S.heroIds() : ['strazh', 'ohotnica', 'iskrozhrets', 'klinok', 'grozoderzhets']);
       for (let i = 0; i < heroIds.length; i++) {
         const id = heroIds[i];
-        const hl = S.heroLevel ? S.heroLevel(id) : ((heroes[id] && heroes[id].level) || 0);
+        if (roster.length >= PATROL_MAX) break;
+        const hl = state && state.heroLevel ? state.heroLevel(id)
+          : (S.heroLevel ? S.heroLevel(id) : ((heroes[id] && heroes[id].level) || 0));
         if (!hl || !Sky.Data.units[id]) continue;
         roster.push({ id, level: Math.max(1, hl), hero: true });
       }

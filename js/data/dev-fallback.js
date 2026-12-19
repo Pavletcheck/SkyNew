@@ -95,9 +95,9 @@
       levels: [{ lvl: 1, th: 3, hp: 500, cost: 5000, currency: 'elixir', time: 600 }]
     },
     heroes_hall: {
-      id: 'heroes_hall', name: 'Алтарь героев', category: 'other', size: [3, 3], unlockTH: 7,
-      color: '#d5b25a', desc: 'Призывает героев.',
-      levels: [{ lvl: 1, th: 7, hp: 800, cost: 10000, currency: 'elixir', time: 600 }]
+      id: 'heroes_hall', name: 'Зал героев', category: 'army', size: [3, 3], unlockTH: 1,
+      color: '#c9b037', desc: 'Зал героев: здесь герои восстанавливаются и получают новые уровни.',
+      levels: [{ lvl: 1, th: 1, hp: 800, capacity: 1, cost: 1000, currency: 'elixir', time: 60 }]
     }
   };
 

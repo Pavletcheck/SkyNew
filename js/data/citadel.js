@@ -50,7 +50,7 @@
         "troop_workshop": 0,
         "sky_fortress": 0,
         "masters_house": 2,
-        "heroes_hall": 0
+        "heroes_hall": 1
       },
       "unlocks": [
         "citadel",
@@ -64,7 +64,9 @@
         "masters_house",
         "knight",
         "arbalest",
-        "velikan"
+        "velikan",
+        "heroes_hall",
+        "strazh"
       ]
     },
     {
@@ -112,7 +114,7 @@
         "troop_workshop": 0,
         "sky_fortress": 1,
         "masters_house": 2,
-        "heroes_hall": 0
+        "heroes_hall": 1
       },
       "unlocks": [
         "wall",
@@ -166,12 +168,13 @@
         "troop_workshop": 1,
         "sky_fortress": 1,
         "masters_house": 3,
-        "heroes_hall": 0
+        "heroes_hall": 1
       },
       "unlocks": [
         "rock_thrower",
         "troop_workshop",
-        "gromoboy"
+        "gromoboy",
+        "ohotnica"
       ]
     },
     {
@@ -219,7 +222,7 @@
         "troop_workshop": 1,
         "sky_fortress": 1,
         "masters_house": 3,
-        "heroes_hall": 0
+        "heroes_hall": 1
       },
       "unlocks": [
         "sky_shield",
@@ -271,14 +274,15 @@
         "troop_workshop": 1,
         "sky_fortress": 1,
         "masters_house": 3,
-        "heroes_hall": 0
+        "heroes_hall": 1
       },
       "unlocks": [
         "charodey_tower",
         "spell_cauldron",
         "charoplet",
         "lightning",
-        "heal"
+        "heal",
+        "iskrozhrets"
       ]
     },
     {
@@ -326,7 +330,7 @@
         "troop_workshop": 1,
         "sky_fortress": 1,
         "masters_house": 3,
-        "heroes_hall": 0
+        "heroes_hall": 1
       },
       "unlocks": [
         "windmill",
@@ -386,11 +390,10 @@
         "deep_drill",
         "mrak_storage",
         "lair",
-        "heroes_hall",
         "sky_serpent",
         "bes",
         "kavaleriya",
-        "king"
+        "klinok"
       ]
     },
     {
@@ -505,11 +508,10 @@
         "young_serpent",
         "zaklinatelnitsa",
         "flame_hound",
-        "queen",
-        "prince",
         "jump",
         "freeze",
-        "double"
+        "double",
+        "grozoderzhets"
       ]
     },
     {

@@ -63,7 +63,8 @@
     troop_workshop: [0, 0, 1, 1, 1, 1, 1, 1, 1, 1],
     sky_fortress: [0, 1, 1, 1, 1, 1, 1, 1, 1, 1],
     masters_house: [2, 2, 3, 3, 3, 3, 4, 4, 5, 5],
-    heroes_hall: [0, 0, 0, 0, 0, 0, 1, 1, 1, 1]
+    /* Зал героев доступен с Цитадели 1 и нужен для прокачки героев. */
+    heroes_hall: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
   };
 
   /* Радиус стены по TH (кольцо из 1×1 блоков) */
@@ -337,21 +338,34 @@
     }
 
     function countFor(fam, def) {
+      let count = 0;
+      let found = false;
       const limits = thData && thData.limits;
       if (limits) {
         const list = ALIASES[fam] || [fam];
         for (let i = 0; i < list.length; i++) {
-          if (typeof limits[list[i]] === 'number') return Math.max(0, Math.min(12, limits[list[i]] | 0));
+          if (typeof limits[list[i]] === 'number') {
+            count = Math.max(0, Math.min(12, limits[list[i]] | 0));
+            found = true;
+            break;
+          }
         }
       }
-      const arr = FALLBACK_COUNT[fam];
-      return arr ? Math.max(0, Math.min(12, arr[Math.min(9, th - 1)])) : 0;
+      if (!found) {
+        const arr = FALLBACK_COUNT[fam];
+        count = arr ? Math.max(0, Math.min(12, arr[Math.min(9, th - 1)])) : 0;
+      }
+      // Зал героев есть на всех Цитаделях, включая TH1, даже если данные
+      // ещё отдают старый лимит 0 — это страховка поверх новых limits.
+      if (fam === 'heroes_hall') count = Math.max(1, count);
+      return count;
     }
 
     function placeFamily(fam, regions) {
       const def = defFor(fam);
       if (!def) return 0;
-      if ((def.unlockTH || 1) > th) return 0;
+      const unlockTH = fam === 'heroes_hall' ? 1 : (def.unlockTH || 1);
+      if (unlockTH > th) return 0;
       if (!def.levels || !def.levels.length) return 0;
       const count = countFor(fam, def);
       const lvl = levelFor(def, th);

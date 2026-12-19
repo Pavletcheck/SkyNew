@@ -1,0 +1,58 @@
+{
+ "id": "iskrozhrets",
+ "canvas": [
+  512,
+  640
+ ],
+ "flip_x_on_export": true,
+ "camera": {
+  "type": "ORTHO",
+  "azimuth_deg": 35.0,
+  "elevation_deg": 20.0,
+  "ortho_scale": 3.393,
+  "px_per_unit": 188.626,
+  "sensor_fit": "VERTICAL"
+ },
+ "anchor": [
+  270.69,
+  543.27
+ ],
+ "shadow": {
+  "x": 270.69,
+  "y": 543.27,
+  "rx": 124.49,
+  "ry": 42.58,
+  "alpha": 0.3
+ },
+ "glow": [
+  {
+   "x": 339.74,
+   "y": 94.22,
+   "r": 75.45,
+   "color": "#ffb347",
+   "strength": 0.56
+  },
+  {
+   "x": 163.28,
+   "y": 259.54,
+   "r": 41.5,
+   "color": "#ffc23a",
+   "strength": 0.5
+  },
+  {
+   "x": 229.42,
+   "y": 311.32,
+   "r": 24.52,
+   "color": "#ff9a3a",
+   "strength": 0.36
+  },
+  {
+   "x": 247.96,
+   "y": 509.07,
+   "r": 30.18,
+   "color": "#ff8a2b",
+   "strength": 0.26
+  }
+ ],
+ "raw_png": "assets3d/_raw/heroes_new/iskrozhrets.png"
+}

@@ -1,0 +1,121 @@
+/* Проверка патруля героев в деревне и серверного достижения «Первый герой»:
+   node tools/test_heroes_update.js */
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const root = path.join(__dirname, '..');
+let pass = 0, fail = 0;
+function ok(name, cond, extra) {
+  if (cond) pass++;
+  else { fail++; console.log('  FAIL:', name, extra === undefined ? '' : JSON.stringify(extra)); }
+}
+
+const store = {};
+const ctx = {
+  console, setTimeout, clearTimeout,
+  setInterval: () => 0, clearInterval: () => {},
+  performance: { now: () => Date.now() },
+  localStorage: {
+    getItem: k => (k in store ? store[k] : null),
+    setItem: (k, v) => { store[k] = String(v); },
+    removeItem: k => { delete store[k]; }
+  },
+  document: { addEventListener() {}, getElementById: () => null },
+  window: null
+};
+ctx.window = ctx;
+vm.createContext(ctx);
+const files = [
+  'js/config.js', 'js/core/iso.js', 'js/core/bus.js', 'js/core/scenes.js',
+  'js/core/names.js', 'js/core/save_schema.js', 'js/core/rewards.js',
+  'js/data/buildings.js', 'js/data/traps.js', 'js/data/units.js',
+  'js/data/citadel.js', 'js/data/spells.js', 'js/data/index.js',
+  'js/data/econ.js', 'js/core/state.js', 'js/village/village.js'
+];
+for (const f of files) {
+  vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
+}
+const Sky = ctx.window.Sky;
+const S = Sky.State;
+const V = Sky.Village;
+const IDS = ['strazh', 'ohotnica', 'iskrozhrets', 'klinok', 'grozoderzhets'];
+
+S.newGame();
+const g = S.game;
+g.obstacles = [];
+S.th().level = 9;
+S.syncHeroUnlocks();
+g.army = { knight: 2 };
+let roster = V.patrolRoster();
+ok('патруль: открытые герои идут первыми в утверждённом порядке',
+  roster.slice(0, 5).map(r => r.id).join(',') === IDS.join(',') &&
+  roster.slice(0, 5).every(r => r.hero === true && r.level >= 1),
+  roster.slice(0, 6).map(r => ({ id: r.id, hero: r.hero, lvl: r.level })));
+ok('патруль: обычные войска идут после героев',
+  roster[5] && roster[5].id === 'knight' && roster[5].hero === false, roster[5]);
+
+S.newGame();
+const g5 = S.game;
+g5.obstacles = [];
+S.th().level = 5;
+S.syncHeroUnlocks();
+g5.army = { knight: 2 };
+roster = V.patrolRoster();
+ok('патруль: на Цитадели 5 гуляют только 3 открытых героя',
+  roster.filter(r => r.hero).map(r => r.id).join(',') === IDS.slice(0, 3).join(','),
+  roster.filter(r => r.hero).map(r => r.id));
+
+g5.army = { knight: 100 };
+roster = V.patrolRoster();
+ok('патруль: лимит PATROL_MAX сохранён (<= 28)', roster.length <= 28 && roster.length === 28,
+  roster.length);
+
+const hall = g5.buildings.find(b => b.type === 'heroes_hall') ||
+  S.place('heroes_hall', 0, 0, true).building;
+ok('патруль: герои привязаны к Залу героев',
+  !!hall && V.patrolAnchors('heroes_hall').some(b => b.uid === hall.uid),
+  V.patrolAnchors('heroes_hall').length);
+
+// Серверное достижение hero1 считает новых героев, а не старых.
+const economy = require(path.join(root, 'server', 'economy.js'));
+const hero1 = economy.catalog.achievementList.find(a => a.id === 'hero1');
+ok('сервер: достижение hero1 есть в каталоге', !!hero1 && typeof hero1.progress === 'function');
+if (hero1) {
+  const oldSave = { heroes: { king: { level: 5 }, queen: { level: 4 }, prince: { level: 3 } } };
+  const newSave = { heroes: { strazh: { level: 2 }, grozoderzhets: { level: 4 } } };
+  ok('сервер: hero1 не засчитывает старых king/queen/prince', hero1.progress(oldSave) === 0,
+    hero1.progress(oldSave));
+  ok('сервер: hero1 считает максимум по новым 5 героям', hero1.progress(newSave) === 4,
+    hero1.progress(newSave));
+}
+
+// Blender-ассеты новых героев: портреты/иконки в манифесте и подключение иконок в UI.
+{
+  const manifest = JSON.parse(fs.readFileSync(path.join(root, 'assets3d', 'manifest.json'), 'utf8'));
+  const block = manifest.heroes_new && manifest.heroes_new.heroes;
+  let assetsOk = !!block && Object.keys(block).length === IDS.length;
+  if (assetsOk) {
+    for (const id of IDS) {
+      const h = block[id];
+      if (!h || !h.icon || !h.portrait) { assetsOk = false; break; }
+      for (const rel of [h.icon, h.portrait]) {
+        const f = path.join(root, rel);
+        if (!/^assets3d\/heroes_new\/[a-z]+\/(icon|portrait)\.webp$/.test(rel) ||
+            !fs.existsSync(f) || fs.statSync(f).size < 5000) { assetsOk = false; break; }
+      }
+    }
+  }
+  ok('Blender-ассеты героев: manifest heroes_new + 5 icon/portrait WebP', assetsOk);
+  const panels = fs.readFileSync(path.join(root, 'js', 'ui', 'panels.js'), 'utf8');
+  ok('UI героев: карточки используют assets3d/heroes_new/<id>/icon.webp с canvas-fallback',
+    /assets3d\/heroes_new\//.test(panels) && /uc-hero-img/.test(panels) &&
+    /function bindHeroImage/.test(panels) && /uc-art\.has-img canvas\{visibility:hidden;\}/.test(panels));
+}
+
+if (fail) {
+  console.log('test_heroes_update: ' + pass + ' passed, ' + fail + ' failed');
+  process.exit(1);
+}
+console.log('test_heroes_update: ' + pass + ' passed, 0 failed');

@@ -31,7 +31,7 @@ const UNIT_IDS = [
     'tselitel', 'sky_serpent', 'lancer', 'young_serpent', 'zemlekop', 'bes', 'kavaleriya',
     'vihrevaya', 'stone_guard', 'zaklinatelnitsa', 'flame_hound', 'valunshchik', 'frost_guard',
 ];
-const HERO_IDS = ['king', 'queen', 'prince'];
+const HERO_IDS = ['strazh', 'ohotnica', 'iskrozhrets', 'klinok', 'grozoderzhets'];
 const SPELL_IDS = ['lightning', 'heal', 'rage', 'jump', 'freeze', 'poison', 'curse', 'quake', 'tailwind', 'bones', 'double', 'bats'];
 
 const SIZES = {
@@ -282,7 +282,7 @@ for (const [key, u] of Object.entries(units)) {
                 `${ltag}: researchTime должен быть целым >= 0`);
         }
         if (u.kind === 'hero') {
-            ok(lv.currency === 'dark', `${ltag}: герой должен качаться за тёмный эликсир (currency "dark")`);
+            ok(lv.currency === 'elixir', `${ltag}: герой должен качаться за эликсир (currency "elixir")`);
             ok(isNum(lv.time) && lv.time >= 0, `${ltag}: time героя должен быть >= 0`);
         }
     });
@@ -461,23 +461,42 @@ for (const c of usedCurrencies) {
     ok(CURRENCIES.includes(c), `неизвестная валюта/ресурс "${c}"; допустимы ${CURRENCIES.join(', ')}`);
 }
 
-// Алтарь героя открывается вместе с Королём.
-ok(buildings.heroes_hall && buildings.heroes_hall.unlockTH === 7,
-    `buildings.heroes_hall: unlockTH должен быть 7, получено ${buildings.heroes_hall && buildings.heroes_hall.unlockTH}`);
-ok(buildings.heroes_hall && buildings.heroes_hall.levels[0].th === 7,
-    'buildings.heroes_hall: первый уровень должен требовать TH7');
+// Зал героев открывается с Цитадели 1 и стоит по средствам на TH1.
+ok(buildings.heroes_hall && buildings.heroes_hall.unlockTH === 1,
+    `buildings.heroes_hall: unlockTH должен быть 1, получено ${buildings.heroes_hall && buildings.heroes_hall.unlockTH}`);
+ok(buildings.heroes_hall && buildings.heroes_hall.levels[0].th === 1,
+    'buildings.heroes_hall: первый уровень должен требовать TH1');
+ok(buildings.heroes_hall && buildings.heroes_hall.levels[0].cost <= 2500 &&
+    buildings.heroes_hall.levels[0].time === 60 && buildings.heroes_hall.levels[0].hp === 800,
+    'buildings.heroes_hall: первый уровень (цена <= 2500 эфира, 60с, 800 HP)');
 
-// Герои: уровни подряд с 1 без пропусков, валюта dark.
+// Герои: 5 новых, уровни подряд с 1, TH = max(unlockTH, lvl), эликсир.
+const HERO_COUNTS = { strazh: 1, ohotnica: 3, iskrozhrets: 5, klinok: 7, grozoderzhets: 9 };
+const HERO_DPS10 = { strazh: 86, ohotnica: 136, iskrozhrets: 99, klinok: 139, grozoderzhets: 162 };
+const HERO_HP10 = { strazh: 1352, ohotnica: 424, iskrozhrets: 760, klinok: 894, grozoderzhets: 869 };
 for (const id of HERO_IDS) {
     const hero = units[id];
+    ok(Boolean(hero), `units.${id}: герой отсутствует`);
     if (!hero) continue;
     ok(hero.kind === 'hero', `units.${id}: kind должен быть "hero"`);
+    ok(hero.unlockTH === HERO_COUNTS[id], `units.${id}: unlockTH ${hero.unlockTH} != ${HERO_COUNTS[id]}`);
+    ok(Array.isArray(hero.levels) && hero.levels.length === 10, `units.${id}: должно быть 10 уровней`);
     hero.levels.forEach((lv, i) => {
         ok(lv.lvl === i + 1, `units.${id}.levels[${i}]: lvl ${lv.lvl} != ${i + 1}`);
-        ok(lv.currency === 'dark', `units.${id}.levels[${i}]: currency должна быть "dark"`);
-        ok(lv.th >= hero.unlockTH && lv.th <= MAX_TH, `units.${id}.levels[${i}]: th вне ${hero.unlockTH}..${MAX_TH}`);
+        ok(lv.currency === 'elixir', `units.${id}.levels[${i}]: currency должна быть "elixir"`);
+        ok(lv.th === Math.max(hero.unlockTH, lv.lvl), `units.${id}.levels[${i}]: th ${lv.th} != max(${hero.unlockTH}, ${lv.lvl})`);
+        const expectedCost = lv.lvl <= 1 ? 0 : Math.round(townHall.levels[lv.lvl - 1].storageCap.elixir * 0.8);
+        const expectedTime = lv.lvl <= 1 ? 0 : 900 * Math.pow(2, lv.lvl - 2);
+        ok(lv.cost === expectedCost, `units.${id}.levels[${i}]: cost ${lv.cost} != ${expectedCost}`);
+        ok(lv.time === expectedTime, `units.${id}.levels[${i}]: time ${lv.time} != ${expectedTime}`);
     });
     ok(hero.levels[0].cost === 0, `units.${id}: 1 уровень должен открываться бесплатно (cost 0)`);
+    ok(hero.levels[9].dps === HERO_DPS10[id] && hero.levels[9].hp === HERO_HP10[id],
+        `units.${id}: lvl10 DPS/HP ${hero.levels[9].dps}/${hero.levels[9].hp} != ${HERO_DPS10[id]}/${HERO_HP10[id]}`);
+    ok(hero.ability && hero.ability.name && hero.passive && hero.passive.name,
+        `units.${id}: должны быть описаны пассивка и способность`);
+    ok(hero.levels[1] && hero.levels[1].cost === 6800,
+        `units.${id}: переход 1→2 должен стоить 6800`);
 }
 
 for (const id of ['yadrostrel', 'arbalest_tower', 'rock_thrower', 'sky_shield', 'charodey_tower',
@@ -536,12 +555,15 @@ buildings.wall.levels.forEach((lv, i) => {
     ok(lv.time === 0, `buildings.wall.levels[${i}]: стена должна быть мгновенной`);
 });
 
-// Герои: время улучшения из таблицы, 1 уровень (найм) — мгновенно.
-const king = units.king;
-if (king) {
-    ok(king.levels[0].time === 0, 'units.king.levels[0]: найм героя должен быть мгновенным');
-    ok(king.levels[1] && king.levels[1].time === 7200,
-        `units.king.levels[1]: время ${king.levels[1] && king.levels[1].time} != 7200 (2ч)`);
+// Герои: время улучшения ×2 за уровень (15 мин × 2^(N−2)).
+for (const id of HERO_IDS) {
+    const hero = units[id];
+    if (!hero) continue;
+    ok(hero.levels[0].time === 0, `units.${id}.levels[0]: открытие героя мгновенное`);
+    ok(hero.levels[1] && hero.levels[1].time === 900,
+        `units.${id}.levels[1]: время ${hero.levels[1] && hero.levels[1].time} != 900`);
+    ok(hero.levels[9] && hero.levels[9].time === 230400,
+        `units.${id}.levels[9]: время ${hero.levels[9] && hero.levels[9].time} != 230400 (64ч)`);
 }
 
 // Исследования: время из «Research Time» таблицы.

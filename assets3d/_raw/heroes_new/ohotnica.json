@@ -1,0 +1,79 @@
+{
+ "id": "ohotnica",
+ "canvas": [
+  512,
+  640
+ ],
+ "flip_x_on_export": true,
+ "camera": {
+  "type": "ORTHO",
+  "azimuth_deg": 35.0,
+  "elevation_deg": 20.0,
+  "ortho_scale": 3.0186,
+  "px_per_unit": 212.018,
+  "sensor_fit": "VERTICAL"
+ },
+ "anchor": [
+  250.38,
+  550.26
+ ],
+ "shadow": {
+  "x": 250.38,
+  "y": 550.26,
+  "rx": 101.77,
+  "ry": 34.81,
+  "alpha": 0.28
+ },
+ "glow": [
+  {
+   "x": 99.94,
+   "y": 336.48,
+   "r": 55.12,
+   "color": "#8ff4ff",
+   "strength": 0.6
+  },
+  {
+   "x": 206.44,
+   "y": 278.74,
+   "r": 33.92,
+   "color": "#6ff0ff",
+   "strength": 0.38
+  },
+  {
+   "x": 336.69,
+   "y": 224.26,
+   "r": 25.44,
+   "color": "#6ff0ff",
+   "strength": 0.34
+  },
+  {
+   "x": 336.69,
+   "y": 435.45,
+   "r": 25.44,
+   "color": "#6ff0ff",
+   "strength": 0.34
+  },
+  {
+   "x": 256.46,
+   "y": 94.9,
+   "r": 38.16,
+   "color": "#6ff0ff",
+   "strength": 0.38
+  },
+  {
+   "x": 294.21,
+   "y": 419.95,
+   "r": 19.08,
+   "color": "#8ff4ff",
+   "strength": 0.32
+  },
+  {
+   "x": 294.21,
+   "y": 296.43,
+   "r": 19.08,
+   "color": "#8ff4ff",
+   "strength": 0.32
+  }
+ ],
+ "raw_png": "assets3d/_raw/heroes_new/ohotnica.png"
+}

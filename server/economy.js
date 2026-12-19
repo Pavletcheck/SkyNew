@@ -318,7 +318,7 @@ function spellFactoryLevelOf(save, now) {
 function heroBestOf(save) {
   const heroes = (save && isPlainObject(save.heroes)) ? save.heroes : {};
   let best = 0;
-  for (const id of ['king', 'queen', 'prince']) {
+  for (const id of ['strazh', 'ohotnica', 'iskrozhrets', 'klinok', 'grozoderzhets']) {
     const h = heroes[id];
     if (!isPlainObject(h)) continue;
     const lvl = achNum(h.level);
