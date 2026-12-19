@@ -803,7 +803,7 @@
         cloud = await Promise.race([
           initPromise,
           new Promise(resolve => {
-            cloudTimer = setTimeout(() => resolve(null), 6500);
+            cloudTimer = setTimeout(() => resolve(null), 5000);
           })
         ]);
       } catch (e) {
@@ -896,6 +896,17 @@
     try { await preloadStartArt(); } catch (e) { console.warn('[assets] старт без части графики', e); }
 
     setProgress(1, 'Готово');
+    /* Фоновая проверка Telegram-запуска: ждём недолго, чтобы быстрый ответ
+       403/missing_init успел включить блокировку, но не тормозим старт из-за
+       зависшей сети. */
+    if (Sky.Platform && Sky.Platform.tgVerifyPromise) {
+      try {
+        await Promise.race([
+          Promise.resolve(Sky.Platform.tgVerifyPromise).catch(function () { return null; }),
+          new Promise(function (resolve) { setTimeout(resolve, 800); })
+        ]);
+      } catch (e) { /* ignore */ }
+    }
     const authBlockedVk = !!(Sky.Platform && (
       Sky.Platform.authError === 'invalid_sign' ||
       Sky.Platform.authError === 'bad_app' ||
@@ -962,6 +973,19 @@
         if (Sky.UI && Sky.UI.openProfile) Sky.UI.openProfile({ fromLoader: true });
       });
     }
+
+    /* После служебной перезагрузки облака (подтянули серверный сейв или
+       разрешили конфликт) сразу возвращаем игрока в деревню, не заставляя
+       заново нажимать «Играть». */
+    try {
+      if (typeof sessionStorage !== 'undefined' &&
+          sessionStorage.getItem('skyname_cloud_autoplay_v1') === '1') {
+        sessionStorage.removeItem('skyname_cloud_autoplay_v1');
+        if (!authBlocked && consentAccepted()) {
+          setTimeout(function () { try { startGame(); } catch (e) { /* ignore */ } }, 80);
+        }
+      }
+    } catch (e) { /* ignore */ }
 
     // Фоновая проверка обновлений при возврате на вкладку (раз в 5 минут).
     if (Sky.Update && Sky.Update.watch) {

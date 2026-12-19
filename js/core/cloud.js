@@ -26,6 +26,7 @@
   const BACKUP_KEY = 'skyname_cloud_backup_before_import_v1';
   const BACKUP_PREV_KEY = 'skyname_cloud_backup_before_import_prev_v1';
   const RECOVERY_ACK_KEY = 'skyname_cloud_recovery_ack_v1';
+  const AUTOPLAY_KEY = 'skyname_cloud_autoplay_v1';
   const PUSH_DELAY = 12000;
   const RETRY_DELAY = 30000;
   const RETRY_MAX_DELAY = 300000;
@@ -77,6 +78,7 @@
   Cloud._authBlocked = false;
   Cloud._needPull = false;
   Cloud._firstUpload = false;
+  Cloud._conflictLocalRaw = '';
 
   /* Отмена запланированного retry (успешная отправка/импорт/восстановление). */
   function clearRetry() {
@@ -394,12 +396,26 @@
     }, wait);
   }
 
+  /* Автозапуск игры после служебной перезагрузки (подтянули серверный сейв
+     или разрешили конфликт), если игрок уже был в деревне, а не на лоадере. */
+  function markAutoPlayIfInGame() {
+    try {
+      const loader = (typeof document !== 'undefined' && document.getElementById)
+        ? document.getElementById('loader') : null;
+      if (loader && loader.classList && loader.classList.contains('hidden') &&
+          typeof sessionStorage !== 'undefined') {
+        sessionStorage.setItem(AUTOPLAY_KEY, '1');
+      }
+    } catch (e) { /* ignore */ }
+  }
+
   /* Сервер оказался новее: локальную копию — в CONFLICT_KEY (с сохранением
      предыдущего бэкапа), игрока — понятным событием/тостом, без молчаливой
      потери прогресса. */
   function noteServerWins(localRaw, reason) {
     if (!localRaw) return;
     backupConflict(localRaw);
+    Cloud._conflictLocalRaw = localRaw;
     Cloud.conflict = true;
     Cloud._conflictReason = reason || 'server';
     try {
@@ -645,7 +661,7 @@
         Cloud._lastError = 'offline';
         Cloud.enabled = false;
         setDeferred(true);
-        Cloud._scheduleRetry(Cloud.localRaw);
+        Cloud._scheduleRetry(Cloud.localRaw, 8000);
         emitStatus();
         return Cloud._offlineResult();
       }).then(finishBind);
@@ -735,6 +751,9 @@
     resetRetryBackoff();
     clearQueueTimer();
     Cloud._bind();
+    /* Не оставляем игрока навсегда без облака: при зависшем старте
+       (VPN/нестабильная сеть) пробуем переподключиться автоматически. */
+    Cloud._scheduleRetry(Cloud.localRaw, 8000);
     emitStatus();
   };
 
@@ -758,7 +777,7 @@
       if (res.offline) {
         setDeferred(true);
         Cloud.enabled = false;
-        Cloud._scheduleRetry(Cloud.localRaw);
+        Cloud._scheduleRetry(Cloud.localRaw, 8000);
         emitStatus();
         return res;
       }
@@ -774,6 +793,27 @@
         /* Сервер отличается от локального: _pullNow уже сохранил бэкап,
            перезагрузимся в безопасный момент на серверный сейв. */
         Cloud.resolveConflict();
+        emitStatus();
+        return res;
+      }
+      /* Догрузили серверный сейв после таймаута/офлайна на старте, а в
+         памяти уже другая игра (например, новый локальный прогресс или
+         пустой старт на втором устройстве) — применяем серверный сейв
+         перезагрузкой, иначе следующее сохранение может его затереть. */
+      if (res && res.save && !res.pushLocal) {
+        let runningRaw = '';
+        try {
+          if (Sky.State && Sky.State.game) runningRaw = JSON.stringify(Sky.State.game);
+        } catch (e) { runningRaw = ''; }
+        const running = parseSave(runningRaw);
+        if (running && !sameSave(running, res.save)) {
+          try { writeSaveLocal(saveKeyName(), JSON.stringify(res.save)); } catch (e) { /* ignore */ }
+          writeLS(FORCE_SERVER_KEY, '1');
+          markAutoPlayIfInGame();
+          emitStatus();
+          scheduleReload(500);
+          return Object.assign({}, res, { applied: true, reloadScheduled: true });
+        }
       }
       emitStatus();
       return res;
@@ -783,7 +823,7 @@
       Cloud.enabled = false;
       Cloud.offline = true;
       Cloud._lastError = 'offline';
-      Cloud._scheduleRetry(Cloud.localRaw);
+      Cloud._scheduleRetry(Cloud.localRaw, 8000);
       emitStatus();
       return { ok: false, offline: true, error: 'reconnect_failed' };
     });
@@ -923,6 +963,7 @@
         Cloud.save = serverSave;
         const serverRaw = JSON.stringify(serverSave);
         Cloud.localRaw = serverRaw;
+        writeSaveLocal(saveKeyName(), serverRaw);
         Cloud._lastPushed = serverRaw;
         metaWrite(Cloud.rev, Cloud.updatedAt);
         emitStatus();
@@ -973,6 +1014,10 @@
       Cloud.save = serverSave;
       const serverRaw = JSON.stringify(serverSave);
       Cloud.localRaw = serverRaw;
+      /* Сразу кладём серверный сейв в локальный кэш: даже если следующий
+         запуск/перезагрузка пройдёт без сети, прогресс с другого устройства
+         всё равно откроется. */
+      writeSaveLocal(saveKeyName(), serverRaw);
       Cloud._lastPushed = serverRaw;
       metaWrite(Cloud.rev, Cloud.updatedAt);
       emitStatus();
@@ -989,7 +1034,7 @@
       Cloud._lastError = 'offline';
       Cloud.enabled = false;
       setDeferred(true);
-      Cloud._scheduleRetry(Cloud.localRaw);
+      Cloud._scheduleRetry(Cloud.localRaw, 8000);
       emitStatus();
       return Cloud._offlineResult();
     });
@@ -1213,11 +1258,14 @@
 
   /* Retry не запоминает старый снимок: в момент срабатывания всегда берётся
      актуальный _dirty/localRaw (иначе терялись изменения после ошибки). */
-  Cloud._scheduleRetry = function (raw) {
+  Cloud._scheduleRetry = function (raw, firstDelay) {
     if (Cloud._retry) return;
     if (!(raw || Cloud._dirty || Cloud.localRaw || Cloud._deferred)) return;
     const attempt = Cloud._retryAttempt || 0;
-    const delay = Math.min(RETRY_DELAY * Math.pow(2, attempt), RETRY_MAX_DELAY);
+    const override = Number(firstDelay);
+    const delay = (Number.isFinite(override) && override > 0)
+      ? Math.max(1000, Math.min(override, RETRY_MAX_DELAY))
+      : Math.min(RETRY_DELAY * Math.pow(2, attempt), RETRY_MAX_DELAY);
     Cloud._retryAttempt = attempt + 1;
     Cloud._retry = setTimeout(function () {
       Cloud._retry = 0;
@@ -1237,6 +1285,7 @@
        выключенном облаке актуальный снимок будет отправлен позже. */
     Cloud.localRaw = raw;
     if (!Cloud.enabled) {
+      if (Cloud._deferred) Cloud._scheduleRetry(raw, 8000);
       emitStatus();
       return;
     }
@@ -1280,7 +1329,12 @@
     if (Cloud._resolving) return;
     Cloud._resolving = true;
     const local = Cloud._dirty || Cloud.localRaw;
-    if (local) backupConflict(local);
+    /* Если локальный бэкап уже снят в noteServerWins/_pushNow, не затираем
+       его только что подтянутым серверным сейвом. */
+    const backupWasTaken = !!(Cloud._conflictLocalRaw &&
+      readLS(CONFLICT_KEY) === Cloud._conflictLocalRaw);
+    if (local && !backupWasTaken) backupConflict(local);
+    Cloud._conflictLocalRaw = '';
     clearRetry();
     clearQueueTimer();
     Cloud._dirty = null;
@@ -1290,9 +1344,10 @@
        включит облако. */
     Cloud.enabled = false;
     writeLS(FORCE_SERVER_KEY, '1');
+    markAutoPlayIfInGame();
     try {
       Sky.Bus.emit('cloud:conflict-resolved', {
-        rev: Cloud.rev, backupKey: CONFLICT_KEY, backedUp: !!local
+        rev: Cloud.rev, backupKey: CONFLICT_KEY, backedUp: !!(local || backupWasTaken)
       });
     } catch (e) { /* ignore */ }
     if (Sky.UI && Sky.UI.toast) {
@@ -1607,6 +1662,14 @@
       if (Cloud.enabled || Cloud._deferred) Cloud.flush();
       emitStatus();
     });
+    /* Возврат в WebView/на вкладку после переключения VPN или из фона. */
+    const resume = function () {
+      if (Cloud._deferred && !(typeof document !== 'undefined' && document.hidden)) {
+        Cloud.flush();
+      }
+    };
+    window.addEventListener('pageshow', resume);
+    window.addEventListener('focus', resume);
   };
 
   /* Авторизация для серверных ПвП-маршрутов: те же данные, что уходят

@@ -29,6 +29,16 @@
     catch (e) { return null; }
   }
 
+  const TG_SESSION_KEY = 'skyname_tg_init_v1';
+  function tgSessionInit() {
+    try { return String(sessionStorage.getItem(TG_SESSION_KEY) || ''); }
+    catch (e) { return ''; }
+  }
+  function tgSessionSave(raw) {
+    try { if (raw) sessionStorage.setItem(TG_SESSION_KEY, String(raw)); }
+    catch (e) { /* ignore */ }
+  }
+
   function telegramLaunchContext() {
     try {
       const hash = String((window.location && window.location.hash) || '');
@@ -40,6 +50,10 @@
       const tg = telegramWebApp();
       if (tg && typeof tg.initData === 'string' && tg.initData) return true;
     } catch (e) { /* ignore */ }
+    /* Перезагрузка внутри Telegram WebView (например, после подтягивания
+       облачного сейва) может потерять hash — initData держим в sessionStorage
+       этой вкладки/WebView. */
+    if (tgSessionInit()) return true;
     return false;
   }
 
@@ -63,8 +77,8 @@
   function telegramRawInitDataFromUrl() {
     const params = telegramLaunchParams();
     const value = params.tgWebAppData;
-    if (typeof value !== 'string' || !value) return '';
-    return value.trim();
+    if (typeof value === 'string' && value.trim()) return value.trim();
+    return tgSessionInit().trim();
   }
 
   function parseTelegramUserId(raw) {
@@ -264,6 +278,7 @@
         this.tgInitData = (tg && typeof tg.initData === 'string' && tg.initData)
           ? tg.initData
           : telegramRawInitDataFromUrl();
+        if (this.tgInitData) tgSessionSave(this.tgInitData);
         this.tgUserId = parseTelegramUserId(this.tgInitData);
         if (tg) {
           try { if (typeof tg.ready === 'function') tg.ready(); } catch (e) { /* ignore */ }
@@ -275,7 +290,14 @@
           this._syncTelegramViewport(tg);
         }
         this.applyPlatformMode();
-        await this.verifyLaunch();
+        if (this.tgInitData) {
+          /* Проверка /tg/auth идёт в фоне и не держит загрузку: при нестабильной
+             сети/переключении VPN запрос может зависнуть, а initData всё равно
+             проверит сам сервер на /save/get и /save/put. */
+          this.tgVerifyPromise = this.verifyLaunch().catch(function () { return null; });
+        } else {
+          await this.verifyLaunch();
+        }
         return this.id;
       }
 
@@ -446,8 +468,9 @@
       const raw = this.tgInitData || (function () {
         try {
           const tg = telegramWebApp();
-          return (tg && typeof tg.initData === 'string') ? tg.initData : '';
-        } catch (e) { return ''; }
+          if (tg && typeof tg.initData === 'string' && tg.initData) return tg.initData;
+        } catch (e) { /* ignore */ }
+        return telegramRawInitDataFromUrl();
       })();
       if (!raw) {
         this.authError = 'missing_init';
@@ -456,7 +479,7 @@
       const base = this.paymentsUrl || (window.location && window.location.origin) || '';
       try {
         const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
-        const timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 5000);
+        const timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 3500);
         let res;
         try {
           res = await fetch(base + '/tg/auth', {

@@ -222,6 +222,15 @@ async function serverTests() {
       r.status === 200 && r.json.ok === true && r.json.save &&
       r.json.save.name === 'ТГТестовый001', r.json && r.json.save && r.json.save.name);
 
+    /* Второе устройство, тот же Telegram ID, но другой запуск (query_id):
+       должно получить тот же облачный сейв tg:<id>. */
+    const secondDeviceInit = makeInitData(BOT_TOKEN, null, { nowMs, queryId: 'SECONDDEVICE' });
+    r = await postJson('/save/get', { tg: { initData: secondDeviceInit } });
+    ok('/save/get tg: другое устройство с тем же Telegram ID получает тот же сейв',
+      r.status === 200 && r.json.ok === true && r.json.save &&
+      r.json.save.name === 'ТГТестовый001' &&
+      (r.json.save.resources || {}).gold === 500, r.json && r.json.save && r.json.save.name);
+
     const otherInit = makeInitData(BOT_TOKEN, { id: 777001, first_name: 'Другой' }, { nowMs });
     r = await postJson('/save/get', { tg: { initData: otherInit } });
     ok('/save/get tg: второй игрок не видит чужой сейв',
@@ -447,6 +456,7 @@ async function clientTests() {
     const env = loadPlatform();
     const P = env.Platform;
     await P.init();
+    if (P.tgVerifyPromise) await P.tgVerifyPromise;
     ok('client Platform: id=telegram, isTelegramContext, tgUserId',
       P.id === 'telegram' && P.isTelegramContext() === true &&
       P.isVkContext() === false && P.tgUserId === USER_ID, {
@@ -488,6 +498,7 @@ async function clientTests() {
     /* Нет initData -> понятная ошибка запуска. */
     P.tgInitData = '';
     env.fake.webApp.initData = '';
+    env.ctx.location.hash = '';
     const miss = await P.verifyTelegramLaunch();
     ok('client Platform: нет initData -> missing_init',
       miss.ok === false && miss.error === 'missing_init' && P.authError === 'missing_init', miss);
@@ -512,7 +523,19 @@ async function clientTests() {
       });
   }
 
-  /* Platform: сервер отклонил initData -> invalid_init. */
+  /* Platform: зависший /tg/auth (VPN/нестабильная сеть) не блокирует старт:
+     initData уйдёт на /save/*, а сервер проверит его там. */
+  {
+    const env = loadPlatform({ fetch: function () { return new Promise(function () {}); } });
+    const t0 = Date.now();
+    await env.Platform.init();
+    ok('client Platform: зависший /tg/auth не блокирует запуск',
+      env.Platform.id === 'telegram' && (Date.now() - t0) < 1000 &&
+      !!env.Platform.tgVerifyPromise && env.Platform.authError === '',
+      { id: env.Platform.id, ms: Date.now() - t0, hasVerify: !!env.Platform.tgVerifyPromise });
+  }
+
+  /* Platform: сервер отклонил initData -> invalid_init (фоновая проверка). */
   {
     const env = loadPlatform({
       fetch: function () {
@@ -520,8 +543,31 @@ async function clientTests() {
       }
     });
     await env.Platform.init();
+    if (env.Platform.tgVerifyPromise) await env.Platform.tgVerifyPromise;
     ok('client Platform: 403 от /tg/auth -> invalid_init',
       env.Platform.authError === 'invalid_init');
+  }
+
+  /* Platform: initData переживает reload без hash (sessionStorage этой вкладки). */
+  {
+    const session = {};
+    const env = loadPlatform({ noTelegramObject: true });
+    env.ctx.sessionStorage = {
+      getItem(k) { return Object.prototype.hasOwnProperty.call(session, k) ? session[k] : null; },
+      setItem(k, v) { session[k] = String(v); },
+      removeItem(k) { delete session[k]; }
+    };
+    await env.Platform.init();
+    if (env.Platform.tgVerifyPromise) await env.Platform.tgVerifyPromise;
+    env.ctx.location.hash = '';
+    env.ctx.Sky.Platform = null;
+    const env2 = loadPlatform({ noTelegramObject: true, hash: '' });
+    env2.ctx.sessionStorage = env.ctx.sessionStorage;
+    await env2.Platform.init();
+    ok('client Platform: reload без hash берёт initData из sessionStorage',
+      env2.Platform.id === 'telegram' && env2.Platform.tgInitData === env.initData &&
+      env2.Platform.tgUserId === USER_ID,
+      { id: env2.Platform.id, uid: env2.Platform.tgUserId, hasInit: !!env2.Platform.tgInitData });
   }
 
   /* Cloud: режим tg, authPayload и тела запросов. */
@@ -651,6 +697,154 @@ async function clientTests() {
       res && res.ok === false && res.reason === 'name_taken' && puts.length === 1 &&
       env.Sky.State.game.name === 'ЧужоеИмя' && C._lastError === 'name_taken',
       { res: res, puts: puts.length, stateName: env.Sky.State.game.name, err: C._lastError });
+  }
+
+  /* Cloud TG: таймаут /save/get на старте (VPN/сеть) -> cancelInit планирует
+     retry; reconnect подтягивает сейв tg:<id> с другого устройства, кладёт
+     его в локальный кэш, сохраняет локальный бэкап и перезагружает игру. */
+  {
+    const localSave = makeSave({
+      name: 'Игрок1111111111',
+      resources: { gold: 50, elixir: 500, dark: 0, gems: 100 }
+    });
+    const serverSave = makeSave({
+      name: 'Игрок2222222222',
+      resources: { gold: 777, elixir: 500, dark: 0, gems: 100 }
+    });
+    const localRaw = JSON.stringify(localSave);
+    let phase = 1;
+    let pendingGet = null;
+    const env = loadCloudEnv({
+      fetch: function (req) {
+        if (req.url.indexOf('/save/get') >= 0) {
+          if (phase === 1) {
+            return new Promise(function (resolve) {
+              pendingGet = function () {
+                resolve({ status: 200, json: function () {
+                  return Promise.resolve({ ok: true, save: null, rev: 0, credited: 0 });
+                } });
+              };
+            });
+          }
+          return Promise.resolve({ status: 200, json: function () {
+            return Promise.resolve({
+              ok: true, save: serverSave, rev: 7,
+              updated_at: '2026-12-19T12:00:00.000Z', credited: 0
+            });
+          } });
+        }
+        return Promise.resolve({ status: 200, json: function () { return Promise.resolve({ ok: true }); } });
+      }
+    });
+    const C = env.Cloud;
+    const initP = C.init(localRaw);
+    await Promise.resolve();
+    C.cancelInit();
+    ok('client Cloud tg: cancelInit планирует автоматический reconnect',
+      C._deferred === true && !!C._retry,
+      { deferred: C._deferred, retry: C._retry });
+    if (pendingGet) pendingGet();
+    await initP;
+
+    /* Игрок уже в деревне (лоадер скрыт) — после reload автозапуск. */
+    env.win.document.getElementById = function (id) {
+      return id === 'loader'
+        ? { classList: { contains: function (c) { return c === 'hidden'; } } }
+        : null;
+    };
+    const session = {};
+    env.win.sessionStorage = {
+      getItem(k) { return Object.prototype.hasOwnProperty.call(session, k) ? session[k] : null; },
+      setItem(k, v) { session[k] = String(v); },
+      removeItem(k) { delete session[k]; }
+    };
+    phase = 2;
+    await C.flush();
+    await new Promise(function (r) { setTimeout(r, 10); });
+    const savedKeys = env.win.localStorage._m;
+    const cached = JSON.parse(savedKeys[env.Sky.Config.SAVE_KEY] || 'null');
+    const conflictRaw = savedKeys['skyname_cloud_conflict_v1'] || '';
+    const getReq = env.requests.filter(function (r) { return r.url.indexOf('/save/get') >= 0; }).pop();
+    ok('client Cloud tg: reconnect подтягивает серверный сейв после таймаута',
+      !!cached && cached.resources && cached.resources.gold === 777 &&
+      cached.name === 'Игрок2222222222' &&
+      savedKeys['skyname_cloud_force_server_v1'] === '1' &&
+      C.conflict === true &&
+      !!getReq && getReq.body && getReq.body.tg &&
+      getReq.body.tg.initData === env.Sky.Platform.tgInitData,
+      { gold: cached && cached.resources && cached.resources.gold, force: savedKeys['skyname_cloud_force_server_v1'] });
+    ok('client Cloud tg: локальный бэкап не затёрт серверным сейвом',
+      conflictRaw === localRaw, { conflictHead: conflictRaw.slice(0, 80), localHead: localRaw.slice(0, 80) });
+    ok('client Cloud tg: после подтягивания сейва выставлен автозапуск игры',
+      session.skyname_cloud_autoplay_v1 === '1', session);
+  }
+
+  /* Cloud TG: на втором устройстве локального сейва не было — reconnect
+     применяет серверный сейв (без ложного конфликта и перезаписи). */
+  {
+    const serverSave = makeSave({
+      name: 'Игрок3333333333',
+      resources: { gold: 888, elixir: 500, dark: 0, gems: 100 }
+    });
+    const freshSave = makeSave({
+      name: 'Игрок4444444444',
+      resources: { gold: 1000, elixir: 1000, dark: 0, gems: 100 }
+    });
+    let phase = 1;
+    let pendingGet = null;
+    const env = loadCloudEnv({
+      fetch: function (req) {
+        if (req.url.indexOf('/save/get') >= 0) {
+          if (phase === 1) {
+            return new Promise(function (resolve) {
+              pendingGet = function () {
+                resolve({ status: 200, json: function () {
+                  return Promise.resolve({ ok: true, save: null, rev: 0, credited: 0 });
+                } });
+              };
+            });
+          }
+          return Promise.resolve({ status: 200, json: function () {
+            return Promise.resolve({
+              ok: true, save: serverSave, rev: 4,
+              updated_at: '2026-12-19T12:00:00.000Z', credited: 0
+            });
+          } });
+        }
+        return Promise.resolve({ status: 200, json: function () { return Promise.resolve({ ok: true }); } });
+      }
+    });
+    const C = env.Cloud;
+    env.Sky.State = { game: freshSave, _writeLocal: function () {} };
+    const initP = C.init(null);
+    await Promise.resolve();
+    C.cancelInit();
+    if (pendingGet) pendingGet();
+    await initP;
+    env.win.document.getElementById = function (id) {
+      return id === 'loader'
+        ? { classList: { contains: function (c) { return c === 'hidden'; } } }
+        : null;
+    };
+    const session = {};
+    env.win.sessionStorage = {
+      getItem(k) { return Object.prototype.hasOwnProperty.call(session, k) ? session[k] : null; },
+      setItem(k, v) { session[k] = String(v); },
+      removeItem(k) { delete session[k]; }
+    };
+    phase = 2;
+    const applyRes = await C.flush();
+    await new Promise(function (r) { setTimeout(r, 10); });
+    const savedKeys = env.win.localStorage._m;
+    const cached = JSON.parse(savedKeys[env.Sky.Config.SAVE_KEY] || 'null');
+    ok('client Cloud tg: второй девайс без локального сейва получает серверный',
+      applyRes && applyRes.applied === true &&
+      !!cached && cached.resources && cached.resources.gold === 888 &&
+      savedKeys['skyname_cloud_force_server_v1'] === '1' &&
+      session.skyname_cloud_autoplay_v1 === '1',
+      { res: applyRes && { applied: applyRes.applied, rev: applyRes.rev },
+        gold: cached && cached.resources && cached.resources.gold,
+        force: savedKeys['skyname_cloud_force_server_v1'], autoplay: session.skyname_cloud_autoplay_v1 });
   }
 
   /* Cloud: нет initData -> облако не создаёт web-аккаунт. */
