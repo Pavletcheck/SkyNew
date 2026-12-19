@@ -146,7 +146,28 @@
     }
 
     // даём браузеру отрисовать надпись «Обновляем игру…»
-    setTimeout(() => { location.replace(target); }, 60);
+    setTimeout(() => {
+      try { location.replace(target); }
+      catch (e) {
+        try { location.href = target; } catch (e2) { /* ниже — страховка */ }
+      }
+    }, 60);
+
+    /* Страховка для WebView/iOS: если переход почему-то не случился, не
+       оставляем игрока навсегда на экране «Обновляем игру…». Снимаем оверлей
+       и продолжаем обычный запуск (TRY_KEY уже не даст цикл перезагрузок). */
+    setTimeout(() => {
+      try {
+        const loader = document.getElementById('loader');
+        if (loader) loader.classList.remove('is-updating');
+      } catch (e) { /* ignore */ }
+      notifyFailed();
+      try {
+        if (window.Sky && typeof Sky.boot === 'function') {
+          Promise.resolve(Sky.boot()).catch(function () { /* ignore */ });
+        }
+      } catch (e) { /* ignore */ }
+    }, 6000);
   }
 
   function inBattle() {

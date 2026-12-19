@@ -1133,8 +1133,8 @@ function clientTests() {
       /activeView === 'quests' \? onboardCardHTML\(\) : ''/.test(progressSrc) &&
       /if \(!info \|\| !info\.active \|\| info\.completed\) return ''/.test(progressSrc));
     ok('index.html: retention.js подключён с текущей версией, версия не менялась',
-      indexSrc.includes('js/core/retention.js?v=20261218-10') &&
-      JSON.parse(fs.readFileSync(path.join(ROOT, 'version.json'), 'utf8')).version === '20261218-10');
+      indexSrc.includes('js/core/retention.js?v=20261218-11') &&
+      JSON.parse(fs.readFileSync(path.join(ROOT, 'version.json'), 'utf8')).version === '20261218-11');
   }
 
   /* --- уведомление о первой неделе через очередь --- */

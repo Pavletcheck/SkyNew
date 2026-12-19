@@ -21,7 +21,7 @@
  */
 'use strict';
 
-const SHELL_VERSION = '20261218-10';
+const SHELL_VERSION = '20261218-11';
 const SHELL_CACHE = 'skyname-shell-' + SHELL_VERSION;
 const RUNTIME_CACHE = 'skyname-runtime-v1';
 
@@ -260,6 +260,27 @@ async function handleNavigate(request) {
   }
 }
 
+/* Если страница/HTML осталась от прошлой версии и просит скрипт со старым
+   ?v=, которого уже нет в текущем shell-кэше, а сети нет — отдаём тот же файл
+   из текущего кэша без учёта query. Иначе игра могла не запуститься из-за
+   504 на список скриптов при рассинхроне версий HTML и SW. */
+async function matchCachedByPathname(url) {
+  try {
+    const cache = await caches.open(SHELL_CACHE);
+    const keys = await cache.keys();
+    const targetPath = url.pathname;
+    for (const req of keys) {
+      try {
+        const u = new URL(req.url, self.location.href);
+        if (u.pathname !== targetPath) continue;
+        const hit = await cache.match(req);
+        if (hit) return hit;
+      } catch (e) { /* ignore */ }
+    }
+  } catch (e) { /* ignore */ }
+  return null;
+}
+
 async function cacheFirstShell(request, url) {
   const cache = await caches.open(SHELL_CACHE);
   const cached = await cache.match(request);
@@ -269,6 +290,8 @@ async function cacheFirstShell(request, url) {
     if (res && res.ok && res.status === 200) await cachePutOk(cache, url.href, res);
     return res;
   } catch (e) {
+    const alt = await matchCachedByPathname(url);
+    if (alt) return alt;
     return offlineResponse() || Response.error();
   }
 }
