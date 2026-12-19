@@ -43567,5 +43567,36 @@
     ]
    }
   }
+ },
+ "holiday_tree": {
+  "note": "Holiday village tree overlay: base + calm static glow + looping glow phases; draw at anchor with draw rect 140x186 (anchor 70,170). Lazy-loaded on demand.",
+  "canvas": [
+   560,
+   744
+  ],
+  "draw": {
+   "w": 140,
+   "h": 186,
+   "ax": 70.0,
+   "ay": 170.0
+  },
+  "anchor": [
+   280.0,
+   680.0
+  ],
+  "period_ms": 2400,
+  "frames": 8,
+  "base": "assets3d/holiday_tree/tree_base.webp",
+  "calm": "assets3d/holiday_tree/tree_calm.webp",
+  "glow": [
+   "assets3d/holiday_tree/tree_glow_0.webp",
+   "assets3d/holiday_tree/tree_glow_1.webp",
+   "assets3d/holiday_tree/tree_glow_2.webp",
+   "assets3d/holiday_tree/tree_glow_3.webp",
+   "assets3d/holiday_tree/tree_glow_4.webp",
+   "assets3d/holiday_tree/tree_glow_5.webp",
+   "assets3d/holiday_tree/tree_glow_6.webp",
+   "assets3d/holiday_tree/tree_glow_7.webp"
+  ]
  }
 }

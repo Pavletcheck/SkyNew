@@ -1,0 +1,230 @@
+{
+ "canvas": [
+  560,
+  744
+ ],
+ "anchor": [
+  280.0,
+  680.0
+ ],
+ "px_per_unit": 312.0,
+ "camera": {
+  "type": "ORTHO",
+  "azimuth_deg": 45.0,
+  "elevation_deg": 38.68218745348944,
+  "mirror_x": false,
+  "ortho_scale": 2.3846153846153846
+ },
+ "flip_x_on_export": false,
+ "outline": "#2b2338",
+ "bulbs": [
+  {
+   "x": 354.1,
+   "y": 230.45,
+   "r": 12.17,
+   "color": "#ffd257",
+   "key": "gold",
+   "phase": 0.0,
+   "order": 0
+  },
+  {
+   "x": 371.47,
+   "y": 210.15,
+   "r": 12.17,
+   "color": "#ff6b8a",
+   "key": "orn_pink",
+   "phase": 1.041,
+   "order": 1
+  },
+  {
+   "x": 341.1,
+   "y": 192.82,
+   "r": 12.17,
+   "color": "#7fd8ff",
+   "key": "orn_cyan",
+   "phase": 1.212,
+   "order": 2
+  },
+  {
+   "x": 193.92,
+   "y": 237.62,
+   "r": 12.17,
+   "color": "#ff5f6d",
+   "key": "orn_red",
+   "phase": 3.594,
+   "order": 5
+  },
+  {
+   "x": 159.0,
+   "y": 272.89,
+   "r": 12.17,
+   "color": "#ffd257",
+   "key": "gold",
+   "phase": 5.01,
+   "order": 6
+  },
+  {
+   "x": 169.01,
+   "y": 315.5,
+   "r": 12.17,
+   "color": "#ff6b8a",
+   "key": "orn_pink",
+   "phase": 5.326,
+   "order": 7
+  },
+  {
+   "x": 184.93,
+   "y": 354.76,
+   "r": 12.17,
+   "color": "#7fd8ff",
+   "key": "orn_cyan",
+   "phase": 6.088,
+   "order": 8
+  },
+  {
+   "x": 236.14,
+   "y": 375.48,
+   "r": 12.17,
+   "color": "#8dff9e",
+   "key": "orn_green",
+   "phase": 7.356,
+   "order": 9
+  },
+  {
+   "x": 286.88,
+   "y": 388.96,
+   "r": 12.17,
+   "color": "#b48cff",
+   "key": "orn_violet",
+   "phase": 7.504,
+   "order": 10
+  },
+  {
+   "x": 339.43,
+   "y": 388.83,
+   "r": 12.17,
+   "color": "#ff5f6d",
+   "key": "orn_red",
+   "phase": 8.638,
+   "order": 11
+  },
+  {
+   "x": 386.04,
+   "y": 382.39,
+   "r": 12.17,
+   "color": "#ffd257",
+   "key": "gold",
+   "phase": 9.579,
+   "order": 12
+  },
+  {
+   "x": 416.01,
+   "y": 361.5,
+   "r": 12.17,
+   "color": "#ff6b8a",
+   "key": "orn_pink",
+   "phase": 9.791,
+   "order": 13
+  },
+  {
+   "x": 432.11,
+   "y": 337.63,
+   "r": 12.17,
+   "color": "#7fd8ff",
+   "key": "orn_cyan",
+   "phase": 11.167,
+   "order": 14
+  },
+  {
+   "x": 398.71,
+   "y": 286.81,
+   "r": 12.17,
+   "color": "#b48cff",
+   "key": "orn_violet",
+   "phase": 12.206,
+   "order": 16
+  },
+  {
+   "x": 129.13,
+   "y": 374.11,
+   "r": 12.17,
+   "color": "#b48cff",
+   "key": "orn_violet",
+   "phase": 17.275,
+   "order": 22
+  },
+  {
+   "x": 103.53,
+   "y": 408.92,
+   "r": 12.17,
+   "color": "#ff5f6d",
+   "key": "orn_red",
+   "phase": 18.11,
+   "order": 23
+  },
+  {
+   "x": 119.89,
+   "y": 447.55,
+   "r": 12.17,
+   "color": "#ffd257",
+   "key": "gold",
+   "phase": 18.379,
+   "order": 24
+  },
+  {
+   "x": 123.52,
+   "y": 486.92,
+   "r": 12.17,
+   "color": "#ff6b8a",
+   "key": "orn_pink",
+   "phase": 19.785,
+   "order": 25
+  },
+  {
+   "x": 163.94,
+   "y": 513.63,
+   "r": 12.17,
+   "color": "#7fd8ff",
+   "key": "orn_cyan",
+   "phase": 20.242,
+   "order": 26
+  },
+  {
+   "x": 206.84,
+   "y": 539.93,
+   "r": 12.17,
+   "color": "#8dff9e",
+   "key": "orn_green",
+   "phase": 20.826,
+   "order": 27
+  },
+  {
+   "x": 255.54,
+   "y": 556.55,
+   "r": 12.17,
+   "color": "#b48cff",
+   "key": "orn_violet",
+   "phase": 22.19,
+   "order": 28
+  },
+  {
+   "x": 306.32,
+   "y": 549.62,
+   "r": 12.17,
+   "color": "#ff5f6d",
+   "key": "orn_red",
+   "phase": 22.387,
+   "order": 29
+  }
+ ],
+ "star": {
+  "x": 280.0,
+  "y": 88.16,
+  "r": 62.4,
+  "color": "#ffd257"
+ },
+ "garland": {
+  "length": 7.305,
+  "placed": 42
+ }
+}

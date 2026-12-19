@@ -150,15 +150,15 @@ function makeClassList(initial) {
   })();
   ok('sw.js: install не вызывает skipWaiting сам, пока страница не разрешит',
     swInstallBlock.length > 0 && swInstallBlock.indexOf('skipWaiting') < 0);
-  ok('sw.js: SHELL_VERSION = 20261218-11', /SHELL_VERSION\s*=\s*'20261218-11'/.test(sw));
+  ok('sw.js: SHELL_VERSION = 20261218-12', /SHELL_VERSION\s*=\s*'20261218-12'/.test(sw));
 }
 
 /* ================= 3. index.html, версия, RELEASE/build/dev_server ================= */
 {
   const html = read('index.html');
   const version = (JSON.parse(read('version.json')).version || '');
-  ok('version: 20261218-11', version === '20261218-11', version);
-  ok('index: версия 20261218-11', html.indexOf('?v=20261218-11') > 0 && html.indexOf('?v=20261217-8') < 0);
+  ok('version: 20261218-12', version === '20261218-12', version);
+  ok('index: версия 20261218-12', html.indexOf('?v=20261218-12') > 0 && html.indexOf('?v=20261217-8') < 0);
   const tokens = Array.from(new Set((html.match(/[?&]v=([^"'&\s>]+)/g) || []).map(function (s) { return s.slice(3); })));
   ok('index: все ?v= совпадают с version.json', tokens.length > 0 && tokens.every(function (v) { return v === version; }), tokens);
   const escVer = version.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -193,9 +193,9 @@ function makeClassList(initial) {
     /beforeinstallprompt/.test(read('RELEASE.md')) &&
     /Fullscreen API/.test(read('RELEASE.md')) &&
     /landscape|ландшафт/i.test(read('RELEASE.md')));
-  ok('RELEASE.md: новый раздел «Изменения 20261218-11» после шапки (очередь уведомлений + HUD)',
-    /## Изменения 20261218-11/.test(read('RELEASE.md')) &&
-    read('RELEASE.md').indexOf('## Изменения 20261218-11') <
+  ok('RELEASE.md: новый раздел «Изменения 20261218-12» после шапки (очередь уведомлений + HUD)',
+    /## Изменения 20261218-12/.test(read('RELEASE.md')) &&
+    read('RELEASE.md').indexOf('## Изменения 20261218-12') <
       read('RELEASE.md').indexOf('## Изменения 20261217-8') &&
     /enqueueNotice/.test(read('RELEASE.md')) && /hud-bonus-col/.test(read('RELEASE.md')));
   ok('profile.js: кнопки data-act="install" и data-act="fullscreen" в .prof-actions',

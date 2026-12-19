@@ -36,6 +36,7 @@ assets3d/
   sky_fortress/lvlNN/main.webp        10  (10 уровней, 768×768, 4×4)
   charodey_tower/lvlNN/main.webp       10  (10 уровней, 640×640, 3×3)
   airship/lvlNN/main[_s1..3].webp   40  (10 уровней × 4 кадра пропеллера, 768×768)
+  holiday_tree/tree_base.webp + tree_calm.webp + tree_glow_0..7.webp  10 (новогодняя ёлка: база + свечение, 560×744)
   check/wall_joins_1x.png, 2x.png    проверка стыков стены в масштабе 1:1
   atlas/*.webp                       контактные листы
   units_preview.html                 превью войск: сетка, 8 направлений, 4 анимации, 5 тиров, 2D рядом
@@ -317,6 +318,52 @@ for (const b of S.buildings) {
 `build.py` работает только в своих коллекциях (`SkyNew_Cannon`, `SkyNew_Wall`,
 `SkyNew_Archer`, `SkyNew_Storage`, `SkyNew_Units`), не сохраняет .blend и не трогает чужие
 объекты. Headless-запуски идут с `--factory-startup`, живая сцена не затрагивается.
+
+## Новогодняя ёлка (`holiday_tree`) — отдельный ассет события, не здание
+
+3D-ёлка для деревни (рендер Blender 5.3, EEVEE, toon-палитра, контур `#2b2338`,
+камера iso 45°/38.682°, фон прозрачный). Не входит в `levels` манифеста и не
+трогает существующие типы; ключ `holiday_tree` в `assets3d/manifest.json` хранит
+только пути и геометрию (без `levels`), поэтому `build_release` копирует WebP в
+`dist`, а `Sky.Assets` не считает запись зданием.
+
+```
+assets3d/
+  tree_model.py                          модель + рендер (headless Blender, своя коллекция SkyNew_HolidayTree)
+  tools/encode_tree.py                   тень + overlay-фазы + WebP + manifest.holiday_tree + preview
+  holiday_tree/tree_base.webp            база 560×744 RGBA, 45 КБ (4× от 140×186)
+  holiday_tree/tree_calm.webp            статичное спокойное свечение, 18 КБ (reduced-motion / экономия)
+  holiday_tree/tree_glow_0..7.webp       8 фаз гирлянды/звезды, ~18 КБ каждая, петля 2.4 с
+  holiday_tree/tree_scene.blend          сохранённая сцена-исходник (в dist не попадает)
+  preview_tree.png                       превью: день/calm, ночь/фаза и все 8 фаз (в dist не попадает)
+  _raw/holiday_tree/tree_base.png, meta.json   сырой рендер и экранные координаты лампочек/звезды
+```
+
+* **Якорь и размер**: холст 560×744 = 4× от игрового бокса 140×186; основание в
+  `(280,680)` = 4× `(70,170)` (`TREE_BASE_X/Y` в `holiday_fx.js`). В игре рисуется
+  `drawImage(img, px-70, py-170, 140, 186)` — перенос ёлки, `_nyTreeRect` и
+  `test_tree_move.js` не менялись.
+* **Гирлянда**: база содержит ёлку, снег, шары, звезду и провод с лампочками;
+  `tree_calm/tree_glow_*` — только прозрачные overlay-кадры (ореолы лампочек и
+  звезды, яркие ядра, лучи). 8 фаз замкнуты в петлю (целые гармоники по `now`):
+  бегущая волна по спирали + мягкое «дыхание» звезды, без резких вспышек.
+* **Интеграция**: `js/core/holiday_fx.js` → `drawTree()`. Ассет грузится лениво при
+  первом рисовании; пока не загрузился/ошибка — процедурный спрайт. Анимация
+  только при `animAllowed() && qAllows('glow')` (кроссфейд соседних фаз, alpha
+  родителя сохраняется — призрак переноса полупрозрачный); в reduced-motion,
+  без `glow`, при скрытой вкладке или `low` — статичный кадр/декор выключен.
+  `HolidayFX._resetForTests()` сбрасывает загруженные кадры и поколение загрузок.
+* **Вес/SW**: ~205 КБ на весь набор, каждый файл < 96 КБ → ленивый runtime-кэш
+  `sw.js` (`skyname-runtime-v1`) кэширует их по требованию; в precache они не
+  входят. `encode.py` при полной пересборке манифеста сохраняет ключ `holiday_tree`.
+* **Перегенерация**:
+  ```powershell
+  $bl = "C:\Program Files (x86)\Steam\steamapps\common\Blender\blender.exe"
+  & $bl -b --factory-startup --python assets3d\tree_model.py   # рендер базы + meta + .blend (~3 с)
+  python assets3d\tools\encode_tree.py                          # WebP + manifest + preview
+  ```
+* **Проверка**: `node tools/test_tree_asset.js` (манифест, размеры WebP/холста,
+  ленивая загрузка, fallback, кроссфейд, reduced-motion/low/hidden, reset).
 
 ## Ограничения
 

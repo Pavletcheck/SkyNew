@@ -7,6 +7,15 @@
 
 ---
 
+## Изменения 20261218-12 (19.12.2026, 3D-ёлка из Blender в деревне)
+
+- **Новая новогодняя ёлка из Blender:** `assets3d/tree_model.py` (Blender 5.3, EEVEE, toon-палитра, контур `#2b2338`, ортокамера iso 45°/38.682°) — 5 ярусов хвои, снежные шапки, разноцветные шары, золотая звезда, спиральная гирлянда из 42 лампочек. Исходник сцены: `assets3d/holiday_tree/tree_scene.blend`; превью: `assets3d/preview_tree.png`.
+- **Ассеты:** `assets3d/holiday_tree/` — `tree_base.webp` (560×744, 45 КБ), `tree_calm.webp` (18 КБ) и 8 фаз свечения `tree_glow_0..7.webp` (по ~18 КБ); всего ~205 КБ, каждый файл < 96 КБ и лениво кэшируется runtime-кэшем SW без precache. В `assets3d/manifest.json` добавлен ключ `holiday_tree`; `assets3d/tools/encode_tree.py` собирает кадры, `encode.py` сохраняет ключ при полной перекодировке.
+- **Игра (`js/core/holiday_fx.js`):** `drawTree()` рисует базу + кроссфейд соседних фаз по `now` в том же прямоугольнике `140×186` и с тем же якорем `(px-70, py-170)`, что и процедурный спрайт. Анимация только при `animAllowed() && qAllows('glow')`; в reduced-motion/энергосбережении — статичная база + `calm`; при `low`/`document.hidden` декор не рисуется; при загрузке/ошибке — прежний процедурный fallback. Перенос ёлки, `_nyTreeRect` и `village.js` не менялись.
+- **Тесты:** новый `tools/test_tree_asset.js` (35 проверок), полный прогон `node tools/run_all_tests.js --validate` — **43/43**; версия `20261218-12`.
+
+---
+
 ## Изменения 20261218-11 (19.12.2026, iOS/WebView: защита от зависания на обновлении и рассинхрона кэша SW)
 
 - **Экран «Обновляем игру…» больше не может зависнуть навсегда:** `Sky.Update.reloadWithVersion` оборачивает переход в `location.replace` в try/catch с fallback на `location.href`; если через 6 с страница всё ещё жива (навигация в WebView не сработала), оверлей снимается, показывается сообщение и запуск продолжается (`Sky.boot()`), а `TRY_KEY` предотвращает цикл.
@@ -904,3 +913,24 @@ bash /tmp/skynew/server/deploy/install.sh \
    `/health` = `{"ok":true}`. ВК-платежи включены в клиенте; осталось
    подключить «Платежи»/тестировщиков в кабинете ВК, подтвердить тестовую
    покупку и пройти модерацию.
+
+---
+
+## Новогодняя ёлка — 3D-ассет (19.12.2026)
+
+- `assets3d/tree_model.py` (Blender 5.3, EEVEE, toon-палитра, контур `#2b2338`) →
+  `assets3d/tools/encode_tree.py` → `assets3d/holiday_tree/`: `tree_base.webp` (45 КБ,
+  560×744), `tree_calm.webp` (18 КБ) и 8 фаз `tree_glow_0..7.webp` (по ~18 КБ, петля 2.4 с).
+  Всего ~205 КБ; каждый файл < 96 КБ, поэтому ленивый runtime-кэш SW (`skyname-runtime-v1`)
+  их подхватывает без precache. Превью: `assets3d/preview_tree.png`, исходник сцены:
+  `assets3d/holiday_tree/tree_scene.blend` (в dist не копируются).
+- `js/core/holiday_fx.js`: `drawTree()` рисует базу + кроссфейд соседних фаз по `now`
+  в том же прямоугольнике `140×186` и с тем же якорем `(px-70, py-170)`, что и процедурный
+  спрайт (перенос ёлки, `_nyTreeRect` и `test_tree_move` не менялись). Анимация только при
+  `animAllowed() && qAllows('glow')`; в reduced-motion — статичная база + `calm`; при `low`,
+  `document.hidden` декор не рисуется; при ошибке/загрузке — прежний процедурный fallback.
+  `_resetForTests()` сбрасывает загруженные кадры. Манифест: ключ `holiday_tree` в
+  `assets3d/manifest.json` (без `levels`, `encode.py` его сохраняет).
+- Тесты: `test_tree_asset` (35), `test_ny_visuals` (84), `test_tree_move` (31),
+  `test_quality` (42), `test_pwa` (102), `test_events` (139) — зелёные;
+  `build_release --allow-large` кладёт 10 WebP в `dist/assets3d/holiday_tree/` и проходит проверки.

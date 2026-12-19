@@ -811,10 +811,121 @@
     return treeSprite;
   }
 
+  /* --- 3D-ассет ёлки (assets3d/holiday_tree, ключ holiday_tree в assets3d/manifest.json):
+     база 560×744 (4× от 140×186, якорь основания 280,680), статичное «спокойное»
+     свечение и 8 фаз гирлянды (петля 2.4 с). Грузится лениво при первом рисовании;
+     пока картинка не готова или при ошибке — процедурный спрайт выше. Анимация фаз
+     только при animAllowed() && qAllows('glow'); в reduced-motion/энергосбережении —
+     статичная база + calm-кадр. --- */
+  const TREE_GLOW_COUNT = 8;
+  const TREE_PERIOD_MS = 2400;
+  const TREE_ASSET_FILES = (function () {
+    const out = ['tree_base.webp', 'tree_calm.webp'];
+    for (let i = 0; i < TREE_GLOW_COUNT; i++) out.push('tree_glow_' + i + '.webp');
+    return out;
+  })();
+  const treeAsset = {
+    gen: 0, started: false, failed: false,
+    base: null, calm: null, glow: [], glowReady: 0
+  };
+
+  function resetTreeAsset() {
+    treeAsset.gen++;
+    treeAsset.started = false;
+    treeAsset.failed = false;
+    treeAsset.base = null;
+    treeAsset.calm = null;
+    treeAsset.glow = [];
+    treeAsset.glowReady = 0;
+  }
+
+  function treeAssetUrl(file) {
+    const rel = 'assets3d/holiday_tree/' + file;
+    try {
+      if (typeof document !== 'undefined' && document && document.baseURI) {
+        return new URL(rel, document.baseURI).href;
+      }
+    } catch (e) { /* ignore */ }
+    return rel;
+  }
+
+  function loadTreeImage(file, gen, done) {
+    try {
+      if (typeof Image !== 'function') { done(null); return; }
+      const img = new Image();
+      if ('decoding' in img) img.decoding = 'async';
+      img.onload = function () { if (gen === treeAsset.gen) done(img); };
+      img.onerror = function () { if (gen === treeAsset.gen) done(null); };
+      img.src = treeAssetUrl(file);
+    } catch (e) { done(null); }
+  }
+
+  function ensureTreeAsset() {
+    if (treeAsset.started || treeAsset.failed) return;
+    treeAsset.started = true;
+    const gen = treeAsset.gen;
+    treeAsset.glow = [];
+    treeAsset.glowReady = 0;
+    loadTreeImage(TREE_ASSET_FILES[0], gen, function (img) {
+      if (!img) { treeAsset.failed = true; return; }   // остаёмся на процедурном спрайте
+      treeAsset.base = img;
+    });
+    loadTreeImage(TREE_ASSET_FILES[1], gen, function (img) {
+      if (img) treeAsset.calm = img;
+    });
+    for (let i = 0; i < TREE_GLOW_COUNT; i++) {
+      (function (idx) {
+        loadTreeImage(TREE_ASSET_FILES[2 + idx], gen, function (img) {
+          if (!img) return;
+          treeAsset.glow[idx] = img;
+          let n = 0;
+          for (let j = 0; j < TREE_GLOW_COUNT; j++) if (treeAsset.glow[j]) n++;
+          treeAsset.glowReady = n;
+        });
+      })(i);
+    }
+  }
+
   /* Рисует ёлку в мировых координатах изометрической сцены (вызывать внутри
      Iso.begin/end, ctx уже в мировых px). Не объект игры: только картинка. */
   function drawTree(ctx, px, py, now) {
     if (!ctx || !decorAllowed()) return;
+    if (!treeAsset.started && !treeAsset.failed) ensureTreeAsset();
+    if (treeAsset.base && typeof ctx.drawImage === 'function') {
+      const dx = px - TREE_BASE_X;
+      const dy = py - TREE_BASE_Y;
+      const baseAlpha = typeof ctx.globalAlpha === 'number' ? ctx.globalAlpha : 1;
+      ctx.drawImage(treeAsset.base, dx, dy, TREE_W, TREE_H);
+      const animate = animAllowed() && qAllows('glow');
+      if (!animate || treeAsset.glowReady < TREE_GLOW_COUNT) {
+        // статичный кадр: спокойное свечение без мерцания (reduced-motion / энергосбережение)
+        if (treeAsset.calm) ctx.drawImage(treeAsset.calm, dx, dy, TREE_W, TREE_H);
+        return;
+      }
+      const tRaw = Number(now);
+      const tMs = isFinite(tRaw) ? ((tRaw % TREE_PERIOD_MS) + TREE_PERIOD_MS) % TREE_PERIOD_MS : 0;
+      const pos = tMs / TREE_PERIOD_MS * TREE_GLOW_COUNT;
+      const i0 = Math.floor(pos) % TREE_GLOW_COUNT;
+      const frac = pos - Math.floor(pos);
+      const a = treeAsset.glow[i0];
+      const b = treeAsset.glow[(i0 + 1) % TREE_GLOW_COUNT];
+      if (!a || !b) {
+        if (treeAsset.calm) ctx.drawImage(treeAsset.calm, dx, dy, TREE_W, TREE_H);
+        return;
+      }
+      // плавный кроссфейд соседних фаз; alpha родителя (призрак при переносе) сохраняем
+      ctx.save();
+      if (frac < 0.999) {
+        ctx.globalAlpha = baseAlpha * (1 - frac);
+        ctx.drawImage(a, dx, dy, TREE_W, TREE_H);
+      }
+      if (frac > 0.001) {
+        ctx.globalAlpha = baseAlpha * frac;
+        ctx.drawImage(b, dx, dy, TREE_W, TREE_H);
+      }
+      ctx.restore();
+      return;
+    }
     const spr = ensureTreeSprite();
     if (!spr || typeof ctx.drawImage !== 'function') return;
     ctx.drawImage(spr, px - TREE_BASE_X, py - TREE_BASE_Y, TREE_W, TREE_H);
@@ -1153,6 +1264,7 @@
       for (const k in sparkCache) delete sparkCache[k];
       treeSprite = null;
       treeSpriteTried = false;
+      resetTreeAsset();
       visualBound = false;
       initialized = false;
       qualityBound = false;

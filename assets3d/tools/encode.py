@@ -589,7 +589,7 @@ def main():
         try:
             with open(out_manifest, encoding="utf-8") as f:
                 old = json.load(f)
-            for k in ("destroyed",):
+            for k in ("destroyed", "holiday_tree"):
                 if old.get(k):
                     manifest[k] = old[k]
         except Exception as exc:
