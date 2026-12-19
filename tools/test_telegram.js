@@ -376,7 +376,7 @@ function loadPlatform(opts) {
   vm.createContext(ctx);
   const files = ['js/platform/platform.js'];
   for (const f of files) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
-  return { ctx, Sky: ctx.Sky, Platform: ctx.Sky.Platform, fake, classes, styleProps, fetchCalls };
+  return { ctx, Sky: ctx.Sky, Platform: ctx.Sky.Platform, fake, classes, styleProps, fetchCalls, initData };
 }
 
 function loadCloudEnv(opts) {
@@ -493,6 +493,23 @@ async function clientTests() {
       miss.ok === false && miss.error === 'missing_init' && P.authError === 'missing_init', miss);
     P.tgInitData = makeInitData(BOT_TOKEN, null, { nowMs: Date.now() });
     env.fake.webApp.initData = P.tgInitData;
+  }
+
+  /* Platform: без telegram-web-app.js (сеть с блокировкой telegram.org) —
+     initData берётся из launch-hash, запуск не блокируется. */
+  {
+    const env = loadPlatform({ noTelegramObject: true });
+    await env.Platform.init();
+    ok('client Platform fallback: initData из hash, id=telegram, auth вызван',
+      env.Platform.id === 'telegram' &&
+      env.Platform.tgInitData === env.initData &&
+      env.Platform.tgUserId === USER_ID &&
+      env.Platform.authError === '' &&
+      env.fetchCalls.some((x) => /\/tg\/auth$/.test(x.url) &&
+        x.body && x.body.initData === env.initData), {
+        id: env.Platform.id, uid: env.Platform.tgUserId,
+        authError: env.Platform.authError, calls: env.fetchCalls.length
+      });
   }
 
   /* Platform: сервер отклонил initData -> invalid_init. */

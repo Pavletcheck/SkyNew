@@ -43,6 +43,30 @@
     return false;
   }
 
+  function telegramLaunchParams() {
+    const out = {};
+    try {
+      const hash = String((window.location && window.location.hash) || '').replace(/^#/, '');
+      const search = String((window.location && window.location.search) || '').replace(/^\?/, '');
+      [search, hash].forEach(function (src) {
+        if (!src) return;
+        let sp;
+        try { sp = new URLSearchParams(src); } catch (e) { return; }
+        sp.forEach(function (value, key) {
+          if (key.indexOf('tgWebApp') === 0 && out[key] == null) out[key] = value;
+        });
+      });
+    } catch (e) { /* ignore */ }
+    return out;
+  }
+
+  function telegramRawInitDataFromUrl() {
+    const params = telegramLaunchParams();
+    const value = params.tgWebAppData;
+    if (typeof value !== 'string' || !value) return '';
+    return value.trim();
+  }
+
   function parseTelegramUserId(raw) {
     try {
       const sp = new URLSearchParams(String(raw || ''));
@@ -50,6 +74,115 @@
       const id = user && user.id != null ? String(user.id) : '';
       return /^\d{1,20}$/.test(id) ? id : '';
     } catch (e) { return ''; }
+  }
+
+  /* Минимальная замена официального telegram-web-app.js: на сети, где
+     telegram.org недоступен, игра всё равно получает initData из launch-hash
+     и может открыть Mini App. Если Telegram-клиент предоставляет
+     TelegramWebviewProxy, базовые команды (ready/expand/цвета/свайпы)
+     отправляются ему. */
+  function createTelegramFallback() {
+    const params = telegramLaunchParams();
+    const raw = telegramRawInitDataFromUrl();
+    let unsafe = {};
+    try {
+      const sp = new URLSearchParams(raw || '');
+      if (sp.get('user')) unsafe = { user: JSON.parse(sp.get('user') || '{}') };
+    } catch (e) { unsafe = {}; }
+    const handlers = {};
+    function postEvent(name, data) {
+      try {
+        const proxy = window.TelegramWebviewProxy;
+        if (proxy && typeof proxy.postEvent === 'function') {
+          proxy.postEvent(name, JSON.stringify(data == null ? {} : data));
+        }
+      } catch (e) { /* ignore */ }
+    }
+    function emit(name, data) {
+      const list = handlers[name] || [];
+      for (let i = 0; i < list.length; i++) {
+        try { list[i](data); } catch (e) { /* ignore */ }
+      }
+    }
+    function viewportHeight() {
+      try {
+        const vv = window.visualViewport;
+        const h = (vv && vv.height > 0) ? vv.height : window.innerHeight;
+        return Number(h) > 0 ? Math.round(Number(h)) : 0;
+      } catch (e) { return 0; }
+    }
+    const webApp = {
+      initData: raw,
+      initDataUnsafe: unsafe,
+      platform: params.tgWebAppPlatform || '',
+      version: params.tgWebAppVersion || '',
+      colorScheme: 'dark',
+      themeParams: {},
+      isExpanded: true,
+      viewportHeight: viewportHeight(),
+      viewportStableHeight: viewportHeight(),
+      safeAreaInset: { top: 0, bottom: 0, left: 0, right: 0 },
+      contentSafeAreaInset: { top: 0, bottom: 0, left: 0, right: 0 },
+      ready: function () { postEvent('web_app_ready'); },
+      expand: function () { this.isExpanded = true; postEvent('web_app_expand'); },
+      close: function () {
+        postEvent('web_app_close');
+        try { if (typeof window.close === 'function') window.close(); } catch (e) { /* ignore */ }
+      },
+      disableVerticalSwipes: function () {
+        postEvent('web_app_setup_swipe_behavior', { allow_vertical_swipe: false });
+      },
+      enableVerticalSwipes: function () {
+        postEvent('web_app_setup_swipe_behavior', { allow_vertical_swipe: true });
+      },
+      enableClosingConfirmation: function () {
+        postEvent('web_app_setup_closing_behavior', { need_confirmation: true });
+      },
+      disableClosingConfirmation: function () {
+        postEvent('web_app_setup_closing_behavior', { need_confirmation: false });
+      },
+      setHeaderColor: function (color) { postEvent('web_app_set_header_color', { color: color }); },
+      setBackgroundColor: function (color) { postEvent('web_app_set_background_color', { color: color }); },
+      onEvent: function (name, fn) {
+        if (typeof fn !== 'function') return;
+        (handlers[name] = handlers[name] || []).push(fn);
+      },
+      offEvent: function (name, fn) {
+        const list = handlers[name] || [];
+        const idx = list.indexOf(fn);
+        if (idx >= 0) list.splice(idx, 1);
+      },
+      BackButton: {
+        isVisible: false,
+        show: function () { this.isVisible = true; postEvent('web_app_setup_back_button', { is_visible: true }); },
+        hide: function () { this.isVisible = false; postEvent('web_app_setup_back_button', { is_visible: false }); },
+        onClick: function (fn) { webApp.onEvent('backButtonClicked', fn); },
+        offClick: function (fn) { webApp.offEvent('backButtonClicked', fn); }
+      }
+    };
+    try {
+      const sync = function () {
+        const h = viewportHeight();
+        if (h > 0) {
+          webApp.viewportHeight = h;
+          webApp.viewportStableHeight = h;
+        }
+        emit('viewportChanged', { isStateStable: true });
+      };
+      if (window && typeof window.addEventListener === 'function') {
+        window.addEventListener('resize', sync);
+        setTimeout(sync, 60);
+      }
+      if (window && window.visualViewport && typeof window.visualViewport.addEventListener === 'function') {
+        window.visualViewport.addEventListener('resize', sync);
+      }
+      if (window && typeof window.addEventListener === 'function') {
+        window.addEventListener('keydown', function (ev) {
+          if (ev && (ev.key === 'Escape' || ev.key === 'Esc')) emit('backButtonClicked', {});
+        });
+      }
+    } catch (e) { /* ignore */ }
+    return webApp;
   }
 
   const P = {
@@ -123,10 +256,14 @@
 
       // Telegram Mini Apps
       if (telegramLaunchContext() || telegramWebApp()) {
-        const tg = telegramWebApp();
+        const tg = telegramWebApp() || createTelegramFallback();
+        if (!window.Telegram) window.Telegram = { WebApp: tg };
+        else if (!window.Telegram.WebApp) window.Telegram.WebApp = tg;
         this.id = 'telegram';
         this.tg = tg;
-        this.tgInitData = (tg && typeof tg.initData === 'string') ? tg.initData : '';
+        this.tgInitData = (tg && typeof tg.initData === 'string' && tg.initData)
+          ? tg.initData
+          : telegramRawInitDataFromUrl();
         this.tgUserId = parseTelegramUserId(this.tgInitData);
         if (tg) {
           try { if (typeof tg.ready === 'function') tg.ready(); } catch (e) { /* ignore */ }
@@ -407,7 +544,10 @@
         setTimeout(() => resolve(false), 6000);
       });
       if (telegramLaunchContext() && !telegramWebApp()) {
-        return add('https://telegram.org/js/telegram-web-app.js');
+        // Официальный telegram-web-app.js не грузим с внешнего домена:
+        // в сетях с блокировкой telegram.org это ломало запуск Mini App.
+        // Минимальный fallback создаётся ниже из launch-hash.
+        return Promise.resolve(false);
       }
       if (!window.YaGames && /(^|\.)yandex\.(ru|com|net)$/.test(host)) {
         return add('https://yandex.ru/games/sdk/v2');

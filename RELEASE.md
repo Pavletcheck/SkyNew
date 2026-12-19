@@ -7,6 +7,14 @@
 
 ---
 
+## Изменения 20261218-8 (19.12.2026, Telegram-запуск без внешнего telegram-web-app.js)
+
+- **Исправлен запуск Telegram Mini App в сетях с блокировкой `telegram.org`:** клиент больше не зависит от загрузки внешнего `https://telegram.org/js/telegram-web-app.js` (на VPS и у пользователя домен недоступен). `Sky.Platform` сам разбирает `tgWebAppData` из launch-hash/query и создаёт минимальный совместимый `Telegram.WebApp` (`initData`, `ready`, `expand`, `disableVerticalSwipes`, цвета, `viewportChanged`/`backButtonClicked`, `TelegramWebviewProxy`, если он есть).
+- **Если официальный объект `Telegram.WebApp` уже присутствует — используется он**; иначе fallback, и `initData` всё равно уходит на `/tg/auth` и в облачные запросы. Это устраняет ложное «Запуск не из Telegram» при пустом `Telegram.WebApp.initData`.
+- **Тесты:** `tools/test_telegram.js` дополнен проверкой fallback-запуска по launch-hash (59 проверок); версия `20261218-8`.
+
+---
+
 ## Изменения 20261218-7 (19.12.2026, Telegram-адаптер на существующем VPS)
 
 - **Серверная авторизация Telegram Mini Apps:** новый модуль `server/telegram.js` проверяет `initData` по HMAC-SHA256 (`WebAppData` → bot token), `signature` (при наличии), `auth_date`, `user.id`; не доверяет `initDataUnsafe`. Добавлен `POST /tg/auth` для проверки запуска и rate limit.
