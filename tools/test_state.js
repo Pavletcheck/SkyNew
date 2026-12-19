@@ -1825,7 +1825,7 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
 }
 
 {
-  // Алтарь героев: найм/улучшение героя заблокированы
+  // Зал героев строго одноуровневый: не улучшается, но прокачка героев работает.
   S.newGame();
   const g = S.game;
   g.obstacles = [];
@@ -1834,18 +1834,14 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   g.resources.elixir = 1e9;
   g.resources.dark = 1e6;
   const altar = S.place('heroes_hall', 0, 0, true).building;
-  const hire = S.upgradeHero('strazh');
   const up = S.upgrade(altar.uid);
-  const blockedHero = S.upgradeHero('ohotnica');
-  ok('Алтарь: улучшение блокирует найм/улучшение героя',
-    hire.ok && up.ok && S.isBuildingUpgrading('heroes_hall') &&
-    !blockedHero.ok && blockedHero.error === 'Зал героев улучшается',
-    { hire, up, blockedHero });
-
-  altar.upEnd = Date.now() - 1;
-  S.tick(true);
-  ok('после улучшения Алтарь снова работает', S.heroAltarLevel() === 2,
-    S.heroAltarLevel());
+  const hire = S.upgradeHero('strazh');
+  ok('Зал героев: строго 1 уровень, улучшение запрещено, герой прокачивается',
+    up && up.ok === false && up.error === 'Максимальный уровень' &&
+    S.maxLevelFor('heroes_hall') === 1 && S.heroAltarLevel() === 1 && hire.ok &&
+    Sky.Data.buildings.heroes_hall.levels.length === 1 &&
+    Sky.Data.buildings.heroes_hall.maxLevel === 1,
+    { up, hire, altar: S.heroAltarLevel() });
 }
 
 // ================= ПвП-матчмейкинг =================

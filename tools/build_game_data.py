@@ -496,14 +496,18 @@ def build_resource(spec) -> dict:
 
 def build_army(spec) -> dict:
     levels = []
+    if spec["id"] == "heroes_hall":
+        # Зал героев строго одноуровневый (утверждённый стартовый: TH1,
+        # 800 HP, 1000 эликсира, 60 с, 1 слот). Прокачка героев идёт в нём,
+        # сам Зал не улучшается.
+        return [{
+            "lvl": 1, "th": HERO_ALTAR_UNLOCK, "hp": 800,
+            "capacity": 1, "cost": 1000, "currency": "elixir", "time": 60,
+        }]
     for row in ARMY_BY_NAME[spec["src"]]:
         th = to_int(row["Требуется TH"])
         if th is None or th > MAX_TH:
             continue
-        if spec["id"] == "heroes_hall":
-            # Алтарь героя открывается вместе с Королём (TH7), даже если
-            # в исходной таблице «Зал героев» стоит с TH4.
-            th = max(th, HERO_ALTAR_UNLOCK)
         lvl = to_int(row["Уровень"])
         entry = {"lvl": lvl, "th": th, "hp": round_hp(to_float(row["HP"]))}
         capacity = to_int(row["Вместимость"])
@@ -518,15 +522,6 @@ def build_army(spec) -> dict:
             spells = parse_extra(row["Доп. параметры"], "Spell Capacity")
             if spells:
                 entry["spellCapacity"] = int(spells)
-        if spec["id"] == "heroes_hall":
-            slots = parse_extra(row["Доп. параметры"], "Hero Slots")
-            entry["capacity"] = int(slots) if slots else 1
-            if lvl == 1:
-                # Утверждённый стартовый Зал героев: доступен с TH1.
-                entry.update({
-                    "lvl": 1, "th": HERO_ALTAR_UNLOCK, "hp": 800,
-                    "capacity": 1, "cost": 1000, "currency": "elixir", "time": 60,
-                })
         if spec["id"] in ("training_yard", "lair"):
             # множитель времени обучения: 1.0 на 1 ур. и -2.5% за уровень
             entry["trainTime"] = round(max(0.6, 1.0 - 0.025 * (lvl - 1)), 2)

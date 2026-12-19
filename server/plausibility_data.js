@@ -389,7 +389,7 @@ module.exports = {
       ]
     },
     "heroes_hall": {
-      "maxLevel": 4,
+      "maxLevel": 1,
       "unlockTH": 1,
       "size": [
         3,
@@ -398,15 +398,9 @@ module.exports = {
       "category": "army",
       "resource": null,
       "th": [
-        1,
-        7,
-        9,
-        10
+        1
       ],
       "capacity": [
-        1,
-        1,
-        1,
         1
       ]
     },

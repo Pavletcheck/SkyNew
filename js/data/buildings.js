@@ -2420,7 +2420,7 @@
     "category": "army",
     "size": [3, 3],
     "unlockTH": 1,
-    "maxLevel": 4,
+    "maxLevel": 1,
     "targets": "ground",
     "range": 0,
     "minRange": 0,
@@ -2439,33 +2439,6 @@
         "cost": 1000,
         "currency": "elixir",
         "time": 60
-      },
-      {
-        "lvl": 2,
-        "th": 7,
-        "hp": 1600,
-        "capacity": 1,
-        "cost": 1500000,
-        "currency": "elixir",
-        "time": 172800
-      },
-      {
-        "lvl": 3,
-        "th": 9,
-        "hp": 2400,
-        "capacity": 1,
-        "cost": 2500000,
-        "currency": "elixir",
-        "time": 259200
-      },
-      {
-        "lvl": 4,
-        "th": 10,
-        "hp": 3200,
-        "capacity": 1,
-        "cost": 2500000,
-        "currency": "elixir",
-        "time": 345600
       }
     ]
   }

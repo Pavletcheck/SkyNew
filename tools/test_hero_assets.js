@@ -119,6 +119,15 @@ const HEROES = ['strazh', 'ohotnica', 'iskrozhrets', 'klinok', 'grozoderzhets'];
   ok('старые аватары unit:king/queen/prince мигрируют на новых героев',
     /unit:king': 'unit:strazh'/.test(read('js/core/save_schema.js')) &&
     /id === 'king'[\s\S]{0,80}id = 'strazh'/.test(read('js/ui/profile.js')));
+  ok('Зал героев строго одноуровневый: maxLevel 1, уровни 2–4 удалены, старые сейвы откатываются',
+    manifest && (function () {
+      const b = JSON.parse(read('js/data/buildings.js').replace(/^[\s\S]*?Sky\.Data\.buildings\s*=\s*/, '').replace(/;\s*\}\)\(\);\s*$/, ''));
+      return b.heroes_hall && b.heroes_hall.maxLevel === 1 &&
+        Array.isArray(b.heroes_hall.levels) && b.heroes_hall.levels.length === 1 &&
+        b.heroes_hall.levels[0].lvl === 1 && b.heroes_hall.levels[0].time === 60 &&
+        b.heroes_hall.levels[0].hp === 800;
+    })() &&
+    /b\.type === 'heroes_hall' \|\| b\.type === 'hero_hall'[\s\S]{0,200}b\.level = 1;/.test(read('js/core/save_schema.js')));
   ok('патруль не показывает восстанавливающихся/улучшающихся героев',
     /heroIsRecovering\(id\)\) continue/.test(village) && /heroIsUpgrading\(id\)\) continue/.test(village));
 }

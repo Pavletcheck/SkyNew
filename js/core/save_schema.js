@@ -388,6 +388,20 @@
     b.x = clampInt(b.x, 0, -1000, 10000);
     b.y = clampInt(b.y, 0, -1000, 10000);
     b.level = clampInt(b.level, 0, 0, 1000);
+    // Зал героев строго одноуровневый: старые сейвы с улучшенным Залом
+    // (ур. 2–4) откатываем к 1 уровню и снимаем незавершённое улучшение.
+    if (b.type === 'heroes_hall' || b.type === 'hero_hall') {
+      if (b.level > 1) {
+        b.level = 1;
+        b.upTo = null;
+        b.upEnd = null;
+        b.upTime = 0;
+      } else if (b.level === 1 && b.upTo != null && b.upTo > 1) {
+        b.upTo = null;
+        b.upEnd = null;
+        b.upTime = 0;
+      }
+    }
     if (b.upTo != null) {
       const upTo = clampInt(b.upTo, 0, 0, 1000);
       b.upTo = upTo > 0 ? upTo : null;
