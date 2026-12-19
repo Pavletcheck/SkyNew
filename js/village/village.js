@@ -1599,7 +1599,7 @@
       return { x: cx, y: cy };
     },
 
-    _lineClear(a, b, campUid) {
+    _lineClear(a, b, campUid, avoidHome) {
       const dx = b.x - a.x, dy = b.y - a.y;
       const steps = Math.max(4, Math.ceil(Math.hypot(dx, dy) * 4));
       for (let i = 1; i < steps; i++) {
@@ -1607,18 +1607,19 @@
         const x = Math.floor(a.x + dx * t);
         const y = Math.floor(a.y + dy * t);
         if (this._pathBlocked(x, y, campUid)) return false;
+        if (avoidHome && this._heroAvoidCell(x, y, avoidHome)) return false;
       }
       return true;
     },
 
-    _smoothPath(points, campUid) {
+    _smoothPath(points, campUid, avoidHome) {
       if (!points || points.length <= 2) return points || [];
       const out = [points[0]];
       let i = 0;
       while (i < points.length - 1) {
         let j = points.length - 1;
         for (; j > i + 1; j--) {
-          if (this._lineClear(points[i], points[j], campUid)) break;
+          if (this._lineClear(points[i], points[j], campUid, avoidHome)) break;
         }
         out.push(points[j]);
         i = j;
@@ -1626,7 +1627,14 @@
       return out;
     },
 
-    findPatrolPath(sx, sy, gx, gy, camp) {
+    // Клетки слишком близко к Залу героев: патрульный маршрут героя их огибает,
+    // чтобы не срезать через Зал и не упираться в его стены.
+    _heroAvoidCell(gx, gy, avoidHome) {
+      if (!avoidHome) return false;
+      return Math.hypot(gx + 0.5 - avoidHome.cx, gy + 0.5 - avoidHome.cy) < avoidHome.minR - 0.15;
+    },
+
+    findPatrolPath(sx, sy, gx, gy, camp, avoidHome) {
       const N = C.GRID, total = N * N;
       const campUid = camp ? camp.uid : null;
       const start = this._openNear(sx, sy, campUid);
@@ -1665,7 +1673,7 @@
             pts.push({ x: (c % N) + 0.5, y: ((c / N) | 0) + 0.5 });
           }
           pts.reverse();
-          return this._smoothPath(pts, campUid);
+          return this._smoothPath(pts, campUid, avoidHome);
         }
         closed[cur] = 1;
         const cx = cur % N, cy = (cur / N) | 0;
@@ -1673,7 +1681,11 @@
           const dx = dirs[d][0], dy = dirs[d][1];
           const nx = cx + dx, ny = cy + dy;
           if (this._pathBlocked(nx, ny, campUid)) continue;
-          if (dx && dy && (this._pathBlocked(cx + dx, cy, campUid) || this._pathBlocked(cx, cy + dy, campUid))) continue;
+          if (avoidHome && this._heroAvoidCell(nx, ny, avoidHome)) continue;
+          if (dx && dy && (this._pathBlocked(cx + dx, cy, campUid) ||
+              this._pathBlocked(cx, cy + dy, campUid) ||
+              (avoidHome && (this._heroAvoidCell(cx + dx, cy, avoidHome) ||
+                this._heroAvoidCell(cx, cy + dy, avoidHome))))) continue;
           const ni = ny * N + nx;
           if (closed[ni]) continue;
           const ng = gScore[cur] + (dx && dy ? 1.414 : 1);
@@ -1840,6 +1852,129 @@
       return out;
     },
 
+    // Домашняя зона героя вокруг Зала героев: кольцо заметно шире
+    // футпринта Зала (раньше герои ходили по прямоугольнику 3×3 и упирались
+    // в сам Зал). Радиус ~5 клеток от центра Зала, но не ближе ~2.9 клетки,
+    // чтобы маршрут всегда огибал Зал и соседние постройки.
+    heroPatrolHome(anchor) {
+      const def = anchor && S.def ? S.def(anchor.type) : null;
+      const size = (def && def.size) || [3, 3];
+      const w = Math.max(2, size[0] || 3), h = Math.max(2, size[1] || 3);
+      const cx = anchor.x + w / 2, cy = anchor.y + h / 2;
+      const minR = Math.max(2.7, Math.max(w, h) / 2 + 1.4);
+      const maxR = Math.max(minR + 1.8, 5.2);
+      return { cx: cx, cy: cy, minR: minR, maxR: maxR, x: anchor.x, y: anchor.y, w: w, h: h };
+    },
+
+    // Свободная точка (центр клетки) в кольце вокруг Зала. Случайные пробы
+    // плюс детерминированный обход свободных клеток, если вокруг плотно.
+    heroPatrolPoint(home, angleHint) {
+      if (!home) return null;
+      const N = C.GRID;
+      const cx = home.cx, cy = home.cy;
+      const baseA = (angleHint != null && isFinite(angleHint)) ? angleHint : Math.random() * Math.PI * 2;
+      const tryCell = (gx, gy) => {
+        if (gx < 1 || gy < 1 || gx >= N - 1 || gy >= N - 1) return null;
+        if (this._pathBlocked(gx, gy, null)) return null;
+        const px = gx + 0.5, py = gy + 0.5;
+        const d = Math.hypot(px - cx, py - cy);
+        if (d < home.minR || d > home.maxR) return null;
+        return { x: px, y: py };
+      };
+      for (let k = 0; k < 28; k++) {
+        const a = baseA + (k === 0 ? 0 : (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.41);
+        const r = home.minR + Math.random() * (home.maxR - home.minR);
+        const gx = Math.floor(cx + Math.cos(a) * r);
+        const gy = Math.floor(cy + Math.sin(a) * r);
+        const p = tryCell(gx, gy);
+        if (p) return p;
+      }
+      const cand = [];
+      const x0 = Math.max(1, Math.floor(cx - home.maxR - 1));
+      const x1 = Math.min(N - 2, Math.ceil(cx + home.maxR + 1));
+      const y0 = Math.max(1, Math.floor(cy - home.maxR - 1));
+      const y1 = Math.min(N - 2, Math.ceil(cy + home.maxR + 1));
+      for (let gy = y0; gy <= y1; gy++) {
+        for (let gx = x0; gx <= x1; gx++) {
+          const p = tryCell(gx, gy);
+          if (p) cand.push(p);
+        }
+      }
+      if (!cand.length) return null;
+      return cand[Math.floor(Math.random() * cand.length)];
+    },
+
+    _updateHeroPatrol(u, dt, speed) {
+      if (!u.target) {
+        let found = null;
+        for (let tries = 0; tries < 8 && !found; tries++) {
+          const p = u.home
+            ? this.heroPatrolPoint(u.home)
+            : this.patrolPoint(u.camp);
+          if (!p) continue;
+          if (Math.hypot(p.x - u.x, p.y - u.y) < 1.0) continue;
+          const seg = this.findPatrolPath(u.x, u.y, p.x, p.y, null, u.home);
+          if (!seg || !seg.length) continue;
+          const last = seg[seg.length - 1];
+          if (Math.hypot(last.x - p.x, last.y - p.y) > 0.65) continue;
+          found = { p: p, seg: seg };
+        }
+        if (!found) { u.wait = 0.5 + Math.random() * 0.8; return; }
+        u.target = found.p;
+        u.path = found.seg;
+        if (u.path.length && Math.hypot(u.path[0].x - u.x, u.path[0].y - u.y) < 0.35) {
+          u.path.shift();
+        }
+        u.pathI = 0;
+        u.stuckT = 0;
+        u.lastX = u.x; u.lastY = u.y;
+      }
+      let tx = u.target.x, ty = u.target.y;
+      if (u.path && u.path.length) {
+        while (u.pathI < u.path.length &&
+               Math.hypot(u.path[u.pathI].x - u.x, u.path[u.pathI].y - u.y) < 0.2) {
+          u.pathI++;
+        }
+        if (u.pathI < u.path.length) {
+          tx = u.path[u.pathI].x;
+          ty = u.path[u.pathI].y;
+        }
+      }
+      const dx = tx - u.x, dy = ty - u.y;
+      const d = Math.hypot(dx, dy);
+      if (d < 0.08) {
+        if (u.path && u.pathI < u.path.length - 1) { u.pathI++; return; }
+        u.x = u.target.x; u.y = u.target.y;
+        u.target = null; u.path = null; u.pathI = 0;
+        u.wait = 0.9 + Math.random() * 3.2;
+        return;
+      }
+      u.dir = Math.atan2(dy, dx);
+      const step = Math.min(d, speed * dt);
+      u.x += dx / d * step;
+      u.y += dy / d * step;
+      // Защита от застревания: если почти не сдвинулись — перевыбираем
+      // маршрут/точку и при необходимости выталкиваем в свободную клетку.
+      const moved = Math.hypot(u.x - u.lastX, u.y - u.lastY);
+      if (dt > 0.001 && moved < speed * dt * 0.35) {
+        u.stuckT = (u.stuckT || 0) + dt;
+      } else {
+        u.stuckT = 0;
+        u.lastX = u.x; u.lastY = u.y;
+      }
+      if (u.stuckT > 1.15) {
+        u.stuckT = 0;
+        u.target = null;
+        u.path = null;
+        u.pathI = 0;
+        if (this._pathBlocked(Math.floor(u.x), Math.floor(u.y), null)) {
+          const op = this._openNear(u.x, u.y, null);
+          u.x = op.x + 0.5; u.y = op.y + 0.5;
+        }
+        u.wait = 0.25 + Math.random() * 0.45;
+      }
+    },
+
     syncPatrol(force) {
       if (Sky.Scenes && Sky.Scenes.currentName && Sky.Scenes.currentName !== 'village') return;
       if (!S.game) return;
@@ -1847,21 +1982,25 @@
       const camps = this.patrolAnchors('airship');
       const hasHero = roster.some((r) => r.hero);
       const altar = hasHero ? this.patrolAnchor('heroes_hall') : null;
+      const heroHome = altar ? this.heroPatrolHome(altar) : null;
       const sig = roster.map((r) => r.id + ':' + r.level).join('|') +
         '|' + camps.map((c) => c.uid + ':' + c.x + ':' + c.y + ':' + c.level).join(',') +
         '|' + (altar ? altar.uid + ':' + altar.x + ':' + altar.y : '-');
       if (!force && sig === this._patrolSig) return;
       this._patrolSig = sig;
-      if (!roster.length || !camps.length) { this.patrol = []; return; }
-
       const campBoxes = [];
       for (const camp of camps) campBoxes.push(this.campBox(camp));
-      if (!campBoxes.length) { this.patrol = []; return; }
+      if (!roster.length || (!campBoxes.length && !heroHome)) { this.patrol = []; return; }
 
       const list = [];
-      const spawn = (r, box, idx) => {
-        const pt = this.patrolPoint(box);
-        list.push({
+      const spawn = (r, box, idx, home) => {
+        const pt = home
+          ? (this.heroPatrolPoint(home, idx * 1.7) || {
+              x: Math.max(0.6, Math.min(C.GRID - 0.6, home.cx + home.minR)),
+              y: Math.max(0.6, Math.min(C.GRID - 0.6, home.cy))
+            })
+          : this.patrolPoint(box);
+        const entry = {
           id: r.id,
           level: r.level || 1,
           hero: !!r.hero,
@@ -1870,10 +2009,17 @@
           dir: Math.random() * Math.PI * 2,
           target: null,
           camp: box,
+          home: home || null,
+          path: null,
+          pathI: 0,
+          stuckT: 0,
+          lastX: pt.x,
+          lastY: pt.y,
           wait: 0.2 + Math.random() * 1.2,
           patrolT: 0,
           seed: idx * 1.71 + Math.random() * 2
-        });
+        };
+        list.push(entry);
         if (Sky.Assets && Sky.Assets.unitFrame) {
           Sky.Assets.unitFrame(r.id, r.level || 1, 'walk', 0, 0);
           Sky.Assets.unitFrame(r.id, r.level || 1, 'idle', 0, 0);
@@ -1883,10 +2029,12 @@
       // Войска делим по всем плацам по кругу — все площадки заполняются
       // одновременно, а не только первая.
       const army = roster.filter((r) => !r.hero);
-      for (let i = 0; i < army.length; i++) spawn(army[i], campBoxes[i % campBoxes.length], i);
+      if (campBoxes.length) {
+        for (let i = 0; i < army.length; i++) spawn(army[i], campBoxes[i % campBoxes.length], i, null);
+      }
       const heroes = roster.filter((r) => r.hero);
-      const heroBox = altar ? this.campBox(altar) : campBoxes[0];
-      for (let i = 0; i < heroes.length; i++) spawn(heroes[i], heroBox, i);
+      const heroBox = altar ? this.campBox(altar) : (campBoxes[0] || null);
+      for (let i = 0; i < heroes.length; i++) spawn(heroes[i], heroBox, i, heroHome);
       this.patrol = list;
     },
 
@@ -1928,6 +2076,7 @@
       for (const u of this.patrol) {
         u.seed += dt * 0.4;
         if (u.wait > 0) { u.wait -= dt; continue; }
+        if (u.hero) { this._updateHeroPatrol(u, dt, speed); continue; }
         // Свободная прогулка: каждый сам выбирает точку на плацу.
         if (!u.target) {
           u.target = this.patrolPoint(u.camp);

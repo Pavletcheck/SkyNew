@@ -78,6 +78,52 @@ ok('патруль: герои привязаны к Залу героев',
   !!hall && V.patrolAnchors('heroes_hall').some(b => b.uid === hall.uid),
   V.patrolAnchors('heroes_hall').length);
 
+{
+  // Патруль героев вокруг Зала: увеличенный радиус, обход Зала, без застревания.
+  S.newGame();
+  const gp = S.game;
+  gp.obstacles = [];
+  S.th().level = 9;
+  S.syncHeroUnlocks();
+  gp.army = {};
+  gp.buildings = gp.buildings.filter(b => b.type === 'citadel' || b.type === 'airship');
+  const hallP = S.place('heroes_hall', 8, 20, true).building;
+  V.syncPatrol(true);
+  const heroesP = V.patrol.filter(u => u.hero);
+  const home = V.heroPatrolHome(hallP);
+  ok('патруль героев: увеличенный радиус вокруг Зала (кольцо ~2.9–5.2 клетки)',
+    !!hallP && heroesP.length === 5 && home.minR >= 2.8 && home.maxR >= 5 &&
+    heroesP.every(u => u.home && u.home.maxR === home.maxR &&
+      !V._pathBlocked(Math.floor(u.x), Math.floor(u.y), null)),
+    { n: heroesP.length, home: home, pos: heroesP.map(u => [u.x, u.y]) });
+  const prevPos = heroesP.map(u => ({ x: u.x, y: u.y }));
+  const moved = heroesP.map(() => 0);
+  const lastTargets = heroesP.map(() => null);
+  const changes = heroesP.map(() => 0);
+  let minD = Infinity, maxD = 0, blockedHits = 0, inHall = 0;
+  for (let i = 0; i < 1800; i++) {
+    V.updatePatrol(0.05);
+    for (let k = 0; k < heroesP.length; k++) {
+      const u = heroesP[k];
+      const d = Math.hypot(u.x - home.cx, u.y - home.cy);
+      if (d < minD) minD = d;
+      if (d > maxD) maxD = d;
+      if (V._pathBlocked(Math.floor(u.x), Math.floor(u.y), null)) blockedHits++;
+      const gx = Math.floor(u.x), gy = Math.floor(u.y);
+      if (gx >= hallP.x && gx < hallP.x + 3 && gy >= hallP.y && gy < hallP.y + 3) inHall++;
+      moved[k] += Math.hypot(u.x - prevPos[k].x, u.y - prevPos[k].y);
+      prevPos[k].x = u.x; prevPos[k].y = u.y;
+      if (u.target && u.target !== lastTargets[k]) { changes[k]++; lastTargets[k] = u.target; }
+    }
+  }
+  ok('патруль героев: 90 с симуляции — не входят в Зал/препятствия и не застревают',
+    blockedHits === 0 && inHall === 0 && moved.every(m => m > 4) &&
+    changes.some(n => n >= 1) && minD >= home.minR - 0.8 &&
+    maxD <= home.maxR + 0.5,
+    { blockedHits: blockedHits, inHall: inHall, moved: moved.map(m => +m.toFixed(1)),
+      changes: changes, minD: +minD.toFixed(2), maxD: +maxD.toFixed(2) });
+}
+
 // Серверное достижение hero1 считает новых героев, а не старых.
 const economy = require(path.join(root, 'server', 'economy.js'));
 const hero1 = economy.catalog.achievementList.find(a => a.id === 'hero1');
