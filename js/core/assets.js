@@ -1322,6 +1322,16 @@
       return best;
     },
 
+    /* Путь к 3D-портрету/иконке обычного войска из манифеста
+       (troop_portraits.units.<id>.{portrait,icon}); иначе — стандартный путь. */
+    unitPortraitPath(id, kind) {
+      const key = kind === 'portrait' ? 'portrait' : 'icon';
+      const block = this.manifest && this.manifest.troop_portraits;
+      const u = block && block.units && block.units[id];
+      if (u && typeof u[key] === 'string' && u[key].indexOf('assets3d/') === 0) return u[key];
+      return id ? 'assets3d/troop_portraits/' + id + '/' + key + '.webp' : '';
+    },
+
     /* Метаданные анимации юнита из манифеста: count/fps/loop. Нужны бою и
        патрулю, чтобы не хардкодить 6 кадров/12 fps у разных юнитов/героев. */
     unitAnimMeta(id, level, anim) {

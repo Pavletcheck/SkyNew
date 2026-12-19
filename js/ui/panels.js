@@ -282,8 +282,12 @@
     '.q-card.active{border-color:var(--accent);}',
     '.q-card.paused{border-color:rgba(255,210,87,.45);opacity:.85;}',
     '.q-row{display:flex;gap:6px;align-items:center;}',
-    '.q-art{width:44px;height:44px;flex:none;}',
+    '.q-art{position:relative;width:44px;height:44px;flex:none;}',
     '.q-art canvas{width:100%;height:100%;display:block;}',
+    '.q-art .uc-unit-img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;',
+    '  opacity:0;visibility:hidden;pointer-events:none;z-index:1;filter:drop-shadow(0 1px 1px rgba(0,0,0,.28));}',
+    '.q-art.has-img canvas{visibility:hidden;}',
+    '.q-art.has-img .uc-unit-img{opacity:1;visibility:visible;}',
     '.q-mid{flex:1;min-width:0;}',
     '.q-name{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
     '.q-sub{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:2px;}',
@@ -310,8 +314,12 @@
     '.uc-art canvas{width:100%;height:100%;display:block;}',
     '.uc-hero-img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;',
     '  opacity:0;visibility:hidden;pointer-events:none;z-index:1;filter:drop-shadow(0 2px 2px rgba(0,0,0,.28));}',
+    '.uc-unit-img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;',
+    '  opacity:0;visibility:hidden;pointer-events:none;z-index:1;filter:drop-shadow(0 2px 2px rgba(0,0,0,.28));}',
     '.uc-art.has-img canvas{visibility:hidden;}',
     '.uc-art.has-img .uc-hero-img{opacity:1;visibility:visible;}',
+    '.uc-art.has-img .uc-unit-img{opacity:1;visibility:visible;}',
+    '.unit-card.locked-training_yard .uc-art .uc-unit-img{filter:grayscale(.85) brightness(.72);}',
     '.hero-card.resting .uc-hero-img{filter:grayscale(.55) brightness(.82) drop-shadow(0 2px 2px rgba(0,0,0,.28));}',
     '.hero-card:not(.owned) .uc-hero-img{filter:grayscale(.7) brightness(.72);}',
     '.unit-card.locked-training_yard .uc-art canvas{filter:grayscale(.85) brightness(.72);}',
@@ -322,7 +330,7 @@
     '  color:#fff;font-size:12px;font-weight:800;text-align:center;line-height:1.1;}',
     '.uc-lock svg{width:26px;height:26px;filter:brightness(1.45) drop-shadow(0 2px 2px rgba(0,0,0,.45));}',
     '.uc-lock b{font-size:13px;}',
-    '.uc-count{position:absolute;right:0;top:0;background:rgba(0,0,0,.62);border-radius:999px;',
+    '.uc-count{position:absolute;right:0;top:0;z-index:3;background:rgba(0,0,0,.62);border-radius:999px;',
     '  font-size:12px;padding:1px 8px;color:#b8f7c4;}',
     '.uc-name{font-size:15px;line-height:1.1;text-align:center;}',
     '.uc-lvl{font-size:14px;color:#c3cee4;}',
@@ -463,7 +471,12 @@
     '.preset-units{display:flex;align-items:center;gap:4px;min-height:32px;overflow:hidden;}',
     '.preset-chip{display:flex;align-items:center;gap:2px;background:rgba(0,0,0,.3);',
     '  border-radius:999px;padding:1px 5px 1px 1px;flex:none;}',
+    '.preset-chip .preset-ico{position:relative;width:28px;height:28px;flex:none;}',
     '.preset-chip canvas{width:28px;height:28px;display:block;}',
+    '.preset-chip .uc-unit-img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;',
+    '  opacity:0;visibility:hidden;pointer-events:none;z-index:1;}',
+    '.preset-ico.has-img canvas{visibility:hidden;}',
+    '.preset-ico.has-img .uc-unit-img{opacity:1;visibility:visible;}',
     '.preset-chip b{font-size:11.5px;line-height:1;color:#dbe4f7;white-space:nowrap;}',
     '.preset-more{font-size:12px;font-weight:900;color:var(--dim);flex:none;}',
     '.preset-empty-txt{font-size:13px;color:var(--dim);text-align:center;margin-bottom:4px;}',
@@ -1265,6 +1278,25 @@
     fallbackBuilding(ctx, canvas.width, canvas.height, defOf(type));
   }
 
+  function troopIconPath(id) {
+    try {
+      if (Sky.Assets && typeof Sky.Assets.unitPortraitPath === 'function') {
+        const p = Sky.Assets.unitPortraitPath(id, 'icon');
+        if (p) return p;
+      }
+    } catch (e) { /* ignore */ }
+    return 'assets3d/troop_portraits/' + id + '/icon.webp';
+  }
+  function troopPortraitPath(id) {
+    try {
+      if (Sky.Assets && typeof Sky.Assets.unitPortraitPath === 'function') {
+        const p = Sky.Assets.unitPortraitPath(id, 'portrait');
+        if (p) return p;
+      }
+    } catch (e) { /* ignore */ }
+    return 'assets3d/troop_portraits/' + id + '/portrait.webp';
+  }
+
   function drawUnit(canvas, id) {
     if (!canvas) return;
     const w = canvas.clientWidth || canvas.parentElement && canvas.parentElement.clientWidth || 72;
@@ -1294,11 +1326,15 @@
         });
       }
       document.querySelectorAll('.unit-card[data-unit]').forEach(function (card) {
+        bindUnitImage(card);
         drawUnit(card.querySelector('canvas'), card.getAttribute('data-unit'));
       });
       document.querySelectorAll('.unit-card[data-hero]').forEach(function (card) {
         bindHeroImage(card);
         drawUnit(card.querySelector('canvas'), card.getAttribute('data-hero'));
+      });
+      document.querySelectorAll('.q-card, .preset-chip').forEach(function (el) {
+        bindUnitImage(el);
       });
       if (sheetEl && sheetB && sheetEl.querySelector('canvas')) {
         drawBuilding(sheetEl.querySelector('canvas'), sheetB.type, sheetB.level || 1);
@@ -1740,6 +1776,7 @@
     return [
       '<div class="unit-card' + (locked ? ' locked-training_yard' : '') + '" data-unit="' + esc(u.id) + '">',
       '  <div class="uc-art"><canvas></canvas>' +
+        '<img class="uc-unit-img" src="' + esc(troopIconPath(u.id)) + '" alt="" decoding="async" draggable="false">' +
         (have > 0 ? '<span class="uc-count">×' + have + '</span>' : '') +
         (locked ? '<div class="uc-lock">' + icon('lock') + '<b>' + lockText + '</b></div>' : '') +
         '</div>',
@@ -2119,6 +2156,7 @@
     list.forEach(function (u) {
       const card = grid.querySelector('[data-unit="' + u.id + '"]');
       if (!card) return;
+      bindUnitImage(card);
       drawUnit(card.querySelector('canvas'), u.id);
       const bLvl = (Sky.State.training_yardLevelFor && Sky.State.training_yardLevelFor(u.id)) || 0;
       if (bLvl < training_yardNeed(u)) {
@@ -2159,7 +2197,8 @@
       return [
         '<div class="q-card" data-i="' + i + '">',
         '  <div class="q-row">',
-        '    <div class="q-art"><canvas></canvas></div>',
+        '    <div class="q-art"><canvas></canvas>' +
+          '<img class="uc-unit-img" src="' + esc(troopIconPath(t.unitId)) + '" alt="" decoding="async" draggable="false"></div>',
         '    <div class="q-mid">',
         '      <div class="q-name">' + esc(u.name || t.unitId) + ' ×' + (t.count || 1) + '</div>',
         '      <div class="q-sub"><span class="q-lvl">Ур. ' + lvl + '</span><span class="q-time">…</span></div>',
@@ -2179,6 +2218,7 @@
       const i = e.i;
       const card = box.querySelector('[data-i="' + i + '"]');
       if (!card) return;
+      bindUnitImage(card);
       drawUnit(card.querySelector('canvas'), t.unitId);
       card.querySelector('.q-cancel').addEventListener('click', function (ev) {
         ev.stopPropagation();
@@ -2272,7 +2312,9 @@
       const have = (current[id] || 0) + (queued[id] || 0);
       const want = army[id] || 0;
       return '<span class="preset-chip" title="' + esc((unitOf(id) || {}).name || id) + '">' +
-        '<canvas data-preset-unit="' + esc(id) + '"></canvas><b>' + have + '/' + want + '</b></span>';
+        '<span class="preset-ico"><canvas data-preset-unit="' + esc(id) + '"></canvas>' +
+        '<img class="uc-unit-img" src="' + esc(troopIconPath(id)) + '" alt="" decoding="async" draggable="false"></span>' +
+        '<b>' + have + '/' + want + '</b></span>';
     }).join('') + (ids.length > 3 ? '<span class="preset-more">+' + (ids.length - 3) + '</span>' : '');
   }
 
@@ -2348,6 +2390,9 @@
 
     wrap.querySelectorAll('canvas[data-preset-unit]').forEach(function (cv) {
       drawUnit(cv, cv.getAttribute('data-preset-unit'));
+    });
+    wrap.querySelectorAll('.preset-chip').forEach(function (chip) {
+      bindUnitImage(chip);
     });
 
     wrap.querySelectorAll('[data-preset-save]').forEach(function (btn) {
@@ -2660,6 +2705,30 @@
     }
     img.addEventListener('load', show);
     img.addEventListener('error', fail);
+  }
+
+  /* 3D-портрет войска ложится поверх canvas; если файл не загрузился —
+     картинка убирается, остаётся canvas-fallback (3D-спрайт или процедурный). */
+  function bindUnitImage(root) {
+    if (!root || !root.querySelectorAll) return;
+    root.querySelectorAll('.uc-unit-img').forEach(function (img) {
+      if (img.__unitBound) return;
+      img.__unitBound = true;
+      const art = img.parentNode;
+      const show = function () {
+        if (img.naturalWidth > 0) art.classList.add('has-img');
+      };
+      const fail = function () {
+        art.classList.remove('has-img');
+        if (img.parentNode) img.parentNode.removeChild(img);
+      };
+      if (img.complete) {
+        if (img.naturalWidth > 0) show(); else fail();
+        return;
+      }
+      img.addEventListener('load', show);
+      img.addEventListener('error', fail);
+    });
   }
 
   function bindHeroMoreButtons(panel) {

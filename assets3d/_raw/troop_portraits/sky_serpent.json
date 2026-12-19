@@ -1,0 +1,29 @@
+{
+ "id": "sky_serpent",
+ "title": "Дракон",
+ "kind": "flyer",
+ "canvas": [
+  512,
+  640
+ ],
+ "flip_x_on_export": true,
+ "outline": "#2b2338",
+ "camera": {
+  "type": "ORTHO",
+  "azimuth_deg": 35.0,
+  "elevation_deg": 20.0,
+  "ortho_scale": 2.6689,
+  "px_per_unit": 239.8,
+  "sensor_fit": "VERTICAL"
+ },
+ "pose": {
+  "anim": "idle",
+  "frame": 1,
+  "direction_deg": 0.0
+ },
+ "anchor": [
+  248.78,
+  569.52
+ ],
+ "raw_png": "assets3d/_raw/troop_portraits/sky_serpent.png"
+}

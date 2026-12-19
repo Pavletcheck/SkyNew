@@ -1,0 +1,1475 @@
+{
+ "note": "3D portraits of the 20 regular SkyNew troops rendered from the existing unit rigs in Blender (EEVEE, toon, outline #2b2338). portrait.webp is 512x640 RGBA flipped horizontally (faces screen-right); icon.webp is 256x256 tight full-body fit.",
+ "canvas": [
+  512,
+  640
+ ],
+ "icon": [
+  256,
+  256
+ ],
+ "flip_x_on_export": true,
+ "outline": "#2b2338",
+ "units": {
+  "knight": {
+   "id": "knight",
+   "title": "Рыцарь",
+   "kind": "human",
+   "portrait": "assets3d/troop_portraits/knight/portrait.webp",
+   "icon": "assets3d/troop_portraits/knight/icon.webp",
+   "canvas": [
+    512,
+    640
+   ],
+   "icon_size": [
+    256,
+    256
+   ],
+   "sizes": {
+    "portrait": [
+     512,
+     640
+    ],
+    "icon": [
+     256,
+     256
+    ]
+   },
+   "anchor": [
+    232.25,
+    575.14
+   ],
+   "content_bbox": [
+    69,
+    35,
+    440,
+    605
+   ],
+   "bbox": [
+    69,
+    35,
+    440,
+    605
+   ],
+   "icon_content_bbox": [
+    51,
+    10,
+    205,
+    246
+   ],
+   "shadow": {
+    "x": 232.25,
+    "y": 575.14,
+    "rx": 111.3,
+    "ry": 38.07,
+    "alpha": 0.28
+   },
+   "camera": {
+    "type": "ORTHO",
+    "azimuth_deg": 35.0,
+    "elevation_deg": 20.0,
+    "ortho_scale": 1.5586,
+    "px_per_unit": 410.629,
+    "sensor_fit": "VERTICAL"
+   },
+   "pose": {
+    "anim": "idle",
+    "frame": 1,
+    "direction_deg": 0.0
+   },
+   "raw_png": "assets3d/_raw/troop_portraits/knight.png",
+   "bytes": {
+    "portrait": 25024,
+    "icon": 11120
+   },
+   "source": "assets3d/troop_portrait_model.py"
+  },
+  "arbalest": {
+   "id": "arbalest",
+   "title": "Лучница",
+   "kind": "human",
+   "portrait": "assets3d/troop_portraits/arbalest/portrait.webp",
+   "icon": "assets3d/troop_portraits/arbalest/icon.webp",
+   "canvas": [
+    512,
+    640
+   ],
+   "icon_size": [
+    256,
+    256
+   ],
+   "sizes": {
+    "portrait": [
+     512,
+     640
+    ],
+    "icon": [
+     256,
+     256
+    ]
+   },
+   "anchor": [
+    157.73,
+    568.04
+   ],
+   "content_bbox": [
+    38,
+    41,
+    471,
+    598
+   ],
+   "bbox": [
+    38,
+    41,
+    471,
+    598
+   ],
+   "icon_content_bbox": [
+    36,
+    10,
+    219,
+    246
+   ],
+   "shadow": {
+    "x": 157.73,
+    "y": 568.04,
+    "rx": 130.2,
+    "ry": 44.53,
+    "alpha": 0.28
+   },
+   "camera": {
+    "type": "ORTHO",
+    "azimuth_deg": 35.0,
+    "elevation_deg": 20.0,
+    "ortho_scale": 1.5234,
+    "px_per_unit": 420.108,
+    "sensor_fit": "VERTICAL"
+   },
+   "pose": {
+    "anim": "attack",
+    "frame": 2,
+    "direction_deg": 0.0
+   },
+   "raw_png": "assets3d/_raw/troop_portraits/arbalest.png",
+   "bytes": {
+    "portrait": 26316,
+    "icon": 11764
+   },
+   "source": "assets3d/troop_portrait_model.py"
+  },
+  "skripun": {
+   "id": "skripun",
+   "title": "Гоблин",
+   "kind": "human",
+   "portrait": "assets3d/troop_portraits/skripun/portrait.webp",
+   "icon": "assets3d/troop_portraits/skripun/icon.webp",
+   "canvas": [
+    512,
+    640
+   ],
+   "icon_size": [
+    256,
+    256
+   ],
+   "sizes": {
+    "portrait": [
+     512,
+     640
+    ],
+    "icon": [
+     256,
+     256
+    ]
+   },
+   "anchor": [
+    228.66,
+    576.46
+   ],
+   "content_bbox": [
+    109,
+    35,
+    400,
+    605
+   ],
+   "bbox": [
+    109,
+    35,
+    400,
+    605
+   ],
+   "icon_content_bbox": [
+    68,
+    10,
+    188,
+    246
+   ],
+   "shadow": {
+    "x": 228.66,
+    "y": 576.46,
+    "rx": 87.3,
+    "ry": 29.86,
+    "alpha": 0.28
+   },
+   "camera": {
+    "type": "ORTHO",
+    "azimuth_deg": 35.0,
+    "elevation_deg": 20.0,
+    "ortho_scale": 1.4573,
+    "px_per_unit": 439.172,
+    "sensor_fit": "VERTICAL"
+   },
+   "pose": {
+    "anim": "idle",
+    "frame": 1,
+    "direction_deg": 0.0
+   },
+   "raw_png": "assets3d/_raw/troop_portraits/skripun.png",
+   "bytes": {
+    "portrait": 21862,
+    "icon": 9342
+   },
+   "source": "assets3d/troop_portrait_model.py"
+  },
+  "velikan": {
+   "id": "velikan",
+   "title": "Гигант",
+   "kind": "human",
+   "portrait": "assets3d/troop_portraits/velikan/portrait.webp",
+   "icon": "assets3d/troop_portraits/velikan/icon.webp",
+   "canvas": [
+    512,
+    640
+   ],
+   "icon_size": [
+    256,
+    256
+   ],
+   "sizes": {
+    "portrait": [
+     512,
+     640
+    ],
+    "icon": [
+     256,
+     256
+    ]
+   },
+   "anchor": [
+    253.73,
+    570.37
+   ],
+   "content_bbox": [
+    102,
+    34,
+    408,
+    606
+   ],
+   "bbox": [
+    102,
+    34,
+    408,
+    606
+   ],
+   "icon_content_bbox": [
+    65,
+    10,
+    191,
+    246
+   ],
+   "shadow": {
+    "x": 253.73,
+    "y": 570.37,
+    "rx": 91.8,
+    "ry": 31.4,
+    "alpha": 0.28
+   },
+   "camera": {
+    "type": "ORTHO",
+    "azimuth_deg": 35.0,
+    "elevation_deg": 20.0,
+    "ortho_scale": 1.9537,
+    "px_per_unit": 327.577,
+    "sensor_fit": "VERTICAL"
+   },
+   "pose": {
+    "anim": "idle",
+    "frame": 1,
+    "direction_deg": 0.0
+   },
+   "raw_png": "assets3d/_raw/troop_portraits/velikan.png",
+   "bytes": {
+    "portrait": 19680,
+    "icon": 8796
+   },
+   "source": "assets3d/troop_portrait_model.py"
+  },
+  "gromoboy": {
+   "id": "gromoboy",
+   "title": "Стенобой",
+   "kind": "human",
+   "portrait": "assets3d/troop_portraits/gromoboy/portrait.webp",
+   "icon": "assets3d/troop_portraits/gromoboy/icon.webp",
+   "canvas": [
+    512,
+    640
+   ],
+   "icon_size": [
+    256,
+    256
+   ],
+   "sizes": {
+    "portrait": [
+     512,
+     640
+    ],
+    "icon": [
+     256,
+     256
+    ]
+   },
+   "anchor": [
+    216.0,
+    570.85
+   ],
+   "content_bbox": [
+    86,
+    34,
+    426,
+    605
+   ],
+   "bbox": [
+    86,
+    34,
+    426,
+    605
+   ],
+   "icon_content_bbox": [
+    57,
+    10,
+    198,
+    246
+   ],
+   "shadow": {
+    "x": 216.0,
+    "y": 570.85,
+    "rx": 102.0,
+    "ry": 34.89,
+    "alpha": 0.28
+   },
+   "camera": {
+    "type": "ORTHO",
+    "azimuth_deg": 35.0,
+    "elevation_deg": 20.0,
+    "ortho_scale": 1.2356,
+    "px_per_unit": 517.966,
+    "sensor_fit": "VERTICAL"
+   },
+   "pose": {
+    "anim": "attack",
+    "frame": 2,
+    "direction_deg": 0.0
+   },
+   "raw_png": "assets3d/_raw/troop_portraits/gromoboy.png",
+   "bytes": {
+    "portrait": 22096,
+    "icon": 10094
+   },
+   "source": "assets3d/troop_portrait_model.py"
+  },
+  "dirizhablik": {
+   "id": "dirizhablik",
+   "title": "Шар",
+   "kind": "dirizhablik",
+   "portrait": "assets3d/troop_portraits/dirizhablik/portrait.webp",
+   "icon": "assets3d/troop_portraits/dirizhablik/icon.webp",
+   "canvas": [
+    512,
+    640
+   ],
+   "icon_size": [
+    256,
+    256
+   ],
+   "sizes": {
+    "portrait": [
+     512,
+     640
+    ],
+    "icon": [
+     256,
+     256
+    ]
+   },
+   "anchor": [
+    254.24,
+    619.77
+   ],
+   "content_bbox": [
+    41,
+    64,
+    469,
+    612
+   ],
+   "bbox": [
+    41,
+    64,
+    469,
+    612
+   ],
+   "icon_content_bbox": [
+    36,
+    10,
+    220,
+    246
+   ],
+   "shadow": {
+    "x": 254.24,
+    "y": 619.77,
+    "rx": 136.96,
+    "ry": 46.84,
+    "alpha": 0.22
+   },
+   "camera": {
+    "type": "ORTHO",
+    "azimuth_deg": 35.0,
+    "elevation_deg": 20.0,
+    "ortho_scale": 2.6684,
+    "px_per_unit": 239.845,
+    "sensor_fit": "VERTICAL"
+   },
+   "pose": {
+    "anim": "idle",
+    "frame": 1,
+    "direction_deg": 0.0
+   },
+   "raw_png": "assets3d/_raw/troop_portraits/dirizhablik.png",
+   "bytes": {
+    "portrait": 32786,
+    "icon": 14162
+   },
+   "source": "assets3d/troop_portrait_model.py"
+  },
+  "charoplet": {
+   "id": "charoplet",
+   "title": "Маг",
+   "kind": "human",
+   "portrait": "assets3d/troop_portraits/charoplet/portrait.webp",
+   "icon": "assets3d/troop_portraits/charoplet/icon.webp",
+   "canvas": [
+    512,
+    640
+   ],
+   "icon_size": [
+    256,
+    256
+   ],
+   "sizes": {
+    "portrait": [
+     512,
+     640
+    ],
+    "icon": [
+     256,
+     256
+    ]
+   },
+   "anchor": [
+    243.07,
+    524.35
+   ],
+   "content_bbox": [
+    108,
+    36,
+    405,
+    605
+   ],
+   "bbox": [
+    108,
+    36,
+    405,
+    605
+   ],
+   "icon_content_bbox": [
+    66,
+    10,
+    189,
+    246
+   ],
+   "shadow": {
+    "x": 243.07,
+    "y": 524.35,
+    "rx": 89.4,
+    "ry": 30.58,
+    "alpha": 0.28
+   },
+   "camera": {
+    "type": "ORTHO",
+    "azimuth_deg": 35.0,
+    "elevation_deg": 20.0,
+    "ortho_scale": 1.8186,
+    "px_per_unit": 351.922,
+    "sensor_fit": "VERTICAL"
+   },
+   "pose": {
+    "anim": "attack",
+    "frame": 2,
+    "direction_deg": 0.0
+   },
+   "raw_png": "assets3d/_raw/troop_portraits/charoplet.png",
+   "bytes": {
+    "portrait": 23506,
+    "icon": 10036
+   },
+   "source": "assets3d/troop_portrait_model.py"
+  },
+  "tselitel": {
+   "id": "tselitel",
+   "title": "Лекарь",
+   "kind": "human",
+   "portrait": "assets3d/troop_portraits/tselitel/portrait.webp",
+   "icon": "assets3d/troop_portraits/tselitel/icon.webp",
+   "canvas": [
+    512,
+    640
+   ],
+   "icon_size": [
+    256,
+    256
+   ],
+   "sizes": {
+    "portrait": [
+     512,
+     640
+    ],
+    "icon": [
+     256,
+     256
+    ]
+   },
+   "anchor": [
+    249.67,
+    511.99
+   ],
+   "content_bbox": [
+    59,
+    34,
+    451,
+    606
+   ],
+   "bbox": [
+    59,
+    34,
+    451,
+    606
+   ],
+   "icon_content_bbox": [
+    47,
+    10,
+    209,
+    246
+   ],
+   "shadow": {
+    "x": 249.67,
+    "y": 511.99,
+    "rx": 117.6,
+    "ry": 40.22,
+    "alpha": 0.28
+   },
+   "camera": {
+    "type": "ORTHO",
+    "azimuth_deg": 35.0,
+    "elevation_deg": 20.0,
+    "ortho_scale": 1.4804,
+    "px_per_unit": 432.303,
+    "sensor_fit": "VERTICAL"
+   },
+   "pose": {
+    "anim": "attack",
+    "frame": 2,
+    "direction_deg": 0.0
+   },
+   "raw_png": "assets3d/_raw/troop_portraits/tselitel.png",
+   "bytes": {
+    "portrait": 29726,
+    "icon": 12694
+   },
+   "source": "assets3d/troop_portrait_model.py"
+  },
+  "lancer": {
+   "id": "lancer",
+   "title": "Латник",
+   "kind": "human",
+   "portrait": "assets3d/troop_portraits/lancer/portrait.webp",
+   "icon": "assets3d/troop_portraits/lancer/icon.webp",
+   "canvas": [
+    512,
+    640
+   ],
+   "icon_size": [
+    256,
+    256
+   ],
+   "sizes": {
+    "portrait": [
+     512,
+     640
+    ],
+    "icon": [
+     256,
+     256
+    ]
+   },
+   "anchor": [
+    182.81,
+    551.1
+   ],
+   "content_bbox": [
+    73,
+    35,
+    438,
+    602
+   ],
+   "bbox": [
+    73,
+    35,
+    438,
+    602
+   ],
+   "icon_content_bbox": [
+    52,
+    10,
+    204,
+    246
+   ],
+   "shadow": {
+    "x": 182.81,
+    "y": 551.1,
+    "rx": 109.5,
+    "ry": 37.45,
+    "alpha": 0.28
+   },
+   "camera": {
+    "type": "ORTHO",
+    "azimuth_deg": 35.0,
+    "elevation_deg": 20.0,
+    "ortho_scale": 1.7212,
+    "px_per_unit": 371.825,
+    "sensor_fit": "VERTICAL"
+   },
+   "pose": {
+    "anim": "attack",
+    "frame": 2,
+    "direction_deg": 0.0
+   },
+   "raw_png": "assets3d/_raw/troop_portraits/lancer.png",
+   "bytes": {
+    "portrait": 22344,
+    "icon": 10592
+   },
+   "source": "assets3d/troop_portrait_model.py"
+  },
+  "zemlekop": {
+   "id": "zemlekop",
+   "title": "Шахтёр",
+   "kind": "human",
+   "portrait": "assets3d/troop_portraits/zemlekop/portrait.webp",
+   "icon": "assets3d/troop_portraits/zemlekop/icon.webp",
+   "canvas": [
+    512,
+    640
+   ],
+   "icon_size": [
+    256,
+    256
+   ],
+   "sizes": {
+    "portrait": [
+     512,
+     640
+    ],
+    "icon": [
+     256,
+     256
+    ]
+   },
+   "anchor": [
+    148.9,
+    552.0
+   ],
+   "content_bbox": [
+    39,
+    52,
+    471,
+    587
+   ],
+   "bbox": [
+    39,
+    52,
+    471,
+    587
+   ],
+   "icon_content_bbox": [
+    32,
+    10,
+    223,
+    246
+   ],
+   "shadow": {
+    "x": 148.9,
+    "y": 552.0,
+    "rx": 129.6,
+    "ry": 44.33,
+    "alpha": 0.28
+   },
+   "camera": {
+    "type": "ORTHO",
+    "azimuth_deg": 35.0,
+    "elevation_deg": 20.0,
+    "ortho_scale": 1.4225,
+    "px_per_unit": 449.899,
+    "sensor_fit": "VERTICAL"
+   },
+   "pose": {
+    "anim": "attack",
+    "frame": 2,
+    "direction_deg": 0.0
+   },
+   "raw_png": "assets3d/_raw/troop_portraits/zemlekop.png",
+   "bytes": {
+    "portrait": 25002,
+    "icon": 11964
+   },
+   "source": "assets3d/troop_portrait_model.py"
+  },
+  "vihrevaya": {
+   "id": "vihrevaya",
+   "title": "Валькирия",
+   "kind": "human",
+   "portrait": "assets3d/troop_portraits/vihrevaya/portrait.webp",
+   "icon": "assets3d/troop_portraits/vihrevaya/icon.webp",
+   "canvas": [
+    512,
+    640
+   ],
+   "icon_size": [
+    256,
+    256
+   ],
+   "sizes": {
+    "portrait": [
+     512,
+     640
+    ],
+    "icon": [
+     256,
+     256
+    ]
+   },
+   "anchor": [
+    197.41,
+    512.19
+   ],
+   "content_bbox": [
+    55,
+    35,
+    455,
+    606
+   ],
+   "bbox": [
+    55,
+    35,
+    455,
+    606
+   ],
+   "icon_content_bbox": [
+    45,
+    10,
+    210,
+    246
+   ],
+   "shadow": {
+    "x": 197.41,
+    "y": 512.19,
+    "rx": 120.0,
+    "ry": 41.04,
+    "alpha": 0.28
+   },
+   "camera": {
+    "type": "ORTHO",
+    "azimuth_deg": 35.0,
+    "elevation_deg": 20.0,
+    "ortho_scale": 1.6953,
+    "px_per_unit": 377.516,
+    "sensor_fit": "VERTICAL"
+   },
+   "pose": {
+    "anim": "attack",
+    "frame": 2,
+    "direction_deg": 0.0
+   },
+   "raw_png": "assets3d/_raw/troop_portraits/vihrevaya.png",
+   "bytes": {
+    "portrait": 23214,
+    "icon": 10064
+   },
+   "source": "assets3d/troop_portrait_model.py"
+  },
+  "stone_guard": {
+   "id": "stone_guard",
+   "title": "Голем",
+   "kind": "human",
+   "portrait": "assets3d/troop_portraits/stone_guard/portrait.webp",
+   "icon": "assets3d/troop_portraits/stone_guard/icon.webp",
+   "canvas": [
+    512,
+    640
+   ],
+   "icon_size": [
+    256,
+    256
+   ],
+   "sizes": {
+    "portrait": [
+     512,
+     640
+    ],
+    "icon": [
+     256,
+     256
+    ]
+   },
+   "anchor": [
+    222.36,
+    564.52
+   ],
+   "content_bbox": [
+    58,
+    33,
+    452,
+    606
+   ],
+   "bbox": [
+    58,
+    33,
+    452,
+    606
+   ],
+   "icon_content_bbox": [
+    47,
+    10,
+    209,
+    246
+   ],
+   "shadow": {
+    "x": 222.36,
+    "y": 564.52,
+    "rx": 118.2,
+    "ry": 40.43,
+    "alpha": 0.28
+   },
+   "camera": {
+    "type": "ORTHO",
+    "azimuth_deg": 35.0,
+    "elevation_deg": 20.0,
+    "ortho_scale": 1.624,
+    "px_per_unit": 394.083,
+    "sensor_fit": "VERTICAL"
+   },
+   "pose": {
+    "anim": "attack",
+    "frame": 2,
+    "direction_deg": 0.0
+   },
+   "raw_png": "assets3d/_raw/troop_portraits/stone_guard.png",
+   "bytes": {
+    "portrait": 22798,
+    "icon": 10572
+   },
+   "source": "assets3d/troop_portrait_model.py"
+  },
+  "frost_guard": {
+   "id": "frost_guard",
+   "title": "Ледяной голем",
+   "kind": "human",
+   "portrait": "assets3d/troop_portraits/frost_guard/portrait.webp",
+   "icon": "assets3d/troop_portraits/frost_guard/icon.webp",
+   "canvas": [
+    512,
+    640
+   ],
+   "icon_size": [
+    256,
+    256
+   ],
+   "sizes": {
+    "portrait": [
+     512,
+     640
+    ],
+    "icon": [
+     256,
+     256
+    ]
+   },
+   "anchor": [
+    224.29,
+    566.46
+   ],
+   "content_bbox": [
+    70,
+    36,
+    440,
+    606
+   ],
+   "bbox": [
+    70,
+    36,
+    440,
+    606
+   ],
+   "icon_content_bbox": [
+    51,
+    10,
+    204,
+    246
+   ],
+   "shadow": {
+    "x": 224.29,
+    "y": 566.46,
+    "rx": 111.3,
+    "ry": 38.07,
+    "alpha": 0.28
+   },
+   "camera": {
+    "type": "ORTHO",
+    "azimuth_deg": 35.0,
+    "elevation_deg": 20.0,
+    "ortho_scale": 1.7225,
+    "px_per_unit": 371.554,
+    "sensor_fit": "VERTICAL"
+   },
+   "pose": {
+    "anim": "attack",
+    "frame": 2,
+    "direction_deg": 0.0
+   },
+   "raw_png": "assets3d/_raw/troop_portraits/frost_guard.png",
+   "bytes": {
+    "portrait": 27612,
+    "icon": 11678
+   },
+   "source": "assets3d/troop_portrait_model.py"
+  },
+  "valunshchik": {
+   "id": "valunshchik",
+   "title": "Каменемёт",
+   "kind": "human",
+   "portrait": "assets3d/troop_portraits/valunshchik/portrait.webp",
+   "icon": "assets3d/troop_portraits/valunshchik/icon.webp",
+   "canvas": [
+    512,
+    640
+   ],
+   "icon_size": [
+    256,
+    256
+   ],
+   "sizes": {
+    "portrait": [
+     512,
+     640
+    ],
+    "icon": [
+     256,
+     256
+    ]
+   },
+   "anchor": [
+    201.62,
+    566.03
+   ],
+   "content_bbox": [
+    54,
+    33,
+    457,
+    606
+   ],
+   "bbox": [
+    54,
+    33,
+    457,
+    606
+   ],
+   "icon_content_bbox": [
+    45,
+    10,
+    211,
+    246
+   ],
+   "shadow": {
+    "x": 201.62,
+    "y": 566.03,
+    "rx": 120.9,
+    "ry": 41.35,
+    "alpha": 0.28
+   },
+   "camera": {
+    "type": "ORTHO",
+    "azimuth_deg": 35.0,
+    "elevation_deg": 20.0,
+    "ortho_scale": 1.6485,
+    "px_per_unit": 388.235,
+    "sensor_fit": "VERTICAL"
+   },
+   "pose": {
+    "anim": "attack",
+    "frame": 2,
+    "direction_deg": 0.0
+   },
+   "raw_png": "assets3d/_raw/troop_portraits/valunshchik.png",
+   "bytes": {
+    "portrait": 22100,
+    "icon": 10110
+   },
+   "source": "assets3d/troop_portrait_model.py"
+  },
+  "sky_serpent": {
+   "id": "sky_serpent",
+   "title": "Дракон",
+   "kind": "flyer",
+   "portrait": "assets3d/troop_portraits/sky_serpent/portrait.webp",
+   "icon": "assets3d/troop_portraits/sky_serpent/icon.webp",
+   "canvas": [
+    512,
+    640
+   ],
+   "icon_size": [
+    256,
+    256
+   ],
+   "sizes": {
+    "portrait": [
+     512,
+     640
+    ],
+    "icon": [
+     256,
+     256
+    ]
+   },
+   "anchor": [
+    263.22,
+    569.52
+   ],
+   "content_bbox": [
+    42,
+    229,
+    470,
+    581
+   ],
+   "bbox": [
+    42,
+    229,
+    470,
+    581
+   ],
+   "icon_content_bbox": [
+    10,
+    31,
+    246,
+    225
+   ],
+   "shadow": {
+    "x": 263.22,
+    "y": 569.52,
+    "rx": 119.84,
+    "ry": 40.99,
+    "alpha": 0.22
+   },
+   "camera": {
+    "type": "ORTHO",
+    "azimuth_deg": 35.0,
+    "elevation_deg": 20.0,
+    "ortho_scale": 2.6689,
+    "px_per_unit": 239.8,
+    "sensor_fit": "VERTICAL"
+   },
+   "pose": {
+    "anim": "idle",
+    "frame": 1,
+    "direction_deg": 0.0
+   },
+   "raw_png": "assets3d/_raw/troop_portraits/sky_serpent.png",
+   "bytes": {
+    "portrait": 18190,
+    "icon": 11424
+   },
+   "source": "assets3d/troop_portrait_model.py"
+  },
+  "young_serpent": {
+   "id": "young_serpent",
+   "title": "Дракончик",
+   "kind": "flyer",
+   "portrait": "assets3d/troop_portraits/young_serpent/portrait.webp",
+   "icon": "assets3d/troop_portraits/young_serpent/icon.webp",
+   "canvas": [
+    512,
+    640
+   ],
+   "icon_size": [
+    256,
+    256
+   ],
+   "sizes": {
+    "portrait": [
+     512,
+     640
+    ],
+    "icon": [
+     256,
+     256
+    ]
+   },
+   "anchor": [
+    263.22,
+    612.47
+   ],
+   "content_bbox": [
+    42,
+    229,
+    470,
+    609
+   ],
+   "bbox": [
+    42,
+    229,
+    470,
+    609
+   ],
+   "icon_content_bbox": [
+    10,
+    23,
+    246,
+    233
+   ],
+   "shadow": {
+    "x": 263.22,
+    "y": 612.47,
+    "rx": 119.84,
+    "ry": 40.99,
+    "alpha": 0.22
+   },
+   "camera": {
+    "type": "ORTHO",
+    "azimuth_deg": 35.0,
+    "elevation_deg": 20.0,
+    "ortho_scale": 1.8809,
+    "px_per_unit": 340.257,
+    "sensor_fit": "VERTICAL"
+   },
+   "pose": {
+    "anim": "idle",
+    "frame": 1,
+    "direction_deg": 0.0
+   },
+   "raw_png": "assets3d/_raw/troop_portraits/young_serpent.png",
+   "bytes": {
+    "portrait": 16292,
+    "icon": 9912
+   },
+   "source": "assets3d/troop_portrait_model.py"
+  },
+  "bes": {
+   "id": "bes",
+   "title": "Бес",
+   "kind": "flyer",
+   "portrait": "assets3d/troop_portraits/bes/portrait.webp",
+   "icon": "assets3d/troop_portraits/bes/icon.webp",
+   "canvas": [
+    512,
+    640
+   ],
+   "icon_size": [
+    256,
+    256
+   ],
+   "sizes": {
+    "portrait": [
+     512,
+     640
+    ],
+    "icon": [
+     256,
+     256
+    ]
+   },
+   "anchor": [
+    263.22,
+    601.56
+   ],
+   "content_bbox": [
+    42,
+    229,
+    470,
+    601
+   ],
+   "bbox": [
+    42,
+    229,
+    470,
+    601
+   ],
+   "icon_content_bbox": [
+    10,
+    25,
+    246,
+    230
+   ],
+   "shadow": {
+    "x": 263.22,
+    "y": 601.56,
+    "rx": 119.84,
+    "ry": 40.99,
+    "alpha": 0.22
+   },
+   "camera": {
+    "type": "ORTHO",
+    "azimuth_deg": 35.0,
+    "elevation_deg": 20.0,
+    "ortho_scale": 2.0334,
+    "px_per_unit": 314.738,
+    "sensor_fit": "VERTICAL"
+   },
+   "pose": {
+    "anim": "idle",
+    "frame": 1,
+    "direction_deg": 0.0
+   },
+   "raw_png": "assets3d/_raw/troop_portraits/bes.png",
+   "bytes": {
+    "portrait": 13214,
+    "icon": 8668
+   },
+   "source": "assets3d/troop_portrait_model.py"
+  },
+  "flame_hound": {
+   "id": "flame_hound",
+   "title": "Лавовый гончий",
+   "kind": "flyer",
+   "portrait": "assets3d/troop_portraits/flame_hound/portrait.webp",
+   "icon": "assets3d/troop_portraits/flame_hound/icon.webp",
+   "canvas": [
+    512,
+    640
+   ],
+   "icon_size": [
+    256,
+    256
+   ],
+   "sizes": {
+    "portrait": [
+     512,
+     640
+    ],
+    "icon": [
+     256,
+     256
+    ]
+   },
+   "anchor": [
+    238.64,
+    496.31
+   ],
+   "content_bbox": [
+    42,
+    165,
+    470,
+    514
+   ],
+   "bbox": [
+    42,
+    165,
+    470,
+    514
+   ],
+   "icon_content_bbox": [
+    10,
+    32,
+    246,
+    224
+   ],
+   "shadow": {
+    "x": 238.64,
+    "y": 496.31,
+    "rx": 119.84,
+    "ry": 40.99,
+    "alpha": 0.22
+   },
+   "camera": {
+    "type": "ORTHO",
+    "azimuth_deg": 35.0,
+    "elevation_deg": 20.0,
+    "ortho_scale": 2.1568,
+    "px_per_unit": 296.733,
+    "sensor_fit": "VERTICAL"
+   },
+   "pose": {
+    "anim": "attack",
+    "frame": 2,
+    "direction_deg": 0.0
+   },
+   "raw_png": "assets3d/_raw/troop_portraits/flame_hound.png",
+   "bytes": {
+    "portrait": 19752,
+    "icon": 11930
+   },
+   "source": "assets3d/troop_portrait_model.py"
+  },
+  "kavaleriya": {
+   "id": "kavaleriya",
+   "title": "Кавалерия",
+   "kind": "cavalry",
+   "portrait": "assets3d/troop_portraits/kavaleriya/portrait.webp",
+   "icon": "assets3d/troop_portraits/kavaleriya/icon.webp",
+   "canvas": [
+    512,
+    640
+   ],
+   "icon_size": [
+    256,
+    256
+   ],
+   "sizes": {
+    "portrait": [
+     512,
+     640
+    ],
+    "icon": [
+     256,
+     256
+    ]
+   },
+   "anchor": [
+    174.83,
+    551.75
+   ],
+   "content_bbox": [
+    46,
+    37,
+    466,
+    603
+   ],
+   "bbox": [
+    46,
+    37,
+    466,
+    603
+   ],
+   "icon_content_bbox": [
+    40,
+    10,
+    215,
+    246
+   ],
+   "shadow": {
+    "x": 174.83,
+    "y": 551.75,
+    "rx": 117.88,
+    "ry": 40.32,
+    "alpha": 0.28
+   },
+   "camera": {
+    "type": "ORTHO",
+    "azimuth_deg": 35.0,
+    "elevation_deg": 20.0,
+    "ortho_scale": 1.7807,
+    "px_per_unit": 359.412,
+    "sensor_fit": "VERTICAL"
+   },
+   "pose": {
+    "anim": "idle",
+    "frame": 1,
+    "direction_deg": 0.0
+   },
+   "raw_png": "assets3d/_raw/troop_portraits/kavaleriya.png",
+   "bytes": {
+    "portrait": 28924,
+    "icon": 12490
+   },
+   "source": "assets3d/troop_portrait_model.py"
+  },
+  "zaklinatelnitsa": {
+   "id": "zaklinatelnitsa",
+   "title": "Ведьма",
+   "kind": "human",
+   "portrait": "assets3d/troop_portraits/zaklinatelnitsa/portrait.webp",
+   "icon": "assets3d/troop_portraits/zaklinatelnitsa/icon.webp",
+   "canvas": [
+    512,
+    640
+   ],
+   "icon_size": [
+    256,
+    256
+   ],
+   "sizes": {
+    "portrait": [
+     512,
+     640
+    ],
+    "icon": [
+     256,
+     256
+    ]
+   },
+   "anchor": [
+    243.53,
+    526.94
+   ],
+   "content_bbox": [
+    113,
+    36,
+    399,
+    605
+   ],
+   "bbox": [
+    113,
+    36,
+    399,
+    605
+   ],
+   "icon_content_bbox": [
+    68,
+    10,
+    187,
+    246
+   ],
+   "shadow": {
+    "x": 243.53,
+    "y": 526.94,
+    "rx": 86.1,
+    "ry": 29.45,
+    "alpha": 0.28
+   },
+   "camera": {
+    "type": "ORTHO",
+    "azimuth_deg": 35.0,
+    "elevation_deg": 20.0,
+    "ortho_scale": 1.8845,
+    "px_per_unit": 339.618,
+    "sensor_fit": "VERTICAL"
+   },
+   "pose": {
+    "anim": "attack",
+    "frame": 2,
+    "direction_deg": 0.0
+   },
+   "raw_png": "assets3d/_raw/troop_portraits/zaklinatelnitsa.png",
+   "bytes": {
+    "portrait": 19656,
+    "icon": 8490
+   },
+   "source": "assets3d/troop_portrait_model.py"
+  }
+ }
+}

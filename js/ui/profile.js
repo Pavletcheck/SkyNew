@@ -712,6 +712,14 @@
       else if (id === 'queen') id = 'ohotnica';
       else if (id === 'prince') id = 'klinok';
       if (!Sky.Data || !Sky.Data.units || !Sky.Data.units[id]) return '';
+      const def = Sky.Data.units[id];
+      if (def.kind === 'troop') {
+        if (Sky.Assets && typeof Sky.Assets.unitPortraitPath === 'function') {
+          const p = Sky.Assets.unitPortraitPath(id, 'portrait');
+          if (p) return p;
+        }
+        return 'assets3d/troop_portraits/' + id + '/portrait.webp';
+      }
       return 'assets3d/units/' + id + '/t01/idle/ang000_0.webp';
     }
     if (/^data:image\/(png|jpeg|webp);base64,/.test(a)) return a;
@@ -905,7 +913,7 @@
     const cur = g.avatar || '';
     const grid = AVATAR_PRESETS.map(function (id) {
       const u = (Sky.Data && Sky.Data.units && Sky.Data.units[id]) || {};
-      const src = 'assets3d/units/' + id + '/t01/idle/ang000_0.webp';
+      const src = avatarSrc('unit:' + id);
       return '<button type="button" class="avatar-cell' + (cur === 'unit:' + id ? ' on' : '') +
         '" data-avatar="' + esc(id) + '">' +
         '<img src="' + esc(src) + '" alt="" loading="lazy">' +

@@ -1,0 +1,29 @@
+{
+ "id": "young_serpent",
+ "title": "Дракончик",
+ "kind": "flyer",
+ "canvas": [
+  512,
+  640
+ ],
+ "flip_x_on_export": true,
+ "outline": "#2b2338",
+ "camera": {
+  "type": "ORTHO",
+  "azimuth_deg": 35.0,
+  "elevation_deg": 20.0,
+  "ortho_scale": 1.8809,
+  "px_per_unit": 340.257,
+  "sensor_fit": "VERTICAL"
+ },
+ "pose": {
+  "anim": "idle",
+  "frame": 1,
+  "direction_deg": 0.0
+ },
+ "anchor": [
+  248.78,
+  612.47
+ ],
+ "raw_png": "assets3d/_raw/troop_portraits/young_serpent.png"
+}

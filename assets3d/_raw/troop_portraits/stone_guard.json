@@ -1,0 +1,29 @@
+{
+ "id": "stone_guard",
+ "title": "Голем",
+ "kind": "human",
+ "canvas": [
+  512,
+  640
+ ],
+ "flip_x_on_export": true,
+ "outline": "#2b2338",
+ "camera": {
+  "type": "ORTHO",
+  "azimuth_deg": 35.0,
+  "elevation_deg": 20.0,
+  "ortho_scale": 1.624,
+  "px_per_unit": 394.083,
+  "sensor_fit": "VERTICAL"
+ },
+ "pose": {
+  "anim": "attack",
+  "frame": 2,
+  "direction_deg": 0.0
+ },
+ "anchor": [
+  289.64,
+  564.52
+ ],
+ "raw_png": "assets3d/_raw/troop_portraits/stone_guard.png"
+}

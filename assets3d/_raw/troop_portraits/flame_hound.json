@@ -1,0 +1,29 @@
+{
+ "id": "flame_hound",
+ "title": "Лавовый гончий",
+ "kind": "flyer",
+ "canvas": [
+  512,
+  640
+ ],
+ "flip_x_on_export": true,
+ "outline": "#2b2338",
+ "camera": {
+  "type": "ORTHO",
+  "azimuth_deg": 35.0,
+  "elevation_deg": 20.0,
+  "ortho_scale": 2.1568,
+  "px_per_unit": 296.733,
+  "sensor_fit": "VERTICAL"
+ },
+ "pose": {
+  "anim": "attack",
+  "frame": 2,
+  "direction_deg": 0.0
+ },
+ "anchor": [
+  273.36,
+  496.31
+ ],
+ "raw_png": "assets3d/_raw/troop_portraits/flame_hound.png"
+}

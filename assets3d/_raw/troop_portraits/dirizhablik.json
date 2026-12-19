@@ -1,0 +1,29 @@
+{
+ "id": "dirizhablik",
+ "title": "Шар",
+ "kind": "dirizhablik",
+ "canvas": [
+  512,
+  640
+ ],
+ "flip_x_on_export": true,
+ "outline": "#2b2338",
+ "camera": {
+  "type": "ORTHO",
+  "azimuth_deg": 35.0,
+  "elevation_deg": 20.0,
+  "ortho_scale": 2.6684,
+  "px_per_unit": 239.845,
+  "sensor_fit": "VERTICAL"
+ },
+ "pose": {
+  "anim": "idle",
+  "frame": 1,
+  "direction_deg": 0.0
+ },
+ "anchor": [
+  257.76,
+  619.77
+ ],
+ "raw_png": "assets3d/_raw/troop_portraits/dirizhablik.png"
+}

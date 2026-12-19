@@ -1,0 +1,29 @@
+{
+ "id": "valunshchik",
+ "title": "Каменемёт",
+ "kind": "human",
+ "canvas": [
+  512,
+  640
+ ],
+ "flip_x_on_export": true,
+ "outline": "#2b2338",
+ "camera": {
+  "type": "ORTHO",
+  "azimuth_deg": 35.0,
+  "elevation_deg": 20.0,
+  "ortho_scale": 1.6485,
+  "px_per_unit": 388.235,
+  "sensor_fit": "VERTICAL"
+ },
+ "pose": {
+  "anim": "attack",
+  "frame": 2,
+  "direction_deg": 0.0
+ },
+ "anchor": [
+  310.38,
+  566.03
+ ],
+ "raw_png": "assets3d/_raw/troop_portraits/valunshchik.png"
+}
