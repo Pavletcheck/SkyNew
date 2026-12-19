@@ -327,6 +327,107 @@
     return {};
   }
 
+  /* Защитники реальной базы: открытые герои (level > 0) из сейва соперника
+     с реальными уровнями. Позиции вычисляются рядом с его Залом героев;
+     без Зала героев или без открытых героев защитников нет. */
+  function defendersFromOpponent(op, buildings, traps) {
+    const unitTable = (Sky.Data && Sky.Data.units) || {};
+    const order = ['strazh', 'ohotnica', 'iskrozhrets', 'klinok', 'grozoderzhets'];
+    const raw = op && (op.heroes || (op.save && op.save.heroes));
+    const list = [];
+    const seen = Object.create(null);
+    function addHero(id, rawLevel) {
+      if (typeof id !== 'string' || seen[id]) return;
+      const def = unitTable[id];
+      if (!def || def.kind !== 'hero') return;
+      const lvl = Math.round(Number(rawLevel));
+      if (!isFinite(lvl) || lvl <= 0) return;
+      const maxLvl = (def.levels && def.levels.length) || 10;
+      seen[id] = 1;
+      list.push({ id: id, level: clamp(lvl, 1, maxLvl) });
+    }
+    if (Array.isArray(raw)) {
+      for (let i = 0; i < raw.length; i++) {
+        const h = raw[i];
+        if (!h) continue;
+        if (typeof h === 'string') addHero(h, 1);
+        else if (typeof h === 'object') addHero(h.id, h.level);
+      }
+    } else if (raw && typeof raw === 'object') {
+      for (const id in raw) {
+        const h = raw[id];
+        if (h && typeof h === 'object') addHero(id, h.level);
+        else addHero(id, h);
+      }
+    }
+    if (!list.length) return [];
+    list.sort(function (a, b) {
+      const ia = order.indexOf(a.id), ib = order.indexOf(b.id);
+      return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+    });
+    const hall = buildings.find(function (b) {
+      return !b.wall && (b.type === 'heroes_hall' || b.type === 'hero_hall');
+    });
+    if (!hall) return [];
+
+    const N = (Sky.Config && Sky.Config.GRID) || 44;
+    const blocked = new Uint8Array(N * N);
+    for (let i = 0; i < buildings.length; i++) {
+      const b = buildings[i];
+      const bw = b.w || 1, bh = b.h || 1;
+      for (let yy = b.y; yy < b.y + bh; yy++) {
+        for (let xx = b.x; xx < b.x + bw; xx++) {
+          if (xx >= 0 && yy >= 0 && xx < N && yy < N) blocked[yy * N + xx] = 1;
+        }
+      }
+    }
+    const tlist = Array.isArray(traps) ? traps : [];
+    for (let i = 0; i < tlist.length; i++) {
+      const t = tlist[i];
+      if (t && t.x >= 0 && t.y >= 0 && t.x < N && t.y < N) blocked[t.y * N + t.x] = 1;
+    }
+    const hw = hall.w || 3, hh = hall.h || 3;
+    const hcx = hall.x + hw / 2, hcy = hall.y + hh / 2;
+    function cellOk(x, y) {
+      if (x < 2 || y < 2 || x >= N - 2 || y >= N - 2) return false;
+      if (x >= hall.x && x < hall.x + hw && y >= hall.y && y < hall.y + hh) return false;
+      return !blocked[y * N + x];
+    }
+    const taken = Object.create(null);
+    const out = [];
+    for (let hi = 0; hi < list.length; hi++) {
+      let best = null, bestScore = 1e9;
+      for (let y = hall.y - 5; y < hall.y + hh + 5; y++) {
+        for (let x = hall.x - 5; x < hall.x + hw + 5; x++) {
+          if (!cellOk(x, y) || taken[x + ',' + y]) continue;
+          const dc = Math.hypot(x + 0.5 - hcx, y + 0.5 - hcy);
+          if (dc > 4.6) continue;
+          let minOther = 99;
+          for (let k = 0; k < out.length; k++) {
+            const dd = Math.hypot(out[k].x - x, out[k].y - y);
+            if (dd < minOther) minOther = dd;
+          }
+          let sc = Math.abs(dc - 2.15) * 2.4;
+          if (dc > 2.6) sc += (dc - 2.6) * 3.0;
+          if (minOther < 2.6) sc += (2.6 - minOther) * 1.1;
+          const ang = Math.atan2(y + 0.5 - hcy, x + 0.5 - hcx);
+          const pref = hi * (Math.PI * 2 / Math.max(1, list.length));
+          let da = Math.abs(ang - pref);
+          if (da > Math.PI) da = Math.PI * 2 - da;
+          sc += da * 0.12;
+          // Детерминированный «разброс» без Math.random: соседние клетки
+          // получают разный вес, чтобы защитники не слипались в одну точку.
+          sc += ((Math.abs(x * 73856093 ^ y * 19349663 ^ (hi + 1) * 83492791) % 1000) / 1000) * 0.18;
+          if (sc < bestScore) { bestScore = sc; best = { x: x, y: y }; }
+        }
+      }
+      if (!best) continue;
+      taken[best.x + ',' + best.y] = 1;
+      out.push({ id: list[hi].id, level: list[hi].level, x: best.x, y: best.y });
+    }
+    return out;
+  }
+
   function enemyFromOpponent(op) {
     if (!op || typeof op !== 'object' || !Array.isArray(op.buildings)) return null;
     const table = (Sky.Data && Sky.Data.buildings) || {};
@@ -399,6 +500,8 @@
       loot[cur] = Math.max(0, Math.round((Number(res[cur]) || 0) * REAL_LOOT_SHARE));
     }
 
+    const heroes = defendersFromOpponent(op, buildings, traps);
+
     return {
       th: thLevel,
       seed: (Math.random() * 0x7fffffff) >>> 0,
@@ -406,6 +509,7 @@
       buildings: buildings,
       walls: walls,
       traps: traps,
+      heroes: heroes,
       loot: loot,
       trophyOffer: 20,
       thBuilding: thBuilding,
@@ -454,6 +558,7 @@
       walls: sum.walls,
       traps: sum.traps,
       buildings: sum.buildings,
+      heroes: sum.heroes || (enemy.heroes ? enemy.heroes.length : 0),
       trophyOffer: normalizeOffer(enemy.trophyOffer),
       oppTrophies: oppTrophies,
       league: leagueAt(oppTrophies),

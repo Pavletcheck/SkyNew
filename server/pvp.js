@@ -33,6 +33,7 @@ const VK_PLAYER_RE = /^vk:\d+$/;
 const TG_PLAYER_RE = telegram.TG_PLAYER_RE;
 const ATTACK_ID_RE = /^[a-zA-Z0-9_-]{8,64}$/;
 const BUILDING_TYPE_RE = /^[a-z0-9_]{1,40}$/;
+const HERO_IDS = ['strazh', 'ohotnica', 'iskrozhrets', 'klinok', 'grozoderzhets'];
 
 const MAX_LOG = 20;
 const MAX_ATTACK_IDS = 200;
@@ -411,6 +412,18 @@ function publicOpponent(record, now, config) {
     : 'Игрок';
   const trophyOffer = trophyOfferFor(record.player, now, record.pvp);
 
+  /* Защитники базы: только открытые герои (level > 0) с реальными уровнями.
+     Клиент привяжет их к Залу героев из buildings. */
+  const heroes = [];
+  if (isPlainObject(save.heroes)) {
+    for (const id of HERO_IDS) {
+      const h = save.heroes[id];
+      if (!isPlainObject(h)) continue;
+      const lvl = clampInt(h.level, 0, 10);
+      if (lvl > 0) heroes.push({ id: id, level: lvl });
+    }
+  }
+
   return {
     /* Внутренний ключ (web:/vk:) наружу не отдаём — только GCM-токен. */
     token: makeOpponentToken(record.player, config),
@@ -419,6 +432,7 @@ function publicOpponent(record, now, config) {
     trophies: clampInt(save.trophies, 0, 10000000),
     trophyOffer: trophyOffer,
     buildings: out,
+    heroes: heroes,
     resources: {
       gold: clampInt(res.gold, 0, 1e12),
       elixir: clampInt(res.elixir, 0, 1e12),

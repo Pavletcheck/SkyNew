@@ -143,6 +143,7 @@
     heroAbility: {},
     heroFx: [],
     heroDead: {},
+    defenderFx: [],
     clock: 0
   };
 
@@ -998,6 +999,7 @@
     S.heroAbility = {};
     S.heroFx = [];
     S.heroDead = {};
+    S.defenderFx = [];
     S.clock = 0;
     S._flashText = null;
     S._flashUntil = 0;
@@ -1171,6 +1173,10 @@
       b.fireAngle = 0;
       S.defenses.push(b);
     }
+
+    // Защитные герои базы — после зданий/сетки, чтобы встать в свободные
+    // клетки рядом с Залом героев и не попасть в S.buildings/S.total.
+    spawnDefenderHeroes(enemy);
   }
 
   let deployOverlay = null;
@@ -1347,10 +1353,46 @@
     return (def && def.passive) || null;
   }
 
+  function isDefenderUnit(u) {
+    return !!(u && u.team === 'defender');
+  }
+
+  function targetLost(t) {
+    if (!t) return true;
+    if (isDefenderUnit(t)) return !!t.dead;
+    return !!(t.destroyed || t.hidden);
+  }
+
+  // Наземные/воздушные ограничения целей: защитники-герои и атакующие
+  // юниты уважают targets ('ground' | 'air' | 'both').
+  function canDefenderHitUnit(u, a) {
+    if (!a || a.dead) return false;
+    const tr = (u && u.def && u.def.targets) || 'ground';
+    if (tr === 'ground' && a.flying) return false;
+    if (tr === 'air' && !a.flying) return false;
+    return true;
+  }
+
+  function unitCanHitDefender(u, a) {
+    if (!a || a.dead) return false;
+    const tr = (u && u.def && u.def.targets) || 'both';
+    if (tr === 'ground' && a.flying) return false;
+    if (tr === 'air' && !a.flying) return false;
+    return true;
+  }
+
+  function attackerUnitCount() {
+    let n = 0;
+    for (let i = 0; i < S.units.length; i++) {
+      if (S.units[i] && !isDefenderUnit(S.units[i])) n++;
+    }
+    return n;
+  }
+
   function heroUnitOf(id) {
     for (let i = 0; i < S.units.length; i++) {
       const u = S.units[i];
-      if (!u.dead && u.id === id) return u;
+      if (!u.dead && !isDefenderUnit(u) && u.id === id) return u;
     }
     return null;
   }
@@ -1451,9 +1493,10 @@
     return any ? best : { x: hx, y: hy };
   }
 
-  // Поджог Искрожреца: обновляется и не складывается.
+  // Поджог Искрожреца: обновляется и не складывается (здания и юниты).
   function applyHeroBurn(b, dps, until) {
-    if (!b || b.destroyed || !(dps > 0)) return;
+    if (!b || b.destroyed || (isDefenderUnit(b) && b.dead) || (b.team && b.maxHp != null && b.dead)) return;
+    if (!(dps > 0)) return;
     if ((b.heroBurnUntil || 0) > S.clock) {
       b.heroBurnDps = Math.max(b.heroBurnDps || 0, dps);
       b.heroBurnUntil = Math.max(b.heroBurnUntil, until);
@@ -1481,37 +1524,70 @@
         }
       }
     }
+    // Горят и юниты (защитники от атакующих героев и наоборот).
+    for (let i = 0; i < S.units.length; i++) {
+      const u = S.units[i];
+      if (!u || !(u.heroBurnUntil > 0)) continue;
+      if (u.dead || S.clock >= u.heroBurnUntil) {
+        u.heroBurnUntil = 0;
+        u.heroBurnDps = 0;
+        continue;
+      }
+      if (dt > 0) {
+        damageUnit(u, (u.heroBurnDps || 0) * dt, 'hero');
+        if (Math.random() < dt * 2.5) addEffect('spark', u.x, u.y, 0.35, 14);
+      }
+    }
   }
 
   // Пассивки при атаке: Жар (поджог) и Цепная молния Грозодержца.
+  // Работают и по зданиям, и по защитным героям (и наоборот — для защитников).
   function applyHeroAttackPassives(u, b, dmg, crit) {
-    if (!u || !u.def) return;
+    if (!u || !u.def || !b) return;
     const p = u.def.passive || {};
-    if (crit && b && b.cx != null) {
-      addEffect('spark', b.cx, b.cy, 0.35, 22);
-    }
+    const isUnit = isDefenderUnit(b) || b.team === 'attacker';
+    const bx = isUnit ? b.x : (b.cx != null ? b.cx : (b.x + (b.w || 1) / 2));
+    const by = isUnit ? b.y : (b.cy != null ? b.cy : (b.y + (b.h || 1) / 2));
+    if (crit) addEffect('spark', bx, by, 0.35, 22);
     if (p.id === 'heat') {
       const dps = (u.dps || 0) * (p.burnFactor > 0 ? p.burnFactor : 0.35);
-      if (b && !b.destroyed) applyHeroBurn(b, dps, S.clock + (p.burnDuration > 0 ? p.burnDuration : 3));
-    } else if (p.id === 'chain_lightning' && b) {
-      const bx = b.cx != null ? b.cx : (b.x + (b.w || 1) / 2);
-      const by = b.cy != null ? b.cy : (b.y + (b.h || 1) / 2);
+      if (!targetLost(b)) applyHeroBurn(b, dps, S.clock + (p.burnDuration > 0 ? p.burnDuration : 3));
+    } else if (p.id === 'chain_lightning') {
       const jumpR = p.jumpRadius > 0 ? p.jumpRadius : 3;
       const factors = Array.isArray(p.jumps) && p.jumps.length ? p.jumps : [0.45, 0.25];
       const near = [];
-      for (let i = 0; i < S.defenses.length; i++) {
-        const d = S.defenses[i];
-        if (d.destroyed || d === b) continue;
-        const dist = Math.hypot(d.cx - bx, d.cy - by);
-        if (dist <= jumpR + 0.25) near.push({ d, dist });
-      }
-      near.sort((a, c) => a.dist - c.dist);
-      for (let i = 0; i < near.length && i < factors.length; i++) {
-        const d = near[i].d;
-        const jdmg = Math.max(1, dmg * factors[i]);
-        damageBuilding(d, jdmg, 'hero');
-        S.lightningFx.push({ x: d.cx, y: d.cy, t: 0, dur: 0.32, seed: Math.random() * 1000 });
-        addEffect('spark', d.cx, d.cy, 0.3, 16);
+      if (isDefenderUnit(b)) {
+        // Игрок-герой бьёт защитника: молния перескакивает на других защитников.
+        for (let i = 0; i < S.units.length; i++) {
+          const d = S.units[i];
+          if (!isDefenderUnit(d) || d.dead || d === b) continue;
+          if (!unitCanHitDefender(u, d)) continue;
+          const dist = Math.hypot(d.x - bx, d.y - by);
+          if (dist <= jumpR + 0.25) near.push({ u: d, dist });
+        }
+        near.sort((a, c) => a.dist - c.dist);
+        for (let i = 0; i < near.length && i < factors.length; i++) {
+          const d = near[i].u;
+          const jdmg = Math.max(1, dmg * factors[i]);
+          damageUnit(d, jdmg, 'hero');
+          S.lightningFx.push({ x: d.x, y: d.y, t: 0, dur: 0.32, seed: Math.random() * 1000 });
+          addEffect('spark', d.x, d.y, 0.3, 16);
+        }
+      } else {
+        for (let i = 0; i < S.defenses.length; i++) {
+          const d = S.defenses[i];
+          if (d.destroyed || d === b) continue;
+          const dist = Math.hypot(d.cx - bx, d.cy - by);
+          if (dist <= jumpR + 0.25) near.push({ d, dist });
+        }
+        near.sort((a, c) => a.dist - c.dist);
+        for (let i = 0; i < near.length && i < factors.length; i++) {
+          const d = near[i].d;
+          const jdmg = Math.max(1, dmg * factors[i]);
+          damageBuilding(d, jdmg, 'hero');
+          S.lightningFx.push({ x: d.cx, y: d.cy, t: 0, dur: 0.32, seed: Math.random() * 1000 });
+          addEffect('spark', d.cx, d.cy, 0.3, 16);
+        }
       }
     }
   }
@@ -1697,7 +1773,7 @@
       const owner = heroUnitOf(fx.heroId);
       if ((fx.kind === 'bastion' || fx.kind === 'sun_slash') && !owner) {
         if (fx.kind === 'bastion') {
-          const h = S.units.find(u => u.id === fx.heroId && !u.dead);
+          const h = S.units.find(u => u.id === fx.heroId && !u.dead && !isDefenderUnit(u));
           if (h && h.bastionFx === fx) { h.shield = 0; h.bastionFx = null; }
         }
         continue;
@@ -1707,7 +1783,7 @@
         fx.x = owner.x; fx.y = owner.y;
         for (let k = 0; k < S.units.length; k++) {
           const u = S.units[k];
-          if (u.dead) continue;
+          if (u.dead || isDefenderUnit(u)) continue;
           if (Math.hypot(u.x - fx.x, u.y - fx.y) > fx.r + 0.2) continue;
           u.bastionFactor = Math.max(u.bastionFactor || 0, fx.bonus || 1.2);
         }
@@ -1852,6 +1928,7 @@
       jumpDur: 0,
       jumpCell: -1,
       role: roleOf(id, def),
+      team: 'attacker',
       housing: isHero ? 0 : (def.housing || 1),
       target: null,
       path: null,
@@ -1874,6 +1951,573 @@
       addEffect('puff', u.x + (Math.random() - 0.5) * 0.5, u.y + (Math.random() - 0.5) * 0.5, 0.5, 12);
     }
     return u;
+  }
+
+  /* ================= защитные герои базы =================
+     Отдельная команда 'defender' в общем S.units: держат зону у Зала
+     героев, автоматически бьют подошедших атакующих и применяют
+     способности по юнитам. В S.buildings/процент разрушения не входят. */
+  const DEF_ABILITY_CD = {
+    bastion: 18,
+    falcon_volley: 14,
+    flame_breath: 16,
+    sun_slash: 15,
+    storm: 16
+  };
+
+  function defenderCellBlocked(x, y) {
+    if (!S.grid) return false;
+    const ix = clamp(Math.floor(x), 0, N - 1);
+    const iy = clamp(Math.floor(y), 0, N - 1);
+    if (S.grid.blocked && S.grid.blocked[iy * N + ix]) return true;
+    if (S.grid.wallRef && S.grid.wallRef[iy * N + ix]) return true;
+    return false;
+  }
+
+  function findDefenderSpawnCell(homeX, homeY, preferX, preferY) {
+    function okCell(x, y) {
+      if (x < 2 || y < 2 || x >= N - 2 || y >= N - 2) return false;
+      return !defenderCellBlocked(x + 0.5, y + 0.5);
+    }
+    if (isFinite(preferX) && isFinite(preferY)) {
+      const px = Math.round(preferX), py = Math.round(preferY);
+      if (okCell(px, py)) return { x: px, y: py };
+    }
+    const cx = clamp(Math.floor(homeX), 2, N - 3);
+    const cy = clamp(Math.floor(homeY), 2, N - 3);
+    for (let r = 1; r <= 8; r++) {
+      for (let y = cy - r; y <= cy + r; y++) {
+        for (let x = cx - r; x <= cx + r; x++) {
+          if (Math.max(Math.abs(x - cx), Math.abs(y - cy)) !== r) continue;
+          if (okCell(x, y)) return { x: x, y: y };
+        }
+      }
+    }
+    return { x: cx, y: cy };
+  }
+
+  function spawnDefenderHero(entry, home, index) {
+    if (!entry || typeof entry.id !== 'string') return null;
+    const def = Sky.Data && Sky.Data.units && Sky.Data.units[entry.id];
+    if (!def || def.kind !== 'hero') return null;
+    const levels = def.levels || [];
+    const lvl = clamp(Math.round(Number(entry.level) || 1), 1, Math.max(1, levels.length));
+    const ld = levels[lvl - 1] || levels[0] || {};
+    const hp = Math.max(1, Math.round(ld.hp || def.hp || 200));
+    const cell = findDefenderSpawnCell(home.x, home.y, Number(entry.x), Number(entry.y));
+    const x = cell.x + 0.5, y = cell.y + 0.5;
+    const flying = isFlying(entry.id, def);
+    const range = Math.max(0.8, def.range || 0.5);
+    const leash = range >= 4 ? 4.5 : range >= 2.5 ? 4.2 : 3.9;
+    const u = {
+      id: entry.id,
+      def: def,
+      level: lvl,
+      team: 'defender',
+      isDefender: true,
+      x: x,
+      y: y,
+      w: 0,
+      h: 0,
+      cx: x,
+      cy: y,
+      homeX: home.x,
+      homeY: home.y,
+      leash: leash,
+      hp: hp,
+      maxHp: hp,
+      dps: ld.dps || def.dps || 0,
+      heal: 0,
+      attackSpeed: def.attackSpeed > 0 ? def.attackSpeed : 1,
+      range: range,
+      speed: Math.max(0.35, (def.speed || 16) / 16),
+      flying: flying,
+      windFactor: 1,
+      jumpWalls: false,
+      jumpT: 0,
+      jumpDur: 0,
+      jumpCell: -1,
+      role: roleOf(entry.id, def),
+      housing: 0,
+      target: null,
+      path: null,
+      pathT: 0,
+      retargetT: 0.2,
+      atkCd: 0.35 + (index || 0) * 0.08,
+      anim: 0,
+      animTime: 0,
+      hitT: 0,
+      bob: Math.random() * 6,
+      dead: false,
+      face: 1,
+      moveDir: 0,
+      attackDir: 0,
+      deathT: null,
+      deathDir: 0,
+      shield: 0,
+      shieldUntil: 0,
+      abilityReadyAt: 0.7 + (index || 0) * 0.15,
+      abilityUses: 0,
+      shotCount: 0
+    };
+    S.units.push(u);
+    return u;
+  }
+
+  function spawnDefenderHeroes(enemy) {
+    const list = (enemy && Array.isArray(enemy.heroes)) ? enemy.heroes : [];
+    if (!list.length) return 0;
+    let hall = null;
+    for (let i = 0; i < S.buildings.length; i++) {
+      const b = S.buildings[i];
+      if (!b.destroyed && b.type === 'heroes_hall') { hall = b; break; }
+    }
+    if (!hall) return 0;
+    const home = { x: hall.cx, y: hall.cy };
+    const seen = Object.create(null);
+    let made = 0;
+    for (let i = 0; i < list.length; i++) {
+      const e = list[i];
+      if (!e || typeof e.id !== 'string' || seen[e.id]) continue;
+      const def = Sky.Data && Sky.Data.units && Sky.Data.units[e.id];
+      if (!def || def.kind !== 'hero') continue;
+      seen[e.id] = 1;
+      const u = spawnDefenderHero(e, home, made);
+      if (u) made++;
+    }
+    return made;
+  }
+
+  function countAttackersWithin(x, y, r, source) {
+    let n = 0;
+    for (let i = 0; i < S.units.length; i++) {
+      const a = S.units[i];
+      if (!a || a.dead || isDefenderUnit(a)) continue;
+      if (source && !canDefenderHitUnit(source, a)) continue;
+      if (Math.hypot(a.x - x, a.y - y) <= r + 0.2) n++;
+    }
+    return n;
+  }
+
+  function bestAttackerClusterCenter(hero, radius, maxDist) {
+    const hx = hero ? hero.x : N / 2;
+    const hy = hero ? hero.y : N / 2;
+    const maxD = maxDist > 0 ? maxDist : Infinity;
+    let best = null, bestScore = -Infinity;
+    for (let i = 0; i < S.units.length; i++) {
+      const a = S.units[i];
+      if (!a || a.dead || isDefenderUnit(a)) continue;
+      if (hero && !canDefenderHitUnit(hero, a)) continue;
+      const dist = Math.hypot(a.x - hx, a.y - hy);
+      if (dist > maxD) continue;
+      let n = 0;
+      for (let k = 0; k < S.units.length; k++) {
+        const e = S.units[k];
+        if (!e || e.dead || isDefenderUnit(e)) continue;
+        if (hero && !canDefenderHitUnit(hero, e)) continue;
+        if (Math.hypot(e.x - a.x, e.y - a.y) <= radius + 0.1) n++;
+      }
+      const score = n * 100 - dist;
+      if (score > bestScore) { bestScore = score; best = { x: a.x, y: a.y }; }
+    }
+    return best;
+  }
+
+  function defenderStormStrike(fx) {
+    const list = [];
+    const src = fx.owner || null;
+    for (let i = 0; i < S.units.length; i++) {
+      const a = S.units[i];
+      if (!a || a.dead || isDefenderUnit(a)) continue;
+      if (src && !canDefenderHitUnit(src, a)) continue;
+      if (Math.hypot(a.x - fx.x, a.y - fx.y) > fx.r + 0.3) continue;
+      list.push(a);
+    }
+    if (!list.length) return;
+    let main = list[0], bestScore = -Infinity;
+    for (let i = 0; i < list.length; i++) {
+      const a = list[i];
+      let n = 0;
+      for (let k = 0; k < list.length; k++) {
+        if (Math.hypot(list[k].x - a.x, list[k].y - a.y) <= fx.splashRadius + 0.2) n++;
+      }
+      const score = n * 100000 + (a.hp || 0);
+      if (score > bestScore) { bestScore = score; main = a; }
+    }
+    const dps = fx.dps || 0;
+    damageUnit(main, Math.max(1, dps * fx.mainFactor), 'hero');
+    S.lightningFx.push({ x: main.x, y: main.y, t: 0, dur: 0.45, seed: Math.random() * 1000 });
+    addEffect('spark', main.x, main.y, 0.35, 22);
+    for (let i = 0; i < list.length; i++) {
+      const a = list[i];
+      if (a === main || a.dead) continue;
+      if (Math.hypot(a.x - main.x, a.y - main.y) > fx.splashRadius + 0.25) continue;
+      damageUnit(a, Math.max(1, dps * fx.splashFactor), 'hero');
+      addEffect('spark', a.x, a.y, 0.3, 16);
+    }
+    sfx('lightning_rod');
+  }
+
+  function activateDefenderAbility(u, ab) {
+    if (!u || u.dead || !ab) return false;
+    const id = ab.id;
+    const radius = Math.max(1, ab.radius || 5);
+    const duration = Math.max(0.5, ab.duration || 6);
+    const seed = Math.random() * 1000;
+    if (id === 'bastion') {
+      const fx = {
+        kind: 'bastion', owner: u, heroId: u.id, x: u.x, y: u.y,
+        r: radius, color: ab.color || '#e0a030', dur: duration,
+        until: S.clock + duration, seed: seed,
+        bonus: 1 + (ab.allyDamageBonus > 0 ? ab.allyDamageBonus : 0.2)
+      };
+      const sh = (u.maxHp || 1) * (ab.shieldPct > 0 ? ab.shieldPct : 0.35);
+      u.shield = Math.max(u.shield || 0, sh);
+      u.shieldUntil = fx.until;
+      u.bastionFx = fx;
+      S.defenderFx.push(fx);
+      addEffect('puff', u.x, u.y, 0.8, 34);
+      addEffect('spark', u.x, u.y, 0.5, 24);
+      sfx('magic');
+    } else if (id === 'falcon_volley') {
+      const maxTargets = Math.max(1, ab.maxTargets | 0 || 5);
+      const dmgPer = Math.max(1, (u.dps || 0) * (ab.factor > 0 ? ab.factor : 2));
+      const list = [];
+      for (let i = 0; i < S.units.length; i++) {
+        const a = S.units[i];
+        if (!a || a.dead || isDefenderUnit(a) || !canDefenderHitUnit(u, a)) continue;
+        if (Math.hypot(a.x - u.x, a.y - u.y) > radius + 0.3) continue;
+        list.push(a);
+      }
+      list.sort((a, b) => (b.hp || 0) - (a.hp || 0));
+      const picked = list.slice(0, maxTargets);
+      if (!picked.length) return false;
+      for (let i = 0; i < picked.length; i++) {
+        const a = picked[i];
+        damageUnit(a, dmgPer, 'hero');
+        addEffect('slash', a.x, a.y, 0.25, 16);
+        addEffect('spark', a.x, a.y, 0.3, 18);
+      }
+      const extra = Math.max(0, maxTargets - picked.length);
+      if (extra > 0) {
+        let main = null;
+        for (let i = 0; i < picked.length; i++) {
+          if (!picked[i].dead) { main = picked[i]; break; }
+        }
+        if (main) {
+          damageUnit(main, dmgPer * extra, 'hero');
+          for (let i = 0; i < extra; i++) {
+            addEffect('slash', main.x + (Math.random() - 0.5) * 0.5,
+              main.y + (Math.random() - 0.5) * 0.5, 0.25, 14);
+          }
+        }
+      }
+      S.defenderFx.push({
+        kind: 'falcon_volley', owner: u, x: u.x, y: u.y, r: radius,
+        color: ab.color || '#7fd6c2', dur: 0.6, until: S.clock + 0.6, seed: seed
+      });
+      addEffect('spark', u.x, u.y, 0.4, 20);
+      sfx('shoot');
+    } else if (id === 'flame_breath') {
+      const centerRange = ab.centerRange > 0 ? ab.centerRange : 5;
+      const center = bestAttackerClusterCenter(u, radius, centerRange);
+      if (!center) return false;
+      S.defenderFx.push({
+        kind: 'flame_breath', owner: u, x: center.x, y: center.y,
+        r: radius, color: ab.color || '#ff7a3c', dur: duration,
+        until: S.clock + duration, seed: seed,
+        factor: ab.factor > 0 ? ab.factor : 2.6,
+        burnFactor: 0.35,
+        dps: u.dps || 0
+      });
+      addEffect('puff', center.x, center.y, 0.8, 34);
+      addEffect('spark', center.x, center.y, 0.5, 24);
+      sfx('magic');
+    } else if (id === 'sun_slash') {
+      S.defenderFx.push({
+        kind: 'sun_slash', owner: u, x: u.x, y: u.y, r: radius,
+        color: ab.color || '#ffcf57', dur: duration, until: S.clock + duration,
+        seed: seed, factor: ab.factor > 0 ? ab.factor : 2.4,
+        dps: u.dps || 0,
+        healPct: ab.healPct > 0 ? ab.healPct : 0.25,
+        healCap: (u.maxHp || 1) * (ab.healCapPct > 0 ? ab.healCapPct : 0.3),
+        healed: 0, follow: true
+      });
+      addEffect('puff', u.x, u.y, 0.8, 34);
+      addEffect('spark', u.x, u.y, 0.5, 24);
+      sfx('magic');
+    } else if (id === 'storm') {
+      const fx = {
+        kind: 'storm', owner: u, x: u.x, y: u.y, r: radius,
+        color: ab.color || '#9a7cff', dur: duration, until: S.clock + duration,
+        seed: seed,
+        strikesLeft: Math.max(1, ab.strikes | 0 || 8),
+        interval: ab.interval > 0 ? ab.interval : 0.75,
+        nextStrikeAt: S.clock,
+        mainFactor: ab.mainFactor > 0 ? ab.mainFactor : 0.9,
+        splashFactor: ab.splashFactor > 0 ? ab.splashFactor : 0.45,
+        splashRadius: ab.splashRadius > 0 ? ab.splashRadius : 2,
+        strikesDone: 0,
+        dps: u.dps || 0
+      };
+      S.defenderFx.push(fx);
+      defenderStormStrike(fx);
+      fx.strikesLeft--;
+      fx.strikesDone++;
+      fx.nextStrikeAt = S.clock + fx.interval;
+      addEffect('spark', u.x, u.y, 0.5, 22);
+    } else {
+      return false;
+    }
+    u.abilityReadyAt = S.clock + (DEF_ABILITY_CD[id] || 15);
+    u.abilityUses = (u.abilityUses || 0) + 1;
+    return true;
+  }
+
+  function maybeUseDefenderAbility(u) {
+    if (!u || u.dead || S.clock < u.abilityReadyAt) return false;
+    const ab = u.def && u.def.ability;
+    if (!ab) return false;
+    const r = Math.max(1, ab.radius || 5);
+    if (ab.id === 'bastion') {
+      if (!countAttackersWithin(u.x, u.y, r, u) &&
+          !(u.hp < u.maxHp * 0.55 && countAttackersWithin(u.x, u.y, r + 2, u) > 0)) return false;
+    } else if (ab.id === 'falcon_volley' || ab.id === 'storm') {
+      if (!countAttackersWithin(u.x, u.y, r, u)) return false;
+    } else if (ab.id === 'flame_breath') {
+      const centerRange = ab.centerRange > 0 ? ab.centerRange : 5;
+      if (!bestAttackerClusterCenter(u, r, centerRange)) return false;
+    } else if (ab.id === 'sun_slash') {
+      if (!countAttackersWithin(u.x, u.y, r, u)) return false;
+    } else {
+      return false;
+    }
+    return activateDefenderAbility(u, ab);
+  }
+
+  function updateDefenderFx(dt) {
+    if (!S.defenderFx.length) return;
+    const keep = [];
+    for (let i = 0; i < S.defenderFx.length; i++) {
+      const fx = S.defenderFx[i];
+      const owner = fx.owner;
+      if (S.clock >= fx.until) {
+        if (fx.kind === 'bastion' && owner && owner.bastionFx === fx) {
+          owner.shield = 0;
+          owner.bastionFx = null;
+        }
+        continue;
+      }
+      if (fx.kind === 'bastion') {
+        if (!owner || owner.dead) {
+          if (owner && owner.bastionFx === fx) { owner.shield = 0; owner.bastionFx = null; }
+          continue;
+        }
+        fx.x = owner.x; fx.y = owner.y;
+      } else if (fx.kind === 'flame_breath') {
+        const dps = fx.dps || 0;
+        const burnDps = dps * (fx.burnFactor || 0.35);
+        for (let k = 0; k < S.units.length; k++) {
+          const a = S.units[k];
+          if (!a || a.dead || isDefenderUnit(a)) continue;
+          if (owner && !canDefenderHitUnit(owner, a)) continue;
+          if (Math.hypot(a.x - fx.x, a.y - fx.y) > fx.r + 0.2) continue;
+          if (dt > 0) damageUnit(a, dps * fx.factor * dt, 'hero');
+          if (!a.dead) applyHeroBurn(a, burnDps, S.clock + 3);
+        }
+        if (dt > 0 && Math.random() < dt * 10) {
+          const ang = Math.random() * TAU;
+          const rr = Math.sqrt(Math.random()) * fx.r;
+          addEffect('puff', fx.x + Math.cos(ang) * rr, fx.y + Math.sin(ang) * rr, 0.55, 14);
+          addEffect('spark', fx.x + Math.cos(ang) * rr, fx.y + Math.sin(ang) * rr, 0.3, 10);
+        }
+      } else if (fx.kind === 'sun_slash') {
+        if (!owner || owner.dead) continue;
+        fx.x = owner.x; fx.y = owner.y;
+        const dps = owner.dps || fx.dps || 0;
+        let dealt = 0;
+        for (let k = 0; k < S.units.length; k++) {
+          const a = S.units[k];
+          if (!a || a.dead || isDefenderUnit(a)) continue;
+          if (!canDefenderHitUnit(owner, a)) continue;
+          if (Math.hypot(a.x - fx.x, a.y - fx.y) > fx.r + 0.25) continue;
+          if (dt > 0) dealt += damageUnit(a, dps * fx.factor * dt, 'hero') || 0;
+        }
+        if (dealt > 0 && owner.hp < owner.maxHp && fx.healed < fx.healCap) {
+          const heal = Math.min(dealt * fx.healPct, Math.max(0, fx.healCap - fx.healed));
+          if (heal > 0) {
+            owner.hp = Math.min(owner.maxHp, owner.hp + heal);
+            fx.healed += heal;
+          }
+        }
+        if (dt > 0 && Math.random() < dt * 8) {
+          const ang = Math.random() * TAU;
+          const rr = fx.r * (0.35 + Math.random() * 0.65);
+          addEffect('slash', fx.x + Math.cos(ang) * rr, fx.y + Math.sin(ang) * rr, 0.22, 14);
+        }
+      } else if (fx.kind === 'storm') {
+        while (fx.strikesLeft > 0 && S.clock >= fx.nextStrikeAt) {
+          defenderStormStrike(fx);
+          fx.strikesLeft--;
+          fx.strikesDone = (fx.strikesDone || 0) + 1;
+          fx.nextStrikeAt += fx.interval;
+        }
+      }
+      keep.push(fx);
+    }
+    S.defenderFx = keep;
+  }
+
+  function applyDefenderAttackPassives(u, t, dmg, crit) {
+    if (!u || !u.def || !t || t.dead) return;
+    const p = u.def.passive || {};
+    if (crit) addEffect('spark', t.x, t.y, 0.35, 22);
+    if (p.id === 'heat') {
+      const dps = (u.dps || 0) * (p.burnFactor > 0 ? p.burnFactor : 0.35);
+      applyHeroBurn(t, dps, S.clock + (p.burnDuration > 0 ? p.burnDuration : 3));
+    } else if (p.id === 'chain_lightning') {
+      const jumpR = p.jumpRadius > 0 ? p.jumpRadius : 3;
+      const factors = Array.isArray(p.jumps) && p.jumps.length ? p.jumps : [0.45, 0.25];
+      const near = [];
+      for (let i = 0; i < S.units.length; i++) {
+        const d = S.units[i];
+        if (!d || d === t || d.dead || isDefenderUnit(d)) continue;
+        if (!canDefenderHitUnit(u, d)) continue;
+        const dist = Math.hypot(d.x - t.x, d.y - t.y);
+        if (dist <= jumpR + 0.25) near.push({ u: d, dist });
+      }
+      near.sort((a, c) => a.dist - c.dist);
+      for (let i = 0; i < near.length && i < factors.length; i++) {
+        const d = near[i].u;
+        const jdmg = Math.max(1, dmg * factors[i]);
+        damageUnit(d, jdmg, 'hero');
+        S.lightningFx.push({ x: d.x, y: d.y, t: 0, dur: 0.32, seed: Math.random() * 1000 });
+        addEffect('spark', d.x, d.y, 0.3, 16);
+      }
+    }
+  }
+
+  function defenderAttack(u, t) {
+    if (!u || u.dead || u.atkCd > 0 || !t || t.dead || !canDefenderHitUnit(u, t)) return;
+    u.atkCd = attackCooldownFor(u, u.attackSpeed);
+    u.anim = 0.42;
+    u.attackDir = Math.atan2(t.y - u.y, t.x - u.x);
+    u.moveDir = u.attackDir;
+    u.face = Math.cos(u.attackDir) >= 0 ? 1 : -1;
+    let dmg = Math.max(1, u.dps * u.attackSpeed * unitDamageMult(u) * cryMult(u) * bastionMult(u));
+    let crit = false;
+    const passive = u.def && u.def.passive;
+    if (passive && passive.id === 'deadeye') {
+      u.shotCount = (u.shotCount || 0) + 1;
+      const every = passive.every > 0 ? passive.every : 4;
+      if (u.shotCount % every === 0) {
+        dmg *= passive.critMult > 0 ? passive.critMult : 2.2;
+        crit = true;
+      }
+    }
+    const ranged = u.range > 1.1 || (u.def.projectile && u.def.projectile !== 'none');
+    if (ranged) {
+      const kind = (u.def && u.def.projectile) || 'stone';
+      spawnProjectile(kind, { x: u.x, y: u.y }, { x: t.x, y: t.y }, {
+        dmg: dmg,
+        target: t,
+        targetType: 'unit',
+        splash: 0,
+        fromDefense: false,
+        fromDefender: true
+      });
+    } else {
+      damageUnit(t, dmg, 'unit');
+      addEffect('slash', t.x, t.y, 0.16, 10);
+    }
+    applyDefenderAttackPassives(u, t, dmg, crit);
+    if (Math.random() < 0.24) sfx('shoot');
+  }
+
+  function defenderPickTarget(u, acquireR) {
+    let best = null, bd = Infinity;
+    for (let i = 0; i < S.units.length; i++) {
+      const a = S.units[i];
+      if (!a || a.dead || isDefenderUnit(a)) continue;
+      if (!canDefenderHitUnit(u, a)) continue;
+      const dh = Math.hypot(a.x - u.homeX, a.y - u.homeY);
+      if (dh > acquireR + 0.4) continue;
+      const dd = Math.hypot(a.x - u.x, a.y - u.y);
+      if (dd < bd) { bd = dd; best = a; }
+    }
+    return best;
+  }
+
+  function defenderMoveToward(u, tx, ty, dt) {
+    if (!(dt > 0)) return false;
+    const dx = tx - u.x, dy = ty - u.y;
+    const d = Math.hypot(dx, dy);
+    if (d < 1e-4) return false;
+    const step = Math.min(d, u.speed * moveMult(u) * dt);
+    let nx = u.x + dx / d * step;
+    let ny = u.y + dy / d * step;
+    const hdx = nx - u.homeX, hdy = ny - u.homeY;
+    const hd = Math.hypot(hdx, hdy);
+    if (u.leash > 0 && hd > u.leash) {
+      nx = u.homeX + hdx / hd * u.leash;
+      ny = u.homeY + hdy / hd * u.leash;
+    }
+    if (!u.flying && defenderCellBlocked(nx, ny)) {
+      if (!defenderCellBlocked(u.x, ny)) nx = u.x;
+      else if (!defenderCellBlocked(nx, u.y)) ny = u.y;
+      else { nx = u.x; ny = u.y; }
+    }
+    nx = clamp(nx, 0.3, N - 0.3);
+    ny = clamp(ny, 0.3, N - 0.3);
+    const moved = Math.hypot(nx - u.x, ny - u.y) > 1e-4;
+    u.x = nx; u.y = ny; u.cx = u.x; u.cy = u.y;
+    if (moved) {
+      u.face = dx >= 0 ? 1 : -1;
+      u.moveDir = Math.atan2(dy, dx);
+      u.wasMoving = true;
+    }
+    return moved;
+  }
+
+  function updateDefenderHero(u, dt) {
+    u.cx = u.x; u.cy = u.y;
+    if (u.shieldUntil > 0 && S.clock >= u.shieldUntil) {
+      u.shield = 0;
+      u.shieldUntil = 0;
+    }
+    let bf = 0;
+    for (let i = 0; i < S.defenderFx.length; i++) {
+      const fx = S.defenderFx[i];
+      if (fx.kind !== 'bastion' || S.clock >= fx.until) continue;
+      if (!fx.owner || fx.owner.dead) continue;
+      if (Math.hypot(u.x - fx.x, u.y - fx.y) > fx.r + 0.2) continue;
+      if ((fx.bonus || 1.2) > bf) bf = fx.bonus || 1.2;
+    }
+    u.bastionFactor = bf;
+    const acquireR = u.leash + Math.min(u.range, 3.0);
+    if (u.retargetT <= 0 || targetLost(u.target)) {
+      u.retargetT = 0.4;
+      if (u.target && !targetLost(u.target)) {
+        const dh = Math.hypot(u.target.x - u.homeX, u.target.y - u.homeY);
+        if (dh > acquireR + 1.4) u.target = null;
+      }
+      if (!u.target || targetLost(u.target)) u.target = defenderPickTarget(u, acquireR);
+    }
+    maybeUseDefenderAbility(u);
+    if (u.target && targetLost(u.target)) u.target = defenderPickTarget(u, acquireR);
+    const t = u.target;
+    if (t) {
+      const d = Math.hypot(t.x - u.x, t.y - u.y);
+      if (d <= u.range + 0.15) defenderAttack(u, t);
+      else defenderMoveToward(u, t.x, t.y, dt);
+    } else {
+      const dh = Math.hypot(u.homeX - u.x, u.homeY - u.y);
+      if (dh > 0.9) defenderMoveToward(u, u.homeX, u.homeY, dt);
+      else {
+        u.wasMoving = false;
+        u.moveDir = u.face < 0 ? Math.PI : 0;
+      }
+    }
   }
 
   /* ================= временные войска (призывы и клоны) ================= */
@@ -1954,6 +2598,7 @@
       jumpDur: 0,
       jumpCell: -1,
       role: roleOf(def.id, def),
+      team: 'attacker',
       housing: 0,
       target: null,
       path: null,
@@ -2013,7 +2658,7 @@
   }
 
   function cloneableUnit(u) {
-    if (!u || u.dead || u.temporary || u.clone) return false;
+    if (!u || u.dead || u.temporary || u.clone || isDefenderUnit(u)) return false;
     if (u.role === 'tselitel') return false;
     if (S.heroSet && S.heroSet[u.id]) return false;
     if (u.def && (u.def.kind === 'hero' || u.def.kind === 'support')) return false;
@@ -2046,6 +2691,7 @@
       jumpDur: 0,
       jumpCell: -1,
       role: src.role,
+      team: 'attacker',
       housing: 0,
       target: null,
       path: null,
@@ -2142,7 +2788,19 @@
   function allUnitCount() {
     let n = 0;
     for (const k in S.army) n += S.army[k] || 0;
-    return n + S.units.length;
+    return n + attackerUnitCount();
+  }
+
+  function nearestDefenderTo(u, maxR) {
+    let best = null, bd = Infinity;
+    for (let i = 0; i < S.units.length; i++) {
+      const a = S.units[i];
+      if (!a || a.dead || !isDefenderUnit(a)) continue;
+      if (!unitCanHitDefender(u, a)) continue;
+      const d = Math.hypot(a.x - u.x, a.y - u.y);
+      if (d <= maxR && d < bd) { bd = d; best = a; }
+    }
+    return best;
   }
 
   function pickTarget(u) {
@@ -2164,6 +2822,25 @@
         if (d < bd) { bd = d; best = b; }
       }
       if (best) break;
+    }
+    // Защитные герои рядом: отвечаем им, не ломая приоритет обороны/стен.
+    if (u.role !== 'wallbreaker' && u.role !== 'tselitel') {
+      let hero = null, hd = Infinity;
+      for (let i = 0; i < S.units.length; i++) {
+        const a = S.units[i];
+        if (!a || a.dead || !isDefenderUnit(a)) continue;
+        if (!unitCanHitDefender(u, a)) continue;
+        const d = Math.hypot(a.x - u.x, a.y - u.y);
+        if (d < hd) { hd = d; hero = a; }
+      }
+      if (hero) {
+        const nearR = Math.max(u.range + 0.5, 1.6);
+        if ((!best && hd <= nearR) ||
+            (best && hd <= nearR && hd <= bd + 1.3)) {
+          best = hero;
+          bd = hd;
+        }
+      }
     }
     if (!best) {
       // стены — последняя цель, чтобы бой не застревал
@@ -2202,6 +2879,21 @@
   }
 
   function goalFor(u, t) {
+    if (isDefenderUnit(t)) {
+      const tx = clamp(Math.floor(t.x), 0, N - 1);
+      const ty = clamp(Math.floor(t.y), 0, N - 1);
+      if (!S.grid || !S.grid.blocked || !S.grid.blocked[ty * N + tx]) return { x: tx, y: ty };
+      let best = null, bd = Infinity;
+      for (let y = ty - 1; y <= ty + 1; y++) {
+        for (let x = tx - 1; x <= tx + 1; x++) {
+          if (x < 0 || y < 0 || x >= N || y >= N) continue;
+          if (S.grid.blocked[y * N + x]) continue;
+          const d = Math.abs(x + 0.5 - u.x) + Math.abs(y + 0.5 - u.y);
+          if (d < bd) { bd = d; best = { x: x, y: y }; }
+        }
+      }
+      return best;
+    }
     let best = null, bd = Infinity;
     const x0 = t.x - 1, x1 = t.x + t.w, y0 = t.y - 1, y1 = t.y + t.h;
     for (let y = y0; y <= y1; y++) {
@@ -2389,7 +3081,7 @@
     sfx('boom');
     for (let i = 0; i < S.units.length; i++) {
       const u = S.units[i];
-      if (u.dead || u.flying) continue; // башня бьёт только по земле
+      if (u.dead || u.flying || isDefenderUnit(u)) continue; // башня бьёт только по земле и не по своим
       const dx = u.x - b.cx, dy = u.y - b.cy;
       const dist = Math.hypot(dx, dy);
       if (dist > radius + 0.3) continue;
@@ -2457,7 +3149,7 @@
   function killUnit(u) {
     if (u.dead) return;
     u.dead = true;
-    if (u.def && u.def.kind === 'hero' && S.heroSet && S.heroSet[u.id]) {
+    if (!isDefenderUnit(u) && u.def && u.def.kind === 'hero' && S.heroSet && S.heroSet[u.id]) {
       if (!S.heroDead) S.heroDead = {};
       S.heroDead[u.id] = true;
     }
@@ -2474,7 +3166,8 @@
     if (!u || u.dead) return 0;
     let amount = Math.max(0, Number(dmg) || 0);
     const p = u.def && u.def.passive;
-    if (p && p.id === 'stone_skin' && cause === 'defense') {
+    if (p && p.id === 'stone_skin' &&
+        (cause === 'defense' || (isDefenderUnit(u) && (cause === 'unit' || cause === 'hero')))) {
       amount *= 1 - clamp(p.defenseReduction != null ? p.defenseReduction : 0.2, 0, 0.9);
     }
     if (amount <= 0) return 0;
@@ -2512,7 +3205,8 @@
 
   /* ================= атака юнитов ================= */
   function unitAttack(u, b) {
-    if (u.atkCd > 0 || !b || b.destroyed) return;
+    if (u.atkCd > 0 || !b || (isDefenderUnit(b) ? (b.dead || !unitCanHitDefender(u, b)) : b.destroyed)) return;
+    const targetIsDefender = isDefenderUnit(b);
     u.atkCd = attackCooldownFor(u, u.attackSpeed);
     u.anim = 0.42;
     const tp = targetPoint(u, b);
@@ -2541,10 +3235,13 @@
       spawnProjectile(kind, { x: u.x, y: u.y }, tp, {
         dmg,
         target: b,
-        targetType: 'building',
+        targetType: targetIsDefender ? 'unit' : 'building',
         splash: 0,
         fromDefense: false
       });
+    } else if (targetIsDefender) {
+      damageUnit(b, dmg, 'unit');
+      addEffect('slash', tp.x, tp.y, 0.16, 10);
     } else {
       damageBuilding(b, dmg);
       addEffect('slash', tp.x, tp.y, 0.16, 10);
@@ -2579,6 +3276,12 @@
       if (w.destroyed) continue;
       if (rectDist(x, y, w) <= r) damageBuilding(w, dmg * 2.2);
     }
+    for (let i = 0; i < S.units.length; i++) {
+      const a = S.units[i];
+      if (!a || a.dead || !isDefenderUnit(a)) continue;
+      if (!unitCanHitDefender(u, a)) continue;
+      if (Math.hypot(a.x - x, a.y - y) <= r) damageUnit(a, dmg, 'unit');
+    }
     killUnit(u);
   }
 
@@ -2587,7 +3290,7 @@
     let friend = null, fd = Infinity;
     for (let i = 0; i < S.units.length; i++) {
       const a = S.units[i];
-      if (a === u || a.dead) continue;
+      if (a === u || a.dead || isDefenderUnit(a)) continue;
       if (a.hp >= a.maxHp * 0.92) continue;
       const d = Math.hypot(a.x - u.x, a.y - u.y);
       if (d < fd) { fd = d; friend = a; }
@@ -2595,7 +3298,7 @@
     if (!friend) {
       for (let i = 0; i < S.units.length; i++) {
         const a = S.units[i];
-        if (a === u || a.dead) continue;
+        if (a === u || a.dead || isDefenderUnit(a)) continue;
         const d = Math.hypot(a.x - u.x, a.y - u.y);
         if (d < fd) { fd = d; friend = a; }
       }
@@ -2615,7 +3318,7 @@
       let did = false;
       for (let i = 0; i < S.units.length; i++) {
         const a = S.units[i];
-        if (a.dead || a === u) continue;
+        if (a.dead || a === u || isDefenderUnit(a)) continue;
         if (Math.hypot(a.x - u.x, a.y - u.y) <= 3.2 && a.hp < a.maxHp) {
           a.hp = Math.min(a.maxHp, a.hp + heal);
           did = true;
@@ -2647,17 +3350,28 @@
       if (u.x < 0) u.x = 0; else if (u.x > N) u.x = N;
       if (u.y < 0) u.y = 0; else if (u.y > N) u.y = N;
 
+      if (isDefenderUnit(u)) { updateDefenderHero(u, dt); continue; }
       if (u.role === 'tselitel') { updateHealer(u, dt); continue; }
 
-      if (!u.target || u.target.destroyed || u.target.hidden) {
+      if (!u.target || targetLost(u.target)) {
         if (u.role === 'wallbreaker') pickWallBreakerTarget(u);
         else pickTarget(u);
       }
       if (u.retargetT <= 0) {
         u.retargetT = 0.55;
-        if (!u.target || u.target.destroyed) {
+        if (!u.target || targetLost(u.target)) {
           if (u.role === 'wallbreaker') pickWallBreakerTarget(u);
           else pickTarget(u);
+        } else if (u.role !== 'wallbreaker' && u.role !== 'tselitel' && !isDefenderUnit(u.target)) {
+          // Защитник в радиусе атаки/рядом: переключаемся на него, но
+          // приоритет дальней обороны/стен не ломаем.
+          const nearR = Math.max(u.range + 0.6, 1.6);
+          const hero = nearestDefenderTo(u, nearR);
+          if (hero) {
+            const hd = Math.hypot(hero.x - u.x, hero.y - u.y);
+            const cur = rectDist(u.x, u.y, u.target);
+            if (hd <= cur + 1.2) { u.target = hero; u.path = null; }
+          }
         }
       }
       const t = u.target;
@@ -2683,7 +3397,7 @@
   }
 
   function trapMatches(t, u) {
-    if (!u || u.dead) return false;
+    if (!u || u.dead || isDefenderUnit(u)) return false;
     return !!u.flying === trapAir(t);
   }
 
@@ -2896,7 +3610,7 @@
     let best = null, bd = Infinity;
     for (let i = 0; i < S.units.length; i++) {
       const u = S.units[i];
-      if (u.dead || !canHit(d, u)) continue;
+      if (u.dead || isDefenderUnit(u) || !canHit(d, u)) continue;
       const dist = Math.hypot(u.x - d.cx, u.y - d.cy);
       if (dist > range || dist < minR) continue;
       if (dist < bd) { bd = dist; best = u; }
@@ -2911,7 +3625,7 @@
     const found = [];
     for (let i = 0; i < S.units.length; i++) {
       const u = S.units[i];
-      if (u.dead || !canHit(d, u)) continue;
+      if (u.dead || isDefenderUnit(u) || !canHit(d, u)) continue;
       const dist = Math.hypot(u.x - d.cx, u.y - d.cy);
       if (dist > range || dist < minR) continue;
       found.push({ u, dist });
@@ -2942,6 +3656,7 @@
       target: opts.target || null,
       targetType: opts.targetType || 'unit',
       fromDefense: !!opts.fromDefense,
+      fromDefender: !!opts.fromDefender,
       spin: Math.random() * TAU
     });
   }
@@ -2949,10 +3664,14 @@
   function impactProjectile(p) {
     const x = p.x1, y = p.y1;
     if (p.targetType === 'unit') {
+      // Башни и защитники бьют только атакующих; снаряды атакующих —
+      // только защитных героев (без дружественного огня).
+      const hitsDefenders = !p.fromDefense && !p.fromDefender;
       if (p.splash > 0) {
         for (let i = 0; i < S.units.length; i++) {
           const u = S.units[i];
-          if (u.dead) continue;
+          if (!u || u.dead) continue;
+          if (isDefenderUnit(u) !== hitsDefenders) continue;
           if (Math.hypot(u.x - x, u.y - y) <= p.splash + 0.35) {
             damageUnit(u, p.dmg, p.fromDefense ? 'defense' : 'unit');
           }
@@ -2960,7 +3679,10 @@
         addEffect('explosion', x, y, 0.4, p.splash * 30);
         sfx('boom');
       } else {
-        if (p.target && !p.target.dead) damageUnit(p.target, p.dmg, p.fromDefense ? 'defense' : 'unit');
+        const tgt = p.target;
+        if (tgt && !tgt.dead && isDefenderUnit(tgt) === hitsDefenders) {
+          damageUnit(tgt, p.dmg, p.fromDefense ? 'defense' : 'unit');
+        }
         addEffect('spark', x, y, 0.18, 8);
         if (Math.random() < 0.15) sfx('shoot');
       }
@@ -3049,7 +3771,7 @@
           let near = false;
           for (let k = 0; k < S.units.length; k++) {
             const u = S.units[k];
-            if (u.dead) continue;
+            if (u.dead || isDefenderUnit(u)) continue;
             if (Math.hypot(u.x - d.cx, u.y - d.cy) < 3.6) { near = true; break; }
           }
           if (near) d.emerge = Math.min(1, d.emerge + dt / 0.8);
@@ -3065,7 +3787,7 @@
         let pushed = false;
         for (let k = 0; k < S.units.length; k++) {
           const u = S.units[k];
-          if (u.dead || !u.flying) continue;
+          if (u.dead || !u.flying || isDefenderUnit(u)) continue;
           const dx = u.x - d.cx, dy = u.y - d.cy;
           const dist = Math.hypot(dx, dy);
           if (dist > range || dist < 0.8) continue;
@@ -3486,7 +4208,7 @@
         let n = 0;
         for (let k = 0; k < S.units.length; k++) {
           const u = S.units[k];
-          if (u.dead || u.hp >= u.maxHp) continue;
+          if (u.dead || isDefenderUnit(u) || u.hp >= u.maxHp) continue;
           if (!inSpellRadius(sp, u.x, u.y, 0.15)) continue;
           n++;
         }
@@ -3494,7 +4216,7 @@
           const rate = total / Math.max(0.1, sp.dur || 1) / n;
           for (let k = 0; k < S.units.length; k++) {
             const u = S.units[k];
-            if (u.dead || u.hp >= u.maxHp) continue;
+            if (u.dead || isDefenderUnit(u) || u.hp >= u.maxHp) continue;
             if (!inSpellRadius(sp, u.x, u.y, 0.15)) continue;
             u.hp = Math.min(u.maxHp, u.hp + rate * dt);
           }
@@ -3503,7 +4225,7 @@
         const factor = Math.max(1.05, (sp.stats && sp.stats.factor) || 1.3);
         for (let k = 0; k < S.units.length; k++) {
           const u = S.units[k];
-          if (u.dead || !inSpellRadius(sp, u.x, u.y, 0.2)) continue;
+          if (u.dead || isDefenderUnit(u) || !inSpellRadius(sp, u.x, u.y, 0.2)) continue;
           u.rageFactor = Math.max(u.rageFactor || 0, factor);
         }
       } else if (sp.id === 'tailwind') {
@@ -3511,7 +4233,7 @@
         const factor = Math.max(1.05, numOr(st.speedFactor, numOr(st.factor, 1.6)));
         for (let k = 0; k < S.units.length; k++) {
           const u = S.units[k];
-          if (u.dead || !inSpellRadius(sp, u.x, u.y, 0.2)) continue;
+          if (u.dead || isDefenderUnit(u) || !inSpellRadius(sp, u.x, u.y, 0.2)) continue;
           u.windFactor = Math.max(u.windFactor || 0, factor);
         }
         if (dt > 0 && Math.random() < dt * 3.5) {
@@ -3647,6 +4369,7 @@
     S.activeSpells.length = 0;
     S.lightningFx.length = 0;
     S.heroFx.length = 0;
+    S.defenderFx.length = 0;
     S.shake = null;
     for (let i = 0; i < S.units.length; i++) {
       S.units[i].rageFactor = 0;
@@ -3659,7 +4382,7 @@
     for (const id in S.heroDead) if (S.heroDead[id]) addDead(id);
     for (let i = 0; i < S.units.length; i++) {
       const u = S.units[i];
-      if (u && S.heroSet[u.id] && (u.dead || u.hp <= 0)) addDead(u.id);
+      if (u && !isDefenderUnit(u) && S.heroSet[u.id] && (u.dead || u.hp <= 0)) addDead(u.id);
     }
     if (deadHeroes.length) {
       try {
@@ -4344,7 +5067,7 @@
     else if (S.spellTray === 'spells') txt = spellTotalCount() > 0 ? 'Выбери заклинание' : 'Заклинания кончились';
     else if (!S.started) txt = S.selected ? deployHint() : 'Выбери войско';
     else txt = S.selected ? deployHint() : (availableLeft() > 0 ? 'Выбери войско' : 'Войска кончились');
-    if (!S.selected && !S.selectedSpell && S.started && availableLeft() === 0 && S.units.length === 0) txt = 'Бой окончен';
+    if (!S.selected && !S.selectedSpell && S.started && availableLeft() === 0 && attackerUnitCount() === 0) txt = 'Бой окончен';
     if (S.ui.hint.textContent !== txt) S.ui.hint.textContent = txt;
     S.ui.hint.classList.toggle('hide', !txt || S.finished);
   }
@@ -5564,6 +6287,46 @@
     }
   }
 
+  // Зоны способностей защитных героев (лёгкий вариант без лишних слоёв).
+  function drawDefenderAbilityZones(ctx, now) {
+    if (!S.defenderFx.length) return;
+    for (let i = 0; i < S.defenderFx.length; i++) {
+      const fx = S.defenderFx[i];
+      if (S.clock >= fx.until) continue;
+      const p = Sky.Iso.project(fx.x, fx.y);
+      const rx = fx.r * Iso.TW / Math.SQRT2;
+      const ry = fx.r * Iso.TH / Math.SQRT2;
+      const pulse = 0.5 + 0.5 * Math.sin(now * 0.006 + fx.seed);
+      const col = fx.color || '#ffcf57';
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rx, ry, 0, 0, TAU);
+      ctx.globalAlpha = 0.10 + pulse * 0.06;
+      ctx.fillStyle = col;
+      ctx.fill();
+      ctx.globalAlpha = 0.7;
+      ctx.strokeStyle = hexRgba(col, 0.85);
+      ctx.lineWidth = fx.kind === 'falcon_volley' ? 2 : 2.6;
+      if (fx.kind === 'bastion') ctx.setLineDash([9, 6]);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rx * (fx.kind === 'falcon_volley' ? 0.8 : 1), ry * (fx.kind === 'falcon_volley' ? 0.8 : 1), 0, 0, TAU);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      if (fx.kind === 'storm' && fx.strikesLeft > 0) {
+        ctx.globalAlpha = 0.8;
+        ctx.fillStyle = '#fff7b0';
+        for (let k = 0; k < Math.min(fx.strikesLeft, 8); k++) {
+          const a = -Math.PI / 2 + (k - (Math.min(fx.strikesLeft, 8) - 1) / 2) * 0.24;
+          ctx.beginPath();
+          ctx.arc(Math.cos(a) * rx * 0.86, Math.sin(a) * ry * 0.86, 2.4, 0, TAU);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+  }
+
   // Круг-прицел под пальцем/курсором, пока выбрано заклинание.
   function drawSpellTarget(ctx, now) {
     if (!S.selectedSpell || S.over || !S.hover) return;
@@ -6734,6 +7497,20 @@
       if (u.shield > 0) {
         drawBar(ctx, p.x, y - 6, 18 * big, 3, u.shield / Math.max(1, u.maxHp), '#8fd8ff');
       }
+      if (isDefenderUnit(u) && u.def && u.def.name) {
+        ctx.save();
+        ctx.font = 'bold 10px -apple-system, Segoe UI, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'bottom';
+        ctx.lineJoin = 'round';
+        const label = u.def.name + ' ' + (u.level || 1);
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = 'rgba(10,16,28,.85)';
+        ctx.strokeText(label, p.x, y - 5);
+        ctx.fillStyle = '#ffe28a';
+        ctx.fillText(label, p.x, y - 5);
+        ctx.restore();
+      }
     }
     for (let i = 0; i < S.buildings.length; i++) {
       const b = S.buildings[i];
@@ -6884,6 +7661,7 @@
       drawDeployZone(ctx, now);
       drawSpellZones(ctx, now);
       drawHeroAbilityZones(ctx, now);
+      drawDefenderAbilityZones(ctx, now);
       drawSpellTarget(ctx, now);
 
       // травяной след под 3D-зданиями противника
@@ -6995,6 +7773,7 @@
       if (!S.over) {
         updateSpells(dt);
         updateHeroAbilities(dt);
+        updateDefenderFx(dt);
         updateUnits(dt);
         updateTraps(dt);
         updateDefenses(dt);
@@ -7004,7 +7783,7 @@
           S.winDelay -= dt;
           if (S.winDelay < 0) finish('win');
         }
-        if (!S.over && S.started && S.units.length === 0 && availableLeft() === 0) {
+        if (!S.over && S.started && attackerUnitCount() === 0 && availableLeft() === 0) {
           S.idle += dt;
           if (S.idle > 2.4) finish('empty');
         } else {
@@ -7325,6 +8104,7 @@
       S.lightningFx.length = 0;
       S.shake = null;
       S.heroFx.length = 0;
+      S.defenderFx.length = 0;
       S.heroAbility = {};
       S.heroDead = {};
       const fx = fxModule();
@@ -7430,7 +8210,19 @@
     spawnUnit: spawnUnit,
     unitAttack: unitAttack,
     impactProjectile: impactProjectile,
-    addEffect: addEffect
+    addEffect: addEffect,
+    isDefenderUnit: isDefenderUnit,
+    attackerUnitCount: attackerUnitCount,
+    spawnDefenderHero: spawnDefenderHero,
+    spawnDefenderHeroes: spawnDefenderHeroes,
+    updateDefenderHero: updateDefenderHero,
+    updateDefenderFx: updateDefenderFx,
+    updateUnits: updateUnits,
+    pickTarget: pickTarget,
+    defenderAttack: defenderAttack,
+    activateDefenderAbility: activateDefenderAbility,
+    maybeUseDefenderAbility: maybeUseDefenderAbility,
+    defenderPickTarget: defenderPickTarget
   };
   Sky.Battle.start = function (params) {
     register();

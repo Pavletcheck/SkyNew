@@ -169,6 +169,9 @@
     out.buildings = (base.buildings || []).map(cloneOnce);
     out.walls = (base.walls || []).map(cloneOnce);
     out.traps = (base.traps || []).map(function (t) { return Object.assign({}, t); });
+    out.heroes = Array.isArray(base.heroes)
+      ? base.heroes.map(function (h) { return Object.assign({}, h); })
+      : [];
     out.loot = Object.assign({ gold: 0, elixir: 0, dark: 0 }, base.loot || {});
     out.rings = Array.isArray(base.rings) ? base.rings.slice() : [];
     out.gates = Array.isArray(base.gates) ? base.gates.map(function (g) { return Object.assign({}, g); }) : [];

@@ -353,58 +353,90 @@
     '.hero-locked canvas{width:100%;height:100%;display:block;filter:brightness(0) opacity(.34);}',
     '.hero-locked b{font-size:14px;}',
     '.hero-locked span{font-size:12px;color:var(--dim);}',
-    '.heroes-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:8px 0 2px;}',
+    '.heroes-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:6px 0 2px;}',
     '.heroes-grid .unit-card{margin:0;}',
-    '.heroes-grid .hero-card .uc-art{height:92px;}',
-    '.hero-card .uc-btns .btn{font-size:16px;white-space:normal;line-height:1.05;padding:0 4px;}',
+    '.heroes-grid .hero-card{padding:5px;gap:3px;border-radius:14px;min-width:0;}',
+    '.heroes-grid .hero-card .uc-art{height:74px;}',
+    '.hero-card .uc-name{font-size:13px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
+    '.hero-card .uc-lvl{font-size:12px;line-height:1.1;}',
+    '.hero-card .uc-btns .btn{height:38px;min-height:38px;font-size:14px;white-space:nowrap;line-height:1;',
+    '  padding:0 4px;border-radius:11px;}',
     '.heroes-note{display:flex;align-items:center;gap:8px;background:rgba(0,0,0,.2);border-radius:14px;',
     '  padding:8px 10px;margin:0 0 4px;font-size:14px;line-height:1.25;color:#c9d6ee;text-align:left;}',
     '.heroes-hint{font-size:12px;line-height:1.25;color:#b9c8e2;text-align:center;margin:0 0 4px;}',
     '.heroes-note svg{width:24px;height:24px;flex:none;}',
     '.heroes-note b{color:#fff;}',
-    '.uc-hero-note{display:flex;align-items:center;justify-content:center;gap:4px;',
-    '  font-size:11.5px;line-height:1.1;color:#ffcf9a;text-align:center;}',
-    '.uc-hero-note svg{width:14px;height:14px;flex:none;}',
+    '.uc-hero-role{display:block;max-width:100%;font-size:10px;line-height:1.15;font-weight:800;',
+    '  color:#cfe0ff;padding:2px 6px;border-radius:999px;background:rgba(0,0,0,.24);',
+    '  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
+    '.uc-hero-ab{display:flex;align-items:center;justify-content:center;gap:2px;max-width:100%;',
+    '  font-size:10.5px;line-height:1.15;font-weight:800;color:#ffe28a;min-width:0;}',
+    '.uc-hero-ab span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
+    '.uc-hero-more{display:flex;align-items:center;justify-content:center;gap:3px;width:100%;',
+    '  min-height:26px;padding:2px 4px;border:0;border-radius:9px;background:rgba(0,0,0,.16);',
+    '  color:#a9c8ff;font:inherit;font-size:11px;font-weight:800;line-height:1.1;cursor:pointer;}',
+    '.uc-hero-more svg{width:14px;height:14px;flex:none;}',
+    '.uc-hero-more:active{transform:translateY(1px);background:rgba(0,0,0,.28);}',
+    '.uc-hero-note{display:flex;align-items:center;justify-content:center;gap:4px;min-width:0;',
+    '  font-size:10.5px;line-height:1.15;color:#ffcf9a;text-align:center;}',
+    '.uc-hero-note span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
+    '.uc-hero-note svg{width:13px;height:13px;flex:none;}',
+    '.uc-hero-meta{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;line-height:1;}',
+    '.uc-hero-meta .uc-cost{font-size:13px;}',
+    '.uc-hero-meta .uc-cost svg{width:16px;height:16px;}',
     '.uc-hero-time{display:flex;align-items:center;justify-content:center;gap:3px;font-size:11px;',
-    '  line-height:1.1;color:#cfe0ff;}',
+    '  line-height:1.1;color:#cfe0ff;white-space:nowrap;}',
     '.uc-hero-time svg{width:13px;height:13px;flex:none;}',
-    '.uc-passive{font-size:10px;line-height:1.15;color:#cfe6ff;text-align:center;margin-top:2px;}',
-    '.uc-passive b{display:block;color:#e8f4ff;font-weight:900;}',
-    '.uc-passive span{display:block;color:#aebfe0;}',
-    '.uc-ability{font-size:10.5px;line-height:1.15;color:#ffe28a;text-align:center;margin-top:3px;}',
-    '.uc-ability b{display:block;font-weight:900;}',
-    '.uc-ability span{display:block;color:#d7cba2;}',
-    '.uc-ability i{display:block;font-style:normal;color:#b9c8e2;font-size:10px;margin-top:1px;}',
-    '.uc-hero-stats{display:flex;flex-direction:column;gap:1px;margin-top:2px;',
-    '  font-size:10.5px;line-height:1.1;color:#c3cee4;min-width:0;}',
-    '.uc-hero-stats span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
-    '.uc-hero-stats b{color:#fff;font-weight:900;}',
-    '.uc-hero-up{width:100%;display:flex;flex-direction:column;gap:3px;margin-top:1px;}',
+    '.uc-hero-up{width:100%;display:flex;flex-direction:column;gap:2px;margin-top:1px;}',
     '.uc-hero-up-line{display:flex;align-items:center;justify-content:space-between;gap:4px;',
-    '  font-size:11.5px;line-height:1.1;color:#b8f7c4;font-weight:800;min-width:0;}',
+    '  font-size:10.5px;line-height:1.1;color:#b8f7c4;font-weight:800;min-width:0;}',
     '.uc-hero-up-line span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
     '.uc-hero-up-time{flex:none;color:#ffe28a;font-variant-numeric:tabular-nums;}',
-    '.uc-hero-up-bar{height:10px;margin:0;}',
+    '.uc-hero-up-bar{height:8px;margin:0;}',
     '.uc-hero-boost{display:flex;align-items:center;justify-content:center;gap:4px;width:100%;',
-    '  min-height:40px;padding:2px 4px;border-radius:11px;border:2px solid #1f6b31;',
+    '  min-height:32px;padding:2px 4px;border-radius:10px;border:2px solid #1f6b31;',
     '  background:linear-gradient(180deg,#8aea9e,#43b45b);color:#0d3a18;font:inherit;',
-    '  font-size:13px;font-weight:900;line-height:1;cursor:pointer;box-shadow:0 2px 0 rgba(0,0,0,.28);}',
-    '.uc-hero-boost svg{width:17px;height:17px;flex:none;}',
+    '  font-size:12px;font-weight:900;line-height:1;cursor:pointer;box-shadow:0 2px 0 rgba(0,0,0,.28);}',
+    '.uc-hero-boost svg{width:15px;height:15px;flex:none;}',
     '.uc-hero-boost.poor{filter:grayscale(.5) brightness(.9);opacity:.85;}',
     '.uc-hero-boost:active{transform:translateY(1px);box-shadow:0 1px 0 rgba(0,0,0,.28);}',
-    '@media (max-width:699px){',
-    '  .heroes-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;}',
-    '  .heroes-grid .hero-card{padding:5px;}',
-    '  .heroes-grid .hero-card .uc-art{height:74px;}',
-    '  .hero-card .uc-name{font-size:13px;}',
-    '  .hero-card .uc-lvl{font-size:12px;}',
-    '  .hero-card .uc-ability{font-size:10px;}',
-    '  .hero-card .uc-passive{font-size:9.5px;}',
-    '  .hero-card .uc-hero-stats{font-size:9.5px;}',
-    '  .uc-hero-boost{font-size:12px;min-height:38px;}',
+    /* Подробности героя в отдельной модалке */
+    '.hero-det{display:flex;flex-direction:column;gap:8px;}',
+    '.hero-det-head{display:flex;align-items:center;gap:10px;min-width:0;}',
+    '.hero-det-art{width:86px;height:104px;flex:none;}',
+    '.hero-det-info{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:3px;}',
+    '.hero-det-name{font-size:18px;font-weight:900;line-height:1.15;color:#fff;}',
+    '.hero-det-lvl{font-size:13px;color:#c3cee4;}',
+    '.hero-det-sec{background:rgba(0,0,0,.2);border-radius:12px;padding:7px 9px;}',
+    '.hero-det-h{font-size:12.5px;font-weight:900;color:#ffe28a;line-height:1.2;margin-bottom:3px;}',
+    '.hero-det-text{font-size:12.5px;line-height:1.35;color:#dbe4f7;}',
+    '.hero-det-sub{font-size:11.5px;line-height:1.3;color:#9fb2d4;margin-top:3px;}',
+    '.hero-det-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;}',
+    '.hero-det-stat{display:flex;flex-direction:column;gap:1px;font-size:11px;color:#9fb2d4;}',
+    '.hero-det-stat b{font-size:13px;color:#fff;}',
+    '.hero-det-stat .up{color:#b8f7c4;}',
+    '.hero-det-row{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;font-size:13px;font-weight:800;}',
+    '.hero-det-row .uc-cost{font-size:13px;}',
+    '.hero-det-row .uc-cost svg{width:16px;height:16px;}',
+    '.hero-det-row .uc-hero-time{font-size:12px;}',
+    '.hero-det-row .uc-hero-time svg{width:14px;height:14px;}',
+    '@media (min-width:760px){.heroes-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:9px;}',
+    '  .heroes-grid .hero-card{padding:6px;gap:4px;}',
+    '  .heroes-grid .hero-card .uc-art{height:92px;}',
+    '  .hero-card .uc-name{font-size:14px;}',
+    '  .hero-card .uc-lvl{font-size:12.5px;}',
+    '  .uc-hero-role{font-size:10.5px;}',
+    '  .uc-hero-ab{font-size:11px;}',
+    '  .hero-card .uc-btns .btn{height:40px;min-height:40px;font-size:15px;}',
     '}',
-    '@media (min-width:760px){.heroes-grid{grid-template-columns:repeat(5,minmax(0,1fr));}}',
-    '@media (max-width:370px){.heroes-grid{gap:6px;}.heroes-grid .hero-card .uc-art{height:72px;}}',
+    '@media (max-width:699px){',
+    '  .hero-card .uc-btns .btn{height:36px;min-height:36px;font-size:13px;}',
+    '  .uc-hero-boost{min-height:30px;font-size:11.5px;}',
+    '}',
+    '@media (max-width:370px){.heroes-grid{gap:6px;}.heroes-grid .hero-card{padding:4px;}',
+    '  .heroes-grid .hero-card .uc-art{height:68px;}',
+    '  .hero-card .uc-name{font-size:12px;}.uc-hero-role{font-size:9.5px;}.uc-hero-ab{font-size:10px;}',
+    '  .hero-det-art{width:72px;height:88px;}}',
 
     /* --- шаблоны армии --- */
     '.army-presets-wrap{flex:none;margin:0 auto 7px;width:100%;max-width:980px;}',
@@ -1727,6 +1759,23 @@
     }
   }
 
+  const HERO_ROLE_BY_ID = {
+    strazh: ['Танк', 'ближний бой'],
+    ohotnica: ['Стрелок', 'дальний'],
+    iskrozhrets: ['Маг', 'огонь'],
+    klinok: ['Ассасин', 'ближний'],
+    grozoderzhets: ['Маг', 'воздух']
+  };
+
+  // Короткая роль для карточки: «Танк · ближний бой», «Маг · огонь» и т.п.
+  function heroRole(u) {
+    const pair = u && HERO_ROLE_BY_ID[u.id];
+    if (pair) return { name: pair[0], kind: pair[1], label: pair[0] + ' · ' + pair[1] };
+    const name = (u && (u.shortRole || u.roleName)) || 'Герой';
+    const kind = (u && u.shortType) || '';
+    return { name: name, kind: kind, label: kind ? name + ' · ' + kind : name };
+  }
+
   function heroCardHTML(u, opts) {
     opts = opts || {};
     const lvl = (Sky.State.heroLevel && Sky.State.heroLevel(u.id)) || 0;
@@ -1744,8 +1793,6 @@
     const recoverLeft = (Sky.State.heroRecoverLeft && Sky.State.heroRecoverLeft(u.id)) ||
       (Sky.State.heroRestLeft && Sky.State.heroRestLeft(u.id)) || 0;
     const cdLeft = (Sky.State.heroAbilityCooldownLeft && Sky.State.heroAbilityCooldownLeft(u.id)) || 0;
-    const cdTotal = (Sky.State.heroAbilityCooldown && Sky.State.heroAbilityCooldown(u.id)) || 0;
-    const curDef = lvl > 0 ? (u.levels && u.levels[lvl - 1]) : null;
     const heroState = (Sky.State.game && Sky.State.game.heroes && Sky.State.game.heroes[u.id]) || null;
     const upgrading = !!(heroState && heroState.upgrading && heroState.upTo);
     const upLeft = upgrading ? ((Sky.State.heroUpgradeLeft && Sky.State.heroUpgradeLeft(u.id)) || 0) : 0;
@@ -1760,6 +1807,7 @@
     const nextTime = next
       ? (next.time || ((Sky.State.heroUpgradeTime && Sky.State.heroUpgradeTime(next.lvl || (lvl + 1))) || 0))
       : 0;
+    const role = heroRole(u);
     let label = 'Максимум';
     let costHTML = '';
     let note = '';
@@ -1769,14 +1817,15 @@
       label = 'Нужна ' + thName() + ' ' + unlock;
       dis = ' disabled';
       cls += ' poor';
-      note = 'Откроется на ' + thWhere() + ' ' + unlock;
     } else if (!next) {
       dis = ' disabled';
     } else {
       if (!upgrading) {
-        costHTML = '<div class="uc-cost ' + curClass(nextCur) + '">' + icon(curIcon(nextCur)) +
+        costHTML = '<div class="uc-hero-meta">' +
+          '<div class="uc-cost ' + curClass(nextCur) + '">' + icon(curIcon(nextCur)) +
           '<span>' + fmt(nextCost) + '</span></div>' +
-          '<div class="uc-hero-time">' + icon('clock') + '<span>' + timeStr(nextTime) + '</span></div>';
+          '<div class="uc-hero-time">' + icon('clock') + '<span>' + timeStr(nextTime) + '</span></div>' +
+          '</div>';
       }
       if (altarLocked) {
         label = altarUp ? 'Зал улучшается' : 'Нужен Зал';
@@ -1812,28 +1861,12 @@
         '<span data-hup-cost>' + boost + '</span></button>' +
         '</div>'
       : '';
-    const passiveHTML = u.passive
-      ? '<div class="uc-passive" title="' + esc(u.passive.desc || '') + '">' +
-        '<b>Пассивка: ' + esc(u.passive.name || '') + '</b>' +
-        '<span>' + esc(u.passive.desc || '') + '</span></div>'
+    const abShortHTML = u.ability && u.ability.name
+      ? '<div class="uc-hero-ab">⚡<span>' + esc(u.ability.name) + '</span></div>'
       : '';
-    const abHTML = u.ability
-      ? '<div class="uc-ability" title="' + esc(u.ability.desc || '') + '">' +
-        '<b>⚡ ' + esc(u.ability.name || 'Способность') + '</b>' +
-        '<span>' + esc(u.ability.desc || '') + '</span>' +
-        (cdTotal > 0 ? '<i>Откат: ' + timeStr(cdTotal) + '</i>' : '') + '</div>'
-      : '';
-    const heroStat = function (label, key) {
-      const a = curDef && curDef[key] != null ? curDef[key] : null;
-      const b = next && next[key] != null ? next[key] : null;
-      if (a == null && b == null) return '';
-      if (a != null && b != null && b !== a) {
-        return '<span>' + label + ' <b>' + fmt(a) + '</b> → <b>' + fmt(b) + '</b></span>';
-      }
-      return '<span>' + label + ' <b>' + fmt(a != null ? a : b) + '</b></span>';
-    };
-    const heroStatsHTML = '<div class="uc-hero-stats">' +
-      heroStat('Урон', 'dps') + heroStat('HP', 'hp') + '</div>';
+    const btnsHTML = upgrading ? '' : ('  <div class="uc-btns">' +
+      '<button type="button" class="' + cls + '"' + dis + '>' + label + '</button>' +
+      '</div>');
     return [
       '<div class="unit-card hero-card' + (lvl > 0 ? ' owned' : '') +
         (recoverLeft > 0 && !upgrading ? ' resting' : '') + (upgrading ? ' upgrading' : '') +
@@ -1842,22 +1875,124 @@
         '<img class="uc-hero-img" src="assets3d/heroes_new/' + esc(u.id) + '/icon.webp" alt="" loading="lazy" draggable="false">' +
         (!unlocked ? '<div class="uc-lock">' + icon('lock') + '<b>' + esc(thName() + ' ' + unlock) + '</b></div>' : '') +
         '</div>',
-      '  <div class="uc-name">' + esc(u.name || u.id) + '</div>',
-      '  <div class="uc-lvl">' + (unlocked ? 'Уровень ' + lvl + ' / ' + maxLvl : 'Закрыт') +
+      '  <div class="uc-name" title="' + esc(u.name || u.id) + '">' + esc(u.name || u.id) + '</div>',
+      '  <div class="uc-lvl"' + (!unlocked
+        ? ' title="Откроется на ' + esc(thWhere() + ' ' + unlock) + '"'
+        : '') + '>' + (unlocked ? 'Уровень ' + lvl + ' / ' + maxLvl : 'Закрыт · ' + thName() + ' ' + unlock) +
         (upgrading ? ' <span class="uc-next">→ ' + (heroState.upTo | 0) + '</span>' : '') + '</div>',
-      heroStatsHTML,
-      passiveHTML,
-      abHTML,
+      '  <div class="uc-hero-role">' + esc(role.label) + '</div>',
+      abShortHTML,
       restHTML,
       cdHTML,
       costHTML,
       note ? '  <div class="uc-hero-note">' + icon('lock') + '<span>' + esc(note) + '</span></div>' : '',
       upHTML,
-      (upgrading || !unlocked) && !unlocked ? ('  <div class="uc-btns">' +
-        '<button type="button" class="' + cls + '"' + dis + '>' + label + '</button>' +
-        '</div>') : (upgrading ? '' : ('  <div class="uc-btns">' +
-        '<button type="button" class="' + cls + '"' + dis + '>' + label + '</button>' +
-        '</div>')),
+      btnsHTML,
+      '  <button type="button" class="uc-hero-more" data-hero-more="' + esc(u.id) + '"' +
+        ' aria-label="Подробнее о герое: ' + esc(u.name || u.id) + '">' +
+        icon('quest') + '<span>Подробнее</span></button>',
+      '</div>'
+    ].join('');
+  }
+
+  function heroDetailsHTML(u) {
+    if (!u) return '';
+    const id = u.id;
+    const lvl = (Sky.State.heroLevel && Sky.State.heroLevel(id)) || 0;
+    const th = thLevel();
+    const unlock = Math.max(1, u.unlockTH || 1);
+    const unlocked = lvl > 0;
+    const altar = heroAltarLvl();
+    const altarUp = !!(Sky.State.isBuildingUpgrading && Sky.State.isBuildingUpgrading('heroes_hall'));
+    const levelsLen = (u.levels && u.levels.length) || 10;
+    const maxLvl = Math.min(levelsLen, Math.max(1, Math.min(10, th)));
+    const next = unlocked && u.levels && lvl < u.levels.length ? (u.levels[lvl] || null) : null;
+    const thNeed = !unlocked ? unlock : Math.max(unlock, next ? (next.th || 1) : 0);
+    const baseDef = u.levels && u.levels[0] ? u.levels[0] : null;
+    const curDef = lvl > 0 ? ((u.levels && u.levels[lvl - 1]) || null) : baseDef;
+    const recoverLeft = (Sky.State.heroRecoverLeft && Sky.State.heroRecoverLeft(id)) ||
+      (Sky.State.heroRestLeft && Sky.State.heroRestLeft(id)) || 0;
+    const cdLeft = (Sky.State.heroAbilityCooldownLeft && Sky.State.heroAbilityCooldownLeft(id)) || 0;
+    const cdTotal = (Sky.State.heroAbilityCooldown && Sky.State.heroAbilityCooldown(id)) || 0;
+    const heroState = (Sky.State.game && Sky.State.game.heroes && Sky.State.game.heroes[id]) || null;
+    const upgrading = !!(heroState && heroState.upgrading && heroState.upTo);
+    const upLeft = upgrading ? ((Sky.State.heroUpgradeLeft && Sky.State.heroUpgradeLeft(id)) || 0) : 0;
+    const nextCost = next
+      ? ((Sky.State.heroUpgradeCost && Sky.State.heroUpgradeCost(next.lvl || (lvl + 1))) || next.cost || 0)
+      : 0;
+    const nextCur = next ? (next.currency || 'elixir') : 'elixir';
+    const nextTime = next
+      ? (next.time || ((Sky.State.heroUpgradeTime && Sky.State.heroUpgradeTime(next.lvl || (lvl + 1))) || 0))
+      : 0;
+    const role = heroRole(u);
+    const statHTML = function (label, key) {
+      const a = curDef && curDef[key] != null ? curDef[key] : null;
+      const b = next && next[key] != null ? next[key] : null;
+      return '<div class="hero-det-stat"><span>' + label + '</span><b>' +
+        (a != null ? fmt(a) : '—') +
+        (b != null && (a == null || b !== a) ? ' <span class="up">→ ' + fmt(b) + '</span>' : '') +
+        '</b></div>';
+    };
+    let status = '';
+    if (!unlocked) {
+      status = 'Закрыт · откроется на ' + thWhere() + ' ' + unlock;
+    } else if (upgrading) {
+      status = 'Идёт улучшение до ур. ' + (heroState.upTo | 0) + ' · осталось ' + timeStr(upLeft);
+    } else {
+      const bits = [];
+      if (recoverLeft > 0) bits.push(restLabel(recoverLeft));
+      if (cdLeft > 0) bits.push(cdLabel(cdLeft));
+      if (bits.length) status = bits.join(' · ');
+    }
+    const passiveSec = u.passive
+      ? '<div class="hero-det-sec"><div class="hero-det-h">Пассивка · ' + esc(u.passive.name || '') + '</div>' +
+        '<div class="hero-det-text">' + esc(u.passive.desc || '') + '</div></div>'
+      : '';
+    const abilitySec = u.ability
+      ? '<div class="hero-det-sec"><div class="hero-det-h">⚡ Способность · ' +
+        esc(u.ability.name || 'Способность') + '</div>' +
+        '<div class="hero-det-text">' + esc(u.ability.desc || '') + '</div>' +
+        (cdTotal > 0 ? '<div class="hero-det-sub">Откат: ' + timeStr(cdTotal) +
+          (cdLeft > 0 ? ' · осталось ' + timeStr(cdLeft) : '') + '</div>' : '') + '</div>'
+      : '';
+    let upgradeSec = '';
+    if (!unlocked) {
+      upgradeSec = '<div class="hero-det-sec"><div class="hero-det-h">Открытие</div>' +
+        '<div class="hero-det-text">Откроется на ' + esc(thWhere() + ' ' + unlock) + '.</div></div>';
+    } else if (next) {
+      const warn = !altar
+        ? (altarUp ? 'Идёт улучшение Зала героев' : 'Построй Зал героев')
+        : (thNeed > th ? 'Нужна ' + thName() + ' ' + thNeed : '');
+      upgradeSec = '<div class="hero-det-sec"><div class="hero-det-h">Уровень ' + (next.lvl || (lvl + 1)) + '</div>' +
+        (upgrading
+          ? '<div class="hero-det-text">Идёт улучшение · осталось ' + timeStr(upLeft) + '</div>'
+          : '<div class="hero-det-row">' +
+            '<div class="uc-cost ' + curClass(nextCur) + '">' + icon(curIcon(nextCur)) +
+            '<span>' + fmt(nextCost) + '</span></div>' +
+            '<div class="uc-hero-time">' + icon('clock') + '<span>' + timeStr(nextTime) + '</span></div>' +
+            '</div>') +
+        (warn ? '<div class="hero-det-sub">' + esc(warn) + '</div>' : '') + '</div>';
+    } else if (unlocked) {
+      upgradeSec = '<div class="hero-det-sec"><div class="hero-det-h">Максимальный уровень</div>' +
+        '<div class="hero-det-text">Герой достиг максимума.</div></div>';
+    }
+    return [
+      '<div class="hero-det" data-hero-det="' + esc(id) + '">',
+      '  <div class="hero-det-head">',
+      '    <div class="uc-art hero-det-art"><canvas></canvas>' +
+        '<img class="uc-hero-img" src="assets3d/heroes_new/' + esc(id) + '/icon.webp" alt="" loading="lazy" draggable="false"></div>',
+      '    <div class="hero-det-info">',
+      '      <div class="hero-det-name">' + esc(u.name || id) + '</div>',
+      '      <div class="uc-hero-role">' + esc(role.label) + '</div>',
+      '      <div class="hero-det-lvl">' + (unlocked ? 'Уровень ' + lvl + ' / ' + maxLvl : 'Закрыт') + '</div>',
+      status ? '      <div class="hero-det-sub hero-det-status">' + esc(status) + '</div>' : '',
+      '    </div>',
+      '  </div>',
+      '  <div class="hero-det-sec"><div class="hero-det-h">Характеристики</div>' +
+        '<div class="hero-det-stats">' + statHTML('DPS', 'dps') + statHTML('HP', 'hp') + '</div></div>',
+      passiveSec,
+      abilitySec,
+      upgradeSec,
       '</div>'
     ].join('');
   }
@@ -2403,7 +2538,7 @@
     return [
       '<div class="heroes-panel">',
       note,
-      '  <div class="heroes-hint">Максимальный уровень героя равен уровню Цитадели. Герои открываются на Цитаделях 1/3/5/7/9.</div>',
+      '  <div class="heroes-hint">Макс. уровень = уровень Цитадели. Открытие героев: Цитадели 1/3/5/7/9.</div>',
       '  <div class="heroes-grid">' + list.map(function (u) {
         return heroCardHTML(u, { altar: altar, th: th });
       }).join('') + '</div>',
@@ -2517,6 +2652,16 @@
     img.addEventListener('error', fail);
   }
 
+  function bindHeroMoreButtons(panel) {
+    panel.querySelectorAll('[data-hero-more]').forEach(function (btn) {
+      btn.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        const id = btn.getAttribute('data-hero-more');
+        if (id) UI.openHeroDetails(id);
+      });
+    });
+  }
+
   function bindHeroesPanel(panel) {
     if (!panel) return;
     panel.querySelectorAll('[data-hero]').forEach(function (card) {
@@ -2525,9 +2670,35 @@
       drawUnit(card.querySelector('canvas'), id);
       bindHeroCard(card, function () { refreshHeroesPanel(panel); });
     });
+    bindHeroMoreButtons(panel);
     bindHeroBoostButtons(panel);
     startRestTimer(panel);
   }
+
+  UI.openHeroDetails = function (id) {
+    const u = unitOf(id);
+    if (!u) return null;
+    if (shopEl) UI.closeShop();
+    if (armyEl) UI.closeArmy();
+    if (sheetEl) UI.closeSheet();
+    const panel = UI.modal({
+      title: u.name || id,
+      icon: '#i-people',
+      bodyHTML: heroDetailsHTML(u),
+      actions: [
+        { label: 'Назад', kind: 'dark', onClick: function () { UI.openHeroes(); } },
+        { label: 'Закрыть', kind: 'primary' }
+      ]
+    });
+    if (panel) {
+      panel.querySelectorAll('.hero-det').forEach(function (root) {
+        bindHeroImage(root);
+        drawUnit(root.querySelector('canvas'), id);
+      });
+    }
+    sfx('click');
+    return panel;
+  };
 
   UI.openHeroes = function () {
     if (shopEl) UI.closeShop();

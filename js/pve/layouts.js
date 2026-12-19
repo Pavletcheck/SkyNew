@@ -1439,6 +1439,88 @@
     }
     buildTraps();
 
+    /* ---------- защитные герои возле Зала героев ----------
+       Доступные герои: все, у кого unlockTH <= TH; уровень =
+       max(1, TH - unlockTH + 1). Точка спавна — свободная клетка рядом
+       с Залом героев (не внутри зданий/стен/ловушек и не у края поля). */
+    function buildHeroDefenders() {
+      const hall = buildings.find(function (b) { return b.type === 'heroes_hall'; });
+      if (!hall) return [];
+      const hs = sizeOf('heroes_hall');
+      const hw = hs[0], hh = hs[1];
+      const hcx = hall.x + hw / 2, hcy = hall.y + hh / 2;
+      const units = (Sky.Data && Sky.Data.units) || {};
+      const order = ['strazh', 'ohotnica', 'iskrozhrets', 'klinok', 'grozoderzhets'];
+      const list = [];
+      const seenHero = Object.create(null);
+      function addHero(id) {
+        if (seenHero[id]) return;
+        const d = units[id];
+        if (!d || d.kind !== 'hero') return;
+        const unlock = d.unlockTH || 1;
+        if (unlock > th) return;
+        seenHero[id] = 1;
+        const maxLvl = (d.levels && d.levels.length) || 10;
+        list.push({ id: id, level: clamp(Math.max(1, th - unlock + 1), 1, maxLvl) });
+      }
+      for (let i = 0; i < order.length; i++) addHero(order[i]);
+      for (const id in units) addHero(id);
+      if (!list.length) return [];
+
+      const trapUsed = Object.create(null);
+      for (let i = 0; i < traps.length; i++) {
+        trapUsed[traps[i].x + ',' + traps[i].y] = 1;
+      }
+      const hallInside = hasWalls
+        ? cellMetric(Math.floor(hcx), Math.floor(hcy)) <= interiorMax(rO) + 0.6
+        : false;
+      function cellOk(x, y) {
+        if (x < MARGIN || y < MARGIN || x >= N - MARGIN || y >= N - MARGIN) return false;
+        if (x >= hall.x && x < hall.x + hw && y >= hall.y && y < hall.y + hh) return false;
+        if (wallG[idx(x, y)] || bldG[idx(x, y)]) return false;
+        if (trapUsed[x + ',' + y]) return false;
+        return true;
+      }
+      const taken = Object.create(null);
+      const out = [];
+      for (let hi = 0; hi < list.length; hi++) {
+        let best = null, bestScore = 1e9;
+        for (let y = hall.y - 5; y < hall.y + hh + 5; y++) {
+          for (let x = hall.x - 5; x < hall.x + hw + 5; x++) {
+            if (!cellOk(x, y) || taken[x + ',' + y]) continue;
+            const dc = Math.hypot(x + 0.5 - hcx, y + 0.5 - hcy);
+            if (dc > 4.6) continue;
+            let minOther = 99;
+            for (let k = 0; k < out.length; k++) {
+              const dd = Math.hypot(out[k].x - x, out[k].y - y);
+              if (dd < minOther) minOther = dd;
+            }
+            // У Зала 3×3 соседние клетки по сторонам дают ~2.0–2.24 от центра.
+            let sc = Math.abs(dc - 2.15) * 2.4;
+            if (dc > 2.6) sc += (dc - 2.6) * 3.0;
+            if (minOther < 2.6) sc += (2.6 - minOther) * 1.1;
+            if (hasWalls && hallInside) {
+              const d = cellMetric(x, y);
+              if (d <= interiorMax(rO) + 0.01) sc -= 0.7;
+              else sc += 0.9;
+            }
+            const ang = Math.atan2(y + 0.5 - hcy, x + 0.5 - hcx);
+            const pref = hi * (TAU / Math.max(1, list.length));
+            let da = Math.abs(ang - pref);
+            if (da > Math.PI) da = TAU - da;
+            sc += da * 0.12;
+            sc += hashJit(x, y, 'hero' + hi, seed) * 0.18;
+            if (sc < bestScore) { bestScore = sc; best = { x: x, y: y }; }
+          }
+        }
+        if (!best) continue;
+        taken[best.x + ',' + best.y] = 1;
+        out.push({ id: list[hi].id, level: list[hi].level, x: best.x, y: best.y });
+      }
+      return out;
+    }
+    const heroDefenders = buildHeroDefenders();
+
     /* ---------- лут: 15–25 % ёмкости складов ---------- */
     const lootRng = mulberry32((seed ^ 0x9E3779B9) >>> 0);
     let capG = 0, capE = 0, capD = 0;
@@ -1477,6 +1559,7 @@
       buildings: buildings,
       walls: walls,
       traps: traps,
+      heroes: heroDefenders,
       loot: loot,
       rings: rings,
       gates: Object.keys(gateInfo).filter(function (k) { return k.indexOf('in_') !== 0; }).map(function (k) {
@@ -1557,6 +1640,26 @@
       });
     }
 
+    const heroOut = [];
+    const hlist = Array.isArray(raw.heroes) ? raw.heroes : [];
+    const seenHero = Object.create(null);
+    const unitTable = (Sky.Data && Sky.Data.units) || {};
+    for (let i = 0; i < hlist.length; i++) {
+      const h = hlist[i];
+      if (!h || typeof h.id !== 'string' || seenHero[h.id]) continue;
+      const def = unitTable[h.id];
+      if (!def || def.kind !== 'hero') continue;
+      const hx = h.x | 0, hy = h.y | 0;
+      if (hx < 0 || hy < 0 || hx >= N || hy >= N) continue;
+      const maxLvl = (def.levels && def.levels.length) || 10;
+      seenHero[h.id] = 1;
+      heroOut.push({
+        id: h.id,
+        level: clamp(h.level | 0 || 1, 1, maxLvl),
+        x: hx, y: hy
+      });
+    }
+
     const loot = raw.loot || {};
     return {
       th: th,
@@ -1567,6 +1670,7 @@
       buildings: out,
       walls: wallOut,
       traps: trapOut,
+      heroes: heroOut,
       loot: {
         gold: Math.max(0, Math.round(loot.gold || 0)),
         elixir: Math.max(0, Math.round(loot.elixir || 0)),
@@ -1633,6 +1737,9 @@
       buildings: all,
       walls: walls,
       traps: traps,
+      heroes: (layout.heroes || []).map(function (h) {
+        return { id: h.id, level: h.level, x: h.x, y: h.y };
+      }),
       loot: layout.loot,
       rings: layout.rings,
       gates: layout.gates || [],

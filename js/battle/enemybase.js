@@ -457,6 +457,76 @@
       }
     }
 
+    /* ---------- защитные герои возле Зала героев ----------
+       Доступные герои: unlockTH <= TH; уровень = max(1, TH - unlockTH + 1).
+       Позиции — свободные клетки рядом с Залом героев. */
+    const heroes = [];
+    (function buildHeroes() {
+      const hall = buildings.find(function (b) {
+        return !b.wall && (b.type === 'heroes_hall' || b.type === 'hero_hall');
+      });
+      if (!hall) return;
+      const unitsTable = (Sky.Data && Sky.Data.units) || {};
+      const order = ['strazh', 'ohotnica', 'iskrozhrets', 'klinok', 'grozoderzhets'];
+      const list = [];
+      const seen = Object.create(null);
+      function addHero(id) {
+        if (seen[id]) return;
+        const d = unitsTable[id];
+        if (!d || d.kind !== 'hero') return;
+        const unlock = d.unlockTH || 1;
+        if (unlock > th) return;
+        seen[id] = 1;
+        const maxLvl = (d.levels && d.levels.length) || 10;
+        list.push({ id: id, level: Math.max(1, Math.min(maxLvl, th - unlock + 1)) });
+      }
+      for (let i = 0; i < order.length; i++) addHero(order[i]);
+      for (const id in unitsTable) addHero(id);
+      if (!list.length) return;
+
+      const hw = hall.w || 3, hh = hall.h || 3;
+      const hcx = hall.x + hw / 2, hcy = hall.y + hh / 2;
+      function cellOk(x, y) {
+        if (x < 2 || y < 2 || x >= N - 2 || y >= N - 2) return false;
+        if (x >= hall.x && x < hall.x + hw && y >= hall.y && y < hall.y + hh) return false;
+        const k = idx(x, y);
+        if (occ[k] || trapUsed[k]) return false;
+        return true;
+      }
+      const taken = Object.create(null);
+      for (let hi = 0; hi < list.length; hi++) {
+        let best = null, bestScore = 1e9;
+        for (let y = hall.y - 5; y < hall.y + hh + 5; y++) {
+          for (let x = hall.x - 5; x < hall.x + hw + 5; x++) {
+            if (!cellOk(x, y) || taken[x + ',' + y]) continue;
+            const dc = Math.hypot(x + 0.5 - hcx, y + 0.5 - hcy);
+            if (dc > 4.6) continue;
+            let minOther = 99;
+            for (let k = 0; k < heroes.length; k++) {
+              const dd = Math.hypot(heroes[k].x - x, heroes[k].y - y);
+              if (dd < minOther) minOther = dd;
+            }
+            let sc = Math.abs(dc - 2.15) * 2.4;
+            if (dc > 2.6) sc += (dc - 2.6) * 3.0;
+            if (minOther < 2.6) sc += (2.6 - minOther) * 1.1;
+            const ang = Math.atan2(y + 0.5 - hcy, x + 0.5 - hcx);
+            const pref = hi * (Math.PI * 2 / Math.max(1, list.length));
+            let da = Math.abs(ang - pref);
+            if (da > Math.PI) da = Math.PI * 2 - da;
+            sc += da * 0.12;
+            // Детерминированный разброс без траты rng() — лут/кубки базы
+            // остаются прежними для того же seed.
+            const hv = (((x * 73856093) ^ (y * 19349663) ^ ((hi + 1) * 83492791)) >>> 0) % 1000;
+            sc += (hv / 1000) * 0.18;
+            if (sc < bestScore) { bestScore = sc; best = { x: x, y: y }; }
+          }
+        }
+        if (!best) continue;
+        taken[best.x + ',' + best.y] = 1;
+        heroes.push({ id: list[hi].id, level: list[hi].level, x: best.x, y: best.y });
+      }
+    })();
+
     /* ---------- лут 15–25 % от складов ---------- */
     let capGold = 0, capElixir = 0, capDark = 0;
     for (let i = 0; i < buildings.length; i++) {
@@ -493,6 +563,7 @@
       buildings,
       walls,
       traps,
+      heroes,
       loot,
       trophyOffer,
       thBuilding: thB,
@@ -508,6 +579,7 @@
       walls: 0,
       traps: 0,
       buildings: 0,
+      heroes: 0,
       loot: { gold: 0, elixir: 0, dark: 0 },
       trophyOffer: 0,
       rings: []
@@ -533,6 +605,7 @@
     // walls может быть отдельным массивом — не считаем дважды, но подстрахуемся.
     if (!out.walls && Array.isArray(enemy.walls)) out.walls = enemy.walls.length;
     out.traps = Array.isArray(enemy.traps) ? enemy.traps.length : 0;
+    out.heroes = Array.isArray(enemy.heroes) ? enemy.heroes.length : 0;
     return out;
   }
 

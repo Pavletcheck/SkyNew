@@ -114,6 +114,236 @@ if (hero1) {
     /function bindHeroImage/.test(panels) && /uc-art\.has-img canvas\{visibility:hidden;\}/.test(panels));
 }
 
+// Компактные карточки Зала героев и модалка «Подробнее».
+{
+  const panelsSrc = fs.readFileSync(path.join(root, 'js', 'ui', 'panels.js'), 'utf8');
+  ok('UI героев: нет разметки/стилей DPS-HP-статов, длинных пассивок и способностей на карточке',
+    !/uc-hero-stats/.test(panelsSrc) && !/uc-passive/.test(panelsSrc) && !/uc-ability/.test(panelsSrc));
+  ok('UI героев: сетка 2 колонки на узких и 5 в ряд на широких, компактные кнопки/подробности',
+    /\.heroes-grid\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/.test(panelsSrc) &&
+    /@media \(min-width:760px\)\{\.heroes-grid\{grid-template-columns:repeat\(5,minmax\(0,1fr\)\)/.test(panelsSrc) &&
+    /\.uc-hero-more\{/.test(panelsSrc) && /\.hero-det\{/.test(panelsSrc) &&
+    /\.hero-card \.uc-btns \.btn\{height:38px;min-height:38px;/.test(panelsSrc));
+
+  const toasts = [];
+  const styles = {};
+  const busHandlers = {};
+  const upgradeCalls = [];
+  let mockTh = 5;
+  let mockAltar = 3;
+  let mockGems = 100;
+  let syncCalls = 0;
+  let formatTime = function (sec) { return Math.ceil(sec) + 'с'; };
+
+  const pctx = {
+    console,
+    setTimeout: function () { return 0; },
+    clearTimeout: function () {},
+    setInterval: function () { return 1; },
+    clearInterval: function () {},
+    requestAnimationFrame: function () { return 0; },
+    addEventListener: function () {},
+    navigator: {},
+    performance: { now: function () { return Date.now(); } },
+    document: {
+      body: {
+        classList: { toggle: function () {}, add: function () {}, remove: function () {}, contains: function () { return false; } },
+        contains: function () { return false; },
+        appendChild: function () {}
+      },
+      getElementById: function () { return null; },
+      querySelector: function () { return null; },
+      querySelectorAll: function () { return []; },
+      createElement: function () {
+        return {
+          style: {},
+          classList: { add: function () {}, remove: function () {}, toggle: function () {}, contains: function () { return false; } },
+          setAttribute: function () {}, removeAttribute: function () {},
+          appendChild: function () {}, addEventListener: function () {},
+          querySelector: function () { return null; }, querySelectorAll: function () { return []; }
+        };
+      },
+      addEventListener: function () {}, removeEventListener: function () {}
+    }
+  };
+  pctx.window = pctx;
+  vm.createContext(pctx);
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/data/units.js'), 'utf8'), pctx, { filename: 'js/data/units.js' });
+  const PSky = pctx.Sky;
+  PSky.Config = { MAX_TH: 10 };
+  PSky.Bus = {
+    on: function (name, fn) { (busHandlers[name] = busHandlers[name] || []).push(fn); return function () {}; },
+    emit: function (name, payload) { (busHandlers[name] || []).forEach(function (fn) { fn(payload); }); }
+  };
+  PSky.Audio = { play: function () {} };
+  PSky.Data.buildings = { citadel: { name: 'Цитадель' } };
+  const heroLevels = { strazh: 2, ohotnica: 1, iskrozhrets: 1, klinok: 0, grozoderzhets: 0 };
+  const heroGame = {
+    heroes: {
+      strazh: { level: 2, upgrading: false },
+      ohotnica: { level: 1, upgrading: true, upTo: 2, upEnd: Date.now() + 600000, upTime: 900000 },
+      iskrozhrets: { level: 1 },
+      klinok: { level: 0 },
+      grozoderzhets: { level: 0 }
+    }
+  };
+  PSky.State = {
+    game: heroGame,
+    heroIds: function () { return IDS.slice(); },
+    syncHeroUnlocks: function () { syncCalls++; return false; },
+    heroLevel: function (id) { return heroLevels[id] || 0; },
+    heroAltarLevel: function () { return mockAltar; },
+    isBuildingUpgrading: function () { return false; },
+    thLevel: function () { return mockTh; },
+    amount: function (cur) { return cur === 'gems' ? mockGems : 0; },
+    canAfford: function () { return true; },
+    formatNumber: function (n) { return String(Math.round(Number(n) || 0)); },
+    formatTime: function (sec) { return formatTime(sec); },
+    heroRecoverLeft: function (id) { return id === 'iskrozhrets' ? 125 : 0; },
+    heroRestLeft: function (id) { return id === 'iskrozhrets' ? 125 : 0; },
+    heroAbilityCooldownLeft: function (id) { return id === 'iskrozhrets' ? 125 : 0; },
+    heroAbilityCooldown: function () { return 1800; },
+    heroUpgradeLeft: function (id) { return id === 'ohotnica' ? 600 : 0; },
+    heroBoostCost: function () { return 15; },
+    heroUpgradeCost: function (lvl) { return lvl === 3 ? 80000 : 6800; },
+    heroUpgradeTime: function () { return 1800; },
+    upgradeHero: function (id) { upgradeCalls.push(id); return { ok: true, job: { id: id, instant: false } }; }
+  };
+  PSky.UI = {
+    _style: function (id, css) { styles[id] = String(css); },
+    _icon: function (id) { return '<svg data-i="' + id + '"></svg>'; },
+    toast: function (text, kind) { toasts.push({ text: text, kind: kind }); },
+    refresh: function () {}
+  };
+  vm.runInContext(panelsSrc, pctx, { filename: 'js/ui/panels.js' });
+  const PUI = PSky.UI;
+
+  let lastOpts = null;
+  let panelMoreBtn = null;
+  let panelCard = null;
+  const fakePanel = function (opts) {
+    const body = { innerHTML: opts.bodyHTML || '' };
+    return {
+      isConnected: true,
+      querySelector: function (sel) { return sel === '.modal-body' ? body : null; },
+      querySelectorAll: function (sel) {
+        if (sel === '[data-hero-more]') return panelMoreBtn ? [panelMoreBtn] : [];
+        if (sel === '[data-hero]') return panelCard ? [panelCard] : [];
+        return [];
+      }
+    };
+  };
+  PUI.modal = function (opts) { lastOpts = opts; return fakePanel(opts); };
+
+  PUI.openHeroes();
+  const body = (lastOpts && lastOpts.bodyHTML) || '';
+  ok('Зал героев: открывается, вызывает syncHeroUnlocks и показывает 5 героев в утверждённом порядке',
+    lastOpts && lastOpts.title === 'Зал героев' && syncCalls >= 1 &&
+    (body.match(/data-hero="/g) || []).length === 5 &&
+    IDS.every(function (id, i) {
+      const pos = body.indexOf('data-hero="' + id + '"');
+      const prev = i === 0 ? 0 : body.indexOf('data-hero="' + IDS[i - 1] + '"');
+      return pos > 0 && (i === 0 || pos > prev);
+    }), lastOpts && lastOpts.title);
+  ok('карточка героя: роль, имя способности без описаний, уровень/макс, «Подробнее»',
+    /class="uc-hero-role">Танк · ближний бой</.test(body) &&
+    /class="uc-hero-role">Стрелок · дальний</.test(body) &&
+    /class="uc-hero-role">Маг · огонь</.test(body) &&
+    /class="uc-hero-role">Ассасин · ближний</.test(body) &&
+    /class="uc-hero-role">Маг · воздух</.test(body) &&
+    /class="uc-hero-ab">⚡<span>Несокрушимый бастион<\/span>/.test(body) &&
+    /Уровень 2 \/ 5/.test(body) &&
+    (body.match(/data-hero-more="/g) || []).length === 5 &&
+    /data-hero-more="strazh"[\s\S]*?<span>Подробнее<\/span>/.test(body));
+  ok('карточка героя: нет DPS/HP-цифр и длинных описаний пассивки/способности',
+    !/\bDPS\b/.test(body) && !/\bHP\b/.test(body) &&
+    !/Получает на 20% меньше/.test(body) && !/8 сек: щит 35%/.test(body) &&
+    !/class="uc-hero-stats"/.test(body) && !/class="uc-passive"/.test(body) && !/class="uc-ability"/.test(body));
+  ok('карточка героя: статусы закрыт / улучшение / восстановление / откат с data-атрибутами',
+    /class="uc-lock"/.test(body) && /Закрыт · Цитадель 7/.test(body) && /Нужна Цитадель 7/.test(body) &&
+    /data-hup="ohotnica"/.test(body) && /data-hup-time/.test(body) && /data-hup-bar/.test(body) &&
+    /data-hup-boost="ohotnica"/.test(body) && /data-hup-cost/.test(body) &&
+    /data-rest="iskrozhrets"/.test(body) && /data-cd="iskrozhrets"/.test(body));
+  ok('карточка героя: кнопка улучшения с ценой и временем, закрытые без цены',
+    /class="uc-hero-meta"/.test(body) && /class="uc-cost elixir"/.test(body) &&
+    /80000/.test(body) && /30м/.test(body) && /Улучшить/.test(body));
+
+  // «Максимум» на 10 уровне.
+  mockTh = 10;
+  heroLevels.strazh = 10;
+  PUI.openHeroes();
+  const maxBody = (lastOpts && lastOpts.bodyHTML) || '';
+  ok('карточка героя: на максимуме — «Максимум» и уровень 10 / 10',
+    /Уровень 10 \/ 10/.test(maxBody) && /Максимум/.test(maxBody));
+  mockTh = 5;
+  heroLevels.strazh = 2;
+
+  // Без Зала героев показываем требование.
+  mockAltar = 0;
+  PUI.openHeroes();
+  const noHallBody = (lastOpts && lastOpts.bodyHTML) || '';
+  ok('Зал героев: без постройки показывает «Построй Зал героев» и «Нужен Зал»',
+    /Сначала построй <b>Зал героев<\/b>/.test(noHallBody) &&
+    /Построй Зал героев/.test(noHallBody) && /Нужен Зал/.test(noHallBody));
+  mockAltar = 3;
+
+  // Кнопка «Подробнее» открывает модалку с полной информацией.
+  let moreClick = null;
+  panelMoreBtn = {
+    getAttribute: function (k) { return k === 'data-hero-more' ? 'strazh' : null; },
+    addEventListener: function (type, fn) { if (type === 'click') moreClick = fn; }
+  };
+  PUI.openHeroes();
+  ok('кнопка «Подробнее» привязана в bindHeroesPanel', typeof moreClick === 'function');
+  if (moreClick) moreClick({ stopPropagation: function () {} });
+  const detOpts = lastOpts || {};
+  const detBody = detOpts.bodyHTML || '';
+  ok('«Подробнее» открывает модалку героя с ролью, статами, пассивкой, способностью и откатом',
+    detOpts.title === 'Страж Цитадели' &&
+    /class="hero-det"/.test(detBody) && /Танк · ближний бой/.test(detBody) &&
+    /DPS<\/span><b>50/.test(detBody) && /HP<\/span><b>728/.test(detBody) &&
+    /→/.test(detBody) &&
+    /Пассивка · Каменная плоть/.test(detBody) && /Получает на 20% меньше урона/.test(detBody) &&
+    /Способность · Несокрушимый бастион/.test(detBody) && /8 сек: щит 35% макс\. HP/.test(detBody) &&
+    /Откат: 30м/.test(detBody));
+  ok('«Подробнее»: стоимость и время следующего уровня + кнопка «Назад» к Залу героев',
+    /80000/.test(detBody) && /30м/.test(detBody) &&
+    /Уровень 3/.test(detBody) &&
+    Array.isArray(detOpts.actions) &&
+    detOpts.actions.some(function (a) { return a.label === 'Назад' && typeof a.onClick === 'function'; }));
+  const backAct = Array.isArray(detOpts.actions) ? detOpts.actions.filter(function (a) { return a.label === 'Назад'; })[0] : null;
+  if (backAct) backAct.onClick({});
+  ok('«Подробнее»: «Назад» возвращает в Зал героев', lastOpts && lastOpts.title === 'Зал героев');
+
+  // Кнопка улучшения по-прежнему вызывает upgradeHero.
+  panelMoreBtn = null;
+  let addClick = null;
+  const fakeAdd = {
+    disabled: false,
+    addEventListener: function (type, fn) { if (type === 'click') addClick = fn; }
+  };
+  panelCard = {
+    getAttribute: function (k) { return k === 'data-hero' ? 'strazh' : null; },
+    querySelector: function (sel) {
+      if (sel === '.uc-add') return fakeAdd;
+      return null;
+    }
+  };
+  PUI.openHeroes();
+  const before = upgradeCalls.length;
+  if (addClick) addClick({ stopPropagation: function () {} });
+  ok('карточка героя: кнопка «Улучшить» вызывает Sky.State.upgradeHero и показывает тост',
+    typeof addClick === 'function' && upgradeCalls.length === before + 1 &&
+    upgradeCalls[upgradeCalls.length - 1] === 'strazh' &&
+    toasts.some(function (t) { return /Герой отправился на улучшение/.test(t.text); }),
+    { calls: upgradeCalls, toasts: toasts.slice(-2) });
+
+  ok('UI героев: подсказка про макс. уровень = Цитадель и пороги 1/3/5/7/9 сохранена',
+    /Макс\. уровень = уровень Цитадели/.test(body) && /1\/3\/5\/7\/9/.test(body));
+  ok('UI героев: стили карточек/деталей зарегистрированы через UI._style',
+    /\.heroes-grid\{/.test(styles.panels || '') && /\.hero-det\{/.test(styles.panels || ''));
+}
+
 if (fail) {
   console.log('test_heroes_update: ' + pass + ' passed, ' + fail + ' failed');
   process.exit(1);

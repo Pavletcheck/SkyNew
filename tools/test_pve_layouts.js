@@ -165,6 +165,45 @@ for (const lv of levels) {
     ok(tag + ' босс имеет Зал героев', hallList.length === 1, hallList.length);
   }
 
+  // Защитные герои: открытые по Цитадели, уровень max(1, TH - unlockTH + 1),
+  // позиции — свободные клетки рядом с Залом героев, не на краю поля.
+  const heroDefs = Sky.Data.units;
+  const expectedHeroes = [];
+  for (const hid of ['strazh', 'ohotnica', 'iskrozhrets', 'klinok', 'grozoderzhets']) {
+    const hu = heroDefs[hid];
+    if (!hu || hu.kind !== 'hero') continue;
+    const unlock = hu.unlockTH || 1;
+    if (unlock > lv.th) continue;
+    expectedHeroes.push({ id: hid, level: Math.max(1, lv.th - unlock + 1) });
+  }
+  const baseHeroes = Array.isArray(base.heroes) ? base.heroes : [];
+  ok(tag + ' защитные герои заданы по Цитадели',
+    baseHeroes.length === expectedHeroes.length &&
+    expectedHeroes.every(eh => baseHeroes.some(h => h.id === eh.id && h.level === eh.level)),
+    { got: baseHeroes.map(h => h.id + ':' + h.level), expected: expectedHeroes.map(h => h.id + ':' + h.level) });
+  ok(tag + ' защитные герои не дублируются',
+    new Set(baseHeroes.map(h => h.id)).size === baseHeroes.length, baseHeroes.map(h => h.id));
+  const trapCellSet = new Set(traps.map(t => t.x + ',' + t.y));
+  const badHeroPos = [];
+  for (const h of baseHeroes) {
+    if (!Number.isInteger(h.x) || !Number.isInteger(h.y) ||
+        h.x < 2 || h.y < 2 || h.x >= N - 2 || h.y >= N - 2) {
+      badHeroPos.push(['bounds', h]); continue;
+    }
+    if (occ[h.y * N + h.x]) badHeroPos.push(['overlapBuild', h]);
+    if (trapCellSet.has(h.x + ',' + h.y)) badHeroPos.push(['overlapTrap', h]);
+    const hall = hallList[0];
+    if (hall) {
+      const hcx = hall.x + hall.w / 2, hcy = hall.y + hall.h / 2;
+      const dc = Math.hypot(h.x + 0.5 - hcx, h.y + 0.5 - hcy);
+      const dx = Math.max(hall.x - (h.x + 0.5), 0, (h.x + 0.5) - (hall.x + hall.w));
+      const dy = Math.max(hall.y - (h.y + 0.5), 0, (h.y + 0.5) - (hall.y + hall.h));
+      if (dc > 3.2 || Math.hypot(dx, dy) > 2.6) badHeroPos.push(['far', h, dc]);
+    }
+  }
+  ok(tag + ' защитники стоят рядом с Залом героев на свободных клетках',
+    badHeroPos.length === 0, badHeroPos);
+
   // все доступные типы зданий присутствуют, босс использует полные лимиты
   const absent = [];
   const notFull = [];
@@ -356,7 +395,8 @@ for (const lv of levels) {
     id: lv.id, th: lv.th, param: lv.params, spec: base.specId,
     role: base.role, buildings: build.length, walls: walls.length,
     traps: traps.length, hp: hp, loot: base.loot.gold, rings: base.rings,
-    compartments: base.compartments, hall: hallList.length
+    compartments: base.compartments, hall: hallList.length,
+    heroes: baseHeroes.map(h => ({ id: h.id, level: h.level }))
   });
 }
 
@@ -371,6 +411,38 @@ ok('Зал героев присутствует на всех 50 уровнях
   bases.filter(b => b.hall !== 1).map(b => b.id + ':TH' + b.th + ':h' + b.hall));
 ok('на каждой Цитадели 1..10 Зал героев есть во всех 5 базах',
   [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].every(th => hallByTh[th] === 5), hallByTh);
+
+// Защитные герои по Цитаделям: TH2 → strazh 2 ур.; TH9 → 5 героев 9/7/5/3/1.
+{
+  const heroesStr = th => bases.filter(b => b.th === th)
+    .map(b => b.heroes.map(h => h.id + ':' + h.level).join(','))
+    .filter((v, i, a) => a.indexOf(v) === i);
+  ok('TH1: только strazh 1 ур. во всех базах',
+    bases.filter(b => b.th === 1).every(b => b.heroes.length === 1 &&
+      b.heroes[0].id === 'strazh' && b.heroes[0].level === 1),
+    bases.filter(b => b.th === 1).map(b => b.heroes));
+  ok('TH2 (вкл. остров 2, уровень 8): ровно strazh 2 ур.',
+    bases.filter(b => b.th === 2).every(b => b.heroes.length === 1 &&
+      b.heroes[0].id === 'strazh' && b.heroes[0].level === 2),
+    bases.filter(b => b.th === 2).map(b => b.heroes));
+  const lv8 = bases.find(b => b.id === 8);
+  ok('уровень 8 кампании (TH2): на базе strazh 2 ур.',
+    !!lv8 && lv8.heroes.length === 1 && lv8.heroes[0].id === 'strazh' &&
+      lv8.heroes[0].level === 2, lv8 && lv8.heroes);
+  ok('TH3: strazh 3 + ohotnica 1',
+    heroesStr(3).length === 1 && heroesStr(3)[0] === 'strazh:3,ohotnica:1', heroesStr(3));
+  ok('TH5: strazh 5, ohotnica 3, iskrozhrets 1',
+    heroesStr(5).length === 1 && heroesStr(5)[0] === 'strazh:5,ohotnica:3,iskrozhrets:1', heroesStr(5));
+  ok('TH7: strazh 7, ohotnica 5, iskrozhrets 3, klinok 1',
+    heroesStr(7).length === 1 &&
+      heroesStr(7)[0] === 'strazh:7,ohotnica:5,iskrozhrets:3,klinok:1', heroesStr(7));
+  ok('TH9: 5 героев с уровнями 9/7/5/3/1',
+    heroesStr(9).length === 1 &&
+      heroesStr(9)[0] === 'strazh:9,ohotnica:7,iskrozhrets:5,klinok:3,grozoderzhets:1', heroesStr(9));
+  ok('TH10: 5 героев с уровнями 10/8/6/4/2',
+    heroesStr(10).length === 1 &&
+      heroesStr(10)[0] === 'strazh:10,ohotnica:8,iskrozhrets:6,klinok:4,grozoderzhets:2', heroesStr(10));
+}
 
 // В данных архетипов не осталось ссылок на удалённых героев king/queen/prince
 ok('архетипы не ссылаются на удалённых героев (king/queen/prince)',
@@ -424,10 +496,12 @@ for (let i = 0; i < levels.length; i += 7) {
   if (!ok('детерминизм lv' + levels[i].id + ' построен', !!a && !!b)) continue;
   const ja = JSON.stringify(a.buildings.map(x => [x.type, x.level, x.x, x.y]))
     + JSON.stringify(a.walls.map(x => [x.x, x.y]))
-    + JSON.stringify((a.traps || []).map(x => [x.type, x.level, x.x, x.y]));
+    + JSON.stringify((a.traps || []).map(x => [x.type, x.level, x.x, x.y]))
+    + JSON.stringify((a.heroes || []).map(x => [x.id, x.level, x.x, x.y]));
   const jb = JSON.stringify(b.buildings.map(x => [x.type, x.level, x.x, x.y]))
     + JSON.stringify(b.walls.map(x => [x.x, x.y]))
-    + JSON.stringify((b.traps || []).map(x => [x.type, x.level, x.x, x.y]));
+    + JSON.stringify((b.traps || []).map(x => [x.type, x.level, x.x, x.y]))
+    + JSON.stringify((b.heroes || []).map(x => [x.id, x.level, x.x, x.y]));
   ok('детерминизм lv' + levels[i].id, ja === jb);
 }
 

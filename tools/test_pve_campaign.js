@@ -368,14 +368,24 @@ function play(id, stars, percent) {
     !!a && !!b && a !== b && a.buildings !== b.buildings &&
     a.walls !== b.walls && a.loot !== b.loot, { a: !!a, b: !!b });
 
+  ok('кэш: generate переносит защитных героев (клон массива)',
+    Array.isArray(a.heroes) && Array.isArray(b.heroes) && a.heroes !== b.heroes &&
+    a.heroes.length === 1 && a.heroes[0] !== b.heroes[0] &&
+    a.heroes[0].id === 'strazh' && a.heroes[0].level === 1,
+    { a: a.heroes, b: b.heroes });
   const origX = a.buildings[0].x;
   const origWalls = a.walls.length;
   a.buildings[0].x = 99;
   a.buildings.push({ type: 'yadrostrel', x: 0, y: 0, level: 1, w: 3, h: 3 });
   if (a.walls[0]) a.walls[0].x = 77;
   a.loot.gold = 1;
+  a.heroes[0].level = 99;
+  a.heroes.push({ id: 'fake', level: 1, x: 0, y: 0 });
   if (a.meta && Array.isArray(a.meta.gateCells)) a.meta.gateCells.push({ x: 1, y: 1 });
   const c = Pve.generate(1);
+  ok('кэш: мутация клона героев не портит кэш',
+    c.heroes.length === 1 && c.heroes[0].id === 'strazh' && c.heroes[0].level === 1,
+    c.heroes);
   ok('кэш: мутация результата боем/вызовом не портит кэш',
     c.buildings.length === b.buildings.length && c.buildings[0].x === origX &&
     c.walls.length === origWalls && (!a.walls[0] || c.walls[0].x !== 77) &&

@@ -156,12 +156,12 @@ def assemble(manifest=None, write=True):
         u = units.setdefault(rec["unit"], {
             "id": rec["unit"], "cell": rec["cell"], "px_per_tile": rec["px_per_tile"],
             "anchor": rec["anchor"], "dirs": rec["dirs"], "dir_step_deg": 45,
-            "levelTiers": [[1, 2], [3, 4], [5, 6], [7, 8], [9, 10]],
+            "levelTiers": rec.get("levelTiers", [[1, 2], [3, 4], [5, 6], [7, 8], [9, 10]]),
             "tiers": {},
         })
         tier = str(rec["tier"])
         u["tiers"][tier] = {k: v for k, v in rec.items()
-                            if k not in ("unit", "tier_index", "dirs")}
+                            if k not in ("unit", "tier_index", "dirs", "levelTiers")}
         total_bytes += rec["weight_bytes"]
         total_frames += rec["frame_count"]
     if units:
