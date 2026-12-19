@@ -311,12 +311,25 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   let heroEvent = null;
   const offHero = Sky.Bus.on('hero:upgraded', p => { heroEvent = p; });
   h.upEnd = Date.now() - 1;
+  ok('№20 истёкшее улучшение не блокирует героя и ускорение бесплатно',
+    !S.heroIsUpgrading('strazh') && S.heroBoostCost('strazh') === 0 &&
+      S.canBattleHero('strazh'),
+    { up: S.heroIsUpgrading('strazh'), cost: S.heroBoostCost('strazh'),
+      battle: S.canBattleHero('strazh') });
   S.tick(true);
   offHero();
   ok('№20 таймер завершает улучшение, освобождает бригаду и шлёт событие',
     S.heroLevel('strazh') === 2 && !h.upgrading && h.upTo === 0 && h.upEnd === 0 &&
     S.freeBuilders() === 1 && !!heroEvent && heroEvent.level === 2,
     { lvl: S.heroLevel('strazh'), h, free: S.freeBuilders(), heroEvent });
+
+  // Зал героев продать нельзя (иначе прокачанные герои остаются без Зала).
+  const hallForSell = S.game.buildings.find(b => b.type === 'heroes_hall');
+  const sellHall = hallForSell ? S.sell(hallForSell.uid) : null;
+  ok('№20 Зал героев продать нельзя',
+    !!sellHall && sellHall.ok === false && /Зал героев/.test(sellHall.error) &&
+      S.game.buildings.some(b => b.type === 'heroes_hall'),
+    sellHall);
 
   // погибшего (восстанавливающегося) героя нельзя отправить на улучшение
   S.restHeroes(['strazh']);

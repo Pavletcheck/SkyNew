@@ -616,19 +616,46 @@ function stepBattle(S, dt, frames) {
 }
 
 {
-  // Бастион защитного Стража перенацеливает наземные башни/пушки на него.
+  // Бастион защитного Стража НЕ перенацеливает свои же башни на защитника:
+  // он даёт только щит и +20% союзным защитникам (taunt — только у игрока).
   const S = fresh({ th: 2, heroes: [{ id: 'strazh', level: 2, x: 11, y: 9 }] });
   const def = defenderOf(S, 'strazh');
-  const att = addAttacker(S, 'knight', 13.5, 9.5, { hp: 100000, maxHp: 100000 });
+  addAttacker(S, 'knight', 13.5, 9.5, { hp: 100000, maxHp: 100000 });
   S.clock = 2;
   T.activateDefenderAbility(def, def.def.ability);
   const tower = {
     type: 'yadrostrel', cx: def.x + 1.5, cy: def.y + 0.5,
     meta: { targets: 'both', range: 8, minRange: 0 }
   };
-  ok('Бастион защитного Стража перенацеливает башню на него',
-    T.forcedHeroTarget(tower) === def && T.pickDefenseTarget(tower) === def,
-    { forced: T.forcedHeroTarget(tower) && T.forcedHeroTarget(tower).id, att: att.id });
+  ok('Бастион защитного Стража не заставляет свои башни стрелять в него',
+    T.forcedHeroTarget(tower) === null && T.pickDefenseTarget(tower) !== def &&
+      def.shield > 0,
+    { forced: T.forcedHeroTarget(tower) && T.forcedHeroTarget(tower).id,
+      picked: T.pickDefenseTarget(tower) && T.pickDefenseTarget(tower).id });
+}
+
+{
+  // Гибель героя игрока сразу вызывает State.heroDied (сохранение штрафа).
+  const S = fresh({ th: 2 });
+  const hero = addAttacker(S, 'strazh', 14, 14, { hp: 100, maxHp: 100 });
+  S.heroSet = { strazh: true };
+  S.heroUsed = { strazh: true };
+  let died = null;
+  const origDied = Sky.State.heroDied;
+  Sky.State.heroDied = function (id) { died = id; };
+  T.killUnit(hero);
+  Sky.State.heroDied = origDied;
+  ok('гибель героя сразу запускает восстановление (State.heroDied) и помечает heroDead',
+    died === 'strazh' && S.heroDead.strazh === true && hero.dead === true,
+    { died: died, dead: hero.dead });
+}
+
+{
+  // Улучшающийся герой не попадает в ленту боя (canBattleHero).
+  const src = fs.readFileSync(path.join(root, 'js/battle/battle.js'), 'utf8');
+  ok('лента боя фильтрует героев через State.canBattleHero (не улучшающихся/восстанавливающихся)',
+    /typeof Sky\.State\.canBattleHero === 'function'[\s\S]{0,120}unavailable = !Sky\.State\.canBattleHero\(id\)/.test(src) &&
+    /heroIsUpgrading\(id\)\) unavailable = true/.test(src));
 }
 
 {

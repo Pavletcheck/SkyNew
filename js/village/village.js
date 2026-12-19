@@ -1726,6 +1726,9 @@
         const hl = state && state.heroLevel ? state.heroLevel(id)
           : (S.heroLevel ? S.heroLevel(id) : ((heroes[id] && heroes[id].level) || 0));
         if (!hl || !Sky.Data.units[id]) continue;
+        // Восстанавливающийся или улучшающийся герой не гуляет в патруле.
+        if (state && typeof state.heroIsRecovering === 'function' && state.heroIsRecovering(id)) continue;
+        if (state && typeof state.heroIsUpgrading === 'function' && state.heroIsUpgrading(id)) continue;
         roster.push({ id, level: Math.max(1, hl), hero: true });
       }
       const army = g.army || {};

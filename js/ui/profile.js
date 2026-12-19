@@ -707,7 +707,10 @@
   function avatarSrc(a) {
     a = String(a || '');
     if (a.indexOf('unit:') === 0) {
-      const id = a.slice(5);
+      let id = a.slice(5);
+      if (id === 'king') id = 'strazh';
+      else if (id === 'queen') id = 'ohotnica';
+      else if (id === 'prince') id = 'klinok';
       if (!Sky.Data || !Sky.Data.units || !Sky.Data.units[id]) return '';
       return 'assets3d/units/' + id + '/t01/idle/ang000_0.webp';
     }

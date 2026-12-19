@@ -264,6 +264,9 @@ if (hero1) {
     /data-hup="ohotnica"/.test(body) && /data-hup-time/.test(body) && /data-hup-bar/.test(body) &&
     /data-hup-boost="ohotnica"/.test(body) && /data-hup-cost/.test(body) &&
     /data-rest="iskrozhrets"/.test(body) && /data-cd="iskrozhrets"/.test(body));
+  ok('карточка восстанавливающегося героя: кнопка отключена «Восстановление»',
+    /class="btn btn-primary uc-add poor" disabled>Восстановление<\/button>/.test(body),
+    (body.match(/uc-add[^>]*>[^<]*<\/button>/g) || []).slice(0, 3));
   ok('карточка героя: кнопка улучшения с ценой и временем, закрытые без цены',
     /class="uc-hero-meta"/.test(body) && /class="uc-cost elixir"/.test(body) &&
     /80000/.test(body) && /30м/.test(body) && /Улучшить/.test(body));

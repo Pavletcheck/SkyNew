@@ -423,10 +423,15 @@ function publicOpponent(record, now, config) {
     if (out[i] && out[i].type === 'heroes_hall') { oppHasHall = true; break; }
   }
   if (oppHasHall && isPlainObject(save.heroes)) {
+    const nowMs = Number.isFinite(Number(now)) ? Number(now) : Date.now();
     for (const id of HERO_IDS) {
       const h = save.heroes[id];
       const def = HERO_UNIT_DATA[id];
       if (!isPlainObject(h) || !def) continue;
+      // Восстанавливающийся/улучшающийся герой не защищает базу.
+      if (h.upgrading === true) continue;
+      const recoverAt = Number(h.recoverUntil != null ? h.recoverUntil : h.restUntil);
+      if (isFinite(recoverAt) && recoverAt > nowMs) continue;
       const unlock = Math.max(1, def.unlockTH || 1);
       if (unlock > th) continue;
       const maxLvl = Math.min(10, def.maxLevel || 10, th);

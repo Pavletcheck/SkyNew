@@ -3179,6 +3179,11 @@
     sell(uid) {
       const b = this.byUid(uid);
       if (!b || b.type === 'citadel') return { ok: false, error: 'Цитадель продать нельзя' };
+      // Зал героев не продаётся: иначе уже прокачанные герои остались бы без
+      // Зала и сервер помечал бы такой честный сейв как подозрительный.
+      if (b.type === 'heroes_hall' || b.type === 'hero_hall') {
+        return { ok: false, error: 'Зал героев продать нельзя' };
+      }
       const ld = this.levelDef(b.type, b.level);
       if (ld && ld.cost) {
         this.game.resources[ld.currency || 'gold'] = this.amount(ld.currency || 'gold') + Math.floor(ld.cost * 0.5);
@@ -4318,7 +4323,7 @@
 
     heroIsUpgrading(id) {
       const h = this._heroState(id);
-      return !!(h && h.upgrading && h.upEnd > 0);
+      return !!(h && h.upgrading && h.upEnd > this.now());
     },
 
     canBattleHero(id) {
@@ -4362,7 +4367,10 @@
     heroBoostCost(id) {
       const h = this._heroState(id);
       if (!h || !h.upgrading) return 0;
-      return this.boostCost(this.heroUpgradeLeft(id));
+      const left = this.heroUpgradeLeft(id);
+      // Уже истёкшее улучшение доделывается без списания алмазов.
+      if (left <= 0) return 0;
+      return this.boostCost(left);
     },
 
     heroFinishNow(id) {

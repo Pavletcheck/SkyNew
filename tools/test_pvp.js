@@ -641,6 +641,27 @@ async function clientChecks() {
     check('сервер: publicOpponent.heroes без Зала героев — пусто',
       !!pubNoHall && Array.isArray(pubNoHall.heroes) && pubNoHall.heroes.length === 0,
       pubNoHall && pubNoHall.heroes);
+    const nowBusy = Date.now();
+    const pubBusy = publicOpponent({
+      player: 'web:' + 'e'.repeat(32),
+      save: {
+        th: 5,
+        name: 'Занятые',
+        resources: { gold: 10, elixir: 20, dark: 0 },
+        buildings: [
+          { type: 'citadel', x: 20, y: 20, level: 5 },
+          { type: 'heroes_hall', x: 10, y: 10, level: 1 }
+        ],
+        heroes: {
+          strazh: { level: 3, recoverUntil: nowBusy + 60000 },
+          ohotnica: { level: 2, upgrading: true, upTo: 3 },
+          iskrozhrets: { level: 1, recoverUntil: 0 }
+        }
+      }
+    }, nowBusy, { pvpTokenSecret: 'test-secret' });
+    check('сервер: publicOpponent не отдаёт восстанавливающихся/улучшающихся героев',
+      !!pubBusy && JSON.stringify(pubBusy.heroes) === JSON.stringify([{ id: 'iskrozhrets', level: 1 }]),
+      pubBusy && pubBusy.heroes);
   }
 }
 

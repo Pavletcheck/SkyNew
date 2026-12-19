@@ -1830,7 +1830,11 @@
           '<div class="uc-hero-time">' + icon('clock') + '<span>' + timeStr(nextTime) + '</span></div>' +
           '</div>';
       }
-      if (altarLocked) {
+      if (recoverLeft > 0 && !upgrading) {
+        label = 'Восстановление';
+        dis = ' disabled';
+        cls += ' poor';
+      } else if (altarLocked) {
         label = altarUp ? 'Зал улучшается' : 'Нужен Зал';
         dis = ' disabled';
         cls += ' poor';
@@ -3029,7 +3033,8 @@
       tools.push('<button type="button" class="btn btn-icon" data-act="move" aria-label="Перенести" title="Перенести">' +
         icon('move') + '</button>');
     }
-    if (!upgrading && typeof sheetOpts.onSell === 'function' && b.type !== 'citadel') {
+    if (!upgrading && typeof sheetOpts.onSell === 'function' && b.type !== 'citadel' &&
+        b.type !== 'heroes_hall' && b.type !== 'hero_hall') {
       tools.push('<button type="button" class="btn btn-icon" data-act="sell" aria-label="Продать" title="Продать">' +
         icon('trash') + '</button>');
     }

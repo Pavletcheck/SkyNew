@@ -116,6 +116,11 @@ const HEROES = ['strazh', 'ohotnica', 'iskrozhrets', 'klinok', 'grozoderzhets'];
     /heroes_new\/' \+ esc\(id\) \+ '\/portrait\.webp/.test(panels));
   ok('Зал героев: таймер обновляет aria-label кнопки ускорения',
     /setAttribute\('aria-label', 'Ускорить улучшение за ' \+ boost \+ ' алмазов'\)/.test(panels));
+  ok('старые аватары unit:king/queen/prince мигрируют на новых героев',
+    /unit:king': 'unit:strazh'/.test(read('js/core/save_schema.js')) &&
+    /id === 'king'[\s\S]{0,80}id = 'strazh'/.test(read('js/ui/profile.js')));
+  ok('патруль не показывает восстанавливающихся/улучшающихся героев',
+    /heroIsRecovering\(id\)\) continue/.test(village) && /heroIsUpgrading\(id\)\) continue/.test(village));
 }
 
 if (fail) {

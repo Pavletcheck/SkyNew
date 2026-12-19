@@ -1958,11 +1958,14 @@
      героев, автоматически бьют подошедших атакующих и применяют
      способности по юнитам. В S.buildings/процент разрушения не входят. */
   const DEF_ABILITY_CD = {
-    bastion: 18,
-    falcon_volley: 14,
-    flame_breath: 16,
-    sun_slash: 15,
-    storm: 16
+    // Защитники применяют способности автоматически; кулдаун подобран так,
+    // чтобы за 3-минутный бой способность срабатывала несколько раз, а не
+    // каждые 15 секунд (иначе ТХ9-защита была бы непроходимой).
+    bastion: 40,
+    falcon_volley: 32,
+    flame_breath: 36,
+    sun_slash: 34,
+    storm: 36
   };
 
   function defenderCellBlocked(x, y) {
@@ -3158,6 +3161,14 @@
     if (!isDefenderUnit(u) && u.def && u.def.kind === 'hero' && S.heroSet && S.heroSet[u.id]) {
       if (!S.heroDead) S.heroDead = {};
       S.heroDead[u.id] = true;
+      // Гибель сразу запускает восстановление/откат в State: перезагрузка
+      // или закрытие вкладки до finish() не отменит штраф (идемпотентно).
+      try {
+        if (Sky.State && typeof Sky.State.heroDied === 'function') Sky.State.heroDied(u.id);
+      } catch (e) { /* ignore */ }
+      try {
+        if (typeof updateTray === 'function') updateTray();
+      } catch (e) { /* ignore */ }
     }
     u.deathDir = u.moveDir || (u.face < 0 ? Math.PI : 0);
     u.deathT = (Sky.Assets && Sky.Assets.hasUnit && Sky.Assets.hasUnit(u.id)) ? 0 : null;
@@ -3593,30 +3604,20 @@
   // «Несокрушимый бастион»: наземные башни/пушки в радиусе действия
   // переключаются на Стражa Цитадели.
   function forcedHeroTarget(d) {
-    const matches = function (fx, h) {
-      if (!h || h.dead) return false;
-      if (!canHit(d, h)) return false;
+    // Только «Бастион» героя игрока перенацеливает вражескую оборону на него.
+    // Защитный Страж принадлежит той же базе, что и башни: свои башни по нему
+    // не стреляют (его бастион даёт только щит и +20% союзным защитникам).
+    if (!d || !S.heroFx || !S.heroFx.length) return null;
+    for (let i = 0; i < S.heroFx.length; i++) {
+      const fx = S.heroFx[i];
+      if (fx.kind !== 'bastion' || S.clock >= fx.until) continue;
+      const h = heroUnitOf(fx.heroId);
+      if (!h || h.dead) continue;
+      if (!canHit(d, h)) continue;
       const dist = Math.hypot(h.x - d.cx, h.y - d.cy);
-      if (dist > fx.r + 0.25) return false;
-      if (dist > defenseRange(d) || dist < d.meta.minRange) return false;
-      return true;
-    };
-    if (S.heroFx && S.heroFx.length) {
-      for (let i = 0; i < S.heroFx.length; i++) {
-        const fx = S.heroFx[i];
-        if (fx.kind !== 'bastion' || S.clock >= fx.until) continue;
-        const h = heroUnitOf(fx.heroId);
-        if (matches(fx, h)) return h;
-      }
-    }
-    if (S.defenderFx && S.defenderFx.length) {
-      for (let i = 0; i < S.defenderFx.length; i++) {
-        const fx = S.defenderFx[i];
-        if (fx.kind !== 'bastion' || S.clock >= fx.until) continue;
-        const h = fx.owner;
-        if (!isDefenderUnit(h)) continue;
-        if (matches(fx, h)) return h;
-      }
+      if (dist > fx.r + 0.25) continue;
+      if (dist > defenseRange(d) || dist < d.meta.minRange) continue;
+      return h;
     }
     return null;
   }
@@ -4518,14 +4519,19 @@
       if (!def) continue;
       const lvl = heroLevelOf(id);
       if (lvl <= 0) continue;
-      // Погибший герой не берётся в бой, пока не восстановится
+      // Погибший/восстанавливающийся или улучшающийся герой не берётся в бой
       // (выжившие доступны сразу, даже если способность на откате).
-      let resting = false;
+      let unavailable = false;
       try {
-        if (Sky.State && typeof Sky.State.heroIsRecovering === 'function') resting = !!Sky.State.heroIsRecovering(id);
-        else if (Sky.State && typeof Sky.State.heroIsResting === 'function') resting = !!Sky.State.heroIsResting(id);
-      } catch (e) { resting = false; }
-      if (resting) continue;
+        if (Sky.State && typeof Sky.State.canBattleHero === 'function') {
+          unavailable = !Sky.State.canBattleHero(id);
+        } else {
+          if (Sky.State && typeof Sky.State.heroIsRecovering === 'function') unavailable = !!Sky.State.heroIsRecovering(id);
+          else if (Sky.State && typeof Sky.State.heroIsResting === 'function') unavailable = !!Sky.State.heroIsResting(id);
+          if (Sky.State && typeof Sky.State.heroIsUpgrading === 'function' && Sky.State.heroIsUpgrading(id)) unavailable = true;
+        }
+      } catch (e) { unavailable = false; }
+      if (unavailable) continue;
       S.heroSet[id] = true;
       S.heroUsed[id] = false;
       S.order.push(id);
@@ -4541,7 +4547,9 @@
         }
         const dh = (S.enemy && Array.isArray(S.enemy.heroes)) ? S.enemy.heroes : [];
         for (let di = 0; di < dh.length; di++) {
-          if (dh[di] && dh[di].id) AA.preloadUnitAnims(dh[di].id, dh[di].level, ['attack', 'death']);
+          if (dh[di] && dh[di].id) {
+            AA.preloadUnitAnims(dh[di].id, dh[di].level, ['idle', 'walk', 'attack', 'death']);
+          }
         }
       }
     } catch (e) { /* ignore */ }
@@ -4991,7 +4999,11 @@
 
   function cooldownShort(sec) {
     sec = Math.max(0, Math.ceil(sec));
-    if (sec >= 3600) return Math.ceil(sec / 3600) + 'ч';
+    if (sec >= 3600) {
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      return h + 'ч' + (m > 0 ? ' ' + m + 'м' : '');
+    }
     if (sec >= 60) return Math.ceil(sec / 60) + 'м';
     return sec + 'с';
   }

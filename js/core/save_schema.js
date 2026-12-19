@@ -151,6 +151,14 @@
       }
     }
     if (isObj(g.army)) g.army = remapLegacyKeys(g.army, 2000);
+    if (typeof g.avatar === 'string') {
+      const oldHeroAvatar = {
+        'unit:king': 'unit:strazh',
+        'unit:queen': 'unit:ohotnica',
+        'unit:prince': 'unit:klinok'
+      };
+      if (hasOwn(oldHeroAvatar, g.avatar)) g.avatar = oldHeroAvatar[g.avatar];
+    }
     if (Array.isArray(g.training)) {
       for (const t of g.training) {
         if (isObj(t) && typeof t.unitId === 'string' && hasOwn(LEGACY_IDS, t.unitId)) {

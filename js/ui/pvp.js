@@ -337,10 +337,15 @@
     const oppTh = clamp(Math.round(Number(op && op.th) || 1), 1, maxTH());
     const list = [];
     const seen = Object.create(null);
-    function addHero(id, rawLevel) {
+    function addHero(id, rawLevel, src) {
       if (typeof id !== 'string' || seen[id]) return;
       const def = unitTable[id];
       if (!def || def.kind !== 'hero') return;
+      if (src && typeof src === 'object') {
+        if (src.upgrading === true) return;
+        const recoverAt = Number(src.recoverUntil != null ? src.recoverUntil : src.restUntil);
+        if (isFinite(recoverAt) && recoverAt > Date.now()) return;
+      }
       const unlock = Math.max(1, def.unlockTH || 1);
       if (unlock > oppTh) return;
       const lvl = Math.round(Number(rawLevel));
@@ -361,7 +366,7 @@
     } else if (raw && typeof raw === 'object') {
       for (const id in raw) {
         const h = raw[id];
-        if (h && typeof h === 'object') addHero(id, h.level);
+        if (h && typeof h === 'object') addHero(id, h.level, h);
         else addHero(id, h);
       }
     }
