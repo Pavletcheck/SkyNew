@@ -92,6 +92,8 @@ ok('кнопки: click/open/close/toggle/error пересобраны в Nota, 
   uiOk, uiBad);
 
 const audio = read('js/audio.js');
+ok('audio.js: файловый SFX реально подключён к графу (src.connect(g) в _startBuffer)',
+  /A\._startBuffer\s*=\s*function[\s\S]*?src\.buffer\s*=\s*buf[\s\S]*?src\.connect\(g\)[\s\S]*?out\.connect\(A\.buses\.sfx\)/.test(audio));
 ok('audio.js: старые 13 SFX и фолбэк-синтез сохранены',
   SFX.every(n => new RegExp('\\b' + n + ':\\s*\\{\\s*file:\\s*\'sfx/' + n + '\'').test(audio)) &&
   SFX.every(n => audio.includes("case '" + n + "'")));

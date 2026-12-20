@@ -523,6 +523,7 @@
 
       const g = c.createGain();
       g.gain.value = e.gain * (0.92 + Math.random() * 0.16);
+      src.connect(g);
 
       let out = g;
       const pan = e.pan ? (Math.random() * 2 - 1) * e.pan : 0;
