@@ -41,11 +41,11 @@
   // name: file base, gain trim, throttle (s), max voices, random pitch
   const MANIFEST = {
     // UI
-    click:       { file: 'sfx/click',        gain: 1.05, min: 0.02,  voices: 4 },
-    open:        { file: 'sfx/open',         gain: 1.00, min: 0.05,  voices: 3 },
-    close:       { file: 'sfx/close',        gain: 0.95, min: 0.05,  voices: 3 },
-    toggle:      { file: 'sfx/toggle',       gain: 0.95, min: 0.04,  voices: 3 },
-    error:       { file: 'sfx/error',        gain: 1.00, min: 0.10,  voices: 2 },
+    click:       { file: 'sfx/click',        gain: 1.05, min: 0.06,  voices: 2 },
+    open:        { file: 'sfx/open',         gain: 1.00, min: 0.05,  voices: 2 },
+    close:       { file: 'sfx/close',        gain: 0.95, min: 0.05,  voices: 2 },
+    toggle:      { file: 'sfx/toggle',       gain: 0.95, min: 0.05,  voices: 2 },
+    error:       { file: 'sfx/error',        gain: 1.00, min: 0.12,  voices: 1 },
 
     // economy
     coin:        { file: 'sfx/coin',         gain: 0.70, min: 0.04,  voices: 4, rate: 0.008 },
@@ -132,14 +132,39 @@
     'coin', 'place', 'build_start', 'quest', 'levelup', 'full'
   ];
   const PRELOAD_VILLAGE = ['build_done', 'upgrade', 'gem', 'ether'];
+  // Базовые боевые звуки. Звуки юнитов подгружаются только для реально
+  // доступных в этом бою войск/героев (см. battlePreloadList), чтобы на
+  // слабых планшетах не декодировать 99 файлов разом.
   const PRELOAD_BATTLE = [
     'deploy', 'yadrostrel', 'arrow', 'magic', 'boom', 'hit',
-    'wall_break', 'lightning_rod', 'star', 'win', 'lose',
-    'sword', 'bow', 'staff', 'heal', 'golem', 'dragon', 'beast',
-    'cavalry', 'pick', 'horn', 'spirit', 'frost', 'giant'
-  ].concat(UNIT_IDS.map(function (id) {
-    return ['u_' + id + '_walk', 'u_' + id + '_attack', 'u_' + id + '_spawn'];
-  }).reduce(function (a, b) { return a.concat(b); }, []));
+    'wall_break', 'lightning_rod', 'star', 'win', 'lose', 'horn'
+  ];
+
+  function battlePreloadList() {
+    const out = PRELOAD_BATTLE.slice();
+    const ids = {};
+    try {
+      const g = Sky.State && Sky.State.game;
+      if (g) {
+        if (g.army && typeof g.army === 'object') {
+          for (const id in g.army) {
+            if ((g.army[id] | 0) > 0) ids[id] = 1;
+          }
+        }
+        if (g.heroes && typeof g.heroes === 'object') {
+          for (const id in g.heroes) {
+            const h = g.heroes[id];
+            if (!h || h.unlocked !== false) ids[id] = 1;
+          }
+        }
+      }
+    } catch (e) { /* ignore */ }
+    for (const id in ids) {
+      if (UNIT_IDS.indexOf(id) < 0) continue;
+      out.push('u_' + id + '_walk', 'u_' + id + '_attack', 'u_' + id + '_spawn');
+    }
+    return out;
+  }
 
   // Per-bus faders (100% user volume).  Music and ambience were lowered by
   // 50% (0.60 -> 0.30, 0.62 -> 0.31); SFX stayed at 0.90 on purpose.
@@ -180,7 +205,10 @@
     _duckGain: null,
     _booms: [],
     _lastDuckAt: 0,
-    _lastAnyAt: -99
+    _lastAnyAt: -99,
+    _lastUiAt: -99,
+    _lastWalkAt: -99,
+    _live: 0
   };
 
   A.sfxNames = DEFAULT_SFX;
@@ -191,6 +219,21 @@
   A.has = function (name) {
     const key = ALIAS[name] || name;
     return !!(MANIFEST[key] || MUSIC[key] || AMBIENT[key]);
+  };
+  A.battlePreloadList = battlePreloadList;
+  // Слабый планшет/телефон: меньше одновременных голосов, панорамы и
+  // реверберационных посылов, чтобы звук не запаздывал из-за нехватки CPU.
+  A.isLowPower = function () {
+    try {
+      if (window.Sky && Sky.Quality && typeof Sky.Quality.level === 'function' &&
+          Sky.Quality.level() === 'low') return true;
+      const nav = window.navigator || {};
+      const mem = Number(nav.deviceMemory);
+      if (Number.isFinite(mem) && mem > 0 && mem <= 2) return true;
+      const cores = Number(nav.hardwareConcurrency);
+      if (Number.isFinite(cores) && cores > 0 && cores <= 2) return true;
+    } catch (e) { /* ignore */ }
+    return false;
   };
 
   /* ================= graph ================= */
@@ -462,12 +505,17 @@
   };
 
   A.preload = function (names) {
+    const seen = {};
     const list = (names || DEFAULT_SFX).filter(function (n) {
-      return MANIFEST[n] || MUSIC[n] || AMBIENT[n];
+      if (!n || seen[n]) return false;
+      if (!(MANIFEST[n] || MUSIC[n] || AMBIENT[n])) return false;
+      seen[n] = 1;
+      return true;
     });
     let i = 0;
     const workers = [];
-    for (let w = 0; w < 3; w++) {
+    const workerCount = A.isLowPower() ? 1 : 3;
+    for (let w = 0; w < workerCount; w++) {
       workers.push((function loop() {
         if (i >= list.length) return Promise.resolve();
         const n = list[i++];
@@ -487,9 +535,23 @@
     const key = ALIAS[name] || name;
     const e = MANIFEST[key] || MANIFEST.click;
     const now = (window.performance && performance.now ? performance.now() : Date.now()) / 1000;
+    const isUi = (key === 'click' || key === 'open' || key === 'close' || key === 'toggle' || key === 'error');
+    const low = A.isLowPower();
+    // Один тап = один UI-звук, даже если обработчик и делегированный клик
+    // сработали почти одновременно.
+    if (isUi && now - (A._lastUiAt || -99) < 0.07) return;
     if (e.min && now - (A._last[key] || 0) < e.min) return;
     if (e.voices && (A._active[key] || 0) >= e.voices) return;
+    // Шаги/гул юнитов — фоновый слой: на слабом устройстве реже и без
+    // переполнения шины SFX.
+    if (/_walk$/.test(key)) {
+      if (now - (A._lastWalkAt || -99) < (low ? 0.16 : 0.085)) return;
+      if (A._live >= (low ? 4 : 8)) return;
+    }
+    if (A._live >= (low ? 10 : 28)) return;
     A._last[key] = now;
+    if (isUi) A._lastUiAt = now;
+    if (/_walk$/.test(key)) A._lastWalkAt = now;
 
     // Frequent explosions -> gently duck the music bed so the mix stays clear.
     if (key === 'boom') {
@@ -526,7 +588,7 @@
       src.connect(g);
 
       let out = g;
-      const pan = e.pan ? (Math.random() * 2 - 1) * e.pan : 0;
+      const pan = (e.pan && !A.isLowPower()) ? (Math.random() * 2 - 1) * e.pan : 0;
       if (pan && c.createStereoPanner) {
         const p = c.createStereoPanner();
         p.pan.value = pan;
@@ -536,9 +598,11 @@
       out.connect(A.buses.sfx);
 
       A._active[key] = (A._active[key] || 0) + 1;
+      A._live++;
       A._sources.add(src);
       src.onended = function () {
         A._active[key] = Math.max(0, (A._active[key] || 1) - 1);
+        A._live = Math.max(0, A._live - 1);
         A._sources.delete(src);
         try { out.disconnect(); } catch (err) { /* ignore */ }
         try { g.disconnect(); } catch (err) { /* ignore */ }
@@ -709,6 +773,7 @@
       });
       A._sources.clear();
       Object.keys(A._active).forEach(function (k) { A._active[k] = 0; });
+      A._live = 0;
     } catch (e) { /* ignore */ }
   };
 
@@ -786,7 +851,7 @@
       g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
       o.connect(g);
       g.connect(A.buses.sfx);
-      if (send && A.revSend) {
+      if (send && A.revSend && !A.isLowPower()) {
         const s = c.createGain();
         s.gain.value = send;
         g.connect(s);
@@ -816,7 +881,7 @@
       src.connect(f);
       f.connect(g);
       g.connect(A.buses.sfx);
-      if (send && A.revSend) {
+      if (send && A.revSend && !A.isLowPower()) {
         const s = c.createGain();
         s.gain.value = send;
         g.connect(s);
@@ -1016,7 +1081,7 @@
       if (name === 'battle') {
         A.music('battle');
         A.ambient(null);
-        A.preload(PRELOAD_BATTLE);
+        A.preload(battlePreloadList());
       } else if (name === 'village') {
         A.music('menu');
         A.ambient('day');
@@ -1061,9 +1126,10 @@
     if (A.ctx && A.ctx.state === 'suspended') A.ctx.resume().catch(function () {});
   };
 
-  // Глобальный отклик на нажатие элементов управления: если обработчик
-  // кнопки уже проиграл свой звук (click/open/toggle/...), не дублируем;
-  // иначе через setTimeout(0) после всех обработчиков играем короткий клик.
+  // Глобальный отклик на нажатие элементов управления (фаза перехвата):
+  // запоминаем время ДО обработчиков кнопки, а сам клик играем в setTimeout(0),
+  // только если обработчик не проиграл свой звук. Это исключает двойные и
+  // тройные клики даже при подтормаживании таймеров на слабом устройстве.
   if (typeof document !== 'undefined') {
     const BTN_SEL = 'button, [role="button"], .btn, .tab, .hud-btn, a[href], input[type="checkbox"], input[type="radio"]';
     document.addEventListener('click', function (ev) {
@@ -1075,11 +1141,13 @@
         const custom = el.getAttribute('data-sfx');
         if (custom === 'none') return;
         const before = A._lastAnyAt || -99;
+        const nowS = (window.performance && performance.now ? performance.now() : Date.now()) / 1000;
+        if (nowS - before < 0.09) return;
         setTimeout(function () {
           if ((A._lastAnyAt || -99) <= before + 1e-6) A.play(custom || 'click');
         }, 0);
       } catch (e) { /* ignore */ }
-    }, false);
+    }, true);
   }
 
   window.Sky.Audio = A;

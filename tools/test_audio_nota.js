@@ -104,13 +104,25 @@ ok('audio.js: UNIT_IDS = 25, манифест u_<id>_walk/attack/spawn гене�
   /MANIFEST\[key\]\s*=\s*\{\s*file:\s*'sfx\/'\s*\+\s*key/.test(audio) &&
   /A\.has\s*=\s*function/.test(audio));
 
-ok('audio.js: PRELOAD_BATTLE включает все 75 звуков юнитов, PRELOAD_CORE включает UI',
-  /PRELOAD_BATTLE\s*=\s*\[[\s\S]*?\]\.concat\(UNIT_IDS\.map/.test(audio) &&
+ok('audio.js: боевой прелоад экономит ресурсы — база + только войска/герои из состояния, UI в PRELOAD_CORE',
+  /const PRELOAD_BATTLE\s*=\s*\[[\s\S]*?\]/.test(audio) &&
+  /function battlePreloadList\(\)/.test(audio) &&
+  /A\.preload\(battlePreloadList\(\)\)/.test(audio) &&
+  /A\.battlePreloadList\s*=\s*battlePreloadList/.test(audio) &&
+  !/PRELOAD_BATTLE\s*=\s*\[[\s\S]*?\]\.concat\(UNIT_IDS\.map/.test(audio) &&
   UI.every(n => new RegExp("'" + n + "'\\.?\\s*,?").test((audio.match(/PRELOAD_CORE\s*=\s*\[[\s\S]*?\]/) || [''])[0])) &&
   UI.every(n => {
     const m = audio.match(new RegExp('\\b' + n + ':\\s*\\{[^}]*gain:\\s*([0-9.]+)'));
     return m && Number(m[1]) >= 0.9;
   }));
+
+ok('audio.js: защита от двойных кликов и лагов на слабом устройстве',
+  /document\.addEventListener\('click',[\s\S]*?\},\s*true\)/.test(audio) &&
+  /_lastUiAt/.test(audio) &&
+  /_lastWalkAt/.test(audio) &&
+  /A\.isLowPower\s*=\s*function/.test(audio) &&
+  /_live\s*>=/.test(audio) &&
+  /workerCount\s*=\s*A\.isLowPower\(\)\s*\?\s*1\s*:\s*3/.test(audio));
 
 ok('audio.js: громкость звуков войск поднята (attack/spawn gain >= 1.0), UI клики громкие',
   /attack:\s*\{\s*gain:\s*(1\.[0-9]+|1)/.test(audio) &&

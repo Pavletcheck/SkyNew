@@ -197,7 +197,8 @@
     if (u.walkSfxT > 0) return;
     const spd = Math.max(0.45, u.speed || 1);
     u.walkSfxT = clamp(0.46 / spd, 0.22, 0.78) * (0.86 + Math.random() * 0.28);
-    if (S.clock - lastWalkSfxAt < 0.085) return;
+    const low = Sky.Audio && typeof Sky.Audio.isLowPower === 'function' && Sky.Audio.isLowPower();
+    if (S.clock - lastWalkSfxAt < (low ? 0.16 : 0.085)) return;
     lastWalkSfxAt = S.clock;
     sfx(unitSfxName(u, 'walk'));
   }
