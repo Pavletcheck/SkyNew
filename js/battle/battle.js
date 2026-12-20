@@ -369,16 +369,35 @@
     }
   }
 
+  // Хитбокс зданий/стен для боя: 85% от клеточного футпринта (по центру).
+  // Визуально стрела/ближник теперь достают до стены/дома, а не бьют
+  // «по воздуху» за 0.1–0.2 клетки до края силуэта.
+  const BUILDING_HITBOX_SCALE = 0.85;
+
+  function buildingHitbox(b) {
+    const bw = Number(b && b.w) || 0;
+    const bh = Number(b && b.h) || 0;
+    if (bw <= 0 || bh <= 0) {
+      // Защитники-герои и прочие точечные цели (w/h = 0) — центр без сжатия.
+      return { x: b.x, y: b.y, w: bw, h: bh };
+    }
+    const w = bw * BUILDING_HITBOX_SCALE;
+    const h = bh * BUILDING_HITBOX_SCALE;
+    return { x: b.x + (bw - w) / 2, y: b.y + (bh - h) / 2, w: w, h: h };
+  }
+
   function rectDist(px, py, b) {
-    const dx = Math.max(b.x - px, 0, px - (b.x + b.w));
-    const dy = Math.max(b.y - py, 0, py - (b.y + b.h));
+    const hb = buildingHitbox(b);
+    const dx = Math.max(hb.x - px, 0, px - (hb.x + hb.w));
+    const dy = Math.max(hb.y - py, 0, py - (hb.y + hb.h));
     return Math.hypot(dx, dy);
   }
 
   function targetPoint(u, b) {
+    const hb = buildingHitbox(b);
     return {
-      x: clamp(u.x, b.x, b.x + b.w),
-      y: clamp(u.y, b.y, b.y + b.h)
+      x: clamp(u.x, hb.x, hb.x + hb.w),
+      y: clamp(u.y, hb.y, hb.y + hb.h)
     };
   }
 
@@ -8280,6 +8299,10 @@
   Sky.Battle.fitCamera = fitCamera;
   // Небольшие хуки для node-тестов (движок грузится в vm без canvas).
   Sky.Battle._test = {
+    BUILDING_HITBOX_SCALE: BUILDING_HITBOX_SCALE,
+    buildingHitbox: buildingHitbox,
+    rectDist: rectDist,
+    targetPoint: targetPoint,
     findPath: findPath,
     jumpOverWalls: jumpOverWalls,
     shouldStopAtWall: shouldStopAtWall,

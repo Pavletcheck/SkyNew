@@ -975,10 +975,10 @@ async function main() {
       ok('карта Похода: кнопка «Остров Метели» без изменения 50 уровней',
         /pve-event-boss/.test(campaign) && /event-boss/.test(campaign) && /openBossModal/.test(campaign));
       ok('index.html подключает новые модули с прежней версией',
-        indexHtml.includes('js/core/ny_activities.js?v=20261218-30') &&
-        indexHtml.includes('js/ui/ny_village.js?v=20261218-30') &&
-        !/\?v=(?!20261218-30)/.test(indexHtml));
-      ok('версия не менялась', JSON.parse(fs.readFileSync(path.join(ROOT, 'version.json'), 'utf8')).version === '20261218-30');
+        indexHtml.includes('js/core/ny_activities.js?v=20261218-31') &&
+        indexHtml.includes('js/ui/ny_village.js?v=20261218-31') &&
+        !/\?v=(?!20261218-31)/.test(indexHtml));
+      ok('версия не менялась', JSON.parse(fs.readFileSync(path.join(ROOT, 'version.json'), 'utf8')).version === '20261218-31');
 
       const FORBIDDEN = [/clash/i, /supercell/i, /town\s*hall/i, /\bth\d*\b/i, /кристалл/i, /эликсир/i, /\bxp\b/i, /\bcoc\b/i];
       const FORBIDDEN_SRC = [/clash/i, /supercell/i, /town\s*hall/i, /кристалл/i, /эликсир/i, /\bcoc\b/i];
