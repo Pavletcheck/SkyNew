@@ -1992,8 +1992,58 @@
       for (const camp of camps) campBoxes.push(this.campBox(camp));
       if (!roster.length || (!campBoxes.length && !heroHome)) { this.patrol = []; return; }
 
+      // Сохраняем уже гуляющих юнитов: при найме новых бойцов/героев
+      // существующие фигурки остаются на своих местах, а не телепортируются
+      // в случайную точку (раньше патруль пересобирался целиком).
+      const oldList = (this.patrol || []).slice();
+      const usedOld = new Uint8Array(oldList.length);
+      const takeOld = (r) => {
+        for (let i = 0; i < oldList.length; i++) {
+          if (usedOld[i]) continue;
+          const e = oldList[i];
+          if (!e || e.id !== r.id || !!e.hero !== !!r.hero) continue;
+          usedOld[i] = 1;
+          return e;
+        }
+        return null;
+      };
+      const sameBox = (a, b) => {
+        if (!a || !b) return !a && !b;
+        return a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
+      };
+      const sameHome = (a, b) => {
+        if (!a || !b) return !a && !b;
+        return a.cx === b.cx && a.cy === b.cy && a.minR === b.minR && a.maxR === b.maxR;
+      };
+
       const list = [];
       const spawn = (r, box, idx, home) => {
+        const old = takeOld(r);
+        if (old) {
+          old.level = r.level || 1;
+          const boxChanged = !sameBox(old.camp, box);
+          const homeChanged = !sameHome(old.home, home);
+          old.camp = box || old.camp;
+          old.home = home || null;
+          if (boxChanged || homeChanged) {
+            old.target = null;
+            old.path = null;
+            old.pathI = 0;
+            old.stuckT = 0;
+            if (this._pathBlocked(Math.floor(old.x), Math.floor(old.y), null)) {
+              const pt = home
+                ? (this.heroPatrolPoint(home, idx * 1.7) || null)
+                : this.patrolPoint(box || old.camp);
+              if (pt && isFinite(pt.x) && isFinite(pt.y)) {
+                old.x = pt.x; old.y = pt.y;
+                old.dir = Math.random() * Math.PI * 2;
+                old.lastX = old.x; old.lastY = old.y;
+              }
+            }
+          }
+          list.push(old);
+          return;
+        }
         const pt = home
           ? (this.heroPatrolPoint(home, idx * 1.7) || {
               x: Math.max(0.6, Math.min(C.GRID - 0.6, home.cx + home.minR)),

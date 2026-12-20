@@ -759,6 +759,17 @@
     return !!wall && !wall.destroyed && !(wall.jumpedUntil > S.clock) && !jumpOverWalls(u);
   }
 
+  // Активная стена в клетке (цель для обхода/разрушения).
+  function activeWallAt(x, y) {
+    const w = S.grid && S.grid.wallRef ? S.grid.wallRef[y * N + x] : null;
+    return w && !w.destroyed && !(w.jumpedUntil > S.clock) ? w : null;
+  }
+
+  // Штраф A* за проход сквозь стену. Должен быть заведомо больше любого
+  // разумного обхода: сначала юниты ищут путь через ворота/просветы и только
+  // если стена реально замыкает цель — ломают ближайшую стену.
+  const WALL_CROSS_PENALTY = 10000;
+
   function findPath(sx, sy, gx, gy, grid, opts) {
     const jumpWalls = !!(opts && opts.jumpWalls);
     sx = clamp(sx | 0, 0, N - 1); sy = clamp(sy | 0, 0, N - 1);
@@ -800,7 +811,7 @@
           let step = dx && dy ? 1.4142 : 1;
           const wall = grid.wallRef[ni];
           // Кавалерия считает стену обычной клеткой и летит напрямик.
-          if (wall && !wall.destroyed && !(wall.jumpedUntil > S.clock) && !jumpWalls) step += 30;
+          if (wall && !wall.destroyed && !(wall.jumpedUntil > S.clock) && !jumpWalls) step += WALL_CROSS_PENALTY;
           const ng = pfG[cur] + step;
           if (pfStamp[ni] !== pfGen || ng < pfG[ni]) {
             pfStamp[ni] = pfGen;
@@ -2954,6 +2965,9 @@
         if (x !== x0 && x !== x1 && y !== y0 && y !== y1) continue;
         if (x < 0 || y < 0 || x >= N || y >= N) continue;
         if (S.grid.blocked[y * N + x]) continue;
+        // Не выбираем клетку стены как точку подхода к зданию: иначе путь
+        // заканчивается на стене и юнит «застревает», ломая её вместо цели.
+        if (activeWallAt(x, y)) continue;
         const d = Math.abs(x + 0.5 - u.x) + Math.abs(y + 0.5 - u.y);
         if (d < bd) { bd = d; best = { x, y }; }
       }
@@ -3079,6 +3093,21 @@
         u.face = dx >= 0 ? 1 : -1;
         u.moveDir = Math.atan2(dy, dx);
       }
+      u.wasMoving = true;
+      return true;
+    }
+
+    if (u.path) {
+      // Путь пустой: старт уже в клетке подхода к цели. Идём напрямую к
+      // targetPoint (раньше здесь срабатывал fallback «сломать ближайшую
+      // стену» и юнит замирал на месте, не доставая до цели).
+      const dx = tp.x - u.x, dy = tp.y - u.y;
+      const d = Math.hypot(dx, dy) || 1;
+      const step = u.speed * moveMult(u) * dt;
+      u.x += dx / d * step;
+      u.y += dy / d * step;
+      u.face = dx >= 0 ? 1 : -1;
+      u.moveDir = Math.atan2(dy, dx);
       u.wasMoving = true;
       return true;
     }

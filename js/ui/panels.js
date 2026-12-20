@@ -1297,6 +1297,13 @@
     return 'assets3d/troop_portraits/' + id + '/portrait.webp';
   }
 
+  // Уже загруженные 3D-иконки войск: при пересборке разметки (очередь,
+  // шаблоны) сразу показываем картинку, чтобы не мелькал старый canvas-портрет.
+  const loadedUnitIcons = new Set();
+  function unitIconReady(id) {
+    try { return loadedUnitIcons.has(troopIconPath(id)); } catch (e) { return false; }
+  }
+
   function drawUnit(canvas, id) {
     if (!canvas) return;
     const w = canvas.clientWidth || canvas.parentElement && canvas.parentElement.clientWidth || 72;
@@ -1758,10 +1765,10 @@
     return u.unlockBarracks != null ? u.unlockBarracks : (u.unlockTH || 1);
   }
 
-  function troopCardHTML(u) {
+  function troopCardModel(u) {
     const stats = (Sky.State.unitStats && Sky.State.unitStats(u.id)) || u.levels[0] || {};
     const cur = stats.currency || 'elixir';
-    const have = (Sky.State.game.army && Sky.State.game.army[u.id]) || 0;
+    const have = (Sky.State.game && Sky.State.game.army && Sky.State.game.army[u.id]) || 0;
     const lvl = (Sky.State.unitLevel && Sky.State.unitLevel(u.id)) || 1;
     const maxResearch = (Sky.State.maxResearchLevel && Sky.State.maxResearchLevel(u.id)) || lvl;
     const nextDef = lvl < maxResearch && Sky.State.nextResearchDef ? Sky.State.nextResearchDef(u.id) : null;
@@ -1773,22 +1780,71 @@
     const locked = bLvl < need;
     const lockName = dark ? 'Логово ' : 'Тренировочный двор ';
     const lockText = barrUp ? 'Улучшается' : (lockName + need);
+    return { stats, cur, have, lvl, nextLvl, locked, lockName, lockText };
+  }
+
+  function troopCardHTML(u) {
+    const m = troopCardModel(u);
     return [
-      '<div class="unit-card' + (locked ? ' locked-training_yard' : '') + '" data-unit="' + esc(u.id) + '">',
-      '  <div class="uc-art"><canvas></canvas>' +
+      '<div class="unit-card' + (m.locked ? ' locked-training_yard' : '') + '" data-unit="' + esc(u.id) + '">',
+      '  <div class="uc-art' + (unitIconReady(u.id) ? ' has-img' : '') + '"><canvas></canvas>' +
         '<img class="uc-unit-img" src="' + esc(troopIconPath(u.id)) + '" alt="" decoding="async" draggable="false">' +
-        (have > 0 ? '<span class="uc-count">×' + have + '</span>' : '') +
-        (locked ? '<div class="uc-lock">' + icon('lock') + '<b>' + lockText + '</b></div>' : '') +
+        (m.have > 0 ? '<span class="uc-count">×' + m.have + '</span>' : '') +
+        (m.locked ? '<div class="uc-lock">' + icon('lock') + '<b>' + m.lockText + '</b></div>' : '') +
         '</div>',
       '  <div class="uc-name">' + esc(u.name || u.id) + '</div>',
-      '  <div class="uc-lvl">Ур. ' + lvl + (nextLvl ? ' <span class="uc-next">→ ' + nextLvl + '</span>' : '') + '</div>',
-      '  <div class="uc-cost ' + curClass(cur) + '">' + icon(curIcon(cur)) + '<span>' + fmt(stats.cost || 0) + '</span></div>',
+      '  <div class="uc-lvl">Ур. ' + m.lvl + (m.nextLvl ? ' <span class="uc-next">→ ' + m.nextLvl + '</span>' : '') + '</div>',
+      '  <div class="uc-cost ' + curClass(m.cur) + '">' + icon(curIcon(m.cur)) + '<span>' + fmt(m.stats.cost || 0) + '</span></div>',
       '  <div class="uc-btns">',
-      '    <button type="button" class="btn btn-green uc-add"' + (locked ? ' disabled' : '') + '>+1</button>',
-      '    <button type="button" class="btn uc-x5"' + (locked ? ' disabled' : '') + '>×5</button>',
+      '    <button type="button" class="btn btn-green uc-add"' + (m.locked ? ' disabled' : '') + '>+1</button>',
+      '    <button type="button" class="btn uc-x5"' + (m.locked ? ' disabled' : '') + '>×5</button>',
       '  </div>',
       '</div>'
     ].join('');
+  }
+
+  // Обновляем карточку войск на месте (счётчик, уровень, цена, замок),
+  // не пересоздавая DOM и не перезагружая 3D-портрет.
+  function refreshTroopCard(card, u) {
+    if (!card) return;
+    const m = troopCardModel(u);
+    card.classList.toggle('locked-training_yard', m.locked);
+    const art = card.querySelector('.uc-art');
+    if (art) {
+      let cnt = art.querySelector('.uc-count');
+      if (m.have > 0) {
+        if (!cnt) {
+          cnt = document.createElement('span');
+          cnt.className = 'uc-count';
+          art.appendChild(cnt);
+        }
+        cnt.textContent = '×' + m.have;
+      } else if (cnt && cnt.parentNode) {
+        cnt.parentNode.removeChild(cnt);
+      }
+      let lock = art.querySelector('.uc-lock');
+      if (m.locked) {
+        if (!lock) {
+          lock = document.createElement('div');
+          lock.className = 'uc-lock';
+          art.appendChild(lock);
+        }
+        lock.innerHTML = icon('lock') + '<b>' + esc(m.lockText) + '</b>';
+      } else if (lock && lock.parentNode) {
+        lock.parentNode.removeChild(lock);
+      }
+    }
+    const lvlEl = card.querySelector('.uc-lvl');
+    if (lvlEl) lvlEl.innerHTML = 'Ур. ' + m.lvl + (m.nextLvl ? ' <span class="uc-next">→ ' + m.nextLvl + '</span>' : '');
+    const cost = card.querySelector('.uc-cost');
+    if (cost) {
+      cost.className = 'uc-cost ' + curClass(m.cur);
+      cost.innerHTML = icon(curIcon(m.cur)) + '<span>' + fmt(m.stats.cost || 0) + '</span>';
+    }
+    const add = card.querySelector('.uc-add');
+    const x5 = card.querySelector('.uc-x5');
+    if (add) add.disabled = m.locked;
+    if (x5) x5.disabled = m.locked;
   }
 
   function heroAltarLvl() {
@@ -2152,6 +2208,24 @@
           : emptyName + ' пока пуст' + (armyFilter === true ? 'о' : 'а')) + '</div></div>';
       return;
     }
+    // Если список войск не изменился (например, просто наняли юнита или
+    // обновился счётчик) — обновляем карточки на месте: портреты не мигают
+    // старым canvas-артом.
+    const cards = grid.querySelectorAll('.unit-card');
+    let sameCards = cards.length === list.length;
+    if (sameCards) {
+      for (let i = 0; i < list.length; i++) {
+        const card = cards[i];
+        if (!card || card.getAttribute('data-unit') !== list[i].id) { sameCards = false; break; }
+        if (card.classList.contains('locked-training_yard') !== troopCardModel(list[i]).locked) {
+          sameCards = false; break;
+        }
+      }
+    }
+    if (sameCards) {
+      list.forEach(function (u, i) { refreshTroopCard(cards[i], u); });
+      return;
+    }
     grid.innerHTML = list.map(troopCardHTML).join('');
     list.forEach(function (u) {
       const card = grid.querySelector('[data-unit="' + u.id + '"]');
@@ -2197,7 +2271,7 @@
       return [
         '<div class="q-card" data-i="' + i + '">',
         '  <div class="q-row">',
-        '    <div class="q-art"><canvas></canvas>' +
+        '    <div class="q-art' + (unitIconReady(t.unitId) ? ' has-img' : '') + '"><canvas></canvas>' +
           '<img class="uc-unit-img" src="' + esc(troopIconPath(t.unitId)) + '" alt="" decoding="async" draggable="false"></div>',
         '    <div class="q-mid">',
         '      <div class="q-name">' + esc(u.name || t.unitId) + ' ×' + (t.count || 1) + '</div>',
@@ -2312,7 +2386,7 @@
       const have = (current[id] || 0) + (queued[id] || 0);
       const want = army[id] || 0;
       return '<span class="preset-chip" title="' + esc((unitOf(id) || {}).name || id) + '">' +
-        '<span class="preset-ico"><canvas data-preset-unit="' + esc(id) + '"></canvas>' +
+        '<span class="preset-ico' + (unitIconReady(id) ? ' has-img' : '') + '"><canvas data-preset-unit="' + esc(id) + '"></canvas>' +
         '<img class="uc-unit-img" src="' + esc(troopIconPath(id)) + '" alt="" decoding="async" draggable="false"></span>' +
         '<b>' + have + '/' + want + '</b></span>';
     }).join('') + (ids.length > 3 ? '<span class="preset-more">+' + (ids.length - 3) + '</span>' : '');
@@ -2716,9 +2790,13 @@
       img.__unitBound = true;
       const art = img.parentNode;
       const show = function () {
-        if (img.naturalWidth > 0) art.classList.add('has-img');
+        if (img.naturalWidth > 0) {
+          art.classList.add('has-img');
+          loadedUnitIcons.add(img.getAttribute('src'));
+        }
       };
       const fail = function () {
+        loadedUnitIcons.delete(img.getAttribute('src'));
         art.classList.remove('has-img');
         if (img.parentNode) img.parentNode.removeChild(img);
       };
