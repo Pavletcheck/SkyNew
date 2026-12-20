@@ -348,6 +348,7 @@
       canvas.addEventListener('pointermove', e => this.move(e), { passive: false });
       canvas.addEventListener('pointerup', e => this.up(e), { passive: false });
       canvas.addEventListener('pointercancel', e => this.cancel(e), { passive: false });
+      canvas.addEventListener('lostpointercapture', e => this.lost(e), { passive: true });
       canvas.addEventListener('wheel', e => this.wheel(e), { passive: false });
       canvas.addEventListener('contextmenu', e => e.preventDefault());
       window.addEventListener('blur', () => { this.resetPointers(); });
@@ -411,16 +412,22 @@
       e.preventDefault();
       Sky.Audio.ensure();
       const sc = this.scene();
+      // Новый primary-палец = старт нового жеста. Если в карте остались
+      // «зависшие» пальцы (пропущен pointerup/потерян capture), чистим их,
+      // иначе один палец начнёт работать как pinch: зум вместо панорамы.
+      if (e.isPrimary && this.pointers.size > 0) this.resetPointers();
       this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       try { e.target.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
 
       if (this.pointers.size === 1) {
         this.dragMoved = false;
         this.tapCandidate = true;
+        this.pinch = 0;
         this.startX = this.lastX = e.clientX;
         this.startY = this.lastY = e.clientY;
       } else if (this.pointers.size === 2) {
         this.tapCandidate = false;
+        this.dragMoved = true;
         this.pinch = this.pinchDist();
         this.pinchZoom = this.usesIso() ? Sky.Iso.cam.zoom : 1;
         if (sc && typeof sc.onPinch === 'function') {
@@ -429,6 +436,9 @@
             try { sc.onPinch(ev); } catch (err) { console.error('[pinch]', err); }
           }
         }
+      } else {
+        this.tapCandidate = false;
+        this.dragMoved = true;
       }
 
       if (sc && sc.onPointer) sc.onPointer(this.info(e, 'down'));
@@ -436,19 +446,32 @@
 
     move(e) {
       const sc = this.scene();
-      if (this.pointers.size === 1 && this.tapCandidate) {
-        const dx = e.clientX - this.lastX;
-        const dy = e.clientY - this.lastY;
-        this.lastX = e.clientX;
-        this.lastY = e.clientY;
-        if (!this.dragMoved && Math.hypot(e.clientX - this.startX, e.clientY - this.startY) > 8) {
-          this.dragMoved = true;
-          if (sc && sc.onPointer) sc.onPointer(this.info(e, 'dragstart'));
-        }
-        if (this.dragMoved && !(sc && sc.blockPan) && this.usesIso()) {
+      // Двигаем только реально зажатый pointer; события от «фантомных»
+      // id (после cancel/lost capture) не должны создавать второй палец.
+      if (!this.pointers.has(e.pointerId)) return;
+      const prev = this.pointers.get(e.pointerId);
+      const dx = e.clientX - prev.x;
+      const dy = e.clientY - prev.y;
+      this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const count = this.pointers.size;
+
+      if (count === 1) {
+        if (this.tapCandidate) {
+          if (!this.dragMoved && Math.hypot(e.clientX - this.startX, e.clientY - this.startY) > 8) {
+            this.dragMoved = true;
+            if (sc && sc.onPointer) sc.onPointer(this.info(e, 'dragstart'));
+          }
+          if (this.dragMoved && !(sc && sc.blockPan) && this.usesIso()) {
+            Sky.Iso.panByScreen(dx, dy);
+          }
+        } else if (this.dragMoved && !(sc && sc.blockPan) && this.usesIso()) {
+          // После пинча остался один палец — продолжаем панорамировать им,
+          // но больше не зумим (пинч-режим полностью выключен).
           Sky.Iso.panByScreen(dx, dy);
         }
-      } else if (this.pointers.size === 2) {
+        this.lastX = e.clientX;
+        this.lastY = e.clientY;
+      } else if (count === 2) {
         const d = this.pinchDist();
         const ratio = this.pinch > 0 ? d / this.pinch : 1;
         if (sc && typeof sc.onPinch === 'function') {
@@ -458,7 +481,6 @@
           }
         }
         if (this.usesIso() && !(sc && sc.ownsPinch) && this.pinch > 0) {
-          // no array allocation per move: read the first two pointers directly
           const it = this.pointers.values();
           const p0 = it.next().value;
           const p1 = it.next().value;
@@ -471,44 +493,83 @@
           Sky.Iso.setZoom(z, ax, ay);
         }
         this.dragMoved = true;
+        this.tapCandidate = false;
+      } else {
+        this.dragMoved = true;
+        this.tapCandidate = false;
       }
-
-      if (this.pointers.size === 1) this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      else if (this.pointers.has(e.pointerId)) this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
       if (sc && sc.onPointer) sc.onPointer(this.info(e, this.dragMoved ? 'drag' : 'hover'));
     },
 
-    up(e) {
-      const sc = this.scene();
-      const wasPinching = this.pinch > 0 || this.pointers.size >= 2;
-      const wasTap = this.tapCandidate && !this.dragMoved;
-      this.pointers.delete(e.pointerId);
+    _afterPointerGone() {
       if (this.pointers.size < 2) this.pinch = 0;
-      if (wasPinching && this.pointers.size < 2 && sc && typeof sc.onPinch === 'function') {
-        try { sc.onPinch({ phase: 'end', scale: 1 }); } catch (err) { console.error('[pinch]', err); }
-      }
-      if (this.pointers.size === 0) {
-        if (sc && sc.onPointer) {
-          sc.onPointer(this.info(e, wasTap ? 'tap' : 'up'));
-        }
+      if (this.pointers.size === 1) {
+        // Остался один палец: разрешаем им панораму, но это уже не тап.
+        this.tapCandidate = false;
+        this.dragMoved = true;
+        const p = this.pointers.values().next().value;
+        if (p) { this.lastX = p.x; this.lastY = p.y; }
+      } else if (this.pointers.size === 0) {
         this.tapCandidate = false;
         this.dragMoved = false;
+        this.pinchZoom = 1;
+      }
+    },
+
+    up(e) {
+      const sc = this.scene();
+      if (!this.pointers.has(e.pointerId)) return;
+      const wasPinching = this.pinch > 0 || this.pointers.size >= 2;
+      const wasTap = this.pointers.size === 1 && this.tapCandidate && !this.dragMoved;
+      this.pointers.delete(e.pointerId);
+      const left = this.pointers.size;
+      if (left < 2) this.pinch = 0;
+      if (wasPinching && left < 2 && sc && typeof sc.onPinch === 'function') {
+        try { sc.onPinch({ phase: 'end', scale: 1 }); } catch (err) { console.error('[pinch]', err); }
+      }
+      if (left === 0) {
+        if (sc && sc.onPointer) sc.onPointer(this.info(e, wasTap ? 'tap' : 'up'));
+        this.tapCandidate = false;
+        this.dragMoved = false;
+        this.pinchZoom = 1;
+      } else if (left === 1) {
+        this.tapCandidate = false;
+        this.dragMoved = true;
+        const p = this.pointers.values().next().value;
+        if (p) { this.lastX = p.x; this.lastY = p.y; }
       }
     },
 
     cancel(e) {
       const sc = this.scene();
+      if (!this.pointers.has(e.pointerId)) return;
       const wasPinching = this.pinch > 0 || this.pointers.size >= 2;
       let ev = null;
       try { ev = this.info(e, 'cancel'); }
       catch (err) { ev = { type: 'cancel' }; }
-      this.resetPointers();
-      if (wasPinching && sc && typeof sc.onPinch === 'function') {
+      this.pointers.delete(e.pointerId);
+      const left = this.pointers.size;
+      this._afterPointerGone();
+      if (wasPinching && left < 2 && sc && typeof sc.onPinch === 'function') {
         try { sc.onPinch({ phase: 'end', scale: 1, cancelled: true }); } catch (err) { console.error('[pinch]', err); }
       }
-      if (sc && sc.onPointer) {
+      if (left === 0 && sc && sc.onPointer) {
         try { sc.onPointer(ev); } catch (err) { console.error('[pointercancel]', err); }
+      }
+    },
+
+    lost(e) {
+      // Пропущенный pointerup/потерянный capture: убираем только этот pointer,
+      // чтобы оставшийся палец не превратился в «залипший» pinch.
+      if (!this.pointers.has(e.pointerId)) return;
+      const sc = this.scene();
+      const wasPinching = this.pinch > 0 || this.pointers.size >= 2;
+      this.pointers.delete(e.pointerId);
+      const left = this.pointers.size;
+      this._afterPointerGone();
+      if (wasPinching && left < 2 && sc && typeof sc.onPinch === 'function') {
+        try { sc.onPinch({ phase: 'end', scale: 1, cancelled: true }); } catch (err) { console.error('[pinch]', err); }
       }
     },
 

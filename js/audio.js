@@ -16,7 +16,8 @@
 
   const BASE = 'assets/audio/';
 
-  // Все обычные войска и герои: у каждого свой набор звуков шага, атаки и появления.
+  // Все обычные войска и герои: у каждого свои звуки атаки, появления и гибели.
+  // Шагов/ходьбы в игре нет.
   const UNIT_IDS = [
     'knight', 'arbalest', 'velikan', 'skripun', 'gromoboy', 'dirizhablik', 'charoplet',
     'tselitel', 'sky_serpent', 'lancer', 'young_serpent', 'zemlekop', 'bes', 'kavaleriya',
@@ -24,9 +25,9 @@
     'strazh', 'ohotnica', 'iskrozhrets', 'klinok', 'grozoderzhets'
   ];
   const UNIT_PARTS = {
-    walk:   { gain: 0.68, min: 0.18, voices: 3, rate: 0.10, pan: 0.26 },
-    attack: { gain: 1.20, min: 0.06, voices: 4, rate: 0.06, pan: 0.28 },
-    spawn:  { gain: 1.15, min: 0.10, voices: 2, rate: 0.03, pan: 0.20 }
+    attack: { gain: 1.20, min: 0.05, voices: 5, rate: 0.05, pan: 0.24 },
+    spawn:  { gain: 1.12, min: 0.10, voices: 3, rate: 0.03, pan: 0.18 },
+    death:  { gain: 1.05, min: 0.08, voices: 3, rate: 0.04, pan: 0.22 }
   };
   const UNIT_SFX_FAMILY = {
     knight: 'sword', lancer: 'sword', vihrevaya: 'sword', strazh: 'sword', klinok: 'sword',
@@ -92,7 +93,7 @@
     lose:        { file: 'sfx/lose',         gain: 0.72, min: 0.50,  voices: 1 }
   };
 
-  // Звуки каждого юнита: u_<id>_walk / u_<id>_attack / u_<id>_spawn.
+  // Звуки каждого юнита: u_<id>_attack / u_<id>_spawn / u_<id>_death.
   UNIT_IDS.forEach(function (id) {
     Object.keys(UNIT_PARTS).forEach(function (part) {
       const key = 'u_' + id + '_' + part;
@@ -161,7 +162,7 @@
     } catch (e) { /* ignore */ }
     for (const id in ids) {
       if (UNIT_IDS.indexOf(id) < 0) continue;
-      out.push('u_' + id + '_walk', 'u_' + id + '_attack', 'u_' + id + '_spawn');
+      out.push('u_' + id + '_attack', 'u_' + id + '_spawn', 'u_' + id + '_death');
     }
     return out;
   }
@@ -542,16 +543,9 @@
     if (isUi && now - (A._lastUiAt || -99) < 0.07) return;
     if (e.min && now - (A._last[key] || 0) < e.min) return;
     if (e.voices && (A._active[key] || 0) >= e.voices) return;
-    // Шаги/гул юнитов — фоновый слой: на слабом устройстве реже и без
-    // переполнения шины SFX.
-    if (/_walk$/.test(key)) {
-      if (now - (A._lastWalkAt || -99) < (low ? 0.16 : 0.085)) return;
-      if (A._live >= (low ? 4 : 8)) return;
-    }
-    if (A._live >= (low ? 10 : 28)) return;
+    if (A._live >= (low ? 12 : 32)) return;
     A._last[key] = now;
     if (isUi) A._lastUiAt = now;
-    if (/_walk$/.test(key)) A._lastWalkAt = now;
 
     // Frequent explosions -> gently duck the music bed so the mix stays clear.
     if (key === 'boom') {
@@ -901,18 +895,18 @@
   A._fallback = function (name) {
     if (!A.ctx) return;
     let n = ALIAS[name] || name;
-    // Per-unit fallback: walk = soft step, spawn = short rising chord,
-    // attack = shared synth of the unit's old sound family.
-    const um = /^u_([a-z0-9_]+)_(walk|attack|spawn)$/.exec(n);
+    // Per-unit fallback: spawn = short rising chord, death = falling sigh/puff,
+    // attack = shared synth of the unit's sound family.
+    const um = /^u_([a-z0-9_]+)_(attack|spawn|death)$/.exec(n);
     if (um) {
       const part = um[2];
-      if (part === 'walk') {
-        fbNoise(0.05, 0.06, 1300, 'bandpass', 0, 0.04, 1.2);
-        fbTone(170, 0.06, 'sine', 0.055, 115, 0, 0.04);
-        return;
-      }
       if (part === 'spawn') {
         fbSeq([392, 523, 659, 784], 0.055, 'triangle', 0.11, 0.24);
+        return;
+      }
+      if (part === 'death') {
+        fbSeq([494, 392, 294, 220], 0.065, 'triangle', 0.09, 0.22);
+        fbNoise(0.18, 0.08, 900, 'lowpass', 0.06, 0.10, 0.6);
         return;
       }
       n = UNIT_SFX_FAMILY[um[1]] || 'hit';
