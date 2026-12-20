@@ -55,6 +55,12 @@ ok('audio.js: все 13 звуков войск в MANIFEST и PRELOAD_BATTLE, �
   (audio.match(/PRELOAD_BATTLE\s*=\s*\[[\s\S]*?\]/) || [''])[0].length > 0 &&
   SFX.every(n => (audio.match(/PRELOAD_BATTLE\s*=\s*\[[\s\S]*?\]/) || [''])[0].includes("'" + n + "'")) &&
   SFX.every(n => audio.includes("case '" + n + "'")));
+ok('audio.js: громкость звуков войск поднята (gain >= 1.0), чтобы слышались поверх музыки',
+  SFX.every(n => {
+    const m = audio.match(new RegExp('\\b' + n + ':\\s*\\{[^}]*gain:\\s*([0-9.]+)'));
+    return m && Number(m[1]) >= 1.0;
+  }));
+
 
 const battle = read('js/battle/battle.js');
 const units = ['knight','arbalest','skripun','velikan','gromoboy','dirizhablik','charoplet','tselitel',
@@ -63,7 +69,8 @@ const units = ['knight','arbalest','skripun','velikan','gromoboy','dirizhablik',
 const mapBlock = (battle.match(/const UNIT_SFX\s*=\s*\{[\s\S]*?\};/) || [''])[0];
 ok('battle.js: у каждого из 20 войск и 5 героев есть свой звук атаки/голоса',
   units.every(id => new RegExp('\\b' + id + ':').test(mapBlock)) &&
-  /Math\.random\(\) < 0\.28\) sfx\(unitSfxName\(u\)\)/.test(battle) &&
+  /Math\.random\(\) < 0\.45\) sfx\(unitSfxName\(u\)\)/.test(battle) &&
+  /Math\.random\(\) < 0\.40\) sfx\(unitSfxName\(u\)\)/.test(battle) &&
   /sfx\(firstDrop \? 'horn' : 'deploy'\)/.test(battle));
 
 if (fail) {

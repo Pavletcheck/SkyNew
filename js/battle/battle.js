@@ -2454,7 +2454,7 @@
       addEffect('slash', t.x, t.y, 0.16, 10);
     }
     applyDefenderAttackPassives(u, t, dmg, crit);
-    if (Math.random() < 0.24) sfx(unitSfxName(u));
+    if (Math.random() < 0.40) sfx(unitSfxName(u));
   }
 
   function defenderPickTarget(u, acquireR) {
@@ -3279,7 +3279,7 @@
     }
     applyHeroAttackPassives(u, b, dmg, crit);
     if (u.role !== 'tselitel') {
-      if (Math.random() < 0.28) sfx(unitSfxName(u));
+      if (Math.random() < 0.45) sfx(unitSfxName(u));
     }
     if (dist < 0.2) {
       u.x -= 0.06 * u.face;
