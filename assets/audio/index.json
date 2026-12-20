@@ -515,15 +515,15 @@
     },
     {
       "name": "u_knight_attack",
-      "duration": 0.8,
+      "duration": 0.72,
       "peakDb": -1.31,
-      "rmsDb": -18.57,
+      "rmsDb": -18.58,
       "lufs": null,
-      "bytes": 10377,
+      "bytes": 9845,
       "file": "sfx/u_knight_attack.ogg",
       "formats": {
-        "ogg": 10377,
-        "mp3": 7343
+        "ogg": 9845,
+        "mp3": 6643
       }
     },
     {
@@ -543,13 +543,13 @@
       "name": "u_arbalest_attack",
       "duration": 0.48,
       "peakDb": -1.31,
-      "rmsDb": -17.98,
+      "rmsDb": -18.52,
       "lufs": null,
-      "bytes": 7702,
+      "bytes": 7817,
       "file": "sfx/u_arbalest_attack.ogg",
       "formats": {
-        "ogg": 7702,
-        "mp3": 4716
+        "ogg": 7817,
+        "mp3": 5187
       }
     },
     {
@@ -567,15 +567,15 @@
     },
     {
       "name": "u_velikan_attack",
-      "duration": 0.98,
-      "peakDb": -1.31,
-      "rmsDb": -17.22,
+      "duration": 0.68,
+      "peakDb": -3.09,
+      "rmsDb": -17.0,
       "lufs": null,
-      "bytes": 11910,
+      "bytes": 8326,
       "file": "sfx/u_velikan_attack.ogg",
       "formats": {
-        "ogg": 11910,
-        "mp3": 8275
+        "ogg": 8326,
+        "mp3": 5676
       }
     },
     {
@@ -595,13 +595,13 @@
       "name": "u_skripun_attack",
       "duration": 0.46,
       "peakDb": -1.31,
-      "rmsDb": -18.49,
+      "rmsDb": -18.46,
       "lufs": null,
-      "bytes": 8027,
+      "bytes": 8038,
       "file": "sfx/u_skripun_attack.ogg",
       "formats": {
-        "ogg": 8027,
-        "mp3": 4664
+        "ogg": 8038,
+        "mp3": 4743
       }
     },
     {
@@ -619,15 +619,15 @@
     },
     {
       "name": "u_gromoboy_attack",
-      "duration": 0.98,
-      "peakDb": -1.31,
-      "rmsDb": -18.19,
+      "duration": 0.93,
+      "peakDb": -2.2,
+      "rmsDb": -17.0,
       "lufs": null,
-      "bytes": 12504,
+      "bytes": 11628,
       "file": "sfx/u_gromoboy_attack.ogg",
       "formats": {
-        "ogg": 12504,
-        "mp3": 8644
+        "ogg": 11628,
+        "mp3": 8279
       }
     },
     {
@@ -645,15 +645,15 @@
     },
     {
       "name": "u_dirizhablik_attack",
-      "duration": 0.78,
-      "peakDb": -1.55,
+      "duration": 1.04,
+      "peakDb": -1.41,
       "rmsDb": -17.0,
       "lufs": null,
-      "bytes": 10664,
+      "bytes": 14683,
       "file": "sfx/u_dirizhablik_attack.ogg",
       "formats": {
-        "ogg": 10664,
-        "mp3": 7004
+        "ogg": 14683,
+        "mp3": 9242
       }
     },
     {
@@ -671,15 +671,15 @@
     },
     {
       "name": "u_charoplet_attack",
-      "duration": 0.68,
-      "peakDb": -4.61,
+      "duration": 0.64,
+      "peakDb": -3.81,
       "rmsDb": -17.0,
       "lufs": null,
-      "bytes": 10915,
+      "bytes": 8515,
       "file": "sfx/u_charoplet_attack.ogg",
       "formats": {
-        "ogg": 10915,
-        "mp3": 8130
+        "ogg": 8515,
+        "mp3": 6280
       }
     },
     {
@@ -697,15 +697,15 @@
     },
     {
       "name": "u_tselitel_attack",
-      "duration": 0.73,
-      "peakDb": -4.8,
+      "duration": 0.76,
+      "peakDb": -5.39,
       "rmsDb": -17.0,
       "lufs": null,
-      "bytes": 10100,
+      "bytes": 10497,
       "file": "sfx/u_tselitel_attack.ogg",
       "formats": {
-        "ogg": 10100,
-        "mp3": 7376
+        "ogg": 10497,
+        "mp3": 7374
       }
     },
     {
@@ -723,15 +723,15 @@
     },
     {
       "name": "u_sky_serpent_attack",
-      "duration": 0.98,
-      "peakDb": -2.0,
+      "duration": 1.03,
+      "peakDb": -2.22,
       "rmsDb": -17.0,
       "lufs": null,
-      "bytes": 11628,
+      "bytes": 12108,
       "file": "sfx/u_sky_serpent_attack.ogg",
       "formats": {
-        "ogg": 11628,
-        "mp3": 8832
+        "ogg": 12108,
+        "mp3": 9250
       }
     },
     {
@@ -749,15 +749,15 @@
     },
     {
       "name": "u_lancer_attack",
-      "duration": 0.83,
+      "duration": 0.84,
       "peakDb": -1.31,
-      "rmsDb": -18.48,
+      "rmsDb": -18.32,
       "lufs": null,
-      "bytes": 10829,
+      "bytes": 10573,
       "file": "sfx/u_lancer_attack.ogg",
       "formats": {
-        "ogg": 10829,
-        "mp3": 7396
+        "ogg": 10573,
+        "mp3": 7397
       }
     },
     {
@@ -775,15 +775,15 @@
     },
     {
       "name": "u_young_serpent_attack",
-      "duration": 0.68,
-      "peakDb": -1.55,
-      "rmsDb": -17.0,
+      "duration": 0.64,
+      "peakDb": -1.31,
+      "rmsDb": -18.34,
       "lufs": null,
-      "bytes": 9226,
+      "bytes": 8842,
       "file": "sfx/u_young_serpent_attack.ogg",
       "formats": {
-        "ogg": 9226,
-        "mp3": 7765
+        "ogg": 8842,
+        "mp3": 5990
       }
     },
     {
@@ -801,15 +801,15 @@
     },
     {
       "name": "u_zemlekop_attack",
-      "duration": 0.58,
+      "duration": 0.56,
       "peakDb": -1.31,
-      "rmsDb": -18.48,
+      "rmsDb": -18.45,
       "lufs": null,
-      "bytes": 8563,
+      "bytes": 8595,
       "file": "sfx/u_zemlekop_attack.ogg",
       "formats": {
-        "ogg": 8563,
-        "mp3": 5235
+        "ogg": 8595,
+        "mp3": 5129
       }
     },
     {
@@ -827,15 +827,15 @@
     },
     {
       "name": "u_bes_attack",
-      "duration": 0.54,
-      "peakDb": -3.95,
+      "duration": 0.56,
+      "peakDb": -3.05,
       "rmsDb": -17.0,
       "lufs": null,
-      "bytes": 7715,
+      "bytes": 7877,
       "file": "sfx/u_bes_attack.ogg",
       "formats": {
-        "ogg": 7715,
-        "mp3": 4713
+        "ogg": 7877,
+        "mp3": 5105
       }
     },
     {
@@ -853,15 +853,15 @@
     },
     {
       "name": "u_kavaleriya_attack",
-      "duration": 0.73,
-      "peakDb": -3.11,
+      "duration": 0.7,
+      "peakDb": -4.11,
       "rmsDb": -17.0,
       "lufs": null,
-      "bytes": 10841,
+      "bytes": 9177,
       "file": "sfx/u_kavaleriya_attack.ogg",
       "formats": {
-        "ogg": 10841,
-        "mp3": 5988
+        "ogg": 9177,
+        "mp3": 5884
       }
     },
     {
@@ -879,15 +879,15 @@
     },
     {
       "name": "u_vihrevaya_attack",
-      "duration": 0.73,
+      "duration": 0.78,
       "peakDb": -1.31,
-      "rmsDb": -18.48,
+      "rmsDb": -18.32,
       "lufs": null,
-      "bytes": 10781,
+      "bytes": 11111,
       "file": "sfx/u_vihrevaya_attack.ogg",
       "formats": {
-        "ogg": 10781,
-        "mp3": 7507
+        "ogg": 11111,
+        "mp3": 7975
       }
     },
     {
@@ -905,15 +905,15 @@
     },
     {
       "name": "u_stone_guard_attack",
-      "duration": 0.98,
-      "peakDb": -1.66,
+      "duration": 0.74,
+      "peakDb": -2.51,
       "rmsDb": -17.0,
       "lufs": null,
-      "bytes": 12329,
+      "bytes": 9044,
       "file": "sfx/u_stone_guard_attack.ogg",
       "formats": {
-        "ogg": 12329,
-        "mp3": 8616
+        "ogg": 9044,
+        "mp3": 5595
       }
     },
     {
@@ -931,15 +931,15 @@
     },
     {
       "name": "u_zaklinatelnitsa_attack",
-      "duration": 0.73,
-      "peakDb": -5.2,
+      "duration": 0.74,
+      "peakDb": -5.87,
       "rmsDb": -17.0,
       "lufs": null,
-      "bytes": 8990,
+      "bytes": 11571,
       "file": "sfx/u_zaklinatelnitsa_attack.ogg",
       "formats": {
-        "ogg": 8990,
-        "mp3": 6376
+        "ogg": 11571,
+        "mp3": 7164
       }
     },
     {
@@ -957,15 +957,15 @@
     },
     {
       "name": "u_flame_hound_attack",
-      "duration": 0.7,
-      "peakDb": -2.98,
+      "duration": 0.58,
+      "peakDb": -1.81,
       "rmsDb": -17.0,
       "lufs": null,
-      "bytes": 9206,
+      "bytes": 8519,
       "file": "sfx/u_flame_hound_attack.ogg",
       "formats": {
-        "ogg": 9206,
-        "mp3": 7843
+        "ogg": 8519,
+        "mp3": 5651
       }
     },
     {
@@ -983,15 +983,15 @@
     },
     {
       "name": "u_valunshchik_attack",
-      "duration": 0.68,
-      "peakDb": -1.37,
+      "duration": 0.66,
+      "peakDb": -3.68,
       "rmsDb": -17.0,
       "lufs": null,
-      "bytes": 9888,
+      "bytes": 8730,
       "file": "sfx/u_valunshchik_attack.ogg",
       "formats": {
-        "ogg": 9888,
-        "mp3": 6513
+        "ogg": 8730,
+        "mp3": 5623
       }
     },
     {
@@ -1009,15 +1009,15 @@
     },
     {
       "name": "u_frost_guard_attack",
-      "duration": 0.7,
-      "peakDb": -1.31,
-      "rmsDb": -17.77,
+      "duration": 0.68,
+      "peakDb": -1.7,
+      "rmsDb": -17.0,
       "lufs": null,
-      "bytes": 9504,
+      "bytes": 9235,
       "file": "sfx/u_frost_guard_attack.ogg",
       "formats": {
-        "ogg": 9504,
-        "mp3": 7192
+        "ogg": 9235,
+        "mp3": 6407
       }
     },
     {
@@ -1037,13 +1037,13 @@
       "name": "u_strazh_attack",
       "duration": 0.88,
       "peakDb": -1.31,
-      "rmsDb": -18.25,
+      "rmsDb": -18.38,
       "lufs": null,
-      "bytes": 10966,
+      "bytes": 11063,
       "file": "sfx/u_strazh_attack.ogg",
       "formats": {
-        "ogg": 10966,
-        "mp3": 7500
+        "ogg": 11063,
+        "mp3": 7683
       }
     },
     {
@@ -1061,15 +1061,15 @@
     },
     {
       "name": "u_ohotnica_attack",
-      "duration": 0.54,
-      "peakDb": -1.45,
-      "rmsDb": -17.0,
+      "duration": 0.5,
+      "peakDb": -1.31,
+      "rmsDb": -18.56,
       "lufs": null,
-      "bytes": 8224,
+      "bytes": 7967,
       "file": "sfx/u_ohotnica_attack.ogg",
       "formats": {
-        "ogg": 8224,
-        "mp3": 5366
+        "ogg": 7967,
+        "mp3": 5473
       }
     },
     {
@@ -1087,15 +1087,15 @@
     },
     {
       "name": "u_iskrozhrets_attack",
-      "duration": 0.72,
-      "peakDb": -2.44,
+      "duration": 0.7,
+      "peakDb": -1.5,
       "rmsDb": -17.0,
       "lufs": null,
-      "bytes": 9735,
+      "bytes": 9658,
       "file": "sfx/u_iskrozhrets_attack.ogg",
       "formats": {
-        "ogg": 9735,
-        "mp3": 7013
+        "ogg": 9658,
+        "mp3": 6565
       }
     },
     {
@@ -1113,15 +1113,15 @@
     },
     {
       "name": "u_klinok_attack",
-      "duration": 0.63,
+      "duration": 0.62,
       "peakDb": -1.31,
-      "rmsDb": -18.57,
+      "rmsDb": -18.78,
       "lufs": null,
-      "bytes": 9169,
+      "bytes": 9005,
       "file": "sfx/u_klinok_attack.ogg",
       "formats": {
-        "ogg": 9169,
-        "mp3": 5913
+        "ogg": 9005,
+        "mp3": 5964
       }
     },
     {
@@ -1140,14 +1140,14 @@
     {
       "name": "u_grozoderzhets_attack",
       "duration": 0.73,
-      "peakDb": -1.34,
-      "rmsDb": -17.0,
+      "peakDb": -1.31,
+      "rmsDb": -18.14,
       "lufs": null,
-      "bytes": 10272,
+      "bytes": 10147,
       "file": "sfx/u_grozoderzhets_attack.ogg",
       "formats": {
-        "ogg": 10272,
-        "mp3": 6641
+        "ogg": 10147,
+        "mp3": 6770
       }
     },
     {
@@ -1532,5 +1532,5 @@
       }
     }
   ],
-  "totalBytes": 11845289
+  "totalBytes": 11828283
 }

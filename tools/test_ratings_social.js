@@ -1418,8 +1418,8 @@ async function clientTests() {
     !/title:\s*'[^']*Снежк/.test(evUi));
   const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   check('index.html подключает js/core/snowball.js и не менял версию',
-    indexHtml.indexOf('js/core/snowball.js?v=20261218-31') >= 0 &&
-    (indexHtml.match(/\?v=20261218-31/g) || []).length > 20);
+    indexHtml.indexOf('js/core/snowball.js?v=20261218-32') >= 0 &&
+    (indexHtml.match(/\?v=20261218-32/g) || []).length > 20);
   const caddy = fs.readFileSync(path.join(ROOT, 'server/deploy/Caddyfile'), 'utf8');
   check('Caddyfile проксирует /leaderboard/* и /pvp/* (снежки)',
     caddy.indexOf('/leaderboard/*') >= 0 && caddy.indexOf('/pvp/*') >= 0);

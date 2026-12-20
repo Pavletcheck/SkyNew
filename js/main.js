@@ -396,7 +396,9 @@
         type, x, y,
         dragged: this.dragMoved,
         shift: e.shiftKey,
-        button: e.button
+        button: e.button,
+        pointerId: e.pointerId,
+        pointers: this.pointers ? this.pointers.size : 1
       };
       if (this.usesIso()) {
         const world = Sky.Iso.screenToWorld(x, y);

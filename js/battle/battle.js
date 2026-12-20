@@ -1020,6 +1020,7 @@
     S.selectedCard = null;
     S.invalid = null;
     S.hover = null;
+    S.deployHold = null;
     S.idle = 0;
     S.winDelay = -1;
     S.uid = 1;
@@ -5713,6 +5714,35 @@
   }
 
   /* ================= высадка ================= */
+  // Зажатие по зелёной зоне: первая высадка через 0.3 с, далее каждые 0.3 с,
+  // пока палец/кнопка удерживается; при движении по зоне высадка идёт по
+  // текущей клетке под пальцем.
+  const DEPLOY_HOLD_DELAY = 0.3;
+
+  function clearDeployHold() {
+    if (!S.deployHold) return;
+    S.deployHold = null;
+    try { scene.blockPan = false; } catch (e) { /* ignore */ }
+  }
+
+  function deployHoldTick() {
+    const h = S.deployHold;
+    if (!h) return;
+    if (!S.active || S.over || S.recon || !S.selected || S.selectedSpell) {
+      clearDeployHold();
+      return;
+    }
+    if (S.clock < h.nextAt) return;
+    const tx = h.x, ty = h.y;
+    if (tx >= 0 && ty >= 0 && tx < N && ty < N && S.deploy && S.deploy[ty * N + tx]) {
+      deployAt(tx, ty);
+      h.fired = true;
+      if (!S.deployHold) return; // deployAt мог завершить бой/выбор
+    }
+    h.nextAt = S.clock + DEPLOY_HOLD_DELAY;
+    if (!S.selected) clearDeployHold();
+  }
+
   function deployAt(tx, ty) {
     if (S.over || !S.selected) return;
     if (tx < 0 || ty < 0 || tx >= N || ty >= N) return;
@@ -7906,10 +7936,12 @@
     }
     updateShake(dt);
     if (S.recon) {
+      clearDeployHold();
       updateEffects(dt);
       updateLootPops(dt);
       return;
     }
+    if (S.over) clearDeployHold();
     if (!S.over) {
       if (S.started) {
         S.timeLeft = Math.max(0, S.timeLeft - dt);
@@ -7923,6 +7955,7 @@
         updateTraps(dt);
         updateDefenses(dt);
         updateProjectiles(dt);
+        deployHoldTick();
 
         if (S.winDelay >= 0) {
           S.winDelay -= dt;
@@ -7962,6 +7995,35 @@
     if (!S.active) return;
     if (S.recon) return; // разведка: только просмотр базы, без высадки
     if (ev.type === 'drag' || ev.type === 'dragstart' || ev.type === 'wheel') dismissPanHint();
+
+    if (ev.type === 'down') {
+      clearDeployHold();
+      const t0 = ev.tile;
+      const onePointer = !ev.pointers || ev.pointers <= 1;
+      if (S.selected && !S.selectedSpell && !S.over && onePointer && t0 &&
+          t0.x >= 0 && t0.y >= 0 && t0.x < N && t0.y < N &&
+          S.deploy && S.deploy[t0.y * N + t0.x]) {
+        S.deployHold = {
+          x: t0.x, y: t0.y,
+          pointerId: ev.pointerId,
+          nextAt: S.clock + DEPLOY_HOLD_DELAY,
+          fired: false
+        };
+        try { scene.blockPan = true; } catch (e) { /* ignore */ }
+      }
+    } else if (ev.type === 'dragstart' || ev.type === 'drag') {
+      const h = S.deployHold;
+      if (h) {
+        if (ev.pointers && ev.pointers > 1) {
+          clearDeployHold();
+        } else if (ev.pointerId == null || h.pointerId == null || ev.pointerId === h.pointerId) {
+          if (ev.tile) { h.x = ev.tile.x; h.y = ev.tile.y; }
+        }
+      }
+    } else if (ev.type === 'up' || ev.type === 'cancel' || ev.type === 'wheel') {
+      clearDeployHold();
+    }
+
     if (ev.type === 'hover') {
       if (ev.tile) S.hover = ev.tile;
       return;
@@ -7970,7 +8032,23 @@
       S.hover = ev.tile;
     }
     if (ev.type !== 'tap') return;
-    if (S.over) return;
+    if (S.over) { clearDeployHold(); return; }
+    const hold = S.deployHold;
+    if (hold) {
+      const fired = !!hold.fired;
+      const hx = hold.x, hy = hold.y;
+      clearDeployHold();
+      if (fired) return; // уже высаживали по удержанию — на отпускании не дублируем
+      const t = ev.tile || { x: hx, y: hy };
+      S.hover = t;
+      if (S.selectedSpell) { castSpellAt(t.x, t.y); return; }
+      if (!S.selected) {
+        flashHint(S.spellTray === 'spells' ? 'Выбери заклинание' : 'Выбери войско');
+        return;
+      }
+      deployAt(t.x, t.y);
+      return;
+    }
     const t = ev.tile;
     if (!t) return;
     S.hover = t;
@@ -8223,6 +8301,7 @@
     exit() {
       S.active = false;
       S.recon = false;
+      clearDeployHold();
       clearTimers();
       if (S._offDock) { try { S._offDock(); } catch (e) { /* ignore */ } S._offDock = null; }
       if (S._trayCleanup) { try { S._trayCleanup(); } catch (e) { /* ignore */ } S._trayCleanup = null; }
@@ -8303,6 +8382,10 @@
     buildingHitbox: buildingHitbox,
     rectDist: rectDist,
     targetPoint: targetPoint,
+    DEPLOY_HOLD_DELAY: DEPLOY_HOLD_DELAY,
+    deployHoldTick: deployHoldTick,
+    clearDeployHold: clearDeployHold,
+    pointer: onPointer,
     findPath: findPath,
     jumpOverWalls: jumpOverWalls,
     shouldStopAtWall: shouldStopAtWall,
