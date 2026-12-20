@@ -68,7 +68,8 @@ for (const id of UNIT_IDS) {
       else unitFiles++;
     }
     const maxDur = part === 'walk' ? 0.6 : (part === 'spawn' ? 1.45 : 1.6);
-    if (!(e.duration > 0.05 && e.duration <= maxDur) || !(e.peakDb <= -1) || !(e.rmsDb <= -14.5 && e.rmsDb >= -20.5)) {
+    const minDur = part === 'walk' ? 0.2 : (part === 'attack' ? 0.4 : 0.55);
+    if (!(e.duration >= minDur && e.duration <= maxDur) || !(e.peakDb <= -1) || !(e.rmsDb <= -14.5 && e.rmsDb >= -20.5)) {
       unitOk = false; unitBad.push({ name, dur: e.duration, peak: e.peakDb, rms: e.rmsDb });
     }
   }
@@ -84,11 +85,11 @@ for (const name of UI) {
     const f = path.join(ROOT, 'assets/audio/sfx', name + '.' + ext);
     if (!fs.existsSync(f) || fs.statSync(f).size < 1200) { uiOk = false; uiBad.push({ name, ext }); }
   }
-  if (!(e.duration > 0.08 && e.duration <= 0.6) || !(e.rmsDb <= -12.5 && e.rmsDb >= -17.5)) {
+  if (!(e.duration > 0.15 && e.duration <= 0.6) || !(e.rmsDb <= -12.5 && e.rmsDb >= -17.5)) {
     uiOk = false; uiBad.push({ name, dur: e.duration, rms: e.rmsDb });
   }
 }
-ok('кнопки: click/open/close/toggle/error пересобраны в Nota, OGG+MP3 и выровнены по громкости',
+ok('кнопки: click/open/close/toggle/error пересобраны в Nota, OGG+MP3, длиннее 0.15 с и выровнены по громкости',
   uiOk, uiBad);
 
 const audio = read('js/audio.js');
