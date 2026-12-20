@@ -8,67 +8,67 @@
   "sfx": [
     {
       "name": "click",
-      "duration": 0.2,
-      "peakDb": -6.25,
-      "rmsDb": -21.0,
+      "duration": 0.439,
+      "peakDb": -1.31,
+      "rmsDb": -15.31,
       "lufs": null,
-      "bytes": 5785,
+      "bytes": 7571,
       "file": "sfx/click.ogg",
       "formats": {
-        "ogg": 5785,
-        "mp3": 2370
+        "ogg": 7571,
+        "mp3": 5107
       }
     },
     {
       "name": "open",
-      "duration": 0.46,
-      "peakDb": -10.5,
-      "rmsDb": -20.0,
+      "duration": 0.45,
+      "peakDb": -1.31,
+      "rmsDb": -15.31,
       "lufs": null,
-      "bytes": 7187,
+      "bytes": 9339,
       "file": "sfx/open.ogg",
       "formats": {
-        "ogg": 7187,
-        "mp3": 3955
+        "ogg": 9339,
+        "mp3": 5629
       }
     },
     {
       "name": "close",
-      "duration": 0.4,
-      "peakDb": -6.58,
-      "rmsDb": -21.0,
+      "duration": 0.45,
+      "peakDb": -1.31,
+      "rmsDb": -15.25,
       "lufs": null,
-      "bytes": 7475,
+      "bytes": 9369,
       "file": "sfx/close.ogg",
       "formats": {
-        "ogg": 7475,
-        "mp3": 3722
+        "ogg": 9369,
+        "mp3": 5759
       }
     },
     {
       "name": "toggle",
-      "duration": 0.3,
-      "peakDb": -8.13,
-      "rmsDb": -21.0,
+      "duration": 0.419,
+      "peakDb": -1.31,
+      "rmsDb": -15.31,
       "lufs": null,
-      "bytes": 6488,
+      "bytes": 7213,
       "file": "sfx/toggle.ogg",
       "formats": {
-        "ogg": 6488,
-        "mp3": 2811
+        "ogg": 7213,
+        "mp3": 4584
       }
     },
     {
       "name": "error",
-      "duration": 0.52,
-      "peakDb": -8.26,
-      "rmsDb": -18.0,
+      "duration": 0.199,
+      "peakDb": -5.14,
+      "rmsDb": -14.0,
       "lufs": null,
-      "bytes": 7028,
+      "bytes": 5873,
       "file": "sfx/error.ogg",
       "formats": {
-        "ogg": 7028,
-        "mp3": 3695
+        "ogg": 5873,
+        "mp3": 3233
       }
     },
     {
@@ -512,6 +512,981 @@
         "ogg": 14988,
         "mp3": 11834
       }
+    },
+    {
+      "name": "u_knight_walk",
+      "duration": 0.36,
+      "peakDb": -8.02,
+      "rmsDb": -18.0,
+      "lufs": null,
+      "bytes": 6863,
+      "file": "sfx/u_knight_walk.ogg",
+      "formats": {
+        "ogg": 6863,
+        "mp3": 3592
+      }
+    },
+    {
+      "name": "u_knight_attack",
+      "duration": 0.498,
+      "peakDb": -1.31,
+      "rmsDb": -17.31,
+      "lufs": null,
+      "bytes": 10602,
+      "file": "sfx/u_knight_attack.ogg",
+      "formats": {
+        "ogg": 10602,
+        "mp3": 5734
+      }
+    },
+    {
+      "name": "u_knight_spawn",
+      "duration": 1.35,
+      "peakDb": -1.31,
+      "rmsDb": -17.31,
+      "lufs": null,
+      "bytes": 18437,
+      "file": "sfx/u_knight_spawn.ogg",
+      "formats": {
+        "ogg": 18437,
+        "mp3": 12419
+      }
+    },
+    {
+      "name": "u_arbalest_walk",
+      "duration": 0.36,
+      "peakDb": -2.36,
+      "rmsDb": -18.0,
+      "lufs": null,
+      "bytes": 8562,
+      "file": "sfx/u_arbalest_walk.ogg",
+      "formats": {
+        "ogg": 8562,
+        "mp3": 4770
+      }
+    },
+    {
+      "name": "u_arbalest_attack",
+      "duration": 0.95,
+      "peakDb": -1.31,
+      "rmsDb": -17.31,
+      "lufs": null,
+      "bytes": 13170,
+      "file": "sfx/u_arbalest_attack.ogg",
+      "formats": {
+        "ogg": 13170,
+        "mp3": 9245
+      }
+    },
+    {
+      "name": "u_arbalest_spawn",
+      "duration": 1.35,
+      "peakDb": -2.33,
+      "rmsDb": -16.0,
+      "lufs": null,
+      "bytes": 16736,
+      "file": "sfx/u_arbalest_spawn.ogg",
+      "formats": {
+        "ogg": 16736,
+        "mp3": 13052
+      }
+    },
+    {
+      "name": "u_velikan_walk",
+      "duration": 0.36,
+      "peakDb": -6.89,
+      "rmsDb": -18.0,
+      "lufs": null,
+      "bytes": 6041,
+      "file": "sfx/u_velikan_walk.ogg",
+      "formats": {
+        "ogg": 6041,
+        "mp3": 3045
+      }
+    },
+    {
+      "name": "u_velikan_attack",
+      "duration": 0.95,
+      "peakDb": -1.31,
+      "rmsDb": -17.09,
+      "lufs": null,
+      "bytes": 11520,
+      "file": "sfx/u_velikan_attack.ogg",
+      "formats": {
+        "ogg": 11520,
+        "mp3": 7677
+      }
+    },
+    {
+      "name": "u_velikan_spawn",
+      "duration": 1.35,
+      "peakDb": -3.71,
+      "rmsDb": -16.0,
+      "lufs": null,
+      "bytes": 18392,
+      "file": "sfx/u_velikan_spawn.ogg",
+      "formats": {
+        "ogg": 18392,
+        "mp3": 16023
+      }
+    },
+    {
+      "name": "u_skripun_walk",
+      "duration": 0.36,
+      "peakDb": -2.75,
+      "rmsDb": -18.0,
+      "lufs": null,
+      "bytes": 6610,
+      "file": "sfx/u_skripun_walk.ogg",
+      "formats": {
+        "ogg": 6610,
+        "mp3": 4221
+      }
+    },
+    {
+      "name": "u_skripun_attack",
+      "duration": 0.081,
+      "peakDb": -5.5,
+      "rmsDb": -16.0,
+      "lufs": null,
+      "bytes": 5719,
+      "file": "sfx/u_skripun_attack.ogg",
+      "formats": {
+        "ogg": 5719,
+        "mp3": 2399
+      }
+    },
+    {
+      "name": "u_skripun_spawn",
+      "duration": 0.362,
+      "peakDb": -3.52,
+      "rmsDb": -16.0,
+      "lufs": null,
+      "bytes": 8260,
+      "file": "sfx/u_skripun_spawn.ogg",
+      "formats": {
+        "ogg": 8260,
+        "mp3": 5841
+      }
+    },
+    {
+      "name": "u_gromoboy_walk",
+      "duration": 0.36,
+      "peakDb": -8.06,
+      "rmsDb": -18.0,
+      "lufs": null,
+      "bytes": 6701,
+      "file": "sfx/u_gromoboy_walk.ogg",
+      "formats": {
+        "ogg": 6701,
+        "mp3": 3567
+      }
+    },
+    {
+      "name": "u_gromoboy_attack",
+      "duration": 0.95,
+      "peakDb": -1.31,
+      "rmsDb": -17.31,
+      "lufs": null,
+      "bytes": 12525,
+      "file": "sfx/u_gromoboy_attack.ogg",
+      "formats": {
+        "ogg": 12525,
+        "mp3": 8486
+      }
+    },
+    {
+      "name": "u_gromoboy_spawn",
+      "duration": 1.35,
+      "peakDb": -1.31,
+      "rmsDb": -17.31,
+      "lufs": null,
+      "bytes": 17390,
+      "file": "sfx/u_gromoboy_spawn.ogg",
+      "formats": {
+        "ogg": 17390,
+        "mp3": 13997
+      }
+    },
+    {
+      "name": "u_dirizhablik_walk",
+      "duration": 0.36,
+      "peakDb": -1.31,
+      "rmsDb": -19.31,
+      "lufs": null,
+      "bytes": 10814,
+      "file": "sfx/u_dirizhablik_walk.ogg",
+      "formats": {
+        "ogg": 10814,
+        "mp3": 8401
+      }
+    },
+    {
+      "name": "u_dirizhablik_attack",
+      "duration": 0.95,
+      "peakDb": -1.31,
+      "rmsDb": -16.33,
+      "lufs": null,
+      "bytes": 12084,
+      "file": "sfx/u_dirizhablik_attack.ogg",
+      "formats": {
+        "ogg": 12084,
+        "mp3": 8773
+      }
+    },
+    {
+      "name": "u_dirizhablik_spawn",
+      "duration": 1.35,
+      "peakDb": -1.31,
+      "rmsDb": -16.32,
+      "lufs": null,
+      "bytes": 14605,
+      "file": "sfx/u_dirizhablik_spawn.ogg",
+      "formats": {
+        "ogg": 14605,
+        "mp3": 10930
+      }
+    },
+    {
+      "name": "u_charoplet_walk",
+      "duration": 0.36,
+      "peakDb": -2.95,
+      "rmsDb": -18.0,
+      "lufs": null,
+      "bytes": 5108,
+      "file": "sfx/u_charoplet_walk.ogg",
+      "formats": {
+        "ogg": 5108,
+        "mp3": 3230
+      }
+    },
+    {
+      "name": "u_charoplet_attack",
+      "duration": 0.892,
+      "peakDb": -1.31,
+      "rmsDb": -17.31,
+      "lufs": null,
+      "bytes": 18808,
+      "file": "sfx/u_charoplet_attack.ogg",
+      "formats": {
+        "ogg": 18808,
+        "mp3": 15594
+      }
+    },
+    {
+      "name": "u_charoplet_spawn",
+      "duration": 1.35,
+      "peakDb": -1.31,
+      "rmsDb": -17.31,
+      "lufs": null,
+      "bytes": 19807,
+      "file": "sfx/u_charoplet_spawn.ogg",
+      "formats": {
+        "ogg": 19807,
+        "mp3": 13759
+      }
+    },
+    {
+      "name": "u_tselitel_walk",
+      "duration": 0.36,
+      "peakDb": -3.33,
+      "rmsDb": -18.0,
+      "lufs": null,
+      "bytes": 8016,
+      "file": "sfx/u_tselitel_walk.ogg",
+      "formats": {
+        "ogg": 8016,
+        "mp3": 4903
+      }
+    },
+    {
+      "name": "u_tselitel_attack",
+      "duration": 1.5,
+      "peakDb": -1.31,
+      "rmsDb": -16.53,
+      "lufs": null,
+      "bytes": 24484,
+      "file": "sfx/u_tselitel_attack.ogg",
+      "formats": {
+        "ogg": 24484,
+        "mp3": 19820
+      }
+    },
+    {
+      "name": "u_tselitel_spawn",
+      "duration": 1.35,
+      "peakDb": -4.6,
+      "rmsDb": -16.0,
+      "lufs": null,
+      "bytes": 18744,
+      "file": "sfx/u_tselitel_spawn.ogg",
+      "formats": {
+        "ogg": 18744,
+        "mp3": 13423
+      }
+    },
+    {
+      "name": "u_sky_serpent_walk",
+      "duration": 0.36,
+      "peakDb": -1.31,
+      "rmsDb": -19.31,
+      "lufs": null,
+      "bytes": 12083,
+      "file": "sfx/u_sky_serpent_walk.ogg",
+      "formats": {
+        "ogg": 12083,
+        "mp3": 8453
+      }
+    },
+    {
+      "name": "u_sky_serpent_attack",
+      "duration": 0.95,
+      "peakDb": -1.5,
+      "rmsDb": -16.0,
+      "lufs": null,
+      "bytes": 12338,
+      "file": "sfx/u_sky_serpent_attack.ogg",
+      "formats": {
+        "ogg": 12338,
+        "mp3": 9503
+      }
+    },
+    {
+      "name": "u_sky_serpent_spawn",
+      "duration": 1.35,
+      "peakDb": -1.47,
+      "rmsDb": -16.0,
+      "lufs": null,
+      "bytes": 17030,
+      "file": "sfx/u_sky_serpent_spawn.ogg",
+      "formats": {
+        "ogg": 17030,
+        "mp3": 13073
+      }
+    },
+    {
+      "name": "u_lancer_walk",
+      "duration": 0.36,
+      "peakDb": -8.35,
+      "rmsDb": -18.0,
+      "lufs": null,
+      "bytes": 6661,
+      "file": "sfx/u_lancer_walk.ogg",
+      "formats": {
+        "ogg": 6661,
+        "mp3": 3594
+      }
+    },
+    {
+      "name": "u_lancer_attack",
+      "duration": 0.95,
+      "peakDb": -4.9,
+      "rmsDb": -16.0,
+      "lufs": null,
+      "bytes": 11961,
+      "file": "sfx/u_lancer_attack.ogg",
+      "formats": {
+        "ogg": 11961,
+        "mp3": 8096
+      }
+    },
+    {
+      "name": "u_lancer_spawn",
+      "duration": 1.35,
+      "peakDb": -1.31,
+      "rmsDb": -16.97,
+      "lufs": null,
+      "bytes": 12908,
+      "file": "sfx/u_lancer_spawn.ogg",
+      "formats": {
+        "ogg": 12908,
+        "mp3": 9964
+      }
+    },
+    {
+      "name": "u_young_serpent_walk",
+      "duration": 0.36,
+      "peakDb": -1.31,
+      "rmsDb": -19.31,
+      "lufs": null,
+      "bytes": 9399,
+      "file": "sfx/u_young_serpent_walk.ogg",
+      "formats": {
+        "ogg": 9399,
+        "mp3": 7301
+      }
+    },
+    {
+      "name": "u_young_serpent_attack",
+      "duration": 0.483,
+      "peakDb": -1.31,
+      "rmsDb": -17.31,
+      "lufs": null,
+      "bytes": 9545,
+      "file": "sfx/u_young_serpent_attack.ogg",
+      "formats": {
+        "ogg": 9545,
+        "mp3": 5158
+      }
+    },
+    {
+      "name": "u_young_serpent_spawn",
+      "duration": 1.35,
+      "peakDb": -1.31,
+      "rmsDb": -17.31,
+      "lufs": null,
+      "bytes": 17987,
+      "file": "sfx/u_young_serpent_spawn.ogg",
+      "formats": {
+        "ogg": 17987,
+        "mp3": 13600
+      }
+    },
+    {
+      "name": "u_zemlekop_walk",
+      "duration": 0.36,
+      "peakDb": -2.75,
+      "rmsDb": -18.0,
+      "lufs": null,
+      "bytes": 8494,
+      "file": "sfx/u_zemlekop_walk.ogg",
+      "formats": {
+        "ogg": 8494,
+        "mp3": 4797
+      }
+    },
+    {
+      "name": "u_zemlekop_attack",
+      "duration": 0.95,
+      "peakDb": -2.19,
+      "rmsDb": -16.0,
+      "lufs": null,
+      "bytes": 11382,
+      "file": "sfx/u_zemlekop_attack.ogg",
+      "formats": {
+        "ogg": 11382,
+        "mp3": 9137
+      }
+    },
+    {
+      "name": "u_zemlekop_spawn",
+      "duration": 1.018,
+      "peakDb": -1.48,
+      "rmsDb": -16.0,
+      "lufs": null,
+      "bytes": 11003,
+      "file": "sfx/u_zemlekop_spawn.ogg",
+      "formats": {
+        "ogg": 11003,
+        "mp3": 7915
+      }
+    },
+    {
+      "name": "u_bes_walk",
+      "duration": 0.36,
+      "peakDb": -3.59,
+      "rmsDb": -18.0,
+      "lufs": null,
+      "bytes": 7173,
+      "file": "sfx/u_bes_walk.ogg",
+      "formats": {
+        "ogg": 7173,
+        "mp3": 4221
+      }
+    },
+    {
+      "name": "u_bes_attack",
+      "duration": 0.95,
+      "peakDb": -2.41,
+      "rmsDb": -16.0,
+      "lufs": null,
+      "bytes": 8533,
+      "file": "sfx/u_bes_attack.ogg",
+      "formats": {
+        "ogg": 8533,
+        "mp3": 7320
+      }
+    },
+    {
+      "name": "u_bes_spawn",
+      "duration": 0.908,
+      "peakDb": -1.31,
+      "rmsDb": -17.31,
+      "lufs": null,
+      "bytes": 15227,
+      "file": "sfx/u_bes_spawn.ogg",
+      "formats": {
+        "ogg": 15227,
+        "mp3": 10665
+      }
+    },
+    {
+      "name": "u_kavaleriya_walk",
+      "duration": 0.52,
+      "peakDb": -3.65,
+      "rmsDb": -18.0,
+      "lufs": null,
+      "bytes": 7054,
+      "file": "sfx/u_kavaleriya_walk.ogg",
+      "formats": {
+        "ogg": 7054,
+        "mp3": 3826
+      }
+    },
+    {
+      "name": "u_kavaleriya_attack",
+      "duration": 0.387,
+      "peakDb": -1.31,
+      "rmsDb": -17.31,
+      "lufs": null,
+      "bytes": 9128,
+      "file": "sfx/u_kavaleriya_attack.ogg",
+      "formats": {
+        "ogg": 9128,
+        "mp3": 4720
+      }
+    },
+    {
+      "name": "u_kavaleriya_spawn",
+      "duration": 1.35,
+      "peakDb": -1.31,
+      "rmsDb": -17.07,
+      "lufs": null,
+      "bytes": 11827,
+      "file": "sfx/u_kavaleriya_spawn.ogg",
+      "formats": {
+        "ogg": 11827,
+        "mp3": 8531
+      }
+    },
+    {
+      "name": "u_vihrevaya_walk",
+      "duration": 0.36,
+      "peakDb": -2.0,
+      "rmsDb": -18.0,
+      "lufs": null,
+      "bytes": 8125,
+      "file": "sfx/u_vihrevaya_walk.ogg",
+      "formats": {
+        "ogg": 8125,
+        "mp3": 4640
+      }
+    },
+    {
+      "name": "u_vihrevaya_attack",
+      "duration": 0.95,
+      "peakDb": -1.31,
+      "rmsDb": -17.31,
+      "lufs": null,
+      "bytes": 17379,
+      "file": "sfx/u_vihrevaya_attack.ogg",
+      "formats": {
+        "ogg": 17379,
+        "mp3": 10534
+      }
+    },
+    {
+      "name": "u_vihrevaya_spawn",
+      "duration": 1.35,
+      "peakDb": -1.8,
+      "rmsDb": -16.0,
+      "lufs": null,
+      "bytes": 21049,
+      "file": "sfx/u_vihrevaya_spawn.ogg",
+      "formats": {
+        "ogg": 21049,
+        "mp3": 13209
+      }
+    },
+    {
+      "name": "u_stone_guard_walk",
+      "duration": 0.36,
+      "peakDb": -7.25,
+      "rmsDb": -18.0,
+      "lufs": null,
+      "bytes": 6003,
+      "file": "sfx/u_stone_guard_walk.ogg",
+      "formats": {
+        "ogg": 6003,
+        "mp3": 2967
+      }
+    },
+    {
+      "name": "u_stone_guard_attack",
+      "duration": 0.95,
+      "peakDb": -1.31,
+      "rmsDb": -17.02,
+      "lufs": null,
+      "bytes": 10927,
+      "file": "sfx/u_stone_guard_attack.ogg",
+      "formats": {
+        "ogg": 10927,
+        "mp3": 7754
+      }
+    },
+    {
+      "name": "u_stone_guard_spawn",
+      "duration": 1.35,
+      "peakDb": -1.31,
+      "rmsDb": -17.31,
+      "lufs": null,
+      "bytes": 12265,
+      "file": "sfx/u_stone_guard_spawn.ogg",
+      "formats": {
+        "ogg": 12265,
+        "mp3": 9053
+      }
+    },
+    {
+      "name": "u_zaklinatelnitsa_walk",
+      "duration": 0.36,
+      "peakDb": -2.68,
+      "rmsDb": -18.0,
+      "lufs": null,
+      "bytes": 5140,
+      "file": "sfx/u_zaklinatelnitsa_walk.ogg",
+      "formats": {
+        "ogg": 5140,
+        "mp3": 3151
+      }
+    },
+    {
+      "name": "u_zaklinatelnitsa_attack",
+      "duration": 0.95,
+      "peakDb": -4.45,
+      "rmsDb": -16.0,
+      "lufs": null,
+      "bytes": 15735,
+      "file": "sfx/u_zaklinatelnitsa_attack.ogg",
+      "formats": {
+        "ogg": 15735,
+        "mp3": 10949
+      }
+    },
+    {
+      "name": "u_zaklinatelnitsa_spawn",
+      "duration": 1.35,
+      "peakDb": -1.31,
+      "rmsDb": -16.05,
+      "lufs": null,
+      "bytes": 17268,
+      "file": "sfx/u_zaklinatelnitsa_spawn.ogg",
+      "formats": {
+        "ogg": 17268,
+        "mp3": 14154
+      }
+    },
+    {
+      "name": "u_flame_hound_walk",
+      "duration": 0.36,
+      "peakDb": -1.31,
+      "rmsDb": -19.31,
+      "lufs": null,
+      "bytes": 9382,
+      "file": "sfx/u_flame_hound_walk.ogg",
+      "formats": {
+        "ogg": 9382,
+        "mp3": 6939
+      }
+    },
+    {
+      "name": "u_flame_hound_attack",
+      "duration": 0.95,
+      "peakDb": -3.03,
+      "rmsDb": -16.0,
+      "lufs": null,
+      "bytes": 13199,
+      "file": "sfx/u_flame_hound_attack.ogg",
+      "formats": {
+        "ogg": 13199,
+        "mp3": 9007
+      }
+    },
+    {
+      "name": "u_flame_hound_spawn",
+      "duration": 1.35,
+      "peakDb": -1.31,
+      "rmsDb": -17.31,
+      "lufs": null,
+      "bytes": 17179,
+      "file": "sfx/u_flame_hound_spawn.ogg",
+      "formats": {
+        "ogg": 17179,
+        "mp3": 13841
+      }
+    },
+    {
+      "name": "u_valunshchik_walk",
+      "duration": 0.36,
+      "peakDb": -2.2,
+      "rmsDb": -18.0,
+      "lufs": null,
+      "bytes": 8325,
+      "file": "sfx/u_valunshchik_walk.ogg",
+      "formats": {
+        "ogg": 8325,
+        "mp3": 4691
+      }
+    },
+    {
+      "name": "u_valunshchik_attack",
+      "duration": 0.95,
+      "peakDb": -1.31,
+      "rmsDb": -17.31,
+      "lufs": null,
+      "bytes": 11390,
+      "file": "sfx/u_valunshchik_attack.ogg",
+      "formats": {
+        "ogg": 11390,
+        "mp3": 8014
+      }
+    },
+    {
+      "name": "u_valunshchik_spawn",
+      "duration": 1.35,
+      "peakDb": -1.31,
+      "rmsDb": -17.31,
+      "lufs": null,
+      "bytes": 18744,
+      "file": "sfx/u_valunshchik_spawn.ogg",
+      "formats": {
+        "ogg": 18744,
+        "mp3": 13673
+      }
+    },
+    {
+      "name": "u_frost_guard_walk",
+      "duration": 0.36,
+      "peakDb": -8.01,
+      "rmsDb": -18.0,
+      "lufs": null,
+      "bytes": 6138,
+      "file": "sfx/u_frost_guard_walk.ogg",
+      "formats": {
+        "ogg": 6138,
+        "mp3": 3123
+      }
+    },
+    {
+      "name": "u_frost_guard_attack",
+      "duration": 0.95,
+      "peakDb": -2.4,
+      "rmsDb": -16.0,
+      "lufs": null,
+      "bytes": 19684,
+      "file": "sfx/u_frost_guard_attack.ogg",
+      "formats": {
+        "ogg": 19684,
+        "mp3": 9504
+      }
+    },
+    {
+      "name": "u_frost_guard_spawn",
+      "duration": 1.35,
+      "peakDb": -1.31,
+      "rmsDb": -17.31,
+      "lufs": null,
+      "bytes": 20613,
+      "file": "sfx/u_frost_guard_spawn.ogg",
+      "formats": {
+        "ogg": 20613,
+        "mp3": 14708
+      }
+    },
+    {
+      "name": "u_strazh_walk",
+      "duration": 0.36,
+      "peakDb": -6.88,
+      "rmsDb": -18.0,
+      "lufs": null,
+      "bytes": 6431,
+      "file": "sfx/u_strazh_walk.ogg",
+      "formats": {
+        "ogg": 6431,
+        "mp3": 3384
+      }
+    },
+    {
+      "name": "u_strazh_attack",
+      "duration": 0.95,
+      "peakDb": -1.31,
+      "rmsDb": -17.31,
+      "lufs": null,
+      "bytes": 14718,
+      "file": "sfx/u_strazh_attack.ogg",
+      "formats": {
+        "ogg": 14718,
+        "mp3": 9641
+      }
+    },
+    {
+      "name": "u_strazh_spawn",
+      "duration": 1.35,
+      "peakDb": -3.24,
+      "rmsDb": -16.0,
+      "lufs": null,
+      "bytes": 12956,
+      "file": "sfx/u_strazh_spawn.ogg",
+      "formats": {
+        "ogg": 12956,
+        "mp3": 10431
+      }
+    },
+    {
+      "name": "u_ohotnica_walk",
+      "duration": 0.36,
+      "peakDb": -2.6,
+      "rmsDb": -18.0,
+      "lufs": null,
+      "bytes": 7396,
+      "file": "sfx/u_ohotnica_walk.ogg",
+      "formats": {
+        "ogg": 7396,
+        "mp3": 4350
+      }
+    },
+    {
+      "name": "u_ohotnica_attack",
+      "duration": 0.95,
+      "peakDb": -1.31,
+      "rmsDb": -17.31,
+      "lufs": null,
+      "bytes": 16657,
+      "file": "sfx/u_ohotnica_attack.ogg",
+      "formats": {
+        "ogg": 16657,
+        "mp3": 10510
+      }
+    },
+    {
+      "name": "u_ohotnica_spawn",
+      "duration": 1.169,
+      "peakDb": -1.31,
+      "rmsDb": -17.31,
+      "lufs": null,
+      "bytes": 22614,
+      "file": "sfx/u_ohotnica_spawn.ogg",
+      "formats": {
+        "ogg": 22614,
+        "mp3": 18514
+      }
+    },
+    {
+      "name": "u_iskrozhrets_walk",
+      "duration": 0.36,
+      "peakDb": -2.47,
+      "rmsDb": -18.0,
+      "lufs": null,
+      "bytes": 5035,
+      "file": "sfx/u_iskrozhrets_walk.ogg",
+      "formats": {
+        "ogg": 5035,
+        "mp3": 3047
+      }
+    },
+    {
+      "name": "u_iskrozhrets_attack",
+      "duration": 0.95,
+      "peakDb": -1.53,
+      "rmsDb": -16.0,
+      "lufs": null,
+      "bytes": 11816,
+      "file": "sfx/u_iskrozhrets_attack.ogg",
+      "formats": {
+        "ogg": 11816,
+        "mp3": 8616
+      }
+    },
+    {
+      "name": "u_iskrozhrets_spawn",
+      "duration": 1.35,
+      "peakDb": -1.31,
+      "rmsDb": -17.31,
+      "lufs": null,
+      "bytes": 21660,
+      "file": "sfx/u_iskrozhrets_spawn.ogg",
+      "formats": {
+        "ogg": 21660,
+        "mp3": 17213
+      }
+    },
+    {
+      "name": "u_klinok_walk",
+      "duration": 0.36,
+      "peakDb": -2.0,
+      "rmsDb": -18.0,
+      "lufs": null,
+      "bytes": 8114,
+      "file": "sfx/u_klinok_walk.ogg",
+      "formats": {
+        "ogg": 8114,
+        "mp3": 4535
+      }
+    },
+    {
+      "name": "u_klinok_attack",
+      "duration": 0.505,
+      "peakDb": -1.31,
+      "rmsDb": -17.31,
+      "lufs": null,
+      "bytes": 11348,
+      "file": "sfx/u_klinok_attack.ogg",
+      "formats": {
+        "ogg": 11348,
+        "mp3": 5733
+      }
+    },
+    {
+      "name": "u_klinok_spawn",
+      "duration": 1.35,
+      "peakDb": -1.31,
+      "rmsDb": -17.31,
+      "lufs": null,
+      "bytes": 23384,
+      "file": "sfx/u_klinok_spawn.ogg",
+      "formats": {
+        "ogg": 23384,
+        "mp3": 17321
+      }
+    },
+    {
+      "name": "u_grozoderzhets_walk",
+      "duration": 0.36,
+      "peakDb": -1.31,
+      "rmsDb": -19.31,
+      "lufs": null,
+      "bytes": 9624,
+      "file": "sfx/u_grozoderzhets_walk.ogg",
+      "formats": {
+        "ogg": 9624,
+        "mp3": 6988
+      }
+    },
+    {
+      "name": "u_grozoderzhets_attack",
+      "duration": 0.95,
+      "peakDb": -3.98,
+      "rmsDb": -16.0,
+      "lufs": null,
+      "bytes": 12806,
+      "file": "sfx/u_grozoderzhets_attack.ogg",
+      "formats": {
+        "ogg": 12806,
+        "mp3": 8123
+      }
+    },
+    {
+      "name": "u_grozoderzhets_spawn",
+      "duration": 1.35,
+      "peakDb": -1.31,
+      "rmsDb": -17.31,
+      "lufs": null,
+      "bytes": 19688,
+      "file": "sfx/u_grozoderzhets_spawn.ogg",
+      "formats": {
+        "ogg": 19688,
+        "mp3": 13686
+      }
     }
   ],
   "music": [
@@ -557,5 +1532,5 @@
       }
     }
   ],
-  "totalBytes": 10570302
+  "totalBytes": 12180764
 }

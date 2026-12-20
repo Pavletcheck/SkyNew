@@ -16,14 +16,36 @@
 
   const BASE = 'assets/audio/';
 
+  // Все обычные войска и герои: у каждого свой набор звуков шага, атаки и появления.
+  const UNIT_IDS = [
+    'knight', 'arbalest', 'velikan', 'skripun', 'gromoboy', 'dirizhablik', 'charoplet',
+    'tselitel', 'sky_serpent', 'lancer', 'young_serpent', 'zemlekop', 'bes', 'kavaleriya',
+    'vihrevaya', 'stone_guard', 'zaklinatelnitsa', 'flame_hound', 'valunshchik', 'frost_guard',
+    'strazh', 'ohotnica', 'iskrozhrets', 'klinok', 'grozoderzhets'
+  ];
+  const UNIT_PARTS = {
+    walk:   { gain: 0.68, min: 0.18, voices: 3, rate: 0.10, pan: 0.26 },
+    attack: { gain: 1.20, min: 0.06, voices: 4, rate: 0.06, pan: 0.28 },
+    spawn:  { gain: 1.15, min: 0.10, voices: 2, rate: 0.03, pan: 0.20 }
+  };
+  const UNIT_SFX_FAMILY = {
+    knight: 'sword', lancer: 'sword', vihrevaya: 'sword', strazh: 'sword', klinok: 'sword',
+    arbalest: 'bow', ohotnica: 'bow', skripun: 'spirit', bes: 'spirit',
+    charoplet: 'staff', zaklinatelnitsa: 'staff', iskrozhrets: 'staff', grozoderzhets: 'staff',
+    tselitel: 'heal', velikan: 'giant', gromoboy: 'boom', dirizhablik: 'horn',
+    zemlekop: 'pick', kavaleriya: 'cavalry', flame_hound: 'beast',
+    sky_serpent: 'dragon', young_serpent: 'dragon',
+    stone_guard: 'golem', frost_guard: 'frost', valunshchik: 'golem'
+  };
+
   // name: file base, gain trim, throttle (s), max voices, random pitch
   const MANIFEST = {
     // UI
-    click:       { file: 'sfx/click',        gain: 0.62, min: 0.02,  voices: 4 },
-    open:        { file: 'sfx/open',         gain: 0.62, min: 0.05,  voices: 3 },
-    close:       { file: 'sfx/close',        gain: 0.58, min: 0.05,  voices: 3 },
-    toggle:      { file: 'sfx/toggle',       gain: 0.55, min: 0.04,  voices: 3 },
-    error:       { file: 'sfx/error',        gain: 0.62, min: 0.10,  voices: 2 },
+    click:       { file: 'sfx/click',        gain: 1.05, min: 0.02,  voices: 4 },
+    open:        { file: 'sfx/open',         gain: 1.00, min: 0.05,  voices: 3 },
+    close:       { file: 'sfx/close',        gain: 0.95, min: 0.05,  voices: 3 },
+    toggle:      { file: 'sfx/toggle',       gain: 0.95, min: 0.04,  voices: 3 },
+    error:       { file: 'sfx/error',        gain: 1.00, min: 0.10,  voices: 2 },
 
     // economy
     coin:        { file: 'sfx/coin',         gain: 0.70, min: 0.04,  voices: 4, rate: 0.008 },
@@ -70,6 +92,22 @@
     lose:        { file: 'sfx/lose',         gain: 0.72, min: 0.50,  voices: 1 }
   };
 
+  // Звуки каждого юнита: u_<id>_walk / u_<id>_attack / u_<id>_spawn.
+  UNIT_IDS.forEach(function (id) {
+    Object.keys(UNIT_PARTS).forEach(function (part) {
+      const key = 'u_' + id + '_' + part;
+      const cfg = UNIT_PARTS[part];
+      MANIFEST[key] = {
+        file: 'sfx/' + key,
+        gain: cfg.gain,
+        min: cfg.min,
+        voices: cfg.voices,
+        rate: cfg.rate,
+        pan: cfg.pan
+      };
+    });
+  });
+
   const MUSIC = {
     music_menu:   { file: 'music/music_menu',   gain: 1.0 },
     music_battle: { file: 'music/music_battle', gain: 1.0 }
@@ -99,7 +137,9 @@
     'wall_break', 'lightning_rod', 'star', 'win', 'lose',
     'sword', 'bow', 'staff', 'heal', 'golem', 'dragon', 'beast',
     'cavalry', 'pick', 'horn', 'spirit', 'frost', 'giant'
-  ];
+  ].concat(UNIT_IDS.map(function (id) {
+    return ['u_' + id + '_walk', 'u_' + id + '_attack', 'u_' + id + '_spawn'];
+  }).reduce(function (a, b) { return a.concat(b); }, []));
 
   // Per-bus faders (100% user volume).  Music and ambience were lowered by
   // 50% (0.60 -> 0.30, 0.62 -> 0.31); SFX stayed at 0.90 on purpose.
@@ -139,7 +179,8 @@
     _unlocked: false,
     _duckGain: null,
     _booms: [],
-    _lastDuckAt: 0
+    _lastDuckAt: 0,
+    _lastAnyAt: -99
   };
 
   A.sfxNames = DEFAULT_SFX;
@@ -147,6 +188,10 @@
   A.ambientNames = Object.keys(AMBIENT);
   A.outputTrim = OUTPUT_TRIM;
   A.masterBaseGain = MASTER_BASE;
+  A.has = function (name) {
+    const key = ALIAS[name] || name;
+    return !!(MANIFEST[key] || MUSIC[key] || AMBIENT[key]);
+  };
 
   /* ================= graph ================= */
 
@@ -459,6 +504,7 @@
     }
 
     const buf = A.buffers[key];
+    A._lastAnyAt = now;
     if (buf) {
       A._startBuffer(key, e, buf);
     } else {
@@ -788,7 +834,23 @@
 
   A._fallback = function (name) {
     if (!A.ctx) return;
-    const n = ALIAS[name] || name;
+    let n = ALIAS[name] || name;
+    // Per-unit fallback: walk = soft step, spawn = short rising chord,
+    // attack = shared synth of the unit's old sound family.
+    const um = /^u_([a-z0-9_]+)_(walk|attack|spawn)$/.exec(n);
+    if (um) {
+      const part = um[2];
+      if (part === 'walk') {
+        fbNoise(0.05, 0.06, 1300, 'bandpass', 0, 0.04, 1.2);
+        fbTone(170, 0.06, 'sine', 0.055, 115, 0, 0.04);
+        return;
+      }
+      if (part === 'spawn') {
+        fbSeq([392, 523, 659, 784], 0.055, 'triangle', 0.11, 0.24);
+        return;
+      }
+      n = UNIT_SFX_FAMILY[um[1]] || 'hit';
+    }
     switch (n) {
       case 'click':
         fbNoise(0.03, 0.10, 2000, 'bandpass', 0, 0.05, 1.8);
@@ -997,6 +1059,27 @@
   A.resume = function () {
     if (A.ctx && A.ctx.state === 'suspended') A.ctx.resume().catch(function () {});
   };
+
+  // Глобальный отклик на нажатие элементов управления: если обработчик
+  // кнопки уже проиграл свой звук (click/open/toggle/...), не дублируем;
+  // иначе через setTimeout(0) после всех обработчиков играем короткий клик.
+  if (typeof document !== 'undefined') {
+    const BTN_SEL = 'button, [role="button"], .btn, .tab, .hud-btn, a[href], input[type="checkbox"], input[type="radio"]';
+    document.addEventListener('click', function (ev) {
+      try {
+        const t = ev.target;
+        const el = t && t.closest ? t.closest(BTN_SEL) : null;
+        if (!el) return;
+        if (el.disabled || el.getAttribute('aria-disabled') === 'true') return;
+        const custom = el.getAttribute('data-sfx');
+        if (custom === 'none') return;
+        const before = A._lastAnyAt || -99;
+        setTimeout(function () {
+          if ((A._lastAnyAt || -99) <= before + 1e-6) A.play(custom || 'click');
+        }, 0);
+      } catch (e) { /* ignore */ }
+    }, false);
+  }
 
   window.Sky.Audio = A;
 })();

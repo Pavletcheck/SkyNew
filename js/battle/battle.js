@@ -164,7 +164,8 @@
     try { if (Sky.Audio && typeof Sky.Audio.play === 'function') Sky.Audio.play(name); } catch (e) { /* ignore */ }
   }
 
-  // Голос/оружие войска (звуки из Nota DAW) по id юнита.
+  // Звуки войск из Nota DAW: у каждого юнита свой набор u_<id>_walk / _attack / _spawn.
+  // Старые общие звуки — только фолбэк для временных юнитов/неизвестных id.
   const UNIT_SFX = {
     knight: 'sword', lancer: 'sword', vihrevaya: 'sword', strazh: 'sword', klinok: 'sword',
     arbalest: 'bow', ohotnica: 'bow', skripun: 'spirit', bes: 'spirit',
@@ -172,10 +173,33 @@
     tselitel: 'heal', velikan: 'giant', gromoboy: 'boom', dirizhablik: 'horn',
     zemlekop: 'pick', kavaleriya: 'cavalry', flame_hound: 'beast',
     sky_serpent: 'dragon', young_serpent: 'dragon',
-    stone_guard: 'golem', frost_guard: 'frost', valunshchik: 'golem'
+    stone_guard: 'golem', frost_guard: 'frost', valunshchik: 'golem',
+    spell_skeleton: 'sword', spell_bat: 'spirit'
   };
-  function unitSfxName(u) {
+  function unitSfxName(u, part) {
+    part = part || 'attack';
+    const id = u && u.id;
+    if (id) {
+      const key = 'u_' + id + '_' + part;
+      if (Sky.Audio && typeof Sky.Audio.has === 'function' && Sky.Audio.has(key)) return key;
+    }
+    if (part === 'spawn') return 'deploy';
+    if (part === 'walk') return 'hit';
     return (u && UNIT_SFX[u.id]) || 'hit';
+  }
+
+  let lastWalkSfxAt = -99;
+  // Шаги/взмахи/моторы при движении юнита (у каждого свой тембр).
+  function tickUnitWalkSfx(u, dt) {
+    if (!u || u.dead) return;
+    if (u.walkSfxT == null) u.walkSfxT = 0.03 + Math.random() * 0.22;
+    u.walkSfxT -= dt;
+    if (u.walkSfxT > 0) return;
+    const spd = Math.max(0.45, u.speed || 1);
+    u.walkSfxT = clamp(0.46 / spd, 0.22, 0.78) * (0.86 + Math.random() * 0.28);
+    if (S.clock - lastWalkSfxAt < 0.085) return;
+    lastWalkSfxAt = S.clock;
+    sfx(unitSfxName(u, 'walk'));
   }
 
   function toast(text, kind, icon) {
@@ -2454,7 +2478,7 @@
       addEffect('slash', t.x, t.y, 0.16, 10);
     }
     applyDefenderAttackPassives(u, t, dmg, crit);
-    if (Math.random() < 0.40) sfx(unitSfxName(u));
+    if (Math.random() < 0.40) sfx(unitSfxName(u, 'attack'));
   }
 
   function defenderPickTarget(u, acquireR) {
@@ -2498,6 +2522,7 @@
       u.face = dx >= 0 ? 1 : -1;
       u.moveDir = Math.atan2(dy, dx);
       u.wasMoving = true;
+      tickUnitWalkSfx(u, dt);
     }
     return moved;
   }
@@ -3008,6 +3033,7 @@
       u.face = dx >= 0 ? 1 : -1;
       u.moveDir = Math.atan2(dy, dx);
       u.wasMoving = true;
+      tickUnitWalkSfx(u, dt);
       return true;
     }
 
@@ -3050,6 +3076,7 @@
         u.moveDir = Math.atan2(dy, dx);
       }
       u.wasMoving = true;
+      tickUnitWalkSfx(u, dt);
       return true;
     }
 
@@ -3073,6 +3100,7 @@
     u.face = dx >= 0 ? 1 : -1;
     u.moveDir = Math.atan2(dy, dx);
     u.wasMoving = true;
+    tickUnitWalkSfx(u, dt);
     return true;
   }
 
@@ -3279,7 +3307,7 @@
     }
     applyHeroAttackPassives(u, b, dmg, crit);
     if (u.role !== 'tselitel') {
-      if (Math.random() < 0.45) sfx(unitSfxName(u));
+      if (Math.random() < 0.45) sfx(unitSfxName(u, 'attack'));
     }
     if (dist < 0.2) {
       u.x -= 0.06 * u.face;
@@ -3342,6 +3370,7 @@
       u.y += dy / d * step;
       u.face = dx >= 0 ? 1 : -1;
       u.wasMoving = true;
+      tickUnitWalkSfx(u, dt);
     }
     if (u.atkCd <= 0) {
       u.atkCd = attackCooldownFor(u, 0.5);
@@ -3355,7 +3384,10 @@
           did = true;
         }
       }
-      if (did) addEffect('heal', u.x, u.y, 0.6, 26);
+      if (did) {
+        addEffect('heal', u.x, u.y, 0.6, 26);
+        if (Math.random() < 0.55) sfx(unitSfxName(u, 'attack'));
+      }
     }
   }
 
@@ -5721,7 +5753,8 @@
     } else {
       flashHint('В бой!');
     }
-    sfx(firstDrop ? 'horn' : 'deploy');
+    sfx(unitSfxName(u, 'spawn'));
+    if (firstDrop) sfx('horn');
     updateTray();
     S.invalid = null;
   }
