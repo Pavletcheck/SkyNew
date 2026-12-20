@@ -343,33 +343,202 @@
         "ogg": 11489,
         "mp3": 7257
       }
+    },
+    {
+      "name": "sword",
+      "duration": 0.552,
+      "peakDb": -1.72,
+      "rmsDb": -14.26,
+      "lufs": null,
+      "bytes": 11170,
+      "file": "sfx/sword.ogg",
+      "formats": {
+        "ogg": 11170,
+        "mp3": 6413
+      }
+    },
+    {
+      "name": "bow",
+      "duration": 1.25,
+      "peakDb": -1.72,
+      "rmsDb": -18.13,
+      "lufs": null,
+      "bytes": 20941,
+      "file": "sfx/bow.ogg",
+      "formats": {
+        "ogg": 20941,
+        "mp3": 14700
+      }
+    },
+    {
+      "name": "staff",
+      "duration": 1.281,
+      "peakDb": -1.72,
+      "rmsDb": -17.58,
+      "lufs": null,
+      "bytes": 23994,
+      "file": "sfx/staff.ogg",
+      "formats": {
+        "ogg": 23994,
+        "mp3": 21693
+      }
+    },
+    {
+      "name": "heal",
+      "duration": 2.0,
+      "peakDb": -1.72,
+      "rmsDb": -12.99,
+      "lufs": null,
+      "bytes": 32787,
+      "file": "sfx/heal.ogg",
+      "formats": {
+        "ogg": 32787,
+        "mp3": 22451
+      }
+    },
+    {
+      "name": "golem",
+      "duration": 1.151,
+      "peakDb": -1.72,
+      "rmsDb": -11.88,
+      "lufs": null,
+      "bytes": 12908,
+      "file": "sfx/golem.ogg",
+      "formats": {
+        "ogg": 12908,
+        "mp3": 9266
+      }
+    },
+    {
+      "name": "dragon",
+      "duration": 2.1,
+      "peakDb": -1.72,
+      "rmsDb": -15.23,
+      "lufs": null,
+      "bytes": 19294,
+      "file": "sfx/dragon.ogg",
+      "formats": {
+        "ogg": 19294,
+        "mp3": 16375
+      }
+    },
+    {
+      "name": "beast",
+      "duration": 1.187,
+      "peakDb": -1.72,
+      "rmsDb": -10.9,
+      "lufs": null,
+      "bytes": 15288,
+      "file": "sfx/beast.ogg",
+      "formats": {
+        "ogg": 15288,
+        "mp3": 11615
+      }
+    },
+    {
+      "name": "cavalry",
+      "duration": 1.019,
+      "peakDb": -1.72,
+      "rmsDb": -14.64,
+      "lufs": null,
+      "bytes": 9665,
+      "file": "sfx/cavalry.ogg",
+      "formats": {
+        "ogg": 9665,
+        "mp3": 6924
+      }
+    },
+    {
+      "name": "pick",
+      "duration": 0.569,
+      "peakDb": -1.72,
+      "rmsDb": -14.03,
+      "lufs": null,
+      "bytes": 10679,
+      "file": "sfx/pick.ogg",
+      "formats": {
+        "ogg": 10679,
+        "mp3": 6409
+      }
+    },
+    {
+      "name": "horn",
+      "duration": 2.6,
+      "peakDb": -1.72,
+      "rmsDb": -11.76,
+      "lufs": null,
+      "bytes": 16501,
+      "file": "sfx/horn.ogg",
+      "formats": {
+        "ogg": 16501,
+        "mp3": 15681
+      }
+    },
+    {
+      "name": "spirit",
+      "duration": 1.2,
+      "peakDb": -1.72,
+      "rmsDb": -10.26,
+      "lufs": null,
+      "bytes": 12542,
+      "file": "sfx/spirit.ogg",
+      "formats": {
+        "ogg": 12542,
+        "mp3": 11829
+      }
+    },
+    {
+      "name": "frost",
+      "duration": 2.2,
+      "peakDb": -1.72,
+      "rmsDb": -13.41,
+      "lufs": null,
+      "bytes": 34058,
+      "file": "sfx/frost.ogg",
+      "formats": {
+        "ogg": 34058,
+        "mp3": 28376
+      }
+    },
+    {
+      "name": "giant",
+      "duration": 2.0,
+      "peakDb": -1.72,
+      "rmsDb": -16.59,
+      "lufs": null,
+      "bytes": 14988,
+      "file": "sfx/giant.ogg",
+      "formats": {
+        "ogg": 14988,
+        "mp3": 11834
+      }
     }
   ],
   "music": [
     {
       "name": "music_menu",
-      "duration": 68.563,
-      "peakDb": -1.6,
-      "rmsDb": -16.91,
-      "lufs": -17.82,
-      "bytes": 1318000,
+      "duration": 83.478,
+      "peakDb": -2.38,
+      "rmsDb": -16.89,
+      "lufs": -17.8,
+      "bytes": 1793409,
       "file": "music/music_menu.ogg",
       "formats": {
-        "ogg": 1318000,
-        "mp3": 1266083
+        "ogg": 1793409,
+        "mp3": 1592812
       }
     },
     {
       "name": "music_battle",
-      "duration": 73.838,
-      "peakDb": -1.72,
-      "rmsDb": -16.45,
-      "lufs": -17.5,
-      "bytes": 1572716,
+      "duration": 69.677,
+      "peakDb": -1.86,
+      "rmsDb": -15.69,
+      "lufs": -17.83,
+      "bytes": 1553791,
       "file": "music/music_battle.ogg",
       "formats": {
-        "ogg": 1572716,
-        "mp3": 1498357
+        "ogg": 1553791,
+        "mp3": 1375797
       }
     }
   ],
@@ -388,5 +557,5 @@
       }
     }
   ],
-  "totalBytes": 9491268
+  "totalBytes": 10570302
 }

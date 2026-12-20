@@ -47,6 +47,21 @@
     wall_break:  { file: 'sfx/wall_break',   gain: 0.80, min: 0.12,  voices: 2, rate: 0.01 },
     lightning_rod:       { file: 'sfx/lightning_rod',        gain: 0.62, min: 0.08,  voices: 3, rate: 0.02,  pan: 0.25 },
 
+    // войска: голоса/оружие (сгенерировано в Nota DAW через MCP)
+    sword:       { file: 'sfx/sword',        gain: 0.62, min: 0.06,  voices: 4, rate: 0.05,  pan: 0.28 },
+    bow:         { file: 'sfx/bow',          gain: 0.56, min: 0.05,  voices: 4, rate: 0.05,  pan: 0.26 },
+    staff:       { file: 'sfx/staff',        gain: 0.60, min: 0.10,  voices: 3, rate: 0.03,  pan: 0.20 },
+    heal:        { file: 'sfx/heal',         gain: 0.60, min: 0.18,  voices: 2, rate: 0.02,  pan: 0.00 },
+    golem:       { file: 'sfx/golem',        gain: 0.82, min: 0.10,  voices: 3, rate: 0.04,  pan: 0.20 },
+    dragon:      { file: 'sfx/dragon',       gain: 0.78, min: 0.14,  voices: 2, rate: 0.02,  pan: 0.18 },
+    beast:       { file: 'sfx/beast',        gain: 0.64, min: 0.08,  voices: 3, rate: 0.05,  pan: 0.26 },
+    cavalry:     { file: 'sfx/cavalry',      gain: 0.68, min: 0.08,  voices: 3, rate: 0.04,  pan: 0.24 },
+    pick:        { file: 'sfx/pick',         gain: 0.58, min: 0.06,  voices: 4, rate: 0.05,  pan: 0.24 },
+    horn:        { file: 'sfx/horn',         gain: 0.72, min: 0.30,  voices: 1, rate: 0.00,  pan: 0.00 },
+    spirit:      { file: 'sfx/spirit',       gain: 0.52, min: 0.06,  voices: 3, rate: 0.06,  pan: 0.30 },
+    frost:       { file: 'sfx/frost',        gain: 0.62, min: 0.12,  voices: 2, rate: 0.03,  pan: 0.20 },
+    giant:       { file: 'sfx/giant',        gain: 0.84, min: 0.12,  voices: 2, rate: 0.03,  pan: 0.18 },
+
     // progress
     star:        { file: 'sfx/star',         gain: 0.68, min: 0.20,  voices: 2 },
     quest:       { file: 'sfx/quest',        gain: 0.70, min: 0.20,  voices: 2 },
@@ -81,7 +96,9 @@
   const PRELOAD_VILLAGE = ['build_done', 'upgrade', 'gem', 'ether'];
   const PRELOAD_BATTLE = [
     'deploy', 'yadrostrel', 'arrow', 'magic', 'boom', 'hit',
-    'wall_break', 'lightning_rod', 'star', 'win', 'lose'
+    'wall_break', 'lightning_rod', 'star', 'win', 'lose',
+    'sword', 'bow', 'staff', 'heal', 'golem', 'dragon', 'beast',
+    'cavalry', 'pick', 'horn', 'spirit', 'frost', 'giant'
   ];
 
   // Per-bus faders (100% user volume).  Music and ambience were lowered by
@@ -861,6 +878,49 @@
       case 'lightning_rod':
         fbTone(220, 0.30, 'sawtooth', 0.07, 260, 0, 0.12);
         fbNoise(0.16, 0.09, 2400, 'bandpass', 0, 0.10, 1.2);
+        break;
+      case 'sword':
+        fbNoise(0.11, 0.14, 2800, 'bandpass', 0, 0.10, 1.4);
+        fbTone(1300, 0.10, 'triangle', 0.07, 760, 0, 0.12);
+        break;
+      case 'bow':
+        fbNoise(0.09, 0.10, 2400, 'bandpass', 0, 0.08, 1.4);
+        fbTone(210, 0.09, 'triangle', 0.10, 150, 0, 0.08);
+        break;
+      case 'staff':
+        fbTone(784, 0.28, 'sine', 0.08, 1040, 0, 0.28);
+        fbTone(1175, 0.34, 'sine', 0.06, 1568, 0.05, 0.30);
+        break;
+      case 'heal':
+        fbSeq([784, 988, 1175, 1568], 0.09, 'sine', 0.08, 0.30);
+        break;
+      case 'golem':
+      case 'giant':
+        fbTone(72, 0.42, 'sine', 0.24, 32, 0, 0.18);
+        fbNoise(0.20, 0.14, 600, 'lowpass', 0, 0.14, 0.6);
+        break;
+      case 'dragon':
+      case 'beast':
+        fbTone(90, 0.38, 'sawtooth', 0.08, 55, 0, 0.14);
+        fbNoise(0.30, 0.10, 700, 'lowpass', 0, 0.14, 0.7);
+        break;
+      case 'cavalry':
+        fbNoise(0.10, 0.12, 1100, 'lowpass', 0, 0.08, 0.8);
+        fbTone(240, 0.12, 'sine', 0.10, 150, 0.10, 0.08);
+        break;
+      case 'pick':
+        fbTone(1180, 0.08, 'triangle', 0.10, 820, 0, 0.14);
+        fbNoise(0.04, 0.08, 3200, 'bandpass', 0, 0.08, 1.6);
+        break;
+      case 'horn':
+        fbTone(233, 0.55, 'sawtooth', 0.06, 0, 0, 0.24);
+        fbTone(349, 0.55, 'triangle', 0.07, 0, 0.04, 0.24);
+        break;
+      case 'spirit':
+        fbSeq([1046, 1397, 880, 698], 0.07, 'triangle', 0.07, 0.22);
+        break;
+      case 'frost':
+        fbSeq([1568, 1318, 1046, 880], 0.08, 'sine', 0.08, 0.30);
         break;
       case 'star':
         fbSeq([1046, 1318, 1568, 2093], 0.09, 'sine', 0.08, 0.30);

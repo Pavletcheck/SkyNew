@@ -164,6 +164,20 @@
     try { if (Sky.Audio && typeof Sky.Audio.play === 'function') Sky.Audio.play(name); } catch (e) { /* ignore */ }
   }
 
+  // Голос/оружие войска (звуки из Nota DAW) по id юнита.
+  const UNIT_SFX = {
+    knight: 'sword', lancer: 'sword', vihrevaya: 'sword', strazh: 'sword', klinok: 'sword',
+    arbalest: 'bow', ohotnica: 'bow', skripun: 'spirit', bes: 'spirit',
+    charoplet: 'staff', zaklinatelnitsa: 'staff', iskrozhrets: 'staff', grozoderzhets: 'staff',
+    tselitel: 'heal', velikan: 'giant', gromoboy: 'boom', dirizhablik: 'horn',
+    zemlekop: 'pick', kavaleriya: 'cavalry', flame_hound: 'beast',
+    sky_serpent: 'dragon', young_serpent: 'dragon',
+    stone_guard: 'golem', frost_guard: 'frost', valunshchik: 'golem'
+  };
+  function unitSfxName(u) {
+    return (u && UNIT_SFX[u.id]) || 'hit';
+  }
+
   function toast(text, kind, icon) {
     try {
       if (Sky.UI && typeof Sky.UI.toast === 'function') Sky.UI.toast(text, kind, icon);
@@ -2224,7 +2238,7 @@
         color: ab.color || '#7fd6c2', dur: 0.6, until: S.clock + 0.6, seed: seed
       });
       addEffect('spark', u.x, u.y, 0.4, 20);
-      sfx('shoot');
+      sfx('bow');
     } else if (id === 'flame_breath') {
       const centerRange = ab.centerRange > 0 ? ab.centerRange : 5;
       const center = bestAttackerClusterCenter(u, radius, centerRange);
@@ -2440,7 +2454,7 @@
       addEffect('slash', t.x, t.y, 0.16, 10);
     }
     applyDefenderAttackPassives(u, t, dmg, crit);
-    if (Math.random() < 0.24) sfx('shoot');
+    if (Math.random() < 0.24) sfx(unitSfxName(u));
   }
 
   function defenderPickTarget(u, acquireR) {
@@ -3265,7 +3279,7 @@
     }
     applyHeroAttackPassives(u, b, dmg, crit);
     if (u.role !== 'tselitel') {
-      if (Math.random() < 0.24) sfx('shoot');
+      if (Math.random() < 0.28) sfx(unitSfxName(u));
     }
     if (dist < 0.2) {
       u.x -= 0.06 * u.face;
@@ -5697,6 +5711,7 @@
         }
       } catch (e) { /* ignore */ }
     }
+    const firstDrop = !S.started;
     S.deployed++;
     hideDock();
     if (!S.started) {
@@ -5706,7 +5721,7 @@
     } else {
       flashHint('В бой!');
     }
-    sfx('deploy');
+    sfx(firstDrop ? 'horn' : 'deploy');
     updateTray();
     S.invalid = null;
   }
