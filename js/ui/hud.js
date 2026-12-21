@@ -666,7 +666,7 @@
     parts.push('<div class="res-cap"><span>Ёмкость <b>' + fmtFull(cap) + '</b></span></div>');
     if (src.storages.length) {
       src.storages.forEach(function (s) {
-        parts.push(row(s.name, 'ур. ' + s.level + ' · вклад в потолок', '+' + fmtFull(s.cap)));
+        parts.push(row(s.name, 'ур. ' + s.level + ' · ёмкость склада', '+' + fmtFull(s.cap)));
       });
     } else {
       parts.push('<div class="res-empty">Построй склад — без него ресурсы не хранятся</div>');

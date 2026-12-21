@@ -418,7 +418,7 @@ function fresh() {
   const gift1 = P.claimDailyGift();
   const gift2 = P.claimDailyGift();
   ok('P.claimDailyGift: день 1 — 1 алмаз и 5% золота/эфира от склада, один раз',
-    gift1.ok && gift1.gems === 1 && gift1.gold === 125 && gift1.elixir === 125 &&
+    gift1.ok && gift1.gems === 1 && gift1.gold === 75 && gift1.elixir === 75 &&
     gift2.ok === false && g.resources.gems === 1 &&
     P.dailyGiftAvailable() === false,
     { gift1, gift2, gems: g.resources.gems, res: g.resources });

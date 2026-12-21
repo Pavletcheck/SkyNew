@@ -193,11 +193,8 @@ function storageMaxForTH(cur, thLevel) {
 
 function storageCapacityOfSave(save, cur) {
   if (!isPlainObject(save)) return 0;
-  const thLevel = thLevelOfSave(save);
-  const thDef = thDefFor(thLevel);
-  const thMax = thDef && thDef.storageCap ? Number(thDef.storageCap[cur]) || 0 : 0;
-  if (thMax <= 0) return 0;
-
+  /* Ёмкость = сумма вместимостей построенных складов этого ресурса.
+     Скрытой «базы» от Цитадели нет (как и в клиентском State.capacity). */
   let built = 0;
   const list = Array.isArray(save.buildings) ? save.buildings : [];
   for (const b of list) {
@@ -213,11 +210,7 @@ function storageCapacityOfSave(save, cur) {
     const idx = Math.max(0, Math.min(caps.length - 1, level - 1));
     built += Number(caps[idx]) || 0;
   }
-  if (built <= 0) return 0;
-
-  const maxPossible = storageMaxForTH(cur, thLevel);
-  const base = Math.max(0, thMax - maxPossible);
-  return Math.min(thMax, base + built);
+  return Math.max(0, built);
 }
 
 /* ------------------------------------------------------------------ */

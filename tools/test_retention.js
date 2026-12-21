@@ -282,14 +282,14 @@ async function serverTests() {
       let save = (await p.get()).save;
       const capGold = retention.dailyPrizeCapacity(save, 'gold');
       const capElixir = retention.dailyPrizeCapacity(save, 'elixir');
-      ok('сервер: вместимость складов TH1 (склад 1 ур.) = 2500',
-        capGold === 2500 && capElixir === 2500, { capGold, capElixir });
+      ok('сервер: вместимость складов TH1 (склад 1 ур.) = 1500',
+        capGold === 1500 && capElixir === 1500, { capGold, capElixir });
 
       const pcts = [5, 6, 8, 10, 11, 13, 15];
       const gemsByDay = [1, 1, 2, 3, 4, 7, 10];
       let plan = retention.deriveDailyPrizePlan(save, null, fakeNow);
       let r = await p.claim(plan.key);
-      const day1Gold = Math.floor(2500 * 5 / 100);
+      const day1Gold = Math.floor(1500 * 5 / 100);
       ok('день 1: 1 алмаз + 5% золота/эфира от склада, ключ login:D:1',
         r.status === 200 && r.json.ok === true && r.json.already === false &&
         r.json.reward.gems === 1 && r.json.reward.gold === day1Gold &&
@@ -339,7 +339,7 @@ async function serverTests() {
         }
         r = await p.claim(plan.key);
         const pct = pcts[day - 1];
-        const addGold = Math.floor(2500 * pct / 100);
+        const addGold = Math.floor(1500 * pct / 100);
         const addGems = gemsByDay[day - 1];
         gemsTotal += addGems;
         goldTotal += addGold;
@@ -357,8 +357,8 @@ async function serverTests() {
       }
       const dayKey7 = retention.dayKeyOf(fakeNow);
       save = (await p.get()).save;
-      ok('за 7 дней: 28 алмазов, 1700 золота и 1700 эфира, без титула/косметики',
-        gemsTotal === 28 && goldTotal === 2700 && elixirTotal === 2700 &&
+      ok('за 7 дней: 28 алмазов, 1020 золота и 1020 эфира, без титула/косметики',
+        gemsTotal === 28 && goldTotal === 2020 && elixirTotal === 2020 &&
         save.xp === 0 && save.dailyPrize.day === 7 &&
         !!save.rewardLedger['login:' + dayKey7 + ':7'] &&
         !save.rewardLedger['login:' + dayKey7 + ':7'].meta?.cosmetic &&
@@ -368,7 +368,7 @@ async function serverTests() {
       ok('record.economy.ledger: 7 ключей login:* с точными суммами',
         Object.keys(rec7.economy.ledger).filter((k) => k.indexOf('login:') === 0).length === 7 &&
         rec7.economy.ledger['login:' + dayKey7 + ':7'].reward.gems === 10 &&
-        rec7.economy.ledger['login:' + dayKey7 + ':7'].reward.gold === 375);
+        rec7.economy.ledger['login:' + dayKey7 + ':7'].reward.gold === 225);
 
       // После 7-го дня следующий день — новый цикл с дня 1.
       fakeNow += DAY_MS;
@@ -377,7 +377,7 @@ async function serverTests() {
       r = await p.claim(plan.key);
       ok('после дня 7 новый цикл начинается с дня 1',
         r.status === 200 && plan.nextDay === 1 && plan.reset === true &&
-        r.json.reward.gems === 1 && r.json.reward.gold === 125, plan);
+        r.json.reward.gems === 1 && r.json.reward.gold === 75, plan);
 
       // Пропуск дня: сброс на день 1, ключ со днём 2 отклоняется.
       fakeNow += 2 * DAY_MS;
@@ -450,7 +450,7 @@ async function serverTests() {
       r = await p.claim(nextKey);
       ok('офлайн→sync: на следующий день серия продолжается (день 2)',
         r.status === 200 && r.json.already === false && r.json.reward.gems === 1 &&
-        r.json.reward.gold === Math.floor(2500 * 6 / 100), r.json && { status: r.status, j: r.json && r.json.error, reward: r.json && r.json.reward });
+        r.json.reward.gold === Math.floor(1500 * 6 / 100), r.json && { status: r.status, j: r.json && r.json.error, reward: r.json && r.json.reward });
     }
 
     /* Поддельный день 7 без серии */
@@ -889,8 +889,8 @@ function clientTests() {
     const gemsByDay = [1, 1, 2, 3, 4, 7, 10];
     const capGold = S.capacity('gold');
     const capElixir = S.capacity('elixir');
-    ok('клиент: стартовые склады дают вместимость 2500/2500',
-      capGold === 2500 && capElixir === 2500, { capGold, capElixir });
+    ok('клиент: стартовые склады дают вместимость 1500/1500',
+      capGold === 1500 && capElixir === 1500, { capGold, capElixir });
     let expectGems = 0;
     let expectGold = 0;
     let expectElixir = 0;
@@ -917,9 +917,9 @@ function clientTests() {
         g.dailyPrize.day === day && g.dailyPrize.lastDay === info.today,
         { r, res: g.resources, dp: g.dailyPrize, ledger: Object.keys(g.rewardLedger) });
     }
-    ok('клиент: за 7 дней 28 алмазов, 1700 золота и 1700 эфира; титула/косметики нет',
-      expectGems === 28 && expectGold === 1700 && expectElixir === 1700 &&
-      g.resources.gems === 28 && g.resources.gold === 1700 && g.resources.elixir === 1700 &&
+    ok('клиент: за 7 дней 28 алмазов, 1020 золота и 1020 эфира; титула/косметики нет',
+      expectGems === 28 && expectGold === 1020 && expectElixir === 1020 &&
+      g.resources.gems === 28 && g.resources.gold === 1020 && g.resources.elixir === 1020 &&
       !C.unlocked(g).includes('title_streak_keeper') &&
       !C.item('title_streak_keeper') &&
       !g.rewardLedger['login:' + R.dailyPrizeInfo().today + ':7'].meta?.cosmetic,
@@ -951,7 +951,7 @@ function clientTests() {
     ok('клиент: после пропуска выдан день 1', r.ok && r.day === 1 && r.reset === true, r);
     ok('аналитика: daily_prize_claim с day/gems/gold/elixir/reset, без заморозки',
       tracked.some((e) => e.name === 'daily_prize_claim' && e.props.day === 1 &&
-        e.props.gems === 1 && e.props.gold === 125 && e.props.elixir === 125 &&
+        e.props.gems === 1 && e.props.gold === 75 && e.props.elixir === 75 &&
         e.props.reset === true) &&
       !tracked.some((e) => e.name === 'streak_freeze_used'),
       tracked.map((e) => ({ n: e.name, p: e.props })));
@@ -1133,8 +1133,8 @@ function clientTests() {
       /activeView === 'quests' \? onboardCardHTML\(\) : ''/.test(progressSrc) &&
       /if \(!info \|\| !info\.active \|\| info\.completed\) return ''/.test(progressSrc));
     ok('index.html: retention.js подключён с текущей версией, версия не менялась',
-      indexSrc.includes('js/core/retention.js?v=20261218-36') &&
-      JSON.parse(fs.readFileSync(path.join(ROOT, 'version.json'), 'utf8')).version === '20261218-36');
+      indexSrc.includes('js/core/retention.js?v=20261218-37') &&
+      JSON.parse(fs.readFileSync(path.join(ROOT, 'version.json'), 'utf8')).version === '20261218-37');
   }
 
   /* --- уведомление о первой неделе через очередь --- */

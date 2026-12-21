@@ -1757,16 +1757,10 @@
     },
 
     capacity(cur) {
-      // Цитадель НЕ хранит ресурсы: её storageCap — только максимум по
-      // таблице. Реальную ёмкость дают построенные склады. Склады больше
-      // не масштабируются: уровень склада даёт свою табличную ёмкость.
-      // Разница между табличным максимумом и полным комплектом складов
-      // этого TH — «база» Цитадели, она есть всегда, пока есть склады.
-      if (!this.game) return 0;
-      const th = this.townHallDef();
-      const thMax = (th && th.storageCap) ? (th.storageCap[cur] || 0) : 0;
-      if (thMax <= 0) return 0;
-
+      // Цитадель не хранит ресурсы: ёмкость равна сумме вместимостей
+      // построенных складов этого ресурса. Уровень склада даёт свою
+      // табличную ёмкость, скрытой «базы» сверху нет.
+      if (!this.game || !Array.isArray(this.game.buildings)) return 0;
       let built = 0;
       for (const b of this.game.buildings) {
         if (!b || b.level <= 0) continue;
@@ -1776,13 +1770,7 @@
         const ld = this.levelDef(b.type, b.level);
         if (ld && ld.capacity) built += ld.capacity;
       }
-      if (built <= 0) return 0;
-
-      const maxPossible = this.storageMaxForTH(cur, this.thLevel());
-      const base = Math.max(0, thMax - maxPossible);
-      // min защищает от старых сейвов со складами сверх лимита Цитадели:
-      // табличный максимум не превышаем, но и запасы не трогаем.
-      return Math.min(thMax, base + built);
+      return Math.max(0, built);
     },
 
     // Эффективная ёмкость одного склада: ровно его табличная ёмкость.
