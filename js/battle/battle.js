@@ -5840,16 +5840,19 @@
   }
 
   function goClanWar() {
-    const openWar = function () {
-      try {
-        if (Sky.UI && typeof Sky.UI.openClan === 'function') Sky.UI.openClan('war', { from: 'battle' });
-      } catch (e) { /* ignore */ }
-    };
+    try {
+      if (Sky.UI && typeof Sky.UI.openClan === 'function') {
+        if (Sky.UI.openClan('war', { from: 'battle' }) !== false) return;
+      }
+    } catch (e) { /* ignore */ }
     if (Sky.Scenes && Sky.Scenes.go) {
-      try { Sky.Scenes.go('village'); } catch (e) { console.warn('[battle] village', e); }
+      try {
+        const res = Sky.Scenes.go('clan', { view: 'war', from: 'battle' });
+        if (!res || res.ok !== false) return;
+      } catch (e) { console.warn('[battle] clan', e); }
+      try { Sky.Scenes.go('village'); return; } catch (e) { /* ignore */ }
     }
-    if (typeof setTimeout === 'function') setTimeout(openWar, 70);
-    else openWar();
+    goVillage();
   }
 
   function goMap() {

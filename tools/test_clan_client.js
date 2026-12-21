@@ -45,9 +45,10 @@ function flushTicks(n) {
   check('профиль: нет отдельной кнопки Клан/вызова openClan (вход в крепости)',
     !/data-act="clan"/.test(profile) && !/UI\.openClan/.test(profile) &&
     !/Sky\.Clan\.summary/.test(profile));
-  check('крепость: вход в клан и подкрепления в карточке здания (panels.js)',
-    /data-act="clan-open"/.test(panels) && /UI\.openClan\(/.test(panels) &&
-    /'home'/.test(panels) &&
+  check('крепость: вход в клан, чат и войну в карточке здания (panels.js)',
+    /data-act="clan-open"/.test(panels) && /data-act="clan-chat"/.test(panels) &&
+    /data-act="clan-war"/.test(panels) && /UI\.openClan\(/.test(panels) &&
+    /'home'/.test(panels) && /'chat'/.test(panels) && /'war'/.test(panels) &&
     /sky_fortress/.test(panels) && /fortress-collect/.test(panels) &&
     /reinforce-request/.test(panels) && /requestReinforce/.test(panels));
   check('econ: sky_fortress больше не скрыта', !/sky_fortress\.hidden\s*=\s*true/.test(econ));
@@ -55,12 +56,23 @@ function flushTicks(n) {
     /data-pg-action="open-clan"/.test(progress) &&
     /data-pg-action="open-clan-war"/.test(progress) &&
     /Sky\.Clan\.refreshIfStale/.test(progress));
-  check('UI клана: три вкладки Клан/Рейтинг/Война и экранирование',
+  check('UI клана: четыре вкладки Клан/Чат/Война/Рейтинг и экранирование',
     /data-clan-tab/.test(ui) && /'home', label: 'Клан'/.test(ui) &&
+    /'chat', label: 'Чат'/.test(ui) &&
     /'rating', label: 'Рейтинг'/.test(ui) && /'war', label: 'Война'/.test(ui) &&
     /function esc\(/.test(ui) && /\[&<>"\]/.test(ui) &&
     /esc\(a\.message\)/.test(ui) && /esc\(m\.text\)/.test(ui) &&
     /esc\(c\.description\)/.test(ui) && /esc\(c\.name\)/.test(ui));
+  check('UI клана: отдельная сцена clan (не модалка), back/Escape/платформенная кнопка',
+    /Scenes\.register\('clan'/.test(ui) && /clan-scene/.test(ui) &&
+    /data-clan-act="back"/.test(ui) && /Escape/.test(ui) &&
+    /_onPlatformBack/.test(ui) && /popstate/.test(ui) &&
+    !/UI\.modal\(/.test(ui));
+  check('UI клана: safe-area и prefers-reduced-motion в CSS сцены',
+    /var\(--safe-t\)/.test(ui) && /var\(--safe-b\)/.test(ui) &&
+    /env\(safe-area-inset-left,0px\)/.test(ui) &&
+    /env\(safe-area-inset-right,0px\)/.test(ui) &&
+    /prefers-reduced-motion:\s*reduce/.test(ui));
   check('UI клана: нет внешних ссылок/платежей (VK/TG/12+)',
     !/https?:\/\//.test(ui) && !/legal\.html/.test(ui) && !/target="_blank"/.test(ui) &&
     !/Prodamus|купить|подписк/i.test(ui));
@@ -114,10 +126,14 @@ function flushTicks(n) {
     /\.cl-roster label\{[^}]*padding:7px 8px[^}]*min-height:44px/.test(ui) &&
     /\.cl-roster input\{[^}]*width:22px;height:22px/.test(ui) &&
     /\.cl-msg small\{[^}]*font-size:11px/.test(ui) &&
-    /\.cl-chat\{max-height:min\(42vh,280px\)/.test(ui) &&
+    /\.cl-chat\{[^}]*max-height:min\(42vh,280px\)/.test(ui) &&
+    /\.cl-tab\{[^}]*min-height:52px/.test(ui) &&
     /\.cl-input:focus,\.cl-ta:focus,\.cl-sel:focus/.test(ui));
   check('бой: экран итогов войны — кнопка «Война кланов» вместо «В клан»',
     /addBtn\('Война кланов'/.test(battle) && !/addBtn\('В клан'/.test(battle));
+  check('бой: кнопка «Война кланов» открывает сцену клана на вкладке war',
+    /openClan\('war', \{ from: 'battle' \}\)/.test(battle) &&
+    /Scenes\.go\('clan', \{ view: 'war', from: 'battle' \}\)/.test(battle));
   check('UI клана: нет .valueOf в runAction/обработчиках',
     !/\.valueOf\b/.test(ui), (ui.match(/.{0,30}\.valueOf.{0,30}/) || [])[0]);
   check('UI клана: состояния загрузки/ошибки/рейтинга/войны присутствуют',
@@ -786,32 +802,17 @@ async function runUiTests() {
 
   function makeHarness(cfg) {
     const handlers = {};
+    const docHandlers = {};
+    const winHandlers = {};
     const intervals = new Map();
     const cleared = [];
     const focusCalls = [];
     let nextTimer = 1;
-    const bodyEl = {
-      innerHTML: '',
-      scrollTop: 0,
-      scrollHeight: 10,
-      isConnected: true,
-      addEventListener(type, fn) { handlers[type] = fn; },
-      contains() { return false; },
-      querySelector(sel) {
-        if (sel === '[data-clan-chat]') return { scrollTop: 0, scrollHeight: 10 };
-        if (sel.indexOf('[data-clan-tab=') === 0) {
-          const m = /data-clan-tab="([^"]+)"/.exec(sel);
-          const name = 'tab-' + (m ? m[1] : '');
-          return makeFocusEl(name);
-        }
-        if (sel.indexOf('[data-focus-key=') === 0 || sel.indexOf('[data-clan-act=') === 0 ||
-            sel.indexOf('[data-clan-donate-unit]') === 0 || sel === '.cl-donate' || sel === '.cl-confirm' ||
-            sel.indexOf('[data-clan-donate-note]') === 0) {
-          return makeFocusEl(sel);
-        }
-        return null;
-      }
-    };
+    let mounted = false;
+    let dockVisible = true;
+    let histState = null;
+    let histDepth = 0;
+
     function makeFocusEl(name) {
       return {
         disabled: false,
@@ -823,7 +824,73 @@ async function runUiTests() {
         getAttribute() { return null; }
       };
     }
-    let panel = null;
+    const chatEl = { scrollTop: 0, scrollHeight: 10 };
+    const bodyEl = {
+      innerHTML: '',
+      scrollTop: 0,
+      scrollHeight: 10,
+      isConnected: true,
+      setAttribute() {},
+      contains() { return false; },
+      querySelector(sel) {
+        if (sel === '[data-clan-chat]') return chatEl;
+        if (sel.indexOf('[data-clan-tab=') === 0) {
+          const m = /data-clan-tab="([^"]+)"/.exec(sel);
+          const name = 'tab-' + (m ? m[1] : '');
+          return makeFocusEl(name);
+        }
+        if (sel.indexOf('[data-focus-key=') === 0 || sel.indexOf('[data-clan-act=') === 0 ||
+            sel.indexOf('[data-clan-donate-unit]') === 0 || sel === '.cl-donate' || sel === '.cl-confirm' ||
+            sel.indexOf('[data-clan-donate-note]') === 0 || sel === '[data-clan-left]' ||
+            sel === '[data-clan-roster-count]' || sel.indexOf('[id="') === 0) {
+          return makeFocusEl(sel);
+        }
+        return null;
+      }
+    };
+    const headEl = { innerHTML: '' };
+    const sceneEl = {
+      isConnected: true,
+      addEventListener(type, fn) { handlers[type] = fn; },
+      removeEventListener(type, fn) { if (handlers[type] === fn) handlers[type] = null; },
+      contains() { return false; },
+      setAttribute() {}
+    };
+    let rootInner = '';
+    const sceneRoot = {
+      get innerHTML() { return rootInner; },
+      set innerHTML(v) { rootInner = String(v || ''); },
+      querySelector(sel) {
+        if (!rootInner) return null;
+        if (sel === '.clan-scene') return sceneEl;
+        if (sel === '[data-clan-head]') return headEl;
+        if (sel === '[data-clan-body]') return bodyEl;
+        return null;
+      }
+    };
+    const hudEl = { style: { display: '' } };
+    const doc = {
+      hidden: false,
+      activeElement: null,
+      addEventListener(type, fn) { docHandlers[type] = fn; },
+      removeEventListener(type, fn) { if (docHandlers[type] === fn) docHandlers[type] = null; },
+      getElementById(id) {
+        if (id === 'scene-ui') return sceneRoot;
+        if (id === 'hud') return hudEl;
+        return null;
+      },
+      querySelector() { return null; }
+    };
+    const historyObj = {
+      get state() { return histState; },
+      pushState(st) { histState = st; histDepth++; },
+      back() {
+        if (histDepth > 0) { histDepth--; histState = null; }
+        Promise.resolve().then(function () {
+          if (typeof winHandlers.popstate === 'function') winHandlers.popstate({});
+        });
+      }
+    };
     const ctx = {
       console,
       Promise,
@@ -834,38 +901,42 @@ async function runUiTests() {
       clearTimeout() {},
       requestAnimationFrame(fn) { fn(); return 0; },
       localStorage: { getItem() { return null; }, setItem() {}, removeItem() {} },
-      document: { activeElement: null, hidden: false, addEventListener() {} },
-      navigator: { onLine: true }
+      document: doc,
+      history: historyObj,
+      navigator: { onLine: true },
+      addEventListener(type, fn) { winHandlers[type] = fn; },
+      removeEventListener(type, fn) { if (winHandlers[type] === fn) winHandlers[type] = null; }
     };
     ctx.window = ctx;
-    const fakeState = cfg.state === undefined ? null : cfg.state;
+    const fakeStateRef = { value: cfg.state === undefined ? null : cfg.state };
     const fake = Object.assign({
       loading: false, error: '', lastSearch: null, lastRating: null,
       applied: null, refreshed: 0
     }, cfg);
+    Object.defineProperty(fake, 'state', {
+      get() { return fakeStateRef.value; },
+      set(v) { fakeStateRef.value = v; },
+      enumerable: true
+    });
     const toasts = [];
     const stateApi = { formatNumber: (n) => String(Math.floor(Number(n) || 0)) };
     if (cfg.game) stateApi.game = cfg.game;
     if (cfg.th != null) stateApi.thLevel = () => cfg.th;
     if (cfg.gems != null) stateApi.amount = (cur) => (cur === 'gems' ? cfg.gems : 0);
+    const busHandlers = {};
     ctx.Sky = {
       State: stateApi,
       Data: { units: cfg.units || {} },
       Audio: { play() {} },
-      Bus: { on() { return function () {}; }, emit() {} },
+      Bus: {
+        on(name, fn) { (busHandlers[name] = busHandlers[name] || []).push(fn); return function () {}; },
+        emit(name, payload) { (busHandlers[name] || []).slice().forEach(function (fn) { try { fn(payload); } catch (e) { /* ignore */ } }); }
+      },
       UI: {
         toast(text, kind) { toasts.push({ text: text, kind: kind }); }, _style() {}, _icon() { return ''; },
-        modal(opts) {
-          panel = {
-            isConnected: true,
-            opts: opts,
-            classList: { add() {} },
-            setAttribute() {},
-            querySelector(sel) { return sel === '.modal-body' ? bodyEl : null; }
-          };
-          return panel;
-        },
-        closeModal() { if (panel) panel.isConnected = false; }
+        closeModal() {}, closeSheet() {}, closeShop() {},
+        setDockVisible(v) { dockVisible = !!v; },
+        openProgress() { fake.progressOpened = (fake.progressOpened || 0) + 1; return true; }
       },
       Clan: {
         state() { return fake.state; },
@@ -881,8 +952,8 @@ async function runUiTests() {
         formatLeft(ms) { return String(ms) + 'мс'; },
         lastSearch() { return fake.lastSearch; },
         lastRating() { return fake.lastRating; },
-        search() { return Promise.resolve({ ok: true, clans: [] }); },
-        rating() { return Promise.resolve(fake.lastRating || { ok: true, clans: [] }); },
+        search(q) { fake.searchCalls = (fake.searchCalls || 0) + 1; return Promise.resolve(fake.searchRes || { ok: true, clans: [] }); },
+        rating() { fake.ratingCalls = (fake.ratingCalls || 0) + 1; return Promise.resolve(fake.lastRating || { ok: true, clans: [] }); },
         refresh() { fake.refreshed++; return Promise.resolve({ ok: true }); },
         apply(cid, msg) { fake.applied = [cid, msg]; return Promise.resolve(fake.applyRes || { ok: true }); },
         create(name, tag, desc) {
@@ -905,7 +976,11 @@ async function runUiTests() {
         disband() { return Promise.resolve({ ok: true }); },
         setRole() { return Promise.resolve({ ok: true }); },
         settings() { return Promise.resolve({ ok: true }); },
-        sendChat() { return Promise.resolve({ ok: true }); },
+        sendChat(text) {
+          if (!fake.sendChatCalls) fake.sendChatCalls = [];
+          fake.sendChatCalls.push(text);
+          return Promise.resolve({ ok: true });
+        },
         enterWar(roster) {
           if (!fake.enterWarCalls) fake.enterWarCalls = [];
           fake.enterWarCalls.push(roster);
@@ -942,8 +1017,19 @@ async function runUiTests() {
       }
     };
     vm.createContext(ctx);
+    vm.runInContext(read('js/core/scenes.js'), ctx, { filename: 'js/core/scenes.js' });
+    ctx.Sky.Scenes.register('village', {
+      enter() { sceneRoot.innerHTML = '<div class="village-stub">Деревня</div>'; },
+      exit() {}
+    });
     vm.runInContext(uiSource, ctx, { filename: 'js/ui/clan.js' });
-    return { ctx, UI: ctx.Sky.UI, Clan: ctx.Sky.Clan, bodyEl, handlers, intervals, cleared, focusCalls, fake, toasts };
+    const h = {
+      ctx, UI: ctx.Sky.UI, Clan: ctx.Sky.Clan, bodyEl, headEl, sceneEl, sceneRoot, hudEl, handlers, docHandlers, winHandlers,
+      intervals, cleared, focusCalls, fake, toasts, history: historyObj,
+      get dockVisible() { return dockVisible; },
+      scene() { return ctx.Sky.Scenes.currentName; }
+    };
+    return h;
   }
   function target(attrs) {
     return {
@@ -1091,7 +1177,7 @@ async function runUiTests() {
       chat: baseChat
     });
     const h = makeHarness({ state: st });
-    h.UI.openClan('home');
+    h.UI.openClan('chat');
     const html = h.bodyEl.innerHTML;
     check('UI подкрепления: вместимость, кнопка запроса, карточка request, donate/cancel, закрытый запрос',
       html.indexOf('Подкрепления: 4/20') >= 0 &&
@@ -1109,7 +1195,7 @@ async function runUiTests() {
       chat: [{ id: 'r2', kind: 'request', name: 'Я', role: 'leader', text: 'Нужны войска', at: 1797840000000, mine: true, open: true, remaining: 16 }]
     });
     const hm = makeHarness({ state: stMine });
-    hm.UI.openClan('home');
+    hm.UI.openClan('chat');
     check('UI подкрепления: свой открытый запрос — кнопка отмены в чате и заголовке',
       /data-clan-act="reinforce-cancel"/.test(hm.bodyEl.innerHTML) &&
       /data-request="r2"/.test(hm.bodyEl.innerHTML) &&
@@ -1122,7 +1208,7 @@ async function runUiTests() {
 
     const stNoF = clanStateWith({ fortress: { hasFortress: false, capacity: 20, used: 0, free: 20, garrison: [] } });
     const hnf = makeHarness({ state: stNoF });
-    hnf.UI.openClan('home');
+    hnf.UI.openClan('chat');
     check('UI подкрепления: без крепости кнопка запроса disabled с подписью',
       hnf.bodyEl.innerHTML.indexOf('Нужна Небесная крепость') >= 0 &&
       /disabled/.test(buttonTag(hnf.bodyEl.innerHTML, 'reinforce-request')),
@@ -1130,14 +1216,14 @@ async function runUiTests() {
 
     const stFull = clanStateWith({ fortress: { hasFortress: true, capacity: 20, used: 20, free: 0, garrison: [] } });
     const hf = makeHarness({ state: stFull });
-    hf.UI.openClan('home');
+    hf.UI.openClan('chat');
     check('UI подкрепления: полная крепость — кнопка disabled «Крепость полна»',
       hf.bodyEl.innerHTML.indexOf('Крепость полна') >= 0 &&
       /disabled/.test(buttonTag(hf.bodyEl.innerHTML, 'reinforce-request')),
       buttonTag(hf.bodyEl.innerHTML, 'reinforce-request'));
 
     const hr = makeHarness({ state: clanStateWith({ fortress: { hasFortress: true, capacity: 20, used: 4, free: 16, garrison: [] } }) });
-    hr.UI.openClan('home');
+    hr.UI.openClan('chat');
     click(hr, { 'data-clan-act': 'reinforce-request' });
     await flushTicks(2);
     check('UI подкрепления: reinforce-request вызывает C.requestReinforce',
@@ -1161,7 +1247,7 @@ async function runUiTests() {
       units: units,
       game: { resources: { gold: 0, elixir: 0, dark: 0, gems: 0 }, army: { knight: 10, archer: 0, giant: 2, hero: 1 } }
     });
-    h.UI.openClan('home');
+    h.UI.openClan('chat');
     click(h, { 'data-clan-act': 'reinforce-donate', 'data-request': 'r1' });
     let html = h.bodyEl.innerHTML;
     check('UI подкрепление: форма с именем получателя, селектом войск, max и подсказкой',
@@ -1202,7 +1288,7 @@ async function runUiTests() {
       game: { resources: { gold: 0, elixir: 0, dark: 0, gems: 0 }, army: { knight: 10, giant: 2 } }
     });
     h2.fake.donateRes = { ok: false, error: 'fortress_full', remaining: 2 };
-    h2.UI.openClan('home');
+    h2.UI.openClan('chat');
     click(h2, { 'data-clan-act': 'reinforce-donate', 'data-request': 'r1' });
     click(h2, { 'data-clan-act': 'donate-send', 'data-request': 'r1' });
     await flushTicks(2);
@@ -1213,14 +1299,14 @@ async function runUiTests() {
       { calls: h2.fake.donateCalls, hasForm: h2.bodyEl.innerHTML.indexOf('Подкрепление для Друг') });
 
     const h3 = makeHarness({ state: JSON.parse(JSON.stringify(st)), units: units, game: { resources: {}, army: {} } });
-    h3.UI.openClan('home');
+    h3.UI.openClan('chat');
     click(h3, { 'data-clan-act': 'reinforce-donate', 'data-request': 'r1' });
     check('UI подкрепление: без войск — сообщение и кнопка отмены',
       h3.bodyEl.innerHTML.indexOf('В армии нет войск для подкрепления') >= 0 &&
       /data-clan-act="donate-cancel"/.test(h3.bodyEl.innerHTML));
 
     const h5 = makeHarness({ state: JSON.parse(JSON.stringify(st)), units: units, game: { resources: {}, army: { knight: 10 } } });
-    h5.UI.openClan('home');
+    h5.UI.openClan('chat');
     click(h5, { 'data-clan-act': 'reinforce-donate', 'data-request': 'r1' });
     click(h5, { 'data-clan-act': 'donate-cancel' });
     check('UI подкрепление: donate-cancel закрывает форму',
@@ -1231,7 +1317,7 @@ async function runUiTests() {
       units: units,
       game: { resources: {}, army: { knight: 10 } }
     });
-    h4.UI.openClan('home');
+    h4.UI.openClan('chat');
     click(h4, { 'data-clan-act': 'reinforce-donate', 'data-request': 'r1' });
     check('UI подкрепление: клик по «Отправить войска» фокусирует форму и скроллит к ней',
       h4.focusCalls.some(f => f.name === '[data-clan-donate-unit]') &&
@@ -1474,7 +1560,7 @@ async function runUiTests() {
       chat: msgs
     });
     const h = makeHarness({ state: st });
-    h.UI.openClan('home');
+    h.UI.openClan('chat');
     const html = h.bodyEl.innerHTML;
     const pinIdx = html.indexOf('class="cl-req-pin"');
     const chatIdx = html.indexOf('data-clan-chat');
@@ -1516,7 +1602,7 @@ async function runUiTests() {
       chat: [{ id: 'r1', kind: 'request', name: 'Друг', role: 'officer', text: 'Нужны войска', at: 1797840000000, mine: false, open: true, remaining: 5 }]
     });
     const h = makeHarness({ state: st, units: units, game: { resources: {}, army: { knight: 10 } } });
-    h.UI.openClan('home');
+    h.UI.openClan('chat');
     click(h, { 'data-clan-act': 'reinforce-donate', 'data-request': 'r1' });
     const html = h.bodyEl.innerHTML;
     check('UI донат: форма выше ленты чата, заголовок с именем получателя',
@@ -1844,5 +1930,258 @@ async function runUiTests() {
     check('UI война: тост о начале войны не повторяется',
       h.toasts.filter(t => t.text === 'Соперник найден — война началась!').length === 1,
       h.toasts);
+  }
+
+  /* Сцена clan: регистрация, вкладки, входы, back/Escape/платформа/история, HUD */
+  function keydown(h, attrs, key) {
+    const t = target(attrs || {});
+    t.closest = function (sel) { return sel.indexOf('data-clan-tab') >= 0 && Object.prototype.hasOwnProperty.call(attrs, 'data-clan-tab') ? this : null; };
+    h.handlers.keydown({ key: key, target: t, preventDefault() {}, stopPropagation() {} });
+  }
+  {
+    const matchState = {
+      finalized: false, outcome: null, pointsSelf: 2, pointsOpponent: 1,
+      inRoster: true, canAttack: true, attacksToday: 0, attacksLeftToday: 5,
+      myStats: { points: 2, attacks: 1 },
+      opponent: { tag: 'ENEMY', name: 'Враги' },
+      defenders: [{ mirrorId: 'd1', name: 'Цель', th: 4, trophies: 10, lostPoints: 0, attacksToday: 0, attackedByMeToday: false, mirrorLimitPerDay: 10 }],
+      log: []
+    };
+    const st = clanStateWith({
+      applications: [{ id: 'a1', name: 'Новичок', message: 'msg', at: 1 }],
+      chat: [
+        { id: 'r1', kind: 'request', name: 'Друг', role: 'officer', text: 'Нужны войска', at: 1797840000000, mine: false, open: true, remaining: 5 },
+        { id: 'm1', name: 'Я', role: 'leader', text: 'Привет', at: 1797840000000 }
+      ],
+      fortress: { hasFortress: true, capacity: 20, used: 2, free: 18, garrison: [] },
+      war: { seasonId: 's1', startsAt: 1, endsAt: 9999999999999, days: 10, now: 1797840000000,
+        phase: 'active', maxRoster: 20, maxAttacksPerDay: 5, mirrorLimitPerDay: 10,
+        entered: true, waiting: false, inRoster: true, matched: true, roster: ['m_1'], match: matchState, warDisabled: false }
+    });
+    const h = makeHarness({ state: st, lastRating: { ok: true, clans: [
+      { rank: 1, id: 'c_1', tag: 'WOLF', name: 'Волки', members: 1, maxMembers: 100, rating: 1000, points: 3 }
+    ] } });
+    check('сцена clan зарегистрирована в Sky.Scenes', !!h.ctx.Sky.Scenes.map.clan && typeof h.ctx.Sky.Scenes.map.clan.enter === 'function');
+    const opened = h.UI.openClan('home');
+    check('openClan(home) открывает сцену clan, а не модалку',
+      opened === true && h.scene() === 'clan' && h.ctx.Sky.Scenes.currentName === 'clan' &&
+      h.UI._clanIsOpen() === true);
+    check('сцена скрывает HUD и док, показывает шапку с названием, ролью и кнопкой Назад',
+      h.hudEl.style.display === 'none' && h.dockVisible === false &&
+      h.headEl.innerHTML.indexOf('Назад') >= 0 &&
+      h.headEl.innerHTML.indexOf('[WOLF] Волки') >= 0 &&
+      h.headEl.innerHTML.indexOf('Лидер') >= 0 && h.headEl.innerHTML.indexOf('Рейтинг 1000') >= 0);
+    const html = h.bodyEl.innerHTML;
+    check('4 вкладки и бейджи (заявки, запросы подкрепления, война)',
+      /data-clan-tab="home"/.test(html) && /data-clan-tab="chat"/.test(html) &&
+      /data-clan-tab="war"/.test(html) && /data-clan-tab="rating"/.test(html) &&
+      /aria-label="Клан, Заявки: 1"/.test(html) &&
+      /aria-label="Чат, Запросы подкрепления: 1"/.test(html) &&
+      /aria-label="Война кланов, Война идёт"/.test(html) &&
+      /cl-tab-badge-dot/.test(html));
+    check('на главной есть быстрый переход в чат и войну и поиск по составу',
+      /data-clan-tab="chat"[^>]*data-focus-key="clan-home-chat"/.test(html) &&
+      /data-clan-tab="war"[^>]*data-focus-key="clan-home-war"/.test(html) &&
+      /data-clan-input="memberQ"/.test(html));
+    click(h, { 'data-clan-tab': 'chat' });
+    check('переключение на вкладку Чат рендерит чат и подкрепления, фокус на вкладке',
+      h.ctx.Sky.Scenes.map.clan.tab() === 'chat' &&
+      h.bodyEl.innerHTML.indexOf('Чат клана') >= 0 &&
+      h.bodyEl.innerHTML.indexOf('Подкрепления: 2/20') >= 0 &&
+      h.bodyEl.innerHTML.indexOf('Просят подкрепление: 1') >= 0 &&
+      h.focusCalls.some(f => f.name === 'tab-chat' && f.opts && f.opts.preventScroll === true));
+    click(h, { 'data-clan-tab': 'war' });
+    check('вкладка Война показывает матч и зеркала',
+      h.ctx.Sky.Scenes.map.clan.tab() === 'war' &&
+      h.bodyEl.innerHTML.indexOf('Зеркала соперника') >= 0 &&
+      h.bodyEl.innerHTML.indexOf('Осталось атак сегодня: 5 из 5') >= 0);
+    click(h, { 'data-clan-tab': 'rating' });
+    check('вкладка Рейтинг загружает рейтинг и показывает свой клан',
+      h.ctx.Sky.Scenes.map.clan.tab() === 'rating' &&
+      h.bodyEl.innerHTML.indexOf('Твой клан: #1 из 1') >= 0 &&
+      h.bodyEl.innerHTML.indexOf('[WOLF] Волки') >= 0);
+    keydown(h, { 'data-clan-tab': 'rating' }, 'Home');
+    check('клавиатура Home переключает на первую вкладку', h.ctx.Sky.Scenes.map.clan.tab() === 'home');
+    keydown(h, { 'data-clan-tab': 'home' }, 'End');
+    check('клавиатура End переключает на последнюю вкладку', h.ctx.Sky.Scenes.map.clan.tab() === 'rating');
+    keydown(h, { 'data-clan-tab': 'rating' }, 'ArrowLeft');
+    check('клавиатура ArrowLeft переключает на предыдущую вкладку', h.ctx.Sky.Scenes.map.clan.tab() === 'war');
+    keydown(h, { 'data-clan-tab': 'war' }, 'ArrowRight');
+    check('клавиатура ArrowRight переключает на следующую вкладку', h.ctx.Sky.Scenes.map.clan.tab() === 'rating');
+
+    bodyScrollTest(h);
+
+    click(h, { 'data-clan-act': 'back' });
+    check('кнопка Назад закрывает сцену и возвращает в деревню',
+      h.scene() === 'village' && h.UI._clanIsOpen() === false &&
+      h.hudEl.style.display === '' && h.dockVisible === true &&
+      h.intervals.size === 0 && h.cleared.length >= 2 &&
+      h.handlers.click == null && h.docHandlers.keydown == null);
+  }
+  function bodyScrollTest(h) {
+    click(h, { 'data-clan-tab': 'home' });
+    h.bodyEl.scrollTop = 120;
+    h.UI._clanRefresh();
+    check('скролл сохраняется при перерисовке', h.bodyEl.scrollTop === 120, h.bodyEl.scrollTop);
+    click(h, { 'data-clan-tab': 'chat' });
+    check('при смене вкладки скролл сбрасывается на верх', h.bodyEl.scrollTop === 0, h.bodyEl.scrollTop);
+    click(h, { 'data-clan-tab': 'home' });
+    check('при возврате на вкладку скролл восстанавливается', h.bodyEl.scrollTop === 120, h.bodyEl.scrollTop);
+  }
+
+  /* Входы из крепости/Прогресса, возврат по opts.from */
+  {
+    const st = clanStateWith({});
+    const h = makeHarness({ state: st });
+    h.UI.openClan('war', { from: 'progress' });
+    check('openClan(war, {from:progress}) открывает сцену на вкладке Война',
+      h.scene() === 'clan' && h.ctx.Sky.Scenes.map.clan.tab() === 'war');
+    h.UI.closeClan(true);
+    check('возврат из сцены, открытой из Прогресса: деревня + открыт Прогресс',
+      h.scene() === 'village' && h.fake.progressOpened === 1 && h.UI._clanIsOpen() === false);
+
+    const h2 = makeHarness({ state: st });
+    h2.UI.openClan('chat', { from: 'fortress' });
+    check('вход из крепости в чат открывает вкладку Чат',
+      h2.ctx.Sky.Scenes.map.clan.tab() === 'chat' &&
+      h2.bodyEl.innerHTML.indexOf('Чат клана') >= 0);
+    h2.UI.closeClan(true);
+    check('возврат из крепости ведёт в деревню без открытия Прогресса',
+      h2.scene() === 'village' && !h2.fake.progressOpened);
+
+    const h3 = makeHarness({ state: st });
+    h3.UI.openClan('unknown-view');
+    check('неизвестный view маппится на общую вкладку Клан',
+      h3.ctx.Sky.Scenes.map.clan.tab() === 'home');
+    h3.UI.openClan('rating');
+    check('повторный openClan переключает вкладку без дубля таймеров',
+      h3.ctx.Sky.Scenes.map.clan.tab() === 'rating' && h3.intervals.size === 2);
+    h3.UI.closeClan(true);
+    check('после повторного открытия таймеры остановлены', h3.intervals.size === 0);
+  }
+
+  /* Платформенная кнопка «Назад», Escape, свайп, история браузера */
+  {
+    const st = clanStateWith({ applications: [{ id: 'a1', name: 'Новичок', message: 'msg', at: 1 }] });
+    const h = makeHarness({ state: st });
+    h.UI.openClan('home');
+    check('история: при входе в сцену добавлена запись pushState',
+      h.history.state && h.history.state.skyScene === 'clan');
+    h.history.back();
+    await flushTicks(2);
+    check('системная кнопка «Назад» браузера (popstate) закрывает сцену в деревню',
+      h.scene() === 'village' && h.UI._clanIsOpen() === false);
+
+    const h2 = makeHarness({ state: st });
+    h2.UI.openClan('home');
+    const backRes = h2.UI._onPlatformBack();
+    check('платформенная кнопка «Назад» (VK/TG) закрывает сцену',
+      backRes === true && h2.scene() === 'village' && h2.UI._clanIsOpen() === false);
+    check('после закрытия платформенный back не перехватывается сценой',
+      !h2.UI._onPlatformBack());
+
+    const h3 = makeHarness({ state: st });
+    h3.UI.openClan('home');
+    click(h3, { 'data-clan-act': 'reject', 'data-app': 'a1' });
+    check('до подтверждения отклонения открыт inline-confirm',
+      h3.bodyEl.innerHTML.indexOf('class="cl-confirm"') >= 0);
+    h3.docHandlers.keydown({ key: 'Escape', defaultPrevented: false, preventDefault() {}, stopPropagation() {} });
+    check('Escape сначала отменяет inline-подтверждение, не закрывая сцену',
+      h3.scene() === 'clan' && h3.UI._clanIsOpen() === true &&
+      h3.bodyEl.innerHTML.indexOf('class="cl-confirm"') < 0);
+    h3.docHandlers.keydown({ key: 'Escape', defaultPrevented: false, preventDefault() {}, stopPropagation() {} });
+    check('повторный Escape закрывает сцену в деревню',
+      h3.scene() === 'village' && h3.UI._clanIsOpen() === false);
+
+    const h4 = makeHarness({ state: st });
+    h4.UI.openClan('home');
+    h4.handlers.touchstart({ touches: [{ clientX: 12, clientY: 240 }] });
+    h4.handlers.touchend({ changedTouches: [{ clientX: 120, clientY: 250 }] });
+    check('свайп от левого края вправо закрывает сцену',
+      h4.scene() === 'village' && h4.UI._clanIsOpen() === false);
+
+    const h5 = makeHarness({ state: st });
+    h5.UI.openClan('home');
+    h5.handlers.touchstart({ touches: [{ clientX: 200, clientY: 240 }] });
+    h5.handlers.touchend({ changedTouches: [{ clientX: 320, clientY: 250 }] });
+    check('свайп не от левого края не закрывает сцену', h5.scene() === 'clan');
+  }
+
+  /* Чат без клана, поиск/чат по Enter, клавиатура, polling по активной вкладке */
+  {
+    const noClanSt = {
+      ok: true, now: 1797840000000, clan: null, role: null, memberId: null,
+      can: { manage: false, editProfile: false, editName: false, officers: false, war: false, chat: false },
+      applications: [], invites: [], chat: [], rating: null, lastWar: null,
+      war: { seasonId: 's1', startsAt: 1, endsAt: 9999999999999, days: 10, now: 1797840000000,
+        phase: 'active', entered: false, waiting: false, matched: false, roster: [], match: null, warDisabled: false }
+    };
+    const h = makeHarness({ state: noClanSt });
+    h.UI.openClan('chat');
+    check('вкладка Чат без клана показывает объяснение и переход к поиску/созданию',
+      h.bodyEl.innerHTML.indexOf('Чат клана доступен после вступления в клан или создания своего клана.') >= 0 &&
+      /data-clan-tab="home"[^>]*data-focus-key="clan-chat-home"/.test(h.bodyEl.innerHTML));
+    click(h, { 'data-clan-tab': 'home' });
+    input(h, { 'data-clan-input': 'searchQ', value: 'Волк' });
+    keydown(h, { 'data-clan-input': 'searchQ' }, 'Enter');
+    await flushTicks(2);
+    check('Enter в поле поиска запускает C.search', h.fake.searchCalls === 1, h.fake.searchCalls);
+
+    const st = clanStateWith({});
+    const h2 = makeHarness({ state: st, lastRating: { ok: true, clans: [] } });
+    h2.UI.openClan('chat');
+    h2.fake.refreshed = 0;
+    const pollChat = Array.from(h2.intervals.values()).find(x => x.ms === 6000);
+    pollChat.fn();
+    await flushTicks(2);
+    check('polling на вкладке Чат обновляет состояние клана', h2.fake.refreshed >= 1);
+    input(h2, { 'data-clan-input': 'chatText', value: 'Привет' });
+    keydown(h2, { 'data-clan-input': 'chatText' }, 'Enter');
+    await flushTicks(2);
+    check('Enter в поле сообщения отправляет его в чат',
+      h2.fake.sendChatCalls && h2.fake.sendChatCalls[0] === 'Привет', h2.fake.sendChatCalls);
+
+    h2.UI.openClan('rating');
+    await flushTicks(2);
+    h2.fake.ratingCalls = 0; h2.fake.refreshed = 0;
+    const pollRating = Array.from(h2.intervals.values()).find(x => x.ms === 6000);
+    pollRating.fn();
+    await flushTicks(2);
+    check('polling на вкладке Рейтинг обновляет рейтинг, а не состояние клана',
+      h2.fake.ratingCalls >= 1 && h2.fake.refreshed === 0,
+      { rating: h2.fake.ratingCalls, refreshed: h2.fake.refreshed });
+    h2.UI.closeClan(true);
+    check('после выхода со сцены интервалы очищены', h2.intervals.size === 0);
+  }
+
+  /* Состав: поиск и группировка по ролям, XSS в шапке */
+  {
+    const bad = '<img src=x onerror=alert(1)>';
+    const st = clanStateWith({
+      clan: { id: 'c_1', name: bad, tag: '<svg>', description: 'Клан', rating: 1000, maxMembers: 100,
+        members: [
+          { id: 'm_1', name: 'ЛидерОдин', role: 'leader', joinedAt: 1 },
+          { id: 'm_2', name: 'ОфицерДва', role: 'officer', joinedAt: 1 },
+          { id: 'm_3', name: 'БоецТри', role: 'member', joinedAt: 1 }
+        ] }
+    });
+    const h = makeHarness({ state: st });
+    h.UI.openClan('home');
+    let html = h.bodyEl.innerHTML;
+    check('состав сгруппирован по ролям (лидер/офицеры/участники)',
+      html.indexOf('Лидер · 1') >= 0 && html.indexOf('Офицеры · 1') >= 0 &&
+      html.indexOf('Участники · 1') >= 0 &&
+      html.indexOf('ЛидерОдин') >= 0 && html.indexOf('ОфицерДва') >= 0 && html.indexOf('БоецТри') >= 0);
+    check('шапка экранирует название и тег клана',
+      h.headEl.innerHTML.indexOf('<img') < 0 && h.headEl.innerHTML.indexOf('<svg>') < 0 &&
+      h.headEl.innerHTML.indexOf('&lt;img src=x onerror=alert(1)&gt;') >= 0 &&
+      h.headEl.innerHTML.indexOf('&lt;svg&gt;') >= 0);
+    input(h, { 'data-clan-input': 'memberQ', value: 'Офицер' });
+    html = h.bodyEl.innerHTML;
+    check('поиск по составу фильтрует участников',
+      html.indexOf('ОфицерДва') >= 0 && html.indexOf('БоецТри') < 0 && html.indexOf('ЛидерОдин') < 0);
+    input(h, { 'data-clan-input': 'memberQ', value: 'НетТакого' });
+    check('пустой результат поиска по составу показывает подсказку',
+      h.bodyEl.innerHTML.indexOf('Никого не найдено. Попробуй другой запрос.') >= 0);
   }
 }

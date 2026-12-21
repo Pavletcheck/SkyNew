@@ -3318,7 +3318,7 @@
           '<span>' + esc(reqLabel) + '</span></button>';
         const chatLabel = openIncoming > 0 ? 'Открыть чат (' + fmt(openIncoming) + ')'
           : (openReq ? 'Открыть чат' : 'Чат клана');
-        const chatBtn = '<button type="button" class="btn btn-dark fort-btn" data-act="clan-open">' +
+        const chatBtn = '<button type="button" class="btn btn-dark fort-btn" data-act="clan-chat">' +
           icon('shield') + '<span>' + esc(chatLabel) + '</span></button>';
         html.push('<div class="fort-btns">' + reqBtn + chatBtn + '</div>');
         if (openReq) {
@@ -3643,10 +3643,10 @@
           }
           return;
         }
-        if (act === 'clan-open' || act === 'clan-war') {
+        if (act === 'clan-open' || act === 'clan-war' || act === 'clan-chat') {
           sfx('click');
           UI.closeSheet(true);
-          const view = act === 'clan-war' ? 'war' : 'home';
+          const view = act === 'clan-war' ? 'war' : (act === 'clan-chat' ? 'chat' : 'home');
           if (typeof UI.openClan === 'function') {
             try { UI.openClan(view, { from: 'fortress' }); return; } catch (e) { /* fallback ниже */ }
           }

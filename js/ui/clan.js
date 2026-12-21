@@ -1,5 +1,6 @@
-/* SkyNew — UI клана: вкладки «Клан», «Рейтинг», «Война».
- * Одна модалка .clan-modal; сервер — источник истины (Sky.Clan). */
+/* SkyNew — сцена клана: вкладки «Клан», «Чат», «Война», «Рейтинг».
+ * Полноэкранная сцена Scenes('clan'); сервер — источник истины (Sky.Clan).
+ * Публичный API: Sky.UI.openClan(view, opts) / closeClan() / _clanIsOpen(). */
 (function () {
   'use strict';
   window.Sky = window.Sky || {};
@@ -58,15 +59,26 @@
     return out;
   }
 
-  let modalEl = null;
+  const TABS = [
+    { id: 'home', label: 'Клан', icon: '#i-shield' },
+    { id: 'chat', label: 'Чат', icon: '#i-people' },
+    { id: 'war', label: 'Война', icon: '#i-swords' },
+    { id: 'rating', label: 'Рейтинг', icon: '#i-cup' }
+  ];
+  const TAB_ORDER = ['home', 'chat', 'war', 'rating'];
+
+  let sceneEl = null;
+  let headEl = null;
   let bodyEl = null;
   let activeTab = 'home';
+  let returnFrom = '';
   let refreshQueued = false;
   let pollTimer = null;
   let tickTimer = null;
   let busBound = false;
   let actionBusy = false;
   let lastBodyHTML = '';
+  let lastHeadHTML = '';
   let lastChatSig = '';
   let ratingSeq = 0;
   let ratingPromise = null;
@@ -77,6 +89,16 @@
   let warPrevWaiting = false;
   let warPrevMatched = false;
   let warNotifiedKey = '';
+  let hudPrevDisplay = null;
+  let chromeHidden = false;
+  let historyPushed = false;
+  let reopenPending = false;
+  let docKeyBound = false;
+  let swipeBound = false;
+  let popBound = false;
+  let touchStart = null;
+  let resetScrollOnRender = false;
+  const tabScroll = {};
   const ui = {
     createName: '', createTag: '', createDesc: '', createError: '',
     searchQ: '', searchLoading: false, searchError: '',
@@ -85,6 +107,7 @@
     editProfile: false,
     editName: '', editTag: '', editDesc: '',
     inviteName: '',
+    memberQ: '',
     confirm: null,
     roster: null, rosterAuto: false,
     ratingLoading: false,
@@ -104,6 +127,7 @@
       ui.chatText = '';
       ui.applyMsg = '';
       ui.inviteName = '';
+      ui.memberQ = '';
     }
     ui.createError = '';
     ui.searchLoading = false; ui.searchError = '';
@@ -122,6 +146,12 @@
     ui.busyAct = ''; ui.focusDonate = false;
     pendingConfirmFocus = false;
     warPrevWaiting = false; warPrevMatched = false; warNotifiedKey = '';
+    seasonEndedKey = '';
+  }
+
+  function normalizeTab(view) {
+    if (view === 'rating' || view === 'war' || view === 'chat') return view;
+    return 'home';
   }
 
   /* ---------- статус загрузки/авторизации/ошибки клана ---------- */
@@ -170,73 +200,157 @@
   /* ---------- стили ---------- */
   if (typeof UI._style === 'function') {
     UI._style('clan', [
-      '.clan-modal .modal-body{padding-bottom:14px;}',
-      '.cl-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0 0 10px;}',
-      '.cl-tab{min-height:48px;border-radius:14px;border:3px solid var(--line);background:#22304d;color:var(--dim);',
-      '  font:inherit;font-size:14px;font-weight:900;display:flex;align-items:center;justify-content:center;gap:5px;cursor:pointer;min-width:0;position:relative;}',
+      '/* Сцена клана */',
+      '.clan-scene{position:absolute;inset:0;display:flex;flex-direction:column;overflow:hidden;',
+      '  background:radial-gradient(900px 420px at 50% -10%,rgba(95,214,255,.18),transparent 62%),',
+      '    radial-gradient(700px 420px at 100% 112%,rgba(255,207,87,.11),transparent 60%),',
+      '    linear-gradient(180deg,#1b2946 0%,#14203a 48%,#0f1729 100%);',
+      '  color:var(--text);isolation:isolate;touch-action:manipulation;}',
+      '.clan-bg{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0;}',
+      '.clan-bg i{position:absolute;border-radius:50%;pointer-events:none;',
+      '  background:radial-gradient(circle at 40% 35%,rgba(120,170,255,.20),rgba(120,170,255,0) 70%);',
+      '  animation:cl-float 16s ease-in-out infinite alternate;}',
+      '.clan-bg i:nth-child(1){width:240px;height:240px;left:-70px;top:10%;}',
+      '.clan-bg i:nth-child(2){width:190px;height:190px;right:-50px;top:38%;animation-duration:21s;}',
+      '.clan-bg i:nth-child(3){width:280px;height:280px;left:30%;bottom:-150px;animation-duration:26s;}',
+      '@keyframes cl-float{from{transform:translate3d(0,0,0);}to{transform:translate3d(18px,-14px,0);}}',
+      '.clan-head{position:relative;z-index:3;flex:none;width:100%;max-width:780px;margin:0 auto;display:flex;align-items:center;gap:8px;',
+      '  padding:calc(8px + var(--safe-t)) calc(10px + env(safe-area-inset-right,0px)) 6px calc(10px + env(safe-area-inset-left,0px));}',
+      '.clan-back{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:46px;min-width:46px;padding:0 10px;',
+      '  border-radius:15px;border:2px solid var(--line);background:linear-gradient(180deg,#46588a,#2b3a5b);color:#f3f6ff;',
+      '  font:inherit;font-size:13px;cursor:pointer;box-shadow:0 4px 0 rgba(0,0,0,.32);}',
+      '.clan-back:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.32);}',
+      '.clan-back-ic{font-size:26px;line-height:1;margin-top:-4px;font-weight:900;color:#ffe9a8;}',
+      '.clan-back-lbl{white-space:nowrap;}',
+      '.clan-head-txt{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px;padding:6px 12px;border-radius:16px;',
+      '  border:1px solid rgba(255,255,255,.08);background:linear-gradient(180deg,rgba(48,66,104,.94),rgba(27,40,68,.94));',
+      '  box-shadow:0 4px 0 rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.06);}',
+      '.clan-head-txt b{font-size:17px;line-height:1.15;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
+      '.clan-head-txt span{font-size:11px;font-weight:700;color:#b9c7e2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
+      '.clan-icon-btn{flex:none;width:46px;height:46px;min-width:46px;padding:0;border-radius:15px;border:2px solid var(--line);',
+      '  background:linear-gradient(180deg,#46588a,#2b3a5b);display:flex;align-items:center;justify-content:center;cursor:pointer;',
+      '  box-shadow:0 4px 0 rgba(0,0,0,.32);}',
+      '.clan-icon-btn:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.32);}',
+      '.clan-icon-btn svg{width:23px;height:23px;}',
+      '.clan-body{position:relative;z-index:2;flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;',
+      '  overscroll-behavior:contain;touch-action:pan-y;outline:none;scrollbar-width:thin;scrollbar-color:#4a5f8f transparent;',
+      '  padding:0 calc(10px + env(safe-area-inset-right,0px)) calc(20px + var(--safe-b)) calc(10px + env(safe-area-inset-left,0px));}',
+      '.clan-tabs{position:sticky;top:0;z-index:6;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;',
+      '  max-width:760px;margin:0 auto;padding:8px 0 10px;',
+      '  background:linear-gradient(180deg,rgba(20,31,54,.98) 72%,rgba(20,31,54,0));}',
+      '.cl-tab{position:relative;min-height:52px;min-width:0;padding:4px 2px;border-radius:15px;border:2px solid rgba(15,23,41,.9);',
+      '  background:linear-gradient(180deg,#2d3d61,#22304d);color:#b9c7e2;font:inherit;font-size:13px;font-weight:900;',
+      '  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer;',
+      '  box-shadow:0 3px 0 rgba(0,0,0,.28);transition:transform .08s ease,background .15s ease,color .15s ease;}',
       '.cl-tab svg{width:20px;height:20px;flex:none;}',
-      '.cl-tab.on{background:linear-gradient(180deg,#ffe28a,var(--accent-2));color:#3a2a00;border-color:#ffe9a8;}',
-      '.cl-tab-badge{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 4px;',
-      '  border-radius:999px;background:#e5533d;color:#fff;font-size:11px;font-weight:900;line-height:1;}',
-      '.cl-card{border-radius:16px;border:2px solid rgba(255,255,255,.1);background:rgba(0,0,0,.22);padding:10px;margin:0 0 9px;overflow-wrap:anywhere;}',
-      '.cl-card h4{margin:0 0 7px;font-size:15px;color:#ffe9a8;display:flex;align-items:center;gap:6px;}',
-      '.cl-card h4 svg{width:20px;height:20px;flex:none;}',
-      '.cl-note{font-size:12px;color:var(--dim);line-height:1.3;margin:4px 0 7px;overflow-wrap:anywhere;}',
-      '.cl-field{display:flex;flex-direction:column;gap:4px;margin:0 0 7px;}',
-      '.cl-field label{font-size:12px;color:var(--dim);font-weight:800;}',
-      '.cl-input,.cl-ta,.cl-sel{width:100%;box-sizing:border-box;border-radius:12px;border:2px solid var(--line);',
-      '  background:rgba(0,0,0,.3);color:var(--text);font:inherit;font-size:16px;padding:8px 10px;min-height:44px;}',
-      '.cl-ta{min-height:64px;resize:vertical;line-height:1.3;}',
-      '.cl-input:focus,.cl-ta:focus,.cl-sel:focus{outline:2px solid var(--accent);outline-offset:0;}',
-      '.cl-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;}',
-      '.cl-row .btn{min-height:44px;padding:4px 10px;font-size:13px;line-height:1.1;flex:1 1 auto;white-space:normal;}',
-      '.cl-member{display:flex;gap:7px;align-items:center;padding:6px 7px;border-radius:12px;background:rgba(0,0,0,.2);margin:0 0 5px;flex-wrap:wrap;}',
+      '.cl-tab > span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
+      '.cl-tab:active{transform:translateY(2px);}',
+      '.cl-tab.on{background:linear-gradient(180deg,#ffe28a,var(--accent-2));color:#3a2a00;border-color:#ffe9a8;',
+      '  box-shadow:0 4px 0 rgba(0,0,0,.3),0 0 18px rgba(255,207,87,.22);}',
+      '.cl-tab-badge{position:absolute;top:3px;right:5px;display:inline-flex;align-items:center;justify-content:center;',
+      '  min-width:18px;height:18px;padding:0 4px;border-radius:999px;background:#e5533d;color:#fff;font-size:11px;font-weight:900;',
+      '  line-height:1;border:2px solid #1b2946;box-shadow:0 1px 3px rgba(0,0,0,.35);}',
+      '.cl-tab-badge-dot{background:linear-gradient(180deg,#ffe28a,#ffb01f);color:#3a2a00;}',
+      '.cl-panel{max-width:760px;margin:0 auto;animation:cl-panel-in .18s ease-out both;}',
+      '@keyframes cl-panel-in{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:none;}}',
+      '.cl-card{position:relative;border-radius:18px;border:1px solid rgba(255,255,255,.09);',
+      '  background:linear-gradient(180deg,rgba(47,64,102,.88),rgba(28,41,69,.92));padding:12px;margin:0 0 10px;',
+      '  overflow-wrap:anywhere;box-shadow:0 4px 0 rgba(0,0,0,.18),inset 0 1px 0 rgba(255,255,255,.05);}',
+      '.cl-hero{background:linear-gradient(135deg,rgba(60,84,132,.94),rgba(28,43,76,.95) 62%);border-color:rgba(255,207,87,.26);}',
+      '.cl-hero-desc{font-size:13px;line-height:1.35;color:#d7e2f7;margin:0 0 8px;white-space:pre-line;overflow-wrap:anywhere;}',
+      '.cl-card h4{margin:0 0 8px;font-size:15px;color:#ffe9a8;display:flex;align-items:center;gap:7px;line-height:1.2;}',
+      '.cl-card h4 svg{width:21px;height:21px;flex:none;}',
+      '.cl-note{font-size:12.5px;color:#b9c7e2;line-height:1.4;margin:4px 0 7px;overflow-wrap:anywhere;}',
+      '.cl-note b{color:#fff;}',
+      '.cl-field{display:flex;flex-direction:column;gap:4px;margin:0 0 8px;}',
+      '.cl-field label{font-size:12px;color:#b9c7e2;font-weight:800;line-height:1.25;}',
+      '.cl-input,.cl-ta,.cl-sel{width:100%;box-sizing:border-box;border-radius:13px;border:2px solid rgba(15,23,41,.9);',
+      '  background:rgba(8,14,27,.5);color:var(--text);font:inherit;font-size:16px;padding:9px 11px;min-height:46px;',
+      '  box-shadow:inset 0 2px 5px rgba(0,0,0,.25);}',
+      '.cl-ta{min-height:70px;resize:vertical;line-height:1.3;}',
+      '.cl-input::placeholder,.cl-ta::placeholder{color:#7f90b0;}',
+      '.cl-input:focus,.cl-ta:focus,.cl-sel:focus{outline:2px solid var(--accent);outline-offset:0;border-color:#ffe9a8;}',
+      '.cl-row{display:flex;gap:7px;flex-wrap:wrap;align-items:center;}',
+      '.cl-row .btn{min-height:46px;padding:6px 12px;font-size:14px;line-height:1.15;flex:1 1 auto;white-space:normal;',
+      '  border-radius:14px;border-width:2px;box-shadow:0 3px 0 rgba(0,0,0,.28);}',
+      '.cl-row .btn:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.28);}',
+      '.cl-quick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:8px;}',
+      '.cl-quick .btn{min-height:48px;padding:6px 8px;font-size:13.5px;}',
+      '.cl-quick .btn svg{width:21px;height:21px;}',
+      '.cl-intro{border-color:rgba(255,207,87,.28);background:linear-gradient(180deg,rgba(66,86,128,.9),rgba(30,45,78,.94));}',
+      '.cl-create-check{display:flex;flex-direction:column;gap:4px;margin:0 0 8px;}',
+      '.cl-check{display:flex;align-items:center;gap:6px;font-size:12.5px;color:#b9c7e2;margin:2px 0 7px;line-height:1.3;}',
+      '.cl-create-check .cl-check{margin:0;padding:6px 9px;border-radius:11px;background:rgba(0,0,0,.2);}',
+      '.cl-check.ok{color:#b8f7c4;} .cl-check.bad{color:#ffb3a8;}',
+      '.cl-member{display:flex;gap:7px;align-items:center;padding:7px 8px;border-radius:13px;background:rgba(8,14,27,.28);',
+      '  border:1px solid rgba(255,255,255,.05);margin:0 0 6px;flex-wrap:wrap;}',
       '.cl-member-main{flex:1 1 140px;min-width:0;line-height:1.2;overflow-wrap:anywhere;}',
       '.cl-member-main b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
-      '.cl-member-main span{font-size:11px;color:var(--dim);overflow-wrap:anywhere;}',
-      '.cl-member .btn{min-height:44px;padding:3px 8px;font-size:12.5px;flex:0 1 auto;}',
-      '.cl-role{font-size:11px;font-weight:900;padding:2px 6px;border-radius:999px;background:rgba(255,207,87,.18);color:#ffe9a8;}',
+      '.cl-member-main span{font-size:11px;color:#b9c7e2;overflow-wrap:anywhere;}',
+      '.cl-member .btn{min-height:44px;padding:4px 9px;font-size:12.5px;flex:0 1 auto;}',
+      '.cl-member-acts{display:flex;flex-wrap:wrap;gap:5px;flex:1 1 100%;}',
+      '.cl-member-acts .btn{flex:1 1 auto;min-height:44px;}',
+      '.cl-role{font-size:11px;font-weight:900;padding:2px 7px;border-radius:999px;background:rgba(255,207,87,.18);color:#ffe9a8;white-space:nowrap;}',
       '.cl-role.officer{background:rgba(127,183,255,.2);color:#cfe6ff;}',
       '.cl-role.leader{background:rgba(184,247,196,.18);color:#b8f7c4;}',
-      '.cl-chip{display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:999px;background:rgba(0,0,0,.25);',
-      '  color:#cfe0ff;font-size:12px;font-weight:800;}',
-      '.cl-chat{max-height:min(42vh,280px);overflow-y:auto;display:flex;flex-direction:column;gap:5px;margin:0 0 7px;padding:4px;',
-      '  border-radius:12px;background:rgba(0,0,0,.22);}',
-      '.cl-msg{font-size:13px;line-height:1.25;overflow-wrap:anywhere;}',
-      '.cl-msg b{color:#ffe9a8;font-size:12px;}',
-      '.cl-msg small{color:var(--dim);font-size:11px;margin-left:4px;}',
-      '.cl-msg.cl-req{border-radius:10px;background:rgba(255,207,87,.1);border:1px solid rgba(255,207,87,.25);padding:5px 6px;}',
-      '.cl-msg.cl-req .btn{min-height:44px;padding:3px 8px;font-size:12px;margin-top:4px;}',
-      '.cl-req-pin{display:flex;flex-direction:column;gap:6px;margin:0 0 8px;padding:7px;border-radius:12px;',
-      '  background:rgba(255,207,87,.1);border:2px solid rgba(255,207,87,.35);}',
+      '.cl-chip{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:999px;background:rgba(8,14,27,.36);',
+      '  border:1px solid rgba(255,255,255,.07);color:#cfe0ff;font-size:12px;font-weight:800;line-height:1.2;}',
+      '.cl-chat{min-height:120px;max-height:min(42vh,280px);overflow-y:auto;display:flex;flex-direction:column;gap:6px;margin:0 0 8px;padding:6px;',
+      '  border-radius:14px;background:rgba(8,14,27,.36);border:1px solid rgba(255,255,255,.05);overscroll-behavior:contain;}',
+      '.cl-msg{font-size:13px;line-height:1.3;overflow-wrap:anywhere;padding:5px 7px;border-radius:10px;background:rgba(47,64,102,.45);}',
+      '.cl-msg b{color:#ffe9a8;font-size:12.5px;}',
+      '.cl-msg small{color:#93a5c6;font-size:11px;margin-left:4px;}',
+      '.cl-msg.cl-req{border-radius:12px;background:rgba(255,207,87,.1);border:1px solid rgba(255,207,87,.28);padding:6px 7px;}',
+      '.cl-msg.cl-req .btn{min-height:44px;padding:4px 9px;font-size:12.5px;margin-top:5px;}',
+      '.cl-req-pin{display:flex;flex-direction:column;gap:6px;margin:0 0 8px;padding:8px;border-radius:14px;',
+      '  background:linear-gradient(180deg,rgba(255,207,87,.13),rgba(255,207,87,.06));border:2px solid rgba(255,207,87,.38);}',
       '.cl-req-pin-title{font-size:13px;font-weight:900;color:#ffe9a8;line-height:1.2;}',
-      '.cl-empty{font-size:13px;color:var(--dim);text-align:center;padding:12px 6px;line-height:1.3;overflow-wrap:anywhere;}',
-      '.cl-empty svg{width:22px;height:22px;vertical-align:middle;}',
-      '.cl-list-row{display:flex;gap:7px;align-items:center;padding:7px 8px;border-radius:12px;background:rgba(0,0,0,.2);margin:0 0 6px;flex-wrap:wrap;}',
-      '.cl-list-row.me{border:2px solid rgba(255,207,87,.45);}',
-      '.cl-list-row .btn{min-height:44px;padding:3px 8px;font-size:12.5px;flex:0 1 auto;white-space:normal;}',
-      '.cl-rank{width:28px;text-align:center;font-weight:900;color:#ffe9a8;flex:none;}',
-      '.cl-list-main{flex:1 1 130px;min-width:0;line-height:1.2;overflow-wrap:anywhere;}',
+      '.cl-req-pin-item .cl-note{margin:2px 0 4px;}',
+      '.cl-empty{font-size:13px;color:#b9c7e2;text-align:center;padding:14px 8px;line-height:1.35;overflow-wrap:anywhere;}',
+      '.cl-empty svg{width:22px;height:22px;vertical-align:middle;margin-right:4px;}',
+      '.cl-card > .cl-empty:first-child{display:flex;flex-direction:column;align-items:center;gap:6px;}',
+      '.cl-list-row{display:flex;gap:7px;align-items:center;padding:8px 9px;border-radius:13px;background:rgba(8,14,27,.28);',
+      '  border:1px solid rgba(255,255,255,.05);margin:0 0 6px;flex-wrap:wrap;}',
+      '.cl-list-row.me{border:2px solid rgba(255,207,87,.48);background:rgba(255,207,87,.08);}',
+      '.cl-list-row .btn{min-height:44px;padding:4px 9px;font-size:12.5px;flex:0 1 auto;white-space:normal;}',
+      '.cl-rank{width:32px;text-align:center;font-weight:900;color:#ffe9a8;flex:none;font-size:14px;}',
+      '.cl-list-main{flex:1 1 130px;min-width:0;line-height:1.25;overflow-wrap:anywhere;}',
       '.cl-list-main b{font-size:14px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
-      '.cl-list-main span{font-size:11px;color:var(--dim);overflow-wrap:anywhere;line-height:1.25;}',
-      '.cl-score{font-size:18px;font-weight:900;color:#fff;text-align:center;margin:4px 0 7px;overflow-wrap:anywhere;}',
-      '.cl-score small{display:block;font-size:11px;color:var(--dim);font-weight:700;margin-top:2px;}',
-      '.cl-defender{display:flex;gap:7px;align-items:center;padding:7px 8px;border-radius:12px;background:rgba(0,0,0,.2);margin:0 0 6px;flex-wrap:wrap;}',
-      '.cl-defender .cl-def-main{flex:1 1 120px;min-width:0;line-height:1.2;overflow-wrap:anywhere;}',
+      '.cl-list-main span{font-size:11.5px;color:#b9c7e2;overflow-wrap:anywhere;line-height:1.3;}',
+      '.cl-score{font-size:20px;font-weight:900;color:#fff;text-align:center;margin:4px 0 8px;overflow-wrap:anywhere;line-height:1.2;}',
+      '.cl-score small{display:block;font-size:11px;color:#b9c7e2;font-weight:700;margin-top:3px;}',
+      '.cl-defender{display:flex;gap:8px;align-items:center;padding:8px 9px;border-radius:13px;background:rgba(8,14,27,.28);',
+      '  border:1px solid rgba(255,255,255,.05);margin:0 0 6px;flex-wrap:wrap;}',
+      '.cl-defender .cl-def-main{flex:1 1 130px;min-width:0;line-height:1.25;overflow-wrap:anywhere;}',
       '.cl-defender b{display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
-      '.cl-defender small{font-size:11px;color:var(--dim);overflow-wrap:anywhere;}',
-      '.cl-defender .btn{min-height:44px;padding:3px 10px;font-size:13px;flex:0 1 auto;white-space:normal;}',
-      '.cl-ok{color:#b8f7c4;font-size:13px;line-height:1.3;overflow-wrap:anywhere;}',
-      '.cl-bad{color:#ffb3a8;font-size:13px;line-height:1.3;overflow-wrap:anywhere;}',
-      '.cl-confirm{border-radius:14px;border:2px solid rgba(255,154,136,.55);background:rgba(229,83,61,.16);padding:9px;margin:0 0 8px;scroll-margin-top:70px;}',
-      '.cl-confirm p{margin:0 0 7px;font-size:13px;line-height:1.3;overflow-wrap:anywhere;}',
-      '.cl-roster{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:5px;max-height:230px;overflow-y:auto;margin:0 0 8px;}',
-      '.cl-roster label{display:flex;align-items:center;gap:6px;padding:7px 8px;border-radius:10px;background:rgba(0,0,0,.2);font-size:12.5px;line-height:1.15;min-width:0;min-height:44px;}',
-      '.cl-roster input{flex:none;width:22px;height:22px;}',
+      '.cl-defender small{font-size:11px;color:#b9c7e2;overflow-wrap:anywhere;}',
+      '.cl-defender .btn{min-height:44px;padding:4px 11px;font-size:13px;flex:0 1 auto;white-space:normal;}',
+      '.cl-ok{color:#b8f7c4;font-size:13px;line-height:1.35;overflow-wrap:anywhere;}',
+      '.cl-bad{color:#ffb3a8;font-size:13px;line-height:1.35;overflow-wrap:anywhere;}',
+      '.cl-confirm{border-radius:15px;border:2px solid rgba(255,154,136,.55);background:linear-gradient(180deg,rgba(229,83,61,.22),rgba(229,83,61,.12));',
+      '  padding:10px;margin:0 0 10px;scroll-margin-top:76px;box-shadow:0 4px 0 rgba(0,0,0,.18);}',
+      '.cl-confirm p{margin:0 0 8px;font-size:13.5px;line-height:1.35;overflow-wrap:anywhere;}',
+      '.cl-roster{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;max-height:230px;overflow-y:auto;margin:0 0 8px;',
+      '  padding:2px;overscroll-behavior:contain;}',
+      '.cl-roster label{display:flex;align-items:center;gap:6px;padding:7px 8px;border-radius:11px;background:rgba(8,14,27,.3);',
+      '  border:1px solid rgba(255,255,255,.05);font-size:12.5px;line-height:1.15;min-width:0;min-height:44px;cursor:pointer;}',
+      '.cl-roster input{flex:none;width:22px;height:22px;accent-color:#ffcf57;}',
       '.cl-roster span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
-      '.cl-check{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--dim);margin:2px 0 7px;}',
-      '.cl-check.ok{color:#b8f7c4;} .cl-check.bad{color:#ffb3a8;}',
-      '.cl-log{max-height:130px;overflow-y:auto;font-size:11.5px;color:#cdd8ee;line-height:1.35;overflow-wrap:anywhere;}',
+      '.cl-log{max-height:150px;overflow-y:auto;font-size:12px;color:#cdd8ee;line-height:1.45;overflow-wrap:anywhere;overscroll-behavior:contain;}',
+      '.cl-group-title{font-size:11.5px;font-weight:900;letter-spacing:.2px;color:#ffe9a8;margin:8px 0 5px;text-transform:none;}',
+      '.cl-group-title:first-child{margin-top:0;}',
+      '.cl-offline{border-color:rgba(255,179,168,.35);background:linear-gradient(180deg,rgba(90,50,60,.55),rgba(40,34,58,.9));}',
+      '.cl-war-lock{border-radius:11px;background:rgba(229,83,61,.14);border:1px solid rgba(255,154,136,.35);padding:7px 9px;}',
+      '.cl-attack-banner{border-radius:11px;background:rgba(255,207,87,.1);border:1px solid rgba(255,207,87,.25);padding:7px 9px;}',
+      '.cl-why{display:flex;flex-direction:column;gap:4px;}',
+      '.cl-why-row{display:flex;gap:8px;align-items:flex-start;font-size:12.5px;line-height:1.4;color:#cfdcf5;}',
+      '.cl-why-row b{flex:none;min-width:22px;text-align:center;color:#ffe9a8;}',
+      '.cl-tag{display:inline-flex;align-items:center;justify-content:center;padding:2px 6px;border-radius:7px;background:rgba(255,207,87,.16);color:#ffe9a8;font-size:11px;font-weight:900;}',
+      '.cl-player-card{display:flex;gap:8px;align-items:center;padding:8px;border-radius:12px;background:rgba(8,14,27,.28);margin:0 0 6px;}',
+      '.cl-player-card.me{border:2px solid rgba(255,207,87,.45);}',
+      '.cl-rating-help{line-height:1.45;}',
+      '.cl-my-rating{padding:7px 9px;border-radius:11px;background:rgba(255,207,87,.1);border:1px solid rgba(255,207,87,.28);color:#ffe9a8;}',
+      '/* Карточка клана в «Прогрессе» */',
       '.pg-clan-card{border-radius:16px;border:2px solid rgba(255,255,255,.1);background:rgba(0,0,0,.22);padding:10px;margin:0 0 10px;}',
       '.pg-clan-head{display:flex;align-items:center;gap:8px;margin-bottom:8px;min-width:0;}',
       '.pg-clan-head > svg{width:28px;height:28px;flex:none;}',
@@ -248,8 +362,28 @@
       '.pg-clan-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;}',
       '.pg-clan-actions .btn{min-height:46px;padding:4px 8px;font-size:13px;line-height:1.1;gap:5px;}',
       '.pg-clan-actions svg{width:20px;height:20px;flex:none;}',
-      '@media (max-width:380px){.cl-tab{font-size:12px;padding:0 3px;}.cl-tab svg{width:17px;height:17px;}',
-      '  .cl-list-row .btn,.cl-member .btn{font-size:12px;padding:3px 7px;}.cl-list-main{flex-basis:100%;}}'
+      '/* Анимации: уважаем системную настройку «уменьшить движение» */',
+      '@media (prefers-reduced-motion: reduce){',
+      '  .clan-scene *,.clan-scene *::before,.clan-scene *::after{animation:none !important;transition:none !important;}',
+      '}',
+      '@media (max-width:380px){',
+      '  .clan-head{gap:6px;}',
+      '  .clan-back{padding:0 8px;font-size:12px;}',
+      '  .clan-back-lbl{display:none;}',
+      '  .clan-head-txt{padding:5px 9px;} .clan-head-txt b{font-size:15px;} .clan-head-txt span{font-size:10px;}',
+      '  .cl-tabs{gap:4px;} .cl-tab{min-height:50px;font-size:11px;padding:4px 1px;border-radius:13px;}',
+      '  .cl-tab svg{width:18px;height:18px;}',
+      '  .cl-row .btn{font-size:12.5px;padding:5px 9px;}',
+      '  .cl-list-row .btn,.cl-member .btn{font-size:12px;padding:4px 8px;}',
+      '  .cl-list-main{flex-basis:100%;}',
+      '  .cl-quick{grid-template-columns:1fr;}',
+      '  .cl-card{padding:10px;}',
+      '}',
+      '@media (min-width:760px){',
+      '  .clan-head{padding-top:calc(12px + var(--safe-t));}',
+      '  .cl-card{padding:14px;}',
+      '  .cl-tab{font-size:14px;min-height:56px;}',
+      '}'
     ].join('\n'));
   }
 
@@ -304,43 +438,89 @@
 
   function scheduleRender() {
     if (refreshQueued) return;
-    if (!modalEl || modalEl.isConnected === false || !bodyEl) return;
+    if (!sceneEl || sceneEl.isConnected === false || !bodyEl) return;
     refreshQueued = true;
     const run = function () {
       refreshQueued = false;
-      if (!modalEl || modalEl.isConnected === false || !bodyEl) return;
+      if (!sceneEl || sceneEl.isConnected === false || !bodyEl) return;
       renderBody();
     };
     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run);
     else setTimeout(run, 30);
   }
 
-  /* ---------- разметка ---------- */
-  function tabsHTML() {
-    const tabs = [
-      { id: 'home', label: 'Клан', icon: '#i-shield' },
-      { id: 'rating', label: 'Рейтинг', icon: '#i-cup' },
-      { id: 'war', label: 'Война', icon: '#i-swords' }
-    ];
+  /* ---------- шапка и вкладки ---------- */
+  function headerHTML() {
     const st = state();
-    let homeBadge = 0;
-    let homeBadgeLabel = '';
+    let title = 'Клан';
+    let sub = 'Небесные кланы';
+    if (st && st.clan) {
+      const c = st.clan;
+      title = '[' + esc(c.tag) + '] ' + esc(c.name);
+      const members = Array.isArray(c.members) ? c.members.length : safeInt(c.members, 0);
+      sub = esc(roleLabel(st.role)) + ' · ' + fmt(members) + '/' + fmt(safeInt(c.maxMembers, 100)) +
+        ' · Рейтинг ' + fmt(c.rating);
+      const ratingInfo = st.rating && typeof st.rating === 'object' ? st.rating : null;
+      if (ratingInfo) sub += ' · #' + fmt(safeInt(ratingInfo.rank, 0));
+    } else if (!authAvailable()) {
+      sub = 'Войди в облако, чтобы открыть клан';
+    } else if (clanLoading() || (!clanLoaded() && !clanError())) {
+      sub = 'Загружаем данные клана…';
+    } else if (st && Array.isArray(st.invites) && st.invites.length) {
+      sub = 'Приглашения в кланы: ' + fmt(st.invites.length);
+    } else if (st) {
+      sub = 'Найди клан или создай свой';
+    }
+    return '<button type="button" class="clan-back" data-clan-act="back" data-focus-key="clan-back" aria-label="Назад" title="Назад">' +
+      '<span class="clan-back-ic" aria-hidden="true">‹</span><span class="clan-back-lbl">Назад</span></button>' +
+      '<div class="clan-head-txt"><b>' + title + '</b><span>' + sub + '</span></div>' +
+      '<button type="button" class="clan-icon-btn" data-clan-act="refresh-all" data-focus-key="clan-head-refresh" aria-label="Обновить" title="Обновить">' +
+      '<span aria-hidden="true" style="font-size:25px;line-height:1;font-weight:900;color:#ffe9a8;">↻</span></button>';
+  }
+
+  function tabBadges(st) {
+    const out = { home: null, chat: null, war: null, rating: null };
     try {
-      if (st && st.clan && st.can && st.can.manage && Array.isArray(st.applications)) {
-        homeBadge = st.applications.length;
-        homeBadgeLabel = 'Заявки: ' + homeBadge;
-      } else if (st && !st.clan && Array.isArray(st.invites)) {
-        homeBadge = st.invites.length;
-        homeBadgeLabel = 'Приглашения: ' + homeBadge;
+      if (st && st.clan && st.can && st.can.manage && Array.isArray(st.applications) && st.applications.length) {
+        out.home = { n: st.applications.length, label: 'Заявки: ' + st.applications.length };
+      } else if (st && !st.clan && Array.isArray(st.invites) && st.invites.length) {
+        out.home = { n: st.invites.length, label: 'Приглашения: ' + st.invites.length };
       }
-    } catch (e) { homeBadge = 0; }
-    return '<div class="cl-tabs" role="tablist" aria-label="Разделы клана">' + tabs.map(function (t) {
+      if (st && st.clan && Array.isArray(st.chat)) {
+        let incoming = 0;
+        for (let i = 0; i < st.chat.length; i++) {
+          const m = st.chat[i];
+          if (m && m.kind === 'request' && m.open && !m.mine) incoming++;
+        }
+        if (incoming > 0) out.chat = { n: incoming, label: 'Запросы подкрепления: ' + incoming };
+      }
+      if (st && st.clan && st.war) {
+        const w = st.war;
+        if (w.matched && w.match && !w.match.finalized) out.war = { dot: true, label: 'Война идёт' };
+        else if (w.waiting && !w.matched) out.war = { dot: true, label: 'Ждём соперника' };
+        else if (st.lastWar && !st.lastWarSeen) out.war = { dot: true, label: 'Новый итог войны' };
+      }
+    } catch (e) { /* ignore */ }
+    return out;
+  }
+
+  function tabsHTML() {
+    const st = state();
+    const badges = tabBadges(st);
+    return '<div class="clan-tabs" role="tablist" aria-label="Разделы клана">' + TABS.map(function (t) {
       const on = activeTab === t.id;
+      const b = badges[t.id];
       let aria = t.id === 'war' ? 'Война кланов' : t.label;
-      if (t.id === 'home' && homeBadge > 0) aria += ', ' + homeBadgeLabel;
-      const badge = (t.id === 'home' && homeBadge > 0)
-        ? '<span class="cl-tab-badge" aria-label="' + escAttr(homeBadgeLabel) + '">' + fmt(homeBadge) + '</span>'
-        : '';
+      let badge = '';
+      if (b) {
+        if (b.n > 0) {
+          aria += ', ' + b.label;
+          badge = '<span class="cl-tab-badge" aria-label="' + escAttr(b.label) + '">' + fmt(b.n) + '</span>';
+        } else if (b.dot) {
+          aria += ', ' + b.label;
+          badge = '<span class="cl-tab-badge cl-tab-badge-dot" aria-label="' + escAttr(b.label) + '">!</span>';
+        }
+      }
       return '<button type="button" class="cl-tab' + (on ? ' on' : '') + '" role="tab" id="cl-tab-' + t.id + '"' +
         ' aria-label="' + escAttr(aria) + '" aria-selected="' + (on ? 'true' : 'false') + '" aria-controls="cl-panel" tabindex="' + (on ? '0' : '-1') + '"' +
         ' data-clan-tab="' + t.id + '" data-focus-key="cl-tab-' + t.id + '">' +
@@ -417,7 +597,7 @@
 
   function statusCardHTML(kind) {
     if (!authAvailable()) {
-      const homeBtn = kind === 'war'
+      const homeBtn = kind === 'war' || kind === 'chat'
         ? '<div class="cl-row"><button type="button" class="btn btn-dark" data-clan-tab="home" data-focus-key="clan-auth-home">Найти клан или создать</button></div>'
         : '';
       return '<div class="cl-card"><div class="cl-empty">' + icon('lock') +
@@ -437,7 +617,7 @@
   function invitesHTML(st) {
     const list = Array.isArray(st.invites) ? st.invites : [];
     if (!list.length) return '';
-    return '<div class="cl-card"><h4>' + icon('gift') + 'Приглашения в кланы (' + list.length + ')</h4>' +
+    return '<div class="cl-card cl-invites"><h4>' + icon('gift') + 'Приглашения в кланы (' + list.length + ')</h4>' +
       list.map(function (inv) {
         const c = inv.clan || {};
         return '<div class="cl-list-row"><div class="cl-list-main"><b>[' + esc(c.tag) + '] ' + esc(c.name) + '</b>' +
@@ -490,7 +670,7 @@
         }).join('');
         if (selectedClan) {
           const sending = ui.busyAct === 'apply-send';
-          resultsHTML += '<div class="cl-card cl-apply-form" style="background:rgba(0,0,0,.3)">' +
+          resultsHTML += '<div class="cl-card cl-apply-form">' +
             '<h4>' + icon('people') + 'Заявка в [' + esc(selectedClan.tag) + '] ' + esc(selectedClan.name) + '</h4>' +
             '<div class="cl-field"><label for="cl-apply-msg">Сообщение лидеру (необязательно)</label>' +
             '<textarea id="cl-apply-msg" class="cl-ta" maxlength="140" data-clan-input="applyMsg" data-focus-key="cl-apply-msg" placeholder="Например: играю каждый день, готов воевать">' +
@@ -509,7 +689,6 @@
       ? '<div class="cl-note cl-bad">После выхода из клана вступить или создать клан можно будет через ' +
         esc(C && C.formatLeft ? C.formatLeft(cooldownLeft) : '') + '.</div>'
       : '';
-    const req = createRequirements();
     const createBusy = ui.busyAct === 'create';
     return invitesHTML(st) +
       '<div class="cl-card cl-intro">' +
@@ -547,13 +726,14 @@
     if (!st.can || !st.can.manage) return '';
     const apps = Array.isArray(st.applications) ? st.applications : [];
     if (!apps.length) return '';
-    return '<div class="cl-card"><h4>' + icon('people') + 'Заявки (' + apps.length + ')</h4>' +
+    return '<div class="cl-card cl-apps"><h4>' + icon('people') + 'Заявки (' + apps.length + ')</h4>' +
       apps.map(function (a) {
         return '<div class="cl-member"><div class="cl-member-main"><b>' + esc(a.name) + '</b>' +
           (a.message ? '<span>' + esc(a.message) + '</span>' : '<span>без сообщения</span>') + '</div>' +
+          '<div class="cl-member-acts">' +
           '<button type="button" class="btn btn-green" data-clan-act="accept" data-app="' + esc(a.id) + '" data-focus-key="cl-app-accept-' + esc(a.id) + '">Принять</button>' +
           '<button type="button" class="btn btn-red" data-clan-act="reject" data-app="' + esc(a.id) + '" data-focus-key="cl-app-reject-' + esc(a.id) + '">Отклонить</button>' +
-          '</div>';
+          '</div></div>';
       }).join('') + '</div>';
   }
 
@@ -620,7 +800,7 @@
     } else {
       actions = '<div class="cl-note">Запрос закрыт</div>';
     }
-    return '<div class="cl-msg cl-req"><b>' + esc(m.name) + '</b>' + role + ': ' + esc(m.text) +
+    return '<div class="cl-msg cl-req"><b>' + esc(m.name) + '</b>' + role + (m.text ? ': ' + esc(m.text) : '') +
       '<small>' + esc(chatTime(m.at, now)) + '</small>' + actions + '</div>';
   }
   function pinnedRequestHTML(m, now, isMine) {
@@ -776,11 +956,13 @@
     const notice = ui.requestNotice ? '<div class="cl-bad cl-req-notice">' + esc(ui.requestNotice) + '</div>' : '';
     const chatTextEmpty = !String(ui.chatText || '').trim();
     const sendBusy = ui.busyAct === 'chat-send';
-    return '<div class="cl-card"><h4>' + icon('people') + 'Чат клана</h4>' +
+    return '<div class="cl-card cl-chat-card"><h4>' + icon('people') + 'Чат клана</h4>' +
       '<div class="cl-row" style="margin-bottom:6px">' +
       (f ? '<span class="cl-chip">Подкрепления: ' + fmt(used) + '/' + fmt(cap) + '</span>' : '') +
       reqBtn + '</div>' +
-      pathNote + notice + pin +
+      pathNote +
+      '<div class="cl-note">Подкрепления хранятся в Небесной крепости: «Строить» → «Армия» → «Небесная крепость».</div>' +
+      notice + pin +
       donateFormHTML(st) +
       '<div class="cl-chat" data-clan-chat>' + (list || '<div class="cl-empty">Пока тихо. Напиши первым!</div>') + '</div>' +
       '<div class="cl-field"><label for="cl-chat-text">Сообщение (до 200 символов). Ссылки, контакты и нецензурные слова запрещены.</label>' +
@@ -836,18 +1018,43 @@
     return 'Ты участник: общаешься в чате, просишь подкрепления и воюешь, если лидер или офицер включит тебя в состав.';
   }
 
+  function memberRowHTML(m, st, activeWar) {
+    const meId = st.memberId;
+    const isLeader = st.role === 'leader';
+    const isOfficer = st.role === 'officer';
+    const isSelf = m.id === meId;
+    const role = m.role || 'member';
+    const targetLeader = role === 'leader';
+    const canPromote = isLeader && !targetLeader;
+    const canKick = !isSelf && !targetLeader && (isLeader || (isOfficer && role === 'member'));
+    const canTransfer = isLeader && !isSelf && !targetLeader;
+    let acts = '';
+    if (canPromote) {
+      acts += '<button type="button" class="btn btn-dark" data-clan-act="set-role" data-member="' + esc(m.id) + '" data-role="' +
+        (role === 'officer' ? 'member' : 'officer') + '" data-focus-key="cl-role-' + esc(m.id) + '">' + (role === 'officer' ? 'Снять офицера' : 'Назначить офицером') + '</button>';
+    }
+    if (canTransfer) {
+      acts += '<button type="button" class="btn btn-dark" data-clan-act="ask-confirm" data-confirm="transfer" data-member="' + esc(m.id) + '" data-name="' + esc(m.name) + '" data-focus-key="cl-transfer-' + esc(m.id) + '">Передать лидерство</button>';
+    }
+    if (canKick) {
+      acts += '<button type="button" class="btn btn-red" data-clan-act="ask-confirm" data-confirm="kick" data-member="' + esc(m.id) + '" data-name="' + esc(m.name) + '" data-focus-key="cl-kick-' + esc(m.id) + '"' +
+        (activeWar ? ' disabled' : '') + '>Исключить</button>';
+    }
+    return '<div class="cl-member"><div class="cl-member-main"><b>' + esc(m.name) + (isSelf ? ' <small>(ты)</small>' : '') + '</b>' +
+      '<span>в клане с ' + esc(dateTime(m.joinedAt).slice(0, 10)) + '</span></div>' +
+      '<span class="cl-role ' + esc(role) + '">' + esc(roleLabel(role)) + '</span>' +
+      (acts ? '<div class="cl-member-acts">' + acts + '</div>' : '') + '</div>';
+  }
+
   function clanHomeHTML(st) {
     const c = st.clan;
     if (!c) return noClanHTML(st);
-    const meId = st.memberId;
     const can = st.can || {};
     const members = Array.isArray(c.members) ? c.members : [];
     const isLeader = st.role === 'leader';
-    const isOfficer = st.role === 'officer';
     const activeWar = !!(st.war && st.war.matched && st.war.match && !st.war.match.finalized);
     const editOpen = ui.editProfile && can.editProfile;
-    const editHTML = editOpen ? '<div class="cl-card" style="background:rgba(0,0,0,.3)">' +
-      '<h4>' + icon('gear') + 'Профиль клана</h4>' +
+    const editHTML = editOpen ? '<div class="cl-card cl-edit-card"><h4>' + icon('gear') + 'Профиль клана</h4>' +
       (can.editName ? '<div class="cl-field"><label for="cl-edit-name">Название</label>' +
         '<input id="cl-edit-name" class="cl-input" maxlength="24" data-clan-input="editName" data-focus-key="cl-edit-name" value="' + esc(ui.editName) + '"></div>' +
         '<div class="cl-field"><label for="cl-edit-tag">Тег</label>' +
@@ -859,28 +1066,30 @@
       '<div class="cl-row"><button type="button" class="btn btn-green" data-clan-act="save-settings" data-focus-key="cl-save-settings">Сохранить</button>' +
       '<button type="button" class="btn btn-dark" data-clan-act="cancel-edit" data-focus-key="cl-cancel-edit">Отмена</button></div></div>' : '';
 
-    let membersHTML = members.map(function (m) {
-      const isSelf = m.id === meId;
-      const targetLeader = m.role === 'leader';
-      const canPromote = isLeader && !targetLeader;
-      const canKick = !isSelf && !targetLeader && (isLeader || (isOfficer && m.role === 'member'));
-      const canTransfer = isLeader && !isSelf && !targetLeader;
-      let acts = '';
-      if (canPromote) {
-        acts += '<button type="button" class="btn btn-dark" data-clan-act="set-role" data-member="' + esc(m.id) + '" data-role="' +
-          (m.role === 'officer' ? 'member' : 'officer') + '" data-focus-key="cl-role-' + esc(m.id) + '">' + (m.role === 'officer' ? 'Снять офицера' : 'Назначить офицером') + '</button>';
-      }
-      if (canTransfer) {
-        acts += '<button type="button" class="btn btn-dark" data-clan-act="ask-confirm" data-confirm="transfer" data-member="' + esc(m.id) + '" data-name="' + esc(m.name) + '" data-focus-key="cl-transfer-' + esc(m.id) + '">Передать лидерство</button>';
-      }
-      if (canKick) {
-        acts += '<button type="button" class="btn btn-red" data-clan-act="ask-confirm" data-confirm="kick" data-member="' + esc(m.id) + '" data-name="' + esc(m.name) + '" data-focus-key="cl-kick-' + esc(m.id) + '"' +
-          (activeWar ? ' disabled' : '') + '>Исключить</button>';
-      }
-      return '<div class="cl-member"><div class="cl-member-main"><b>' + esc(m.name) + (isSelf ? ' <small>(ты)</small>' : '') + '</b>' +
-        '<span>в клане с ' + esc(dateTime(m.joinedAt).slice(0, 10)) + '</span></div>' +
-        '<span class="cl-role ' + esc(m.role) + '">' + esc(roleLabel(m.role)) + '</span>' + acts + '</div>';
-    }).join('');
+    const q = String(ui.memberQ || '').trim().toLowerCase();
+    const filtered = members.filter(function (m) {
+      return !q || String(m.name || '').toLowerCase().indexOf(q) >= 0;
+    });
+    const groups = [
+      { key: 'leader', title: 'Лидер' },
+      { key: 'officer', title: 'Офицеры' },
+      { key: 'member', title: 'Участники' }
+    ];
+    let membersHTML = '';
+    groups.forEach(function (g) {
+      const list = filtered.filter(function (m) {
+        const r = m.role || 'member';
+        if (g.key === 'member') return r !== 'leader' && r !== 'officer';
+        return r === g.key;
+      });
+      if (!list.length) return;
+      membersHTML += '<div class="cl-group-title">' + esc(g.title) + ' · ' + list.length + '</div>' +
+        list.map(function (m) { return memberRowHTML(m, st, activeWar); }).join('');
+    });
+    if (members.length && !filtered.length) {
+      membersHTML = '<div class="cl-empty">Никого не найдено. Попробуй другой запрос.</div>';
+    }
+    if (!members.length) membersHTML = '<div class="cl-empty">В клане пока никого нет.</div>';
 
     const ratingInfo = st.rating && typeof st.rating === 'object' ? st.rating : null;
     const inviteHTML = can.manage ? '<div class="cl-card">' +
@@ -904,11 +1113,15 @@
       footerHTML = '<div class="cl-row" style="margin-top:7px"><button type="button" class="btn btn-red" data-clan-act="ask-confirm" data-confirm="leave" data-focus-key="cl-leave"' +
         (activeWar ? ' disabled' : '') + '>Выйти из клана</button></div>';
     }
+    const openIncoming = Array.isArray(st.chat) ? st.chat.filter(function (m) {
+      return m && m.kind === 'request' && m.open && !m.mine;
+    }).length : 0;
+    const chatBtnLabel = openIncoming > 0 ? 'Чат и подкрепления (' + fmt(openIncoming) + ')' : 'Чат и подкрепления';
+    const warBtnLabel = activeWar ? 'Война идёт' : (st.war && st.war.waiting && !st.war.matched ? 'Ждём соперника' : 'Война кланов');
     return '' +
-      '<div class="cl-card">' +
+      '<div class="cl-card cl-hero">' +
       '  <h4>' + icon('shield') + '[' + esc(c.tag) + '] ' + esc(c.name) + '</h4>' +
-      '  <div class="cl-note">' + (c.description ? esc(c.description) : 'Описание пока не заполнено.') + '</div>' +
-      '  <div class="cl-note">Награды войн и подкрепления — в Небесной крепости (здание на базе).</div>' +
+      '  <div class="cl-hero-desc">' + (c.description ? esc(c.description) : 'Описание пока не заполнено.') + '</div>' +
       '  <div class="cl-row" style="margin-bottom:6px">' +
       '    <span class="cl-chip">' + esc(roleLabel(st.role)) + '</span>' +
       '    <span class="cl-chip">' + members.length + '/' + safeInt(c.maxMembers, 100) + ' участников</span>' +
@@ -916,17 +1129,23 @@
       (ratingInfo ? '<span class="cl-chip">#' + safeInt(ratingInfo.rank, 0) + ' из ' + safeInt(ratingInfo.total, 0) + '</span>' : '') +
       '  </div>' +
       '  <div class="cl-note cl-role-help">' + esc(roleHelpText(st.role)) + '</div>' +
+      '  <div class="cl-note">Награды войн и подкрепления — в Небесной крепости (здание на базе).</div>' +
       (can.editProfile ? '<div class="cl-row"><button type="button" class="btn btn-dark" data-clan-act="toggle-edit" data-focus-key="cl-toggle-edit">' +
         icon('gear') + '<span>Настроить профиль</span></button></div>' : '') +
+      '  <div class="cl-quick">' +
+      '    <button type="button" class="btn btn-green" data-clan-tab="chat" data-focus-key="clan-home-chat">' + icon('people') + '<span>' + esc(chatBtnLabel) + '</span></button>' +
+      '    <button type="button" class="btn btn-dark" data-clan-tab="war" data-focus-key="clan-home-war">' + icon('swords') + '<span>' + esc(warBtnLabel) + '</span></button>' +
+      '  </div>' +
       '</div>' +
       confirmHTML() +
       editHTML +
       applicationsHTML(st) +
-      chatHTML(st) +
       inviteHTML +
-      '<div class="cl-card"><h4>' + icon('people') + 'Состав (' + members.length + ')</h4>' +
+      '<div class="cl-card cl-members-card"><h4>' + icon('people') + 'Состав (' + members.length + ')</h4>' +
+      '<div class="cl-field cl-member-search"><label for="cl-member-q">Поиск по составу</label>' +
+      '<input id="cl-member-q" class="cl-input" maxlength="24" data-clan-input="memberQ" data-focus-key="cl-member-search" value="' + esc(ui.memberQ) + '" placeholder="Имя участника"></div>' +
       warLockNote +
-      (membersHTML || '<div class="cl-empty">В клане пока никого нет.</div>') +
+      membersHTML +
       footerHTML +
       '</div>';
   }
@@ -988,6 +1207,7 @@
       '• # — место клана в общем рейтинге.</div>' +
       (stale ? '<div class="cl-note">Нет связи — рейтинг показан по последним загруженным данным.</div>' : '') +
       myLine +
+      '<div class="cl-rating-list">' +
       rows.map(function (c) {
         const me = c.id && c.id === myClanId;
         return '<div class="cl-list-row' + (me ? ' me' : '') + '">' +
@@ -996,7 +1216,7 @@
           '<span>' + safeInt(c.members, 0) + '/' + safeInt(c.maxMembers, 100) + ' · рейтинг ' + fmt(c.rating) +
           ' · очки сезона ' + fmt(c.points || 0) + (c.inWar ? ' · в войне' : '') + '</span></div>' +
           '</div>';
-      }).join('') +
+      }).join('') + '</div>' +
       ratingRefreshButtonHTML('', 'Обновить') + '</div>';
   }
 
@@ -1115,7 +1335,7 @@
       : (C && C.formatLeft ? C.formatLeft(remain) : '');
     const maxAtt = Math.max(1, safeInt(war.maxAttacksPerDay, 5));
     const defaultMirrorLimit = Math.max(1, safeInt(war.mirrorLimitPerDay, 10));
-    let html = '<div class="cl-card">' +
+    let html = '<div class="cl-card cl-war-head">' +
       '<h4>' + icon('swords') + 'Сезонная война кланов</h4>' +
       '<div class="cl-note">Сезон длится ' + safeInt(war.days, 10) + ' дней · до конца: <b data-clan-left>' + esc(leftText) + '</b></div>' +
       '<div class="cl-note">Зеркало — замороженная копия базы соперника. Атакуй зеркала и приноси очки клану.</div>';
@@ -1218,7 +1438,7 @@
     const rosterLine = rosterNames.length
       ? '<div class="cl-note cl-war-roster"><b>Состав войны (' + rosterNames.length + '):</b> ' + esc(rosterNames.join(', ')) + '</div>'
       : '';
-    html += '<div class="cl-card">' +
+    html += '<div class="cl-card cl-match">' +
       '<h4>' + icon('swords') + esc(statusTitle) + '</h4>' +
       '<div class="cl-score">' + esc(st.clan.tag) + ' ' + fmt(m.pointsSelf) + ' : ' + fmt(m.pointsOpponent) + ' ' + esc(opponent.tag) +
       '<small>' + esc(st.clan.name) + ' против [' + esc(opponent.tag) + '] ' + esc(opponent.name) + '</small></div>' +
@@ -1312,14 +1532,32 @@
       '<div class="cl-row"><button type="button" class="btn btn-green" data-clan-act="refresh-all" data-focus-key="clan-offline-refresh">Обновить</button></div></div>';
   }
 
+  function chatTabHTML(st) {
+    if (!st) return statusCardHTML('chat');
+    if (!st.clan) {
+      return '<div class="cl-card"><div class="cl-empty">' + icon('people') +
+        '<div>Чат клана доступен после вступления в клан или создания своего клана.</div></div>' +
+        '<div class="cl-row"><button type="button" class="btn btn-green" data-clan-tab="home" data-focus-key="clan-chat-home">Найти клан или создать</button></div></div>';
+    }
+    const offline = clanError() ? offlineBannerHTML() : '';
+    const err = ui.actionError ? '<div class="cl-card"><div class="cl-bad">' + esc(ui.actionError) + '</div></div>' : '';
+    return offline + err + chatHTML(st);
+  }
+
   function renderBody() {
     if (!bodyEl) return;
     const st = state();
     syncDonateDraft(st);
     syncOffset(st);
     checkWarTransition(st);
+    const headNext = headerHTML();
+    if (headEl && headNext !== lastHeadHTML) {
+      lastHeadHTML = headNext;
+      headEl.innerHTML = headNext;
+    }
     let content;
     if (activeTab === 'rating') content = ratingHTML();
+    else if (activeTab === 'chat') content = chatTabHTML(st);
     else if (activeTab === 'war') {
       const offline = st && clanError() ? offlineBannerHTML() : '';
       content = offline + warHTML(st || {});
@@ -1364,7 +1602,12 @@
     lastChatSig = chatSignature(st);
     lastBodyHTML = nextHTML;
     bodyEl.innerHTML = nextHTML;
-    bodyEl.scrollTop = prevScroll;
+    if (resetScrollOnRender) {
+      resetScrollOnRender = false;
+      bodyEl.scrollTop = typeof tabScroll[activeTab] === 'number' ? tabScroll[activeTab] : 0;
+    } else {
+      bodyEl.scrollTop = prevScroll;
+    }
 
     if (focusInfo && focusInfo.key) {
       try {
@@ -1459,9 +1702,10 @@
   }
 
   function switchTab(next, focus) {
-    next = next === 'rating' || next === 'war' ? next : 'home';
+    next = normalizeTab(next);
     if (next === activeTab) return;
     sfx('click');
+    tabScroll[activeTab] = bodyEl ? (bodyEl.scrollTop || 0) : 0;
     activeTab = next;
     ui.editProfile = false;
     ui.confirm = null;
@@ -1470,6 +1714,7 @@
     ui.requestNotice = '';
     ui.donateError = '';
     pendingConfirmFocus = false;
+    resetScrollOnRender = true;
     renderBody();
     if (next === 'rating') {
       const C = clan();
@@ -1481,6 +1726,12 @@
       requestRefresh(true);
       const CC = clan();
       if (CC && typeof CC.flushOutbox === 'function') { try { CC.flushOutbox(); } catch (e) { /* ignore */ } }
+    }
+    if (next === 'chat') {
+      try {
+        const chat = bodyEl && bodyEl.querySelector('[data-clan-chat]');
+        if (chat) chat.scrollTop = chat.scrollHeight;
+      } catch (e) { /* ignore */ }
     }
     if (focus && bodyEl) {
       try {
@@ -1549,7 +1800,7 @@
       actionBusy = false;
       ui.busyAct = '';
       if (res && res.ok === true) {
-        closeClan(true);
+        if (isOpen()) closeClan(true);
         return;
       }
       ui.warError = errorText(res && res.error);
@@ -1576,6 +1827,28 @@
     return msg;
   }
 
+  function doSearch() {
+    const C = clan();
+    if (!C || ui.searchLoading) return;
+    ui.searchLoading = true; ui.searchError = '';
+    scheduleRender();
+    Promise.resolve(C.search(ui.searchQ)).then(function (res) {
+      ui.searchLoading = false;
+      if (!res || res.ok !== true) ui.searchError = errorText(res && res.error);
+      scheduleRender();
+    }, function () { ui.searchLoading = false; ui.searchError = errorText('offline'); scheduleRender(); });
+  }
+
+  function doChatSend() {
+    const C = clan();
+    if (!C) return;
+    const text = String(ui.chatText || '').trim();
+    if (!text) return;
+    runAction(function () { return C.sendChat(text); }, null, function () {
+      if (String(ui.chatText || '').trim() === text) ui.chatText = '';
+    }, 'chat-send');
+  }
+
   function onBodyClick(ev) {
     const target = ev.target && ev.target.closest ? ev.target.closest('[data-clan-tab],[data-clan-act]') : null;
     if (!target) return;
@@ -1585,6 +1858,11 @@
     if (tab != null) { switchTab(tab, true); return; }
     const act = target.getAttribute('data-clan-act');
     if (!act) return;
+    if (act === 'back') {
+      sfx('click');
+      closeClan();
+      return;
+    }
     const C = clan();
     if (!C) return;
     const st = state();
@@ -1618,14 +1896,7 @@
       return;
     }
     if (act === 'search') {
-      if (ui.searchLoading) return;
-      ui.searchLoading = true; ui.searchError = '';
-      scheduleRender();
-      Promise.resolve(C.search(ui.searchQ)).then(function (res) {
-        ui.searchLoading = false;
-        if (!res || res.ok !== true) ui.searchError = errorText(res && res.error);
-        scheduleRender();
-      }, function () { ui.searchLoading = false; ui.searchError = errorText('offline'); scheduleRender(); });
+      doSearch();
       return;
     }
     if (act === 'pick-apply') {
@@ -1691,11 +1962,7 @@
       return;
     }
     if (act === 'chat-send') {
-      const text = String(ui.chatText || '').trim();
-      if (!text) return;
-      runAction(function () { return C.sendChat(text); }, null, function () {
-        if (String(ui.chatText || '').trim() === text) ui.chatText = '';
-      }, 'chat-send');
+      doChatSend();
       return;
     }
     if (act === 'reinforce-request') {
@@ -1930,6 +2197,11 @@
       syncChatSendDom();
       return;
     }
+    if (key === 'memberQ') {
+      ui.memberQ = target.value || '';
+      scheduleRender();
+      return;
+    }
     if (key && Object.prototype.hasOwnProperty.call(ui, key)) {
       ui[key] = target.value || '';
     }
@@ -1971,21 +2243,168 @@
   function onBodyKeydown(ev) {
     if (!ev || !ev.target) return;
     const key = ev.key;
+    const inputKey = ev.target.getAttribute ? ev.target.getAttribute('data-clan-input') : '';
+    if (key === 'Enter' && inputKey === 'searchQ') {
+      ev.preventDefault(); if (ev.stopPropagation) ev.stopPropagation();
+      doSearch();
+      return;
+    }
+    if (key === 'Enter' && inputKey === 'chatText') {
+      ev.preventDefault(); if (ev.stopPropagation) ev.stopPropagation();
+      if (!actionBusy && String(ui.chatText || '').trim()) doChatSend();
+      return;
+    }
     if (key !== 'ArrowLeft' && key !== 'ArrowRight' && key !== 'Home' && key !== 'End') return;
     const tabEl = ev.target.closest ? ev.target.closest('[data-clan-tab]') : null;
     if (!tabEl) return;
     ev.preventDefault(); ev.stopPropagation();
-    const order = ['home', 'rating', 'war'];
-    let i = order.indexOf(activeTab);
-    if (key === 'ArrowRight') i = (i + 1) % order.length;
-    else if (key === 'ArrowLeft') i = (i - 1 + order.length) % order.length;
+    let i = TAB_ORDER.indexOf(activeTab);
+    if (key === 'ArrowRight') i = (i + 1) % TAB_ORDER.length;
+    else if (key === 'ArrowLeft') i = (i - 1 + TAB_ORDER.length) % TAB_ORDER.length;
     else if (key === 'Home') i = 0;
-    else i = order.length - 1;
-    switchTab(order[i], true);
+    else i = TAB_ORDER.length - 1;
+    switchTab(TAB_ORDER[i], true);
   }
 
+  /* ---------- жизненный цикл сцены ---------- */
   function isOpen() {
-    return !!(modalEl && modalEl.isConnected !== false && bodyEl);
+    return !!(sceneEl && sceneEl.isConnected !== false && bodyEl);
+  }
+
+  function hideChrome() {
+    if (chromeHidden) return;
+    chromeHidden = true;
+    try {
+      const hud = document.getElementById('hud');
+      if (hud) {
+        hudPrevDisplay = hud.style ? hud.style.display : null;
+        if (hud.style) hud.style.display = 'none';
+      }
+      if (Sky.UI && Sky.UI.setDockVisible) Sky.UI.setDockVisible(false);
+    } catch (e) { /* ignore */ }
+  }
+  function restoreChrome() {
+    if (!chromeHidden) return;
+    chromeHidden = false;
+    try {
+      const hud = document.getElementById('hud');
+      if (hud && hud.style) hud.style.display = hudPrevDisplay || '';
+      hudPrevDisplay = null;
+      if (Sky.UI && Sky.UI.setDockVisible) Sky.UI.setDockVisible(true);
+    } catch (e) { /* ignore */ }
+  }
+
+  function pushHistory() {
+    if (historyPushed) return;
+    try {
+      if (typeof window !== 'undefined' && window.history && typeof window.history.pushState === 'function') {
+        window.history.pushState({ skyScene: 'clan' }, '');
+        historyPushed = true;
+      }
+    } catch (e) { /* ignore */ }
+  }
+  function consumeHistory() {
+    if (!historyPushed) return;
+    historyPushed = false;
+    try {
+      if (typeof window !== 'undefined' && window.history && window.history.state &&
+          window.history.state.skyScene === 'clan' && typeof window.history.back === 'function') {
+        window.history.back();
+      }
+    } catch (e) { /* ignore */ }
+  }
+  function onPopState() {
+    historyPushed = false;
+    if (isOpen()) closeClan(true);
+  }
+
+  function onDocKeydown(ev) {
+    if (!isOpen() || !ev) return;
+    if (ev.key !== 'Escape' && ev.key !== 'Esc') return;
+    if (ev.defaultPrevented) return;
+    let modalOpen = false;
+    try { modalOpen = !!(document.querySelector && document.querySelector('#modal-root .modal-bg')); } catch (e) { modalOpen = false; }
+    if (modalOpen) return;
+    if (ev.preventDefault) ev.preventDefault();
+    if (ev.stopPropagation) ev.stopPropagation();
+    if (typeof ev.stopImmediatePropagation === 'function') ev.stopImmediatePropagation();
+    handleBackAction();
+  }
+  function bindDocKeys() {
+    if (docKeyBound) return;
+    try {
+      if (typeof document.addEventListener === 'function') {
+        document.addEventListener('keydown', onDocKeydown, true);
+        docKeyBound = true;
+      }
+    } catch (e) { /* ignore */ }
+  }
+  function unbindDocKeys() {
+    if (!docKeyBound) return;
+    docKeyBound = false;
+    try { if (typeof document.removeEventListener === 'function') document.removeEventListener('keydown', onDocKeydown, true); } catch (e) { /* ignore */ }
+  }
+  function bindPopState() {
+    if (popBound) return;
+    try {
+      if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+        window.addEventListener('popstate', onPopState);
+        popBound = true;
+      }
+    } catch (e) { /* ignore */ }
+  }
+  function unbindPopState() {
+    if (!popBound) return;
+    popBound = false;
+    try { if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') window.removeEventListener('popstate', onPopState); } catch (e) { /* ignore */ }
+  }
+
+  function onTouchStart(ev) {
+    try {
+      const t = ev && ev.touches && ev.touches[0];
+      if (!t) { touchStart = null; return; }
+      touchStart = { x: Number(t.clientX) || 0, y: Number(t.clientY) || 0, at: Date.now() };
+    } catch (e) { touchStart = null; }
+  }
+  function onTouchEnd(ev) {
+    const s = touchStart;
+    touchStart = null;
+    if (!s || !isOpen()) return;
+    try {
+      const t = ev && ev.changedTouches && ev.changedTouches[0];
+      if (!t) return;
+      const dx = (Number(t.clientX) || 0) - s.x;
+      const dy = (Number(t.clientY) || 0) - s.y;
+      if (s.x <= 48 && dx >= 70 && Math.abs(dy) <= 60 && Date.now() - s.at <= 800) {
+        handleBackAction();
+      }
+    } catch (e) { /* ignore */ }
+  }
+  function bindSwipe() {
+    if (swipeBound || !sceneEl || typeof sceneEl.addEventListener !== 'function') return;
+    swipeBound = true;
+    try {
+      sceneEl.addEventListener('touchstart', onTouchStart, { passive: true });
+      sceneEl.addEventListener('touchend', onTouchEnd, { passive: true });
+    } catch (e) { /* ignore */ }
+  }
+  function unbindSwipe() {
+    if (!swipeBound) return;
+    swipeBound = false;
+    if (!sceneEl || typeof sceneEl.removeEventListener !== 'function') return;
+    try {
+      sceneEl.removeEventListener('touchstart', onTouchStart);
+      sceneEl.removeEventListener('touchend', onTouchEnd);
+    } catch (e) { /* ignore */ }
+  }
+
+  function handleBackAction() {
+    if (!isOpen()) return false;
+    if (ui.confirm) { ui.confirm = null; pendingConfirmFocus = false; scheduleRender(); return true; }
+    if (ui.editProfile) { ui.editProfile = false; scheduleRender(); return true; }
+    if (ui.donate) { ui.donate = null; ui.donateError = ''; scheduleRender(); return true; }
+    closeClan(false);
+    return true;
   }
 
   function bindBus() {
@@ -1993,26 +2412,40 @@
     busBound = true;
     Sky.Bus.on('clan:changed', function () {
       if (isOpen()) scheduleRender();
-      else if (modalEl) cleanupModalState(true, true);
+      else if (sceneEl) cleanupSceneState(true, true);
     });
-    Sky.Bus.on('scene:changed', function () {
-      if (isOpen()) closeClan(true);
-      else if (modalEl) cleanupModalState(true, true);
+    Sky.Bus.on('scene:changed', function (name) {
+      if (name === 'clan') return;
+      if (isOpen()) cleanupSceneState(true, true);
     });
     Sky.Bus.on('game:reset', function () {
       if (isOpen()) closeClan(true);
-      cleanupModalState(true, false);
+      cleanupSceneState(true, false);
     });
   }
 
-  function cleanupModalState(clearUi, preserveDrafts) {
+  function cleanupSceneState(clearUi, preserveDrafts) {
     stopTimers();
-    modalEl = null;
+    unbindDocKeys();
+    unbindPopState();
+    unbindSwipe();
+    if (sceneEl && typeof sceneEl.removeEventListener === 'function') {
+      try {
+        sceneEl.removeEventListener('click', onBodyClick);
+        sceneEl.removeEventListener('input', onBodyInput);
+        sceneEl.removeEventListener('change', onBodyChange);
+        sceneEl.removeEventListener('keydown', onBodyKeydown);
+      } catch (e) { /* ignore */ }
+    }
+    sceneEl = null;
+    headEl = null;
     bodyEl = null;
     lastBodyHTML = '';
+    lastHeadHTML = '';
     lastChatSig = '';
     pendingConfirmFocus = false;
-    seasonEndedKey = '';
+    resetScrollOnRender = false;
+    restoreChrome();
     if (clearUi) resetUi(!!preserveDrafts);
   }
 
@@ -2020,14 +2453,15 @@
     stopTimers();
     if (typeof setInterval !== 'function') return;
     tickTimer = setInterval(function () {
-      if (!isOpen()) { cleanupModalState(true); return; }
+      if (!isOpen()) { cleanupSceneState(true, true); return; }
       updateTimerText();
     }, 1000);
     pollTimer = setInterval(function () {
-      if (!isOpen()) { cleanupModalState(true); return; }
+      if (!isOpen()) { cleanupSceneState(true, true); return; }
       if (actionBusy) return;
+      if (!authAvailable()) return;
       if (activeTab === 'rating') { requestRating(false); return; }
-      if (activeTab === 'home' || activeTab === 'war') requestRefresh(false);
+      requestRefresh(false);
     }, 6000);
   }
   function stopTimers() {
@@ -2035,83 +2469,133 @@
     if (tickTimer) { try { clearInterval(tickTimer); } catch (e) { /* ignore */ } tickTimer = null; }
   }
 
-  function closeClan(silent) {
-    stopTimers();
-    const own = modalEl;
-    if (own && own.isConnected !== false && typeof UI.closeModal === 'function') {
-      try { UI.closeModal(); } catch (e) { /* ignore */ }
-    }
-    cleanupModalState(true, true);
-    void silent;
-  }
-
-  function openClan(view, opts) {
-    if (!UI.modal) return false;
-    opts = opts || {};
-    const C = clan();
-    if (!C) { toast('Кланы загружаются…', 'bad', '#i-clock'); return false; }
-    const nextTab = view === 'rating' || view === 'war' ? view : 'home';
-    const prevTab = activeTab;
-    activeTab = nextTab;
-    if (!opts.keepDrafts) resetUi(true);
-    if (modalEl && modalEl.isConnected !== false && bodyEl) {
-      if (nextTab !== prevTab) {
-        ui.editProfile = false;
-        ui.confirm = null;
-        ui.applyClan = null;
-        ui.actionError = '';
-        pendingConfirmFocus = false;
-      }
-      renderBody();
-      if (activeTab === 'rating') requestRating(false);
-      requestRefresh(true);
-      if (typeof C.flushOutbox === 'function') { try { C.flushOutbox(); } catch (e) { /* ignore */ } }
-      return true;
-    }
+  function enterScene(params) {
+    params = params || {};
+    const root = document.getElementById('scene-ui');
+    if (!root) throw new Error('нет #scene-ui');
+    if (!Sky.Clan) { toast('Кланы загружаются…', 'bad', '#i-clock'); throw new Error('Sky.Clan не загружен'); }
+    activeTab = normalizeTab(params.view || activeTab);
+    returnFrom = params.from ? String(params.from) : '';
+    resetUi(true);
     sfx('open');
-    const st = state();
-    lastBodyHTML = '';
-    lastChatSig = '';
-    let initialContent;
-    if (activeTab === 'rating') initialContent = ratingHTML();
-    else if (activeTab === 'war') initialContent = warHTML(st || {});
-    else if (!st) initialContent = statusCardHTML('home');
-    else initialContent = clanHomeHTML(st);
-    const panel = UI.modal({
-      title: 'Клан',
-      icon: '#i-shield',
-      bodyHTML: tabsHTML() + '<div class="cl-panel" id="cl-panel" role="tabpanel" aria-labelledby="cl-tab-' + activeTab + '">' +
-        initialContent + '</div>',
-      actions: [],
-      dismissible: true,
-      onClose: function () { cleanupModalState(true, true); }
-    });
-    if (!panel) return false;
-    modalEl = panel;
-    try { panel.classList.add('clan-modal'); } catch (e) { /* ignore */ }
-    try { panel.setAttribute('aria-label', 'Клан'); } catch (e) { /* ignore */ }
-    bodyEl = panel.querySelector('.modal-body');
-    if (bodyEl) {
-      bodyEl.addEventListener('click', onBodyClick);
-      bodyEl.addEventListener('input', onBodyInput);
-      bodyEl.addEventListener('change', onBodyChange);
-      bodyEl.addEventListener('keydown', onBodyKeydown);
+    root.innerHTML = '<div class="clan-scene" data-clan-scene>' +
+      '<div class="clan-bg" aria-hidden="true"><i></i><i></i><i></i></div>' +
+      '<header class="clan-head" data-clan-head></header>' +
+      '<div class="clan-body" data-clan-body tabindex="-1"></div>' +
+      '</div>';
+    sceneEl = root.querySelector('.clan-scene');
+    headEl = root.querySelector('[data-clan-head]');
+    bodyEl = root.querySelector('[data-clan-body]');
+    if (!sceneEl || !bodyEl) throw new Error('не удалось построить сцену клана');
+    try { bodyEl.setAttribute('role', 'region'); bodyEl.setAttribute('aria-label', 'Разделы клана'); } catch (e) { /* ignore */ }
+    if (typeof sceneEl.addEventListener === 'function') {
+      sceneEl.addEventListener('click', onBodyClick);
+      sceneEl.addEventListener('input', onBodyInput);
+      sceneEl.addEventListener('change', onBodyChange);
+      sceneEl.addEventListener('keydown', onBodyKeydown);
     }
+    hideChrome();
     bindBus();
+    bindDocKeys();
+    bindPopState();
+    bindSwipe();
+    pushHistory();
+    lastBodyHTML = '';
+    lastHeadHTML = '';
+    lastChatSig = '';
+    resetScrollOnRender = true;
+    tabScroll[activeTab] = 0;
     startTimers();
     renderBody();
     requestRefresh(true);
     if (activeTab === 'rating') requestRating(false);
-    if (typeof C.flushOutbox === 'function') { try { C.flushOutbox(); } catch (e) { /* ignore */ } }
+    if (activeTab === 'chat') {
+      try {
+        const chat = bodyEl.querySelector('[data-clan-chat]');
+        if (chat) chat.scrollTop = chat.scrollHeight;
+      } catch (e) { /* ignore */ }
+    }
+    const C = clan();
+    if (C && typeof C.flushOutbox === 'function') { try { C.flushOutbox(); } catch (e) { /* ignore */ } }
     return true;
+  }
+
+  function exitScene() {
+    const reopen = reopenPending;
+    reopenPending = false;
+    const hadHistory = historyPushed;
+    cleanupSceneState(true, true);
+    /* Ушли в другую сцену (например, в бой) не через «Назад»: убираем
+       свою запись истории, чтобы системная кнопка «Назад» не застряла. */
+    if (hadHistory && !reopen) {
+      historyPushed = false;
+      try {
+        if (typeof window !== 'undefined' && window.history && window.history.state &&
+            window.history.state.skyScene === 'clan' && typeof window.history.back === 'function') {
+          window.history.back();
+        }
+      } catch (e) { /* ignore */ }
+    }
+  }
+
+  function closeClan(silent) {
+    if (!isOpen()) { cleanupSceneState(true, true); return; }
+    const from = returnFrom;
+    consumeHistory();
+    const Scenes = Sky.Scenes;
+    let moved = false;
+    if (Scenes && typeof Scenes.go === 'function') {
+      try {
+        const res = Scenes.go('village');
+        moved = !(res && res.ok === false);
+      } catch (e) { moved = false; }
+    }
+    if (!moved) cleanupSceneState(true, true);
+    if (from === 'progress' && UI && typeof UI.openProgress === 'function') {
+      try { UI.openProgress('now'); } catch (e) { /* ignore */ }
+    }
+    void silent;
+  }
+
+  function openClan(view, opts) {
+    opts = opts || {};
+    const C = clan();
+    if (!C) { toast('Кланы загружаются…', 'bad', '#i-clock'); return false; }
+    const nextTab = normalizeTab(view);
+    const Scenes = Sky.Scenes;
+    if (!Scenes || typeof Scenes.go !== 'function' || !Scenes.map || !Scenes.map.clan) return false;
+    activeTab = nextTab;
+    if (!opts.keepDrafts) resetUi(true);
+    reopenPending = Scenes.currentName === 'clan';
+    const res = Scenes.go('clan', { view: nextTab, from: opts.from || '' });
+    reopenPending = false;
+    return !(res && res.ok === false);
+  }
+
+  const scene = {
+    blockPan: true,
+    enter: enterScene,
+    exit: exitScene,
+    tab: function () { return activeTab; },
+    isOpen: isOpen
+  };
+  if (Sky.Scenes && typeof Sky.Scenes.register === 'function') {
+    try { Sky.Scenes.register('clan', scene); } catch (e) { /* ignore */ }
   }
 
   UI.openClan = openClan;
   UI.closeClan = closeClan;
   UI._clanIsOpen = function () { return isOpen(); };
   UI._clanRefresh = scheduleRender;
-  UI._clanReset = function () { closeClan(true); cleanupModalState(true, false); };
+  UI._clanReset = function () { closeClan(true); cleanupSceneState(true, false); };
+  UI._clanScene = scene;
+  UI._clanBack = handleBackAction;
 
-  /* Закрытие клана по X/фону/Escape/Back/scene:changed/game:reset очищается
-     через onClose модалки (panels.js) и проверку isConnected в таймерах. */
+  {
+    const prevPlatformBack = UI._onPlatformBack;
+    UI._onPlatformBack = function () {
+      if (isOpen()) return handleBackAction();
+      return typeof prevPlatformBack === 'function' ? prevPlatformBack() : false;
+    };
+  }
 })();
