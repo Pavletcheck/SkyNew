@@ -1517,26 +1517,38 @@
 
   function clanCardHTML() {
     const C = Sky.Clan;
+    let authOk = true;
+    let loading = false;
+    try { if (C && typeof C.authAvailable === 'function') authOk = !!C.authAvailable(); } catch (e) { /* ignore */ }
+    try { if (C && typeof C.loading === 'function') loading = !!C.loading(); } catch (e) { /* ignore */ }
     const sm = C && typeof C.summary === 'function' ? C.summary() : null;
     let title = 'Клан';
-    let sub = 'Создай клан или вступи по заявке';
-    let badge = '';
-    if (sm && sm.invites > 0 && !sm.inClan) {
-      sub = 'Приглашения в кланы: ' + sm.invites;
-      badge = 'Приглашения: ' + sm.invites;
-    }
-    if (sm && sm.inClan) {
+    let sub = 'Найди клан или создай свой (Цитадель 4 и 50 алмазов)';
+    const badges = [];
+    if (!authOk) {
+      sub = 'Войди в облако, чтобы открыть клан';
+    } else if (!sm || sm.loaded === false || (loading && !sm.loaded)) {
+      sub = 'Загружаем данные клана…';
+    } else if (sm.inClan) {
       title = '[' + sm.tag + '] ' + sm.name;
       sub = (C.roleLabel ? C.roleLabel(sm.role) : sm.role) + ' · ' + sm.members + '/' + sm.maxMembers +
         ' · рейтинг ' + fmt(sm.rating);
-      if (sm.warMatched) badge = 'Война идёт';
-      else if (sm.warWaiting) badge = 'Ждём соперника';
-      else if (sm.applications > 0) badge = 'Заявки: ' + sm.applications;
-      else if (sm.invites > 0) badge = 'Приглашения: ' + sm.invites;
+      if (sm.warMatched) badges.push('Война идёт');
+      if (sm.warWaiting) badges.push('Ждём соперника');
+      if (sm.applications > 0) badges.push('Заявки: ' + sm.applications);
+      if (sm.invites > 0) badges.push('Приглашения: ' + sm.invites);
+    } else if (sm.invites > 0) {
+      sub = 'Приглашения в кланы: ' + sm.invites;
+      badges.push('Приглашения: ' + sm.invites);
     }
+    const badgeHTML = badges.length
+      ? '<div class="pg-clan-badges">' + badges.map(function (b) {
+        return '<span class="pg-clan-badge">' + esc(b) + '</span>';
+      }).join('') + '</div>'
+      : '';
     return '<div class="pg-clan-card">' +
       '<div class="pg-clan-head">' + icon('shield') + '<div class="pg-clan-txt"><b>' + esc(title) + '</b><span>' + esc(sub) + '</span></div>' +
-      (badge ? '<span class="pg-clan-badge">' + esc(badge) + '</span>' : '') + '</div>' +
+      badgeHTML + '</div>' +
       '<div class="pg-clan-actions">' +
       '<button type="button" class="btn btn-dark" data-pg-action="open-clan">' + icon('people') + '<span>Клан</span></button>' +
       '<button type="button" class="btn btn-dark" data-pg-action="open-clan-war">' + icon('swords') + '<span>Война кланов</span></button>' +

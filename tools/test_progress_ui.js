@@ -743,6 +743,27 @@ ok('index содержит новые SVG-символы i-gift/i-quest/i-medal/
     heroHtml.slice(0, 1200));
 }
 
+/* Карточка клана в «Прогрессе»: состояния авторизации/загрузки/без клана и несколько бейджей. */
+{
+  const progSrc = fs.readFileSync(path.join(root, 'js/ui/progress_panel.js'), 'utf8');
+  const clanCardMatch = progSrc.match(/function clanCardHTML\(\)[\s\S]*?\n  \}/);
+  const clanCardSrc = clanCardMatch ? clanCardMatch[0] : '';
+  ok('прогресс: карточка клана учитывает authAvailable/loading',
+    /authAvailable/.test(clanCardSrc) && /loading/.test(clanCardSrc) &&
+    /Войди в облако, чтобы открыть клан/.test(clanCardSrc) &&
+    /Загружаем данные клана…/.test(clanCardSrc) &&
+    /Найди клан или создай свой \(Цитадель 4 и 50 алмазов\)/.test(clanCardSrc),
+    clanCardSrc.slice(0, 600));
+  ok('прогресс: карточка клана поддерживает несколько бейджей',
+    /badges\.push\('Война идёт'\)/.test(clanCardSrc) &&
+    /badges\.push\('Ждём соперника'\)/.test(clanCardSrc) &&
+    /badges\.push\('Заявки: ' \+ sm\.applications\)/.test(clanCardSrc) &&
+    /badges\.push\('Приглашения: ' \+ sm\.invites\)/.test(clanCardSrc) &&
+    /pg-clan-badges/.test(clanCardSrc) &&
+    /badges\.map/.test(clanCardSrc),
+    clanCardSrc.slice(0, 900));
+}
+
 if (fail) {
   console.log('\ntest_progress_ui: ' + pass + ' passed, ' + fail + ' failed');
   process.exit(1);

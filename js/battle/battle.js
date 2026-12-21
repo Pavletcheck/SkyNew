@@ -5743,7 +5743,7 @@
       }
     } else if (isWar) {
       addBtn('Домой', 'btn-primary', goVillage, true);
-      addBtn('В клан', 'btn-dark', goClanWar, false);
+      addBtn('Война кланов', 'btn-dark', goClanWar, false);
     } else {
       addBtn('Домой', 'btn-primary', goVillage, true);
       if (S.pvp && S.pvp.opponentToken && Sky.Snowball &&
