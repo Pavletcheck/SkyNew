@@ -1599,6 +1599,103 @@
       return this.game.buildings.find(b => b.uid === uid) || null;
     },
 
+    /* ================= Небесная крепость (клан) ================= */
+    fortressBuilding() {
+      if (!this.game || !Array.isArray(this.game.buildings)) return null;
+      for (const b of this.game.buildings) {
+        if (b && (b.type === 'sky_fortress' || b.type === 'clan_castle')) return b;
+      }
+      return null;
+    },
+
+    fortressSpoils(b) {
+      if (!b) b = this.fortressBuilding();
+      const src = (b && b.spoils && typeof b.spoils === 'object') ? b.spoils : {};
+      const out = { gold: 0, elixir: 0, dark: 0, gems: 0 };
+      for (const cur of ['gold', 'elixir', 'dark', 'gems']) {
+        const n = Math.floor(Number(src[cur]) || 0);
+        out[cur] = n > 0 ? n : 0;
+      }
+      return out;
+    },
+
+    fortressGarrison(b) {
+      if (!b) b = this.fortressBuilding();
+      const src = (b && b.garrison && typeof b.garrison === 'object' && !Array.isArray(b.garrison))
+        ? b.garrison : {};
+      const units = (Sky.Data && Sky.Data.units) || {};
+      const out = {};
+      for (const id in src) {
+        if (!Object.prototype.hasOwnProperty.call(src, id)) continue;
+        const u = Object.prototype.hasOwnProperty.call(units, id) ? units[id] : null;
+        if (!u || u.kind !== 'troop') continue;
+        const n = Math.floor(Number(src[id]) || 0);
+        if (n > 0) out[id] = n;
+      }
+      return out;
+    },
+
+    fortressUsed(b) {
+      const g = this.fortressGarrison(b);
+      const units = (Sky.Data && Sky.Data.units) || {};
+      let used = 0;
+      for (const id in g) {
+        const u = units[id];
+        used += g[id] * ((u && u.housing) || 1);
+      }
+      return used;
+    },
+
+    fortressCapacity(b) {
+      return 20;
+    },
+
+    collectFortress(uid) {
+      const zero = function () { return { gold: 0, elixir: 0, dark: 0, gems: 0 }; };
+      const b = this.byUid(uid);
+      if (!b || (b.type !== 'sky_fortress' && b.type !== 'clan_castle') || (b.level || 0) < 1) {
+        return { ok: false, error: 'Казна пуста', got: zero(), left: zero() };
+      }
+      const spoils = this.fortressSpoils(b);
+      const total = spoils.gold + spoils.elixir + spoils.dark + spoils.gems;
+      const got = zero();
+      const left = zero();
+      if (total <= 0) {
+        return { ok: false, error: 'Казна пуста', got: got, left: left };
+      }
+      if (!this.game.resources) this.game.resources = { gold: 0, elixir: 0, dark: 0, gems: 0 };
+      for (const cur of ['gold', 'elixir', 'dark']) {
+        const want = spoils[cur];
+        if (want <= 0) continue;
+        const added = Math.max(0, Math.floor(Number(this.gain(cur, want)) || 0));
+        got[cur] = added;
+        left[cur] = Math.max(0, want - added);
+      }
+      if (spoils.gems > 0) {
+        const have = Math.max(0, Number(this.game.resources.gems) || 0);
+        this.game.resources.gems = have + spoils.gems;
+        got.gems = spoils.gems;
+        left.gems = 0;
+      }
+      const gotTotal = got.gold + got.elixir + got.dark + got.gems;
+      const leftTotal = left.gold + left.elixir + left.dark + left.gems;
+      if (leftTotal > 0) {
+        const rest = {};
+        for (const cur of ['gold', 'elixir', 'dark', 'gems']) {
+          if (left[cur] > 0) rest[cur] = left[cur];
+        }
+        b.spoils = rest;
+      } else {
+        delete b.spoils;
+      }
+      if (gotTotal > 0) {
+        if (typeof this.addStat === 'function') this.addStat('collected', gotTotal);
+        this.changed();
+        return { ok: true, got: got, left: left };
+      }
+      return { ok: false, error: 'Склады полны', got: got, left: left };
+    },
+
     at(x, y) {
       for (const b of this.game.buildings) {
         const d = this.def(b.type);
@@ -3183,6 +3280,10 @@
       // Зала и сервер помечал бы такой честный сейв как подозрительный.
       if (b.type === 'heroes_hall' || b.type === 'hero_hall') {
         return { ok: false, error: 'Зал героев продать нельзя' };
+      }
+      // Небесная крепость хранит награды войны и подкрепления — продавать нельзя.
+      if (b.type === 'sky_fortress' || b.type === 'clan_castle') {
+        return { ok: false, error: 'Нельзя продать' };
       }
       const ld = this.levelDef(b.type, b.level);
       if (ld && ld.cost) {

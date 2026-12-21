@@ -348,10 +348,10 @@ BUILDING_SPECS = [
          size=(3, 3), color="#3f8f7a", targets="ground", range=0,
          attackSpeed=0, damageType="none", splashRadius=0, projectile="none",
          desc="Улучшает войска и заклинания: здесь растут их DPS, HP и сила эффектов."),
-    dict(id="sky_fortress", name="Замок клана", table="army", src="Замок клана", category="army",
+    dict(id="sky_fortress", name="Небесная крепость", table="army", src="Замок клана", category="army",
          size=(4, 4), color="#9aa3ad", targets="ground", range=0,
          attackSpeed=0, damageType="none", splashRadius=0, projectile="none",
-         desc="Хранит подкрепления соклановцев и защищает базу в бою. Уровень повышает вместимость."),
+         desc="Крепость клана: здесь штаб клана, казна войны и подкрепления соклановцев. Вместимость подкреплений — 20 мест."),
     dict(id="masters_house", name="Хижина бригады", table="none", src="", category="other",
          size=(2, 2), color="#c0873f", targets="ground", range=0,
          attackSpeed=0, damageType="none", splashRadius=0, projectile="none",
@@ -519,6 +519,8 @@ def build_army(spec) -> dict:
         if spec["id"] == "dark_cauldron":
             entry["capacity"] = lvl
         if spec["id"] == "sky_fortress":
+            # Вместимость подкреплений — всегда 20 мест на всех уровнях.
+            entry["capacity"] = 20
             spells = parse_extra(row["Доп. параметры"], "Spell Capacity")
             if spells:
                 entry["spellCapacity"] = int(spells)

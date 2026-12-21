@@ -782,7 +782,7 @@ async function main() {
   check('opponent: th и имя', !!picked && picked.th === 2 && picked.name === 'Защитник', picked);
   check('opponent: только публичные поля',
     !!picked && Object.keys(picked).sort().join(',') ===
-      'buildings,cosmetics,heroes,name,resources,shieldUntil,th,token,trophies,trophyOffer', picked && Object.keys(picked));
+      'buildings,clanTroops,cosmetics,heroes,name,resources,shieldUntil,th,token,trophies,trophyOffer', picked && Object.keys(picked));
   check('opponent: heroes — публичный список защитников (без сейва)',
     !!picked && Array.isArray(picked.heroes), picked && picked.heroes);
   check('opponent: trophyOffer 20..35 и детерминирован на сутки',

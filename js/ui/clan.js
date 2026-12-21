@@ -88,7 +88,8 @@
     ratingError: '',
     ratingStale: false,
     warError: '',
-    actionError: ''
+    actionError: '',
+    donate: null
   };
 
   function resetUi() {
@@ -106,6 +107,7 @@
     ui.ratingStale = false;
     ui.warError = '';
     ui.actionError = '';
+    ui.donate = null;
     pendingConfirmFocus = false;
   }
 
@@ -188,6 +190,8 @@
       '.cl-msg{font-size:13px;line-height:1.25;overflow-wrap:anywhere;}',
       '.cl-msg b{color:#ffe9a8;font-size:12px;}',
       '.cl-msg small{color:var(--dim);font-size:10px;margin-left:4px;}',
+      '.cl-msg.cl-req{border-radius:10px;background:rgba(255,207,87,.1);border:1px solid rgba(255,207,87,.25);padding:5px 6px;}',
+      '.cl-msg.cl-req .btn{min-height:36px;padding:3px 8px;font-size:12px;margin-top:4px;}',
       '.cl-empty{font-size:13px;color:var(--dim);text-align:center;padding:12px 6px;line-height:1.3;overflow-wrap:anywhere;}',
       '.cl-empty svg{width:22px;height:22px;vertical-align:middle;}',
       '.cl-list-row{display:flex;gap:7px;align-items:center;padding:7px 8px;border-radius:12px;background:rgba(0,0,0,.2);margin:0 0 6px;flex-wrap:wrap;}',
@@ -420,18 +424,138 @@
       }).join('') + '</div>';
   }
 
+  function chatRequestById(st, id) {
+    const msgs = st && Array.isArray(st.chat) ? st.chat : [];
+    const key = String(id == null ? '' : id);
+    for (let i = msgs.length - 1; i >= 0; i--) {
+      const m = msgs[i];
+      if (m && m.kind === 'request' && String(m.id == null ? '' : m.id) === key) return m;
+    }
+    return null;
+  }
+  function openRequestById(st, id) {
+    const m = chatRequestById(st, id);
+    if (!m || !m.open || m.mine) return null;
+    return m;
+  }
+  function myOpenRequest(st) {
+    const msgs = st && Array.isArray(st.chat) ? st.chat : [];
+    for (let i = msgs.length - 1; i >= 0; i--) {
+      const m = msgs[i];
+      if (m && m.kind === 'request' && m.mine && m.open) return m;
+    }
+    return null;
+  }
+  function availableDonateUnits() {
+    const units = (Sky.Data && Sky.Data.units) || {};
+    const army = (Sky.State && Sky.State.game && Sky.State.game.army) || {};
+    const out = [];
+    Object.keys(army).forEach(function (id) {
+      const count = safeInt(army[id], 0);
+      const def = units[id];
+      if (count <= 0 || !def) return;
+      if (def.kind && def.kind !== 'troop') return;
+      out.push({
+        id: id,
+        name: def.name || id,
+        count: count,
+        housing: Math.max(1, safeInt(def.housing, 1) || 1)
+      });
+    });
+    return out;
+  }
+  function requestMessageHTML(m) {
+    const role = (m.role === 'leader' || m.role === 'officer')
+      ? ' <span class="cl-role ' + esc(m.role) + '">' + esc(roleLabel(m.role)) + '</span>' : '';
+    const id = String(m.id == null ? '' : m.id);
+    let actions = '';
+    if (m.open) {
+      const remaining = safeInt(m.remaining, 0);
+      actions = '<div class="cl-note">Свободно мест: ' + fmt(remaining) + '</div>';
+      if (m.mine) {
+        actions += '<button type="button" class="btn btn-dark" data-clan-act="reinforce-cancel" data-request="' + esc(id) +
+          '" data-focus-key="cl-reinforce-cancel-' + esc(id) + '">Отменить запрос</button>';
+      } else {
+        actions += '<button type="button" class="btn btn-green" data-clan-act="reinforce-donate" data-request="' + esc(id) +
+          '" data-focus-key="cl-reinforce-donate-' + esc(id) + '"' + (remaining <= 0 ? ' disabled' : '') +
+          '>Отправить войска</button>';
+      }
+    } else {
+      actions = '<div class="cl-note">Запрос закрыт</div>';
+    }
+    return '<div class="cl-msg cl-req"><b>' + esc(m.name) + '</b>' + role + ': ' + esc(m.text) +
+      '<small>' + esc(dateTime(m.at).slice(11)) + '</small>' + actions + '</div>';
+  }
+
+  function donateFormHTML(st) {
+    const d = ui.donate;
+    if (!d || !d.requestId) return '';
+    const req = openRequestById(st, d.requestId);
+    if (!req) return '';
+    const remaining = safeInt(req.remaining, 0);
+    const avail = availableDonateUnits();
+    let html = '<div class="cl-card cl-donate"><h4>' + icon('gift') + 'Отправить подкрепление</h4>';
+    if (!avail.length) {
+      return html + '<div class="cl-empty">В армии нет войск для подкрепления</div>' +
+        '<div class="cl-row"><button type="button" class="btn btn-dark" data-clan-act="donate-cancel" data-focus-key="cl-donate-cancel">Отмена</button></div></div>';
+    }
+    let selected = d.unitId && avail.some(function (u) { return u.id === d.unitId; }) ? d.unitId : avail[0].id;
+    d.unitId = selected;
+    const unit = avail.find(function (u) { return u.id === selected; }) || avail[0];
+    const maxCount = Math.max(0, Math.min(unit.count, Math.floor(remaining / unit.housing)));
+    const countVal = d.count == null || d.count === '' ? '1' : String(d.count);
+    html += '<div class="cl-field"><label for="cl-donate-unit">Войско</label>' +
+      '<select id="cl-donate-unit" class="cl-sel" data-clan-donate-unit data-focus-key="cl-donate-unit">' +
+      avail.map(function (u) {
+        return '<option value="' + esc(u.id) + '"' + (u.id === selected ? ' selected' : '') + '>' +
+          esc(u.name) + ' · есть ' + fmt(u.count) + ' · ' + u.housing + ' мест</option>';
+      }).join('') + '</select></div>' +
+      '<div class="cl-field"><label for="cl-donate-count">Количество</label>' +
+      '<input id="cl-donate-count" class="cl-input" type="number" min="1" max="' + maxCount +
+      '" inputmode="numeric" data-clan-input="donateCount" data-focus-key="cl-donate-count" value="' + esc(countVal) + '"></div>' +
+      '<div class="cl-note">Свободно мест у крепости: ' + fmt(remaining) + ' · войско занимает ' + unit.housing +
+      ' мест. Максимум: ' + fmt(maxCount) + '.</div>' +
+      '<div class="cl-row">' +
+      '<button type="button" class="btn btn-green" data-clan-act="donate-send" data-request="' + esc(String(d.requestId)) +
+      '" data-focus-key="cl-donate-send"' + (maxCount < 1 ? ' disabled' : '') + '>Отправить</button>' +
+      '<button type="button" class="btn btn-dark" data-clan-act="donate-cancel" data-focus-key="cl-donate-cancel">Отмена</button></div></div>';
+    return html;
+  }
+
   function chatHTML(st) {
     const msgs = Array.isArray(st.chat) ? st.chat : [];
     const list = msgs.slice(-30).map(function (m) {
+      if (m && m.kind === 'request') return requestMessageHTML(m);
       return '<div class="cl-msg"><b>' + esc(m.name) + '</b>' +
         (m.role === 'leader' || m.role === 'officer' ? ' <span class="cl-role ' + esc(m.role) + '">' + esc(roleLabel(m.role)) + '</span>' : '') +
         ': ' + esc(m.text) + '<small>' + esc(dateTime(m.at).slice(11)) + '</small></div>';
     }).join('');
+    const f = st.fortress && typeof st.fortress === 'object' ? st.fortress : null;
+    const cap = f ? Math.max(1, safeInt(f.capacity, 20) || 20) : 20;
+    const used = f ? safeInt(f.used, 0) : 0;
+    const free = f && f.free != null ? safeInt(f.free, 0) : Math.max(0, cap - used);
+    const hasFortress = !f || f.hasFortress !== false;
+    const full = !!(f && (used >= cap || free <= 0));
+    const myOpen = myOpenRequest(st);
+    let reqBtn = '';
+    if (myOpen) {
+      reqBtn = '<button type="button" class="btn btn-dark" data-clan-act="reinforce-cancel" data-request="' +
+        esc(String(myOpen.id == null ? '' : myOpen.id)) + '" data-focus-key="cl-reinforce-cancel">Отменить запрос</button>';
+    } else {
+      const disabled = !hasFortress || full;
+      const label = !hasFortress ? 'Нужна Небесная крепость' : (full ? 'Крепость полна' : 'Запросить подкрепление');
+      reqBtn = '<button type="button" class="btn btn-green" data-clan-act="reinforce-request" data-focus-key="cl-reinforce-request"' +
+        (disabled ? ' disabled' : '') + '>' + label + '</button>';
+    }
     return '<div class="cl-card"><h4>' + icon('people') + 'Чат клана</h4>' +
+      '<div class="cl-row" style="margin-bottom:6px">' +
+      (f ? '<span class="cl-chip">Подкрепления: ' + fmt(used) + '/' + fmt(cap) + '</span>' : '') +
+      reqBtn + '</div>' +
       '<div class="cl-chat" data-clan-chat>' + (list || '<div class="cl-empty">Пока тихо. Напиши первым!</div>') + '</div>' +
       '<div class="cl-field"><label for="cl-chat-text">Сообщение (до 200 символов, без ссылок и мата)</label>' +
       '<div class="cl-row"><input id="cl-chat-text" class="cl-input" maxlength="200" data-clan-input="chatText" data-focus-key="cl-chat-text" value="' + esc(ui.chatText) + '" placeholder="Привет, клан!" style="flex:1 1 180px">' +
-      '<button type="button" class="btn btn-green" data-clan-act="chat-send" data-focus-key="cl-chat-send">Отправить</button></div></div></div>';
+      '<button type="button" class="btn btn-green" data-clan-act="chat-send" data-focus-key="cl-chat-send">Отправить</button></div></div></div>' +
+      donateFormHTML(st);
   }
 
   function confirmHTML() {
@@ -495,6 +619,7 @@
       '<div class="cl-card">' +
       '  <h4>' + icon('shield') + '[' + esc(c.tag) + '] ' + esc(c.name) + '</h4>' +
       '  <div class="cl-note">' + (c.description ? esc(c.description) : 'Описание пока не заполнено.') + '</div>' +
+      '  <div class="cl-note">Награды войн и подкрепления — в Небесной крепости (здание на базе).</div>' +
       '  <div class="cl-row" style="margin-bottom:6px">' +
       '    <span class="cl-chip">' + esc(roleLabel(st.role)) + '</span>' +
       '    <span class="cl-chip">' + members.length + '/' + safeInt(c.maxMembers, 100) + ' участников</span>' +
@@ -596,6 +721,13 @@
       '<div class="cl-note">Выбрано: <b data-clan-roster-count>' + ui.roster.size + '</b>/' + maxRoster + '. Война создаст замороженные зеркала баз выбранных игроков.</div></div>';
   }
 
+  function hasRewardAmounts(r) {
+    return !!(r && (Number(r.gems) || Number(r.gold) || Number(r.elixir) || Number(r.dark)));
+  }
+  function rewardInFortress(r) {
+    return !!(r && r.toFortress !== false && hasRewardAmounts(r));
+  }
+
   function rewardText(r) {
     if (!r) return '';
     if (r.skipped) {
@@ -611,8 +743,19 @@
     if (r.gold) parts.push('+' + fmt(r.gold) + ' золота');
     if (r.elixir) parts.push('+' + fmt(r.elixir) + ' эфира');
     if (r.dark) parts.push('+' + fmt(r.dark) + ' мрака');
+    if (r.toFortress) {
+      const body = parts.join(' · ');
+      return body ? ('Награда в Небесной крепости: ' + body) : 'Награда лежит в Небесной крепости';
+    }
     if (r.outcome === 'win') parts.unshift('Склады заполнены на 100%');
     return parts.length ? parts.join(' · ') : 'Без материальной награды';
+  }
+
+  function rewardNoteText(reward) {
+    if (rewardInFortress(reward)) {
+      return 'Награда лежит в Небесной крепости — забери её в здании.';
+    }
+    return 'Награда начислена автоматически.';
   }
 
   function warLastHTML(st) {
@@ -623,11 +766,14 @@
       : lw.outcome === 'draw' ? 'Ничья в прошлом сезоне' : 'Поражение в прошлом сезоне';
     const reward = lw.reward;
     const skipped = !!(reward && reward.skipped);
+    const note = rewardInFortress(reward)
+      ? 'Награда лежит в Небесной крепости — забери её в здании. Рейтинг клана обновлён.'
+      : 'Награда начислена автоматически один раз. Рейтинг клана обновлён.';
     return '<div class="cl-card"><h4>' + icon('medal') + esc(title) + '</h4>' +
       '<div class="cl-note">Счёт ' + fmt(lw.points) + ' : ' + fmt(lw.oppPoints) +
       (lw.opponent ? ' против [' + esc(lw.opponent.tag) + '] ' + esc(lw.opponent.name) : '') + ' · сезон завершён.</div>' +
       (reward ? '<div class="' + (skipped ? 'cl-bad' : 'cl-ok') + '">' + esc(rewardText(reward)) + '</div>' : '') +
-      (reward && !skipped ? '<div class="cl-note">Награда начислена автоматически один раз. Рейтинг клана обновлён.</div>' : '') +
+      (reward && !skipped ? '<div class="cl-note">' + esc(note) + '</div>' : '') +
       '</div>';
   }
 
@@ -665,7 +811,7 @@
         return html;
       }
       html += '<div class="cl-card"><h4>' + icon('shield') + 'Участие в сезоне</h4>' +
-        '<div class="cl-note">Лидер или офицер выбирает до ' + safeInt(war.maxRoster, 20) + ' участников. Когда клан вступает в войну, сервер подбирает соперника и создаёт зеркала баз участников. Победа: склады на 100% и +25 алмазов каждому участнику. Поражение: склады заполняются до 25% от максимальной вместимости складов.</div>';
+        '<div class="cl-note">Лидер или офицер выбирает до ' + safeInt(war.maxRoster, 20) + ' участников. Когда клан вступает в войну, сервер подбирает соперника и создаёт зеркала баз участников. Победа: склады на 100% и +25 алмазов каждому участнику. Поражение: 25% от максимальной вместимости складов. Награда копится в Небесной крепости и забирается в здании.</div>';
       if (st.can && st.can.war) {
         html += rosterEditorHTML(st, war) +
           '<div class="cl-row"><button type="button" class="btn btn-green" data-clan-act="war-enter" data-focus-key="cl-war-enter">Вступить в войну</button></div>';
@@ -739,9 +885,9 @@
       '</div>' +
       (inRoster ? '' : '<div class="cl-bad">Ты не в составе участников этой войны.</div>') +
       '<div class="cl-note">Очки за бой: 1★ = 1, 2★ = 2, 3★ = 3. Одно зеркало можно атаковать один раз в день. ' +
-      'За победу в сезоне участники получают 100% складов и +25 алмазов, за поражение — склады заполняются до 25% от максимальной вместимости складов.</div>' +
+      'За победу в сезоне участники получают 100% складов и +25 алмазов, за поражение — 25% от максимальной вместимости складов. Всё копится в Небесной крепости и забирается в здании.</div>' +
       (finished && mainReward ? '<div class="' + (outcome === 'win' && !rewardSkipped ? 'cl-ok' : 'cl-bad') + '">' + esc(rewardText(mainReward)) + '</div>' +
-        (!rewardSkipped ? '<div class="cl-note">Награда начислена автоматически.</div>' : '') : '') +
+        (!rewardSkipped ? '<div class="cl-note">' + esc(rewardNoteText(mainReward)) + '</div>' : '') : '') +
       '</div>';
 
     html += '<div class="cl-card"><h4>' + icon('shield') + 'Зеркала соперника</h4>' +
@@ -775,17 +921,26 @@
     return html;
   }
 
+  function syncDonateDraft(st) {
+    if (!ui.donate) return;
+    if (!st) return;
+    if (!st.clan) { ui.donate = null; return; }
+    if (!openRequestById(st, ui.donate.requestId)) ui.donate = null;
+  }
+
   function chatSignature(st) {
     const msgs = st && Array.isArray(st.chat) ? st.chat : [];
     const last = msgs[msgs.length - 1];
     return msgs.length + '|' + (last
-      ? String(last.id || last.at || '') + '|' + String(last.at || '') + '|' + String(last.text || '').length
+      ? String(last.id || last.at || '') + '|' + String(last.at || '') + '|' + String(last.text || '').length +
+        '|' + String(last.kind || '') + '|' + (last.open ? '1' : '0') + '|' + String(last.remaining || '')
       : '');
   }
 
   function renderBody() {
     if (!bodyEl) return;
     const st = state();
+    syncDonateDraft(st);
     syncOffset(st);
     let content;
     if (activeTab === 'rating') content = ratingHTML();
@@ -1090,6 +1245,66 @@
       });
       return;
     }
+    if (act === 'reinforce-request') {
+      runAction(function () { return C.requestReinforce(); }, 'Запрос подкрепления отправлен в чат');
+      return;
+    }
+    if (act === 'reinforce-cancel') {
+      let reqId = target.getAttribute('data-request') || '';
+      if (!reqId) {
+        const mine = myOpenRequest(st);
+        reqId = mine && mine.id != null ? String(mine.id) : '';
+      }
+      runAction(function () { return C.cancelReinforce(reqId || undefined); }, 'Запрос отменён', function () {
+        ui.donate = null;
+      });
+      return;
+    }
+    if (act === 'reinforce-donate') {
+      const reqId = target.getAttribute('data-request') || '';
+      if (!reqId) return;
+      ui.donate = { requestId: String(reqId), unitId: '', count: '1' };
+      scheduleRender();
+      return;
+    }
+    if (act === 'donate-cancel') {
+      ui.donate = null;
+      scheduleRender();
+      return;
+    }
+    if (act === 'donate-send') {
+      const d = ui.donate;
+      if (!d || !d.requestId) return;
+      const req = openRequestById(st, d.requestId);
+      if (!req) {
+        toast(errorText('request_not_found'), 'bad', '#i-x');
+        ui.donate = null;
+        scheduleRender();
+        return;
+      }
+      const remaining = safeInt(req.remaining, 0);
+      const avail = availableDonateUnits();
+      const unitId = d.unitId || (avail[0] ? avail[0].id : '');
+      const unit = avail.find(function (u) { return u.id === unitId; });
+      if (!unit) {
+        toast('В армии нет войск для подкрепления', 'bad', '#i-x');
+        return;
+      }
+      const maxByFort = Math.floor(remaining / unit.housing);
+      const maxCount = Math.min(unit.count, maxByFort);
+      if (maxCount < 1) {
+        toast(maxByFort < 1 ? errorText('fortress_full') : errorText('not_enough_troops'), 'bad', '#i-x');
+        return;
+      }
+      let count = safeInt(d.count, 0);
+      if (count < 1) count = 1;
+      if (count > maxCount) count = maxCount;
+      const reqId = String(d.requestId);
+      runAction(function () { return C.donate(reqId, unit.id, count); }, 'Войска отправлены в крепость', function () {
+        ui.donate = null;
+      });
+      return;
+    }
     if (act === 'toggle-edit') {
       if (!ui.editProfile && st && st.clan) {
         ui.editName = st.clan.name || '';
@@ -1177,6 +1392,10 @@
     const target = ev.target;
     if (!target || !target.getAttribute) return;
     const key = target.getAttribute('data-clan-input');
+    if (key === 'donateCount') {
+      if (ui.donate) ui.donate.count = target.value || '';
+      return;
+    }
     if (key && Object.prototype.hasOwnProperty.call(ui, key)) {
       ui[key] = target.value || '';
     }
@@ -1185,6 +1404,16 @@
   function onBodyChange(ev) {
     const target = ev.target;
     if (!target || !target.getAttribute) return;
+    const isDonateUnit = target.hasAttribute
+      ? target.hasAttribute('data-clan-donate-unit')
+      : (target.getAttribute('data-clan-donate-unit') != null);
+    if (isDonateUnit) {
+      if (ui.donate) {
+        ui.donate.unitId = target.value || '';
+        scheduleRender();
+      }
+      return;
+    }
     if (target.hasAttribute && target.hasAttribute('data-clan-roster')) {
       if (!ui.roster || !(ui.roster instanceof Set)) ui.roster = new Set();
       const id = target.getAttribute('data-clan-roster') || target.value;

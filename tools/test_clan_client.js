@@ -27,9 +27,12 @@ function flushTicks(n) {
   const dev = read('tools/dev_server.js');
   const pay = read('server/payments.js');
   const profile = read('js/ui/profile.js');
+  const panels = read('js/ui/panels.js');
+  const econ = read('js/data/econ.js');
   const progress = read('js/ui/progress_panel.js');
   const ui = read('js/ui/clan.js');
   const core = read('js/core/clan.js');
+  const cloudSrc = read('js/core/cloud.js');
   const battle = read('js/battle/battle.js');
   const pvp = read('js/ui/pvp.js');
   check('index.html подключает js/core/clan.js и js/ui/clan.js',
@@ -39,9 +42,15 @@ function flushTicks(n) {
   check('SW: /clan/ в NETWORK_ONLY_PREFIXES, payments: /clan/* в метриках',
     sw.indexOf("'/clan/'") >= 0 && pay.indexOf("'/clan/*'") >= 0 &&
     /url\.pathname\.indexOf\('\/clan\/'\) === 0/.test(pay));
-  check('профиль: кнопка Клан и вызов UI.openClan',
-    /data-act="clan"/.test(profile) && /UI\.openClan\('home'/.test(profile) &&
-    /Sky\.Clan\.summary/.test(profile));
+  check('профиль: нет отдельной кнопки Клан/вызова openClan (вход в крепости)',
+    !/data-act="clan"/.test(profile) && !/UI\.openClan/.test(profile) &&
+    !/Sky\.Clan\.summary/.test(profile));
+  check('крепость: вход в клан и подкрепления в карточке здания (panels.js)',
+    /data-act="clan-open"/.test(panels) && /UI\.openClan\(/.test(panels) &&
+    /'home'/.test(panels) &&
+    /sky_fortress/.test(panels) && /fortress-collect/.test(panels) &&
+    /reinforce-request/.test(panels) && /requestReinforce/.test(panels));
+  check('econ: sky_fortress больше не скрыта', !/sky_fortress\.hidden\s*=\s*true/.test(econ));
   check('хаб Прогресс: карточка клана и действия open-clan/open-clan-war',
     /data-pg-action="open-clan"/.test(progress) &&
     /data-pg-action="open-clan-war"/.test(progress) &&
@@ -59,7 +68,13 @@ function flushTicks(n) {
     /data-clan-act="create"/.test(ui) && /data-clan-act="apply-send"/.test(ui) &&
     /data-clan-act="chat-send"/.test(ui) && /data-clan-act="war-enter"/.test(ui) &&
     /data-clan-act="war-attack"/.test(ui) && /25 алмаз/.test(ui) &&
-    /100%/.test(ui) && /25%/.test(ui) && /до 25%/.test(ui));
+    /100%/.test(ui) && /25%/.test(ui));
+  check('UI клана: подкрепления/крепость/награды в Небесной крепости',
+    /data-clan-act="reinforce-request"/.test(ui) && /data-clan-act="reinforce-cancel"/.test(ui) &&
+    /data-clan-act="reinforce-donate"/.test(ui) && /data-clan-act="donate-send"/.test(ui) &&
+    /data-clan-act="donate-cancel"/.test(ui) && /data-clan-donate-unit/.test(ui) &&
+    /data-clan-input="donateCount"/.test(ui) && /toFortress/.test(ui) &&
+    /Награда лежит в Небесной крепости/.test(ui) && /Небесной крепости/.test(ui));
   check('UI клана: нет .valueOf в runAction/обработчиках',
     !/\.valueOf\b/.test(ui), (ui.match(/.{0,30}\.valueOf.{0,30}/) || [])[0]);
   check('UI клана: состояния загрузки/ошибки/рейтинга/войны присутствуют',
@@ -76,6 +91,15 @@ function flushTicks(n) {
   check('core клана: ticketId в attackMirror/onBattleFinished/outbox, playerKey в outbox',
     /ticketId/.test(core) && /playerKey/.test(core) &&
     /readOutbox\s*\(me\)/.test(core) && /hasUnsynced/.test(core));
+  check('core клана: API подкреплений/крепости и errorText новых кодов',
+    /Clan\.requestReinforce\s*=/.test(core) && /Clan\.cancelReinforce\s*=/.test(core) &&
+    /Clan\.donate\s*=/.test(core) && /Clan\.fortressInfo\s*=/.test(core) &&
+    /no_fortress/.test(core) && /self_donate/.test(core) &&
+    /reinforce_cooldown/.test(core) && /request_not_found/.test(core));
+  check('cloud: applyServerSync безопасно применяет spoils/garrison крепости',
+    /fortressBuildingsPlan/.test(cloudSrc) && /sky_fortress/.test(cloudSrc) &&
+    /spoils/.test(cloudSrc) && /garrison/.test(cloudSrc) &&
+    /applyServerSync\s*=/.test(cloudSrc));
   check('бой: S.war, Clan.onBattleFinished, ticketId в S.war, отсутствие PvP-отчёта в войне',
     /S\.war = null/.test(battle) && /Sky\.Clan\.onBattleFinished/.test(battle) &&
     /ticketId: String\(params\.war\.ticketId/.test(battle.replace(/\s+/g, ' ')) &&
@@ -168,6 +192,8 @@ function flushTicks(n) {
     return {
       ok: true, now: 1797840000000, cloudRev: 5,
       resources: { gold: 100, elixir: 50, dark: 0, gems: 75 },
+      fortress: { hasFortress: true, capacity: 20, used: 3, free: 17,
+        garrison: [{ unitId: 'knight', count: 3, housing: 1 }] },
       season: { seasonId: 's20261221', startsAt: 1, endsAt: 2, days: 10, phase: 'active' },
       clan: {
         id: 'c_1', name: 'Волки', tag: 'WOLF', description: 'Клан', rating: 1000,
@@ -219,6 +245,70 @@ function flushTicks(n) {
   check('refresh: событие clan:changed отправлено',
     emitted.some(e => e.name === 'clan:changed' && e.payload.inClan === true));
   check('summary: сводка клана для профиля', C.summary().inClan === true && C.summary().tag === 'WOLF' && C.roleLabel('leader') === 'Лидер');
+  check('fortressInfo: нормализация крепости из состояния',
+    C.fortressInfo().hasFortress === true && C.fortressInfo().capacity === 20 &&
+    C.fortressInfo().used === 3 && C.fortressInfo().free === 17 &&
+    C.fortressInfo().garrison.length === 1 && C.fortressInfo().garrison[0].unitId === 'knight' &&
+    C.summary().fortress && C.summary().fortress.used === 3 &&
+    C.summary().fortress.capacity === 20 && C.summary().openRequest === false);
+
+  /* API подкреплений: маршруты и тела запросов */
+  {
+    const prevH = fetchHandler;
+    const seen = [];
+    fetchHandler = function (url, init, method, body) {
+      if (/\/clan\/reinforce\/(request|cancel|donate)$/.test(url)) {
+        seen.push({ url: url, method: method, body: body });
+        const st = baseState();
+        st.fortress = { hasFortress: true, capacity: 20, used: 4, free: 16, garrison: [] };
+        return Promise.resolve({ status: 200, json: () => Promise.resolve({
+          ok: true, requestId: 'r_1', closed: 1,
+          donated: { unitId: body && body.unitId, count: body && body.count, housing: 1 },
+          remaining: 5, requestOpen: true, state: st
+        }) });
+      }
+      return prevH.apply(null, arguments);
+    };
+    const rq = await C.requestReinforce();
+    const cn = await C.cancelReinforce('r_1');
+    const cn2 = await C.cancelReinforce();
+    const dn = await C.donate('r_1', 'knight', 2.9);
+    const dn0 = await C.donate('r_1', 'knight', 0);
+    fetchHandler = prevH;
+    check('API подкреплений: маршруты reinforce/request|cancel|donate и тела запросов',
+      rq.ok === true && rq.requestId === 'r_1' && cn.ok === true && cn2.ok === true && dn.ok === true && dn0.ok === true &&
+      seen[0] && /\/clan\/reinforce\/request$/.test(seen[0].url) && seen[0].method === 'POST' &&
+      seen[0].body.player === cloudA.key && seen[0].body.token === cloudA.token &&
+      seen[1] && /\/clan\/reinforce\/cancel$/.test(seen[1].url) && seen[1].body.requestId === 'r_1' &&
+      seen[2] && /\/clan\/reinforce\/cancel$/.test(seen[2].url) && seen[2].body.requestId === undefined &&
+      seen[3] && /\/clan\/reinforce\/donate$/.test(seen[3].url) && seen[3].body.requestId === 'r_1' &&
+      seen[3].body.unitId === 'knight' && seen[3].body.count === 2 &&
+      seen[4] && seen[4].body.count === 1,
+      seen);
+  }
+  /* fortressInfo по умолчанию и openRequest в summary */
+  {
+    const prevH = fetchHandler;
+    fetchHandler = function (url) {
+      if (url.indexOf('/clan/state') >= 0) {
+        const st = baseState();
+        delete st.fortress;
+        st.chat = [{ id: 'r0', kind: 'request', name: 'Я', role: 'leader', text: 'Нужны войска', at: 1, mine: true, open: true, remaining: 4 }];
+        return Promise.resolve({ status: 200, json: () => Promise.resolve(st) });
+      }
+      return prevH.apply(null, arguments);
+    };
+    await C.refresh({ force: true });
+    const def = C.fortressInfo();
+    check('fortressInfo: значение по умолчанию без fortress',
+      def.hasFortress === false && def.capacity === 20 && def.used === 0 &&
+      def.free === 20 && Array.isArray(def.garrison) && def.garrison.length === 0,
+      def);
+    check('summary: openRequest=true при своём открытом запросе',
+      C.summary().openRequest === true, C.summary());
+    fetchHandler = prevH;
+    await C.refresh({ force: true });
+  }
 
   /* поиск/рейтинг */
   const sr = await C.search('Волк');
@@ -330,6 +420,16 @@ function flushTicks(n) {
   const missingErr = mapCodes.filter(code => !C.errorText(code) || C.errorText(code) === fallback);
   check('errorText: карта покрывает новые коды (ticket/war/roles/cooldowns)',
     missingErr.length === 0, missingErr);
+  check('errorText: сообщения для подкреплений и крепости',
+    C.errorText('no_fortress').indexOf('Небесную крепость') >= 0 &&
+    C.errorText('fortress_full').indexOf('свободных мест') >= 0 &&
+    C.errorText('already_requested').indexOf('уже отправлен') >= 0 &&
+    C.errorText('reinforce_cooldown').indexOf('минуту') >= 0 &&
+    C.errorText('request_not_found').indexOf('неактуален') >= 0 &&
+    C.errorText('not_enough_troops').indexOf('недостаточно') >= 0 &&
+    C.errorText('bad_unit').indexOf('Неизвестное войско') >= 0 &&
+    C.errorText('bad_count').indexOf('Некорректное количество') >= 0 &&
+    C.errorText('self_donate').indexOf('самому себе') >= 0);
 
   /* состояния загрузки/ошибки/рейтинга/войны в core */
   setCloud(cloudA);
@@ -411,6 +511,202 @@ function flushTicks(n) {
     fetchHandler = prevHandler;
   }
 
+  /* syncCloud/applyServerSaveSafe: серверный сейв отличается spoils/garrison крепости и resources */
+  {
+    C._resetForTests();
+    Sky.Cloud.rev = 2;
+    Sky.Cloud.offline = false;
+    Sky.Cloud._lastError = '';
+    Sky.Cloud.hasUnsynced = function () { return false; };
+    const localSave = {
+      v: 1, name: 'Локальный', extra: { keep: true },
+      buildings: [
+        { uid: 1, type: 'citadel', x: 1, y: 1, level: 4 },
+        { uid: 9, type: 'sky_fortress', x: 5, y: 5, level: 1,
+          spoils: { gold: 1, elixir: 2, dark: 0, gems: 0 }, garrison: { knight: 2 } },
+        { uid: 10, type: 'gold_mine', x: 2, y: 2, level: 3 }
+      ],
+      resources: { gold: 777, elixir: 2, dark: 0, gems: 3 }
+    };
+    const serverSave = {
+      v: 1, name: 'Локальный', extra: { keep: true },
+      buildings: [
+        { uid: 1, type: 'citadel', x: 1, y: 1, level: 4 },
+        { uid: 9, type: 'sky_fortress', x: 5, y: 5, level: 1,
+          spoils: { gold: 25, elixir: 40, dark: 5, gems: 25 }, garrison: { knight: 5, arbalest: 3 } },
+        { uid: 10, type: 'gold_mine', x: 2, y: 2, level: 3 }
+      ],
+      resources: { gold: 50, elixir: 60, dark: 0, gems: 70 }
+    };
+    Sky.Cloud.localRaw = JSON.stringify(localSave);
+    Sky.Cloud.save = null;
+    Sky.Cloud._lastPushed = '';
+    Sky.State.game = {
+      resources: { gold: 777, elixir: 2, dark: 0, gems: 3 },
+      buildings: JSON.parse(JSON.stringify(localSave.buildings))
+    };
+    const beforeChanged = changed;
+    fetchHandler = function (url) {
+      if (url.indexOf('/clan/state') >= 0) {
+        return Promise.resolve({ status: 200, json: () => Promise.resolve(Object.assign(baseState(), {
+          cloudRev: 10, resources: serverSave.resources
+        })) });
+      }
+      if (url.indexOf('/save/get') >= 0) {
+        return Promise.resolve({ status: 200, json: () => Promise.resolve({
+          ok: true, rev: 10, updated_at: '2026-12-21T11:00:00.000Z', save: serverSave
+        }) });
+      }
+      return Promise.resolve({ status: 200, json: () => Promise.resolve({ ok: true }) });
+    };
+    await C.refresh({ force: true });
+    await flushTicks(4);
+    const merged = JSON.parse(Sky.Cloud.localRaw || '{}');
+    const fb = (merged.buildings || []).find(b => b.type === 'sky_fortress');
+    const gb = (Sky.State.game.buildings || []).find(b => b.type === 'sky_fortress');
+    check('syncCloud/applyServerSaveSafe: применяет spoils/garrison крепости и resources без потерь',
+      Sky.Cloud.rev === 10 &&
+      Sky.State.game.resources.gold === 50 && Sky.State.game.resources.gems === 70 &&
+      gb && gb.spoils && gb.spoils.gold === 25 && gb.garrison.knight === 5 && gb.garrison.arbalest === 3 &&
+      fb && fb.spoils.gems === 25 && fb.garrison.arbalest === 3 && fb.x === 5 && fb.level === 1 &&
+      merged.extra && merged.extra.keep === true &&
+      merged.resources.gold === 50 && changed > beforeChanged,
+      { rev: Sky.Cloud.rev, fb: fb, gb: gb, res: Sky.State.game.resources, changed: changed - beforeChanged });
+
+    /* конфликт: сервер изменил не только spoils/garrison */
+    const conflictLocal = JSON.parse(JSON.stringify(serverSave));
+    Sky.Cloud.rev = 10;
+    Sky.Cloud.localRaw = JSON.stringify(conflictLocal);
+    Sky.Cloud._lastPushed = Sky.Cloud.localRaw;
+    Sky.State.game.resources = JSON.parse(JSON.stringify(conflictLocal.resources));
+    Sky.State.game.buildings = JSON.parse(JSON.stringify(conflictLocal.buildings));
+    const badServer = JSON.parse(JSON.stringify(serverSave));
+    badServer.buildings[1].x = 99;
+    badServer.resources = { gold: 51, elixir: 60, dark: 0, gems: 70 };
+    fetchHandler = function (url) {
+      if (url.indexOf('/clan/state') >= 0) {
+        return Promise.resolve({ status: 200, json: () => Promise.resolve(Object.assign(baseState(), {
+          cloudRev: 11, resources: badServer.resources
+        })) });
+      }
+      if (url.indexOf('/save/get') >= 0) {
+        return Promise.resolve({ status: 200, json: () => Promise.resolve({
+          ok: true, rev: 11, updated_at: '2026-12-21T12:00:00.000Z', save: badServer
+        }) });
+      }
+      return Promise.resolve({ status: 200, json: () => Promise.resolve({ ok: true }) });
+    };
+    await C.refresh({ force: true });
+    await flushTicks(4);
+    check('syncCloud/applyServerSaveSafe: при изменении других полей buildings — конфликт без затирания',
+      Sky.Cloud.rev === 10 && Sky.State.game.resources.gold === 50 &&
+      Sky.State.game.buildings.find(b => b.type === 'sky_fortress').spoils.gold === 25,
+      { rev: Sky.Cloud.rev, res: Sky.State.game.resources });
+    delete Sky.Cloud.hasUnsynced;
+    delete Sky.Cloud.localRaw;
+    delete Sky.Cloud._lastPushed;
+    Sky.State.game = { resources: { gold: 1, elixir: 2, dark: 0, gems: 3 } };
+    fetchHandler = prevHandler;
+  }
+
+  /* Cloud.applyServerSync напрямую (js/core/cloud.js) */
+  {
+    const cstore = {};
+    const cchanged = [];
+    const lSave = {
+      v: 1, name: 'Локальный', extra: { keep: true },
+      buildings: [
+        { uid: 1, type: 'citadel', x: 1, y: 1, level: 4 },
+        { uid: 9, type: 'sky_fortress', x: 5, y: 5, level: 1,
+          spoils: { gold: 1, elixir: 2, dark: 0, gems: 0 }, garrison: { knight: 2 } },
+        { uid: 10, type: 'gold_mine', x: 2, y: 2, level: 3 }
+      ],
+      resources: { gold: 777, elixir: 2, dark: 0, gems: 3 }
+    };
+    const sSave = {
+      v: 1, name: 'Локальный', extra: { keep: true },
+      buildings: [
+        { uid: 1, type: 'citadel', x: 1, y: 1, level: 4 },
+        { uid: 9, type: 'sky_fortress', x: 5, y: 5, level: 1,
+          spoils: { gold: 25, elixir: 40, dark: 5, gems: 25 }, garrison: { knight: 5, arbalest: 3 } },
+        { uid: 10, type: 'gold_mine', x: 2, y: 2, level: 3 }
+      ],
+      resources: { gold: 50, elixir: 60, dark: 0, gems: 70 }
+    };
+    const cctx = {
+      console, Promise, Date, JSON, Math, Number, Object, Array, String,
+      setTimeout: function () { return 0; },
+      clearTimeout: function () {},
+      setInterval: function () { return 0; },
+      clearInterval: function () {},
+      navigator: { onLine: true },
+      localStorage: {
+        getItem: k => (k in cstore ? cstore[k] : null),
+        setItem: (k, v) => { cstore[k] = String(v); },
+        removeItem: k => { delete cstore[k]; }
+      },
+      location: { origin: 'https://skynew.space' },
+      addEventListener: function () {},
+      document: { addEventListener: function () {}, hidden: false }
+    };
+    cctx.window = cctx;
+    cctx.Sky = {
+      Bus: { on: function () {}, emit: function (name, payload) { cchanged.push({ name: name, payload: payload }); } },
+      Config: { SAVE_KEY: 'skyname_save_v1' },
+      State: {
+        game: { resources: { gold: 777, elixir: 2, dark: 0, gems: 3 }, buildings: [] },
+        changed: function () { cchanged.push({ name: 'state:changed' }); }
+      }
+    };
+    vm.createContext(cctx);
+    vm.runInContext(read('js/core/cloud.js'), cctx, { filename: 'js/core/cloud.js' });
+    const Cloud = cctx.Sky.Cloud;
+    Cloud.enabled = true;
+    Cloud.mode = 'web';
+    Cloud.playerKey = 'web:0123456789abcdef0123456789abcdef';
+    Cloud.rev = 1;
+    Cloud.localRaw = JSON.stringify(lSave);
+    Cloud._lastPushed = Cloud.localRaw;
+    Cloud.save = null;
+    Cloud._dirty = null;
+    Cloud._saving = 0;
+    cctx.Sky.State.game.buildings = JSON.parse(JSON.stringify(lSave.buildings));
+    const res = Cloud.applyServerSync({ save: sSave, rev: 5, updated_at: '2026-12-21T13:00:00.000Z' });
+    const merged = JSON.parse(Cloud.localRaw || '{}');
+    const fb = merged.buildings.find(b => b.type === 'sky_fortress');
+    const gb = cctx.Sky.State.game.buildings.find(b => b.type === 'sky_fortress');
+    check('Cloud.applyServerSync: применяет spoils/garrison крепости и resources, сохраняет остальные поля',
+      res && res.ok === true && res.applied === true &&
+      Cloud.rev === 5 && cctx.Sky.State.game.resources.gold === 50 &&
+      gb.spoils.gold === 25 && gb.garrison.arbalest === 3 &&
+      fb.spoils.gems === 25 && fb.x === 5 && merged.extra && merged.extra.keep === true &&
+      merged.resources.gems === 70 && cchanged.length > 0 &&
+      !!cstore.skyname_save_v1,
+      { res: res, rev: Cloud.rev, fb: fb, gb: gb });
+
+    const bad = JSON.parse(JSON.stringify(sSave));
+    bad.buildings[1].level = 2;
+    Cloud.localRaw = JSON.stringify(sSave);
+    Cloud._lastPushed = Cloud.localRaw;
+    Cloud.save = null;
+    cctx.Sky.State.game.buildings = JSON.parse(JSON.stringify(sSave.buildings));
+    cctx.Sky.State.game.resources = JSON.parse(JSON.stringify(sSave.resources));
+    const revBefore = Cloud.rev;
+    const conflict = Cloud.applyServerSync({ save: bad, rev: 6, updated_at: '2026-12-21T14:00:00.000Z' });
+    check('Cloud.applyServerSync: конфликт при изменении не-крепостных полей buildings',
+      conflict && conflict.ok === false && conflict.conflict === true &&
+      Array.isArray(conflict.diff) && conflict.diff.indexOf('buildings') >= 0 &&
+      Cloud.rev === revBefore &&
+      cctx.Sky.State.game.buildings.find(b => b.type === 'sky_fortress').spoils.gold === 25,
+      conflict);
+
+    Cloud._dirty = '{}';
+    const uns = Cloud.applyServerSync({ save: sSave, rev: 7, updated_at: null });
+    check('Cloud.applyServerSync: unsynced не применяется',
+      uns && uns.ok === false && uns.reason === 'unsynced', uns);
+    Cloud._dirty = null;
+  }
+
   /* ---------- 3. UI клана: поведенческие проверки в vm ---------- */
   await runUiTests();
 
@@ -484,8 +780,11 @@ async function runUiTests() {
       loading: false, error: '', lastSearch: null, lastRating: null,
       applied: null, refreshed: 0
     }, cfg);
+    const stateApi = { formatNumber: (n) => String(Math.floor(Number(n) || 0)) };
+    if (cfg.game) stateApi.game = cfg.game;
     ctx.Sky = {
-      State: { formatNumber: (n) => String(Math.floor(Number(n) || 0)) },
+      State: stateApi,
+      Data: { units: cfg.units || {} },
       Audio: { play() {} },
       Bus: { on() { return function () {}; }, emit() {} },
       UI: {
@@ -536,6 +835,24 @@ async function runUiTests() {
         enterWar() { return Promise.resolve({ ok: true }); },
         cancelWar() { return Promise.resolve({ ok: true }); },
         attackMirror() { return Promise.resolve({ ok: true }); },
+        requestReinforce() {
+          fake.reinforceCalls = (fake.reinforceCalls || 0) + 1;
+          return Promise.resolve(fake.reinforceRes || { ok: true });
+        },
+        cancelReinforce(id) {
+          if (!fake.cancelCalls) fake.cancelCalls = [];
+          fake.cancelCalls.push(id);
+          return Promise.resolve(fake.cancelRes || { ok: true });
+        },
+        donate(req, unit, count) {
+          if (!fake.donateCalls) fake.donateCalls = [];
+          fake.donateCalls.push([req, unit, count]);
+          return Promise.resolve(fake.donateRes || { ok: true });
+        },
+        fortressInfo() {
+          return (fake.state && fake.state.fortress) ||
+            { hasFortress: false, capacity: 20, used: 0, free: 20, garrison: [] };
+        },
         flushOutbox() { return Promise.resolve(); }
       }
     };
@@ -545,9 +862,11 @@ async function runUiTests() {
   }
   function target(attrs) {
     return {
-      disabled: false,
+      disabled: !!attrs.disabled,
+      checked: !!attrs.checked,
       value: attrs.value,
       getAttribute(k) { return Object.prototype.hasOwnProperty.call(attrs, k) ? String(attrs[k]) : null; },
+      hasAttribute(k) { return Object.prototype.hasOwnProperty.call(attrs, k); },
       closest(sel) { return sel.indexOf('data-clan') >= 0 ? this : null; }
     };
   }
@@ -559,6 +878,30 @@ async function runUiTests() {
   }
   function input(h, attrs) {
     h.handlers.input({ target: target(attrs) });
+  }
+  function change(h, attrs) {
+    h.handlers.change({ target: target(attrs) });
+  }
+  function buttonTag(html, act) {
+    const i = html.indexOf('data-clan-act="' + act + '"');
+    if (i < 0) return '';
+    const start = html.lastIndexOf('<button', i);
+    const end = html.indexOf('>', i);
+    return start >= 0 && end >= 0 ? html.slice(start, end + 1) : '';
+  }
+  function clanStateWith(extra) {
+    const st = {
+      ok: true, now: 1797840000000, memberId: 'm_1', role: 'leader',
+      clan: { id: 'c_1', name: 'Волки', tag: 'WOLF', description: 'Клан', rating: 1000, maxMembers: 100,
+        members: [{ id: 'm_1', name: 'Я', role: 'leader', joinedAt: 1 }] },
+      can: { manage: true, editProfile: true, editName: true, officers: true, war: true, chat: true },
+      applications: [], invites: [], chat: [], rating: { rank: 1, total: 1, rating: 1000, seasonPoints: 0 },
+      war: { seasonId: 's1', startsAt: 1, endsAt: 9999999999999, days: 10, now: 1797840000000,
+        phase: 'active', maxAttacksPerDay: 5, mirrorLimitPerDay: 10, entered: false, waiting: false,
+        inRoster: true, matched: false, roster: [], match: null, warDisabled: false },
+      lastWar: null
+    };
+    return Object.assign(st, extra || {});
   }
 
   /* XSS-экранирование + applyMsg не очищается до вызова */
@@ -650,5 +993,222 @@ async function runUiTests() {
     check('UI: закрытие останавливает таймеры (clearInterval)',
       h.intervals.size === 0 && h.cleared.length >= 2,
       { intervals: h.intervals.size, cleared: h.cleared });
+  }
+
+  /* подкрепления: чат, запросы, форма отправки войск */
+  {
+    const baseChat = [
+      { id: 'r1', kind: 'request', name: 'Друг', role: 'officer', text: 'Помогите <b>', at: 1797840000000, mine: false, open: true, remaining: 5 },
+      { id: 'r3', kind: 'request', name: 'Старый', role: 'member', text: 'Уже всё', at: 1797840000000, mine: false, open: false, remaining: 0 }
+    ];
+    const st = clanStateWith({
+      fortress: { hasFortress: true, capacity: 20, used: 4, free: 16, garrison: [] },
+      chat: baseChat
+    });
+    const h = makeHarness({ state: st });
+    h.UI.openClan('home');
+    const html = h.bodyEl.innerHTML;
+    check('UI подкрепления: вместимость, кнопка запроса, карточка request, donate/cancel, закрытый запрос',
+      html.indexOf('Подкрепления: 4/20') >= 0 &&
+      /data-clan-act="reinforce-request"/.test(html) &&
+      html.indexOf('Запросить подкрепление') >= 0 &&
+      /data-clan-act="reinforce-donate"[^>]*data-request="r1"/.test(html) &&
+      html.indexOf('Отправить войска') >= 0 &&
+      html.indexOf('Свободно мест: 5') >= 0 &&
+      html.indexOf('Запрос закрыт') >= 0 &&
+      html.indexOf('Помогите &lt;b&gt;') >= 0 && html.indexOf('<b>Помогите') < 0,
+      html.slice(0, 500));
+
+    const stMine = clanStateWith({
+      fortress: { hasFortress: true, capacity: 20, used: 4, free: 16, garrison: [] },
+      chat: [{ id: 'r2', kind: 'request', name: 'Я', role: 'leader', text: 'Нужны войска', at: 1797840000000, mine: true, open: true, remaining: 16 }]
+    });
+    const hm = makeHarness({ state: stMine });
+    hm.UI.openClan('home');
+    check('UI подкрепления: свой открытый запрос — кнопка отмены в чате и заголовке',
+      /data-clan-act="reinforce-cancel"/.test(hm.bodyEl.innerHTML) &&
+      /data-request="r2"/.test(hm.bodyEl.innerHTML) &&
+      hm.bodyEl.innerHTML.indexOf('Отменить запрос') >= 0);
+    click(hm, { 'data-clan-act': 'reinforce-cancel', 'data-request': 'r2' });
+    await flushTicks(2);
+    check('UI подкрепления: reinforce-cancel вызывает C.cancelReinforce',
+      hm.fake.cancelCalls && hm.fake.cancelCalls.length === 1 && hm.fake.cancelCalls[0] === 'r2',
+      hm.fake.cancelCalls);
+
+    const stNoF = clanStateWith({ fortress: { hasFortress: false, capacity: 20, used: 0, free: 20, garrison: [] } });
+    const hnf = makeHarness({ state: stNoF });
+    hnf.UI.openClan('home');
+    check('UI подкрепления: без крепости кнопка запроса disabled с подписью',
+      hnf.bodyEl.innerHTML.indexOf('Нужна Небесная крепость') >= 0 &&
+      /disabled/.test(buttonTag(hnf.bodyEl.innerHTML, 'reinforce-request')),
+      buttonTag(hnf.bodyEl.innerHTML, 'reinforce-request'));
+
+    const stFull = clanStateWith({ fortress: { hasFortress: true, capacity: 20, used: 20, free: 0, garrison: [] } });
+    const hf = makeHarness({ state: stFull });
+    hf.UI.openClan('home');
+    check('UI подкрепления: полная крепость — кнопка disabled «Крепость полна»',
+      hf.bodyEl.innerHTML.indexOf('Крепость полна') >= 0 &&
+      /disabled/.test(buttonTag(hf.bodyEl.innerHTML, 'reinforce-request')),
+      buttonTag(hf.bodyEl.innerHTML, 'reinforce-request'));
+
+    const hr = makeHarness({ state: clanStateWith({ fortress: { hasFortress: true, capacity: 20, used: 4, free: 16, garrison: [] } }) });
+    hr.UI.openClan('home');
+    click(hr, { 'data-clan-act': 'reinforce-request' });
+    await flushTicks(2);
+    check('UI подкрепления: reinforce-request вызывает C.requestReinforce',
+      hr.fake.reinforceCalls === 1, hr.fake.reinforceCalls);
+  }
+
+  /* форма отправки подкрепления */
+  {
+    const units = {
+      knight: { id: 'knight', name: 'Рыцарь', kind: 'troop', housing: 1 },
+      archer: { id: 'archer', name: 'Лучница', kind: 'troop', housing: 1 },
+      giant: { id: 'giant', name: 'Великан', kind: 'troop', housing: 5 },
+      hero: { id: 'hero', name: 'Герой', kind: 'hero', housing: 1 }
+    };
+    const st = clanStateWith({
+      fortress: { hasFortress: true, capacity: 20, used: 15, free: 5, garrison: [] },
+      chat: [{ id: 'r1', kind: 'request', name: 'Друг', role: 'officer', text: 'Нужны войска', at: 1797840000000, mine: false, open: true, remaining: 5 }]
+    });
+    const h = makeHarness({
+      state: st,
+      units: units,
+      game: { resources: { gold: 0, elixir: 0, dark: 0, gems: 0 }, army: { knight: 10, archer: 0, giant: 2, hero: 1 } }
+    });
+    h.UI.openClan('home');
+    click(h, { 'data-clan-act': 'reinforce-donate', 'data-request': 'r1' });
+    let html = h.bodyEl.innerHTML;
+    check('UI подкрепление: форма с селектом войск, max и подсказкой',
+      html.indexOf('Отправить подкрепление') >= 0 &&
+      /data-clan-donate-unit/.test(html) &&
+      /<option value="knight" selected>/.test(html) &&
+      /есть 10/.test(html) &&
+      /data-clan-input="donateCount"/.test(html) &&
+      /max="5"/.test(html) &&
+      html.indexOf('Свободно мест у крепости: 5') >= 0 &&
+      html.indexOf('войско занимает 1 мест') >= 0 &&
+      !/value="hero"/.test(html) && !/value="archer"/.test(html),
+      html.slice(html.indexOf('Отправить подкрепление'), html.indexOf('Отправить подкрепление') + 600));
+
+    change(h, { 'data-clan-donate-unit': '', value: 'giant' });
+    html = h.bodyEl.innerHTML;
+    check('UI подкрепление: смена войска пересчитывает max по housing',
+      /max="1"/.test(html) && /войско занимает 5 мест/.test(html) && /value="giant" selected/.test(html),
+      html.slice(html.indexOf('Отправить подкрепление'), html.indexOf('Отправить подкрепление') + 600));
+
+    input(h, { 'data-clan-input': 'donateCount', value: '10' });
+    click(h, { 'data-clan-act': 'donate-send', 'data-request': 'r1' });
+    await flushTicks(2);
+    check('UI подкрепление: donate-send вызывает C.donate с ограничением count',
+      h.fake.donateCalls && h.fake.donateCalls.length === 1 &&
+      h.fake.donateCalls[0][0] === 'r1' && h.fake.donateCalls[0][1] === 'giant' && h.fake.donateCalls[0][2] === 1,
+      h.fake.donateCalls);
+    check('UI подкрепление: после успеха форма закрывается',
+      h.bodyEl.innerHTML.indexOf('Отправить подкрепление') < 0);
+
+    const h2 = makeHarness({
+      state: JSON.parse(JSON.stringify(st)),
+      units: units,
+      game: { resources: { gold: 0, elixir: 0, dark: 0, gems: 0 }, army: { knight: 10, giant: 2 } }
+    });
+    h2.fake.donateRes = { ok: false, error: 'fortress_full' };
+    h2.UI.openClan('home');
+    click(h2, { 'data-clan-act': 'reinforce-donate', 'data-request': 'r1' });
+    click(h2, { 'data-clan-act': 'donate-send', 'data-request': 'r1' });
+    await flushTicks(2);
+    check('UI подкрепление: при ошибке форма и черновик остаются',
+      h2.fake.donateCalls && h2.fake.donateCalls.length === 1 &&
+      h2.bodyEl.innerHTML.indexOf('Отправить подкрепление') >= 0,
+      { calls: h2.fake.donateCalls, hasForm: h2.bodyEl.innerHTML.indexOf('Отправить подкрепление') });
+
+    const h3 = makeHarness({ state: JSON.parse(JSON.stringify(st)), units: units, game: { resources: {}, army: {} } });
+    h3.UI.openClan('home');
+    click(h3, { 'data-clan-act': 'reinforce-donate', 'data-request': 'r1' });
+    check('UI подкрепление: без войск — сообщение и кнопка отмены',
+      h3.bodyEl.innerHTML.indexOf('В армии нет войск для подкрепления') >= 0 &&
+      /data-clan-act="donate-cancel"/.test(h3.bodyEl.innerHTML));
+
+    const h5 = makeHarness({ state: JSON.parse(JSON.stringify(st)), units: units, game: { resources: {}, army: { knight: 10 } } });
+    h5.UI.openClan('home');
+    click(h5, { 'data-clan-act': 'reinforce-donate', 'data-request': 'r1' });
+    click(h5, { 'data-clan-act': 'donate-cancel' });
+    check('UI подкрепление: donate-cancel закрывает форму',
+      h5.bodyEl.innerHTML.indexOf('Отправить подкрепление') < 0);
+
+    const h4 = makeHarness({
+      state: JSON.parse(JSON.stringify(st)),
+      units: units,
+      game: { resources: {}, army: { knight: 10 } }
+    });
+    h4.UI.openClan('home');
+    click(h4, { 'data-clan-act': 'reinforce-donate', 'data-request': 'r1' });
+    h4.UI._clanRefresh();
+    check('UI подкрепление: polling с открытым запросом не закрывает форму',
+      h4.bodyEl.innerHTML.indexOf('Отправить подкрепление') >= 0);
+    h4.fake.state.chat[0].open = false;
+    h4.UI._clanRefresh();
+    check('UI подкрепление: закрытый запрос сбрасывает форму',
+      h4.bodyEl.innerHTML.indexOf('Отправить подкрепление') < 0);
+  }
+
+  /* награды войны: тексты toFortress / skipped / описание */
+  {
+    const lastWarFort = {
+      outcome: 'win', points: 12, oppPoints: 7, seasonId: 's1', at: 1,
+      opponent: { tag: 'ENEMY', name: 'Враги' },
+      reward: { outcome: 'win', toFortress: true, gems: 25, gold: 100, elixir: 50, dark: 10 }
+    };
+    const h = makeHarness({ state: clanStateWith({ lastWar: lastWarFort }) });
+    h.UI.openClan('war');
+    const html = h.bodyEl.innerHTML;
+    check('UI война: награда в Небесной крепости (toFortress) и описание 100%/25%/25 алмаз',
+      html.indexOf('Награда в Небесной крепости: +25 алмазов · +100 золота · +50 эфира · +10 мрака') >= 0 &&
+      html.indexOf('Награда лежит в Небесной крепости — забери её в здании.') >= 0 &&
+      html.indexOf('Начислена автоматически') < 0 &&
+      html.indexOf('100%') >= 0 && html.indexOf('25%') >= 0 && html.indexOf('25 алмаз') >= 0,
+      html.slice(0, 500));
+
+    const ho = makeHarness({ state: clanStateWith({ lastWar: Object.assign({}, lastWarFort, {
+      reward: { outcome: 'win', toFortress: false, gems: 25, gold: 100 }
+    }) }) });
+    ho.UI.openClan('war');
+    check('UI война: toFortress=false — старый текст начисления и «Склады заполнены на 100%»',
+      ho.bodyEl.innerHTML.indexOf('Склады заполнены на 100%') >= 0 &&
+      ho.bodyEl.innerHTML.indexOf('Награда начислена автоматически') >= 0 &&
+      ho.bodyEl.innerHTML.indexOf('Награда в Небесной крепости:') < 0,
+      ho.bodyEl.innerHTML.slice(0, 500));
+
+    const hs = makeHarness({ state: clanStateWith({ lastWar: Object.assign({}, lastWarFort, {
+      reward: { outcome: 'win', toFortress: true, skipped: 'flagged' }
+    }) }) });
+    hs.UI.openClan('war');
+    check('UI война: skipped-награда не пишет «Начислена автоматически»',
+      hs.bodyEl.innerHTML.indexOf('Награда не начислена') >= 0 &&
+      hs.bodyEl.innerHTML.indexOf('Начислена автоматически') < 0,
+      hs.bodyEl.innerHTML.slice(0, 500));
+
+    const matchReward = { outcome: 'win', toFortress: true, gems: 25, gold: 200, elixir: 100, dark: 20 };
+    const stMatch = clanStateWith({
+      war: {
+        seasonId: 's1', startsAt: 1, endsAt: 9999999999999, days: 10, now: 1797840000000,
+        phase: 'active', maxAttacksPerDay: 5, mirrorLimitPerDay: 10, entered: true, waiting: false,
+        inRoster: true, matched: true, roster: [], warDisabled: false,
+        match: {
+          finalized: true, outcome: 'win', pointsSelf: 30, pointsOpponent: 10,
+          inRoster: true, canAttack: false, attacksToday: 5, attacksLeftToday: 0,
+          myStats: { points: 15, attacks: 5 },
+          opponent: { tag: 'ENEMY', name: 'Враги' },
+          reward: matchReward, defenders: [], log: []
+        }
+      }
+    });
+    const hmatch = makeHarness({ state: stMatch });
+    hmatch.UI.openClan('war');
+    check('UI война: матч завершён — награда в Небесной крепости и текст «забери в здании»',
+      hmatch.bodyEl.innerHTML.indexOf('Награда в Небесной крепости: +25 алмазов · +200 золота') >= 0 &&
+      hmatch.bodyEl.innerHTML.indexOf('Награда лежит в Небесной крепости — забери её в здании.') >= 0 &&
+      hmatch.bodyEl.innerHTML.indexOf('Начислена автоматически') < 0,
+      hmatch.bodyEl.innerHTML.slice(0, 700));
   }
 }

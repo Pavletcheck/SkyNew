@@ -20,6 +20,8 @@ const timeModule = require('./time.js');
 const dailyPrize = require('./daily_prize.js');
 const pvpModule = require('./pvp.js');
 const telegram = require('./telegram.js');
+let UNIT_DEFS = {};
+try { UNIT_DEFS = require('./plausibility_data.js').units || {}; } catch (e) { UNIT_DEFS = {}; }
 
 const VERSION = 1;
 const MAX_MEMBERS = 100;
@@ -53,6 +55,12 @@ const MAX_ATTACK_IDS = 2000;
 const BODY_LIMIT = 16 * 1024;
 const TICKET_TTL_MS = 2 * 3600 * 1000;
 const PENDING_TTL_MS = 7 * DAY_MS;
+const FORTRESS_CAP = 20;
+const REINFORCE_COOLDOWN_MS = 60 * 1000;
+const REINFORCE_TTL_MS = 24 * 3600 * 1000;
+const SPOILS_MAX = 1e12;
+const SPOILS_GEMS_MAX = 1e9;
+const MAX_GARRISON_COUNT = 1000000;
 
 const WEB_PLAYER_RE = /^web:[a-f0-9]{32}$/;
 const VK_PLAYER_RE = /^vk:\d+$/;
@@ -99,6 +107,65 @@ function randId(prefix, bytes) {
 function validPlayerKey(key) {
   return typeof key === 'string' &&
     (WEB_PLAYER_RE.test(key) || VK_PLAYER_RE.test(key) || TG_PLAYER_RE.test(key));
+}
+
+/* ------------------------------------------------------------------ */
+/* Небесная крепость: награды и подкрепления                           */
+/* ------------------------------------------------------------------ */
+
+function safeNonNegInt(v, max) {
+  const n = Number(v);
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  const f = Math.floor(n);
+  return max != null ? Math.min(max, f) : f;
+}
+function isFortressType(type) {
+  return type === 'sky_fortress' || type === 'clan_castle';
+}
+function findFortress(save) {
+  if (!isPlainObject(save) || !Array.isArray(save.buildings)) return null;
+  for (const b of save.buildings) {
+    if (b && isFortressType(b.type)) return b;
+  }
+  return null;
+}
+function sanitizeFortressSpoils(raw) {
+  const src = isPlainObject(raw) ? raw : {};
+  return {
+    gold: safeNonNegInt(src.gold, SPOILS_MAX),
+    elixir: safeNonNegInt(src.elixir, SPOILS_MAX),
+    dark: safeNonNegInt(src.dark, SPOILS_MAX),
+    gems: safeNonNegInt(src.gems, SPOILS_GEMS_MAX)
+  };
+}
+function unitHousingOf(unitId) {
+  const u = UNIT_DEFS[unitId];
+  const h = u ? Number(u.housing) : 1;
+  return Number.isFinite(h) && h > 0 ? Math.floor(h) : 1;
+}
+function fortressGarrisonUsed(b) {
+  if (!b || !isPlainObject(b.garrison)) return 0;
+  let used = 0;
+  for (const id of Object.keys(b.garrison)) {
+    if (!hasOwn(UNIT_DEFS, id)) continue;
+    const u = UNIT_DEFS[id];
+    if (!u || u.kind !== 'troop') continue;
+    const n = safeNonNegInt(b.garrison[id], MAX_GARRISON_COUNT);
+    if (n > 0) used += n * unitHousingOf(id);
+  }
+  return used;
+}
+function fortressGarrisonList(b) {
+  const out = [];
+  if (!b || !isPlainObject(b.garrison)) return out;
+  for (const id of Object.keys(b.garrison)) {
+    if (!hasOwn(UNIT_DEFS, id)) continue;
+    const u = UNIT_DEFS[id];
+    if (!u || u.kind !== 'troop') continue;
+    const n = safeNonNegInt(b.garrison[id], MAX_GARRISON_COUNT);
+    if (n > 0) out.push({ unitId: id, count: n, housing: unitHousingOf(id) });
+  }
+  return out;
 }
 
 /* ------------------------------------------------------------------ */
@@ -349,7 +416,8 @@ function cleanClanRecord(raw) {
         name: memberName(m.name),
         role: (m.role === 'leader' || m.role === 'officer') ? m.role : 'member',
         joinedAt: clampInt(m.joinedAt, 0, Number.MAX_SAFE_INTEGER),
-        lastChatAt: clampInt(m.lastChatAt, 0, Number.MAX_SAFE_INTEGER)
+        lastChatAt: clampInt(m.lastChatAt, 0, Number.MAX_SAFE_INTEGER),
+        lastRequestAt: clampInt(m.lastRequestAt, 0, Number.MAX_SAFE_INTEGER)
       });
     }
   }
@@ -382,13 +450,17 @@ function cleanClanRecord(raw) {
   if (Array.isArray(c.chat)) {
     for (const msg of c.chat.slice(-MAX_CHAT)) {
       if (!isPlainObject(msg) || typeof msg.id !== 'string') continue;
+      const kind = msg.kind === 'request' ? 'request' : 'text';
       out.chat.push({
         id: msg.id,
         player: validPlayerKey(msg.player) ? msg.player : '',
         name: memberName(msg.name),
         role: (msg.role === 'leader' || msg.role === 'officer') ? msg.role : 'member',
         text: typeof msg.text === 'string' ? msg.text.slice(0, CHAT_LEN_MAX) : '',
-        at: clampInt(msg.at, 0, Number.MAX_SAFE_INTEGER)
+        at: clampInt(msg.at, 0, Number.MAX_SAFE_INTEGER),
+        kind: kind,
+        requestOpen: kind === 'request' ? msg.requestOpen === true : false,
+        requestClosedAt: kind === 'request' ? clampInt(msg.requestClosedAt, 0, Number.MAX_SAFE_INTEGER) : 0
       });
     }
   }
@@ -545,6 +617,7 @@ function mirrorSnapshot(record, now, config) {
     trophies: pub.trophies,
     buildings: pub.buildings,
     heroes: pub.heroes,
+    clanTroops: Array.isArray(pub.clanTroops) ? pub.clanTroops : [],
     /* Лут в зеркале не начисляется: ресурсы не копируются в бой. */
     resources: { gold: 0, elixir: 0, dark: 0 },
     cosmetics: pub.cosmetics || {}
@@ -748,6 +821,17 @@ class ClanStore {
       });
       if (clan.invites.length !== before) changed = true;
     }
+    if (Array.isArray(clan.chat)) {
+      const reqCutoff = t - REINFORCE_TTL_MS;
+      for (const msg of clan.chat) {
+        if (!msg || msg.kind !== 'request' || msg.requestOpen !== true) continue;
+        if (toInt(msg.at, 0) < reqCutoff) {
+          msg.requestOpen = false;
+          msg.requestClosedAt = Math.floor(t);
+          changed = true;
+        }
+      }
+    }
     return changed;
   }
   _prunePending(now) {
@@ -798,6 +882,18 @@ class ClanStore {
       }
     }
   }
+  _closeOpenReinforceRequests(clan, player, now) {
+    if (!clan || !Array.isArray(clan.chat)) return false;
+    const t = Number.isFinite(Number(now)) ? Math.floor(Number(now)) : nowMs();
+    let changed = false;
+    for (const msg of clan.chat) {
+      if (!msg || msg.player !== player || msg.kind !== 'request' || msg.requestOpen !== true) continue;
+      msg.requestOpen = false;
+      msg.requestClosedAt = t;
+      changed = true;
+    }
+    return changed;
+  }
 
   _nowName(cloud, player, fallback) {
     try {
@@ -822,7 +918,7 @@ class ClanStore {
     const cloud = this.cloud;
     const at = Math.floor(now);
     if (!cloud || typeof cloud.update !== 'function') {
-      return { outcome: outcome, at: at, retryable: true, error: 'no_cloud' };
+      return { outcome: outcome, at: at, retryable: true, error: 'no_cloud', toFortress: false };
     }
     const key = 'clanwar:' + season.seasonId + ':' + match.id;
     let res;
@@ -838,34 +934,64 @@ class ClanStore {
         if (isPlainObject(record.trust) && record.trust.suspicious === true) {
           return { ok: false, error: 'flagged' };
         }
-        if (!isPlainObject(save.resources)) save.resources = {};
         const resOut = { gems: 0, gold: 0, elixir: 0, dark: 0 };
-        for (const cur of ['gold', 'elixir', 'dark']) {
-          const cap = Math.max(0, Math.floor(Number(dailyPrize.storageCapacityOfSave(save, cur)) || 0));
-          if (!cap) continue;
-          const before = Math.max(0, Math.floor(Number(save.resources[cur]) || 0));
-          let after = before;
+        const fortress = findFortress(save);
+        let toFortress = false;
+        if (fortress) {
+          toFortress = true;
+          const spoils = sanitizeFortressSpoils(fortress.spoils);
+          for (const cur of ['gold', 'elixir', 'dark']) {
+            const cap = Math.max(0, Math.floor(Number(dailyPrize.storageCapacityOfSave(save, cur)) || 0));
+            if (!cap) continue;
+            let add = 0;
+            if (outcome === 'win') add = cap;
+            else if (outcome === 'lose') add = Math.floor(cap * WAR_LOSE_SHARE);
+            if (add > 0) {
+              const before = spoils[cur];
+              const after = Math.min(SPOILS_MAX, before + add);
+              spoils[cur] = after;
+              resOut[cur] = after - before;
+            }
+          }
           if (outcome === 'win') {
-            after = Math.max(before, cap);
-          } else if (outcome === 'lose') {
-            /* Поражение: доводим склады до 25% вместимости, не уменьшая
-               текущий запас (если уже больше 25% — разницу не начисляем). */
-            const target = Math.min(cap, Math.floor(cap * WAR_LOSE_SHARE));
-            after = Math.max(before, target);
+            const before = spoils.gems;
+            const after = Math.min(SPOILS_GEMS_MAX, before + WAR_WIN_GEMS);
+            spoils.gems = after;
+            resOut.gems = after - before;
           }
-          if (after > before) {
-            save.resources[cur] = after;
-            resOut[cur] = after - before;
+          fortress.spoils = spoils;
+        } else {
+          if (!isPlainObject(save.resources)) save.resources = {};
+          for (const cur of ['gold', 'elixir', 'dark']) {
+            const cap = Math.max(0, Math.floor(Number(dailyPrize.storageCapacityOfSave(save, cur)) || 0));
+            if (!cap) continue;
+            const before = Math.max(0, Math.floor(Number(save.resources[cur]) || 0));
+            let after = before;
+            if (outcome === 'win') {
+              after = Math.max(before, cap);
+            } else if (outcome === 'lose') {
+              /* Поражение: доводим склады до 25% вместимости, не уменьшая
+                 текущий запас (если уже больше 25% — разницу не начисляем). */
+              const target = Math.min(cap, Math.floor(cap * WAR_LOSE_SHARE));
+              after = Math.max(before, target);
+            }
+            if (after > before) {
+              save.resources[cur] = after;
+              resOut[cur] = after - before;
+            }
           }
-        }
-        if (outcome === 'win') {
-          const g0 = Math.max(0, Math.floor(Number(save.resources.gems) || 0));
-          save.resources.gems = g0 + WAR_WIN_GEMS;
-          resOut.gems = WAR_WIN_GEMS;
+          if (outcome === 'win') {
+            const g0 = Math.max(0, Math.floor(Number(save.resources.gems) || 0));
+            save.resources.gems = g0 + WAR_WIN_GEMS;
+            resOut.gems = WAR_WIN_GEMS;
+          }
         }
         record.economy.ledger[key] = {
           at: at,
-          reward: { gems: resOut.gems, gold: resOut.gold, elixir: resOut.elixir, dark: resOut.dark, xp: 0 },
+          reward: {
+            gems: resOut.gems, gold: resOut.gold, elixir: resOut.elixir,
+            dark: resOut.dark, xp: 0, toFortress: toFortress
+          },
           kind: 'clanwar',
           id: match.id,
           meta: {
@@ -876,7 +1002,7 @@ class ClanStore {
             clanId: side === 'a' ? match.aClanId : match.bClanId
           }
         };
-        return { ok: true, reward: resOut };
+        return { ok: true, reward: resOut, toFortress: toFortress };
       });
     } catch (e) {
       res = { ok: false, error: 'reward_error' };
@@ -886,27 +1012,29 @@ class ClanStore {
       const r = (res.result && res.result.reward) || { gems: 0, gold: 0, elixir: 0, dark: 0 };
       return {
         outcome: outcome, at: at,
-        gems: toInt(r.gems, 0), gold: toInt(r.gold, 0), elixir: toInt(r.elixir, 0), dark: toInt(r.dark, 0)
+        gems: toInt(r.gems, 0), gold: toInt(r.gold, 0), elixir: toInt(r.elixir, 0), dark: toInt(r.dark, 0),
+        toFortress: !!(res.result && res.result.toFortress === true)
       };
     }
     if (res && res.error === 'duplicate') {
       const r = res.reward || (res.result && res.result.reward) || { gems: 0, gold: 0, elixir: 0, dark: 0 };
       return {
         outcome: outcome, at: at, duplicate: true,
-        gems: toInt(r.gems, 0), gold: toInt(r.gold, 0), elixir: toInt(r.elixir, 0), dark: toInt(r.dark, 0)
+        gems: toInt(r.gems, 0), gold: toInt(r.gold, 0), elixir: toInt(r.elixir, 0), dark: toInt(r.dark, 0),
+        toFortress: r.toFortress === true
       };
     }
     if (res && res.error === 'flagged') {
-      return { outcome: outcome, at: at, skipped: 'flagged' };
+      return { outcome: outcome, at: at, skipped: 'flagged', toFortress: false };
     }
     if (res && res.error === 'not_found') {
-      return { outcome: outcome, at: at, skipped: 'not_found' };
+      return { outcome: outcome, at: at, skipped: 'not_found', toFortress: false };
     }
     const err = (res && res.error) || 'reward_error';
     return {
       outcome: outcome, at: at, retryable: true,
       error: err === 'bad_mutator' ? 'reward_error' : err,
-      gems: 0, gold: 0, elixir: 0, dark: 0
+      gems: 0, gold: 0, elixir: 0, dark: 0, toFortress: false
     };
   }
 
@@ -963,7 +1091,7 @@ class ClanStore {
       if (existing && existing.retryable !== true) continue;
       let reward;
       if (this._flagged(this.cloud, player)) {
-        reward = { outcome: outcome, at: Math.floor(now), skipped: 'flagged' };
+        reward = { outcome: outcome, at: Math.floor(now), skipped: 'flagged', toFortress: false };
       } else {
         reward = this._applyWarReward(player, season, match, side.key, outcome, now);
       }
@@ -982,7 +1110,7 @@ class ClanStore {
       const existing = match.rewards[player];
       if (!existing || existing.retryable !== true) continue;
       if (!validPlayerKey(player)) {
-        match.rewards[player] = { outcome: existing.outcome || null, at: nowNum, skipped: 'not_found' };
+        match.rewards[player] = { outcome: existing.outcome || null, at: nowNum, skipped: 'not_found', toFortress: false };
         changed = true;
         continue;
       }
@@ -999,7 +1127,7 @@ class ClanStore {
         }
       }
       if (!sideKey) {
-        match.rewards[player] = { outcome: existing.outcome || null, at: nowNum, skipped: 'not_found' };
+        match.rewards[player] = { outcome: existing.outcome || null, at: nowNum, skipped: 'not_found', toFortress: false };
         changed = true;
         continue;
       }
@@ -1008,7 +1136,7 @@ class ClanStore {
         outcome = winner === 'draw' ? 'draw' : (winner === sideKey ? 'win' : 'lose');
       }
       if (this._flagged(this.cloud, player)) {
-        match.rewards[player] = { outcome: outcome, at: nowNum, skipped: 'flagged' };
+        match.rewards[player] = { outcome: outcome, at: nowNum, skipped: 'flagged', toFortress: false };
         changed = true;
         continue;
       }
@@ -1264,7 +1392,8 @@ class ClanStore {
         at: toInt(r.at, 0),
         skipped: r.skipped || null,
         retryable: r.retryable === true,
-        error: r.error || null
+        error: r.error || null,
+        toFortress: r.toFortress === true
       };
     }
     return base;
@@ -1295,7 +1424,8 @@ class ClanStore {
             outcome: r.outcome || null,
             gems: toInt(r.gems, 0), gold: toInt(r.gold, 0),
             elixir: toInt(r.elixir, 0), dark: toInt(r.dark, 0),
-            skipped: r.skipped || null, at: toInt(r.at, 0)
+            skipped: r.skipped || null, at: toInt(r.at, 0),
+            toFortress: r.toFortress === true
           },
           at: toInt(m.finishedAt || season.endedAt, 0)
         };
@@ -1359,6 +1489,9 @@ class ClanStore {
     }
     let cloudRev = 0;
     let resources = null;
+    let fortressInfo = {
+      hasFortress: false, capacity: FORTRESS_CAP, used: 0, free: FORTRESS_CAP, garrison: []
+    };
     try {
       const pk = this.cloud && typeof this.cloud.peek === 'function' ? this.cloud.peek(player) : null;
       if (pk) {
@@ -1372,13 +1505,39 @@ class ClanStore {
             gems: Math.max(0, Math.floor(Number(r.gems) || 0))
           };
         }
+        const fb = pk.save ? findFortress(pk.save) : null;
+        if (fb) {
+          const used = fortressGarrisonUsed(fb);
+          fortressInfo = {
+            hasFortress: true,
+            capacity: FORTRESS_CAP,
+            used: used,
+            free: Math.max(0, FORTRESS_CAP - used),
+            garrison: fortressGarrisonList(fb)
+          };
+        }
       }
     } catch (e) { /* ignore */ }
+    const freeCache = new Map();
+    freeCache.set(player, fortressInfo.hasFortress ? fortressInfo.free : 0);
+    const freeSlotsFor = (who) => {
+      if (!who) return 0;
+      if (freeCache.has(who)) return freeCache.get(who);
+      let free = 0;
+      try {
+        const pk = this.cloud && typeof this.cloud.peek === 'function' ? this.cloud.peek(who) : null;
+        const fb = pk && pk.save ? findFortress(pk.save) : null;
+        if (fb) free = Math.max(0, FORTRESS_CAP - fortressGarrisonUsed(fb));
+      } catch (e) { free = 0; }
+      freeCache.set(who, free);
+      return free;
+    };
     return {
       ok: true,
       now: Math.floor(now),
       cloudRev: cloudRev,
       resources: resources,
+      fortress: fortressInfo,
       season: {
         seasonId: desc.seasonId,
         startsAt: desc.startsAt,
@@ -1403,7 +1562,19 @@ class ClanStore {
       }) : [],
       invites: invites,
       chat: clan ? clan.chat.slice(-MAX_CHAT).map(function (m) {
-        return { id: m.id, name: m.name, role: m.role, text: m.text, at: m.at };
+        const kind = m.kind === 'request' ? 'request' : 'text';
+        const open = kind === 'request' && m.requestOpen === true;
+        return {
+          id: m.id,
+          name: m.name,
+          role: m.role,
+          text: m.text,
+          at: m.at,
+          kind: kind,
+          mine: m.player === player,
+          open: open,
+          remaining: open ? freeSlotsFor(m.player) : 0
+        };
       }) : [],
       rating: this._ratingInfo(clan),
       war: this._warStateFor(player, clan, now, desc, config),
@@ -1471,7 +1642,8 @@ class ClanStore {
         name: this._nowName(cloud, player, 'Лидер'),
         role: 'leader',
         joinedAt: Math.floor(now),
-        lastChatAt: 0
+        lastChatAt: 0,
+        lastRequestAt: 0
       }],
       applications: [],
       chat: [],
@@ -1615,7 +1787,8 @@ class ClanStore {
       name: this._nowName(this.cloud, player, found.name),
       role: 'member',
       joinedAt: Math.floor(now),
-      lastChatAt: 0
+      lastChatAt: 0,
+      lastRequestAt: 0
     };
     foundClan.members.push(member);
     this.byPlayer.set(player, foundClan.id);
@@ -1653,7 +1826,8 @@ class ClanStore {
         name: this._nowName(this.cloud, app.player, app.name),
         role: 'member',
         joinedAt: Math.floor(now),
-        lastChatAt: 0
+        lastChatAt: 0,
+        lastRequestAt: 0
       };
       clan.members.push(member);
       this.byPlayer.set(app.player, clan.id);
@@ -1690,6 +1864,7 @@ class ClanStore {
     clan.members = clan.members.filter(function (m) { return m.player !== player; });
     this.byPlayer.delete(player);
     this._removeFromWaitingWar(clan, me.id, now);
+    this._closeOpenReinforceRequests(clan, player, now);
     this._removePlayerPendingAll(player, null, now);
     clan.updatedAt = Math.floor(now);
     this._saveClan(clan);
@@ -1712,6 +1887,7 @@ class ClanStore {
     clan.members = clan.members.filter(function (m) { return m.id !== memberId; });
     this.byPlayer.delete(target.player);
     this._removeFromWaitingWar(clan, memberId, now);
+    this._closeOpenReinforceRequests(clan, target.player, now);
     this._removePlayerPendingAll(target.player, null, now);
     clan.updatedAt = Math.floor(now);
     this._saveClan(clan);
@@ -1921,6 +2097,207 @@ class ClanStore {
     clan.updatedAt = Math.floor(now);
     this._saveClan(clan);
     return { ok: true, message: { id: msg.id, name: msg.name, role: msg.role, text: msg.text, at: msg.at } };
+  }
+
+  /* ---------- подкрепления в Небесную крепость ---------- */
+
+  requestReinforce(player, body, now) {
+    const clan = this._findClanOf(player);
+    if (!clan) return { ok: false, error: 'not_in_clan' };
+    const me = this._memberOf(clan, player);
+    if (!me) return { ok: false, error: 'not_in_clan' };
+    if (this._flagged(this.cloud, player)) return { ok: false, error: 'flagged' };
+    const t = Number.isFinite(Number(now)) ? Math.floor(Number(now)) : Math.floor(nowMs());
+    const cloud = this.cloud;
+    let pk = null;
+    try { pk = cloud && typeof cloud.peek === 'function' ? cloud.peek(player) : null; } catch (e) { pk = null; }
+    const fortress = pk && pk.save ? findFortress(pk.save) : null;
+    if (!fortress) return { ok: false, error: 'no_fortress' };
+    const used = fortressGarrisonUsed(fortress);
+    if (used >= FORTRESS_CAP) return { ok: false, error: 'fortress_full', remaining: 0 };
+    const openMsg = (Array.isArray(clan.chat) ? clan.chat : []).find(function (m) {
+      return m && m.player === player && m.kind === 'request' && m.requestOpen === true;
+    });
+    if (openMsg) return { ok: false, error: 'already_requested', requestId: openMsg.id };
+    const lastAt = Number(me.lastRequestAt) || 0;
+    if (lastAt > 0 && t - lastAt < REINFORCE_COOLDOWN_MS) {
+      return { ok: false, error: 'reinforce_cooldown', retryAt: lastAt + REINFORCE_COOLDOWN_MS };
+    }
+    me.lastRequestAt = t;
+    me.name = this._nowName(cloud, player, me.name);
+    const msg = {
+      id: this._newMessageId(clan),
+      player: player,
+      name: me.name,
+      role: me.role,
+      kind: 'request',
+      text: 'Просит подкрепление в Небесную крепость',
+      at: t,
+      requestOpen: true,
+      requestClosedAt: 0
+    };
+    if (!Array.isArray(clan.chat)) clan.chat = [];
+    clan.chat.push(msg);
+    if (clan.chat.length > MAX_CHAT) clan.chat = clan.chat.slice(-MAX_CHAT);
+    clan.updatedAt = t;
+    this._saveClan(clan);
+    return { ok: true, requestId: msg.id };
+  }
+
+  cancelReinforce(player, body, now) {
+    const clan = this._findClanOf(player);
+    if (!clan) return { ok: false, error: 'not_in_clan' };
+    const me = this._memberOf(clan, player);
+    if (!me) return { ok: false, error: 'not_in_clan' };
+    const t = Number.isFinite(Number(now)) ? Math.floor(Number(now)) : Math.floor(nowMs());
+    const reqId = body && body.requestId != null ? String(body.requestId) : '';
+    let closed = 0;
+    if (Array.isArray(clan.chat)) {
+      for (const msg of clan.chat) {
+        if (!msg || msg.player !== player || msg.kind !== 'request' || msg.requestOpen !== true) continue;
+        if (reqId && msg.id !== reqId) continue;
+        msg.requestOpen = false;
+        msg.requestClosedAt = t;
+        closed += 1;
+      }
+    }
+    if (!closed) return { ok: false, error: 'request_not_found' };
+    clan.updatedAt = t;
+    this._saveClan(clan);
+    return { ok: true, closed: closed };
+  }
+
+  donateReinforce(player, body, now) {
+    const clan = this._findClanOf(player);
+    if (!clan) return { ok: false, error: 'not_in_clan' };
+    const me = this._memberOf(clan, player);
+    if (!me) return { ok: false, error: 'not_in_clan' };
+    if (this._flagged(this.cloud, player)) return { ok: false, error: 'flagged' };
+    const cloud = this.cloud;
+    if (!cloud || typeof cloud.update !== 'function' || typeof cloud.peek !== 'function') {
+      return { ok: false, error: 'not_configured' };
+    }
+    const t = Number.isFinite(Number(now)) ? Math.floor(Number(now)) : Math.floor(nowMs());
+    const requestId = body && body.requestId != null ? String(body.requestId) : '';
+    const reqMsg = (Array.isArray(clan.chat) ? clan.chat : []).find(function (m) {
+      return m && m.id === requestId && m.kind === 'request' && m.requestOpen === true;
+    });
+    if (!reqMsg) return { ok: false, error: 'request_not_found' };
+    if (reqMsg.player === player) return { ok: false, error: 'self_donate' };
+    const recipient = this._memberOf(clan, reqMsg.player);
+    if (!recipient) return { ok: false, error: 'request_not_found' };
+    const closeRequest = () => {
+      reqMsg.requestOpen = false;
+      reqMsg.requestClosedAt = t;
+    };
+    let recPk = null;
+    try { recPk = cloud.peek(reqMsg.player); } catch (e) { recPk = null; }
+    const recFortress = recPk && recPk.save ? findFortress(recPk.save) : null;
+    if (!recFortress) {
+      closeRequest();
+      clan.updatedAt = t;
+      this._saveClan(clan);
+      return { ok: false, error: 'no_fortress' };
+    }
+    const unitId = body && typeof body.unitId === 'string' ? body.unitId : '';
+    const unitDef = unitId && hasOwn(UNIT_DEFS, unitId) ? UNIT_DEFS[unitId] : null;
+    if (!unitDef || unitDef.kind !== 'troop') return { ok: false, error: 'bad_unit' };
+    const count = body ? body.count : undefined;
+    if (typeof count !== 'number' || !Number.isFinite(count) || !Number.isInteger(count) ||
+        count < 1 || count > 1000) {
+      return { ok: false, error: 'bad_count' };
+    }
+    const housing = unitHousingOf(unitId);
+    const used = fortressGarrisonUsed(recFortress);
+    const free = Math.max(0, FORTRESS_CAP - used);
+    if (free <= 0) {
+      closeRequest();
+      clan.updatedAt = t;
+      this._saveClan(clan);
+      return { ok: false, error: 'fortress_full', remaining: 0 };
+    }
+    const need = housing * count;
+    if (need > free) {
+      return { ok: false, error: 'fortress_full', remaining: free, maxCount: Math.floor(free / housing) };
+    }
+    let donorPk = null;
+    try { donorPk = cloud.peek(player); } catch (e) { donorPk = null; }
+    const donorSave = donorPk && isPlainObject(donorPk.save) ? donorPk.save : null;
+    const donorArmy = donorSave && isPlainObject(donorSave.army) ? donorSave.army : {};
+    const have = Math.max(0, Math.floor(Number(donorArmy[unitId]) || 0));
+    if (!donorSave || have < count) return { ok: false, error: 'not_enough_troops' };
+
+    const ded = cloud.update(player, function (save) {
+      if (!isPlainObject(save)) return { ok: false, error: 'invalid_save' };
+      if (save.army != null && !isPlainObject(save.army)) return { ok: false, error: 'invalid_save' };
+      if (!isPlainObject(save.army)) save.army = {};
+      const cur = Math.max(0, Math.floor(Number(save.army[unitId]) || 0));
+      if (cur < count) return { ok: false, error: 'not_enough_troops' };
+      const left = cur - count;
+      if (left > 0) save.army[unitId] = left;
+      else delete save.army[unitId];
+      return { ok: true, left: left };
+    });
+    if (!ded || ded.ok !== true) {
+      const derr = ded && ded.error;
+      const allowed = ['not_found', 'invalid_save', 'not_enough_troops'];
+      return { ok: false, error: allowed.indexOf(derr) >= 0 ? derr : 'reward_error' };
+    }
+
+    const addRes = cloud.update(reqMsg.player, function (save, record) {
+      if (!isPlainObject(save)) return { ok: false, error: 'invalid_save' };
+      if (isPlainObject(record.trust) && record.trust.suspicious === true) {
+        return { ok: false, error: 'flagged' };
+      }
+      const rb = findFortress(save);
+      if (!rb) return { ok: false, error: 'no_fortress' };
+      if (!isPlainObject(rb.garrison)) rb.garrison = {};
+      const usedNow = fortressGarrisonUsed(rb);
+      if (usedNow + housing * count > FORTRESS_CAP) {
+        return { ok: false, error: 'fortress_full', remaining: Math.max(0, FORTRESS_CAP - usedNow) };
+      }
+      const before = safeNonNegInt(rb.garrison[unitId], MAX_GARRISON_COUNT);
+      rb.garrison[unitId] = before + count;
+      return { ok: true, remaining: FORTRESS_CAP - (usedNow + housing * count) };
+    });
+    if (!addRes || addRes.ok !== true) {
+      const rawErr = (addRes && addRes.error) || 'reward_error';
+      const allowed = ['invalid_save', 'flagged', 'no_fortress', 'fortress_full', 'not_found'];
+      const mapped = allowed.indexOf(rawErr) >= 0 ? rawErr : 'reward_error';
+      try {
+        cloud.update(player, function (save) {
+          if (!isPlainObject(save)) return { ok: false, error: 'invalid_save' };
+          if (!isPlainObject(save.army)) save.army = {};
+          const cur = Math.max(0, Math.floor(Number(save.army[unitId]) || 0));
+          save.army[unitId] = cur + count;
+          return { ok: true };
+        });
+      } catch (e) {
+        logErr('reinforce rollback failed: ' + (e && e.message ? e.message : String(e)));
+      }
+      if (mapped === 'no_fortress') {
+        closeRequest();
+        clan.updatedAt = t;
+        try { this._saveClan(clan); } catch (e) { logErr('save clan failed: ' + (e && e.message ? e.message : String(e))); }
+      }
+      const out = { ok: false, error: mapped };
+      if (mapped === 'fortress_full' && addRes && addRes.remaining != null) {
+        out.remaining = Math.max(0, Math.floor(Number(addRes.remaining) || 0));
+      }
+      return out;
+    }
+
+    const remRaw = addRes.result ? Number(addRes.result.remaining) : NaN;
+    const remainingAfter = Number.isFinite(remRaw) ? Math.max(0, Math.floor(remRaw)) : 0;
+    if (remainingAfter <= 0) closeRequest();
+    clan.updatedAt = t;
+    this._saveClan(clan);
+    return {
+      ok: true,
+      donated: { unitId: unitId, count: count, housing: need },
+      remaining: remainingAfter,
+      requestOpen: remainingAfter > 0
+    };
   }
 
   /* ---------- война ---------- */
@@ -2191,6 +2568,7 @@ class ClanStore {
       trophyOffer: 0,
       buildings: Array.isArray(mir.buildings) ? mir.buildings : [],
       heroes: Array.isArray(mir.heroes) ? mir.heroes : [],
+      clanTroops: Array.isArray(mir.clanTroops) ? mir.clanTroops : [],
       resources: { gold: 0, elixir: 0, dark: 0 },
       shieldUntil: 0,
       cosmetics: mir.cosmetics || {}
@@ -2474,6 +2852,12 @@ class ClanStore {
       if (hadChat) {
         for (const msg of clan.chat) {
           if (msg && msg.player === p) {
+            if (msg.kind === 'request') {
+              if (msg.requestOpen === true || !msg.requestClosedAt) {
+                msg.requestClosedAt = msg.requestClosedAt || Math.floor(t);
+              }
+              msg.requestOpen = false;
+            }
             msg.player = '';
             msg.name = 'Игрок';
           }
@@ -2701,6 +3085,12 @@ async function handleClanRequest(req, res, url, config, cloud, store, corsHeader
     out = store.updateSettings(player, body, now);
   } else if (pathname === '/clan/chat') {
     out = store.sendChat(player, body, now);
+  } else if (pathname === '/clan/reinforce/request') {
+    out = store.requestReinforce(player, body, now);
+  } else if (pathname === '/clan/reinforce/cancel') {
+    out = store.cancelReinforce(player, body, now);
+  } else if (pathname === '/clan/reinforce/donate') {
+    out = store.donateReinforce(player, body, now);
   } else if (pathname === '/clan/war/enter') {
     out = store.enterWar(player, body, now, config);
   } else if (pathname === '/clan/war/cancel') {
@@ -2717,21 +3107,25 @@ async function handleClanRequest(req, res, url, config, cloud, store, corsHeader
   let status = 200;
   if (out.ok !== true) {
     if (out.error === 'not_found' || out.error === 'application_not_found' || out.error === 'member_not_found' ||
-        out.error === 'mirror_not_found' || out.error === 'invite_not_found' || out.error === 'player_not_found') status = 404;
+        out.error === 'mirror_not_found' || out.error === 'invite_not_found' || out.error === 'player_not_found' ||
+        out.error === 'request_not_found') status = 404;
     else if (out.error === 'already_in_clan' || out.error === 'already_applied' || out.error === 'tag_taken' || out.error === 'name_taken' ||
              out.error === 'already_in_war' || out.error === 'already_matched' || out.error === 'season_ended' || out.error === 'war_active' ||
              out.error === 'attack_limit' || out.error === 'pair_limit' || out.error === 'mirror_limit' || out.error === 'cooldown' ||
              out.error === 'chat_cooldown' || out.error === 'profile_cooldown' || out.error === 'too_many_applications' ||
              out.error === 'clan_full' || out.error === 'applications_full' || out.error === 'officers_full' ||
              out.error === 'already_invited' || out.error === 'invites_full' || out.error === 'player_in_clan' ||
-             out.error === 'not_in_war' || out.error === 'ticket_expired' || out.error === 'attack_conflict') status = 409;
+             out.error === 'not_in_war' || out.error === 'ticket_expired' || out.error === 'attack_conflict' ||
+             out.error === 'fortress_full' || out.error === 'already_requested' || out.error === 'reinforce_cooldown' ||
+             out.error === 'not_enough_troops' || out.error === 'no_fortress') status = 409;
     else if (out.error === 'need_citadel' || out.error === 'need_gems' || out.error === 'bad_name' || out.error === 'bad_tag' ||
              out.error === 'bad_description' || out.error === 'name_forbidden' || out.error === 'tag_forbidden' ||
              out.error === 'tag_reserved' || out.error === 'description_forbidden' || out.error === 'bad_application' ||
              out.error === 'bad_message' || out.error === 'message_forbidden' || out.error === 'empty_roster' ||
              out.error === 'roster_too_large' || out.error === 'bad_attack_id' || out.error === 'bad_role' ||
              out.error === 'bad_target' || out.error === 'member_unavailable' || out.error === 'bad_stars' ||
-             out.error === 'bad_ticket') status = 400;
+             out.error === 'bad_ticket' || out.error === 'bad_unit' || out.error === 'bad_count' ||
+             out.error === 'self_donate') status = 400;
     else if (out.error === 'not_officer' || out.error === 'not_leader' || out.error === 'not_in_roster' ||
              out.error === 'leader_cannot_leave' || out.error === 'not_allowed' || out.error === 'cannot_kick_leader' ||
              out.error === 'cannot_change_leader' || out.error === 'cannot_kick_self' || out.error === 'not_in_clan') status = 403;
@@ -2773,6 +3167,7 @@ module.exports = {
   SEASON_DAYS,
   CREATE_TH,
   CREATE_GEMS,
+  FORTRESS_CAP,
   RATING_START,
   RATING_WIN,
   RATING_LOSS,

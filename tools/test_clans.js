@@ -9,6 +9,7 @@ const http = require('node:http');
 const { createPaymentsServer } = require('../server/payments.js');
 const clans = require('../server/clans.js');
 const dailyPrize = require('../server/daily_prize.js');
+const plausibilityData = require('../server/plausibility_data.js');
 
 let ok = 0, fail = 0;
 function check(name, cond, info) {
@@ -20,6 +21,48 @@ function hex(n) { return crypto.randomBytes(n).toString('hex'); }
 function tmpDir() { return fs.mkdtempSync(path.join(os.tmpdir(), 'skynew-clans-')); }
 const DAY_MS = 24 * 3600 * 1000;
 const T0 = Date.parse('2026-12-21T12:00:00+03:00');
+const FORTRESS_CAP = 20;
+const TEST_UNITS = (plausibilityData && plausibilityData.units) || {};
+const LIGHT_UNIT = Object.keys(TEST_UNITS).find(function (id) {
+  const u = TEST_UNITS[id];
+  return u && u.kind === 'troop' && (Math.max(1, Math.floor(Number(u.housing) || 1)) === 1);
+}) || '';
+const MEDIUM_UNIT = Object.keys(TEST_UNITS).find(function (id) {
+  const u = TEST_UNITS[id];
+  if (!u || u.kind !== 'troop') return false;
+  const h = Math.max(1, Math.floor(Number(u.housing) || 1));
+  return h >= 2 && h <= 5;
+}) || LIGHT_UNIT;
+const MEDIUM_HOUSING = MEDIUM_UNIT
+  ? Math.max(1, Math.floor(Number(TEST_UNITS[MEDIUM_UNIT].housing) || 1)) : 1;
+function fortressOfSave(save) {
+  if (!save || !Array.isArray(save.buildings)) return null;
+  return save.buildings.find(function (b) {
+    return b && (b.type === 'sky_fortress' || b.type === 'clan_castle');
+  }) || null;
+}
+function spoilsOfSave(save) {
+  const b = fortressOfSave(save);
+  const src = b && b.spoils && typeof b.spoils === 'object' ? b.spoils : {};
+  return {
+    gold: Math.max(0, Math.floor(Number(src.gold) || 0)),
+    elixir: Math.max(0, Math.floor(Number(src.elixir) || 0)),
+    dark: Math.max(0, Math.floor(Number(src.dark) || 0)),
+    gems: Math.max(0, Math.floor(Number(src.gems) || 0))
+  };
+}
+function garrisonOfSave(save) {
+  const b = fortressOfSave(save);
+  return b && b.garrison && typeof b.garrison === 'object' ? b.garrison : {};
+}
+function clanwarLedgerOf(w, p) {
+  const rec = w.server.cloud._read(p.player);
+  const ledger = rec && rec.economy && rec.economy.ledger ? rec.economy.ledger : {};
+  for (const k of Object.keys(ledger)) {
+    if (k.indexOf('clanwar:') === 0) return ledger[k];
+  }
+  return null;
+}
 
 function request(port, method, pathname, body, extraHeaders) {
   return new Promise((resolve, reject) => {
@@ -56,24 +99,32 @@ function mkSave(o) {
   o = o || {};
   const now = Date.now();
   const th = o.th || 4;
+  const buildings = [
+    { uid: 1, type: 'citadel', x: 20, y: 20, level: th, upTo: null, upEnd: null },
+    { uid: 2, type: 'gold_barn', x: 16, y: 16, level: 1, upTo: null, upEnd: null },
+    { uid: 3, type: 'ether_storage', x: 24, y: 16, level: 1, upTo: null, upEnd: null },
+    { uid: 5, type: 'airship', x: 20, y: 26, level: 1, upTo: null, upEnd: null },
+    { uid: 6, type: 'training_yard', x: 12, y: 12, level: 1, upTo: null, upEnd: null },
+    { uid: 7, type: 'heroes_hall', x: 26, y: 26, level: 1, upTo: null, upEnd: null },
+    { uid: 8, type: 'wall', x: 10, y: 10, level: 1, upTo: null, upEnd: null }
+  ];
+  if (!o.noFortress) {
+    buildings.push({
+      uid: 9, type: 'sky_fortress', x: 30, y: 20, level: 1, upTo: null, upEnd: null,
+      spoils: Object.assign({ gold: 0, elixir: 0, dark: 0, gems: 0 }, o.spoils || {}),
+      garrison: Object.assign({}, o.garrison || {})
+    });
+  }
   return {
     v: 1, name: o.name || ('Игрок' + Math.floor(Math.random() * 1e9)),
     playerId: 'p' + now + hex(2), avatar: '', nameSet: true, nameEdits: 0, namePromptDone: false,
-    createdAt: now, lastSeen: now, nextUid: 9,
-    resources: { gold: o.gold == null ? 0 : o.gold, elixir: o.elixir == null ? 0 : o.elixir, dark: 0, gems: o.gems == null ? 100 : o.gems },
+    createdAt: now, lastSeen: now, nextUid: o.noFortress ? 9 : 10,
+    resources: { gold: o.gold == null ? 0 : o.gold, elixir: o.elixir == null ? 0 : o.elixir, dark: o.dark == null ? 0 : o.dark, gems: o.gems == null ? 100 : o.gems },
     xp: 0, xpAwards: {}, builders: 2, lastDaily: 0, lastAd: 0, adDay: '', adCount: 0,
     obstacles: [], lastObstacle: now,
-    buildings: [
-      { uid: 1, type: 'citadel', x: 20, y: 20, level: th, upTo: null, upEnd: null },
-      { uid: 2, type: 'gold_barn', x: 16, y: 16, level: 1, upTo: null, upEnd: null },
-      { uid: 3, type: 'ether_storage', x: 24, y: 16, level: 1, upTo: null, upEnd: null },
-      { uid: 5, type: 'airship', x: 20, y: 26, level: 1, upTo: null, upEnd: null },
-      { uid: 6, type: 'training_yard', x: 12, y: 12, level: 1, upTo: null, upEnd: null },
-      { uid: 7, type: 'heroes_hall', x: 26, y: 26, level: 1, upTo: null, upEnd: null },
-      { uid: 8, type: 'wall', x: 10, y: 10, level: 1, upTo: null, upEnd: null }
-    ],
-    army: {}, training: [], heroes: {}, spells: {}, spellQueue: [],
-    research: { levels: {}, spells: { levels: {}, migrated: true }, job: null },
+    buildings: buildings,
+    army: o.army ? JSON.parse(JSON.stringify(o.army)) : {}, training: [], heroes: {}, spells: {}, spellQueue: [],
+    research: o.research ? JSON.parse(JSON.stringify(o.research)) : { levels: {}, spells: { levels: {}, migrated: true }, job: null },
     trophies: o.trophies || 100, attackLog: [], shieldUntil: 0, defenseLog: [],
     lastRaid: now, defenseStars: 0, raidsRepelled: 0, raidSeq: 0, raidPending: false,
     stats: { attacks: 0, wins: 0, stars: 0, lootGold: 0, lootElixir: 0, collected: 0, spellsUsed: 0, troopsTrained: 0, obstacles: 0, defenses: 0, buildersBought: 0 },
@@ -823,6 +874,11 @@ async function startClanWithMembers(w, setup, memberNames, leaderName) {
     check('war/target отдаёт зеркало и ticketId (t_...)',
       beforeTarget.status === 200 && beforeTarget.json.ok && isTicketId(beforeTarget.json.ticketId) &&
       beforeTarget.json.opponent && beforeTarget.json.opponent.buildings.length >= 2, beforeTarget.json);
+    check('war/target: opponent.clanTroops — массив (пустой без гарнизона)',
+      beforeTarget.status === 200 && beforeTarget.json.opponent &&
+      Array.isArray(beforeTarget.json.opponent.clanTroops) &&
+      beforeTarget.json.opponent.clanTroops.length === 0,
+      beforeTarget.json && beforeTarget.json.opponent && beforeTarget.json.opponent.clanTroops);
     const mirThBefore = beforeTarget.json.opponent.th;
     const gB = await w.saveOf(BL);
     gB.save.buildings.find(b => b.type === 'citadel').level = 6;
@@ -1000,24 +1056,57 @@ async function startClanWithMembers(w, setup, memberNames, leaderName) {
     const sFlagged = await w.saveOf(b1);
     const winCapGold = dailyPrize.storageCapacityOfSave(sWinner.save, 'gold');
     const winCapElixir = dailyPrize.storageCapacityOfSave(sWinner.save, 'elixir');
-    check('победитель получил +25 алмазов', sWinner.save.resources.gems === winnerBefore.save.resources.gems + 25,
-      { before: winnerBefore.save.resources.gems, after: sWinner.save.resources.gems });
-    check('участник-победитель (офицер) тоже получил +25 алмазов',
-      sAO.save.resources.gems === aoBefore.save.resources.gems + 25,
-      { before: aoBefore.save.resources.gems, after: sAO.save.resources.gems });
-    check('победителю заполнены склады на 100% ёмкости',
-      sWinner.save.resources.gold === winCapGold && sWinner.save.resources.elixir === winCapElixir,
-      { gold: sWinner.save.resources.gold, elixir: sWinner.save.resources.elixir, caps: [winCapGold, winCapElixir] });
-    check('поражение: заполнение до 25% ёмкости (max(текущий, floor(cap*0.25)))',
+    const loseCapDark = dailyPrize.storageCapacityOfSave(bSaveBefore.save, 'dark');
+    const winSpoils = spoilsOfSave(sWinner.save);
+    const aoSpoils = spoilsOfSave(sAO.save);
+    const loseSpoils = spoilsOfSave(sLoser.save);
+    const flaggedSpoils = spoilsOfSave(sFlagged.save);
+    check('победитель получил +25 алмазов в spoils крепости (ресурсы напрямую не тронуты)',
+      winSpoils.gems === 25 &&
+      sWinner.save.resources.gems === winnerBefore.save.resources.gems,
+      { before: winnerBefore.save.resources.gems, after: sWinner.save.resources.gems, spoils: winSpoils });
+    check('участник-победитель (офицер) тоже получил +25 алмазов в spoils',
+      aoSpoils.gems === 25 && sAO.save.resources.gems === aoBefore.save.resources.gems,
+      { before: aoBefore.save.resources.gems, after: sAO.save.resources.gems, spoils: aoSpoils });
+    check('победителю в spoils начислено 100% ёмкости складов gold/elixir',
+      winSpoils.gold === winCapGold && winSpoils.elixir === winCapElixir &&
+      sWinner.save.resources.gold === winnerBefore.save.resources.gold &&
+      sWinner.save.resources.elixir === winnerBefore.save.resources.elixir,
+      { spoils: winSpoils, caps: [winCapGold, winCapElixir], res: sWinner.save.resources });
+    check('поражение: в spoils floor(cap*0.25) по gold/elixir/dark, ресурсы не изменены, алмазы 0',
+      loseSpoils.gold === Math.floor(capGold * 0.25) &&
+      loseSpoils.elixir === Math.floor(capElixir * 0.25) &&
+      loseSpoils.dark === Math.floor(loseCapDark * 0.25) &&
+      loseSpoils.gems === 0 &&
       sLoser.save.resources.gold === goldBefore &&
-      sLoser.save.resources.elixir === Math.floor(capElixir * 0.25) &&
+      sLoser.save.resources.elixir === 0 &&
       sLoser.save.resources.gems === loserGemsBefore,
-      { gold: sLoser.save.resources.gold, goldBefore, elixir: sLoser.save.resources.elixir, expectedElixir: Math.floor(capElixir * 0.25), gems: sLoser.save.resources.gems });
-    check('flagged-участник не получил награду (ресурсы не изменились)',
+      { spoils: loseSpoils, caps: [capGold, capElixir, loseCapDark], res: sLoser.save.resources, gems: sLoser.save.resources.gems });
+    check('flagged-участник не получил награду (ни spoils, ни ресурсы не изменились)',
+      flaggedSpoils.gold === 0 && flaggedSpoils.elixir === 0 && flaggedSpoils.dark === 0 && flaggedSpoils.gems === 0 &&
       sFlagged.save.resources.gold === b1ResBefore.gold &&
       sFlagged.save.resources.elixir === b1ResBefore.elixir &&
       sFlagged.save.resources.gems === b1ResBefore.gems,
-      { before: b1ResBefore, after: sFlagged.save.resources });
+      { before: b1ResBefore, after: sFlagged.save.resources, spoils: flaggedSpoils });
+    const winLedger = clanwarLedgerOf(w, AL);
+    const loseLedger = clanwarLedgerOf(w, BL);
+    const aoLedger = clanwarLedgerOf(w, AO);
+    check('ledger наград: toFortress=true, суммы совпадают с начисленным в spoils',
+      !!winLedger && !!winLedger.reward && winLedger.reward.toFortress === true &&
+      winLedger.reward.gems === 25 && winLedger.reward.gold === winCapGold &&
+      winLedger.reward.elixir === winCapElixir &&
+      !!aoLedger && aoLedger.reward && aoLedger.reward.toFortress === true &&
+      !!loseLedger && loseLedger.reward && loseLedger.reward.toFortress === true &&
+      loseLedger.reward.gold === Math.floor(capGold * 0.25) &&
+      loseLedger.reward.elixir === Math.floor(capElixir * 0.25) &&
+      loseLedger.reward.gems === 0,
+      { win: winLedger && winLedger.reward, lose: loseLedger && loseLedger.reward });
+    check('lastWar.reward.toFortress=true у победителя и проигравшего',
+      stWinner.json.lastWar && stWinner.json.lastWar.reward &&
+      stWinner.json.lastWar.reward.toFortress === true &&
+      stLoser.json.lastWar && stLoser.json.lastWar.reward &&
+      stLoser.json.lastWar.reward.toFortress === true,
+      { win: stWinner.json.lastWar && stWinner.json.lastWar.reward, lose: stLoser.json.lastWar && stLoser.json.lastWar.reward });
     check('рейтинг клана-победителя вырос, проигравшего упал',
       stWinner.json.clan.rating === 1050 && stLoser.json.clan.rating === 970,
       { win: stWinner.json.clan.rating, lose: stLoser.json.clan.rating });
@@ -1029,13 +1118,17 @@ async function startClanWithMembers(w, setup, memberNames, leaderName) {
     /* повторное завершение не дублирует награды */
     const stWinnerAgain = await w.state(AL);
     const sWinner2 = await w.saveOf(AL);
+    const winSpoils2 = spoilsOfSave(sWinner2.save);
     check('повторное завершение сезона не дублирует награды',
+      JSON.stringify(winSpoils2) === JSON.stringify(winSpoils) &&
       sWinner2.save.resources.gems === sWinner.save.resources.gems &&
       stWinnerAgain.json.lastWar.outcome === 'win' && stWinnerAgain.json.clan.rating === 1050,
-      sWinner2.save.resources.gems);
+      { spoils: winSpoils2, gems: sWinner2.save.resources.gems });
 
     /* рестарт после полной финализации + частичная финализация (ended=false) */
     const beforeRestart = {
+      winSpoils: JSON.stringify(spoilsOfSave(sWinner.save)),
+      loseSpoils: JSON.stringify(spoilsOfSave(sLoser.save)),
       winGems: sWinner.save.resources.gems,
       loseGems: sLoser.save.resources.gems,
       winRating: stWinner.json.clan.rating,
@@ -1050,9 +1143,11 @@ async function startClanWithMembers(w, setup, memberNames, leaderName) {
     check('рестарт после полной финализации: рейтинг/награды не дублируются',
       rtState.json.clan.rating === beforeRestart.winRating &&
       rtLoser.json.clan.rating === beforeRestart.loseRating &&
+      JSON.stringify(spoilsOfSave(rtSave.save)) === beforeRestart.winSpoils &&
+      JSON.stringify(spoilsOfSave(rtLoserSave.save)) === beforeRestart.loseSpoils &&
       rtSave.save.resources.gems === beforeRestart.winGems &&
       rtLoserSave.save.resources.gems === beforeRestart.loseGems,
-      { winRating: rtState.json.clan.rating, loseRating: rtLoser.json.clan.rating, winGems: rtSave.save.resources.gems, loseGems: rtLoserSave.save.resources.gems });
+      { winRating: rtState.json.clan.rating, loseRating: rtLoser.json.clan.rating, winSpoils: spoilsOfSave(rtSave.save), loseSpoils: spoilsOfSave(rtLoserSave.save), winGems: rtSave.save.resources.gems, loseGems: rtLoserSave.save.resources.gems });
 
     await w.close();
     const seasonFile = path.join(w.dir, 'clans', 'seasons', desc.seasonId + '.json');
@@ -1068,8 +1163,9 @@ async function startClanWithMembers(w, setup, memberNames, leaderName) {
     check('рестарт после частичной финализации (ended=false) идемпотентен',
       partRating.status === 200 && partRating.json.ok &&
       partState.json.clan.rating === beforeRestart.winRating &&
+      JSON.stringify(spoilsOfSave(partSave.save)) === beforeRestart.winSpoils &&
       partSave.save.resources.gems === beforeRestart.winGems,
-      { rating: partState.json.clan.rating, gems: partSave.save.resources.gems });
+      { rating: partState.json.clan.rating, spoils: spoilsOfSave(partSave.save), gems: partSave.save.resources.gems });
     const stNewSeason = await w.state(AL);
     check('в новом сезоне клан ещё не в войне',
       stNewSeason.json.war.entered === false && stNewSeason.json.war.phase === 'active', stNewSeason.json.war);
@@ -1127,10 +1223,18 @@ async function startClanWithMembers(w, setup, memberNames, leaderName) {
       (await w.saveOf(BL)).save.resources.gems === beforeBL.save.resources.gems,
       { a: stL.json.clan, b: stBL.json.clan });
     const drawSaveL = await w.saveOf(L);
-    check('ничья не заполняет склады',
+    const drawSpoilsL = spoilsOfSave(drawSaveL.save);
+    check('ничья не заполняет склады и spoils крепости',
       drawSaveL.save.resources.gold === beforeL.save.resources.gold &&
-      drawSaveL.save.resources.elixir === beforeL.save.resources.elixir,
-      { before: beforeL.save.resources, after: drawSaveL.save.resources });
+      drawSaveL.save.resources.elixir === beforeL.save.resources.elixir &&
+      drawSpoilsL.gold === 0 && drawSpoilsL.elixir === 0 && drawSpoilsL.dark === 0 && drawSpoilsL.gems === 0,
+      { before: beforeL.save.resources, after: drawSaveL.save.resources, spoils: drawSpoilsL });
+    check('ничья: lastWar.reward.toFortress=true и нулевая награда',
+      stL.json.lastWar && stL.json.lastWar.reward &&
+      stL.json.lastWar.reward.toFortress === true &&
+      stL.json.lastWar.reward.gold === 0 && stL.json.lastWar.reward.elixir === 0 &&
+      stL.json.lastWar.reward.dark === 0 && stL.json.lastWar.reward.gems === 0,
+      stL.json.lastWar && stL.json.lastWar.reward);
     await w.close();
   }
 
@@ -1367,6 +1471,364 @@ async function startClanWithMembers(w, setup, memberNames, leaderName) {
     check('CLAN_WAR_DISABLED: /clan/season warDisabled=true',
       disSeason.status === 200 && disSeason.json.warDisabled === true, disSeason.json);
     await wWar.close();
+  }
+
+  /* ================================================================== */
+  /* 9. Награды без крепости: fallback в save.resources                  */
+  /* ================================================================== */
+  {
+    const w = await startWorld();
+    clans._setNow(T0);
+    const WL = await w.mkPlayer('ФолбэкПобеда', { gems: 60, th: 4, noFortress: true, gold: 0, elixir: 0 });
+    const LL = await w.mkPlayer('ФолбэкПораж', { gems: 60, th: 4, noFortress: true, gold: 90000, elixir: 0 });
+    const cW = (await w.createClan(WL, 'Клан Без Башни', 'FBL1')).json.clanId;
+    const cL = (await w.createClan(LL, 'Клан Без Замка', 'FBL2')).json.clanId;
+    const stW = await w.state(WL);
+    const stL = await w.state(LL);
+    const enterW = await w.api(WL, 'war/enter', { roster: stW.json.clan.members.map(m => m.id) });
+    const enterL = await w.api(LL, 'war/enter', { roster: stL.json.clan.members.map(m => m.id) });
+    check('fallback: матч без крепостей создан',
+      enterW.status === 200 && enterW.json.ok && enterL.status === 200 && enterL.json.ok &&
+      enterL.json.matched === true, { a: enterW.json, b: enterL.json });
+    const warW = (await w.state(WL)).json.war;
+    const mirW = warW.match.defenders[0].mirrorId;
+    const atk = await attack(w, WL, mirW, 'fallback_atk01', 3);
+    check('fallback: атака для победы засчитана', atk.status === 200 && atk.json.ok, atk.json);
+    const beforeW = await w.saveOf(WL);
+    const beforeL = await w.saveOf(LL);
+    check('fallback: у игроков нет крепости',
+      fortressOfSave(beforeW.save) === null && fortressOfSave(beforeL.save) === null);
+    const desc = clans.seasonDescriptor(T0);
+    clans._setNow(desc.endsAt + 60 * 1000);
+    await w.req('GET', '/clan/season');
+    const sW = await w.saveOf(WL);
+    const sL = await w.saveOf(LL);
+    const wCapGold = dailyPrize.storageCapacityOfSave(beforeW.save, 'gold');
+    const wCapElixir = dailyPrize.storageCapacityOfSave(beforeW.save, 'elixir');
+    const lCapGold = dailyPrize.storageCapacityOfSave(beforeL.save, 'gold');
+    const lCapElixir = dailyPrize.storageCapacityOfSave(beforeL.save, 'elixir');
+    check('fallback (победа): склады до 100% ёмкости, +25 алмазов в resources',
+      sW.save.resources.gold === Math.max(beforeW.save.resources.gold, wCapGold) &&
+      sW.save.resources.elixir === Math.max(beforeW.save.resources.elixir, wCapElixir) &&
+      sW.save.resources.gems === beforeW.save.resources.gems + 25 &&
+      fortressOfSave(sW.save) === null,
+      { before: beforeW.save.resources, after: sW.save.resources, caps: [wCapGold, wCapElixir] });
+    check('fallback (поражение): склады до max(текущий, min(cap, floor(cap*0.25))), алмазы не тронуты',
+      sL.save.resources.gold === Math.max(beforeL.save.resources.gold, Math.min(lCapGold, Math.floor(lCapGold * 0.25))) &&
+      sL.save.resources.elixir === Math.max(beforeL.save.resources.elixir, Math.min(lCapElixir, Math.floor(lCapElixir * 0.25))) &&
+      sL.save.resources.gems === beforeL.save.resources.gems &&
+      fortressOfSave(sL.save) === null,
+      { before: beforeL.save.resources, after: sL.save.resources, caps: [lCapGold, lCapElixir] });
+    const wLedger = clanwarLedgerOf(w, WL);
+    const lLedger = clanwarLedgerOf(w, LL);
+    check('fallback ledger: toFortress=false',
+      !!wLedger && !!wLedger.reward && wLedger.reward.toFortress === false &&
+      !!lLedger && !!lLedger.reward && lLedger.reward.toFortress === false,
+      { win: wLedger && wLedger.reward, lose: lLedger && lLedger.reward });
+    const stWAfter = await w.state(WL);
+    const stLAfter = await w.state(LL);
+    check('fallback lastWar.reward.toFortress=false',
+      stWAfter.json.lastWar && stWAfter.json.lastWar.reward && stWAfter.json.lastWar.reward.toFortress === false &&
+      stLAfter.json.lastWar && stLAfter.json.lastWar.reward && stLAfter.json.lastWar.reward.toFortress === false,
+      { win: stWAfter.json.lastWar && stWAfter.json.lastWar.reward, lose: stLAfter.json.lastWar && stLAfter.json.lastWar.reward });
+    await w.close();
+  }
+
+  /* ================================================================== */
+  /* 10. Подкрепления: запрос, отмена, донат, заполнение крепости        */
+  /* ================================================================== */
+  {
+    const w = await startWorld();
+    let now = T0;
+    clans._setNow(now);
+    const advance = (ms) => { now += ms; clans._setNow(now); };
+    check('тестовые юниты для подкреплений найдены',
+      !!LIGHT_UNIT && !!MEDIUM_UNIT && MEDIUM_UNIT !== LIGHT_UNIT && MEDIUM_HOUSING >= 2,
+      { light: LIGHT_UNIT, medium: MEDIUM_UNIT, h: MEDIUM_HOUSING });
+    const donorArmy = {};
+    donorArmy[LIGHT_UNIT] = FORTRESS_CAP - MEDIUM_HOUSING;
+    donorArmy[MEDIUM_UNIT] = 1;
+    const L = await w.mkPlayer('РукЛидер', { gems: 100, th: 4 });
+    const R = await w.mkPlayer('РукПолучатель', { gems: 100, th: 4 });
+    const D = await w.mkPlayer('РукДонор', { gems: 100, th: 4, army: donorArmy });
+    const N = await w.mkPlayer('РукБезКрепости', { gems: 100, th: 4, noFortress: true });
+    const X = await w.mkPlayer('РукЧужой', { gems: 100, th: 4 });
+    const cid = (await w.createClan(L, 'Клан Рукопашной', 'REIN')).json.clanId;
+    for (const p of [R, D, N]) await w.joinByApply(L, cid, p);
+
+    const stL0 = await w.state(L);
+    check('state.fortress: своя крепость, capacity=20, used=0, free=20',
+      !!stL0.json.fortress && stL0.json.fortress.hasFortress === true &&
+      stL0.json.fortress.capacity === FORTRESS_CAP && stL0.json.fortress.used === 0 &&
+      stL0.json.fortress.free === FORTRESS_CAP && Array.isArray(stL0.json.fortress.garrison),
+      stL0.json.fortress);
+    const stN0 = await w.state(N);
+    check('state.fortress без крепости: hasFortress=false, free=20, garrison=[]',
+      !!stN0.json.fortress && stN0.json.fortress.hasFortress === false &&
+      stN0.json.fortress.capacity === FORTRESS_CAP && stN0.json.fortress.used === 0 &&
+      stN0.json.fortress.free === FORTRESS_CAP && stN0.json.fortress.garrison.length === 0,
+      stN0.json.fortress);
+
+    const outReq = await w.api(X, 'reinforce/request', {});
+    check('reinforce/request: не участник клана -> 403 not_in_clan', isErr(outReq, 'not_in_clan', [403]), outReq.json);
+    const nReq = await w.api(N, 'reinforce/request', {});
+    check('reinforce/request без крепости -> 409 no_fortress', isErr(nReq, 'no_fortress', [409]), nReq.json);
+
+    const r1 = await w.api(R, 'reinforce/request', {});
+    check('reinforce/request успешен: requestId и свежий state',
+      r1.status === 200 && r1.json.ok && typeof r1.json.requestId === 'string' &&
+      r1.json.requestId.indexOf('msg_') === 0 && !!r1.json.state, r1.json);
+    const rid1 = r1.json.requestId;
+    const chatR1 = r1.json.state && r1.json.state.chat.find(m => m.id === rid1);
+    check('state.chat: запрос kind=request, mine=true, open=true, remaining=20, без player-ключей',
+      !!chatR1 && chatR1.kind === 'request' && chatR1.mine === true && chatR1.open === true &&
+      chatR1.remaining === FORTRESS_CAP && chatR1.text === 'Просит подкрепление в Небесную крепость' &&
+      r1.raw.indexOf(R.player) < 0 && r1.raw.indexOf('"player":') < 0, chatR1);
+    const stOther1 = await w.state(L);
+    const chatL1 = stOther1.json.chat.find(m => m.id === rid1);
+    check('state.chat у соклановца: mine=false, open=true, remaining=20',
+      !!chatL1 && chatL1.mine === false && chatL1.open === true && chatL1.remaining === FORTRESS_CAP, chatL1);
+    check('state.chat не содержит player-ключей', stOther1.raw.indexOf('"player":') < 0);
+
+    const chatText = await w.api(L, 'chat', { text: 'Привет, клан' });
+    check('чат: текстовое сообщение отправлено', chatText.status === 200 && chatText.json.ok, chatText.json);
+    const stText = await w.state(L);
+    const textMsg = stText.json.chat.find(m => m.text === 'Привет, клан');
+    check('state.chat: текст kind=text, mine=true, open=false, remaining=0',
+      !!textMsg && textMsg.kind === 'text' && textMsg.mine === true &&
+      textMsg.open === false && textMsg.remaining === 0 && stText.raw.indexOf(L.player) < 0, textMsg);
+
+    const rDup = await w.api(R, 'reinforce/request', {});
+    check('повторный запрос при открытом -> 409 already_requested с requestId',
+      isErr(rDup, 'already_requested', [409]) && rDup.json.requestId === rid1, rDup.json);
+    const cancelWrong = await w.api(R, 'reinforce/cancel', { requestId: 'msg_nope' });
+    check('отмена несуществующего запроса -> 404 request_not_found',
+      isErr(cancelWrong, 'request_not_found', [404]), cancelWrong.json);
+    const cancel1 = await w.api(R, 'reinforce/cancel', { requestId: rid1 });
+    const cancelChat = cancel1.json && cancel1.json.state && cancel1.json.state.chat.find(m => m.id === rid1);
+    check('отмена запроса: closed=1 и state с open=false',
+      cancel1.status === 200 && cancel1.json.ok && cancel1.json.closed === 1 &&
+      !!cancelChat && cancelChat.open === false, cancel1.json);
+    const rCd = await w.api(R, 'reinforce/request', {});
+    check('повторный запрос в течение 60с -> 409 reinforce_cooldown с retryAt',
+      isErr(rCd, 'reinforce_cooldown', [409]) && Number(rCd.json.retryAt) > now, rCd.json);
+    advance(61 * 1000);
+    const r2 = await w.api(R, 'reinforce/request', {});
+    check('после 60с запрос снова успешен',
+      r2.status === 200 && r2.json.ok && typeof r2.json.requestId === 'string', r2.json);
+    const rid2 = r2.json.requestId;
+
+    const donBadUnit = await w.api(D, 'reinforce/donate', { requestId: rid2, unitId: 'no_such_unit', count: 1 });
+    check('donate: неизвестный unitId -> 400 bad_unit', isErr(donBadUnit, 'bad_unit', [400]), donBadUnit.json);
+    const donBadCount0 = await w.api(D, 'reinforce/donate', { requestId: rid2, unitId: LIGHT_UNIT, count: 0 });
+    const donBadCountBig = await w.api(D, 'reinforce/donate', { requestId: rid2, unitId: LIGHT_UNIT, count: 1001 });
+    const donBadCountFrac = await w.api(D, 'reinforce/donate', { requestId: rid2, unitId: LIGHT_UNIT, count: 1.5 });
+    check('donate: count вне 1..1000/дробный -> 400 bad_count',
+      isErr(donBadCount0, 'bad_count', [400]) && isErr(donBadCountBig, 'bad_count', [400]) &&
+      isErr(donBadCountFrac, 'bad_count', [400]),
+      { a: donBadCount0.json, b: donBadCountBig.json, c: donBadCountFrac.json });
+    const donSelf = await w.api(R, 'reinforce/donate', { requestId: rid2, unitId: LIGHT_UNIT, count: 1 });
+    check('donate: в свой запрос -> 400 self_donate', isErr(donSelf, 'self_donate', [400]), donSelf.json);
+    const donNoReq = await w.api(D, 'reinforce/donate', { requestId: 'msg_missing', unitId: LIGHT_UNIT, count: 1 });
+    check('donate: неизвестный запрос -> 404 request_not_found', isErr(donNoReq, 'request_not_found', [404]), donNoReq.json);
+    const donOutsider = await w.api(X, 'reinforce/donate', { requestId: rid2, unitId: LIGHT_UNIT, count: 1 });
+    check('donate: не участник клана -> 403 not_in_clan', isErr(donOutsider, 'not_in_clan', [403]), donOutsider.json);
+
+    let rSave = await w.saveOf(R);
+    let dSave = await w.saveOf(D);
+    check('до доната: гарнизон пуст, армия донора на месте',
+      Object.keys(garrisonOfSave(rSave.save)).length === 0 &&
+      dSave.save.army[LIGHT_UNIT] === FORTRESS_CAP - MEDIUM_HOUSING &&
+      dSave.save.army[MEDIUM_UNIT] === 1,
+      { g: garrisonOfSave(rSave.save), army: dSave.save.army });
+    const over1 = await w.api(D, 'reinforce/donate', { requestId: rid2, unitId: MEDIUM_UNIT, count: 100 });
+    check('donate: переполнение -> 409 fortress_full с remaining и maxCount',
+      isErr(over1, 'fortress_full', [409]) && over1.json.remaining === FORTRESS_CAP &&
+      over1.json.maxCount === Math.floor(FORTRESS_CAP / MEDIUM_HOUSING), over1.json);
+
+    const don1 = await w.api(D, 'reinforce/donate', { requestId: rid2, unitId: LIGHT_UNIT, count: 2 });
+    const don1Chat = don1.json && don1.json.state && don1.json.state.chat.find(m => m.id === rid2);
+    check('donate успешен: списано у донора, добавлено в гарнизон, remaining=18, state свежий',
+      don1.status === 200 && don1.json.ok && don1.json.donated &&
+      don1.json.donated.unitId === LIGHT_UNIT && don1.json.donated.count === 2 &&
+      don1.json.donated.housing === 2 && don1.json.remaining === FORTRESS_CAP - 2 &&
+      don1.json.requestOpen === true && !!don1Chat && don1Chat.open === true &&
+      don1Chat.remaining === FORTRESS_CAP - 2,
+      don1.json);
+    rSave = await w.saveOf(R);
+    dSave = await w.saveOf(D);
+    check('после доната: армия донора -2, гарнизон получателя 2',
+      dSave.save.army[LIGHT_UNIT] === FORTRESS_CAP - MEDIUM_HOUSING - 2 &&
+      garrisonOfSave(rSave.save)[LIGHT_UNIT] === 2,
+      { army: dSave.save.army, g: garrisonOfSave(rSave.save) });
+    const stR1 = await w.state(R);
+    check('state.fortress получателя: used=2, free=18, garrison с housing',
+      stR1.json.fortress.used === 2 && stR1.json.fortress.free === FORTRESS_CAP - 2 &&
+      stR1.json.fortress.garrison.some(x => x.unitId === LIGHT_UNIT && x.count === 2 && x.housing === 1),
+      stR1.json.fortress);
+
+    const notEnough = await w.api(D, 'reinforce/donate', { requestId: rid2, unitId: LIGHT_UNIT, count: 18 });
+    check('donate: не хватает войск -> 409 not_enough_troops', isErr(notEnough, 'not_enough_troops', [409]), notEnough.json);
+    rSave = await w.saveOf(R);
+    dSave = await w.saveOf(D);
+    check('после not_enough_troops: армия и гарнизон без изменений',
+      dSave.save.army[LIGHT_UNIT] === FORTRESS_CAP - MEDIUM_HOUSING - 2 &&
+      garrisonOfSave(rSave.save)[LIGHT_UNIT] === 2 && !garrisonOfSave(rSave.save)[MEDIUM_UNIT],
+      { army: dSave.save.army, g: garrisonOfSave(rSave.save) });
+
+    const freeAfterFirst = FORTRESS_CAP - 2;
+    const over2 = await w.api(D, 'reinforce/donate', {
+      requestId: rid2, unitId: MEDIUM_UNIT, count: Math.floor(freeAfterFirst / MEDIUM_HOUSING) + 1
+    });
+    check('donate: частичное переполнение -> 409 fortress_full с remaining/maxCount',
+      isErr(over2, 'fortress_full', [409]) && over2.json.remaining === freeAfterFirst &&
+      over2.json.maxCount === Math.floor(freeAfterFirst / MEDIUM_HOUSING), over2.json);
+
+    const don2 = await w.api(D, 'reinforce/donate', { requestId: rid2, unitId: MEDIUM_UNIT, count: 1 });
+    const remAfter2 = FORTRESS_CAP - 2 - MEDIUM_HOUSING;
+    check('donate среднего юнита: remaining уменьшился на housing, запрос ещё открыт',
+      don2.status === 200 && don2.json.ok && don2.json.remaining === remAfter2 &&
+      don2.json.requestOpen === true && don2.json.donated.housing === MEDIUM_HOUSING, don2.json);
+
+    const fillCount = FORTRESS_CAP - 2 - MEDIUM_HOUSING;
+    const don3 = await w.api(D, 'reinforce/donate', { requestId: rid2, unitId: LIGHT_UNIT, count: fillCount });
+    const don3Chat = don3.json && don3.json.state && don3.json.state.chat.find(m => m.id === rid2);
+    check('заполнение крепости до 20: remaining=0, requestOpen=false, запрос закрыт',
+      don3.status === 200 && don3.json.ok && don3.json.remaining === 0 &&
+      don3.json.requestOpen === false && !!don3Chat && don3Chat.open === false, don3.json);
+    rSave = await w.saveOf(R);
+    dSave = await w.saveOf(D);
+    check('после заполнения: гарнизон 20 мест, у донора войска списаны (ключи удалены)',
+      garrisonOfSave(rSave.save)[LIGHT_UNIT] === fillCount + 2 &&
+      garrisonOfSave(rSave.save)[MEDIUM_UNIT] === 1 &&
+      dSave.save.army[LIGHT_UNIT] === undefined && dSave.save.army[MEDIUM_UNIT] === undefined,
+      { g: garrisonOfSave(rSave.save), army: dSave.save.army });
+    const stRFull = await w.state(R);
+    check('state.fortress после заполнения: used=20, free=0',
+      stRFull.json.fortress.used === FORTRESS_CAP && stRFull.json.fortress.free === 0, stRFull.json.fortress);
+
+    const rFull = await w.api(R, 'reinforce/request', {});
+    check('request при заполненной крепости -> 409 fortress_full remaining=0',
+      isErr(rFull, 'fortress_full', [409]) && rFull.json.remaining === 0, rFull.json);
+    const donClosed = await w.api(D, 'reinforce/donate', { requestId: rid2, unitId: LIGHT_UNIT, count: 1 });
+    check('donate в закрытый запрос -> 404 request_not_found',
+      isErr(donClosed, 'request_not_found', [404]), donClosed.json);
+    await w.close();
+  }
+
+  /* ================================================================== */
+  /* 11. Подкрепления: leave/kick, истечение 24ч, no_fortress, flagged   */
+  /* ================================================================== */
+  {
+    const w = await startWorld();
+    let now = T0;
+    clans._setNow(now);
+    const advance = (ms) => { now += ms; clans._setNow(now); };
+    const L = await w.mkPlayer('ЖизньЛидер', { gems: 100, th: 4 });
+    const K = await w.mkPlayer('ЖизньКик', { gems: 100, th: 4 });
+    const M = await w.mkPlayer('ЖизньВыход', { gems: 100, th: 4 });
+    const E = await w.mkPlayer('ЖизньСрок', { gems: 100, th: 4 });
+    const G = await w.mkPlayer('ЖизньБезКреп', { gems: 100, th: 4 });
+    const D = await w.mkPlayer('ЖизньДонор', { gems: 100, th: 4, army: { [LIGHT_UNIT]: 5 } });
+    const cid = (await w.createClan(L, 'Клан Жизни', 'LIFE')).json.clanId;
+    for (const p of [K, M, E, G, D]) await w.joinByApply(L, cid, p);
+    const clanFile = path.join(w.dir, 'clans', 'clans', cid + '.json');
+    const readClan = () => JSON.parse(fs.readFileSync(clanFile, 'utf8'));
+
+    const kReq = await w.api(K, 'reinforce/request', {});
+    check('K создал запрос', kReq.status === 200 && kReq.json.ok, kReq.json);
+    const ridK = kReq.json.requestId;
+    const stL0 = await w.state(L);
+    const kMemberId = stL0.json.clan.members.find(m => m.name === K.name).id;
+    const kickK = await w.api(L, 'kick', { memberId: kMemberId });
+    check('кик участника закрывает его открытый запрос',
+      kickK.status === 200 && kickK.json.ok &&
+      kickK.json.state && kickK.json.state.chat.find(m => m.id === ridK).open === false,
+      kickK.json);
+    const afterKickClan = readClan();
+    const kMsg = afterKickClan.chat.find(m => m.id === ridK);
+    check('kick: requestOpen=false/requestClosedAt сохранены в клане',
+      !!kMsg && kMsg.requestOpen === false && kMsg.requestClosedAt === now, kMsg);
+
+    const mReq = await w.api(M, 'reinforce/request', {});
+    const ridM = mReq.json && mReq.json.requestId;
+    const leaveM = await w.api(M, 'leave', {});
+    const stAfterLeaveL = await w.state(L);
+    const leaveChat = stAfterLeaveL.json.chat.find(m => m.id === ridM);
+    check('выход участника закрывает его открытый запрос',
+      mReq.status === 200 && leaveM.status === 200 && leaveM.json.ok &&
+      leaveM.json.state && leaveM.json.state.clan === null &&
+      !!leaveChat && leaveChat.open === false,
+      { mReq: mReq.json, leave: leaveM.json, chat: leaveChat });
+    const afterLeaveClan = readClan();
+    const mMsg = afterLeaveClan.chat.find(m => m.id === ridM);
+    check('leave: requestOpen=false/requestClosedAt сохранены в клане',
+      !!mMsg && mMsg.requestOpen === false && mMsg.requestClosedAt === now, mMsg);
+
+    const eReq = await w.api(E, 'reinforce/request', {});
+    const ridE = eReq.json && eReq.json.requestId;
+    check('E создал запрос для проверки 24ч', eReq.status === 200 && !!ridE, eReq.json);
+    const tBeforeExpire = now;
+    advance(24 * 3600 * 1000 + 1000);
+    const stExp = await w.state(L);
+    const expMsg = stExp.json.chat.find(m => m.id === ridE);
+    check('открытый запрос старше 24ч закрывается прунингом',
+      !!expMsg && expMsg.open === false && expMsg.remaining === 0, expMsg);
+    const afterExpClan = readClan();
+    const expStored = afterExpClan.chat.find(m => m.id === ridE);
+    check('прунинг 24ч: requestOpen=false, requestClosedAt=t',
+      !!expStored && expStored.requestOpen === false && expStored.requestClosedAt === now &&
+      now - tBeforeExpire > 24 * 3600 * 1000, expStored);
+
+    const lReq = await w.api(L, 'reinforce/request', {});
+    check('лидер создал запрос', lReq.status === 200 && lReq.json.ok, lReq.json);
+    const lCancel = await w.api(L, 'reinforce/cancel', {});
+    check('отмена без requestId закрывает все открытые запросы игрока',
+      lCancel.status === 200 && lCancel.json.ok && lCancel.json.closed === 1 &&
+      lCancel.json.state.chat.find(m => m.id === lReq.json.requestId).open === false, lCancel.json);
+
+    /* Получатель с крепостью на момент запроса, но без неё к моменту доната. */
+    const gReq = await w.api(G, 'reinforce/request', {});
+    const ridG = gReq.json && gReq.json.requestId;
+    const gs = await w.saveOf(G);
+    const gSave = gs.save;
+    gSave.buildings = gSave.buildings.filter(b => !b || (b.type !== 'sky_fortress' && b.type !== 'clan_castle'));
+    await w.setSave(G, gSave);
+    const gDon = await w.api(D, 'reinforce/donate', { requestId: ridG, unitId: LIGHT_UNIT, count: 1 });
+    check('donate получателю без крепости -> 409 no_fortress',
+      isErr(gDon, 'no_fortress', [409]), gDon.json);
+    const stAfterG = await w.state(L);
+    const gMsg = stAfterG.json.chat.find(m => m.id === ridG);
+    check('no_fortress закрывает запрос в чате', !!gMsg && gMsg.open === false, gMsg);
+
+    /* flagged получатель: списание у донора откатывается. */
+    const eReq2 = await w.api(E, 'reinforce/request', {});
+    const ridE2 = eReq2.json && eReq2.json.requestId;
+    check('E создал новый запрос после истечения', eReq2.status === 200 && !!ridE2, eReq2.json);
+    w.server.cloud.mutateMeta(E.player, function (rec) {
+      rec.trust = { suspicious: true, flags: ['test_flag'], at: now, rev: rec.rev };
+      return { ok: true };
+    });
+    const dBefore = await w.saveOf(D);
+    const eBefore = await w.saveOf(E);
+    const flagRecDon = await w.api(D, 'reinforce/donate', { requestId: ridE2, unitId: LIGHT_UNIT, count: 2 });
+    check('donate flagged-получателю -> 403 flagged',
+      isErr(flagRecDon, 'flagged', [403]), flagRecDon.json);
+    const dAfter = await w.saveOf(D);
+    const eAfter = await w.saveOf(E);
+    check('flagged-получатель: войска донора возвращены, гарнизон не изменился',
+      dAfter.save.army[LIGHT_UNIT] === dBefore.save.army[LIGHT_UNIT] &&
+      JSON.stringify(garrisonOfSave(eAfter.save)) === JSON.stringify(garrisonOfSave(eBefore.save)),
+      { before: dBefore.save.army, after: dAfter.save.army, g: garrisonOfSave(eAfter.save) });
+
+    w.server.cloud.mutateMeta(D.player, function (rec) {
+      rec.trust = { suspicious: true, flags: ['test_flag'], at: now, rev: rec.rev };
+      return { ok: true };
+    });
+    const flaggedDonor = await w.api(D, 'reinforce/donate', { requestId: ridE2, unitId: LIGHT_UNIT, count: 1 });
+    check('flagged-донор не может донатить -> 403 flagged',
+      isErr(flaggedDonor, 'flagged', [403]), flaggedDonor.json);
+    await w.close();
   }
 
   } finally {

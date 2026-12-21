@@ -1233,6 +1233,8 @@
     // Защитные герои базы — после зданий/сетки, чтобы встать в свободные
     // клетки рядом с Залом героев и не попасть в S.buildings/S.total.
     spawnDefenderHeroes(enemy);
+    // Подкрепления Небесной крепости — тоже защитники, не входят в S.buildings/S.total.
+    spawnDefenderTroops(enemy);
   }
 
   let deployOverlay = null;
@@ -2146,6 +2148,130 @@
       seen[e.id] = 1;
       const u = spawnDefenderHero(e, home, made);
       if (u) made++;
+    }
+    return made;
+  }
+
+  /* Подкрепления из Небесной крепости/замка клана: обычные troop-юниты,
+     защищают базу рядом с крепостью наравне с героями. */
+  function spawnDefenderTroops(enemy) {
+    const list = (enemy && Array.isArray(enemy.clanTroops)) ? enemy.clanTroops : [];
+    if (!list.length) return 0;
+    let castle = null;
+    for (let i = 0; i < S.buildings.length; i++) {
+      const b = S.buildings[i];
+      if (b && !b.destroyed &&
+          (b.type === 'sky_fortress' || b.type === 'clan_castle')) {
+        castle = b;
+        break;
+      }
+    }
+    if (!castle) return 0;
+    const home = {
+      x: isFinite(castle.cx) ? castle.cx : castle.x + (castle.w || 1) / 2,
+      y: isFinite(castle.cy) ? castle.cy : castle.y + (castle.h || 1) / 2
+    };
+    const unitTable = (Sky.Data && Sky.Data.units) || {};
+    const MAX_TROOPS = 40;
+    const taken = Object.create(null);
+    let made = 0;
+    for (let i = 0; i < list.length && made < MAX_TROOPS; i++) {
+      const entry = list[i];
+      if (!entry || typeof entry.id !== 'string') continue;
+      const def = unitTable[entry.id];
+      if (!def || def.kind !== 'troop') continue;
+      const rawCount = Math.floor(Number(entry.count));
+      if (!isFinite(rawCount) || rawCount < 1) continue;
+      const count = Math.min(clamp(rawCount, 1, 40), MAX_TROOPS - made);
+      if (count <= 0) continue;
+      const levels = Array.isArray(def.levels) ? def.levels : [];
+      const lvl = clamp(Math.round(Number(entry.level) || 1), 1, Math.max(1, levels.length));
+      const ld = levels[lvl - 1] || levels[0] || {};
+      const hp = Math.max(1, Math.round(Number(ld.hp || def.hp) || 100));
+      const dps = ld.dps || def.dps || 10;
+      const heal = ld.healPerSec || def.heal || 0;
+      const attackSpeed = def.attackSpeed > 0 ? def.attackSpeed : 1;
+      const range = Math.max(0.8, def.range || 0.5);
+      const speed = Math.max(0.35, (def.speed || 16) / 16);
+      const flying = isFlying(entry.id, def);
+      const role = roleOf(entry.id, def);
+      for (let k = 0; k < count && made < MAX_TROOPS; k++) {
+        const idx = made;
+        let cell = null;
+        const base = (idx * 2.399963229728653) % TAU;
+        for (let attempt = 0; attempt < 24; attempt++) {
+          const ang = base + attempt * (Math.PI / 12);
+          const rad = 2.5 + (attempt % 4) * 0.5;
+          const cand = findDefenderSpawnCell(
+            home.x, home.y,
+            home.x + Math.cos(ang) * rad,
+            home.y + Math.sin(ang) * rad
+          );
+          const key = cand.x + ',' + cand.y;
+          if (taken[key]) continue;
+          taken[key] = 1;
+          cell = cand;
+          break;
+        }
+        if (!cell) {
+          cell = findDefenderSpawnCell(home.x, home.y);
+          taken[cell.x + ',' + cell.y] = 1;
+        }
+        const x = cell.x + 0.5, y = cell.y + 0.5;
+        const u = {
+          id: entry.id,
+          def: def,
+          level: lvl,
+          team: 'defender',
+          isDefender: true,
+          x: x,
+          y: y,
+          w: 0,
+          h: 0,
+          cx: x,
+          cy: y,
+          homeX: home.x,
+          homeY: home.y,
+          leash: 4.8,
+          hp: hp,
+          maxHp: hp,
+          dps: dps,
+          heal: heal,
+          attackSpeed: attackSpeed,
+          range: range,
+          speed: speed,
+          flying: flying,
+          windFactor: 1,
+          jumpWalls: def.jumpWalls === true,
+          jumpT: 0,
+          jumpDur: 0,
+          jumpCell: -1,
+          role: role,
+          housing: 0,
+          target: null,
+          path: null,
+          pathT: 0,
+          retargetT: 0.2,
+          atkCd: 0.35 + idx * 0.08,
+          anim: 0,
+          animTime: 0,
+          hitT: 0,
+          bob: Math.random() * 6,
+          dead: false,
+          face: 1,
+          moveDir: 0,
+          attackDir: 0,
+          deathT: null,
+          deathDir: 0,
+          shield: 0,
+          shieldUntil: 0,
+          abilityReadyAt: 0,
+          abilityUses: 0,
+          shotCount: 0
+        };
+        S.units.push(u);
+        made++;
+      }
     }
     return made;
   }
@@ -8325,7 +8451,14 @@
           const srcLoot = params.enemy.loot && typeof params.enemy.loot === 'object'
             ? Object.assign({}, params.enemy.loot)
             : { gold: 0, elixir: 0, dark: 0 };
-          enemy = Object.assign({}, params.enemy, { loot: srcLoot });
+          const srcClanTroops = Array.isArray(params.enemy.clanTroops)
+            ? params.enemy.clanTroops.map(t => (t && typeof t === 'object')
+              ? Object.assign({}, t) : t)
+            : [];
+          enemy = Object.assign({}, params.enemy, {
+            loot: srcLoot,
+            clanTroops: srcClanTroops
+          });
         } else {
           enemy = params.enemy;
         }
@@ -8560,6 +8693,7 @@
     attackerUnitCount: attackerUnitCount,
     spawnDefenderHero: spawnDefenderHero,
     spawnDefenderHeroes: spawnDefenderHeroes,
+    spawnDefenderTroops: spawnDefenderTroops,
     updateDefenderHero: updateDefenderHero,
     updateDefenderFx: updateDefenderFx,
     updateUnits: updateUnits,

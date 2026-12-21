@@ -44,6 +44,8 @@ const MAX_GEMS_PLAUSIBLE = 5000000;
 const MAX_TROPHIES_PLAUSIBLE = 200000;
 const MAX_XP_PLAUSIBLE = 5000000;
 const MAX_STAT_VALUE = 1e12;
+const MAX_FORTRESS_SPOILS = 1e12;
+const FORTRESS_CAP = 20;
 
 const MAX_OFFLINE_MS = 30 * 24 * 3600 * 1000;
 
@@ -68,6 +70,64 @@ function trapLimitFor(total) {
 function thDefFor(level) {
   const n = Math.max(1, Math.min(DATA.th.length, Math.floor(Number(level) || 1)));
   return DATA.th[n - 1];
+}
+
+/* Небесная крепость: spoils (награды войны до сбора) и garrison (подкрепления). */
+function checkFortressBuilding(b, flags) {
+  if (b.spoils != null) {
+    const sp = b.spoils;
+    if (!isObj(sp)) {
+      flags.add('bad_fortress');
+    } else {
+      for (const cur of ['gold', 'elixir', 'dark', 'gems']) {
+        if (sp[cur] == null) continue;
+        const v = sp[cur];
+        const max = cur === 'gems' ? MAX_GEMS_PLAUSIBLE : MAX_FORTRESS_SPOILS;
+        if (!isFiniteNum(v) || !Number.isInteger(v) || v < 0 || v > max) {
+          flags.add('bad_fortress');
+        }
+      }
+    }
+  }
+  if (b.garrison != null) {
+    const g = b.garrison;
+    if (!isObj(g)) {
+      flags.add('bad_fortress');
+    } else {
+      let used = 0;
+      for (const id of Object.keys(g)) {
+        const u = DATA.units[id];
+        if (!u || u.kind !== 'troop') {
+          flags.add('bad_fortress');
+          continue;
+        }
+        const v = g[id];
+        if (v === 0) continue;
+        if (!isFiniteNum(v) || !Number.isInteger(v) || v < 1 || v > 1000000) {
+          flags.add('bad_fortress');
+          continue;
+        }
+        used += v * (u.housing || 1);
+      }
+      if (used > FORTRESS_CAP) flags.add('bad_fortress');
+    }
+  }
+}
+
+/* Суммарные spoils во всех крепостях сейва (для учёта легального сбора). */
+function fortressSpoilsTotals(save) {
+  const out = { gold: 0, elixir: 0, dark: 0, gems: 0 };
+  if (!isObj(save) || !Array.isArray(save.buildings)) return out;
+  for (const b of save.buildings) {
+    if (!isObj(b) || normType(b.type) !== 'sky_fortress') continue;
+    if (!isObj(b.spoils)) continue;
+    for (const cur of ['gold', 'elixir', 'dark', 'gems']) {
+      const v = b.spoils[cur];
+      const max = cur === 'gems' ? MAX_GEMS_PLAUSIBLE : MAX_FORTRESS_SPOILS;
+      if (isFiniteNum(v) && Number.isInteger(v) && v > 0 && v <= max) out[cur] += v;
+    }
+  }
+  return out;
 }
 
 function isValidDayKey(v) {
@@ -264,6 +324,9 @@ function checkLedgerKeys(map, eventNow, flags) {
             crw[cur] < 0 || crw[cur] > 10000000) {
           flags.add('reward_ledger_bad');
         }
+      }
+      if (crw.toFortress != null && typeof crw.toFortress !== 'boolean') {
+        flags.add('reward_ledger_bad');
       }
       continue;
     }
@@ -627,6 +690,7 @@ function evaluateSave(save, options) {
       flags.add('unknown_building');
       continue;
     }
+    if (type === 'sky_fortress') checkFortressBuilding(b, flags);
     const level = b.level;
     if (!isFiniteNum(level) || !Number.isInteger(level) || level < 0) {
       flags.add('building_level');
@@ -868,15 +932,22 @@ function evaluateSave(save, options) {
 
     const prevRes = isObj(prev.resources) ? prev.resources : {};
     const paidGems = Math.max(0, Math.floor(Number(opts.paidGems) || 0));
+    const prevSpoils = fortressSpoilsTotals(prev);
+    const curSpoils = fortressSpoilsTotals(save);
+    const spent = {};
+    for (const cur of ['gold', 'elixir', 'dark', 'gems']) {
+      spent[cur] = Math.max(0, prevSpoils[cur] - curSpoils[cur]);
+    }
     const gemDelta = (Number(res.gems) || 0) - (Number(prevRes.gems) || 0);
-    if (gemDelta > 2500 + hours * 20000 + paidGems) flags.add('gems_spike');
+    if (gemDelta > 2500 + hours * 20000 + paidGems + spent.gems) flags.add('gems_spike');
     const goldDelta = (Number(res.gold) || 0) - (Number(prevRes.gold) || 0);
     const elixirDelta = (Number(res.elixir) || 0) - (Number(prevRes.elixir) || 0);
-    if (goldDelta > 100000 + hours * 500000 || elixirDelta > 100000 + hours * 500000) {
+    if (goldDelta > 100000 + hours * 500000 + spent.gold ||
+        elixirDelta > 100000 + hours * 500000 + spent.elixir) {
       flags.add('resource_spike');
     }
     const darkDelta = (Number(res.dark) || 0) - (Number(prevRes.dark) || 0);
-    if (darkDelta > 20000 + hours * 100000) flags.add('resource_spike');
+    if (darkDelta > 20000 + hours * 100000 + spent.dark) flags.add('resource_spike');
 
     const prevTrophies = Number(prev.trophies) || 0;
     if ((Number(trophies) || 0) - prevTrophies > 1500 + hours * 5000) flags.add('trophies_spike');
@@ -899,6 +970,7 @@ function isFlaggedRecord(record) {
 module.exports = {
   evaluateSave,
   isFlaggedRecord,
+  fortressSpoilsTotals,
   DATA,
   LIMITS: {
     GRID,

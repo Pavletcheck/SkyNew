@@ -438,6 +438,38 @@
     return out;
   }
 
+  /* Подкрепления из Небесной крепости соперника: только обычные войска
+     (kind === 'troop'), count 1..100, суммарный housing не больше 20.
+     Неизвестные/не troop-юниты отбрасываются, лишние места обрезаются. */
+  function clanTroopsFromOpponent(op) {
+    const raw = op && op.clanTroops;
+    if (!Array.isArray(raw) || !raw.length) return [];
+    const unitTable = (Sky.Data && Sky.Data.units) || {};
+    const MAX_HOUSING = 20;
+    const out = [];
+    let usedHousing = 0;
+    for (let i = 0; i < raw.length; i++) {
+      const e = raw[i];
+      if (!e || typeof e !== 'object' || typeof e.id !== 'string') continue;
+      const def = unitTable[e.id];
+      if (!def || def.kind !== 'troop') continue;
+      const rawCount = Math.floor(Number(e.count));
+      if (!isFinite(rawCount) || rawCount < 1) continue;
+      const levels = Array.isArray(def.levels) ? def.levels : [];
+      const maxLevel = Math.max(1, levels.length);
+      const level = clamp(Math.round(Number(e.level) || 1), 1, maxLevel);
+      const housing = Math.max(1, Math.floor(Number(def.housing) || 1));
+      const room = Math.max(0, MAX_HOUSING - usedHousing);
+      const fits = Math.floor(room / housing);
+      if (fits <= 0) continue;
+      const count = Math.min(clamp(rawCount, 1, 100), fits);
+      if (count <= 0) continue;
+      usedHousing += count * housing;
+      out.push({ id: def.id || e.id, count: count, level: level });
+    }
+    return out;
+  }
+
   function enemyFromOpponent(op) {
     if (!op || typeof op !== 'object' || !Array.isArray(op.buildings)) return null;
     const table = (Sky.Data && Sky.Data.buildings) || {};
@@ -511,6 +543,7 @@
     }
 
     const heroes = defendersFromOpponent(op, buildings, traps);
+    const clanTroops = clanTroopsFromOpponent(op);
 
     return {
       th: thLevel,
@@ -520,6 +553,7 @@
       walls: walls,
       traps: traps,
       heroes: heroes,
+      clanTroops: clanTroops,
       loot: loot,
       trophyOffer: 20,
       thBuilding: thBuilding,

@@ -1735,10 +1735,141 @@
     });
   };
 
+  /* ---------- безопасное применение серверного сейва ---------- */
+
+  function isFortressType(t) { return t === 'sky_fortress' || t === 'clan_castle'; }
+  function stripFortressFields(b) {
+    if (!b || typeof b !== 'object' || Array.isArray(b)) return b;
+    if (!isFortressType(b.type)) return b;
+    const out = {};
+    Object.keys(b).forEach(function (k) {
+      if (k !== 'spoils' && k !== 'garrison') out[k] = b[k];
+    });
+    return out;
+  }
+  function cloneValue(v) {
+    if (v === undefined) return undefined;
+    try { return JSON.parse(JSON.stringify(v)); } catch (e) { return v; }
+  }
+  function fortressBuildingKey(b, idx) {
+    if (!b || typeof b !== 'object' || Array.isArray(b)) return null;
+    const uid = b.uid != null ? String(b.uid) : '';
+    return (uid ? 'u:' + uid : 'i:' + idx) + '|' + String(b.type || '');
+  }
+  /* Различия buildings допустимы только в spoils/garrison зданий крепости.
+     Возвращает список обновлений (с индексами локальных зданий) или null. */
+  function fortressBuildingsPlan(localList, serverList) {
+    if (!Array.isArray(localList) || !Array.isArray(serverList)) return null;
+    if (localList.length !== serverList.length) return null;
+    const localByKey = {};
+    for (let i = 0; i < localList.length; i++) {
+      const b = localList[i];
+      if (!b || typeof b !== 'object' || Array.isArray(b)) return null;
+      const k = fortressBuildingKey(b, i);
+      if (!k || Object.prototype.hasOwnProperty.call(localByKey, k)) return null;
+      localByKey[k] = { b: b, idx: i };
+    }
+    const updates = [];
+    const seen = {};
+    for (let i = 0; i < serverList.length; i++) {
+      const sb = serverList[i];
+      if (!sb || typeof sb !== 'object' || Array.isArray(sb)) return null;
+      const k = fortressBuildingKey(sb, i);
+      if (!k || seen[k] || !localByKey[k]) return null;
+      seen[k] = 1;
+      const lb = localByKey[k].b;
+      let same = false;
+      try {
+        same = canonicalSave(stripFortressFields(lb), null, false) ===
+          canonicalSave(stripFortressFields(sb), null, false);
+      } catch (e) { same = false; }
+      if (!same) return null;
+      if (isFortressType(sb.type)) {
+        updates.push({ idx: localByKey[k].idx, key: k, type: sb.type, uid: sb.uid, server: sb });
+      }
+    }
+    return updates;
+  }
+  function copyFortressFields(dst, src) {
+    if (!dst || typeof dst !== 'object') return false;
+    let changed = false;
+    for (const field of ['spoils', 'garrison']) {
+      const hasSrc = src && typeof src === 'object' &&
+        Object.prototype.hasOwnProperty.call(src, field);
+      if (hasSrc) {
+        const before = dst[field] === undefined ? undefined : canonicalSave(dst[field], null, false);
+        const after = canonicalSave(src[field], null, false);
+        if (before !== after) {
+          dst[field] = cloneValue(src[field]);
+          changed = true;
+        }
+      } else if (Object.prototype.hasOwnProperty.call(dst, field)) {
+        delete dst[field];
+        changed = true;
+      }
+    }
+    return changed;
+  }
+  function planGameFortressUpdates(updates) {
+    const S = Sky.State;
+    const g = S && S.game;
+    if (!g || !Array.isArray(g.buildings)) return { ok: true, targets: [] };
+    const targets = [];
+    for (const u of updates) {
+      let found = -1;
+      for (let i = 0; i < g.buildings.length; i++) {
+        const gb = g.buildings[i];
+        if (!gb || typeof gb !== 'object') continue;
+        if (String(gb.type || '') !== String(u.type || '')) continue;
+        if (u.uid != null && String(gb.uid) === String(u.uid)) { found = i; break; }
+        if (u.uid == null && i === u.idx) { found = i; break; }
+      }
+      if (found < 0) return { ok: false };
+      targets.push({ gb: g.buildings[found], server: u.server });
+    }
+    return { ok: true, targets: targets };
+  }
+  function notifyGameChanged() {
+    let called = false;
+    try {
+      const S = Sky.State;
+      if (S && typeof S.changed === 'function') { S.changed(); called = true; }
+    } catch (e) { /* ignore */ }
+    if (!called) {
+      try { if (Sky.Bus && typeof Sky.Bus.emit === 'function') Sky.Bus.emit('game:changed'); } catch (e) { /* ignore */ }
+    }
+  }
+  function applyServerResourcesToGame(resources) {
+    let appliedGame = false;
+    try {
+      const Eco = Sky.Economy;
+      if (Eco && typeof Eco.applyServerSave === 'function') {
+        appliedGame = Eco.applyServerSave({ resources: resources }) !== false;
+      }
+    } catch (e) { appliedGame = false; }
+    if (!appliedGame) {
+      try {
+        const S = Sky.State;
+        const g = S && S.game;
+        if (g) {
+          if (!g.resources || typeof g.resources !== 'object') g.resources = {};
+          let changed = false;
+          for (const cur of ['gold', 'elixir', 'dark', 'gems']) {
+            if (!Object.prototype.hasOwnProperty.call(resources, cur)) continue;
+            const v = Math.max(0, Math.floor(Number(resources[cur]) || 0));
+            if (Number(g.resources[cur]) !== v) { g.resources[cur] = v; changed = true; }
+          }
+          if (changed && typeof S.changed === 'function') S.changed();
+        }
+      } catch (e) { /* ignore */ }
+    }
+    return appliedGame;
+  }
+
   /* Безопасное применение серверного сейва, который отличается от локального
-     только ресурсами. Вызывается кланом после сверки /clan/state с /save/get.
-     Не принимает решение за пользователя при расхождении других полей —
-     возвращает conflict, чтобы сработал штатный бэкап/перезагрузка. */
+     только ресурсами и/или spoils/garrison Небесной крепости. Вызывается
+     кланом после сверки /clan/state с /save/get. При расхождении других
+     полей возвращает conflict, чтобы сработал штатный бэкап/перезагрузка. */
   Cloud.applyServerSync = function (input) {
     const i = input || {};
     const serverSave = i.save && typeof i.save === 'object' && !Array.isArray(i.save) ? i.save : null;
@@ -1778,29 +1909,7 @@
     if (diff.length === 1 && diff[0] === 'resources' &&
         serverSave.resources && typeof serverSave.resources === 'object' &&
         !Array.isArray(serverSave.resources)) {
-      let appliedGame = false;
-      try {
-        const Eco = Sky.Economy;
-        if (Eco && typeof Eco.applyServerSave === 'function') {
-          appliedGame = Eco.applyServerSave({ resources: serverSave.resources }) !== false;
-        }
-      } catch (e) { appliedGame = false; }
-      if (!appliedGame) {
-        try {
-          const S = Sky.State;
-          const g = S && S.game;
-          if (g) {
-            if (!g.resources || typeof g.resources !== 'object') g.resources = {};
-            let changed = false;
-            for (const cur of ['gold', 'elixir', 'dark', 'gems']) {
-              if (!Object.prototype.hasOwnProperty.call(serverSave.resources, cur)) continue;
-              const v = Math.max(0, Math.floor(Number(serverSave.resources[cur]) || 0));
-              if (Number(g.resources[cur]) !== v) { g.resources[cur] = v; changed = true; }
-            }
-            if (changed && typeof S.changed === 'function') S.changed();
-          }
-        } catch (e) { /* ignore */ }
-      }
+      applyServerResourcesToGame(serverSave.resources);
       const merged = Object.assign({}, local, { resources: serverSave.resources });
       let mergedRaw = '';
       try { mergedRaw = JSON.stringify(merged); } catch (e) { return { ok: false, reason: 'bad_payload' }; }
@@ -1820,7 +1929,51 @@
       emitStatus();
       return { ok: true, applied: true };
     }
-    return { ok: false, conflict: true, diff: diff };
+    const hasResources = diff.indexOf('resources') >= 0;
+    const hasBuildings = diff.indexOf('buildings') >= 0;
+    const allowed = diff.every(function (k) { return k === 'resources' || k === 'buildings'; });
+    if (!allowed) return { ok: false, conflict: true, diff: diff };
+    if (hasResources && (!serverSave.resources || typeof serverSave.resources !== 'object' ||
+        Array.isArray(serverSave.resources))) {
+      return { ok: false, conflict: true, diff: diff };
+    }
+    if (!hasBuildings) return { ok: false, conflict: true, diff: diff };
+    const updates = fortressBuildingsPlan(local.buildings, serverSave.buildings);
+    if (!updates) return { ok: false, conflict: true, diff: diff };
+    const plan = planGameFortressUpdates(updates);
+    if (!plan.ok) return { ok: false, conflict: true, diff: diff };
+    let gameChanged = false;
+    if (hasResources) {
+      try { applyServerResourcesToGame(serverSave.resources); } catch (e) { /* ignore */ }
+    }
+    for (const t of plan.targets) {
+      if (copyFortressFields(t.gb, t.server)) gameChanged = true;
+    }
+    if (gameChanged) notifyGameChanged();
+    const merged = Object.assign({}, local);
+    if (hasResources) merged.resources = cloneValue(serverSave.resources);
+    const mb = local.buildings.map(function (b) { return Object.assign({}, b); });
+    for (const u of updates) {
+      if (mb[u.idx]) copyFortressFields(mb[u.idx], u.server);
+    }
+    merged.buildings = mb;
+    let mergedRaw = '';
+    try { mergedRaw = JSON.stringify(merged); } catch (e) { return { ok: false, reason: 'bad_payload' }; }
+    Cloud.save = merged;
+    Cloud.localRaw = mergedRaw;
+    Cloud._lastPushed = mergedRaw;
+    Cloud._dirty = null;
+    Cloud._lastPushAt = Date.now();
+    Cloud.rev = rev;
+    Cloud.updatedAt = i.updated_at || Cloud.updatedAt || null;
+    Cloud._lastError = '';
+    Cloud.offline = false;
+    Cloud._lastSyncAt = Date.now();
+    try { writeSaveLocal(saveKeyName(), mergedRaw); } catch (e) { /* ignore */ }
+    metaWrite(rev, Cloud.updatedAt);
+    announceRev();
+    emitStatus();
+    return { ok: true, applied: true };
   };
 
   /* Внутренние помощники для тестов сохранности локальных бэкапов. */

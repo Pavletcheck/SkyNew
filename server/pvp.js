@@ -61,6 +61,7 @@ const BODY_LIMIT = 16 * 1024;
 const REVENGE_TTL_MS = 24 * 3600 * 1000;
 const REVENGE_COOLDOWN_MS = 12 * 3600 * 1000;
 const RECENT_OPPONENT_MS = 7 * 24 * 3600 * 1000;
+const CLAN_FORTRESS_CAP = 20;
 const RECENT_ENCOUNTERS = new Map();
 
 function rememberRecentEncounter(attackerKey, opponentToken, nowMs) {
@@ -199,6 +200,50 @@ function townHallLevel(save) {
     if (level > best) best = level;
   }
   return best;
+}
+
+/* Подкрепления из Небесной крепости защитника: только обычные troop-юниты,
+   count — целое > 0, level — уровень исследования (1..maxLevel), суммарный
+   housing не больше 20. Неизвестные/битые записи пропускаем, лишнее обрезаем. */
+function clanTroopsOfSave(save) {
+  if (!isPlainObject(save) || !Array.isArray(save.buildings)) return [];
+  let fortress = null;
+  for (let i = 0; i < save.buildings.length; i++) {
+    const b = save.buildings[i];
+    if (b && (b.type === 'sky_fortress' || b.type === 'clan_castle')) {
+      fortress = b;
+      break;
+    }
+  }
+  if (!fortress || !isPlainObject(fortress.garrison)) return [];
+  const researchLevels = isPlainObject(save.research) && isPlainObject(save.research.levels)
+    ? save.research.levels : {};
+  const out = [];
+  let used = 0;
+  for (const unitId of Object.keys(fortress.garrison)) {
+    if (!Object.prototype.hasOwnProperty.call(HERO_UNIT_DATA, unitId)) continue;
+    const def = HERO_UNIT_DATA[unitId];
+    if (!def || def.kind !== 'troop') continue;
+    const rawCount = fortress.garrison[unitId];
+    if (typeof rawCount !== 'number' || !isFinite(rawCount) ||
+        !Number.isInteger(rawCount) || rawCount <= 0) continue;
+    const housing = Math.max(1, Math.floor(Number(def.housing) || 1));
+    const room = CLAN_FORTRESS_CAP - used;
+    if (room <= 0) break;
+    const fits = Math.floor(room / housing);
+    if (fits <= 0) continue;
+    const count = Math.min(rawCount, fits);
+    if (count <= 0) continue;
+    const maxLevel = Math.max(1, Math.floor(Number(def.maxLevel) || 1));
+    const rl = researchLevels[unitId];
+    let level = (typeof rl === 'number' && isFinite(rl) &&
+      Number.isInteger(rl) && rl >= 1) ? rl : 1;
+    if (level > maxLevel) level = maxLevel;
+    if (level < 1) level = 1;
+    used += count * housing;
+    out.push({ id: unitId, count: count, level: level });
+  }
+  return out;
 }
 
 /* Активный щит проверяем по абсолютному времени; Date.now() на сервере.
@@ -463,6 +508,7 @@ function publicOpponent(record, now, config) {
     trophyOffer: trophyOffer,
     buildings: out,
     heroes: heroes,
+    clanTroops: clanTroopsOfSave(save),
     resources: {
       gold: clampInt(res.gold, 0, 1e12),
       elixir: clampInt(res.elixir, 0, 1e12),

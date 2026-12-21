@@ -556,6 +556,50 @@
     '.cg-txt b{color:#fff;font-size:17px;}',
     '.cg-row.ok .cg-txt b{color:#b8f7c4;}',
     '@media (max-width:380px){.cg-row{font-size:15px;}.cg-txt b{font-size:16px;}}',
+
+    /* --- Небесная крепость (клан, казна, подкрепления) --- */
+    '.fort-wrap{display:flex;flex-direction:column;gap:8px;margin-top:9px;}',
+    '.fort-card{display:flex;flex-direction:column;gap:6px;padding:8px 10px;border-radius:16px;',
+    '  background:rgba(0,0,0,.24);border:2px solid rgba(255,255,255,.1);min-width:0;}',
+    '.fort-card.clan{border-color:rgba(127,183,255,.35);}',
+    '.fort-card.spoils{border-color:rgba(255,207,87,.45);}',
+    '.fort-card.garrison{border-color:rgba(84,201,107,.35);}',
+    '.fort-title{display:flex;align-items:center;gap:6px;font-size:15px;font-weight:900;color:#ffe28a;',
+    '  line-height:1.15;min-width:0;}',
+    '.fort-title svg{width:22px;height:22px;flex:none;}',
+    '.fort-title span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
+    '.fort-clan-line{display:flex;align-items:center;gap:6px;font-size:14px;line-height:1.2;',
+    '  color:#e7efff;min-width:0;word-break:break-word;}',
+    '.fort-clan-line b{color:#fff;}',
+    '.fort-dot{flex:none;width:10px;height:10px;border-radius:50%;background:#ffd257;',
+    '  box-shadow:0 0 0 2px rgba(0,0,0,.35);}',
+    '.fort-note{font-size:13px;line-height:1.25;color:#c9d6ee;margin:0;word-break:break-word;}',
+    '.fort-empty{font-size:13px;line-height:1.25;color:var(--dim);}',
+    '.fort-res{display:flex;flex-wrap:wrap;gap:5px;}',
+    '.fort-chip{display:inline-flex;align-items:center;gap:4px;padding:3px 7px;border-radius:999px;',
+    '  background:rgba(0,0,0,.28);font-size:13px;font-weight:800;line-height:1.15;color:#e7efff;white-space:nowrap;}',
+    '.fort-chip svg{width:17px;height:17px;flex:none;}',
+    '.fort-chip.gold b{color:#ffe28a;} .fort-chip.elixir b{color:#9FE6FF;}',
+    '.fort-chip.dark b{color:#cbb6ff;} .fort-chip.gems b{color:#bff2ff;}',
+    '.fort-list{display:flex;flex-direction:column;gap:4px;}',
+    '.fort-unit{display:flex;align-items:center;gap:6px;padding:4px 7px;border-radius:10px;',
+    '  background:rgba(0,0,0,.2);font-size:13px;line-height:1.2;min-width:0;}',
+    '.fort-unit-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#e7efff;}',
+    '.fort-unit-count{flex:none;font-weight:900;color:#fff;}',
+    '.fort-unit-seats{flex:none;font-size:12px;color:#c9d6ee;white-space:nowrap;}',
+    '.fort-garr-sum{font-size:13px;color:#c9d6ee;line-height:1.2;}',
+    '.fort-garr-sum b{color:#fff;}',
+    '.fort-btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px;}',
+    '.fort-btn{flex:1 1 130px;min-width:0;min-height:46px;padding:6px 8px;font-size:14px;line-height:1.15;',
+    '  gap:5px;white-space:normal;text-align:center;}',
+    '.fort-btn svg{width:20px;height:20px;flex:none;}',
+    '.fort-btn:disabled{filter:grayscale(.6) brightness(.9);opacity:.75;box-shadow:none;}',
+    '@media (max-width:360px){',
+    '  .fort-card{padding:7px 8px;gap:5px;}',
+    '  .fort-title{font-size:14px;}',
+    '  .fort-clan-line,.fort-note{font-size:12.5px;}',
+    '  .fort-btn{flex:1 1 100%;min-height:44px;font-size:13px;}',
+    '}',
     '.sky-sheet .sheet-actions{margin-top:10px;align-items:flex-start;}',
     '.sky-sheet .sheet-actions .btn-icon{height:56px;min-height:56px;align-self:flex-start;}',
     '@media (max-width:380px){',
@@ -2905,12 +2949,109 @@
     try { return Sky.State.pendingLoot(b) || 0; } catch (e) { return 0; }
   }
 
+  function isFortressType(type) {
+    return type === 'sky_fortress' || type === 'clan_castle';
+  }
+
+  function fortressSpoilsSafe(b) {
+    try {
+      if (Sky.State && typeof Sky.State.fortressSpoils === 'function') {
+        const s = Sky.State.fortressSpoils(b) || {};
+        return {
+          gold: Math.max(0, Math.floor(Number(s.gold) || 0)),
+          elixir: Math.max(0, Math.floor(Number(s.elixir) || 0)),
+          dark: Math.max(0, Math.floor(Number(s.dark) || 0)),
+          gems: Math.max(0, Math.floor(Number(s.gems) || 0))
+        };
+      }
+    } catch (e) { /* fallback ниже */ }
+    const src = (b && b.spoils && typeof b.spoils === 'object') ? b.spoils : {};
+    return {
+      gold: Math.max(0, Math.floor(Number(src.gold) || 0)),
+      elixir: Math.max(0, Math.floor(Number(src.elixir) || 0)),
+      dark: Math.max(0, Math.floor(Number(src.dark) || 0)),
+      gems: Math.max(0, Math.floor(Number(src.gems) || 0))
+    };
+  }
+
+  function fortressGarrisonSafe(b) {
+    try {
+      if (Sky.State && typeof Sky.State.fortressGarrison === 'function') {
+        const g = Sky.State.fortressGarrison(b) || {};
+        const out = {};
+        for (const id in g) {
+          if (!Object.prototype.hasOwnProperty.call(g, id)) continue;
+          const n = Math.floor(Number(g[id]) || 0);
+          if (n > 0) out[id] = n;
+        }
+        return out;
+      }
+    } catch (e) { /* fallback ниже */ }
+    const src = (b && b.garrison && typeof b.garrison === 'object' && !Array.isArray(b.garrison))
+      ? b.garrison : {};
+    const out = {};
+    for (const id in src) {
+      if (!Object.prototype.hasOwnProperty.call(src, id)) continue;
+      const u = unitOf(id);
+      if (!u || u.kind !== 'troop') continue;
+      const n = Math.floor(Number(src[id]) || 0);
+      if (n > 0) out[id] = n;
+    }
+    return out;
+  }
+
+  function fortressUsedSafe(b) {
+    try {
+      if (Sky.State && typeof Sky.State.fortressUsed === 'function') {
+        return Math.max(0, Math.floor(Number(Sky.State.fortressUsed(b)) || 0));
+      }
+    } catch (e) { /* fallback ниже */ }
+    const g = fortressGarrisonSafe(b);
+    let used = 0;
+    for (const id in g) {
+      const u = unitOf(id) || {};
+      used += g[id] * ((u && u.housing) || 1);
+    }
+    return used;
+  }
+
+  function fortressCapacitySafe(b) {
+    try {
+      if (Sky.State && typeof Sky.State.fortressCapacity === 'function') {
+        const n = Math.floor(Number(Sky.State.fortressCapacity(b)) || 0);
+        if (n > 0) return n;
+      }
+    } catch (e) { /* fallback ниже */ }
+    return 20;
+  }
+
+  function clanSummarySafe() {
+    try {
+      if (Sky.Clan && typeof Sky.Clan.summary === 'function') {
+        const s = Sky.Clan.summary();
+        if (s && typeof s === 'object') return s;
+      }
+    } catch (e) { /* ignore */ }
+    return null;
+  }
+
+  function clanStateSafe() {
+    try {
+      if (Sky.Clan && typeof Sky.Clan.state === 'function') {
+        const s = Sky.Clan.state();
+        if (s && typeof s === 'object') return s;
+      }
+    } catch (e) { /* ignore */ }
+    return null;
+  }
+
   function sheetStatsHTML(b) {
     const d = defOf(b.type) || {};
     const ld = (Sky.State.levelDef && Sky.State.levelDef(b.type, b.level)) || {};
     const next = byLvl(b.type, (b.level || 0) + 1);
     const showNext = !!(next && (next.th || 1) <= thLevel());
     const items = [];
+    const isFort = isFortressType(b.type);
 
     function pair(cur, nxt) {
       cur = cur == null ? 0 : cur;
@@ -2921,6 +3062,12 @@
     }
 
     if (ld.hp) items.push(['Здоровье', pair(ld.hp, next && next.hp)]);
+    if (isFort) {
+      const cap = fortressCapacitySafe(b);
+      const used = fortressUsedSafe(b);
+      items.push(['Вместимость подкреплений', fmt(cap)]);
+      items.push(['Занято', fmt(used) + ' / ' + fmt(cap)]);
+    }
     if (ld.dps) items.push([ld.splashRadius ? 'Урон по площади' : 'Урон', pair(ld.dps, next && next.dps)]);
     if (d.category === 'trap' && ld.damage) {
       items.push([ld.splashRadius ? 'Урон по площади' : 'Урон', pair(ld.damage, next && next.damage)]);
@@ -2944,7 +3091,7 @@
       const nextHour = next && next.production ? Math.round(next.production * mult) : null;
       items.push(['Добыча/ч', '+' + pair(perHour, nextHour)]);
     }
-    if (ld.capacity) {
+    if (ld.capacity && !isFort) {
       if (d.category === 'storage' && Sky.State.storageEffective) {
         const eff = Sky.State.storageEffective(b);
         const cur = Sky.State.resourceOf ? Sky.State.resourceOf(b.type) : null;
@@ -3036,6 +3183,132 @@
     }
     if (!parts.length) return '';
     return '<div class="dep-note">' + icon('up') + '<span>' + esc(parts.join(' · ')) + '</span></div>';
+  }
+
+  function fortressHTML(b) {
+    if (!b || !isFortressType(b.type)) return '';
+    const cs = clanSummarySafe();
+    const loaded = !!(cs && cs.loaded !== false);
+    const inClan = !!(loaded && cs.inClan);
+    const spoils = fortressSpoilsSafe(b);
+    const garrison = fortressGarrisonSafe(b);
+    const used = fortressUsedSafe(b);
+    const cap = fortressCapacitySafe(b);
+    const lvl = b.level || 0;
+    const st = clanStateSafe();
+    const fortState = (st && st.fortress && typeof st.fortress === 'object') ? st.fortress : null;
+    const chat = (st && Array.isArray(st.chat)) ? st.chat : [];
+    let openReq = false;
+    for (let i = 0; i < chat.length; i++) {
+      const m = chat[i];
+      if (m && m.kind === 'request' && m.mine && m.open) { openReq = true; break; }
+    }
+    const html = [];
+
+    /* Клан */
+    html.push('<div class="fort-card clan">');
+    html.push('<div class="fort-title">' + icon('shield') + '<span>Клан</span></div>');
+    if (!loaded) {
+      html.push('<div class="fort-note">Клан: загрузка…</div>');
+      html.push('<div class="fort-btns"><button type="button" class="btn btn-dark fort-btn" data-act="clan-open">' +
+        icon('shield') + '<span>Открыть клан</span></button></div>');
+    } else if (!inClan) {
+      const inv = Math.max(0, Math.floor(Number(cs.invites) || 0));
+      html.push('<div class="fort-note">Создай клан или найди существующий. Здесь — штаб, чат и войны клана.</div>');
+      if (inv > 0) html.push('<div class="fort-note">Приглашения в кланы: <b>' + fmt(inv) + '</b></div>');
+      html.push('<div class="fort-btns"><button type="button" class="btn btn-dark fort-btn" data-act="clan-open">' +
+        icon('shield') + '<span>Клан: найти или создать</span>' +
+        (inv > 0 ? '<i class="fort-dot" aria-hidden="true"></i>' : '') + '</button></div>');
+    } else {
+      const tag = cs.tag || '';
+      const name = cs.name || '';
+      let role = cs.role || '';
+      try {
+        if (Sky.Clan && typeof Sky.Clan.roleLabel === 'function') role = Sky.Clan.roleLabel(role);
+      } catch (e) { /* ignore */ }
+      const rating = Math.max(0, Math.floor(Number(cs.rating) || 0));
+      const badge = !!((Number(cs.invites) || 0) > 0 || (Number(cs.applications) || 0) > 0 ||
+        cs.warMatched || cs.warWaiting || (cs.lastWar && !cs.lastWarSeen));
+      const line = (tag ? '[' + tag + '] ' : '') + name + ' · ' + role + ' · Рейтинг ' + fmt(rating);
+      html.push('<div class="fort-clan-line">' +
+        (badge ? '<i class="fort-dot" aria-hidden="true"></i>' : '') +
+        '<span>' + esc(line) + '</span></div>');
+      html.push('<div class="fort-btns">' +
+        '<button type="button" class="btn btn-green fort-btn" data-act="clan-open">' +
+        icon('shield') + '<span>Клан и чат</span></button>' +
+        '<button type="button" class="btn btn-dark fort-btn" data-act="clan-war">' +
+        icon('swords') + '<span>Война кланов</span></button>' +
+        '</div>');
+    }
+    html.push('</div>');
+
+    /* Казна войны */
+    const spoilsTotal = spoils.gold + spoils.elixir + spoils.dark + spoils.gems;
+    html.push('<div class="fort-card spoils">');
+    html.push('<div class="fort-title">' + icon('gold') + '<span>Казна войны</span></div>');
+    if (spoilsTotal > 0) {
+      const rows = [['gold', 'золото'], ['elixir', 'эфир'], ['dark', 'мрак'], ['gems', 'алмазы']];
+      const chips = rows.filter(function (r) { return spoils[r[0]] > 0; }).map(function (r) {
+        return '<span class="fort-chip ' + r[0] + '">' + icon(curIcon(r[0])) +
+          '<b>+' + fmt(spoils[r[0]]) + '</b><span>' + r[1] + '</span></span>';
+      }).join('');
+      html.push('<div class="fort-res">' + chips + '</div>');
+      html.push('<div class="fort-btns"><button type="button" class="btn btn-green fort-btn" data-act="fortress-collect">' +
+        icon('check') + '<span>Забрать награды</span></button></div>');
+    } else {
+      html.push('<div class="fort-empty">Пока пусто — награды за войны появятся здесь</div>');
+    }
+    html.push('<div class="fort-note">Награды за победы и поражения в войнах клана копятся здесь и не пропадают. ' +
+      'Забирай, когда удобно — склады имеют лимит.</div>');
+    html.push('</div>');
+
+    /* Подкрепления */
+    html.push('<div class="fort-card garrison">');
+    html.push('<div class="fort-title">' + icon('people') +
+      '<span>Подкрепления (' + fmt(used) + '/' + fmt(cap) + ')</span></div>');
+    if (lvl < 1) {
+      html.push('<div class="fort-note">Дострой крепость, чтобы принимать подкрепления.</div>');
+    } else {
+      const ids = Object.keys(garrison);
+      if (ids.length) {
+        const list = ids.map(function (id) {
+          const u = unitOf(id) || {};
+          const housing = (u && u.housing) || 1;
+          const seats = garrison[id] * housing;
+          return '<div class="fort-unit">' +
+            '<span class="fort-unit-name">' + esc(u.name || id) + '</span>' +
+            '<span class="fort-unit-count">×' + fmt(garrison[id]) + '</span>' +
+            '<span class="fort-unit-seats">' + fmt(seats) + ' мест</span></div>';
+        }).join('');
+        html.push('<div class="fort-list">' + list + '</div>');
+        html.push('<div class="fort-garr-sum">Занято: <b>' + fmt(used) + ' / ' + fmt(cap) + '</b></div>');
+      } else {
+        html.push('<div class="fort-empty">Пока никого. Запроси подкрепление в чате клана — ' +
+          'соклановцы отправят свои войска, всего до 20 мест.</div>');
+      }
+      if (!inClan) {
+        html.push('<div class="fort-note">Вступи в клан, чтобы запрашивать подкрепления у соклановцев.</div>');
+      } else {
+        const full = used >= cap ||
+          !!(fortState && Number(fortState.free) === 0) ||
+          !!(fortState && Number(fortState.capacity) > 0 &&
+             Number(fortState.used) >= Number(fortState.capacity));
+        const noFort = !!(fortState && fortState.hasFortress === false);
+        const canReq = !openReq && !full && !noFort;
+        const reqLabel = openReq ? 'Запрос активен' : 'Запросить в чате';
+        const reqBtn = '<button type="button" class="btn btn-green fort-btn" data-act="reinforce-request"' +
+          (canReq ? '' : ' disabled aria-disabled="true"') + '>' + icon('people') +
+          '<span>' + esc(reqLabel) + '</span></button>';
+        const chatLabel = openReq ? 'Открыть чат' : 'Чат клана';
+        const chatBtn = '<button type="button" class="btn btn-dark fort-btn" data-act="clan-open">' +
+          icon('shield') + '<span>' + esc(chatLabel) + '</span></button>';
+        html.push('<div class="fort-btns">' + reqBtn + chatBtn + '</div>');
+        if (!openReq && full) html.push('<div class="fort-note">Все места подкреплений заняты.</div>');
+      }
+    }
+    html.push('</div>');
+
+    return '<div class="fort-wrap">' + html.join('') + '</div>';
   }
 
   function sheetMainHTML(b, out) {
@@ -3163,7 +3436,42 @@
         }
       }
     }
-    return [b.uid, b.level, b.upTo || 0, upgrading ? 1 : 0, pending, afford, topupSig, ld.production ? 1 : 0, gateSig].join('|');
+    let fortSig = '';
+    if (isFortressType(b.type)) {
+      const sp = fortressSpoilsSafe(b);
+      const ga = fortressGarrisonSafe(b);
+      const gSig = Object.keys(ga).sort().map(function (k) { return k + ':' + ga[k]; }).join(',');
+      const cs = clanSummarySafe();
+      const csSig = cs ? [
+        cs.loaded === false ? 0 : 1,
+        cs.inClan ? 1 : 0,
+        cs.tag || '',
+        cs.name || '',
+        cs.role || '',
+        Math.floor(Number(cs.rating) || 0),
+        Math.floor(Number(cs.invites) || 0),
+        Math.floor(Number(cs.applications) || 0),
+        cs.warMatched ? 1 : 0,
+        cs.warWaiting ? 1 : 0,
+        (cs.lastWar && !cs.lastWarSeen) ? 1 : 0
+      ].join(':') : 'none';
+      const st = clanStateSafe();
+      const f = (st && st.fortress && typeof st.fortress === 'object') ? st.fortress : null;
+      const fSig = f ? [
+        f.hasFortress === false ? 0 : 1,
+        Math.floor(Number(f.capacity) || 0),
+        Math.floor(Number(f.used) || 0),
+        Math.floor(Number(f.free) || 0)
+      ].join(':') : 'none';
+      const chat = (st && Array.isArray(st.chat)) ? st.chat : [];
+      let openReq = 0;
+      for (let i = 0; i < chat.length; i++) {
+        const m = chat[i];
+        if (m && m.kind === 'request' && m.mine && m.open) { openReq = 1; break; }
+      }
+      fortSig = [sp.gold, sp.elixir, sp.dark, sp.gems, gSig, csSig, fSig, openReq].join('~');
+    }
+    return [b.uid, b.level, b.upTo || 0, upgrading ? 1 : 0, pending, afford, topupSig, ld.production ? 1 : 0, gateSig, fortSig].join('|');
   }
 
   function renderSheet() {
@@ -3188,7 +3496,7 @@
         icon('move') + '</button>');
     }
     if (!upgrading && typeof sheetOpts.onSell === 'function' && b.type !== 'citadel' &&
-        b.type !== 'heroes_hall' && b.type !== 'hero_hall') {
+        b.type !== 'heroes_hall' && b.type !== 'hero_hall' && !isFortressType(b.type)) {
       tools.push('<button type="button" class="btn btn-icon" data-act="sell" aria-label="Продать" title="Продать">' +
         icon('trash') + '</button>');
     }
@@ -3206,6 +3514,7 @@
       sheetStatsHTML(b),
       citadelGateHTML(b),
       buildingDepsHTML(b),
+      fortressHTML(b),
       '<div class="sheet-actions">' + tools.join('') + '<div class="sheet-main">' + sheetMainHTML(b, out) + '</div></div>',
       '</div>'
     ].join('');
@@ -3300,6 +3609,76 @@
             UI.toast('+' + fmt(got), cur, curIcon(cur));
             sfx('coin');
           }
+          return;
+        }
+        if (act === 'clan-open' || act === 'clan-war') {
+          sfx('click');
+          UI.closeSheet(true);
+          const view = act === 'clan-war' ? 'war' : 'home';
+          if (typeof UI.openClan === 'function') {
+            try { UI.openClan(view, { from: 'fortress' }); return; } catch (e) { /* fallback ниже */ }
+          }
+          UI.toast('Кланы загружаются…', 'bad', '#i-shield');
+          return;
+        }
+        if (act === 'fortress-collect') {
+          const r = (Sky.State && typeof Sky.State.collectFortress === 'function')
+            ? Sky.State.collectFortress(b.uid) : null;
+          if (r && r.ok) {
+            const parts = [];
+            const keys = ['gold', 'elixir', 'dark', 'gems'];
+            for (let i = 0; i < keys.length; i++) {
+              const k = keys[i];
+              const n = r.got && Number(r.got[k]) || 0;
+              if (n > 0) parts.push('+' + fmt(n) + ' ' + curNameGen(k));
+            }
+            const left = r.left || {};
+            const leftTotal = (Number(left.gold) || 0) + (Number(left.elixir) || 0) +
+              (Number(left.dark) || 0) + (Number(left.gems) || 0);
+            let msg = parts.join(' · ') || 'Награды получены';
+            if (leftTotal > 0) msg += ' · Остаток в крепости';
+            UI.toast(msg, 'good', '#i-gold');
+            sfx('coin');
+          } else {
+            UI.toast((r && r.error) || 'Не удалось', 'bad', '#i-x');
+          }
+          if (UI.refresh) UI.refresh();
+          renderSheet();
+          return;
+        }
+        if (act === 'reinforce-request') {
+          const C = Sky.Clan;
+          if (!C || typeof C.requestReinforce !== 'function') {
+            UI.toast('Кланы загружаются…', 'bad', '#i-shield');
+            return;
+          }
+          sfx('click');
+          let req;
+          try { req = Promise.resolve(C.requestReinforce()); }
+          catch (err) { req = Promise.reject(err); }
+          req.then(function (res) {
+            if (res && res.ok) {
+              UI.toast('Запрос отправлен в чат клана', 'good', '#i-check');
+              sfx('click');
+            } else {
+              const code = res && res.error;
+              let text = code || 'Не удалось отправить запрос';
+              try {
+                if (code && typeof C.errorText === 'function') text = C.errorText(code);
+              } catch (e) { /* ignore */ }
+              UI.toast(text, 'bad', '#i-x');
+            }
+            renderSheet();
+          }, function (err) {
+            const code = err && err.error;
+            let text = 'Не удалось отправить запрос';
+            try {
+              if (typeof C.errorText === 'function') text = C.errorText(code || 'offline');
+              else if (code) text = code;
+            } catch (e) { /* ignore */ }
+            UI.toast(text, 'bad', '#i-x');
+            renderSheet();
+          });
           return;
         }
         if (act === 'boost') {
@@ -3524,6 +3903,11 @@
       sceneUI().appendChild(sheetEl);
     } else {
       sheetEl.setAttribute('aria-label', 'Карточка здания');
+    }
+    if (isFortressType(b.type)) {
+      try {
+        if (Sky.Clan && typeof Sky.Clan.refreshIfStale === 'function') Sky.Clan.refreshIfStale(15000);
+      } catch (e) { /* кланы необязательны */ }
     }
     renderSheet();
     syncPanelOpen();
@@ -3859,10 +4243,24 @@
   }
 
   let panelsInited = false;
+  let fortressClanBound = false;
+
+  function bindFortressClanBus() {
+    if (fortressClanBound) return;
+    if (!Sky.Bus || typeof Sky.Bus.on !== 'function') return;
+    fortressClanBound = true;
+    Sky.Bus.on('clan:changed', function () {
+      if (sheetEl && sheetMode === 'building' && sheetB && isFortressType(sheetB.type)) {
+        renderSheet();
+      }
+    });
+  }
+  bindFortressClanBus();
 
   UI._initPanels = function () {
     if (panelsInited) return;
     panelsInited = true;
+    bindFortressClanBus();
 
     if (window && typeof window.addEventListener === 'function') {
       window.addEventListener('resize', updateShopScrollHint);

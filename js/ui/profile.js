@@ -496,11 +496,6 @@
 
     '.prof-progress-btn{display:flex;box-sizing:border-box;width:100%;min-height:64px;margin:0 auto 10px;font-size:20px;border-radius:18px;}',
     '.prof-progress-btn svg{width:30px;height:30px;flex:none;}',
-    '.prof-clan-btn{display:flex;align-items:center;gap:9px;box-sizing:border-box;width:100%;min-height:54px;margin:0 auto 10px;',
-    '  padding:5px 12px;border-radius:16px;font-size:15px;line-height:1.15;text-align:left;justify-content:flex-start;}',
-    '.prof-clan-btn svg{width:26px;height:26px;flex:none;}',
-    '.prof-clan-btn .prof-clan-txt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
-    '.prof-clan-btn .prof-clan-badge{flex:none;width:11px;height:11px;border-radius:50%;background:#ffd257;box-shadow:0 0 0 2px rgba(0,0,0,.35);}',
     '.prof-chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:10px;}',
     '.prof-chip{display:flex;align-items:center;gap:7px;min-width:0;background:rgba(0,0,0,.22);',
     '  border-radius:14px;padding:8px 10px;font-size:13px;color:var(--dim);line-height:1.1;}',
@@ -609,12 +604,10 @@
     const cosSelected = (Sky.Cosmetics && typeof Sky.Cosmetics.selected === 'function')
       ? (function () { try { return Sky.Cosmetics.selected(g); } catch (e) { return { title: null, badge: null, frame: null }; } })()
       : { title: (g.cosmetics && g.cosmetics.title) || null, badge: null, frame: null };
-    const clanSummary = (Sky.Clan && typeof Sky.Clan.summary === 'function') ? Sky.Clan.summary() : null;
     return {
       name: g.name || 'Игрок',
       avatar: g.avatar || '',
       cosmetics: cosSelected,
-      clan: clanSummary,
       canName: S.canChangeName ? S.canChangeName() : true,
       nameSet: !!g.nameSet,
       nameEdits: g.nameEdits | 0,
@@ -1375,23 +1368,6 @@
       statHTML('gold', 'Лут', fmt(m.stats.loot)),
       '  </div>',
       cosmeticsBlockHTML(Sky.State && Sky.State.game, m.cosmetics),
-      (function () {
-        const cs = m.clan;
-        let label = 'Клан: найти или создать';
-        let hasBadge = false;
-        if (cs && cs.invites > 0 && !cs.inClan) {
-          label = 'Клан: приглашения (' + cs.invites + ')';
-          hasBadge = true;
-        }
-        if (cs && cs.inClan) {
-          label = '[' + cs.tag + '] ' + cs.name + ' · ' + (Sky.Clan.roleLabel ? Sky.Clan.roleLabel(cs.role) : cs.role);
-          hasBadge = !!(cs.applications > 0 || cs.invites > 0 || cs.warMatched || cs.warWaiting ||
-            (cs.lastWar && !cs.lastWarSeen));
-        }
-        return '  <button type="button" class="btn btn-dark prof-clan-btn" data-act="clan">' +
-          icon('shield') + '<span class="prof-clan-txt">' + esc(label) + '</span>' +
-          (hasBadge ? '<i class="prof-clan-badge" aria-hidden="true"></i>' : '') + '</button>';
-      })(),
       '  <button type="button" class="btn btn-primary prof-progress-btn" data-act="progress">' + icon('compass') + '<span>Прогресс</span></button>',
       '  <div class="prof-sec">' + icon('gear') + '<span>Настройки и помощь</span></div>',
       '  <div class="prof-actions">',
@@ -1473,15 +1449,6 @@
             try { closeProfile(true); UI.openEvent('doors', { from: 'profile' }); return; } catch (e) { /* fallback ниже */ }
           }
           UI.toast('Событие загружается…', 'bad', '#i-gift');
-          return;
-        }
-        if (act === 'clan') {
-          sfx('click');
-          if (typeof closeProfile === 'function') closeProfile(true);
-          if (typeof UI.openClan === 'function') {
-            try { UI.openClan('home', { from: 'profile' }); return; } catch (e) { /* fallback ниже */ }
-          }
-          UI.toast('Кланы загружаются…', 'bad', '#i-shield');
           return;
         }
         if (act === 'progress') {
@@ -1772,9 +1739,6 @@
       if (UI.toast) UI.toast('Профиль загружается…', 'bad', '#i-people');
       return;
     }
-    try {
-      if (Sky.Clan && typeof Sky.Clan.refreshIfStale === 'function') Sky.Clan.refreshIfStale(30000);
-    } catch (e) { /* кланы необязательны */ }
     if (el && el.parentNode) {
       render();
       return;
@@ -1868,7 +1832,6 @@
 
   if (Sky.Bus && Sky.Bus.on) {
     Sky.Bus.on('game:changed', function () { if (el) render(); });
-    Sky.Bus.on('clan:changed', function () { if (el) render(); });
     Sky.Bus.on('scene:changed', function () { closeProfile(true); });
     Sky.Bus.on('game:reset', function () { closeProfile(true); });
     Sky.Bus.on('cloud:status', function (st) { applyCloudStatusUI(st); });

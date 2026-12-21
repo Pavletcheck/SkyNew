@@ -161,9 +161,128 @@
     } catch (e) { /* ignore */ }
   }
 
-  /* ---------- безопасная синхронизация ресурсов из /clan/state ---------- */
+  /* ---------- безопасная синхронизация ресурсов и крепости из /clan/state ---------- */
 
-  function applyResourcesToGame(resources) {
+  function canonValue(v) {
+    if (v === null || typeof v !== 'object') return JSON.stringify(v);
+    if (Array.isArray(v)) {
+      const parts = [];
+      for (let i = 0; i < v.length; i++) parts.push(canonValue(v[i]));
+      return '[' + parts.join(',') + ']';
+    }
+    const keys = Object.keys(v).sort();
+    const parts = [];
+    for (let i = 0; i < keys.length; i++) {
+      parts.push(JSON.stringify(keys[i]) + ':' + canonValue(v[keys[i]]));
+    }
+    return '{' + parts.join(',') + '}';
+  }
+  function cloneJson(v) {
+    if (v === undefined) return undefined;
+    try { return JSON.parse(JSON.stringify(v)); } catch (e) { return v; }
+  }
+  const FORTRESS_TYPES = { sky_fortress: 1, clan_castle: 1 };
+  function isFortressType(t) { return !!FORTRESS_TYPES[String(t || '')]; }
+  function stripFortressFields(b) {
+    if (!isObj(b)) return b;
+    if (!isFortressType(b.type)) return b;
+    const out = {};
+    for (const k of Object.keys(b)) {
+      if (k === 'spoils' || k === 'garrison') continue;
+      out[k] = b[k];
+    }
+    return out;
+  }
+  function buildingKey(b, idx) {
+    if (!isObj(b)) return null;
+    const uid = b.uid != null ? String(b.uid) : '';
+    return (uid ? 'u:' + uid : 'i:' + idx) + '|' + String(b.type || '');
+  }
+  /* Проверяет, что различия buildings сводятся только к spoils/garrison
+     зданий крепости. Возвращает список обновлений или null (конфликт). */
+  function fortressBuildingsPlan(localList, serverList) {
+    if (!Array.isArray(localList) || !Array.isArray(serverList)) return null;
+    if (localList.length !== serverList.length) return null;
+    const localByKey = {};
+    for (let i = 0; i < localList.length; i++) {
+      const b = localList[i];
+      if (!isObj(b)) return null;
+      const k = buildingKey(b, i);
+      if (!k || Object.prototype.hasOwnProperty.call(localByKey, k)) return null;
+      localByKey[k] = { b: b, idx: i };
+    }
+    const updates = [];
+    const seen = {};
+    for (let i = 0; i < serverList.length; i++) {
+      const sb = serverList[i];
+      if (!isObj(sb)) return null;
+      const k = buildingKey(sb, i);
+      if (!k || seen[k] || !localByKey[k]) return null;
+      seen[k] = 1;
+      const lb = localByKey[k].b;
+      let same = false;
+      try { same = canonValue(stripFortressFields(lb)) === canonValue(stripFortressFields(sb)); }
+      catch (e) { same = false; }
+      if (!same) return null;
+      if (isFortressType(sb.type)) {
+        updates.push({ idx: localByKey[k].idx, key: k, type: sb.type, uid: sb.uid, server: sb, local: lb });
+      }
+    }
+    return updates;
+  }
+  function copyFortressFields(dst, src) {
+    if (!isObj(dst)) return false;
+    let changed = false;
+    for (const field of ['spoils', 'garrison']) {
+      const hasSrc = isObj(src) && Object.prototype.hasOwnProperty.call(src, field);
+      if (hasSrc) {
+        const before = dst[field] === undefined ? undefined : canonValue(dst[field]);
+        const after = canonValue(src[field]);
+        if (before !== after) {
+          dst[field] = cloneJson(src[field]);
+          changed = true;
+        }
+      } else if (Object.prototype.hasOwnProperty.call(dst, field)) {
+        delete dst[field];
+        changed = true;
+      }
+    }
+    return changed;
+  }
+  function planGameFortressUpdates(updates) {
+    const S = sky().State;
+    const g = S && S.game;
+    if (!g || !Array.isArray(g.buildings)) return { ok: true, targets: [] };
+    const targets = [];
+    for (const u of updates) {
+      let found = -1;
+      for (let i = 0; i < g.buildings.length; i++) {
+        const gb = g.buildings[i];
+        if (!isObj(gb)) continue;
+        if (String(gb.type || '') !== String(u.type || '')) continue;
+        if (u.uid != null && String(gb.uid) === String(u.uid)) { found = i; break; }
+        if (u.uid == null && i === u.idx) { found = i; break; }
+      }
+      if (found < 0) return { ok: false };
+      targets.push({ gb: g.buildings[found], server: u.server });
+    }
+    return { ok: true, targets: targets };
+  }
+  function notifyGameChanged() {
+    const S = sky().State;
+    let called = false;
+    try {
+      if (S && typeof S.changed === 'function') { S.changed(); called = true; }
+    } catch (e) { /* ignore */ }
+    if (!called) {
+      try {
+        const Bus = sky().Bus;
+        if (Bus && typeof Bus.emit === 'function') Bus.emit('game:changed');
+      } catch (e) { /* ignore */ }
+    }
+  }
+
+  function applyResourcesToGame(resources, skipNotify) {
     if (!isObj(resources)) return false;
     const S = sky().State;
     const g = S && S.game;
@@ -175,9 +294,7 @@
       const v = safeNonNeg(resources[cur]);
       if (Number(g.resources[cur]) !== v) { g.resources[cur] = v; changed = true; }
     }
-    if (changed) {
-      try { if (typeof S.changed === 'function') S.changed(); } catch (e) { /* ignore */ }
-    }
+    if (changed && !skipNotify) notifyGameChanged();
     return changed;
   }
 
@@ -203,7 +320,7 @@
       const av = isObj(a) ? a[k] : undefined;
       const bv = isObj(b) ? b[k] : undefined;
       let same = false;
-      try { same = JSON.stringify(av) === JSON.stringify(bv); } catch (e) { same = false; }
+      try { same = canonValue(av) === canonValue(bv); } catch (e) { same = false; }
       if (!same) out.push(k);
     }
     return out;
@@ -228,7 +345,8 @@
     let local = null;
     try { local = localRaw ? JSON.parse(localRaw) : null; } catch (e) { local = null; }
     if (!isObj(local) || !isObj(serverRes.save)) return { ok: false, reason: 'no_local' };
-    const diff = diffSaveKeys(local, serverRes.save);
+    const serverSave = serverRes.save;
+    const diff = diffSaveKeys(local, serverSave);
     if (!diff.length) {
       Cloud.rev = cloudRev;
       Cloud.updatedAt = serverRes.updatedAt || Cloud.updatedAt || null;
@@ -237,12 +355,42 @@
       writeMetaRev(cloudRev, Cloud.updatedAt, Cloud.playerKey);
       return { ok: true, applied: false };
     }
-    if (diff.length !== 1 || diff[0] !== 'resources' || !isObj(serverRes.save.resources)) {
+    const hasResources = diff.indexOf('resources') >= 0;
+    const hasBuildings = diff.indexOf('buildings') >= 0;
+    const allowed = diff.every(function (k) { return k === 'resources' || k === 'buildings'; });
+    if (!allowed) return { ok: false, conflict: true, diff: diff };
+    if (hasResources && !isObj(serverSave.resources)) {
       return { ok: false, conflict: true, diff: diff };
     }
-    const merged = Object.assign({}, local, { resources: serverRes.save.resources });
-    const raw = JSON.stringify(merged);
-    applyResourcesToGame(serverRes.save.resources);
+    let updates = null;
+    let plan = { ok: true, targets: [] };
+    if (hasBuildings) {
+      updates = fortressBuildingsPlan(local.buildings, serverSave.buildings);
+      if (!updates) return { ok: false, conflict: true, diff: diff };
+      plan = planGameFortressUpdates(updates);
+      if (!plan.ok) return { ok: false, conflict: true, diff: diff };
+    }
+    let gameChanged = false;
+    if (hasResources) {
+      if (applyResourcesToGame(serverSave.resources, true)) gameChanged = true;
+    }
+    if (hasBuildings) {
+      for (const t of plan.targets) {
+        if (copyFortressFields(t.gb, t.server)) gameChanged = true;
+      }
+    }
+    if (gameChanged) notifyGameChanged();
+    const merged = Object.assign({}, local);
+    if (hasResources) merged.resources = cloneJson(serverSave.resources);
+    if (hasBuildings) {
+      const mb = local.buildings.map(function (b) { return Object.assign({}, b); });
+      for (const u of updates) {
+        if (mb[u.idx]) copyFortressFields(mb[u.idx], u.server);
+      }
+      merged.buildings = mb;
+    }
+    let raw = '';
+    try { raw = JSON.stringify(merged); } catch (e) { return { ok: false, reason: 'bad_payload' }; }
     Cloud.localRaw = raw;
     Cloud._lastPushed = raw;
     Cloud._dirty = null;
@@ -503,6 +651,53 @@
   Clan.transfer = function (memberId) { return action('transfer', { memberId: memberId }); };
   Clan.disband = function () { return action('disband', {}); };
   Clan.settings = function (payload) { return action('settings', payload || {}); };
+
+  /* ---------- подкрепления и Небесная крепость ---------- */
+
+  Clan.requestReinforce = function () { return action('reinforce/request', {}); };
+  Clan.cancelReinforce = function (requestId) {
+    return action('reinforce/cancel', requestId ? { requestId: String(requestId) } : {});
+  };
+  Clan.donate = function (requestId, unitId, count) {
+    return action('reinforce/donate', {
+      requestId: String(requestId || ''),
+      unitId: String(unitId || ''),
+      count: Math.max(1, Math.floor(Number(count) || 1))
+    });
+  };
+
+  function normFortress(src) {
+    if (!isObj(src)) {
+      return { hasFortress: false, capacity: 20, used: 0, free: 20, garrison: [] };
+    }
+    const capacity = Math.max(1, safeNonNeg(src.capacity) || 20);
+    const used = safeNonNeg(src.used);
+    const free = src.free != null ? safeNonNeg(src.free) : Math.max(0, capacity - used);
+    const garrison = Array.isArray(src.garrison) ? src.garrison.map(function (g) {
+      if (!isObj(g)) return null;
+      const unitId = String(g.unitId || '');
+      if (!unitId) return null;
+      return {
+        unitId: unitId,
+        count: safeNonNeg(g.count),
+        housing: safeNonNeg(g.housing)
+      };
+    }).filter(Boolean) : [];
+    return {
+      hasFortress: !!src.hasFortress,
+      capacity: capacity,
+      used: used,
+      free: free,
+      garrison: garrison
+    };
+  }
+  function fortressBrief(f) {
+    const n = normFortress(f);
+    return { hasFortress: n.hasFortress, capacity: n.capacity, used: n.used, free: n.free };
+  }
+  Clan.fortressInfo = function () {
+    return normFortress(data && data.fortress);
+  };
 
   Clan.sendChat = function (text) {
     return postClan('chat', { text: text }).then(function (res) {
@@ -806,13 +1001,27 @@
   Clan.now = function () { return Date.now() - serverOffset; };
 
   Clan.summary = function () {
-    if (!data) return { loaded: false, inClan: false, invites: 0, applications: 0, lastWar: null, lastWarSeen: true };
+    const fortDefault = { hasFortress: false, capacity: 20, used: 0, free: 20 };
+    if (!data) {
+      return {
+        loaded: false, inClan: false, invites: 0, applications: 0, lastWar: null, lastWarSeen: true,
+        fortress: fortDefault, openRequest: false
+      };
+    }
     const invites = Array.isArray(data.invites) ? data.invites.length : 0;
     const c = data.clan;
-    if (!c) return { loaded: true, inClan: false, invites: invites, applications: 0, lastWar: null, lastWarSeen: true };
+    if (!c) {
+      return {
+        loaded: true, inClan: false, invites: invites, applications: 0, lastWar: null, lastWarSeen: true,
+        fortress: fortDefault, openRequest: false
+      };
+    }
     const war = data.war || {};
     const match = war.match || null;
     const lw = data.lastWar || null;
+    const openRequest = Array.isArray(data.chat) && data.chat.some(function (m) {
+      return isObj(m) && m.kind === 'request' && m.mine && m.open;
+    });
     return {
       loaded: true,
       inClan: true,
@@ -830,7 +1039,9 @@
       warWaiting: !!war.waiting,
       warEndsAt: safeNonNeg(war.endsAt),
       lastWar: lw,
-      lastWarSeen: lw ? isLastWarSeen(lw) : true
+      lastWarSeen: lw ? isLastWarSeen(lw) : true,
+      fortress: fortressBrief(data.fortress),
+      openRequest: !!openRequest
     };
   };
 
@@ -931,6 +1142,15 @@
       battle_unavailable: 'Бой сейчас недоступен',
       invalid_save: 'Сохранение недоступно — войди в игру заново',
       reward_error: 'Не удалось начислить награду — попробуй позже',
+      no_fortress: 'Сначала построй Небесную крепость',
+      fortress_full: 'В крепости нет свободных мест',
+      already_requested: 'Запрос подкрепления уже отправлен',
+      reinforce_cooldown: 'Запрос можно отправить раз в минуту',
+      request_not_found: 'Запрос уже неактуален',
+      not_enough_troops: 'В армии недостаточно этих войск',
+      bad_unit: 'Неизвестное войско',
+      bad_count: 'Некорректное количество',
+      self_donate: 'Нельзя отправить подкрепление самому себе',
       duplicate: 'Действие уже выполнено',
       bad_json: 'Некорректный запрос',
       too_large: 'Слишком большой запрос',
