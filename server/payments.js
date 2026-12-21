@@ -40,6 +40,7 @@ const { serverNow, serverDayKey, serverWeekKey } = require('./time.js');
 const eventsModule = require('./events.js');
 const cosmeticsModule = require('./cosmetics.js');
 const snowballModule = require('./snowball.js');
+const clansModule = require('./clans.js');
 const telegram = require('./telegram.js');
 
 /* Аналитика: модуль создаёт отдельный агент. Require ленивый и в try/catch —
@@ -210,6 +211,13 @@ function normalizeConfig(source) {
     ),
     killWebPayments: /^(1|true|yes|on)$/i.test(
       String(env.KILL_WEB_PAYMENTS == null ? '' : env.KILL_WEB_PAYMENTS).trim()
+    ),
+    /* Кланы: аварийное отключение мутаций и отдельно войны кланов. */
+    clansDisabled: /^(1|true|yes|on)$/i.test(
+      String(env.CLANS_DISABLED == null ? '' : env.CLANS_DISABLED).trim()
+    ),
+    clanWarDisabled: /^(1|true|yes|on)$/i.test(
+      String(env.CLAN_WAR_DISABLED == null ? '' : env.CLAN_WAR_DISABLED).trim()
     ),
     /* Telegram Mini Apps: токен бота нужен только серверу для проверки
        initData. Пусто — /tg/auth и tg-авторизация отвечают not_configured. */
@@ -1197,6 +1205,7 @@ const METRICS_KNOWN_PATHS = new Set([
   '/save/delete', '/save/get', '/save/put',
   '/pvp/opponent', '/pvp/target', '/pvp/result',
   '/pvp/snowball/send', '/pvp/snowball/inbox', '/pvp/snowball/open',
+  '/clan/list', '/clan/rating', '/clan/season',
   '/economy/state', '/economy/claim', '/economy/sync',
   '/economy/time', '/economy/leaderboard'
 ]);
@@ -1206,6 +1215,7 @@ function normalizeMetricsPath(pathname) {
   if (METRICS_KNOWN_PATHS.has(p)) return p;
   if (p.indexOf('/save/') === 0) return '/save/*';
   if (p.indexOf('/pvp/') === 0) return '/pvp/*';
+  if (p.indexOf('/clan/') === 0) return '/clan/*';
   if (p.indexOf('/economy/') === 0) return '/economy/*';
   if (p.indexOf('/vk/') === 0) return '/vk/*';
   if (p.indexOf('/tg/') === 0) return '/tg/*';
@@ -2289,7 +2299,7 @@ function handleStaticGem(res, cors) {
 /* Роутер                                                              */
 /* ------------------------------------------------------------------ */
 
-async function handleRequest(req, res, config, store, cloud, metrics) {
+async function handleRequest(req, res, config, store, cloud, metrics, clanStore) {
   let url;
   try {
     url = new URL(req.url, 'http://' + (req.headers.host || 'localhost'));
@@ -2689,6 +2699,29 @@ async function handleRequest(req, res, config, store, cloud, metrics) {
     if (handled) return;
   }
 
+  /* Кланы/чат/рейтинг/сезонные войны: /clan/* (server/clans.js). */
+  if (url.pathname.indexOf('/clan/') === 0) {
+    if (!rateAllow('clan:' + requestIp(req), 120, 60000)) {
+      rateLimited(res, corsHeaders);
+      return;
+    }
+    let handled = false;
+    try {
+      handled = await clansModule.handleClanRequest(
+        req, res, url, config, cloud, clanStore, corsHeaders
+      );
+    } catch (err) {
+      log('[clans] ошибка обработчика: ' + (err && err.message ? err.message : String(err)));
+      if (!res.headersSent) {
+        sendJson(res, 500, { ok: false, error: 'clan_error' }, corsHeaders);
+      }
+      return;
+    }
+    if (handled) return;
+    sendJson(res, 404, { ok: false, error: 'not_found' }, corsHeaders);
+    return;
+  }
+
   /* Облачные сейвы: /save/register, /save/get, /save/put, /save/delete.
      Покупки вплавляются в сейв сервером (см. server/cloud.js). */
   if (url.pathname.indexOf('/save/') === 0) {
@@ -2701,7 +2734,13 @@ async function handleRequest(req, res, config, store, cloud, metrics) {
       return;
     }
     const handled = await handleCloudRequest(req, res, url, config, cloud, corsHeaders,
-      function (playerKey) { return store.forgetPlayer(playerKey); });
+      function (playerKey) {
+        const forgotten = store.forgetPlayer(playerKey);
+        try {
+          if (clanStore) clanStore.removePlayer(playerKey, Date.now());
+        } catch (e) { /* удаление клановых данных не должно ломать /save/delete */ }
+        return forgotten;
+      });
     if (handled) return;
   }
 
@@ -2732,6 +2771,10 @@ function createPaymentsServer(options) {
       }
     }
   });
+  const clanStore = new clansModule.ClanStore({
+    dir: path.join(config.dataDir, 'clans'),
+    cloud: cloud
+  });
 
   const collector = createMetricsCollector(config, cloud);
   const server = http.createServer((req, res) => {
@@ -2748,7 +2791,7 @@ function createPaymentsServer(options) {
     };
     res.once('finish', record);
     res.once('close', record);
-    handleRequest(req, res, config, store, cloud, collector).catch((err) => {
+    handleRequest(req, res, config, store, cloud, collector, clanStore).catch((err) => {
       log('[payments] ERROR ' + (err && err.message ? err.message : String(err)));
       if (res.headersSent) {
         try { res.end(); } catch (e) { /* ignore */ }
@@ -2762,6 +2805,7 @@ function createPaymentsServer(options) {
   server.config = config;
   server.store = store;
   server.cloud = cloud;
+  server.clans = clanStore;
   server.metrics = collector;
   server.on('close', () => collector.stop());
   return server;

@@ -654,6 +654,34 @@
     ensureResultHook();
     entry = entry || currentEntry || candidate();
     currentEntry = entry;
+    const warInfo = (entry && entry.clanWar && typeof entry.clanWar === 'object') ? entry.clanWar : null;
+    /* Бой с зеркалом войны кланов: база уже заморожена, лута/кубков нет,
+       отчёт уходит не в /pvp/result, а в Sky.Clan.onBattleFinished. */
+    if (warInfo) {
+      activeBattle = null;
+      const warParams = {
+        th: entry.th,
+        seed: entry.seed,
+        match: {
+          pvp: true, th: entry.th, seed: entry.seed, trophies: 0,
+          band: 0, lootScale: 1, difficulty: 1, trophyOffer: 0,
+          real: true, clanWar: true
+        },
+        trophyOffer: 0,
+        pvpOffer: 0,
+        enemy: entry.enemy,
+        war: {
+          mirrorId: String(warInfo.mirrorId || ''),
+          matchId: String(warInfo.matchId || ''),
+          seasonId: String(warInfo.seasonId || ''),
+          defenderName: String(warInfo.defenderName || (entry.opponent && entry.opponent.name) || 'Игрок')
+        }
+      };
+      if (Sky.Battle && typeof Sky.Battle.start === 'function') Sky.Battle.start(warParams);
+      else if (Sky.Scenes && Sky.Scenes.go) Sky.Scenes.go('battle', warParams);
+      resetRotation();
+      return warParams;
+    }
     const real = !!(entry.real && entry.opponent && entry.enemy);
     const offer = offerOf(entry);
     entry.trophyOffer = offer;

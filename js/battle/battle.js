@@ -1027,6 +1027,7 @@
     S.pveNextId = null;
     S.pveNextOk = false;
     S.pvp = null;
+    S.war = null;
     S.selected = null;
     S.selectedCard = null;
     S.invalid = null;
@@ -4419,15 +4420,17 @@
     const stars = S.stars;
     const percent = S.percent;
     const isPve = !!S.pve;
+    const isWar = !isPve && !!S.war && !!S.war.mirrorId;
     // Лут уже собран по ходу боя (прогрессивно с ресурсных зданий).
     // В конце ничего не начисляем повторно — только отдаём собранное.
-    const got = S.loot || { gold: 0, elixir: 0, dark: 0 };
+    const got = isWar ? { gold: 0, elixir: 0, dark: 0 } : (S.loot || { gold: 0, elixir: 0, dark: 0 });
     const res = {
       stars,
       percent,
-      trophies: isPve ? 0 : (stars >= 2 ? 25 : stars === 1 ? 12 : -8),
+      trophies: (isPve || isWar) ? 0 : (stars >= 2 ? 25 : stars === 1 ? 12 : -8),
       th: S.enemy ? S.enemy.th : 1,
-      pvp: !isPve,
+      pvp: !isPve && !isWar,
+      clanWar: isWar,
       thDown: !!S.thDown,
       loot: {
         gold: Math.max(0, Math.round(got.gold || 0)),
@@ -4435,17 +4438,22 @@
         dark: Math.max(0, Math.round(got.dark || 0))
       }
     };
+    if (isWar) res.loot = { gold: 0, elixir: 0, dark: 0 };
     if (isPve && S.pve) {
       res.pveId = S.pve.id;
       res.levelName = S.pve.name || '';
       res.regionName = S.pve.regionName || '';
       if (S.pve.eventBoss) res.bossEvent = S.pve.eventBoss;
-    } else if (!isPve && S.pvp && S.pvp.name) {
+    } else if (!isPve && !isWar && S.pvp && S.pvp.name) {
       res.opponentName = String(S.pvp.name);
+    } else if (isWar) {
+      res.opponentName = S.war.defenderName || 'Игрок';
     }
-    try {
-      if (Sky.State && Sky.State.applyBattleResult) Sky.State.applyBattleResult(res);
-    } catch (e) { console.warn('[battle] результат', e); }
+    if (!isWar) {
+      try {
+        if (Sky.State && Sky.State.applyBattleResult) Sky.State.applyBattleResult(res);
+      } catch (e) { console.warn('[battle] результат', e); }
+    }
     if (isPve && S.pve && S.pve.eventBoss === 'ny2026' &&
         Sky.Events && typeof Sky.Events.onBossBattleResult === 'function') {
       try {
@@ -4459,8 +4467,11 @@
     }
     /* Реальный бой на арене (облачная база): отчёт защитнику. Sky.Pvp
        отправит его только если бой шёл по базе игрока. Для AI — no-op. */
-    if (!isPve && Sky.Pvp && typeof Sky.Pvp.onBattleFinished === 'function') {
+    if (!isPve && !isWar && Sky.Pvp && typeof Sky.Pvp.onBattleFinished === 'function') {
       try { Sky.Pvp.onBattleFinished(res); } catch (e) { console.warn('[battle] PvP-отчёт', e); }
+    }
+    if (isWar && Sky.Clan && typeof Sky.Clan.onBattleFinished === 'function') {
+      try { Sky.Clan.onBattleFinished(res, S.war); } catch (e) { console.warn('[battle] отчёт войны кланов', e); }
     }
     hideDock();
     S.activeSpells.length = 0;
@@ -8277,6 +8288,12 @@
       if (C.MIN_ZOOM > 0.1) C.MIN_ZOOM = 0.1;
 
       resetCombat(enemy);
+      S.war = (!S.pve && params.war && typeof params.war === 'object') ? {
+        mirrorId: String(params.war.mirrorId || ''),
+        matchId: String(params.war.matchId || ''),
+        seasonId: String(params.war.seasonId || ''),
+        defenderName: String(params.war.defenderName || 'Игрок')
+      } : null;
       if (!S.recon) buildDeployGrid();
       preloadVisibleAssets();
       const fx = fxModule();

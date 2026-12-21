@@ -67,7 +67,7 @@ const MIME = {
   '.txt': 'text/plain; charset=utf-8'
 };
 
-const API_PREFIXES = ['/vk/', '/tg/', '/pay/', '/save/', '/pvp/', '/economy/', '/static/'];
+const API_PREFIXES = ['/vk/', '/tg/', '/pay/', '/save/', '/pvp/', '/clan/', '/economy/', '/static/'];
 const API_EXACT = ['/e', '/health', '/time', '/leaderboard', '/leaderboard/me', '/payments/status'];
 
 function isApi(urlPath) {

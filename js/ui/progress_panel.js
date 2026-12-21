@@ -1515,6 +1515,29 @@
     return '<div class="pg-tabs" role="tablist" aria-label="Разделы прогресса">' + btn + '</div>';
   }
 
+  function clanCardHTML() {
+    const C = Sky.Clan;
+    const sm = C && typeof C.summary === 'function' ? C.summary() : null;
+    let title = 'Клан';
+    let sub = 'Создай клан или вступи по заявке';
+    let badge = '';
+    if (sm && sm.inClan) {
+      title = '[' + sm.tag + '] ' + sm.name;
+      sub = (C.roleLabel ? C.roleLabel(sm.role) : sm.role) + ' · ' + sm.members + '/' + sm.maxMembers +
+        ' · рейтинг ' + fmt(sm.rating);
+      if (sm.warMatched) badge = 'Война идёт';
+      else if (sm.warWaiting) badge = 'Ждём соперника';
+      else if (sm.applications > 0) badge = 'Заявки: ' + sm.applications;
+    }
+    return '<div class="pg-clan-card">' +
+      '<div class="pg-clan-head">' + icon('shield') + '<div class="pg-clan-txt"><b>' + esc(title) + '</b><span>' + esc(sub) + '</span></div>' +
+      (badge ? '<span class="pg-clan-badge">' + esc(badge) + '</span>' : '') + '</div>' +
+      '<div class="pg-clan-actions">' +
+      '<button type="button" class="btn btn-dark" data-pg-action="open-clan">' + icon('people') + '<span>Клан</span></button>' +
+      '<button type="button" class="btn btn-dark" data-pg-action="open-clan-war">' + icon('swords') + '<span>Война кланов</span></button>' +
+      '</div></div>';
+  }
+
   function panelHTML() {
     if (activeView === 'quests') {
       return orderCardHTML() + councilHTML() + tutorialHTML();
@@ -1524,6 +1547,7 @@
     /* Карточка события переехала в отдельное окно ёлочки в HUD. */
     return profileHeroHTML() + readyBlockHTML() +
       '<div class="pg-now-grid">' + citadelCardHTML() + '</div>' +
+      clanCardHTML() +
       leaderboardHTML();
   }
 
@@ -1636,7 +1660,7 @@
     const onChange = function () {
       if (modalEl && modalEl.isConnected) scheduleRefresh();
     };
-    ['game:changed', 'daily:order', 'level:up', 'pve:reward', 'defense:raid', 'event:changed', 'snowball:changed'].forEach(function (ev) {
+    ['game:changed', 'daily:order', 'level:up', 'pve:reward', 'defense:raid', 'event:changed', 'snowball:changed', 'clan:changed'].forEach(function (ev) {
       try { Sky.Bus.on(ev, onChange); } catch (e) { /* ignore */ }
     });
     try {
@@ -1922,6 +1946,16 @@
     const action = target.getAttribute('data-pg-action');
     if (!action) return;
 
+    if (action === 'open-clan' || action === 'open-clan-war') {
+      sfx('click');
+      try { if (UI.closeModal) UI.closeModal(); } catch (e) { /* ignore */ }
+      if (typeof UI.openClan === 'function') {
+        UI.openClan(action === 'open-clan-war' ? 'war' : 'home', { from: 'progress' });
+      } else {
+        toast('Кланы загружаются…', 'bad', '#i-shield');
+      }
+      return;
+    }
     if (action === 'claim-all') {
       if (target.disabled || target.getAttribute('aria-disabled') === 'true') return;
       sfx('click');
@@ -2219,6 +2253,9 @@
     try {
       if (Sky.Snowball && typeof Sky.Snowball.refresh === 'function') Sky.Snowball.refresh();
     } catch (e) { /* снежки необязательны */ }
+    try {
+      if (Sky.Clan && typeof Sky.Clan.refreshIfStale === 'function') Sky.Clan.refreshIfStale(30000);
+    } catch (e) { /* кланы необязательны */ }
     activeView = next;
     focusedSection = opts.section || (String(view) === 'council' ? 'council' : null);
     sfx('open');

@@ -1213,6 +1213,19 @@ class CloudStore {
     return false;
   }
 
+  /* Найти игрока по точному имени (для приглашений в клан). */
+  findPlayerByName(name) {
+    const key = nameKey(name);
+    if (!key) return '';
+    this._maybeReconcile();
+    const owners = this._nameIndex.get(key);
+    if (!owners || owners.size === 0) return '';
+    for (const owner of owners) {
+      if (this._entries.has(owner)) return owner;
+    }
+    return '';
+  }
+
   /* ---------- публичные индексные представления ---------- */
 
   /* Рейтинг из индекса с коротким TTL и инвалидацией при записи.

@@ -71,7 +71,7 @@ __DOMAIN__ {
 	# /e — аналитика (POST JSON, без PII), /time и /leaderboard — публичные,
 	# /leaderboard/me — «моё место» (POST с токеном в теле), /pvp/* — бои и
 	# снежки, /payments/status — статус kill switch, /economy/* — экономика/хаб.
-	@api path /vk/* /tg/* /pay/* /save/* /pvp/* /e /time /leaderboard /leaderboard/* /payments/* /economy/* /health /static/*
+	@api path /vk/* /tg/* /pay/* /save/* /pvp/* /clan/* /e /time /leaderboard /leaderboard/* /payments/* /economy/* /health /static/*
 	handle @api {
 		reverse_proxy 127.0.0.1:8787 {
 			header_up X-Real-IP {remote_host}

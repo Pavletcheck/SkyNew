@@ -21,7 +21,7 @@
  */
 'use strict';
 
-const SHELL_VERSION = '20261218-33';
+const SHELL_VERSION = '20261218-34';
 const SHELL_CACHE = 'skyname-shell-' + SHELL_VERSION;
 const RUNTIME_CACHE = 'skyname-runtime-v1';
 
@@ -31,7 +31,7 @@ const RUNTIME_MAX_ENTRY_BYTES = 96 * 1024; // ~96 КБ на файл
 const RUNTIME_MAX_TOTAL_BYTES = 3 * 1024 * 1024;
 
 const NETWORK_ONLY_PREFIXES = [
-  '/save/', '/economy/', '/pvp/', '/pay/', '/vk/', '/static/',
+  '/save/', '/economy/', '/pvp/', '/clan/', '/pay/', '/vk/', '/static/',
   '/payments/', '/metrics'
 ];
 const NETWORK_ONLY_EXACT = {

@@ -520,7 +520,7 @@ class FakeEl {
   const html = read('index.html');
   const version = (JSON.parse(read('version.json')).version || '');
   const escVer = version.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  ok('version: релиз 20261218-33', version === '20261218-33', version);
+  ok('version: релиз 20261218-34', version === '20261218-34', version);
   ok('index: manifest/apple-touch-icon/мета standalone + pwa.js нужной версии',
     /<link\s+rel="manifest"\s+href="manifest\.webmanifest">/.test(html) &&
     /<link\s+rel="apple-touch-icon"\s+sizes="180x180"\s+href="assets\/pwa\/apple-touch-icon-180\.png">/.test(html) &&
