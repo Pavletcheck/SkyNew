@@ -215,6 +215,13 @@ async function main() {
     check('config: значения по умолчанию (платежи включены, 64 МБ, аналитика включена)',
       def.killVkPayments === false && def.killWebPayments === false &&
         def.minFreeMb === 64 && def.analyticsEnabled === true);
+    const clanCfg = normalizeConfig({ CLANS_DISABLED: '1', CLAN_WAR_DISABLED: 'true' });
+    const clanDef = normalizeConfig({});
+    check('config: CLANS_DISABLED / CLAN_WAR_DISABLED (kill switch кланов)',
+      clanCfg.clansDisabled === true && clanCfg.clanWarDisabled === true &&
+        clanDef.clansDisabled === false && clanDef.clanWarDisabled === false,
+      { on: [clanCfg.clansDisabled, clanCfg.clanWarDisabled],
+        off: [clanDef.clansDisabled, clanDef.clanWarDisabled] });
   }
 
   const formBase = await startFormServer();
@@ -668,6 +675,27 @@ async function main() {
       missing.status === 0 && JSON.parse(missing.stdout).analytics.events === 0);
   }
 
+  /* /metrics: запросы /clan/* агрегируются в /clan/* (без player-ключей) */
+  {
+    const srv = await startServer({ MIN_FREE_MB: '0' });
+    const clList = await request(srv.port, 'GET', '/clan/list?q=test');
+    const clUnauth = await request(srv.port, 'POST', '/clan/state', {});
+    await new Promise((r) => setTimeout(r, 20));
+    const met = await request(srv.port, 'GET', '/metrics');
+    const byEp = (met.json && met.json.requests && met.json.requests.byEndpoint) || {};
+    const epClan = byEp['/clan/*'];
+    const epList = byEp['/clan/list'];
+    check('/metrics: запросы /clan/* и /clan/list учитываются в byEndpoint (без ключей)',
+      clList.status === 200 && clList.json && clList.json.ok === true &&
+        clUnauth.status === 403 &&
+        met.status === 200 && met.json && met.json.ok === true &&
+        !!epClan && epClan.total >= 1 && epClan.byStatus && epClan.byStatus['403'] >= 1 &&
+        !!epList && epList.total >= 1 &&
+        met.raw.indexOf('web:') < 0,
+      { list: clList.status, unauth: clUnauth.status, metrics: met.status,
+        epClan: epClan, epList: epList });
+  }
+
   /* ================================================================ */
   /* 8. Статические проверки deploy/                               */
   /* ================================================================ */
@@ -742,10 +770,16 @@ async function main() {
         hSvc.indexOf('/usr/local/sbin/skynew-healthcheck.sh') >= 0);
 
     const caddy = fs.readFileSync(path.join(deploy, 'Caddyfile'), 'utf8');
-    check('Caddyfile: проксирует /time /leaderboard /leaderboard/* /pvp/* /payments/* /economy/*',
+    const paymentsSrc = fs.readFileSync(path.join(ROOT, 'server', 'payments.js'), 'utf8');
+    check('Caddyfile: проксирует /time /leaderboard /leaderboard/* /pvp/* /clan/* /payments/* /economy/*',
       caddy.indexOf('/time') >= 0 && caddy.indexOf('/leaderboard') >= 0 &&
         caddy.indexOf('/leaderboard/*') >= 0 && caddy.indexOf('/pvp/*') >= 0 &&
-        caddy.indexOf('/payments/*') >= 0 && caddy.indexOf('/economy/*') >= 0);
+        caddy.indexOf('/clan/*') >= 0 && caddy.indexOf('/payments/*') >= 0 &&
+        caddy.indexOf('/economy/*') >= 0);
+    check('payments.js: /clan/* в нормализации метрик и роутинге кланов',
+      paymentsSrc.indexOf("'/clan/*'") >= 0 &&
+        paymentsSrc.indexOf("'/clan/'") >= 0 &&
+        paymentsSrc.indexOf("require('./clans.js')") >= 0);
     check('Caddyfile: sw.js/manifest no-cache, PWA-файлы кешируются',
       /@sw path \/sw\.js/.test(caddy) && /header @sw Cache-Control "no-cache"/.test(caddy) &&
         /@manifest path \/manifest\.webmanifest/.test(caddy) &&
@@ -765,6 +799,12 @@ async function main() {
         'KILL_VK_PAYMENTS', 'KILL_WEB_PAYMENTS', '/time', '/leaderboard',
         '/payments/status', 'disk_low', 'data_dir_unwritable'].every((k) =>
         docText.indexOf(k) >= 0));
+    check('clans: clans.js устанавливается (glob server/*.js), описан в доках; бэкапы/restore проверяют clans/**',
+      install.indexOf('"$SRC_DIR"/*.js') >= 0 &&
+        docText.indexOf('clans.js') >= 0 && docText.indexOf('DATA_DIR/clans') >= 0 &&
+        docText.indexOf('/clan/') >= 0 &&
+        docText.indexOf('CLANS_DISABLED') >= 0 && docText.indexOf('CLAN_WAR_DISABLED') >= 0 &&
+        backup.indexOf('clans/') >= 0 && restore.indexOf('clans') >= 0);
   }
 
   /* ================================================================ */

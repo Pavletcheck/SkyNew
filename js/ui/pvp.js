@@ -659,11 +659,15 @@
        отчёт уходит не в /pvp/result, а в Sky.Clan.onBattleFinished. */
     if (warInfo) {
       activeBattle = null;
+      /* Военный бой не должен оставлять currentEntry на зеркале войны:
+         следующий Sky.Pvp.start() без аргумента не переиграет старую войну. */
+      currentEntry = null;
       const warParams = {
         th: entry.th,
         seed: entry.seed,
+        clanWar: true,
         match: {
-          pvp: true, th: entry.th, seed: entry.seed, trophies: 0,
+          pvp: false, th: entry.th, seed: entry.seed, trophies: 0,
           band: 0, lootScale: 1, difficulty: 1, trophyOffer: 0,
           real: true, clanWar: true
         },
@@ -674,6 +678,7 @@
           mirrorId: String(warInfo.mirrorId || ''),
           matchId: String(warInfo.matchId || ''),
           seasonId: String(warInfo.seasonId || ''),
+          ticketId: String(warInfo.ticketId || ''),
           defenderName: String(warInfo.defenderName || (entry.opponent && entry.opponent.name) || 'Игрок')
         }
       };

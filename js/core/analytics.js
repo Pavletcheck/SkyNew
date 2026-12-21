@@ -702,6 +702,40 @@
     }
   }
 
+  function battleMode(p) {
+    if (!p || typeof p !== 'object') return 'ai';
+    if (p.pve) return 'pve';
+    /* Клановая война: отдельный режим, не AI и не PvP. */
+    if (p.war || p.clanWar || (p.match && p.match.clanWar)) return 'clanwar';
+    if (p.pvp) return 'pvp';
+    return 'ai';
+  }
+
+  /* Явное завершение боя для режимов, которые не проходят через
+     State.applyBattleResult (клановая война). Сбрасывает lastBattle. */
+  function battleEnd(props, opts) {
+    try {
+      const p = props && typeof props === 'object' ? props : {};
+      const mode = p.mode ? scrub(p.mode).slice(0, 16) : 'clanwar';
+      const stars = Math.max(0, Math.min(3, Number(p.stars) || 0));
+      const pctRaw = p.pct != null ? p.pct : p.percent;
+      const pct = Math.max(0, Math.min(100, Math.round(Number(pctRaw) || 0)));
+      const res = event('battle_end', {
+        mode: mode,
+        stars: stars,
+        pct: pct,
+        win: p.win != null ? !!p.win : stars > 0,
+        th: Math.max(0, Math.min(99, Number(p.th) || 0)),
+        loot: Math.max(0, Math.round(Number(p.loot) || 0))
+      }, opts);
+      lastBattle = null;
+      return res;
+    } catch (e) {
+      lastBattle = null;
+      return false;
+    }
+  }
+
   function bridgeBattle() {
     /* Единая точка входа в бой — Scenes.go('battle', params): через неё идут
        и Sky.Battle.start, и кампания ПвЕ. */
@@ -719,7 +753,7 @@
           if (p.recon) {
             lastBattle = { mode: 'recon', recon: true, at: Date.now() };
           } else {
-            const mode = p.pve ? 'pve' : (p.pvp ? 'pvp' : 'ai');
+            const mode = battleMode(p);
             const th = Math.max(0, Math.min(99, Number(p.th) || 0));
             lastBattle = { mode: mode, at: Date.now() };
             event('battle_start', { mode: mode, th: th });
@@ -743,6 +777,11 @@
         const r = res || {};
         const fresh = lastBattle && (Date.now() - lastBattle.at) < 30 * 60 * 1000;
         if (fresh && lastBattle.recon) {
+          lastBattle = null;
+          return out;
+        }
+        /* Война кланов логирует battle_end сама (режим clanwar), не как PvP/AI. */
+        if ((fresh && lastBattle.mode === 'clanwar') || (r.clanWar && r.pvp === false)) {
           lastBattle = null;
           return out;
         }
@@ -1118,6 +1157,7 @@
 
   Sky.Track = {
     event: event,
+    battleEnd: battleEnd,
     flush: flush,
     pending: function () { return queue.length; },
     dropped: function () { return dropped; },

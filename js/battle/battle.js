@@ -4448,6 +4448,7 @@
       res.opponentName = String(S.pvp.name);
     } else if (isWar) {
       res.opponentName = S.war.defenderName || 'Игрок';
+      res.ticketId = String(S.war.ticketId || '');
     }
     if (!isWar) {
       try {
@@ -4472,6 +4473,22 @@
     }
     if (isWar && Sky.Clan && typeof Sky.Clan.onBattleFinished === 'function') {
       try { Sky.Clan.onBattleFinished(res, S.war); } catch (e) { console.warn('[battle] отчёт войны кланов', e); }
+    }
+    /* Война кланов не проходит через State.applyBattleResult, поэтому
+       battle_end для неё отправляем отдельно — как режим clanwar. */
+    if (isWar && Sky.Track) {
+      try {
+        const warTrack = {
+          mode: 'clanwar',
+          stars: Math.max(0, Math.min(3, Math.floor(Number(stars) || 0))),
+          pct: Math.max(0, Math.min(100, Math.round(Number(percent) || 0))),
+          win: stars > 0,
+          th: Math.max(0, Math.min(99, Number(res.th) || 0)),
+          loot: 0
+        };
+        if (typeof Sky.Track.battleEnd === 'function') Sky.Track.battleEnd(warTrack);
+        else if (typeof Sky.Track.event === 'function') Sky.Track.event('battle_end', warTrack);
+      } catch (e) { /* аналитика не должна влиять на бой */ }
     }
     hideDock();
     S.activeSpells.length = 0;
@@ -5373,8 +5390,9 @@
     dismissPanHint();
     const r = S.result;
     const isPve = !!S.pve;
+    const isWar = !isPve && !!((S.war && S.war.mirrorId) || r.clanWar);
     const wrap = el('div', 'result-wrap');
-    const panel = el('div', 'result panel' + (isPve ? ' pve-result' : ''));
+    const panel = el('div', 'result panel' + (isPve ? ' pve-result' : '') + (isWar ? ' war-result' : ''));
 
     const starsHtml = '<div class="big-stars">' + starSvg() + starSvg() + starSvg() + '</div>';
     const isEventBoss = !!(isPve && S.pve && S.pve.eventBoss === 'ny2026');
@@ -5396,6 +5414,10 @@
       parts.push(r.percent + '%');
       sub = parts.join(' · ');
       statusLine = r.stars >= 1 ? ('Уровень ' + S.pve.id + ' пройден!') : 'Уровень не пройден — попробуй ещё';
+    } else if (isWar) {
+      const defName = String((S.war && S.war.defenderName) || r.opponentName || 'Игрок');
+      title = r.stars >= 2 ? 'Победа в бою за клан!' : r.stars === 1 ? 'Хороший бой за клан!' : 'Бой за клан';
+      sub = 'Защитник: ' + defName + ' · Разрушено ' + r.percent + '%';
     } else {
       title = r.stars >= 2 ? 'Победа!' : r.stars === 1 ? 'Хороший бой!' : 'Попробуй ещё';
       sub = 'Разрушено ' + r.percent + '%';
@@ -5479,7 +5501,7 @@
 
     let lootHtml = '';
     const rows = [];
-    if (!isPve) {
+    if (!isPve && !isWar) {
       if (r.loot.gold > 0) rows.push(['i-gold', fmtNum(r.loot.gold), '#ffe9a8']);
       if (r.loot.elixir > 0) rows.push(['i-elixir', fmtNum(r.loot.elixir), '#9FE6FF']);
       if (r.loot.dark > 0) rows.push(['i-dark', fmtNum(r.loot.dark), '#cbb6ff']);
@@ -5491,9 +5513,20 @@
         lootHtml += '</div>';
       }
     }
-    const trophyHtml = isPve ? '' :
+    const trophyHtml = (isPve || isWar) ? '' :
       '<div class="trophy">Кубки: <b style="color:' + (r.trophies >= 0 ? '#54c96b' : '#ff9a88') + '">' +
       (r.trophies >= 0 ? '+' : '') + r.trophies + '</b></div>';
+
+    let warHtml = '';
+    if (isWar) {
+      const warStars = Math.max(0, Math.min(3, Math.floor(Number(r.stars) || 0)));
+      const defName = String((S.war && S.war.defenderName) || r.opponentName || 'Игрок');
+      warHtml =
+        '<div class="trophy war-contrib">Вклад в войну: <b style="color:' +
+        (warStars > 0 ? '#54c96b' : '#ff9a88') + '">+' + warStars + '</b></div>' +
+        '<div class="dim small war-defender">Защитник: ' + escRes(defName) + '</div>' +
+        '<div class="dim small">Лута и кубков в клановой войне нет</div>';
+    }
 
     if (isPve) {
       if (isEventBoss) panel.classList.add('boss-result');
@@ -5503,6 +5536,12 @@
         '<div class="pve-res-status ' + (r.stars >= 1 ? 'good' : 'bad') + '">' + escRes(statusLine) + '</div>' +
         '<div class="dim small pve-res-sub">' + escRes(sub) + '</div>' +
         pveHtml;
+    } else if (isWar) {
+      panel.innerHTML =
+        starsHtml +
+        '<h2>' + escRes(title) + '</h2>' +
+        '<div class="dim small">' + escRes(sub) + '</div>' +
+        warHtml;
     } else {
       panel.innerHTML =
         starsHtml +
@@ -5576,6 +5615,9 @@
         addBtn('К карте', 'btn-dark', goMap);
         addBtn('В деревню', 'btn-dark', goVillage);
       }
+    } else if (isWar) {
+      addBtn('Домой', 'btn-primary', goVillage, true);
+      addBtn('В клан', 'btn-dark', goClanWar, false);
     } else {
       addBtn('Домой', 'btn-primary', goVillage, true);
       if (S.pvp && S.pvp.opponentToken && Sky.Snowball &&
@@ -5669,6 +5711,19 @@
       try { Sky.Scenes.go('village'); return; } catch (e) { console.warn('[battle] village', e); }
     }
     goHome();
+  }
+
+  function goClanWar() {
+    const openWar = function () {
+      try {
+        if (Sky.UI && typeof Sky.UI.openClan === 'function') Sky.UI.openClan('war', { from: 'battle' });
+      } catch (e) { /* ignore */ }
+    };
+    if (Sky.Scenes && Sky.Scenes.go) {
+      try { Sky.Scenes.go('village'); } catch (e) { console.warn('[battle] village', e); }
+    }
+    if (typeof setTimeout === 'function') setTimeout(openWar, 70);
+    else openWar();
   }
 
   function goMap() {
@@ -8258,11 +8313,22 @@
       th = clamp(Math.round(th || 1), 1, C.MAX_TH || 10);
 
       let enemy = null;
+      /* Война кланов: зеркало защитника заморожено сервером — не мутируем
+         исходный объект и не применяем к нему матчмейкинг. */
+      const isWarParams = !S.pve && !!(params.war && typeof params.war === 'object' &&
+        (params.war.mirrorId || params.clanWar));
       /* База игрока из облака (Арена): параметры уже содержат готовый enemy
          (buildings/walls/traps/loot). Ничего не генерируем и не масштабируем. */
       if (!S.pve && params.enemy && Array.isArray(params.enemy.buildings) &&
           params.enemy.buildings.length > 0) {
-        enemy = params.enemy;
+        if (isWarParams) {
+          const srcLoot = params.enemy.loot && typeof params.enemy.loot === 'object'
+            ? Object.assign({}, params.enemy.loot)
+            : { gold: 0, elixir: 0, dark: 0 };
+          enemy = Object.assign({}, params.enemy, { loot: srcLoot });
+        } else {
+          enemy = params.enemy;
+        }
         if (!enemy.th) enemy.th = th;
       }
       if (!enemy && S.pve && Sky.Pve && typeof Sky.Pve.generate === 'function') {
@@ -8277,8 +8343,8 @@
       }
       if (!enemy) enemy = fallbackEnemy(th);
       if (!enemy.th) enemy.th = th;
-      // Минимальный хук матчмейкинга арены: лут/сложность под кубки. Поход не затрагивается.
-      if (S.match && Sky.Match && typeof Sky.Match.apply === 'function') {
+      // Минимальный хук матчмейкинга арены: лут/сложность под кубки. Поход и война не затрагиваются.
+      if (S.match && !isWarParams && !S.match.clanWar && Sky.Match && typeof Sky.Match.apply === 'function') {
         try { Sky.Match.apply(enemy, S.match); } catch (e) { console.warn('[battle] матчмейкинг', e); }
       }
       S.enemy = enemy;
@@ -8292,6 +8358,7 @@
         mirrorId: String(params.war.mirrorId || ''),
         matchId: String(params.war.matchId || ''),
         seasonId: String(params.war.seasonId || ''),
+        ticketId: String(params.war.ticketId || ''),
         defenderName: String(params.war.defenderName || 'Игрок')
       } : null;
       if (!S.recon) buildDeployGrid();

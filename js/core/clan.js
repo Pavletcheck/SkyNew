@@ -14,6 +14,9 @@
   const FETCH_TIMEOUT = 8000;
   const OUTBOX_KEY = 'skyname_clan_war_outbox_v1';
   const OUTBOX_MAX = 10;
+  const LAST_WAR_SEEN_PREFIX = 'skyname_clan_last_war_seen_v1:';
+  const META_KEY = 'skyname_cloud_meta_v1';
+  const RATING_TTL = 15000;
   const MAX_WAR_ROSTER = 20;
   const MAX_MEMBERS = 100;
   const SEASON_DAYS = 10;
@@ -28,13 +31,28 @@
   let error = '';
   let searchCache = null;
   let ratingCache = null;
+  let ratingInflight = null;
+  let ratingAt = 0;
   let lastRefreshAt = 0;
   let inflight = null;
   let outboxBusy = false;
   let bound = false;
+  let serverOffset = 0;
+  let refreshGen = 0;
+  let outboxGen = 0;
 
   function sky() { return root.Sky || {}; }
   function isObj(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
+  function toInt(v, dflt) {
+    const n = Number(v);
+    return Number.isFinite(n) ? Math.floor(n) : (dflt || 0);
+  }
+  function safeNonNeg(v) { return Math.max(0, toInt(v, 0)); }
+
+  function currentPlayerKey() {
+    const C = sky().Cloud;
+    return C && C.playerKey ? String(C.playerKey) : '';
+  }
 
   function baseUrl() {
     const cfg = (sky().Config && sky().Config.PAYMENTS) || {};
@@ -72,11 +90,12 @@
       init.body = JSON.stringify(o.body || {});
     }
     let timer = null;
+    let timedOut = false;
     try {
       if (typeof AbortController === 'function') {
         const ctrl = new AbortController();
         init.signal = ctrl.signal;
-        timer = setTimeout(function () { try { ctrl.abort(); } catch (e) { /* ignore */ } }, FETCH_TIMEOUT);
+        timer = setTimeout(function () { timedOut = true; try { ctrl.abort(); } catch (e) { /* ignore */ } }, FETCH_TIMEOUT);
       }
     } catch (e) { /* ignore */ }
     return fetch(base + path, init).then(function (res) {
@@ -86,13 +105,23 @@
       });
     }, function () {
       if (timer) { try { clearTimeout(timer); } catch (e) { /* ignore */ } }
-      return { status: 0, json: { ok: false, error: 'offline' }, offline: true };
+      return {
+        status: 0,
+        json: { ok: false, error: timedOut ? 'timeout' : 'offline' },
+        offline: true,
+        timedOut: timedOut
+      };
     });
   }
 
   function postClan(pathname, body) {
     const auth = authPayload();
-    if (!auth) return Promise.resolve({ ok: false, error: 'unauthorized', offline: true, status: 0 });
+    if (!auth) {
+      return Promise.resolve({
+        ok: false, error: 'unauthorized', status: 0,
+        offline: false, authError: true, retryable: true
+      });
+    }
     return request('/clan/' + pathname, {
       method: 'POST',
       body: Object.assign({}, auth, body || {})
@@ -100,51 +129,21 @@
       const j = res.json || {};
       const out = Object.assign({}, j);
       if (out.ok !== true) {
-        if (!out.error) out.error = res.status === 0 ? 'offline' : ('http_' + res.status);
-        out.offline = !!res.offline || res.status === 0 || res.status >= 500;
+        if (!out.error) {
+          out.error = res.timedOut ? 'timeout' : (res.status === 0 ? 'offline' : ('http_' + res.status));
+        }
       }
       out.status = res.status;
+      out.timedOut = !!res.timedOut;
+      out.offline = res.status === 0 || !!res.timedOut || (!!res.offline && res.status === 0);
+      out.retryable = out.offline || res.status >= 500 ||
+        out.error === 'unauthorized' || out.error === 'bad_auth' || out.error === 'not_configured';
       return out;
+    }, function () {
+      return {
+        ok: false, error: 'offline', status: 0, offline: true, retryable: true
+      };
     });
-  }
-
-  function syncCloud(s) {
-    if (!isObj(s)) return;
-    try {
-      const C = sky().Cloud;
-      if (!C) return;
-      const cloudRev = Math.max(0, Math.floor(Number(s.cloudRev) || 0));
-      const resources = isObj(s.resources) ? s.resources : null;
-      if (cloudRev > (Number(C.rev) || 0)) {
-        C.rev = cloudRev;
-        C._lastError = '';
-        C.offline = false;
-      }
-      const S = sky().State;
-      const g = S && S.game;
-      if (resources && g) {
-        if (!isObj(g.resources)) g.resources = {};
-        let changed = false;
-        for (const cur of ['gold', 'elixir', 'dark', 'gems']) {
-          const v = Math.max(0, Math.floor(Number(resources[cur]) || 0));
-          if (Number(g.resources[cur]) !== v) { g.resources[cur] = v; changed = true; }
-        }
-        if (changed) {
-          try { if (typeof S.changed === 'function') S.changed(); } catch (e) { /* ignore */ }
-        }
-      }
-    } catch (e) { /* ignore */ }
-  }
-
-  function applyState(s) {
-    if (!isObj(s) || s.ok === false) return false;
-    data = s;
-    loaded = true;
-    error = '';
-    lastRefreshAt = Date.now();
-    syncCloud(s);
-    emitChanged();
-    return true;
   }
 
   function emitChanged() {
@@ -156,14 +155,206 @@
     } catch (e) { /* ignore */ }
   }
 
+  function toast(text, kind, ic) {
+    try {
+      if (sky().UI && typeof sky().UI.toast === 'function') sky().UI.toast(text, kind || 'bad', ic || '#i-x');
+    } catch (e) { /* ignore */ }
+  }
+
+  /* ---------- безопасная синхронизация ресурсов из /clan/state ---------- */
+
+  function applyResourcesToGame(resources) {
+    if (!isObj(resources)) return false;
+    const S = sky().State;
+    const g = S && S.game;
+    if (!g) return false;
+    if (!isObj(g.resources)) g.resources = {};
+    let changed = false;
+    for (const cur of ['gold', 'elixir', 'dark', 'gems']) {
+      if (!Object.prototype.hasOwnProperty.call(resources, cur)) continue;
+      const v = safeNonNeg(resources[cur]);
+      if (Number(g.resources[cur]) !== v) { g.resources[cur] = v; changed = true; }
+    }
+    if (changed) {
+      try { if (typeof S.changed === 'function') S.changed(); } catch (e) { /* ignore */ }
+    }
+    return changed;
+  }
+
+  function fetchServerSave() {
+    const auth = authPayload();
+    if (!auth) return Promise.resolve(null);
+    return request('/save/get', { method: 'POST', body: auth }).then(function (res) {
+      if (!res || res.status !== 200 || !res.json || res.json.ok !== true) return null;
+      const save = res.json.save;
+      const rev = safeNonNeg(res.json.rev);
+      if (!isObj(save) || !(rev > 0)) return null;
+      return { ok: true, save: save, rev: rev, updatedAt: res.json.updated_at || null };
+    }, function () { return null; });
+  }
+
+  function diffSaveKeys(a, b) {
+    const skip = { lastSeen: true, offlineSummary: true };
+    const keys = {};
+    if (isObj(a)) Object.keys(a).forEach(function (k) { if (!skip[k]) keys[k] = 1; });
+    if (isObj(b)) Object.keys(b).forEach(function (k) { if (!skip[k]) keys[k] = 1; });
+    const out = [];
+    for (const k of Object.keys(keys)) {
+      const av = isObj(a) ? a[k] : undefined;
+      const bv = isObj(b) ? b[k] : undefined;
+      let same = false;
+      try { same = JSON.stringify(av) === JSON.stringify(bv); } catch (e) { same = false; }
+      if (!same) out.push(k);
+    }
+    return out;
+  }
+
+  function writeMetaRev(rev, updatedAt, playerKey) {
+    try {
+      if (!root.localStorage) return;
+      root.localStorage.setItem(META_KEY, JSON.stringify({
+        playerKey: playerKey || currentPlayerKey(),
+        rev: rev,
+        updated_at: updatedAt || null,
+        syncedAt: Date.now()
+      }));
+    } catch (e) { /* ignore */ }
+  }
+
+  /* Безопасное применение ответа /save/get без метода Cloud.applyServerSync
+     (минимальные моки/старые сборки). */
+  function applyServerSaveSafe(Cloud, serverRes, cloudRev) {
+    const localRaw = typeof Cloud.localRaw === 'string' ? Cloud.localRaw : '';
+    let local = null;
+    try { local = localRaw ? JSON.parse(localRaw) : null; } catch (e) { local = null; }
+    if (!isObj(local) || !isObj(serverRes.save)) return { ok: false, reason: 'no_local' };
+    const diff = diffSaveKeys(local, serverRes.save);
+    if (!diff.length) {
+      Cloud.rev = cloudRev;
+      Cloud.updatedAt = serverRes.updatedAt || Cloud.updatedAt || null;
+      Cloud._lastError = '';
+      Cloud.offline = false;
+      writeMetaRev(cloudRev, Cloud.updatedAt, Cloud.playerKey);
+      return { ok: true, applied: false };
+    }
+    if (diff.length !== 1 || diff[0] !== 'resources' || !isObj(serverRes.save.resources)) {
+      return { ok: false, conflict: true, diff: diff };
+    }
+    const merged = Object.assign({}, local, { resources: serverRes.save.resources });
+    const raw = JSON.stringify(merged);
+    applyResourcesToGame(serverRes.save.resources);
+    Cloud.localRaw = raw;
+    Cloud._lastPushed = raw;
+    Cloud._dirty = null;
+    Cloud.save = merged;
+    Cloud.rev = cloudRev;
+    Cloud.updatedAt = serverRes.updatedAt || Cloud.updatedAt || null;
+    Cloud._lastError = '';
+    Cloud.offline = false;
+    writeMetaRev(cloudRev, Cloud.updatedAt, Cloud.playerKey);
+    try {
+      const key = (sky().Config && sky().Config.SAVE_KEY) || 'skyname_save_v1';
+      if (root.localStorage) root.localStorage.setItem(key, raw);
+    } catch (e) { /* ignore */ }
+    try { if (typeof Cloud._emitStatus === 'function') Cloud._emitStatus(); } catch (e) { /* ignore */ }
+    return { ok: true, applied: true };
+  }
+
+  function syncCloud(s) {
+    if (!isObj(s)) return;
+    try {
+      const Cloud = sky().Cloud;
+      if (!Cloud) return;
+      const cloudRev = safeNonNeg(s.cloudRev);
+      if (!(cloudRev > 0)) return;
+      const currentRev = safeNonNeg(Cloud.rev);
+      const hasTracking = typeof Cloud.hasUnsynced === 'function' ||
+        Object.prototype.hasOwnProperty.call(Cloud, 'localRaw') ||
+        typeof Cloud.applyServerSync === 'function';
+
+      /* Совместимость с минимальными моками Cloud в старых тестах. */
+      if (!hasTracking) {
+        if (cloudRev > currentRev) {
+          Cloud.rev = cloudRev;
+          Cloud._lastError = '';
+          Cloud.offline = false;
+        }
+        applyResourcesToGame(s.resources);
+        return;
+      }
+
+      const isUnsynced = function () {
+        return (typeof Cloud.hasUnsynced === 'function' && Cloud.hasUnsynced()) ||
+          !!Cloud._dirty || (Number(Cloud._saving) || 0) > 0;
+      };
+
+      if (isUnsynced()) return;
+
+      if (cloudRev > currentRev) {
+        const finishApply = function (serverRes) {
+          if (!serverRes || !serverRes.ok) return;
+          if (isUnsynced()) return;
+          if (cloudRev <= safeNonNeg(Cloud.rev)) return;
+          let applied;
+          if (typeof Cloud.applyServerSync === 'function') {
+            try {
+              applied = Cloud.applyServerSync({
+                save: serverRes.save,
+                rev: Math.max(cloudRev, serverRes.rev || 0),
+                updated_at: serverRes.updatedAt
+              });
+            } catch (e) { applied = { ok: false, reason: 'error' }; }
+          } else {
+            applied = applyServerSaveSafe(Cloud, serverRes, Math.max(cloudRev, serverRes.rev || 0));
+          }
+          if (applied && applied.conflict) {
+            try {
+              if (typeof Cloud.resolveConflict === 'function') Cloud.resolveConflict();
+            } catch (e) { /* ignore */ }
+          }
+        };
+        fetchServerSave().then(finishApply, function () { /* оставляем rev как есть */ });
+        return;
+      }
+
+      /* Та же ревизия: серверные ресурсы из state безопасны, только если
+         локальных несохранённых изменений нет. */
+      if (cloudRev === currentRev) applyResourcesToGame(s.resources);
+    } catch (e) { /* ignore */ }
+  }
+
+  function applyState(s) {
+    if (!isObj(s) || s.ok === false) return false;
+    data = s;
+    loaded = true;
+    error = '';
+    lastRefreshAt = Date.now();
+    const n = Number(s.now);
+    if (Number.isFinite(n) && n > 0) serverOffset = Date.now() - n;
+    syncCloud(s);
+    emitChanged();
+    return true;
+  }
+
+  function emitError() {
+    try {
+      const Bus = sky().Bus;
+      if (Bus && typeof Bus.emit === 'function') {
+        Bus.emit('clan:changed', { loaded: loaded, error: error });
+      }
+    } catch (e) { /* ignore */ }
+  }
+
   function refresh(opts) {
     const o = opts || {};
     if (inflight && !o.force) return inflight;
     if (!authPayload()) {
-      return Promise.resolve({ ok: false, error: 'unauthorized', offline: true });
+      return Promise.resolve({ ok: false, error: 'unauthorized', offline: false, status: 0 });
     }
+    const myGen = ++refreshGen;
     loading = true;
     const p = postClan('state', {}).then(function (res) {
+      if (myGen !== refreshGen) return res;
       loading = false;
       if (res.ok === true) {
         applyState(res);
@@ -171,16 +362,15 @@
         return res;
       }
       error = res.error || 'error';
-      try {
-        const Bus = sky().Bus;
-        if (Bus && typeof Bus.emit === 'function') Bus.emit('clan:changed', { loaded: loaded, error: error });
-      } catch (e) { /* ignore */ }
+      emitError();
       return res;
     }, function () {
+      if (myGen !== refreshGen) return { ok: false, error: 'stale', status: 0 };
       loading = false;
-      return { ok: false, error: 'offline', offline: true };
+      error = 'offline';
+      emitError();
+      return { ok: false, error: 'offline', offline: true, status: 0 };
     });
-    if (inflight && !o.force) return inflight;
     inflight = p;
     p.then(function () { if (inflight === p) inflight = null; },
       function () { if (inflight === p) inflight = null; });
@@ -189,7 +379,7 @@
 
   function refreshIfStale(maxAgeMs) {
     const age = maxAgeMs != null ? maxAgeMs : 30000;
-    if (loading) return Promise.resolve(data);
+    if (loading) return inflight || Promise.resolve(data);
     if (loaded && Date.now() - lastRefreshAt < age) return Promise.resolve(data);
     return refresh();
   }
@@ -197,12 +387,19 @@
   function action(name, body) {
     return postClan(name, body || {}).then(function (res) {
       if (res.ok === true) {
-        if (res.state) applyState(res.state);
-        else if (name !== 'war/target' && name !== 'war/result' && name !== 'apply' && name !== 'chat') {
+        if (res.state) {
+          /* Ответ действия свежее любого ещё летящего refresh. */
+          refreshGen += 1;
+          loading = false;
+          inflight = null;
+          applyState(res.state);
+        } else if (name !== 'war/target' && name !== 'war/result' && name !== 'apply' && name !== 'chat') {
           try { refresh({ force: true }); } catch (e) { /* ignore */ }
         }
       }
       return res;
+    }, function () {
+      return { ok: false, error: 'offline', offline: true, status: 0 };
     });
   }
 
@@ -210,8 +407,14 @@
     return request(pathname, { method: 'GET' }).then(function (res) {
       const j = res.json || {};
       const out = Object.assign({}, j);
-      if (out.ok !== true && !out.error) out.error = res.offline ? 'offline' : ('http_' + res.status);
+      if (out.ok !== true && !out.error) {
+        out.error = res.timedOut ? 'timeout' : (res.offline ? 'offline' : ('http_' + res.status));
+      }
+      out.status = res.status;
+      out.offline = !!res.offline || res.status === 0;
       return out;
+    }, function () {
+      return { ok: false, error: 'offline', offline: true, status: 0 };
     });
   }
 
@@ -229,14 +432,42 @@
   };
   Clan.lastSearch = function () { return searchCache; };
 
-  Clan.rating = function () {
-    return publicGet('/clan/rating?limit=50').then(function (j) {
+  Clan.rating = function (force) {
+    const f = !!force || !!(force && force.force);
+    if (ratingInflight) return ratingInflight;
+    if (!f && ratingCache && ratingCache.ok === true && (Date.now() - ratingAt) < RATING_TTL) {
+      return Promise.resolve(ratingCache);
+    }
+    const gen = refreshGen;
+    let p = null;
+    p = publicGet('/clan/rating?limit=50').then(function (j) {
+      if (ratingInflight === p) ratingInflight = null;
+      if (gen !== refreshGen) return { ok: false, error: 'stale', clans: [], stale: true };
       if (j.ok === true && Array.isArray(j.clans)) {
-        ratingCache = j;
-        return j;
+        ratingCache = Object.assign({}, j, { stale: false });
+        ratingAt = Date.now();
+        return ratingCache;
       }
-      return { ok: false, error: j.error || 'offline', clans: [] };
+      if (ratingCache && ratingCache.ok === true) {
+        ratingCache = Object.assign({}, ratingCache, { stale: true });
+      }
+      return {
+        ok: false,
+        error: j.error || 'offline',
+        clans: [],
+        offline: !!j.offline,
+        stale: !!(ratingCache && ratingCache.ok === true)
+      };
+    }, function () {
+      if (ratingInflight === p) ratingInflight = null;
+      if (gen !== refreshGen) return { ok: false, error: 'stale', clans: [], stale: true };
+      if (ratingCache && ratingCache.ok === true) {
+        ratingCache = Object.assign({}, ratingCache, { stale: true });
+      }
+      return { ok: false, error: 'offline', clans: [], offline: true, stale: !!(ratingCache && ratingCache.ok === true) };
     });
+    ratingInflight = p;
+    return p;
   };
   Clan.lastRating = function () { return ratingCache; };
 
@@ -258,7 +489,7 @@
     return postClan('invite', { name: name }).then(function (res) {
       if (res.ok === true) { try { refresh({ force: true }); } catch (e) { /* ignore */ } }
       return res;
-    });
+    }, function () { return { ok: false, error: 'offline', offline: true, status: 0 }; });
   };
   Clan.acceptInvite = function (inviteId) {
     return action('invite-accept', { inviteId: inviteId });
@@ -281,7 +512,7 @@
         emitChanged();
       }
       return res;
-    });
+    }, function () { return { ok: false, error: 'offline', offline: true, status: 0 }; });
   };
 
   Clan.enterWar = function (roster) {
@@ -300,15 +531,23 @@
       }
       const entry = P.opponentEntry(res.opponent);
       if (!entry || !entry.enemy) return { ok: false, error: 'bad_mirror' };
+      const ticketId = String(
+        res.ticketId != null ? res.ticketId :
+          (res.ticket && res.ticket.ticketId != null ? res.ticket.ticketId :
+            (res.mirror && res.mirror.ticketId != null ? res.mirror.ticketId : ''))
+      );
       entry.clanWar = {
         mirrorId: String(res.mirror && res.mirror.mirrorId || mirrorId),
         matchId: String(res.mirror && res.mirror.matchId || ''),
         seasonId: String(res.mirror && res.mirror.seasonId || ''),
-        defenderName: String(res.mirror && res.mirror.name || 'Игрок')
+        defenderName: String(res.mirror && res.mirror.name || 'Игрок'),
+        ticketId: ticketId
       };
       const started = P.start(entry);
       if (!started) return { ok: false, error: 'battle_failed' };
-      return { ok: true, started: true };
+      return { ok: true, started: true, ticketId: ticketId };
+    }, function () {
+      return { ok: false, error: 'offline', offline: true, status: 0 };
     });
   };
 
@@ -330,112 +569,250 @@
     return out;
   }
 
-  function readOutbox() {
+  /* ---------- outbox результатов войны ---------- */
+
+  function readOutboxRaw() {
     try {
       const raw = root.localStorage && root.localStorage.getItem(OUTBOX_KEY);
       if (!raw) return [];
       const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed.filter(function (e) {
+      if (!Array.isArray(parsed)) return [];
+      return parsed.filter(function (e) {
         return isObj(e) && typeof e.mirrorId === 'string' && typeof e.attackId === 'string';
-      }) : [];
+      });
     } catch (e) { return []; }
   }
   function writeOutbox(list) {
     try {
-      if (root.localStorage) root.localStorage.setItem(OUTBOX_KEY, JSON.stringify((list || []).slice(0, OUTBOX_MAX)));
+      if (!root.localStorage) return;
+      const arr = (list || []).slice(-OUTBOX_MAX);
+      if (!arr.length) {
+        if (typeof root.localStorage.removeItem === 'function') root.localStorage.removeItem(OUTBOX_KEY);
+        else root.localStorage.setItem(OUTBOX_KEY, '[]');
+      } else {
+        root.localStorage.setItem(OUTBOX_KEY, JSON.stringify(arr));
+      }
     } catch (e) { /* ignore */ }
   }
+  function readOutbox(me) {
+    const all = readOutboxRaw();
+    const key = me != null ? String(me) : currentPlayerKey();
+    if (!key) return all.filter(function (e) { return !e.playerKey; });
+    let foreign = false;
+    const own = [];
+    for (const e of all) {
+      if (e.playerKey && String(e.playerKey) !== key) { foreign = true; continue; }
+      own.push(e);
+    }
+    if (foreign) writeOutbox(own);
+    return own;
+  }
   function queueOutbox(entry) {
-    const list = readOutbox();
+    const me = currentPlayerKey();
+    const list = readOutbox(me);
     if (list.some(function (e) { return e.attackId === entry.attackId; })) return;
-    list.push(entry);
+    const item = Object.assign({}, entry);
+    if (!item.playerKey && me) item.playerKey = me;
+    list.push(item);
     writeOutbox(list.length > OUTBOX_MAX ? list.slice(-OUTBOX_MAX) : list);
+  }
+  function clearOutboxStorage() {
+    try {
+      if (!root.localStorage) return;
+      if (typeof root.localStorage.removeItem === 'function') root.localStorage.removeItem(OUTBOX_KEY);
+      else root.localStorage.setItem(OUTBOX_KEY, '[]');
+    } catch (e) { /* ignore */ }
+  }
+
+  const FINAL_ERRORS = {
+    war_disabled: 1, attack_limit: 1, pair_limit: 1, mirror_limit: 1,
+    season_ended: 1, bad_ticket: 1, ticket_expired: 1, not_in_war: 1,
+    not_in_roster: 1, flagged: 1, bad_attack_id: 1, mirror_not_found: 1,
+    not_found: 1, bad_target: 1
+  };
+  const AUTH_ERRORS = {
+    unauthorized: 1, bad_auth: 1, token_mismatch: 1, auth_failed: 1
+  };
+  const RETRY_ERRORS = {
+    offline: 1, timeout: 1, abort: 1, network: 1, not_configured: 1,
+    server_error: 1, server: 1, internal: 1, bad_gateway: 1, unavailable: 1
+  };
+  function resultOutcomeClass(res) {
+    if (!res) return 'retry';
+    if (res.ok === true) return 'ok';
+    const err = String(res.error || '').toLowerCase();
+    const status = Number(res.status) || 0;
+    if (err === 'war_disabled') return 'drop_final';
+    if (FINAL_ERRORS[err]) return 'drop_final';
+    if (AUTH_ERRORS[err]) return 'retry';
+    if (RETRY_ERRORS[err]) return 'retry';
+    if (status === 0 || res.timedOut || res.offline) return 'retry';
+    if (status >= 500) return 'retry';
+    if (status >= 400 && status < 500) return 'drop_final';
+    return 'retry';
   }
 
   Clan.flushOutbox = function () {
     if (outboxBusy) return Promise.resolve();
-    const list = readOutbox();
-    if (!list.length) return Promise.resolve();
     const auth = authPayload();
     if (!auth) return Promise.resolve();
-    const C = sky().Cloud;
-    const me = C && C.playerKey ? String(C.playerKey) : '';
-    const item = list[0];
-    if (item.playerKey && me && item.playerKey !== me) return Promise.resolve();
+    const me = currentPlayerKey();
+    let list = readOutbox(me);
+    if (!list.length) return Promise.resolve();
     outboxBusy = true;
-    return postClan('war/result', {
-      mirrorId: item.mirrorId,
-      attackId: item.attackId,
-      stars: item.stars
-    }).then(function (res) {
-      outboxBusy = false;
-      if (res.ok === true) {
-        const rest = readOutbox().filter(function (e) { return e.attackId !== item.attackId; });
+    const myGen = outboxGen;
+    let finished = false;
+    const finish = function () {
+      if (finished) return;
+      finished = true;
+      if (myGen === outboxGen) outboxBusy = false;
+    };
+    const step = function () {
+      if (myGen !== outboxGen) return Promise.resolve();
+      list = readOutbox(me);
+      if (!list.length) return Promise.resolve();
+      const item = list[0];
+      const drop = function () {
+        const rest = readOutbox(me).filter(function (e) { return e.attackId !== item.attackId; });
         writeOutbox(rest);
+      };
+      if (!item.ticketId) {
+        drop();
+        toast(Clan.errorText('bad_ticket'), 'bad', '#i-x');
         try { refresh({ force: true }); } catch (e) { /* ignore */ }
-        return Clan.flushOutbox();
+        return step();
       }
-      if (!res.offline && res.error !== 'offline') {
-        const rest = readOutbox().filter(function (e) { return e.attackId !== item.attackId; });
-        writeOutbox(rest);
-        return Clan.flushOutbox();
-      }
-      return null;
-    }, function () { outboxBusy = false; return null; });
+      const payload = {
+        mirrorId: item.mirrorId,
+        attackId: item.attackId,
+        stars: Math.max(0, Math.min(3, safeNonNeg(item.stars))),
+        ticketId: String(item.ticketId)
+      };
+      if (item.matchId) payload.matchId = String(item.matchId);
+      if (item.seasonId) payload.seasonId = String(item.seasonId);
+      return postClan('war/result', payload).then(function (res) {
+        if (myGen !== outboxGen) return;
+        if (res.ok === true) {
+          drop();
+          try { refresh({ force: true }); } catch (e) { /* ignore */ }
+          return step();
+        }
+        const kind = resultOutcomeClass(res);
+        if (kind === 'drop_final') {
+          drop();
+          toast(Clan.errorText(res.error || 'error'), 'bad', '#i-x');
+          try { refresh({ force: true }); } catch (e) { /* ignore */ }
+          return step();
+        }
+        return null;
+      }, function () {
+        return null;
+      });
+    };
+    return step().then(function () { finish(); }, function () { finish(); });
   };
 
   /* Вызывается боем при завершении клановой войны (см. battle.js finish). */
   Clan.onBattleFinished = function (res, war) {
     if (!war || !war.mirrorId) return Promise.resolve({ ok: false, error: 'bad_war' });
     const stars = Math.max(0, Math.min(3, Math.floor(Number(res && res.stars) || 0)));
+    const ticketId = war.ticketId != null ? String(war.ticketId) : '';
+    if (!ticketId) {
+      toast(Clan.errorText('bad_ticket'), 'bad', '#i-x');
+      try { refresh({ force: true }); } catch (e) { /* ignore */ }
+      return Promise.resolve({ ok: false, error: 'bad_ticket' });
+    }
     const payload = {
       mirrorId: String(war.mirrorId),
       attackId: newAttackId(),
-      stars: stars
+      stars: stars,
+      ticketId: ticketId
     };
-    const C = sky().Cloud;
-    const playerKey = C && C.playerKey ? String(C.playerKey) : '';
+    const matchId = war.matchId ? String(war.matchId) : '';
+    const seasonId = war.seasonId ? String(war.seasonId) : '';
+    if (matchId) payload.matchId = matchId;
+    if (seasonId) payload.seasonId = seasonId;
+    const playerKey = currentPlayerKey();
+    const outboxItem = {
+      playerKey: playerKey,
+      mirrorId: payload.mirrorId,
+      attackId: payload.attackId,
+      stars: stars,
+      ticketId: ticketId,
+      matchId: matchId,
+      seasonId: seasonId
+    };
     return postClan('war/result', payload).then(function (out) {
       if (out.ok === true) {
-        const pts = Math.max(0, Math.floor(Number(out.points) || 0));
-        try {
-          if (sky().UI && sky().UI.toast) {
-            sky().UI.toast(out.duplicate ? 'Бой уже учтён в войне'
-              : ('Вклад в войну: +' + pts + ' ' + (pts === 1 ? 'очко' : (pts >= 2 && pts <= 4 ? 'очка' : 'очков'))),
-              pts > 0 ? 'good' : 'bad', '#i-swords');
-          }
-        } catch (e) { /* ignore */ }
+        const pts = safeNonNeg(out.points);
+        toast(out.duplicate ? 'Бой уже учтён в войне'
+          : ('Вклад в войну: +' + pts + ' ' + (pts === 1 ? 'очко' : (pts >= 2 && pts <= 4 ? 'очка' : 'очков'))),
+          pts > 0 ? 'good' : 'bad', '#i-swords');
         try { refresh({ force: true }); } catch (e) { /* ignore */ }
         return out;
       }
-      if (out.offline) {
-        queueOutbox({ playerKey: playerKey, mirrorId: payload.mirrorId, attackId: payload.attackId, stars: stars });
-        try {
-          if (sky().UI && sky().UI.toast) sky().UI.toast('Нет связи — результат войны отправится позже', 'bad', '#i-clock');
-        } catch (e) { /* ignore */ }
+      const kind = resultOutcomeClass(out);
+      if (kind === 'retry') {
+        queueOutbox(outboxItem);
+        if (out.offline || out.status === 0) {
+          toast('Нет связи — результат войны отправится позже', 'bad', '#i-clock');
+        } else {
+          toast(Clan.errorText(out.error), 'bad', '#i-x');
+        }
       } else {
-        try {
-          if (sky().UI && sky().UI.toast) sky().UI.toast(Clan.errorText(out.error), 'bad', '#i-x');
-        } catch (e) { /* ignore */ }
+        toast(Clan.errorText(out.error), 'bad', '#i-x');
+        try { refresh({ force: true }); } catch (e) { /* ignore */ }
       }
       return out;
+    }, function () {
+      queueOutbox(outboxItem);
+      toast('Нет связи — результат войны отправится позже', 'bad', '#i-clock');
+      return { ok: false, error: 'offline', offline: true, status: 0 };
     });
   };
 
   /* ---------- сводка для профиля/хаба ---------- */
+
+  function lastWarKey(lw) {
+    if (!lw || typeof lw !== 'object') return '';
+    return String(lw.seasonId || '') + '|' + String(lw.at || 0) + '|' + String(lw.outcome || '');
+  }
+  function isLastWarSeen(lw) {
+    const k = lastWarKey(lw);
+    if (!k) return true;
+    try {
+      if (!root.localStorage) return true;
+      const seen = root.localStorage.getItem(LAST_WAR_SEEN_PREFIX + currentPlayerKey());
+      return seen === k;
+    } catch (e) { return true; }
+  }
+  Clan.lastWarKey = lastWarKey;
+  Clan.markLastWarSeen = function (lw) {
+    const k = lastWarKey(lw);
+    if (!k) return false;
+    try {
+      if (!root.localStorage) return false;
+      root.localStorage.setItem(LAST_WAR_SEEN_PREFIX + currentPlayerKey(), k);
+      return true;
+    } catch (e) { return false; }
+  };
 
   Clan.state = function () { return data; };
   Clan.loaded = function () { return loaded; };
   Clan.loading = function () { return loading; };
   Clan.error = function () { return error; };
   Clan.authAvailable = function () { return !!authPayload(); };
+  Clan.serverOffset = function () { return serverOffset; };
+  Clan.now = function () { return Date.now() - serverOffset; };
 
   Clan.summary = function () {
-    if (!data) return { loaded: false, inClan: false };
+    if (!data) return { loaded: false, inClan: false, invites: 0, applications: 0, lastWar: null, lastWarSeen: true };
+    const invites = Array.isArray(data.invites) ? data.invites.length : 0;
     const c = data.clan;
-    if (!c) return { loaded: true, inClan: false, applications: 0 };
+    if (!c) return { loaded: true, inClan: false, invites: invites, applications: 0, lastWar: null, lastWarSeen: true };
     const war = data.war || {};
     const match = war.match || null;
+    const lw = data.lastWar || null;
     return {
       loaded: true,
       inClan: true,
@@ -444,14 +821,16 @@
       tag: c.tag,
       role: data.role || 'member',
       members: c.members ? c.members.length : 0,
-      maxMembers: c.maxMembers || MAX_MEMBERS,
-      rating: c.rating || 0,
-      applications: (data.applications || []).length,
+      maxMembers: safeNonNeg(c.maxMembers) || MAX_MEMBERS,
+      rating: safeNonNeg(c.rating),
+      applications: Array.isArray(data.applications) ? data.applications.length : 0,
+      invites: invites,
       warEntered: !!war.entered,
       warMatched: !!(match && !match.finalized),
       warWaiting: !!war.waiting,
-      warEndsAt: war.endsAt || 0,
-      lastWar: data.lastWar || null
+      warEndsAt: safeNonNeg(war.endsAt),
+      lastWar: lw,
+      lastWarSeen: lw ? isLastWarSeen(lw) : true
     };
   };
 
@@ -475,7 +854,10 @@
   Clan.errorText = function (code) {
     const map = {
       unauthorized: 'Нужен вход в облако',
+      bad_auth: 'Ошибка авторизации — войди в облако заново',
       offline: 'Нет связи с сервером',
+      timeout: 'Сервер не ответил — проверь связь и попробуй ещё раз',
+      abort: 'Запрос отменён — попробуй ещё раз',
       not_in_clan: 'Ты не в клане',
       already_in_clan: 'Ты уже в клане',
       already_applied: 'Заявка уже отправлена',
@@ -486,13 +868,16 @@
       name_taken: 'Клан с таким названием уже есть',
       need_citadel: 'Нужна Цитадель 4',
       need_gems: 'Нужно 50 алмазов',
+      payment_failed: 'Не удалось списать алмазы — попробуй позже',
+      write_failed: 'Не удалось сохранить данные — попробуй позже',
+      not_found: 'Не найдено',
       bad_name: 'Название: 3–24 символа, буквы/цифры/пробел/дефис',
       bad_tag: 'Тег: 2–5 букв или цифр',
       bad_description: 'Описание до 160 символов',
       name_forbidden: 'Это название запрещено',
       tag_forbidden: 'Этот тег запрещён',
       tag_reserved: 'Этот тег зарезервирован',
-      description_forbidden: 'В описании запрещённые слова или ссылки',
+      description_forbidden: 'В описании запрещены слова или ссылки',
       bad_application: 'Сообщение заявки содержит запрещённые слова или ссылки',
       bad_message: 'Сообщение пустое или слишком длинное',
       message_forbidden: 'В чате запрещены ссылки и мат',
@@ -500,10 +885,13 @@
       profile_cooldown: 'Название и тег можно менять раз в 7 дней',
       not_officer: 'Нужны права офицера',
       not_leader: 'Только лидер может это сделать',
+      officers_full: 'Достигнут лимит офицеров (12)',
+      bad_role: 'Недопустимая роль',
       cannot_kick_leader: 'Лидера нельзя исключить',
       cannot_change_leader: 'Роль лидера не меняется',
       cannot_kick_self: 'Нельзя исключить себя',
       not_allowed: 'Недостаточно прав',
+      bad_target: 'Нельзя выбрать этого игрока',
       leader_cannot_leave: 'Сначала передай лидерство или распусти клан',
       war_active: 'Нельзя во время активной войны',
       cooldown: 'Подожди перед вступлением в клан',
@@ -517,22 +905,63 @@
       not_in_war: 'Клан не участвует в войне',
       not_in_roster: 'Ты не в списке участников войны',
       war_disabled: 'Войны кланов временно отключены',
+      not_configured: 'Сервис кланов не настроен на сервере',
+      clans_disabled: 'Кланы временно отключены',
       attack_limit: 'На сегодня лимит атак исчерпан',
       pair_limit: 'Это зеркало уже атаковано сегодня',
       mirror_limit: 'Это зеркало уже атаковали слишком много раз',
       mirror_not_found: 'Зеркало не найдено',
+      bad_ticket: 'Бой войны не подтверждён — обнови состояние',
+      ticket_expired: 'Время билета войны истекло — обнови состояние',
+      bad_attack_id: 'Некорректный идентификатор атаки',
       application_not_found: 'Заявка не найдена',
       member_not_found: 'Участник не найден',
       invite_not_found: 'Приглашение уже неактуально',
+      invite_expired: 'Приглашение устарело',
+      invite_self: 'Нельзя пригласить себя',
+      invite_disabled: 'Приглашения временно недоступны',
+      invite_cooldown: 'Подожди перед новым приглашением',
+      invite_flagged: 'Игроку недоступны приглашения',
+      ambiguous_name: 'Найдено несколько игроков с таким именем — уточни имя',
       player_not_found: 'Игрок с таким именем не найден',
       player_in_clan: 'Игрок уже состоит в клане',
       already_invited: 'Этому игроку уже отправлено приглашение',
       invites_full: 'Слишком много активных приглашений',
       bad_mirror: 'Не удалось открыть зеркало боя',
-      battle_unavailable: 'Бой сейчас недоступен'
+      battle_unavailable: 'Бой сейчас недоступен',
+      invalid_save: 'Сохранение недоступно — войди в игру заново',
+      reward_error: 'Не удалось начислить награду — попробуй позже',
+      duplicate: 'Действие уже выполнено',
+      bad_json: 'Некорректный запрос',
+      too_large: 'Слишком большой запрос',
+      method_not_allowed: 'Метод запроса не поддерживается',
+      error: 'Не удалось выполнить действие'
     };
-    return map[String(code || '')] || 'Не удалось выполнить действие';
+    const key = String(code || '');
+    if (map[key]) return map[key];
+    if (key.indexOf('invite_') === 0) return 'Не удалось отправить приглашение';
+    if (/^http_5\d\d$/.test(key)) return 'Ошибка сервера — попробуй позже';
+    if (/^http_4\d\d$/.test(key)) return 'Ошибка запроса — обнови состояние';
+    return 'Не удалось выполнить действие';
   };
+
+  function resetRuntime() {
+    refreshGen += 1;
+    outboxGen += 1;
+    data = null;
+    loaded = false;
+    loading = false;
+    error = '';
+    searchCache = null;
+    ratingCache = null;
+    ratingInflight = null;
+    ratingAt = 0;
+    lastRefreshAt = 0;
+    inflight = null;
+    outboxBusy = false;
+    serverOffset = 0;
+    clearOutboxStorage();
+  }
 
   Clan.bind = function () {
     if (bound) return;
@@ -549,18 +978,38 @@
         Bus.on('cloud:status', maybeInitialRefresh);
         Bus.on('save:status', maybeInitialRefresh);
         Bus.on('scene:changed', function (name) {
-          if (name === 'village' && authPayload()) refreshIfStale(30000);
+          if (name === 'village' && authPayload()) {
+            refreshIfStale(30000);
+            try { Clan.flushOutbox(); } catch (e) { /* ignore */ }
+          }
         });
         Bus.on('game:reset', function () {
-          data = null; loaded = false; error = ''; searchCache = null; ratingCache = null;
+          resetRuntime();
           emitChanged();
         });
-        Bus.on('online', function () { if (authPayload() && loaded) refresh({ force: true }); });
+        Bus.on('online', function () {
+          if (!authPayload()) return;
+          try { Clan.flushOutbox(); } catch (e) { /* ignore */ }
+          if (loaded) refresh({ force: true });
+        });
       }
     } catch (e) { /* ignore */ }
     if (root.addEventListener) {
-      try { root.addEventListener('online', function () { if (authPayload()) Clan.flushOutbox(); }); } catch (e) { /* ignore */ }
+      try {
+        root.addEventListener('online', function () {
+          if (authPayload()) Clan.flushOutbox();
+        });
+      } catch (e) { /* ignore */ }
     }
+    try {
+      const doc = root.document;
+      if (doc && typeof doc.addEventListener === 'function') {
+        doc.addEventListener('visibilitychange', function () {
+          if (doc.hidden) return;
+          if (authPayload()) Clan.flushOutbox();
+        });
+      }
+    } catch (e) { /* ignore */ }
     /* Первичная загрузка после инициализации облака. */
     try {
       if (typeof setTimeout === 'function') {
@@ -570,8 +1019,11 @@
   };
 
   Clan._resetForTests = function () {
+    refreshGen += 1;
+    outboxGen += 1;
     data = null; loaded = false; loading = false; error = '';
-    searchCache = null; ratingCache = null; lastRefreshAt = 0; inflight = null; outboxBusy = false;
+    searchCache = null; ratingCache = null; ratingInflight = null; ratingAt = 0;
+    lastRefreshAt = 0; inflight = null; outboxBusy = false; serverOffset = 0;
   };
   Clan._OUTBOX_KEY = OUTBOX_KEY;
   Clan._MAX_WAR_ROSTER = MAX_WAR_ROSTER;

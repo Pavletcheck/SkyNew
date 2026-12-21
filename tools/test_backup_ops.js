@@ -174,6 +174,59 @@ function makeDataFixture(dir, mutate) {
   fs.mkdirSync(path.join(dir, 'analytics'), { recursive: true });
   fs.writeFileSync(path.join(dir, 'analytics', '2026-12-18.jsonl'),
     JSON.stringify({ ts: 1, name: 'session_start', props: {} }) + '\n');
+  /* Кланы: валидные клан/сезон/meta (DATA_DIR/clans). */
+  writeJson(path.join(dir, 'clans', 'clans', 'c_aaaa1111.json'), {
+    version: 1, id: 'c_aaaa1111', name: 'Тестовые Волки', tag: 'TWLF',
+    nameKey: 'тестовые волки', tagKey: 'TWLF', description: 'Клан для бэкапа',
+    joinMode: 'applications', createdAt: 1765000000000, updatedAt: 1765000000000,
+    rating: 1000, wars: 0, wins: 0, losses: 0,
+    members: [
+      { id: 'm_a1', player: player, name: 'Тест', role: 'leader', joinedAt: 1, lastChatAt: 0 },
+      { id: 'm_a2', player: 'vk:555', name: 'Легаси', role: 'member', joinedAt: 2, lastChatAt: 0 }
+    ],
+    applications: [], invites: [], chat: [], history: []
+  });
+  writeJson(path.join(dir, 'clans', 'clans', 'c_bbbb2222.json'), {
+    version: 1, id: 'c_bbbb2222', name: 'Второй Клан', tag: 'TWO2',
+    nameKey: 'второй клан', tagKey: 'TWO2', description: '', joinMode: 'applications',
+    createdAt: 1765000000001, updatedAt: 1765000000001,
+    rating: 1000, wars: 0, wins: 0, losses: 0,
+    members: [
+      { id: 'm_b1', player: 'vk:777', name: 'Лидер2', role: 'leader', joinedAt: 1, lastChatAt: 0 },
+      { id: 'm_b2', player: 'vk:778', name: 'Офицер2', role: 'officer', joinedAt: 2, lastChatAt: 0 }
+    ],
+    applications: [], invites: [], chat: [], history: []
+  });
+  writeJson(path.join(dir, 'clans', 'seasons', 's20261215.json'), {
+    version: 1, seasonId: 's20261215', startsAt: 1765000000000, endsAt: 1766000000000,
+    ended: false, endedAt: 0, matchSeq: 1,
+    entries: {
+      c_aaaa1111: { clanId: 'c_aaaa1111', enteredAt: 1765000000000, matchId: 'w_ab12cd34',
+        roster: [{ memberId: 'm_a1', player: player, name: 'Тест' }, { memberId: 'm_a2', player: 'vk:555', name: 'Легаси' }] },
+      c_bbbb2222: { clanId: 'c_bbbb2222', enteredAt: 1765000000000, matchId: 'w_ab12cd34',
+        roster: [{ memberId: 'm_b1', player: 'vk:777', name: 'Лидер2' }, { memberId: 'm_b2', player: 'vk:778', name: 'Офицер2' }] }
+    },
+    matches: [{
+      id: 'w_ab12cd34', aClanId: 'c_aaaa1111', bClanId: 'c_bbbb2222',
+      startedAt: 1765000000000, finishedAt: 0, finalized: false, winner: null,
+      pointsA: 0, pointsB: 0, matchSeq: 1,
+      rosters: {
+        a: [{ memberId: 'm_a1', player: player, name: 'Тест', mirrorId: 'd_1' },
+            { memberId: 'm_a2', player: 'vk:555', name: 'Легаси', mirrorId: 'd_2' }],
+        b: [{ memberId: 'm_b1', player: 'vk:777', name: 'Лидер2', mirrorId: 'd_3' },
+            { memberId: 'm_b2', player: 'vk:778', name: 'Офицер2', mirrorId: 'd_4' }]
+      },
+      mirrors: {
+        a: [{ mirrorId: 'd_1', player: player, name: 'Тест', th: 4, buildings: [{ type: 'citadel', x: 1, y: 1, level: 4 }] }],
+        b: [{ mirrorId: 'd_3', player: 'vk:777', name: 'Лидер2', th: 4, buildings: [{ type: 'citadel', x: 1, y: 1, level: 4 }] }]
+      },
+      participants: { [player]: { side: 'a' }, 'vk:777': { side: 'b' } },
+      attackIds: {}, mirrorDay: {}, log: [], rewards: {}
+    }]
+  });
+  writeJson(path.join(dir, 'clans', 'meta.json'), {
+    version: 1, cooldowns: { 'vk:999': 1765000000000 }
+  });
   if (mutate) mutate(dir);
   return { player, token };
 }
@@ -249,9 +302,12 @@ async function main() {
     check('backup.sh: sha256 совпадает с файлом', shaText.indexOf(hash) === 0 &&
       shaText.indexOf(path.basename(archive)) >= 0, { hash, shaText: shaText.trim() });
     const listing = listArchive(archive);
-    check('backup.sh: архив содержит данные и исключает tmp/мусор',
+    check('backup.sh: архив содержит данные (включая clans) и исключает tmp/мусор',
       listing.indexOf('orders.json') >= 0 && listing.indexOf('cloud/tokens.json') >= 0 &&
         listing.indexOf('analytics/2026-12-18.jsonl') >= 0 &&
+        listing.indexOf('clans/clans/c_aaaa1111.json') >= 0 &&
+        listing.indexOf('clans/seasons/s20261215.json') >= 0 &&
+        listing.indexOf('clans/meta.json') >= 0 &&
         listing.indexOf('.tmp-') < 0 && listing.indexOf('.health-') < 0 &&
         listing.indexOf('.DS_Store') < 0,
       listing.slice(0, 500));
@@ -293,6 +349,35 @@ async function main() {
     const rEmpty = runBash(bash, path.join(DEPLOY, 'restore_check.sh'), ['--archive', emptyArchive], {});
     check('restore_check: пустой/легаси архив -> exit 0', rEmpty.status === 0,
       { status: rEmpty.status, out: rEmpty.stdout, err: rEmpty.stderr });
+  }
+
+  /* DATA_DIR только с кланами: HAS_DATA видит clans/**, пустые orders не добавляются. */
+  {
+    const clansOnly = tmpDir('skynew-clans-only-');
+    const clansOnlyBkp = tmpDir('skynew-clans-only-bkp-');
+    writeJson(path.join(clansOnly, 'clans', 'clans', 'c_only0001.json'), {
+      version: 1, id: 'c_only0001', name: 'Один Клан', tag: 'ONE1',
+      nameKey: 'один клан', tagKey: 'ONE1',
+      members: [{ id: 'm_1', player: 'vk:12345', name: 'Лидер', role: 'leader' }],
+      applications: [], invites: [], chat: []
+    });
+    const bClansOnly = runBash(bash, path.join(DEPLOY, 'backup.sh'), [], {
+      DATA_DIR: clansOnly, BACKUP_DIR: clansOnlyBkp
+    });
+    const coNames = fs.readdirSync(clansOnlyBkp).filter((n) => /\.tar\.gz$/.test(n));
+    const coArch = coNames.length ? path.join(clansOnlyBkp, coNames[0]) : '';
+    const coListing = coArch ? listArchive(coArch) : '';
+    check('backup.sh: clans/** учитывается в HAS_DATA (без пустых orders/players)',
+      bClansOnly.status === 0 && coListing.indexOf('clans/clans/c_only0001.json') >= 0 &&
+        coListing.indexOf('orders.json') < 0,
+      { status: bClansOnly.status, err: bClansOnly.stderr, listing: coListing.slice(0, 300) });
+    if (coArch) {
+      const rCo = runBash(bash, path.join(DEPLOY, 'restore_check.sh'), ['--archive', coArch], {});
+      check('restore_check: архив только с кланами -> exit 0', rCo.status === 0,
+        { status: rCo.status, out: rCo.stdout, err: rCo.stderr });
+    }
+    try { fs.rmSync(clansOnly, { recursive: true, force: true }); } catch (e) { /* ignore */ }
+    try { fs.rmSync(clansOnlyBkp, { recursive: true, force: true }); } catch (e) { /* ignore */ }
   }
 
   /* ================= 3. restore_check: семантические нарушения ================= */
@@ -365,6 +450,83 @@ async function main() {
       doc.seq = 1;
       writeJson(file, doc);
     }), 'seq');
+
+  /* Кланы: backup и restore_check должны ловить битые структуры и инварианты. */
+  function expectBackupClanFail(label, mutate, pattern) {
+    const dir = tmpDir('skynew-bkp-clan-' + label + '-');
+    const bdir = tmpDir('skynew-bkp-clan-out-');
+    makeDataFixture(dir, mutate);
+    const res = runBash(bash, path.join(DEPLOY, 'backup.sh'), [], { DATA_DIR: dir, BACKUP_DIR: bdir });
+    const out = (res.stderr || '') + (res.stdout || '');
+    check('backup.sh (' + label + '): плохие данные клана -> fail',
+      res.status !== 0 && new RegExp(pattern, 'i').test(out),
+      { status: res.status, out: res.stdout, err: res.stderr });
+    const archives = fs.existsSync(bdir) ? fs.readdirSync(bdir).filter((n) => /\.tar\.gz$/.test(n)) : [];
+    check('backup.sh (' + label + '): архив не публикуется при ошибке', archives.length === 0, archives);
+    try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { /* ignore */ }
+    try { fs.rmSync(bdir, { recursive: true, force: true }); } catch (e) { /* ignore */ }
+  }
+  function expectedRestoreClanFail(label, mutate, pattern) {
+    const dir = tmpDir('skynew-manual-clan-' + label + '-');
+    const outDir = tmpDir('skynew-manual-clan-arch-');
+    makeDataFixture(dir, mutate);
+    const ar = path.join(outDir, 'skynew-pay-20261218-000000.tar.gz');
+    const made = makeArchive(dir, ar);
+    if (!made) {
+      check('restore_check (' + label + '): ручной архив создан', false);
+      try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { /* ignore */ }
+      try { fs.rmSync(outDir, { recursive: true, force: true }); } catch (e) { /* ignore */ }
+      return;
+    }
+    const r = runBash(bash, path.join(DEPLOY, 'restore_check.sh'), ['--archive', ar], {});
+    check('restore_check (' + label + '): ошибка и ненулевой код',
+      r.status !== 0 && new RegExp(pattern, 'i').test((r.stderr || '') + (r.stdout || '')),
+      { status: r.status, out: r.stdout, err: r.stderr });
+    try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { /* ignore */ }
+    try { fs.rmSync(outDir, { recursive: true, force: true }); } catch (e) { /* ignore */ }
+  }
+  const mutateBrokenClanJson = (d) => {
+    fs.writeFileSync(path.join(d, 'clans', 'clans', 'c_broken.json'), '{broken json');
+  };
+  const mutateTwoLeaders = (d) => {
+    const file = path.join(d, 'clans', 'clans', 'c_aaaa1111.json');
+    const rec = JSON.parse(fs.readFileSync(file, 'utf8'));
+    rec.members[1].role = 'leader';
+    writeJson(file, rec);
+  };
+  const mutateBrokenMatchRef = (d) => {
+    const file = path.join(d, 'clans', 'seasons', 's20261215.json');
+    const rec = JSON.parse(fs.readFileSync(file, 'utf8'));
+    rec.entries.c_aaaa1111.matchId = 'w_missing99';
+    writeJson(file, rec);
+  };
+  const mutateBadPlayerKey = (d) => {
+    const file = path.join(d, 'clans', 'clans', 'c_aaaa1111.json');
+    const rec = JSON.parse(fs.readFileSync(file, 'utf8'));
+    rec.members[0].player = 'web:ZZZ';
+    writeJson(file, rec);
+  };
+  expectBackupClanFail('битый JSON клана', mutateBrokenClanJson, 'битый JSON|clans');
+  expectedRestoreClanFail('битый JSON клана', mutateBrokenClanJson, 'JSON|clans');
+  expectBackupClanFail('дубль лидера', mutateTwoLeaders, 'leader|clans');
+  expectedRestoreClanFail('дубль лидера', mutateTwoLeaders, 'leader');
+  expectBackupClanFail('битая ссылка matchId', mutateBrokenMatchRef, 'match|clans/seasons');
+  expectedRestoreClanFail('битая ссылка matchId', mutateBrokenMatchRef, 'match');
+  expectBackupClanFail('некорректный player-ключ', mutateBadPlayerKey, 'player|clans');
+  expectedRestoreClanFail('некорректный player-ключ', mutateBadPlayerKey, 'player');
+  expectedRestoreClanFail('игрок в двух кланах', (d) => {
+    const file = path.join(d, 'clans', 'clans', 'c_bbbb2222.json');
+    const rec = JSON.parse(fs.readFileSync(file, 'utf8'));
+    rec.members[0].player = 'web:' + 'a'.repeat(32);
+    writeJson(file, rec);
+  }, 'двух кланах|дубл');
+  expectedRestoreClanFail('дубль tagKey', (d) => {
+    const file = path.join(d, 'clans', 'clans', 'c_bbbb2222.json');
+    const rec = JSON.parse(fs.readFileSync(file, 'utf8'));
+    rec.tagKey = 'TWLF';
+    rec.tag = 'TWLF';
+    writeJson(file, rec);
+  }, 'tagKey');
 
   /* Битый JSON в архиве (создаём архив вручную, минуя валидатор backup). */
   {

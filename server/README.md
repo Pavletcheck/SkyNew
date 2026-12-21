@@ -21,6 +21,7 @@
 server/
   payments.js      # HTTP-сервер, роутер, хранилище (запускается напрямую)
   pvp.js           # реальные ПвП-атаки: GCM-токены, record.pvp, кубки
+  clans.js         # кланы, заявки/приглашения, чат, рейтинг, сезонные войны и билеты
   cloud.js         # облачные сейвы, ревизии, выдача покупок
   analytics.js     # приём /e и серверные события (purchase/refund/charge/...)
   time.js          # серверное время: Москва UTC+3, день/ISO-неделя
@@ -48,6 +49,7 @@ server/
     orders.json    # журнал заказов VK (источник истины)
     web.json       # журнал Prodamus: orders/pending/subscriptions
     cloud/         # облачные сейвы: tokens.json + <sha256(player)>.json
+    clans/         # кланы: clans/<id>.json, seasons/<seasonId>.json, meta.json
   cloud.js         # хранилище облачных сейвов, ревизии, выдача покупок
 tools/
   test_payments.js # тесты VK: node tools/test_payments.js
@@ -100,8 +102,8 @@ node --env-file=server/.env server/payments.js
 
 Для VPS (reg.ru и любой другой) есть готовый набор: `server/deploy/`
 с Caddy, systemd-юнитом и идемпотентным `install.sh`. Caddy отдаёт статику
-игры из `/var/www/skynew`, а `/vk/*`, `/pay/*`, `/health`, `/static/*`
-проксирует на `127.0.0.1:8787`. Полная инструкция —
+игры из `/var/www/skynew`, а `/vk/*`, `/pay/*`, `/clan/*`, `/health`,
+`/static/*` проксирует на `127.0.0.1:8787`. Полная инструкция —
 [`server/deploy/README.md`](deploy/README.md).
 
 Кратко, из корня проекта:
@@ -143,13 +145,17 @@ ops-скрипты в `/usr/local/sbin/`, распаковывает игру в
 
 Бэкапы: `/usr/local/sbin/skynew-backup.sh` → `/var/backups/skynew-pay`
 (tar.gz + sha256, ротация 14 дней, офсайт через `BACKUP_REMOTE`/rsync);
-`/usr/local/sbin/skynew-restore-check.sh` проверяет свежий архив во
-временном каталоге. Healthcheck: `skynew-healthcheck.timer` каждые 5 минут
+скрипт включает `DATA_DIR/clans/**` и проверяет структуру кланов/сезонов
+перед упаковкой, `/usr/local/sbin/skynew-restore-check.sh` проверяет свежий
+архив во временном каталоге (включая клановые инварианты: уникальные
+nameKey/tagKey, один лидер, валидные player-ключи, ссылки matchId).
+Healthcheck: `skynew-healthcheck.timer` каждые 5 минут
 (`/usr/local/sbin/skynew-healthcheck.sh`, алерт через `ALERT_WEBHOOK_URL`).
-Kill switch: `KILL_VK_PAYMENTS=1` / `KILL_WEB_PAYMENTS=1`. Публичные
-эндпоинты: `/time`, `/leaderboard`, `/payments/status`; `/health` проверяет
-запись `DATA_DIR` и свободное место (`MIN_FREE_MB`, ошибки
-`data_dir_unwritable`/`disk_low`).
+Kill switch: `KILL_VK_PAYMENTS=1` / `KILL_WEB_PAYMENTS=1`, для кланов —
+`CLANS_DISABLED=1` / `CLAN_WAR_DISABLED=1`. Публичные
+эндпоинты: `/time`, `/leaderboard`, `/payments/status`, `/clan/list`,
+`/clan/rating`, `/clan/season`; `/health` проверяет запись `DATA_DIR` и
+свободное место (`MIN_FREE_MB`, ошибки `data_dir_unwritable`/`disk_low`).
 
 Без архива игры (`GAME_ARCHIVE`/`GAME_DIR`) скрипт ставит только API и
 предупреждает, что статика не установлена — установка не падает. Вручную
@@ -175,6 +181,8 @@ Kill switch: `KILL_VK_PAYMENTS=1` / `KILL_WEB_PAYMENTS=1`. Публичные
 | `PVP_TOKEN_SECRET` | — | Секрет шифрования PvP-токенов соперника (AES-256-GCM). Пусто — берётся `VK_APP_SECRET`/`PRODAMUS_SECRET` или случайный секрет процесса. |
 | `KILL_VK_PAYMENTS` | `0` | `1` — kill switch новых VK-платежей: `chargeable` отклоняется VK-совместимым `error` (200, `critical:false`), `refunded` и облако продолжают работать. |
 | `KILL_WEB_PAYMENTS` | `0` | `1` — kill switch новых Prodamus-платежей: `/pay/link` → `503 {ok:false,error:"payments_disabled"}`; webhook уже созданных платежей/возвратов и `/pay/purchases` работают. |
+| `CLANS_DISABLED` | `0` | `1` — аварийно отключить все `/clan/*`: маршруты отвечают `503 {ok:false,error:"clans_disabled"}` (данные в `DATA_DIR/clans` не удаляются). |
+| `CLAN_WAR_DISABLED` | `0` | `1` — отключить только войны кланов: `/clan/state` показывает `war.warDisabled:true`, `/clan/war/enter|target|result` → `503 {ok:false,error:"war_disabled"}`; кланы/чат/рейтинг работают. |
 | `TELEGRAM_BOT_TOKEN` | — | Токен игрового Telegram-бота из @BotFather для проверки `initData` Mini Apps. Без него `/tg/auth` и `tg:`-авторизация отвечают `503 not_configured`. Только сервер, в клиент не попадает. |
 | `TELEGRAM_AUTH_MAX_AGE_SEC` | `86400` | Максимальный возраст `auth_date` в `initData` (секунды) для Telegram Mini Apps. |
 | `MIN_FREE_MB` | `64` | Минимальный свободный объём диска для `/health`. Меньше — `503 {ok:false,error:"disk_low",freeMb,minFreeMb}`. |
@@ -448,6 +456,42 @@ IP) и лениво подключает `server/economy.js`: если моду�
 `handleEconomyRequest(req, res, url, config, cloud, store, cors)` вернул
 `true` — ответ уже отправлен, иначе `404 not_found`.
 
+### Кланы и войны кланов (`/clan/*`)
+
+Обработчик — `server/clans.js` (монтируется в `payments.js`, лимит
+120/мин на IP). Авторизация — как у `/save/*` и `/pvp/*`: web
+(`player`+`token`), VK (`vk_*`+`sign`) или Telegram (`tg.initData`);
+player-ключи и токены наружу не отдаются. Публичные `GET /clan/list`,
+`GET /clan/rating`, `GET /clan/season`; остальные маршруты — `POST` JSON:
+`/clan/state|create|apply|accept|reject|invite|invite-accept|invite-decline|leave|kick|role|transfer|disband|settings|chat|war/enter|war/cancel|war/target|war/result`.
+
+Хранение — `DATA_DIR/clans`: `clans/<clanId>.json` (состав, роли, заявки,
+приглашения, чат, история), `seasons/<seasonId>.json` (пары, зеркала,
+очки, награды, билеты) и `meta.json` (кулдауны входа/выхода).
+
+Ограничения: до 100 участников и 12 офицеров в клане; название от 3 до 24
+символов и тег 2–5; создание — Цитадель 4 и 50 алмазов. Заявок — до 50 на
+клан и 3 активных на игрока; чат — сообщения до 200 символов, не чаще
+одного в 1.5с, история 50 последних, ссылки/контакты/`<>`/мат запрещены
+(включая разделители внутри ссылок). Выход/исключение — кулдаун 24ч
+(проверяется и при `apply`, `accept`, `invite-accept`). Название и тег
+меняются раз в 7 дней и только при реальной смене; описание — отдельно и
+атомарно. Во время активной войны запрещены leave/kick/disband, а
+удаление клана помечает матч `voided` без начисления поражения сопернику.
+Война длится 10 дней: до 20 участников ростера, 5 атак в день на игрока,
+1 атака на зеркало в день на игрока и 10 атак на зеркало в день суммарно.
+`/clan/war/target` выдаёт одноразовый билет `ticketId` (`t_...`, TTL 2ч),
+`/clan/war/result` требует его и идемпотентен по `attackId`; ошибки
+`bad_ticket`/`ticket_expired`/`not_in_war`/`not_in_roster`/`pair_limit`/
+`attack_limit`/`mirror_limit`/`bad_stars`. Победа: +25 алмазов и склады на
+100% ёмкости участникам ростера, поражение: склады дозаполняются до 25%
+ёмкости (`max(текущий, floor(cap*0.25))`), рейтинг клана ±50/30, ничья
+рейтинг не меняет; аккаунты с `trust.suspicious` в ростер и награды не
+попадают. `/save/delete` полностью вычищает игрока из кланов, заявок,
+приглашений, чата, сезонов и наград (с передачей лидерства).
+
+### Серверные события аналитики
+
 ### Серверные события аналитики
 
 `server/analytics.js → appendServerEvent(config, name, props)` пишет
@@ -466,7 +510,7 @@ VK `chargeable`/`refunded` (`purchase`/`refund`), Prodamus
 (запросы с `X-Forwarded-For`/`X-Real-IP`/`Forwarded` считаются внешними).
 Снаружи Caddy отвечает на `/metrics` 404. Содержит: счётчики запросов по
 статусам и нормализованным эндпоинтам (`requests.byStatus`, `byEndpoint`,
-`errors5xx`, `conflict409`, `rateLimited429`), гистограмму/перцентили
+включая `/clan/*`, `errors5xx`, `conflict409`, `rateLimited429`), гистограмму/перцентили
 задержек (`latencyMs`), `eventLoopLagMs`, `memory`, `uptimeSeconds`,
 `cloud`/`analytics`/`data` (число и размеры сейвов/данных) и
 `backup.lastBackupAt`/`backupAgeSeconds` (если каталог бэкапов доступен).

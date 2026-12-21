@@ -101,7 +101,7 @@ ROOT=""
 if [ -d "$TMP_DIR/skynew-pay" ]; then
   ROOT="$TMP_DIR/skynew-pay"
 elif [ -f "$TMP_DIR/orders.json" ] || [ -f "$TMP_DIR/players.json" ] || \
-     [ -f "$TMP_DIR/web.json" ] || [ -d "$TMP_DIR/cloud" ]; then
+     [ -f "$TMP_DIR/web.json" ] || [ -d "$TMP_DIR/cloud" ] || [ -d "$TMP_DIR/clans" ]; then
   ROOT="$TMP_DIR"
 else
   FOUND=""
@@ -112,6 +112,9 @@ else
   if [ -z "$FOUND" ]; then
     FOUND="$(find "$TMP_DIR" -maxdepth 4 -type d -name cloud -print -quit 2>/dev/null || true)"
   fi
+  if [ -z "$FOUND" ]; then
+    FOUND="$(find "$TMP_DIR" -maxdepth 4 -type d -name clans -print -quit 2>/dev/null || true)"
+  fi
   if [ -n "$FOUND" ]; then
     if [ -d "$FOUND" ]; then
       ROOT="$(dirname -- "$FOUND")"
@@ -120,7 +123,7 @@ else
     fi
   fi
 fi
-[ -n "$ROOT" ] && [ -d "$ROOT" ] || die "в архиве не найден каталог данных (orders.json/players.json)"
+[ -n "$ROOT" ] && [ -d "$ROOT" ] || die "в архиве не найден каталог данных (orders.json/players.json/clans)"
 
 # 3. Семантическая проверка. Node — основной (он есть на сервере), python3 — fallback.
 if command -v node >/dev/null 2>&1; then
@@ -403,6 +406,209 @@ if (tokensPlayers) {
   if (hasWebSave) fail('cloud/tokens.json отсутствует, но есть web-сейвы');
 }
 
+/* ---------- clans: clans/*.json, seasons/*.json, meta.json ---------- */
+let clansCount = 0;
+let seasonsCount = 0;
+{
+  const PLAYER_KEY_RE = /^(?:web:[a-f0-9]{32}|vk:\d+|tg:\d{1,20})$/;
+  const isPlayerKey = (v) => typeof v === 'string' && PLAYER_KEY_RE.test(v);
+  const clansRoot = path.join(root, 'clans');
+  if (fs.existsSync(clansRoot)) {
+    if (!fs.statSync(clansRoot).isDirectory()) {
+      fail('clans: не каталог');
+    } else {
+      const clansDir = path.join(clansRoot, 'clans');
+      const seenClanIds = new Set();
+      const seenNameKeys = new Map();
+      const seenTagKeys = new Map();
+      const seenPlayers = new Map();
+      if (fs.existsSync(clansDir)) {
+        if (!fs.statSync(clansDir).isDirectory()) {
+          fail('clans/clans: не каталог');
+        } else {
+          const names = fs.readdirSync(clansDir).filter((n) => /\.json$/.test(n)).sort();
+          for (const name of names) {
+            const rel = 'clans/clans/' + name;
+            let rec;
+            try { rec = JSON.parse(fs.readFileSync(path.join(clansDir, name), 'utf8')); }
+            catch (e) { fail('невалидный JSON: ' + rel + ': ' + e.message); continue; }
+            if (!isPlain(rec)) { fail(rel + ': ожидается объект'); continue; }
+            clansCount += 1;
+            if (typeof rec.id !== 'string' || !rec.id.trim()) {
+              fail(rel + ': нет id');
+            } else if (seenClanIds.has(rec.id)) {
+              fail(rel + ': дубль id клана ' + rec.id);
+            } else {
+              seenClanIds.add(rec.id);
+            }
+            if (typeof rec.name !== 'string' || !rec.name.trim()) fail(rel + ': нет name');
+            if (typeof rec.tag !== 'string' || !rec.tag.trim()) fail(rel + ': нет tag');
+            const nameKey = typeof rec.nameKey === 'string' && rec.nameKey
+              ? rec.nameKey
+              : (typeof rec.name === 'string' ? rec.name.trim().toLowerCase() : '');
+            const tagKey = typeof rec.tagKey === 'string' && rec.tagKey
+              ? rec.tagKey
+              : (typeof rec.tag === 'string' ? rec.tag.trim().toUpperCase() : '');
+            if (!nameKey) fail(rel + ': не определить nameKey');
+            else if (seenNameKeys.has(nameKey)) {
+              fail('clans: дубль nameKey ' + nameKey + ' (' + seenNameKeys.get(nameKey) + ', ' + rel + ')');
+            } else seenNameKeys.set(nameKey, rel);
+            if (!tagKey) fail(rel + ': не определить tagKey');
+            else if (seenTagKeys.has(tagKey)) {
+              fail('clans: дубль tagKey ' + tagKey + ' (' + seenTagKeys.get(tagKey) + ', ' + rel + ')');
+            } else seenTagKeys.set(tagKey, rel);
+            if (!Array.isArray(rec.members)) {
+              fail(rel + ': members должен быть массивом');
+              continue;
+            }
+            let leaders = 0;
+            const inClan = new Set();
+            for (let i = 0; i < rec.members.length; i++) {
+              const m = rec.members[i];
+              const label = rel + ': member[' + i + ']';
+              if (!isPlain(m)) { fail(label + ' не объект'); continue; }
+              if (!isPlayerKey(m.player)) {
+                fail(label + ': некорректный player-ключ');
+              } else {
+                if (inClan.has(m.player)) fail(label + ': дубль игрока в клане');
+                inClan.add(m.player);
+                if (seenPlayers.has(m.player)) {
+                  fail('clans: игрок ' + m.player + ' состоит в двух кланах (' +
+                    seenPlayers.get(m.player) + ', ' + rel + ')');
+                } else seenPlayers.set(m.player, rel);
+              }
+              if (typeof m.id !== 'string' || !m.id) fail(label + ': нет id');
+              if (m.role === 'leader') leaders += 1;
+              else if (m.role !== 'officer' && m.role !== 'member') {
+                fail(label + ': некорректная роль ' + JSON.stringify(m.role));
+              }
+            }
+            if (leaders !== 1) fail(rel + ': должен быть ровно один leader (сейчас ' + leaders + ')');
+            for (const field of ['applications', 'invites']) {
+              if (rec[field] == null) continue;
+              if (!Array.isArray(rec[field])) { fail(rel + ': ' + field + ' должен быть массивом'); continue; }
+              for (const item of rec[field]) {
+                if (!isPlain(item) || !isPlayerKey(item.player)) {
+                  fail(rel + ': ' + field + ' содержит некорректный player-ключ');
+                }
+              }
+            }
+            if (rec.chat != null) {
+              if (!Array.isArray(rec.chat)) fail(rel + ': chat должен быть массивом');
+              else for (const msg of rec.chat) {
+                if (!isPlain(msg)) { fail(rel + ': chat содержит не объект'); continue; }
+                if (msg.player != null && msg.player !== '' && !isPlayerKey(msg.player)) {
+                  fail(rel + ': chat содержит некорректный player-ключ');
+                }
+              }
+            }
+          }
+        }
+      }
+      const seasonsDir = path.join(clansRoot, 'seasons');
+      if (fs.existsSync(seasonsDir)) {
+        if (!fs.statSync(seasonsDir).isDirectory()) {
+          fail('clans/seasons: не каталог');
+        } else {
+          const names = fs.readdirSync(seasonsDir).filter((n) => /\.json$/.test(n)).sort();
+          for (const name of names) {
+            const rel = 'clans/seasons/' + name;
+            let rec;
+            try { rec = JSON.parse(fs.readFileSync(path.join(seasonsDir, name), 'utf8')); }
+            catch (e) { fail('невалидный JSON: ' + rel + ': ' + e.message); continue; }
+            if (!isPlain(rec)) { fail(rel + ': ожидается объект'); continue; }
+            seasonsCount += 1;
+            if (typeof rec.seasonId !== 'string' || !rec.seasonId.trim()) fail(rel + ': нет seasonId');
+            if (!Array.isArray(rec.matches)) { fail(rel + ': matches должен быть массивом'); continue; }
+            const matchIds = new Set();
+            for (let i = 0; i < rec.matches.length; i++) {
+              const m = rec.matches[i];
+              const label = rel + ': match[' + i + ']';
+              if (!isPlain(m)) { fail(label + ' не объект'); continue; }
+              if (typeof m.id !== 'string' || !m.id) fail(label + ': нет id');
+              else if (matchIds.has(m.id)) fail(label + ': дубль id ' + m.id);
+              else matchIds.add(m.id);
+              if (typeof m.aClanId !== 'string' || !m.aClanId) fail(label + ': нет aClanId');
+              if (typeof m.bClanId !== 'string' || !m.bClanId) fail(label + ': нет bClanId');
+              if (m.rosters != null) {
+                if (!isPlain(m.rosters)) fail(label + ': rosters должен быть объектом');
+                else for (const side of ['a', 'b']) {
+                  const list = m.rosters[side];
+                  if (list == null) continue;
+                  if (!Array.isArray(list)) { fail(label + ': rosters.' + side + ' должен быть массивом'); continue; }
+                  for (const rp of list) {
+                    if (!isPlain(rp) || !isPlayerKey(rp.player)) {
+                      fail(label + ': rosters.' + side + ' некорректный player-ключ');
+                    }
+                  }
+                }
+              }
+              if (m.mirrors != null) {
+                if (!isPlain(m.mirrors)) fail(label + ': mirrors должен быть объектом');
+                else for (const side of ['a', 'b']) {
+                  const list = m.mirrors[side];
+                  if (list == null) continue;
+                  if (!Array.isArray(list)) { fail(label + ': mirrors.' + side + ' должен быть массивом'); continue; }
+                  for (const mir of list) {
+                    if (!isPlain(mir)) { fail(label + ': mirrors.' + side + ' содержит не объект'); continue; }
+                    if (mir.player != null && mir.player !== '' && !isPlayerKey(mir.player)) {
+                      fail(label + ': mirrors.' + side + ' некорректный player-ключ');
+                    }
+                  }
+                }
+              }
+              for (const field of ['participants', 'rewards']) {
+                if (m[field] == null) continue;
+                if (!isPlain(m[field])) { fail(label + ': ' + field + ' должен быть объектом'); continue; }
+                for (const key of Object.keys(m[field])) {
+                  if (!isPlayerKey(key)) fail(label + ': ' + field + ' некорректный player-ключ');
+                }
+              }
+            }
+            if (rec.entries != null) {
+              if (!isPlain(rec.entries)) fail(rel + ': entries должен быть объектом');
+              else for (const cid of Object.keys(rec.entries)) {
+                const e = rec.entries[cid];
+                const label = rel + ': entries.' + cid;
+                if (!isPlain(e)) { fail(label + ' не объект'); continue; }
+                if (e.matchId != null && typeof e.matchId !== 'string') {
+                  fail(label + ': matchId должен быть строкой');
+                } else if (e.matchId && !matchIds.has(e.matchId)) {
+                  fail(label + ': matchId ссылается на несуществующий match ' + e.matchId);
+                }
+                if (e.roster != null) {
+                  if (!Array.isArray(e.roster)) fail(label + ': roster должен быть массивом');
+                  else for (const rp of e.roster) {
+                    if (!isPlain(rp) || !isPlayerKey(rp.player)) {
+                      fail(label + ': roster некорректный player-ключ');
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+      const metaPath = path.join(clansRoot, 'meta.json');
+      if (fs.existsSync(metaPath)) {
+        let meta;
+        try { meta = JSON.parse(fs.readFileSync(metaPath, 'utf8')); }
+        catch (e) { fail('невалидный JSON: clans/meta.json: ' + e.message); }
+        if (meta != null) {
+          if (!isPlain(meta)) fail('clans/meta.json: ожидается объект');
+          else if (meta.cooldowns != null) {
+            if (!isPlain(meta.cooldowns)) fail('clans/meta.json: cooldowns должен быть объектом');
+            else for (const key of Object.keys(meta.cooldowns)) {
+              if (!isPlayerKey(key)) fail('clans/meta.json: некорректный player-ключ в cooldowns');
+              if (!Number.isFinite(Number(meta.cooldowns[key]))) fail('clans/meta.json: некорректный cooldown');
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
 for (const w of warnings) console.log('[restore-check] WARN: ' + w);
 if (errors.length) {
   for (const e of errors) console.error('[restore-check] ERROR: ' + e);
@@ -411,7 +617,8 @@ if (errors.length) {
 console.log('[restore-check] семантика: ok (VK-заказов ' + vkOrdersCount +
   ', игроков ' + playersCount + ', web-заказов ' + webOrdersCount +
   ', возвратов web ' + webRefundedCount + ', облачных сейвов ' + cloudSavesCount +
-  ', токенов ' + tokensCount + ')');
+  ', токенов ' + tokensCount + ', кланов ' + clansCount +
+  ', сезонов ' + seasonsCount + ')');
 NODE
   then
     exit 1
@@ -548,6 +755,224 @@ elif os.path.isdir(cloud):
         except Exception: continue
         if isinstance(rec, dict) and str(rec.get('player') or '').startswith('web:'):
             fail('cloud/tokens.json отсутствует, но есть web-сейвы'); break
+
+# ---------- clans: clans/*.json, seasons/*.json, meta.json ----------
+import re as _re
+PLAYER_KEY_RE = _re.compile(r'^(?:web:[a-f0-9]{32}|vk:\d+|tg:\d{1,20})$')
+def is_player_key(v):
+    return isinstance(v, str) and bool(PLAYER_KEY_RE.match(v))
+def read_rel_json(rel):
+    p = os.path.join(root, rel)
+    try:
+        with open(p, encoding='utf-8') as f:
+            return json.load(f)
+    except Exception as e:
+        fail('невалидный JSON: %s: %s' % (rel, e))
+        return None
+clans_root = os.path.join(root, 'clans')
+if os.path.exists(clans_root):
+    if not os.path.isdir(clans_root):
+        fail('clans: не каталог')
+    else:
+        clans_dir = os.path.join(clans_root, 'clans')
+        seen_clan_ids = set()
+        seen_name_keys = {}
+        seen_tag_keys = {}
+        seen_players = {}
+        if os.path.isdir(clans_dir):
+            for name in sorted(n for n in os.listdir(clans_dir) if n.endswith('.json')):
+                rel = 'clans/clans/' + name
+                rec = read_rel_json(rel)
+                if rec is None:
+                    continue
+                if not isinstance(rec, dict):
+                    fail(rel + ': ожидается объект'); continue
+                if not isinstance(rec.get('id'), str) or not rec.get('id').strip():
+                    fail(rel + ': нет id')
+                elif rec['id'] in seen_clan_ids:
+                    fail(rel + ': дубль id клана ' + rec['id'])
+                else:
+                    seen_clan_ids.add(rec['id'])
+                if not isinstance(rec.get('name'), str) or not rec.get('name').strip():
+                    fail(rel + ': нет name')
+                if not isinstance(rec.get('tag'), str) or not rec.get('tag').strip():
+                    fail(rel + ': нет tag')
+                name_key = rec.get('nameKey') if isinstance(rec.get('nameKey'), str) and rec.get('nameKey') else (
+                    rec['name'].strip().lower() if isinstance(rec.get('name'), str) else '')
+                tag_key = rec.get('tagKey') if isinstance(rec.get('tagKey'), str) and rec.get('tagKey') else (
+                    rec['tag'].strip().upper() if isinstance(rec.get('tag'), str) else '')
+                if not name_key:
+                    fail(rel + ': не определить nameKey')
+                elif name_key in seen_name_keys:
+                    fail('clans: дубль nameKey %s (%s, %s)' % (name_key, seen_name_keys[name_key], rel))
+                else:
+                    seen_name_keys[name_key] = rel
+                if not tag_key:
+                    fail(rel + ': не определить tagKey')
+                elif tag_key in seen_tag_keys:
+                    fail('clans: дубль tagKey %s (%s, %s)' % (tag_key, seen_tag_keys[tag_key], rel))
+                else:
+                    seen_tag_keys[tag_key] = rel
+                members = rec.get('members')
+                if not isinstance(members, list):
+                    fail(rel + ': members должен быть массивом'); continue
+                leaders = 0
+                in_clan = set()
+                for i, m in enumerate(members):
+                    label = '%s: member[%d]' % (rel, i)
+                    if not isinstance(m, dict):
+                        fail(label + ' не объект'); continue
+                    p = m.get('player')
+                    if not is_player_key(p):
+                        fail(label + ': некорректный player-ключ')
+                    else:
+                        if p in in_clan:
+                            fail(label + ': дубль игрока в клане')
+                        in_clan.add(p)
+                        if p in seen_players:
+                            fail('clans: игрок %s состоит в двух кланах (%s, %s)' % (p, seen_players[p], rel))
+                        else:
+                            seen_players[p] = rel
+                    if not isinstance(m.get('id'), str) or not m.get('id'):
+                        fail(label + ': нет id')
+                    role = m.get('role')
+                    if role == 'leader':
+                        leaders += 1
+                    elif role not in ('officer', 'member'):
+                        fail(label + ': некорректная роль %r' % (role,))
+                if leaders != 1:
+                    fail(rel + ': должен быть ровно один leader (сейчас %d)' % leaders)
+                for fld in ('applications', 'invites'):
+                    val = rec.get(fld)
+                    if val is None:
+                        continue
+                    if not isinstance(val, list):
+                        fail(rel + ': %s должен быть массивом' % fld); continue
+                    for item in val:
+                        if not isinstance(item, dict) or not is_player_key(item.get('player')):
+                            fail(rel + ': %s содержит некорректный player-ключ' % fld)
+                chat = rec.get('chat')
+                if chat is not None:
+                    if not isinstance(chat, list):
+                        fail(rel + ': chat должен быть массивом')
+                    else:
+                        for msg in chat:
+                            if not isinstance(msg, dict):
+                                fail(rel + ': chat содержит не объект'); continue
+                            mp = msg.get('player')
+                            if mp not in (None, '') and not is_player_key(mp):
+                                fail(rel + ': chat содержит некорректный player-ключ')
+        seasons_dir = os.path.join(clans_root, 'seasons')
+        if os.path.isdir(seasons_dir):
+            for name in sorted(n for n in os.listdir(seasons_dir) if n.endswith('.json')):
+                rel = 'clans/seasons/' + name
+                rec = read_rel_json(rel)
+                if rec is None:
+                    continue
+                if not isinstance(rec, dict):
+                    fail(rel + ': ожидается объект'); continue
+                if not isinstance(rec.get('seasonId'), str) or not rec.get('seasonId').strip():
+                    fail(rel + ': нет seasonId')
+                matches = rec.get('matches')
+                if not isinstance(matches, list):
+                    fail(rel + ': matches должен быть массивом'); continue
+                match_ids = set()
+                for i, m in enumerate(matches):
+                    label = '%s: match[%d]' % (rel, i)
+                    if not isinstance(m, dict):
+                        fail(label + ' не объект'); continue
+                    mid = m.get('id')
+                    if not isinstance(mid, str) or not mid:
+                        fail(label + ': нет id')
+                    elif mid in match_ids:
+                        fail(label + ': дубль id ' + mid)
+                    else:
+                        match_ids.add(mid)
+                    if not isinstance(m.get('aClanId'), str) or not m.get('aClanId'):
+                        fail(label + ': нет aClanId')
+                    if not isinstance(m.get('bClanId'), str) or not m.get('bClanId'):
+                        fail(label + ': нет bClanId')
+                    rosters = m.get('rosters')
+                    if rosters is not None:
+                        if not isinstance(rosters, dict):
+                            fail(label + ': rosters должен быть объектом')
+                        else:
+                            for side in ('a', 'b'):
+                                lst = rosters.get(side)
+                                if lst is None:
+                                    continue
+                                if not isinstance(lst, list):
+                                    fail(label + ': rosters.%s должен быть массивом' % side); continue
+                                for rp in lst:
+                                    if not isinstance(rp, dict) or not is_player_key(rp.get('player')):
+                                        fail(label + ': rosters.%s некорректный player-ключ' % side)
+                    mirrors = m.get('mirrors')
+                    if mirrors is not None:
+                        if not isinstance(mirrors, dict):
+                            fail(label + ': mirrors должен быть объектом')
+                        else:
+                            for side in ('a', 'b'):
+                                lst = mirrors.get(side)
+                                if lst is None:
+                                    continue
+                                if not isinstance(lst, list):
+                                    fail(label + ': mirrors.%s должен быть массивом' % side); continue
+                                for mir in lst:
+                                    if not isinstance(mir, dict):
+                                        fail(label + ': mirrors.%s содержит не объект' % side); continue
+                                    mp = mir.get('player')
+                                    if mp not in (None, '') and not is_player_key(mp):
+                                        fail(label + ': mirrors.%s некорректный player-ключ' % side)
+                    for fld in ('participants', 'rewards'):
+                        val = m.get(fld)
+                        if val is None:
+                            continue
+                        if not isinstance(val, dict):
+                            fail(label + ': %s должен быть объектом' % fld); continue
+                        for key in val:
+                            if not is_player_key(key):
+                                fail(label + ': %s некорректный player-ключ' % fld)
+                entries = rec.get('entries')
+                if entries is not None:
+                    if not isinstance(entries, dict):
+                        fail(rel + ': entries должен быть объектом')
+                    else:
+                        for cid, e in entries.items():
+                            label = '%s: entries.%s' % (rel, cid)
+                            if not isinstance(e, dict):
+                                fail(label + ' не объект'); continue
+                            mid = e.get('matchId')
+                            if mid is not None and not isinstance(mid, str):
+                                fail(label + ': matchId должен быть строкой')
+                            elif mid and mid not in match_ids:
+                                fail(label + ': matchId ссылается на несуществующий match ' + mid)
+                            roster = e.get('roster')
+                            if roster is not None:
+                                if not isinstance(roster, list):
+                                    fail(label + ': roster должен быть массивом')
+                                else:
+                                    for rp in roster:
+                                        if not isinstance(rp, dict) or not is_player_key(rp.get('player')):
+                                            fail(label + ': roster некорректный player-ключ')
+        meta_path = os.path.join(clans_root, 'meta.json')
+        if os.path.exists(meta_path):
+            meta = read_rel_json('clans/meta.json')
+            if meta is None:
+                pass
+            elif not isinstance(meta, dict):
+                fail('clans/meta.json: ожидается объект')
+            elif meta.get('cooldowns') is not None:
+                cooldowns = meta.get('cooldowns')
+                if not isinstance(cooldowns, dict):
+                    fail('clans/meta.json: cooldowns должен быть объектом')
+                else:
+                    for key, val in cooldowns.items():
+                        if not is_player_key(key):
+                            fail('clans/meta.json: некорректный player-ключ в cooldowns')
+                        try:
+                            float(val)
+                        except Exception:
+                            fail('clans/meta.json: некорректный cooldown')
 for msg in errors:
     sys.stderr.write('[restore-check] ERROR: ' + msg + '\n')
 if errors: sys.exit(1)

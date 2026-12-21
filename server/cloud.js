@@ -1213,17 +1213,21 @@ class CloudStore {
     return false;
   }
 
-  /* Найти игрока по точному имени (для приглашений в клан). */
+  /* Найти игрока по точному имени (для приглашений в клан).
+     При легаси-дублях имени возвращаем '', чтобы не пригласить не того. */
   findPlayerByName(name) {
     const key = nameKey(name);
     if (!key) return '';
     this._maybeReconcile();
     const owners = this._nameIndex.get(key);
     if (!owners || owners.size === 0) return '';
+    let found = '';
     for (const owner of owners) {
-      if (this._entries.has(owner)) return owner;
+      if (!this._entries.has(owner)) continue;
+      if (found) return '';
+      found = owner;
     }
-    return '';
+    return found;
   }
 
   /* ---------- публичные индексные представления ---------- */
@@ -1830,8 +1834,13 @@ async function handleCloudRequest(req, res, url, config, cloud, corsHeaders, for
       return true;
     }
 
-    cloud.deleteAll(auth.player);
-    if (typeof forget === 'function') forget(auth.player);
+    try {
+      cloud.deleteAll(auth.player);
+      if (typeof forget === 'function') forget(auth.player);
+    } catch (err) {
+      sendJson(res, 500, { ok: false, error: 'delete_failed' }, jsonHeaders);
+      return true;
+    }
     sendJson(res, 200, { ok: true }, jsonHeaders);
     return true;
   }

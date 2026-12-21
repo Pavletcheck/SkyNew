@@ -664,6 +664,7 @@
   let modalPanel = null;
   let modalReturnFocus = null;
   let modalKeyHandler = null;
+  let modalOnClose = null;
   let modalInert = [];
   let modalSeq = 0;
   let modalDismissible = true;
@@ -921,6 +922,8 @@
 
   function closeModalInternal(restoreFocus) {
     const hadModal = !!modalBG;
+    const onCloseCb = modalOnClose;
+    modalOnClose = null;
     if (modalKeyHandler) {
       try { document.removeEventListener('keydown', modalKeyHandler, true); } catch (e) { /* ignore */ }
       modalKeyHandler = null;
@@ -930,6 +933,9 @@
     modalPanel = null;
     setModalBackgroundInert(false);
     syncPanelOpen();
+    if (hadModal && typeof onCloseCb === 'function') {
+      try { onCloseCb(); } catch (e) { /* ignore */ }
+    }
     if (hadModal) {
       const finished = noticeActive;
       noticeActive = null;
@@ -1033,6 +1039,7 @@
     root.appendChild(bg);
     modalBG = bg;
     modalPanel = panel;
+    modalOnClose = typeof opts.onClose === 'function' ? opts.onClose : null;
     syncPanelOpen();
     setModalBackgroundInert(true);
 

@@ -21,7 +21,7 @@
  */
 'use strict';
 
-const SHELL_VERSION = '20261218-34';
+const SHELL_VERSION = '20261218-35';
 const SHELL_CACHE = 'skyname-shell-' + SHELL_VERSION;
 const RUNTIME_CACHE = 'skyname-runtime-v1';
 

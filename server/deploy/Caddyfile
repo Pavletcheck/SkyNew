@@ -7,7 +7,7 @@
 # Снаружи доступен только Caddy (80/443, HTTPS с сертификатом Let's Encrypt).
 # Сервер платежей слушает loopback 127.0.0.1:8787 и из интернета не виден.
 #
-#   /vk/*, /tg/*, /pay/*, /health, /static/* -> reverse_proxy 127.0.0.1:8787
+#   /vk/*, /tg/*, /pay/*, /save/*, /pvp/*, /clan/*, /health, /static/* -> reverse_proxy 127.0.0.1:8787
 #   всё остальное                     -> статика игры из __GAME_ROOT__
 #
 # X-Frame-Options намеренно не ставится: игра должна открываться в iframe ВК.
@@ -70,7 +70,8 @@ __DOMAIN__ {
 	# Prodamus, /pay/link и /pay/purchases — API магазина карт/СБП,
 	# /e — аналитика (POST JSON, без PII), /time и /leaderboard — публичные,
 	# /leaderboard/me — «моё место» (POST с токеном в теле), /pvp/* — бои и
-	# снежки, /payments/status — статус kill switch, /economy/* — экономика/хаб.
+	# снежки, /clan/* — кланы, чат, рейтинг и сезонные войны (server/clans.js),
+	# /payments/status — статус kill switch, /economy/* — экономика/хаб.
 	@api path /vk/* /tg/* /pay/* /save/* /pvp/* /clan/* /e /time /leaderboard /leaderboard/* /payments/* /economy/* /health /static/*
 	handle @api {
 		reverse_proxy 127.0.0.1:8787 {

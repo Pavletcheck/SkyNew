@@ -51,6 +51,8 @@ const MAX_LOG = 50;
 const MAX_HISTORY = 10;
 const MAX_ATTACK_IDS = 2000;
 const BODY_LIMIT = 16 * 1024;
+const TICKET_TTL_MS = 2 * 3600 * 1000;
+const PENDING_TTL_MS = 7 * DAY_MS;
 
 const WEB_PLAYER_RE = /^web:[a-f0-9]{32}$/;
 const VK_PLAYER_RE = /^vk:\d+$/;
@@ -149,9 +151,44 @@ function prepareText(raw) {
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]+/g, '')
     .trim();
 }
+function logErr(message) {
+  try { console.error('[clans] ' + message); } catch (e) { /* ignore */ }
+}
+function stripInvisible(s) {
+  return String(s || '').replace(/[\u00ad\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]/g, '');
+}
 function containsLinkOrContact(text) {
-  const s = String(text || '');
-  return /(https?:\/\/|www\.|t\.me\/|vk\.com\/|telegram\.me\/|@[A-Za-z0-9_]{3,}|[A-Za-z0-9-]+\.(?:ru|com|net|org|io|me|app|рф|su|info|xyz)\b)/i.test(s);
+  const raw = String(text || '');
+  if (!raw) return false;
+  let s = stripInvisible(raw).toLowerCase().replace(/\u00a0/g, ' ');
+  /* Нормализуем обфускацию доменов: точка/собака в скобках, пробелы у точки,
+     фуллвайды, "dot"/"точка" между частями. */
+  s = s
+    .replace(/\s*[\[\(\{<]\s*[.\u2024\u3002\uff0e]\s*[\]\)\}>]\s*/g, '.')
+    .replace(/\s*[\[\(\{<]\s*(?:dot|точка)\s*[\]\)\}>]\s*/g, '.')
+    .replace(/\s*[\[\(\{<]\s*(?:at|собака)\s*[\]\)\}>]\s*/g, '@')
+    .replace(/\s*[\u2024\u3002\uff0e]\s*/g, '.')
+    .replace(/([a-zа-яё0-9-])\s*\.\s*([a-zа-яё0-9-])/g, '$1.$2')
+    .replace(/([a-zа-яё0-9-])\s*\.\s*\.\s*([a-zа-яё0-9-])/g, '$1.$2')
+    .replace(/([a-zа-яё0-9-])\s+(?:dot|точка)\s+([a-zа-яё0-9-])/g, '$1.$2');
+  if (/(https?:\/\/|www\.)/i.test(s)) return true;
+  if (/(?:^|[^a-zа-яё0-9])(?:t|telegram)\.me(?:[^a-zа-яё0-9]|$)/.test(s)) return true;
+  if (/(?:^|[^a-zа-яё0-9])(?:vk|vkontakte)\.(?:com|ru)(?:[^a-zа-яё0-9]|$)/.test(s)) return true;
+  if (/(?:^|[^a-zа-яё0-9])(?:wa|whatsapp)\.me(?:[^a-zа-яё0-9]|$)/.test(s)) return true;
+  if (/(?:^|[^a-zа-яё0-9_])@[a-z0-9_]{3,}/.test(s)) return true;
+  const tld = '(?:ru|com|net|org|io|me|app|su|info|xyz|club|site|shop|online|store|tv|cc|co|gg|py|to|link|top|live|pro|vk|by|kz|ua|рф|ме|укр|бел|каз|сайт|онлайн|магазин|москва|рус|дети)';
+  try {
+    if (new RegExp('[a-zа-яё0-9-]+\\.' + tld + '(?![a-zа-яё0-9])', 'i').test(s)) return true;
+  } catch (e) { /* ignore */ }
+  /* Телефоны: 10–15 цифр с разделителями или подряд. */
+  const clean = stripInvisible(raw);
+  const phoneRe = /\+?\d[\d\s().\-]{7,}\d/g;
+  let pm;
+  while ((pm = phoneRe.exec(clean))) {
+    const digits = pm[0].replace(/\D/g, '');
+    if (digits.length >= 10 && digits.length <= 15) return true;
+  }
+  return false;
 }
 function validateClanName(raw) {
   const name = cleanLine(raw);
@@ -248,6 +285,20 @@ function seasonDescriptor(now) {
   const endsAt = startsAt + SEASON_MS;
   const seasonId = 's' + timeModule.serverDayKey(startsAt).replace(/-/g, '');
   return { seasonId: seasonId, startsAt: startsAt, endsAt: endsAt, days: SEASON_DAYS };
+}
+
+function seasonPhaseOf(desc, now) {
+  if (!desc) return 'active';
+  if (Number(desc.endsAt) <= Number(now)) return 'ended';
+  if (Number.isFinite(Number(desc.startsAt)) && Number(desc.startsAt) > Number(now)) return 'upcoming';
+  return 'active';
+}
+
+function compareRatingClans(a, b) {
+  if ((b.rating || 0) !== (a.rating || 0)) return (b.rating || 0) - (a.rating || 0);
+  if ((b.wins || 0) !== (a.wins || 0)) return (b.wins || 0) - (a.wins || 0);
+  if ((a.createdAt || 0) !== (b.createdAt || 0)) return (a.createdAt || 0) - (b.createdAt || 0);
+  return String(a.id || '').localeCompare(String(b.id || ''));
 }
 
 function dayKeyOf(ms) {
@@ -653,10 +704,99 @@ class ClanStore {
     const t = toInt(this.meta.cooldowns[player], 0);
     return t > 0 ? t : 0;
   }
-  _setCooldown(player, until) {
-    if (until > nowMs()) this.meta.cooldowns[player] = until;
+  _pruneCooldowns(now, doSave) {
+    const t = Number.isFinite(Number(now)) ? Number(now) : nowMs();
+    let changed = false;
+    if (this.meta && isPlainObject(this.meta.cooldowns)) {
+      for (const k of Object.keys(this.meta.cooldowns)) {
+        const until = toInt(this.meta.cooldowns[k], 0);
+        if (!validPlayerKey(k) || until <= t) {
+          delete this.meta.cooldowns[k];
+          changed = true;
+        }
+      }
+    }
+    if (changed && doSave !== false) {
+      try { this._saveMeta(); } catch (e) { logErr('save meta failed: ' + (e && e.message ? e.message : String(e))); }
+    }
+    return changed;
+  }
+  _setCooldown(player, until, now) {
+    const t = Number.isFinite(Number(now)) ? Number(now) : nowMs();
+    this._pruneCooldowns(t, false);
+    if (until > t) this.meta.cooldowns[player] = until;
     else delete this.meta.cooldowns[player];
     this._saveMeta();
+  }
+
+  _pruneClanPending(clan, now) {
+    if (!clan) return false;
+    const t = Number.isFinite(Number(now)) ? Number(now) : nowMs();
+    const cutoff = t - PENDING_TTL_MS;
+    let changed = false;
+    if (Array.isArray(clan.applications)) {
+      const before = clan.applications.length;
+      clan.applications = clan.applications.filter(function (a) {
+        return a && toInt(a.at, 0) >= cutoff;
+      });
+      if (clan.applications.length !== before) changed = true;
+    }
+    if (Array.isArray(clan.invites)) {
+      const before = clan.invites.length;
+      clan.invites = clan.invites.filter(function (inv) {
+        return inv && toInt(inv.at, 0) >= cutoff;
+      });
+      if (clan.invites.length !== before) changed = true;
+    }
+    return changed;
+  }
+  _prunePending(now) {
+    const t = Number.isFinite(Number(now)) ? Number(now) : nowMs();
+    let any = false;
+    for (const clan of this.clans.values()) {
+      if (this._pruneClanPending(clan, t)) {
+        clan.updatedAt = Math.floor(t);
+        try { this._saveClan(clan); } catch (e) { logErr('save clan failed: ' + (e && e.message ? e.message : String(e))); }
+        any = true;
+      }
+    }
+    return any;
+  }
+  _pruneSeasonWaiting(season) {
+    if (!season || !isPlainObject(season.entries)) return false;
+    let changed = false;
+    for (const cid of Object.keys(season.entries)) {
+      const e = season.entries[cid];
+      if (!e) { delete season.entries[cid]; changed = true; continue; }
+      if (!this._clanById(cid)) { delete season.entries[cid]; changed = true; continue; }
+      if (e.matchId) continue;
+      if (!Array.isArray(e.roster) || !e.roster.length) {
+        delete season.entries[cid];
+        changed = true;
+      }
+    }
+    return changed;
+  }
+  _removePlayerPendingAll(player, exceptClanId, now) {
+    const t = Number.isFinite(Number(now)) ? Number(now) : nowMs();
+    for (const c of this.clans.values()) {
+      if (exceptClanId && c.id === exceptClanId) continue;
+      let changed = false;
+      if (Array.isArray(c.applications)) {
+        const before = c.applications.length;
+        c.applications = c.applications.filter(function (a) { return !a || a.player !== player; });
+        if (c.applications.length !== before) changed = true;
+      }
+      if (Array.isArray(c.invites)) {
+        const beforeInv = c.invites.length;
+        c.invites = c.invites.filter(function (i) { return !i || i.player !== player; });
+        if (c.invites.length !== beforeInv) changed = true;
+      }
+      if (changed) {
+        c.updatedAt = Math.floor(t);
+        try { this._saveClan(c); } catch (e) { logErr('save clan failed: ' + (e && e.message ? e.message : String(e))); }
+      }
+    }
   }
 
   _nowName(cloud, player, fallback) {
@@ -680,8 +820,9 @@ class ClanStore {
 
   _applyWarReward(player, season, match, side, outcome, now) {
     const cloud = this.cloud;
+    const at = Math.floor(now);
     if (!cloud || typeof cloud.update !== 'function') {
-      return { outcome: outcome, at: Math.floor(now), skipped: 'no_cloud' };
+      return { outcome: outcome, at: at, retryable: true, error: 'no_cloud' };
     }
     const key = 'clanwar:' + season.seasonId + ':' + match.id;
     let res;
@@ -707,8 +848,10 @@ class ClanStore {
           if (outcome === 'win') {
             after = Math.max(before, cap);
           } else if (outcome === 'lose') {
-            const add = Math.floor(cap * WAR_LOSE_SHARE);
-            after = Math.max(before, Math.min(cap, before + add));
+            /* Поражение: доводим склады до 25% вместимости, не уменьшая
+               текущий запас (если уже больше 25% — разницу не начисляем). */
+            const target = Math.min(cap, Math.floor(cap * WAR_LOSE_SHARE));
+            after = Math.max(before, target);
           }
           if (after > before) {
             save.resources[cur] = after;
@@ -721,7 +864,7 @@ class ClanStore {
           resOut.gems = WAR_WIN_GEMS;
         }
         record.economy.ledger[key] = {
-          at: Math.floor(now),
+          at: at,
           reward: { gems: resOut.gems, gold: resOut.gold, elixir: resOut.elixir, dark: resOut.dark, xp: 0 },
           kind: 'clanwar',
           id: match.id,
@@ -737,88 +880,232 @@ class ClanStore {
       });
     } catch (e) {
       res = { ok: false, error: 'reward_error' };
+      logErr('war reward failed: ' + (e && e.message ? e.message : String(e)));
     }
     if (res && res.ok === true) {
       const r = (res.result && res.result.reward) || { gems: 0, gold: 0, elixir: 0, dark: 0 };
-      return { outcome: outcome, at: Math.floor(now), gems: r.gems, gold: r.gold, elixir: r.elixir, dark: r.dark };
+      return {
+        outcome: outcome, at: at,
+        gems: toInt(r.gems, 0), gold: toInt(r.gold, 0), elixir: toInt(r.elixir, 0), dark: toInt(r.dark, 0)
+      };
     }
     if (res && res.error === 'duplicate') {
-      const r = res.reward || { gems: 0, gold: 0, elixir: 0, dark: 0 };
+      const r = res.reward || (res.result && res.result.reward) || { gems: 0, gold: 0, elixir: 0, dark: 0 };
       return {
-        outcome: outcome, at: Math.floor(now), duplicate: true,
+        outcome: outcome, at: at, duplicate: true,
         gems: toInt(r.gems, 0), gold: toInt(r.gold, 0), elixir: toInt(r.elixir, 0), dark: toInt(r.dark, 0)
       };
     }
     if (res && res.error === 'flagged') {
-      return { outcome: outcome, at: Math.floor(now), skipped: 'flagged' };
+      return { outcome: outcome, at: at, skipped: 'flagged' };
     }
-    return { outcome: outcome, at: Math.floor(now), skipped: (res && res.error) || 'missing' };
+    if (res && res.error === 'not_found') {
+      return { outcome: outcome, at: at, skipped: 'not_found' };
+    }
+    const err = (res && res.error) || 'reward_error';
+    return {
+      outcome: outcome, at: at, retryable: true,
+      error: err === 'bad_mutator' ? 'reward_error' : err,
+      gems: 0, gold: 0, elixir: 0, dark: 0
+    };
+  }
+
+  _awardClanHistory(clan, season, match, side, outcome, now) {
+    if (!clan) return false;
+    if (Array.isArray(clan.history) && clan.history.some(function (h) {
+      return h && h.seasonId === season.seasonId;
+    })) return false;
+    const snap = {
+      rating: clan.rating,
+      wins: clan.wins,
+      losses: clan.losses,
+      wars: clan.wars,
+      history: Array.isArray(clan.history) ? clan.history.slice() : [],
+      updatedAt: clan.updatedAt
+    };
+    const oppClan = this._clanById(side.key === 'a' ? match.bClanId : match.aClanId);
+    if (outcome === 'win') { clan.rating = Math.max(0, (clan.rating || 0) + RATING_WIN); clan.wins += 1; }
+    else if (outcome === 'lose') { clan.rating = Math.max(0, (clan.rating || 0) - RATING_LOSS); clan.losses += 1; }
+    clan.wars += 1;
+    if (!Array.isArray(clan.history)) clan.history = [];
+    clan.history.unshift({
+      seasonId: season.seasonId,
+      result: outcome,
+      points: side.points,
+      oppPoints: side.oppPoints,
+      opponentTag: oppClan ? oppClan.tag : '',
+      opponentName: oppClan ? oppClan.name : 'Соперник',
+      at: Math.floor(now)
+    });
+    if (clan.history.length > MAX_HISTORY) clan.history.length = MAX_HISTORY;
+    clan.updatedAt = Math.floor(now);
+    try {
+      this._saveClan(clan);
+    } catch (e) {
+      clan.rating = snap.rating;
+      clan.wins = snap.wins;
+      clan.losses = snap.losses;
+      clan.wars = snap.wars;
+      clan.history = snap.history;
+      clan.updatedAt = snap.updatedAt;
+      throw e;
+    }
+    return true;
+  }
+
+  _applyMatchRewards(match, season, side, outcome, now) {
+    if (!isPlainObject(match.rewards)) match.rewards = {};
+    let changed = false;
+    for (const rp of side.roster || []) {
+      if (!rp || !validPlayerKey(rp.player)) continue;
+      const player = rp.player;
+      const existing = hasOwn(match.rewards, player) ? match.rewards[player] : null;
+      if (existing && existing.retryable !== true) continue;
+      let reward;
+      if (this._flagged(this.cloud, player)) {
+        reward = { outcome: outcome, at: Math.floor(now), skipped: 'flagged' };
+      } else {
+        reward = this._applyWarReward(player, season, match, side.key, outcome, now);
+      }
+      match.rewards[player] = reward;
+      changed = true;
+    }
+    return changed;
+  }
+
+  _retryMatchRewards(match, season, now) {
+    if (!match || match.voided || !isPlainObject(match.rewards)) return false;
+    let changed = false;
+    const nowNum = Math.floor(now);
+    const winner = match.winner || 'draw';
+    for (const player of Object.keys(match.rewards)) {
+      const existing = match.rewards[player];
+      if (!existing || existing.retryable !== true) continue;
+      if (!validPlayerKey(player)) {
+        match.rewards[player] = { outcome: existing.outcome || null, at: nowNum, skipped: 'not_found' };
+        changed = true;
+        continue;
+      }
+      const part = match.participants && isPlainObject(match.participants) && hasOwn(match.participants, player)
+        ? match.participants[player] : null;
+      let sideKey = part && (part.side === 'a' || part.side === 'b') ? part.side : '';
+      if (!sideKey) {
+        for (const k of ['a', 'b']) {
+          const rlist = match.rosters && match.rosters[k];
+          if (Array.isArray(rlist) && rlist.some(function (r) { return r && r.player === player; })) {
+            sideKey = k;
+            break;
+          }
+        }
+      }
+      if (!sideKey) {
+        match.rewards[player] = { outcome: existing.outcome || null, at: nowNum, skipped: 'not_found' };
+        changed = true;
+        continue;
+      }
+      let outcome = existing.outcome;
+      if (outcome !== 'win' && outcome !== 'lose' && outcome !== 'draw') {
+        outcome = winner === 'draw' ? 'draw' : (winner === sideKey ? 'win' : 'lose');
+      }
+      if (this._flagged(this.cloud, player)) {
+        match.rewards[player] = { outcome: outcome, at: nowNum, skipped: 'flagged' };
+        changed = true;
+        continue;
+      }
+      match.rewards[player] = this._applyWarReward(player, season, match, sideKey, outcome, nowNum);
+      changed = true;
+    }
+    return changed;
   }
 
   _finalizeSeason(season, now) {
     if (season.ended) return;
-    season.ended = true;
-    season.endedAt = Math.floor(now);
-    const touched = new Set();
-    for (const match of season.matches || []) {
-      if (match.finalized) continue;
-      match.finalized = true;
-      match.finishedAt = Math.floor(now);
+    const nowNum = Math.floor(now);
+    if (!Array.isArray(season.matches)) season.matches = [];
+    this._pruneSeasonWaiting(season);
+    for (const match of season.matches) {
+      if (!isPlainObject(match)) continue;
+      const clanA = this._clanById(match.aClanId);
+      const clanB = this._clanById(match.bClanId);
+      const sideA = {
+        key: 'a', clanId: match.aClanId,
+        roster: match.rosters && Array.isArray(match.rosters.a) ? match.rosters.a : [],
+        points: match.pointsA || 0, oppPoints: match.pointsB || 0
+      };
+      const sideB = {
+        key: 'b', clanId: match.bClanId,
+        roster: match.rosters && Array.isArray(match.rosters.b) ? match.rosters.b : [],
+        points: match.pointsB || 0, oppPoints: match.pointsA || 0
+      };
+      const sides = [sideA, sideB];
+      const mirrorsA = match.mirrors && Array.isArray(match.mirrors.a) ? match.mirrors.a : [];
+      const mirrorsB = match.mirrors && Array.isArray(match.mirrors.b) ? match.mirrors.b : [];
+      const voided = !!match.voided || !clanA || !clanB ||
+        !sideA.roster.length || !sideB.roster.length || !mirrorsA.length || !mirrorsB.length;
+      if (voided) {
+        /* Матч не состоялся (клан удалён/зеркала пропали): не начисляем
+           поражение живому сопернику и не выдаём награды. */
+        match.voided = true;
+        match.finalized = true;
+        match.finishedAt = match.finishedAt || nowNum;
+        match.winner = null;
+        continue;
+      }
       let winner = 'draw';
       if ((match.pointsA || 0) > (match.pointsB || 0)) winner = 'a';
       else if ((match.pointsB || 0) > (match.pointsA || 0)) winner = 'b';
       match.winner = winner;
-      const sides = [
-        { key: 'a', clanId: match.aClanId, roster: match.rosters ? match.rosters.a : [], points: match.pointsA || 0, oppPoints: match.pointsB || 0 },
-        { key: 'b', clanId: match.bClanId, roster: match.rosters ? match.rosters.b : [], points: match.pointsB || 0, oppPoints: match.pointsA || 0 }
-      ];
-      if (!isPlainObject(match.rewards)) match.rewards = {};
       for (const side of sides) {
-        const clan = this._clanById(side.clanId);
+        const clan = side.key === 'a' ? clanA : clanB;
         const outcome = winner === 'draw' ? 'draw' : (winner === side.key ? 'win' : 'lose');
-        const oppClan = this._clanById(side.key === 'a' ? match.bClanId : match.aClanId);
-        if (clan) {
-          if (outcome === 'win') { clan.rating = Math.max(0, clan.rating + RATING_WIN); clan.wins += 1; }
-          else if (outcome === 'lose') { clan.rating = Math.max(0, clan.rating - RATING_LOSS); clan.losses += 1; }
-          clan.wars += 1;
-          clan.history.unshift({
-            seasonId: season.seasonId,
-            result: outcome,
-            points: side.points,
-            oppPoints: side.oppPoints,
-            opponentTag: oppClan ? oppClan.tag : '',
-            opponentName: oppClan ? oppClan.name : 'Соперник',
-            at: Math.floor(now)
-          });
-          if (clan.history.length > MAX_HISTORY) clan.history.length = MAX_HISTORY;
-          clan.updatedAt = Math.floor(now);
-          touched.add(clan.id);
-        }
-        for (const rp of side.roster || []) {
-          if (!rp || !validPlayerKey(rp.player)) continue;
-          const player = rp.player;
-          let reward;
-          if (this._flagged(this.cloud, player)) {
-            reward = { outcome: outcome, at: Math.floor(now), skipped: 'flagged' };
-          } else {
-            reward = this._applyWarReward(player, season, match, side.key, outcome, now);
-          }
-          match.rewards[player] = reward;
-        }
+        this._awardClanHistory(clan, season, match, side, outcome, nowNum);
       }
+      for (const side of sides) {
+        const outcome = winner === 'draw' ? 'draw' : (winner === side.key ? 'win' : 'lose');
+        this._applyMatchRewards(match, season, side, outcome, nowNum);
+      }
+      match.finalized = true;
+      match.finishedAt = nowNum;
+      match.winner = winner;
+      match.ended = true;
     }
-    for (const id of touched) {
-      const c = this.clans.get(id);
-      if (c) this._saveClan(c);
+    const prevEnded = season.ended;
+    const prevEndedAt = season.endedAt;
+    season.ended = true;
+    season.endedAt = nowNum;
+    try {
+      this._saveSeason(season);
+    } catch (e) {
+      season.ended = prevEnded;
+      season.endedAt = prevEndedAt;
+      throw e;
     }
-    this._saveSeason(season);
   }
 
   finalizeDue(now) {
     const t = Number.isFinite(Number(now)) ? Number(now) : nowMs();
     for (const season of Array.from(this.seasons.values())) {
+      const endedBefore = !!season.ended;
       if (!season.ended && t >= season.endsAt) {
-        try { this._finalizeSeason(season, t); } catch (e) { /* не роняем запрос */ }
+        try {
+          this._finalizeSeason(season, t);
+        } catch (e) {
+          /* Не помечаем сезон завершённым необратимо: повторим на следующем запросе. */
+          logErr('finalizeDue season ' + season.seasonId + ' failed: ' + (e && e.message ? e.message : String(e)));
+        }
+      }
+      if (season.ended && endedBefore) {
+        try {
+          let changed = false;
+          for (const match of season.matches || []) {
+            if (match && match.finalized && !match.voided && this._retryMatchRewards(match, season, t)) {
+              changed = true;
+            }
+          }
+          if (changed) this._saveSeason(season);
+        } catch (e) {
+          logErr('finalizeDue rewards ' + season.seasonId + ' failed: ' + (e && e.message ? e.message : String(e)));
+        }
       }
     }
   }
@@ -853,13 +1140,14 @@ class ClanStore {
       endsAt: seasonDesc.endsAt,
       days: SEASON_DAYS,
       now: Math.floor(now),
-      phase: seasonDesc.endsAt <= now ? 'ended' : 'active',
+      phase: seasonPhaseOf(seasonDesc, now),
       maxRoster: MAX_WAR_ROSTER,
       maxAttacksPerDay: WAR_ATTACKS_PER_DAY,
       mirrorLimitPerDay: WAR_MIRROR_ATTACKS_PER_DAY,
       entered: false,
       waiting: false,
       matched: false,
+      inRoster: false,
       roster: [],
       match: null,
       warDisabled: !!(config && config.clanWarDisabled)
@@ -887,12 +1175,21 @@ class ClanStore {
     const oppClan = this._clanById(side === 'a' ? match.bClanId : match.aClanId);
     base.matched = true;
     base.waiting = false;
+    const matchRoster = match.rosters && Array.isArray(match.rosters[side]) ? match.rosters[side] : null;
+    if (matchRoster) {
+      base.roster = matchRoster.map(function (r) { return r && r.memberId; }).filter(Boolean);
+    }
+    const myPart = match.participants && isPlainObject(match.participants) && hasOwn(match.participants, player)
+      ? match.participants[player] : null;
+    const partOk = !!(myPart && typeof myPart === 'object' && (!myPart.side || myPart.side === side));
+    base.inRoster = partOk;
     base.match = {
       id: match.id,
       side: side,
       finalized: !!match.finalized,
-      winner: match.winner || null,
-      outcome: match.finalized
+      voided: !!match.voided,
+      winner: match.voided ? null : (match.winner || null),
+      outcome: (match.finalized && !match.voided)
         ? (match.winner === 'draw' ? 'draw' : (match.winner === side ? 'win' : 'lose'))
         : null,
       pointsSelf: side === 'a' ? (match.pointsA || 0) : (match.pointsB || 0),
@@ -905,14 +1202,13 @@ class ClanStore {
       defenders: [],
       myStats: { attacks: 0, points: 0, wins: 0, stars: 0 },
       attacksToday: 0,
-      attacksLeftToday: WAR_ATTACKS_PER_DAY,
+      attacksLeftToday: 0,
       dayKey: dayKeyOf(now),
       log: [],
       reward: null,
-      canAttack: !season.ended && !!(config && !config.clanWarDisabled)
+      canAttack: false
     };
-    const myPart = match.participants && match.participants[player];
-    if (myPart) {
+    if (partOk) {
       const day = dayKeyOf(now);
       const today = myPart.day === day ? (myPart.dayCount || 0) : 0;
       base.match.myStats = {
@@ -923,6 +1219,10 @@ class ClanStore {
       };
       base.match.attacksToday = today;
       base.match.attacksLeftToday = Math.max(0, WAR_ATTACKS_PER_DAY - today);
+      base.match.canAttack = !season.ended && !match.finalized && !match.voided &&
+        !(config && config.clanWarDisabled) &&
+        now < seasonDesc.endsAt && today < WAR_ATTACKS_PER_DAY &&
+        !this._flagged(this.cloud, player);
     }
     const mirrors = match.mirrors && match.mirrors[oppSide] ? match.mirrors[oppSide] : [];
     const mirrorDay = match.mirrorDay || {};
@@ -953,7 +1253,7 @@ class ClanStore {
         side: e.side || 'a'
       };
     });
-    if (match.rewards && match.rewards[player]) {
+    if (match.rewards && isPlainObject(match.rewards) && hasOwn(match.rewards, player) && match.rewards[player]) {
       const r = match.rewards[player];
       base.match.reward = {
         outcome: r.outcome || null,
@@ -962,7 +1262,9 @@ class ClanStore {
         elixir: toInt(r.elixir, 0),
         dark: toInt(r.dark, 0),
         at: toInt(r.at, 0),
-        skipped: r.skipped || null
+        skipped: r.skipped || null,
+        retryable: r.retryable === true,
+        error: r.error || null
       };
     }
     return base;
@@ -1004,28 +1306,34 @@ class ClanStore {
 
   _ratingInfo(clan) {
     if (!clan) return null;
-    const list = Array.from(this.clans.values()).sort(function (a, b) {
-      if (b.rating !== a.rating) return b.rating - a.rating;
-      if (b.wins !== a.wins) return b.wins - a.wins;
-      return a.createdAt - b.createdAt;
+    const desc = seasonDescriptor(nowMs());
+    const s = this._seasonMemory(desc.seasonId);
+    const pts = new Map();
+    if (s) {
+      for (const m of s.matches || []) {
+        pts.set(m.aClanId, (pts.get(m.aClanId) || 0) + (m.pointsA || 0));
+        pts.set(m.bClanId, (pts.get(m.bClanId) || 0) + (m.pointsB || 0));
+      }
+    }
+    const list = Array.from(this.clans.values());
+    list.sort(function (a, b) {
+      if ((b.rating || 0) !== (a.rating || 0)) return (b.rating || 0) - (a.rating || 0);
+      const ap = pts.get(a.id) || 0;
+      const bp = pts.get(b.id) || 0;
+      if (bp !== ap) return bp - ap;
+      if ((b.wins || 0) !== (a.wins || 0)) return (b.wins || 0) - (a.wins || 0);
+      if ((a.createdAt || 0) !== (b.createdAt || 0)) return (a.createdAt || 0) - (b.createdAt || 0);
+      return String(a.id || '').localeCompare(String(b.id || ''));
     });
     let rank = 0;
     for (let i = 0; i < list.length; i++) {
       if (list[i].id === clan.id) { rank = i + 1; break; }
     }
-    const desc = seasonDescriptor(nowMs());
-    const s = this._seasonMemory(desc.seasonId);
-    let points = 0;
-    if (s) {
-      for (const m of s.matches || []) {
-        if (m.aClanId === clan.id) points += m.pointsA || 0;
-        else if (m.bClanId === clan.id) points += m.pointsB || 0;
-      }
-    }
-    return { rank: rank, total: list.length, rating: clan.rating, seasonPoints: points };
+    return { rank: rank, total: list.length, rating: clan.rating, seasonPoints: pts.get(clan.id) || 0 };
   }
 
   publicState(player, now, config) {
+    this._prunePending(now);
     const clan = this._findClanOf(player);
     const desc = seasonDescriptor(now);
     const season = this._seasonMemory(desc.seasonId);
@@ -1076,7 +1384,7 @@ class ClanStore {
         startsAt: desc.startsAt,
         endsAt: desc.endsAt,
         days: SEASON_DAYS,
-        phase: desc.endsAt <= now ? 'ended' : 'active',
+        phase: seasonPhaseOf(desc, now),
         serverNow: Math.floor(now)
       },
       clan: clan ? this._publicClan(clan, player) : null,
@@ -1189,6 +1497,7 @@ class ClanStore {
 
   applyToClan(player, body, now, config) {
     if (this._findClanOf(player)) return { ok: false, error: 'already_in_clan' };
+    if (this._prunePending(now)) { /* очистили истёкшие заявки/приглашения */ }
     const clanId = String((body && body.clanId) || '');
     const clan = this._clanById(clanId);
     if (!clan) return { ok: false, error: 'not_found' };
@@ -1227,13 +1536,14 @@ class ClanStore {
     return { ok: true, applicationId: app.id };
   }
 
-  _removePlayerApplications(player, exceptClanId) {
+  _removePlayerApplications(player, exceptClanId, now) {
+    const t = Number.isFinite(Number(now)) ? Number(now) : nowMs();
     for (const c of this.clans.values()) {
       if (c.id === exceptClanId) continue;
       const before = c.applications.length;
       c.applications = c.applications.filter(function (a) { return a.player !== player; });
       if (c.applications.length !== before) {
-        c.updatedAt = Math.floor(nowMs());
+        c.updatedAt = Math.floor(t);
         this._saveClan(c);
       }
     }
@@ -1244,6 +1554,10 @@ class ClanStore {
     if (!clan) return { ok: false, error: 'not_in_clan' };
     const me = this._memberOf(clan, player);
     if (!me || (me.role !== 'leader' && me.role !== 'officer')) return { ok: false, error: 'not_officer' };
+    if (this._pruneClanPending(clan, now)) {
+      clan.updatedAt = Math.floor(now);
+      this._saveClan(clan);
+    }
     const targetNameRaw = cleanLine(body && body.name);
     const vn = names.validateName(targetNameRaw);
     if (!vn.ok) return { ok: false, error: 'bad_name', message: 'Введите точное имя игрока' };
@@ -1253,6 +1567,8 @@ class ClanStore {
     if (target === player) return { ok: false, error: 'bad_target' };
     if (this._findClanOf(target)) return { ok: false, error: 'player_in_clan' };
     if (this._flagged(this.cloud, target)) return { ok: false, error: 'flagged' };
+    const targetCooling = this._cooldownUntil(target);
+    if (targetCooling > now) return { ok: false, error: 'cooldown', retryAt: targetCooling };
     if (clan.members.length >= MAX_MEMBERS) return { ok: false, error: 'clan_full' };
     if (!Array.isArray(clan.invites)) clan.invites = [];
     if (clan.invites.some(function (i) { return i.player === target; })) {
@@ -1289,6 +1605,8 @@ class ClanStore {
       return { ok: true };
     }
     if (this._findClanOf(player)) return { ok: false, error: 'already_in_clan' };
+    const cooling = this._cooldownUntil(player);
+    if (cooling > now) return { ok: false, error: 'cooldown', retryAt: cooling };
     if (foundClan.members.length >= MAX_MEMBERS) return { ok: false, error: 'clan_full' };
     if (this._flagged(this.cloud, player)) return { ok: false, error: 'flagged' };
     const member = {
@@ -1300,16 +1618,10 @@ class ClanStore {
       lastChatAt: 0
     };
     foundClan.members.push(member);
-    foundClan.invites = foundClan.invites.filter(function (i) { return i.player !== player; });
-    foundClan.applications = foundClan.applications.filter(function (a) { return a.player !== player; });
-    for (const c of this.clans.values()) {
-      if (c === foundClan || !Array.isArray(c.invites)) continue;
-      const beforeInv = c.invites.length;
-      c.invites = c.invites.filter(function (i) { return i.player !== player; });
-      if (c.invites.length !== beforeInv) this._saveClan(c);
-    }
-    foundClan.updatedAt = Math.floor(now);
     this.byPlayer.set(player, foundClan.id);
+    /* При любом вступлении убираем все заявки и приглашения игрока во всех кланах. */
+    this._removePlayerPendingAll(player, null, now);
+    foundClan.updatedAt = Math.floor(now);
     this._saveClan(foundClan);
     return { ok: true, clanId: foundClan.id };
   }
@@ -1319,6 +1631,10 @@ class ClanStore {
     if (!clan) return { ok: false, error: 'not_in_clan' };
     const me = this._memberOf(clan, player);
     if (!me || (me.role !== 'leader' && me.role !== 'officer')) return { ok: false, error: 'not_officer' };
+    if (this._pruneClanPending(clan, now)) {
+      clan.updatedAt = Math.floor(now);
+      this._saveClan(clan);
+    }
     const appId = String((body && body.applicationId) || '');
     const app = clan.applications.find(function (a) { return a.id === appId; });
     if (!app) return { ok: false, error: 'application_not_found' };
@@ -1326,14 +1642,10 @@ class ClanStore {
     const targetClan = this._findClanOf(app.player);
     if (targetClan && targetClan.id !== clan.id) return { ok: false, error: 'player_in_clan' };
     if (!targetClan) {
+      const cooling = this._cooldownUntil(app.player);
+      if (cooling > now) return { ok: false, error: 'cooldown', retryAt: cooling };
       if (this._flagged(this.cloud, app.player)) {
         return { ok: false, error: 'flagged' };
-      }
-      for (const c of this.clans.values()) {
-        if (!Array.isArray(c.invites)) continue;
-        const beforeInv = c.invites.length;
-        c.invites = c.invites.filter(function (i) { return i.player !== app.player; });
-        if (c.invites.length !== beforeInv) this._saveClan(c);
       }
       const member = {
         id: this._newMemberId(clan),
@@ -1347,9 +1659,10 @@ class ClanStore {
       this.byPlayer.set(app.player, clan.id);
     }
     clan.applications = clan.applications.filter(function (a) { return a.id !== appId; });
+    /* При вступлении чистим все заявки и приглашения игрока во всех кланах. */
+    this._removePlayerPendingAll(app.player, null, now);
     clan.updatedAt = Math.floor(now);
     this._saveClan(clan);
-    this._removePlayerApplications(app.player, clan.id);
     return { ok: true };
   }
 
@@ -1377,9 +1690,10 @@ class ClanStore {
     clan.members = clan.members.filter(function (m) { return m.player !== player; });
     this.byPlayer.delete(player);
     this._removeFromWaitingWar(clan, me.id, now);
+    this._removePlayerPendingAll(player, null, now);
     clan.updatedAt = Math.floor(now);
     this._saveClan(clan);
-    this._setCooldown(player, now + LEAVE_COOLDOWN_MS);
+    this._setCooldown(player, now + LEAVE_COOLDOWN_MS, now);
     return { ok: true };
   }
 
@@ -1398,9 +1712,10 @@ class ClanStore {
     clan.members = clan.members.filter(function (m) { return m.id !== memberId; });
     this.byPlayer.delete(target.player);
     this._removeFromWaitingWar(clan, memberId, now);
+    this._removePlayerPendingAll(target.player, null, now);
     clan.updatedAt = Math.floor(now);
     this._saveClan(clan);
-    this._setCooldown(target.player, now + LEAVE_COOLDOWN_MS);
+    this._setCooldown(target.player, now + LEAVE_COOLDOWN_MS, now);
     return { ok: true };
   }
 
@@ -1433,8 +1748,12 @@ class ClanStore {
     const target = clan.members.find(function (m) { return m.id === memberId; });
     if (!target) return { ok: false, error: 'member_not_found' };
     if (target.player === player) return { ok: false, error: 'bad_target' };
+    const remainingOfficers = clan.members.filter(function (m) {
+      return m !== me && m !== target && m.role === 'officer';
+    }).length;
     target.role = 'leader';
-    me.role = 'officer';
+    /* Старый лидер становится офицером, только если лимит офицеров не превышен. */
+    me.role = (remainingOfficers + 1) <= MAX_OFFICERS ? 'officer' : 'member';
     clan.updatedAt = Math.floor(now);
     this._saveClan(clan);
     return { ok: true };
@@ -1446,16 +1765,28 @@ class ClanStore {
     const me = this._memberOf(clan, player);
     if (!me || me.role !== 'leader') return { ok: false, error: 'not_leader' };
     if (this._warActiveForClan(clan, now)) return { ok: false, error: 'war_active', message: 'Нельзя распустить клан во время войны' };
+    const leavingPlayers = clan.members.map(function (m) { return m.player; }).filter(Boolean);
     for (const m of clan.members) if (m.player) this.byPlayer.delete(m.player);
     this._unindexClan(clan);
     this.clans.delete(clan.id);
     this._removeClanFile(clan.id);
-    /* Убираем клан из ожидающих записей сезона. */
+    /* Чистим приглашения/заявки участников в оставшихся кланах. */
+    for (const p of leavingPlayers) this._removePlayerPendingAll(p, null, now);
+    /* Убираем клан из ожидающих записей сезона; прочие матчи с кланом позже
+       будут помечены voided при финализации (клан отсутствует). */
     for (const s of this.seasons.values()) {
-      if (s.entries && s.entries[clan.id] && !s.entries[clan.id].matchId) {
+      let changed = false;
+      if (s.entries && s.entries[clan.id]) {
         delete s.entries[clan.id];
-        this._saveSeason(s);
+        changed = true;
       }
+      for (const m of s.matches || []) {
+        if (!m || m.finalized || m.voided) continue;
+        if (m.aClanId === clan.id || m.bClanId === clan.id) {
+          if (this._markMatchVoid(m, now)) changed = true;
+        }
+      }
+      if (changed) this._saveSeason(s);
     }
     return { ok: true };
   }
@@ -1465,53 +1796,102 @@ class ClanStore {
     if (!clan) return { ok: false, error: 'not_in_clan' };
     const me = this._memberOf(clan, player);
     if (!me || (me.role !== 'leader' && me.role !== 'officer')) return { ok: false, error: 'not_officer' };
-    let changed = false;
-    if (body && body.description != null) {
+    const hasDesc = !!(body && body.description != null);
+    const hasName = !!(body && body.name != null);
+    const hasTag = !!(body && body.tag != null);
+    if (hasName || hasTag) {
+      if (me.role !== 'leader') return { ok: false, error: 'not_leader' };
+    }
+    let newDesc = null;
+    if (hasDesc) {
       const ds = validateDescription(body.description);
       if (!ds.ok) return ds;
-      if (clan.description !== ds.text) { clan.description = ds.text; changed = true; }
+      newDesc = ds.text;
     }
-    if (body && body.name != null || body && body.tag != null) {
-      if (me.role !== 'leader') return { ok: false, error: 'not_leader' };
-      if (clan.profileChangedAt && now - clan.profileChangedAt < 7 * DAY_MS) {
-        return { ok: false, error: 'profile_cooldown', retryAt: clan.profileChangedAt + 7 * DAY_MS };
-      }
-    }
-    if (body && body.name != null) {
+    let newName = null, newNameKey = null, newTag = null, newTagKey = null;
+    if (hasName) {
       const nm = validateClanName(body.name);
       if (!nm.ok) return nm;
-      const key = names.nameKey(nm.name);
-      if (key !== clan.nameKey && this.byName.has(key)) {
-        return { ok: false, error: 'name_taken', message: 'Клан с таким названием уже есть' };
-      }
-      if (clan.name !== nm.name || clan.nameKey !== key) {
-        this.byName.delete(clan.nameKey);
-        clan.name = nm.name;
-        clan.nameKey = key;
-        this.byName.set(key, clan.id);
-        changed = true;
-      }
+      newName = nm.name;
+      newNameKey = names.nameKey(nm.name);
     }
-    if (body && body.tag != null) {
+    if (hasTag) {
       const tg = validateClanTag(body.tag);
       if (!tg.ok) return tg;
-      if (tg.tagKey !== clan.tagKey && this.byTag.has(tg.tagKey)) {
-        return { ok: false, error: 'tag_taken', message: 'Этот тег уже занят' };
-      }
-      if (clan.tag !== tg.tag || clan.tagKey !== tg.tagKey) {
-        this.byTag.delete(clan.tagKey);
-        clan.tag = tg.tag;
-        clan.tagKey = tg.tagKey;
-        this.byTag.set(tg.tagKey, clan.id);
-        changed = true;
-      }
+      newTag = tg.tag;
+      newTagKey = tg.tagKey;
     }
-    if (changed && (body && (body.name != null || body.tag != null))) {
+    const nameKeyChanged = hasName && newNameKey !== clan.nameKey;
+    const tagKeyChanged = hasTag && newTagKey !== clan.tagKey;
+    const profileChanged = nameKeyChanged || tagKeyChanged;
+    if (hasName && nameKeyChanged && this.byName.has(newNameKey) && this.byName.get(newNameKey) !== clan.id) {
+      return { ok: false, error: 'name_taken', message: 'Клан с таким названием уже есть' };
+    }
+    if (hasTag && tagKeyChanged && this.byTag.has(newTagKey) && this.byTag.get(newTagKey) !== clan.id) {
+      return { ok: false, error: 'tag_taken', message: 'Этот тег уже занят' };
+    }
+    if (profileChanged && clan.profileChangedAt && now - clan.profileChangedAt < 7 * DAY_MS) {
+      return { ok: false, error: 'profile_cooldown', retryAt: clan.profileChangedAt + 7 * DAY_MS };
+    }
+    /* Все проверки пройдены — применяем изменения атомарно. */
+    const snap = {
+      description: clan.description,
+      name: clan.name,
+      nameKey: clan.nameKey,
+      tag: clan.tag,
+      tagKey: clan.tagKey,
+      profileChangedAt: clan.profileChangedAt,
+      updatedAt: clan.updatedAt
+    };
+    let changed = false;
+    if (hasDesc && clan.description !== newDesc) { clan.description = newDesc; changed = true; }
+    if (hasName && (clan.name !== newName || clan.nameKey !== newNameKey)) {
+      const oldKey = clan.nameKey;
+      clan.name = newName;
+      clan.nameKey = newNameKey;
+      if (oldKey !== newNameKey) {
+        if (this.byName.get(oldKey) === clan.id) this.byName.delete(oldKey);
+        this.byName.set(newNameKey, clan.id);
+      }
+      changed = true;
+    }
+    if (hasTag && (clan.tag !== newTag || clan.tagKey !== newTagKey)) {
+      const oldKey = clan.tagKey;
+      clan.tag = newTag;
+      clan.tagKey = newTagKey;
+      if (oldKey !== newTagKey) {
+        if (this.byTag.get(oldKey) === clan.id) this.byTag.delete(oldKey);
+        this.byTag.set(newTagKey, clan.id);
+      }
+      changed = true;
+    }
+    if (profileChanged) {
       clan.profileChangedAt = Math.floor(now);
+      changed = true;
     }
     if (changed) {
       clan.updatedAt = Math.floor(now);
-      this._saveClan(clan);
+      try {
+        this._saveClan(clan);
+      } catch (e) {
+        if (clan.nameKey !== snap.nameKey) {
+          if (this.byName.get(clan.nameKey) === clan.id) this.byName.delete(clan.nameKey);
+          this.byName.set(snap.nameKey, clan.id);
+        }
+        if (clan.tagKey !== snap.tagKey) {
+          if (this.byTag.get(clan.tagKey) === clan.id) this.byTag.delete(clan.tagKey);
+          this.byTag.set(snap.tagKey, clan.id);
+        }
+        clan.description = snap.description;
+        clan.name = snap.name;
+        clan.nameKey = snap.nameKey;
+        clan.tag = snap.tag;
+        clan.tagKey = snap.tagKey;
+        clan.profileChangedAt = snap.profileChangedAt;
+        clan.updatedAt = snap.updatedAt;
+        logErr('updateSettings save failed: ' + (e && e.message ? e.message : String(e)));
+        return { ok: false, error: 'write_failed' };
+      }
     }
     return { ok: true, changed: changed };
   }
@@ -1545,6 +1925,16 @@ class ClanStore {
 
   /* ---------- война ---------- */
 
+  _markMatchVoid(match, now) {
+    if (!match) return false;
+    let changed = false;
+    if (match.voided !== true) { match.voided = true; changed = true; }
+    if (match.finalized !== true) { match.finalized = true; changed = true; }
+    if (!match.finishedAt) { match.finishedAt = Math.floor(now); changed = true; }
+    if (match.winner != null) { match.winner = null; changed = true; }
+    return changed;
+  }
+
   _warActiveForClan(clan, now) {
     const desc = seasonDescriptor(now);
     if (now >= desc.endsAt) return false;
@@ -1553,7 +1943,7 @@ class ClanStore {
     const entry = season.entries && season.entries[clan.id];
     if (!entry || !entry.matchId) return false;
     const match = (season.matches || []).find(function (m) { return m.id === entry.matchId; });
-    return !!(match && !match.finalized);
+    return !!(match && !match.finalized && !match.voided);
   }
 
   _removeFromWaitingWar(clan, memberId, now) {
@@ -1579,7 +1969,7 @@ class ClanStore {
     const clanA = this._clanById(entryA.clanId);
     const clanB = this._clanById(entryB.clanId);
     if (!clanA || !clanB) return null;
-    const buildSide = (entry, exact) => {
+    const buildSide = (entry) => {
       const mirrors = [];
       const roster = [];
       for (const rp of entry.roster || []) {
@@ -1594,11 +1984,17 @@ class ClanStore {
         mirrors.push(Object.assign({ mirrorId: mirrorId, player: rp.player, pointsConceded: 0 }, snap));
         roster.push({ memberId: rp.memberId, player: rp.player, name: snap.name || rp.name || 'Игрок', mirrorId: mirrorId });
       }
-      void exact;
       return { mirrors: mirrors, roster: roster };
     };
-    const sideA = buildSide(entryA, true);
-    const sideB = buildSide(entryB, false);
+    const sideA = buildSide(entryA);
+    const sideB = buildSide(entryB);
+    /* Фиксируем фактический состав после отсева непригодных зеркал. */
+    entryA.roster = sideA.roster.map(function (r) {
+      return { memberId: r.memberId, player: r.player, name: r.name };
+    });
+    entryB.roster = sideB.roster.map(function (r) {
+      return { memberId: r.memberId, player: r.player, name: r.name };
+    });
     if (!sideA.mirrors.length || !sideB.mirrors.length) return null;
     const match = {
       id: 'w_' + crypto.randomBytes(4).toString('hex'),
@@ -1608,15 +2004,17 @@ class ClanStore {
       finishedAt: 0,
       finalized: false,
       winner: null,
+      voided: false,
       pointsA: 0,
       pointsB: 0,
       rosters: { a: sideA.roster, b: sideB.roster },
       mirrors: { a: sideA.mirrors, b: sideB.mirrors },
-      participants: {},
-      attackIds: {},
-      mirrorDay: {},
+      participants: Object.create(null),
+      attackIds: Object.create(null),
+      tickets: Object.create(null),
+      mirrorDay: Object.create(null),
       log: [],
-      rewards: {}
+      rewards: Object.create(null)
     };
     for (const side of ['a', 'b']) {
       for (const rp of match.rosters[side]) {
@@ -1625,7 +2023,7 @@ class ClanStore {
           side: side,
           clanId: side === 'a' ? clanA.id : clanB.id,
           attacks: 0, points: 0, wins: 0, stars: 0,
-          day: '', dayCount: 0, pairDays: {}
+          day: '', dayCount: 0, pairDays: Object.create(null)
         };
       }
     }
@@ -1673,6 +2071,8 @@ class ClanStore {
     season.entries = isPlainObject(season.entries) ? season.entries : {};
     const oldEntry = season.entries[clan.id];
     if (oldEntry && oldEntry.matchId) return { ok: false, error: 'already_in_war' };
+    /* Убираем пустые/осиротевшие ожидающие записи, чтобы очередь не зависала. */
+    this._pruneSeasonWaiting(season);
     const entry = {
       clanId: clan.id,
       enteredAt: Math.floor(now),
@@ -1686,16 +2086,27 @@ class ClanStore {
       if (cid === clan.id) continue;
       const e = season.entries[cid];
       if (!e || e.matchId) continue;
+      if (!Array.isArray(e.roster) || !e.roster.length) continue;
       const c = this._clanById(cid);
       if (!c) continue;
       candidates.push({ entry: e, clan: c, diff: Math.abs((c.rating || 0) - (clan.rating || 0)) });
     }
     candidates.sort(function (a, b) { return a.diff - b.diff || a.clan.createdAt - b.clan.createdAt; });
     for (const cand of candidates) {
+      if (!season.entries[cand.clan.id] || season.entries[cand.clan.id].matchId) continue;
       const match = this._createMatch(season, desc, cand.entry, entry, now, config);
       if (match) {
         this._saveSeason(season);
         return { ok: true, matched: true, matchId: match.id };
+      }
+      /* Кандидат после отсева остался без зеркал — удаляем пустую запись. */
+      if (cand.entry && (!Array.isArray(cand.entry.roster) || !cand.entry.roster.length)) {
+        delete season.entries[cand.clan.id];
+      }
+      if (!Array.isArray(entry.roster) || !entry.roster.length) {
+        delete season.entries[clan.id];
+        this._saveSeason(season);
+        return { ok: false, error: 'member_unavailable', message: 'У выбранных игроков нет базы для зеркала' };
       }
     }
     this._saveSeason(season);
@@ -1722,18 +2133,56 @@ class ClanStore {
     if (config && config.clanWarDisabled) return { ok: false, error: 'war_disabled' };
     const clan = this._findClanOf(player);
     if (!clan) return { ok: false, error: 'not_in_clan' };
+    const me = this._memberOf(clan, player);
+    if (!me) return { ok: false, error: 'not_in_clan' };
+    if (this._flagged(this.cloud, player)) return { ok: false, error: 'flagged' };
     const desc = seasonDescriptor(now);
     if (now >= desc.endsAt) return { ok: false, error: 'season_ended' };
     const season = this._seasonMemory(desc.seasonId);
-    if (!season) return { ok: false, error: 'not_in_war' };
+    if (!season || season.ended) return { ok: false, error: 'not_in_war' };
     const entry = season.entries && season.entries[clan.id];
     if (!entry || !entry.matchId) return { ok: false, error: 'not_in_war' };
     const match = (season.matches || []).find(function (m) { return m.id === entry.matchId; });
-    if (!match || match.finalized) return { ok: false, error: 'not_in_war' };
+    if (!match || match.finalized || match.voided || match.ended) return { ok: false, error: 'not_in_war' };
+    const side = match.aClanId === clan.id ? 'a' : (match.bClanId === clan.id ? 'b' : '');
+    const myPart = side && match.participants && isPlainObject(match.participants) && hasOwn(match.participants, player)
+      ? match.participants[player] : null;
+    if (!myPart || typeof myPart !== 'object' || (myPart.side && myPart.side !== side)) {
+      return { ok: false, error: 'not_in_roster', message: 'Ты не участвуешь в этой войне' };
+    }
     const mirrorId = String((body && body.mirrorId) || '');
-    const side = match.aClanId === clan.id ? 'b' : 'a';
-    const mir = (match.mirrors && match.mirrors[side] || []).find(function (m) { return m.mirrorId === mirrorId; });
+    const oppSide = side === 'a' ? 'b' : 'a';
+    const mir = (match.mirrors && match.mirrors[oppSide] || []).find(function (m) { return m && m.mirrorId === mirrorId; });
     if (!mir) return { ok: false, error: 'mirror_not_found' };
+    const day = dayKeyOf(now);
+    const today = myPart.day === day ? (myPart.dayCount || 0) : 0;
+    if (today >= WAR_ATTACKS_PER_DAY) {
+      return { ok: false, error: 'attack_limit', limit: WAR_ATTACKS_PER_DAY, day: day };
+    }
+    const pairDays = isPlainObject(myPart.pairDays) ? myPart.pairDays : {};
+    if (hasOwn(pairDays, mirrorId) && pairDays[mirrorId] === day) {
+      return { ok: false, error: 'pair_limit', message: 'Это зеркало уже атаковано сегодня' };
+    }
+    const mirrorDay = isPlainObject(match.mirrorDay) ? match.mirrorDay : {};
+    const md = hasOwn(mirrorDay, mirrorId) && isPlainObject(mirrorDay[mirrorId]) ? mirrorDay[mirrorId] : null;
+    if (md && md.day === day && (md.count || 0) >= WAR_MIRROR_ATTACKS_PER_DAY) {
+      return { ok: false, error: 'mirror_limit', limit: WAR_MIRROR_ATTACKS_PER_DAY };
+    }
+    if (!isPlainObject(match.tickets)) match.tickets = {};
+    const tickets = match.tickets;
+    for (const k of Object.keys(tickets)) {
+      const tk = tickets[k];
+      if (k !== player && (!tk || !(Number(tk.expiresAt) > now))) delete tickets[k];
+    }
+    const ticketId = 't_' + crypto.randomBytes(8).toString('hex');
+    const expiresAt = Math.min(Math.floor(now) + TICKET_TTL_MS, desc.endsAt);
+    tickets[player] = {
+      id: ticketId,
+      mirrorId: mirrorId,
+      at: Math.floor(now),
+      expiresAt: expiresAt
+    };
+    this._saveSeason(season);
     const opponent = {
       token: mirrorId,
       name: mir.name || 'Игрок',
@@ -1748,6 +2197,8 @@ class ClanStore {
     };
     return {
       ok: true,
+      ticketId: ticketId,
+      ticketExpiresAt: expiresAt,
       opponent: opponent,
       mirror: {
         mirrorId: mirrorId,
@@ -1769,60 +2220,121 @@ class ClanStore {
     if (this._flagged(this.cloud, player)) return { ok: false, error: 'flagged' };
     const desc = seasonDescriptor(now);
     if (now >= desc.endsAt) return { ok: false, error: 'season_ended' };
-    if (config && config.clanWarDisabled) return { ok: false, error: 'war_disabled' };
     const season = this._seasonMemory(desc.seasonId);
-    if (!season) return { ok: false, error: 'not_in_war' };
+    if (!season || season.ended) return { ok: false, error: 'not_in_war' };
     const entry = season.entries && season.entries[clan.id];
     if (!entry || !entry.matchId) return { ok: false, error: 'not_in_war' };
     const match = (season.matches || []).find(function (m) { return m.id === entry.matchId; });
-    if (!match || match.finalized) return { ok: false, error: 'not_in_war' };
-    if (!match.participants || !match.participants[player]) {
+    if (!match || match.finalized || match.voided || match.ended) return { ok: false, error: 'not_in_war' };
+    const side = match.aClanId === clan.id ? 'a' : (match.bClanId === clan.id ? 'b' : '');
+    const myPart = side && match.participants && isPlainObject(match.participants) && hasOwn(match.participants, player)
+      ? match.participants[player] : null;
+    if (!myPart || typeof myPart !== 'object' || (myPart.side && myPart.side !== side)) {
       return { ok: false, error: 'not_in_roster', message: 'Ты не участвуешь в этой войне' };
     }
     const attackId = String((body && body.attackId) || '');
     if (!ATTACK_ID_RE.test(attackId)) return { ok: false, error: 'bad_attack_id' };
     const mirrorId = String((body && body.mirrorId) || '');
-    const side = match.aClanId === clan.id ? 'a' : 'b';
-    const oppSide = side === 'a' ? 'b' : 'a';
-    const mir = (match.mirrors && match.mirrors[oppSide] || []).find(function (m) { return m.mirrorId === mirrorId; });
-    if (!mir) return { ok: false, error: 'mirror_not_found' };
-    const stars = clampInt(body && body.stars, 0, 3);
+    const pointsSelfNow = function () {
+      return side === 'a' ? (match.pointsA || 0) : (match.pointsB || 0);
+    };
+    const pointsOppNow = function () {
+      return side === 'a' ? (match.pointsB || 0) : (match.pointsA || 0);
+    };
 
-    if (!isPlainObject(match.attackIds)) match.attackIds = {};
-    if (match.attackIds[attackId]) {
-      const old = match.attackIds[attackId];
+    /* Идемпотентность: повтор attackId проверяем до поиска зеркала/билета. */
+    if (!isPlainObject(match.attackIds)) match.attackIds = Object.create(null);
+    const attackKey = player + ':' + attackId;
+    let old = null;
+    let legacyKey = '';
+    if (hasOwn(match.attackIds, attackKey) && match.attackIds[attackKey]) {
+      old = match.attackIds[attackKey];
+    } else if (hasOwn(match.attackIds, attackId) && match.attackIds[attackId] &&
+               match.attackIds[attackId].player === player) {
+      old = match.attackIds[attackId];
+      legacyKey = attackId;
+    }
+    if (old) {
+      if (old.player && old.player !== player) return { ok: false, error: 'bad_attack_id' };
+      if (mirrorId && old.mirrorId && old.mirrorId !== mirrorId) {
+        return { ok: false, error: 'attack_conflict', message: 'attackId уже использован для другого зеркала' };
+      }
+      if (legacyKey) {
+        delete match.attackIds[legacyKey];
+        match.attackIds[attackKey] = old;
+        this._saveSeason(season);
+      }
+      const oldStars = clampInt(old.stars, 0, 3);
+      const oldPoints = old.points != null ? clampInt(old.points, 0, 3) : oldStars;
       return {
-        ok: true, duplicate: true, points: leftPoints(old.stars),
-        stars: old.stars, matchId: match.id
+        ok: true, duplicate: true,
+        points: oldPoints, stars: oldStars, matchId: match.id,
+        pointsSelf: pointsSelfNow(), pointsOpponent: pointsOppNow()
       };
     }
-    function leftPoints(s) { return Math.max(0, Math.min(3, Math.floor(Number(s) || 0))); }
+
+    /* Звёзды: строго целое число 0..3 (строки/NaN/дроби отклоняем). */
+    const rawStars = body ? body.stars : undefined;
+    if (typeof rawStars !== 'number' || !Number.isFinite(rawStars) ||
+        !Number.isInteger(rawStars) || rawStars < 0 || rawStars > 3) {
+      return { ok: false, error: 'bad_stars', message: 'Звёзды должны быть целым числом от 0 до 3' };
+    }
+    const stars = rawStars;
+
+    /* Одноразовый серверный билет из /clan/war/target. */
+    const ticketId = String((body && body.ticketId) || '');
+    if (!ticketId) return { ok: false, error: 'bad_ticket', message: 'Нет билета атаки' };
+    const tickets = isPlainObject(match.tickets) ? match.tickets : {};
+    if (!isPlainObject(match.tickets)) match.tickets = tickets;
+    const ticket = hasOwn(tickets, player) && tickets[player] && typeof tickets[player] === 'object'
+      ? tickets[player] : null;
+    if (!ticket || ticket.id !== ticketId) {
+      return { ok: false, error: 'bad_ticket', message: 'Билет атаки недействителен' };
+    }
+    if (ticket.mirrorId !== mirrorId) {
+      return { ok: false, error: 'bad_ticket', message: 'Билет выдан на другую цель' };
+    }
+    const exp = Number(ticket.expiresAt);
+    if (!Number.isFinite(exp) || now > exp) {
+      delete tickets[player];
+      this._saveSeason(season);
+      return { ok: false, error: 'ticket_expired', message: 'Билет атаки истёк' };
+    }
+
+    const oppSide = side === 'a' ? 'b' : 'a';
+    const mir = (match.mirrors && match.mirrors[oppSide] || []).find(function (m) { return m && m.mirrorId === mirrorId; });
+    if (!mir) {
+      delete tickets[player];
+      this._saveSeason(season);
+      return { ok: false, error: 'mirror_not_found' };
+    }
 
     const day = dayKeyOf(now);
-    const part = match.participants[player];
-    if (part.day !== day) { part.day = day; part.dayCount = 0; }
-    if ((part.dayCount || 0) >= WAR_ATTACKS_PER_DAY) {
+    const today = myPart.day === day ? (myPart.dayCount || 0) : 0;
+    if (today >= WAR_ATTACKS_PER_DAY) {
       return { ok: false, error: 'attack_limit', limit: WAR_ATTACKS_PER_DAY, day: day };
     }
-    if (!isPlainObject(part.pairDays)) part.pairDays = {};
-    if (part.pairDays[mirrorId] === day) {
+    if (!isPlainObject(myPart.pairDays)) myPart.pairDays = {};
+    if (hasOwn(myPart.pairDays, mirrorId) && myPart.pairDays[mirrorId] === day) {
       return { ok: false, error: 'pair_limit', message: 'Это зеркало уже атаковано сегодня' };
     }
     if (!isPlainObject(match.mirrorDay)) match.mirrorDay = {};
-    const md = isPlainObject(match.mirrorDay[mirrorId]) ? match.mirrorDay[mirrorId] : { day: day, count: 0 };
+    const md = hasOwn(match.mirrorDay, mirrorId) && isPlainObject(match.mirrorDay[mirrorId])
+      ? match.mirrorDay[mirrorId] : { day: day, count: 0 };
     if (md.day !== day) { md.day = day; md.count = 0; }
     if ((md.count || 0) >= WAR_MIRROR_ATTACKS_PER_DAY) {
       return { ok: false, error: 'mirror_limit', limit: WAR_MIRROR_ATTACKS_PER_DAY };
     }
     const points = stars;
-    part.dayCount = (part.dayCount || 0) + 1;
-    part.pairDays[mirrorId] = day;
+    myPart.day = day;
+    myPart.dayCount = (today || 0) + 1;
+    myPart.pairDays[mirrorId] = day;
     md.count = (md.count || 0) + 1;
     match.mirrorDay[mirrorId] = md;
-    part.attacks = (part.attacks || 0) + 1;
-    part.points = (part.points || 0) + points;
-    if (points > 0) part.wins = (part.wins || 0) + 1;
-    part.stars = (part.stars || 0) + stars;
+    myPart.attacks = (myPart.attacks || 0) + 1;
+    myPart.points = (myPart.points || 0) + points;
+    if (points > 0) myPart.wins = (myPart.wins || 0) + 1;
+    myPart.stars = (myPart.stars || 0) + stars;
     if (side === 'a') match.pointsA = (match.pointsA || 0) + points;
     else match.pointsB = (match.pointsB || 0) + points;
     mir.pointsConceded = (mir.pointsConceded || 0) + points;
@@ -1838,10 +2350,16 @@ class ClanStore {
       defenderPlayer: mir.player || ''
     });
     if (match.log.length > MAX_LOG) match.log = match.log.slice(-MAX_LOG);
-    match.attackIds[attackId] = { at: Math.floor(now), stars: stars, player: player, mirrorId: mirrorId, points: points };
+    match.attackIds[attackKey] = {
+      at: Math.floor(now), stars: stars, player: player,
+      mirrorId: mirrorId, points: points
+    };
+    delete tickets[player];
     const ids = Object.keys(match.attackIds);
     if (ids.length > MAX_ATTACK_IDS) {
-      ids.sort(function (a, b) { return (match.attackIds[a].at || 0) - (match.attackIds[b].at || 0); });
+      ids.sort(function (a, b) {
+        return ((match.attackIds[a] && match.attackIds[a].at) || 0) - ((match.attackIds[b] && match.attackIds[b].at) || 0);
+      });
       for (let i = 0; i < ids.length - MAX_ATTACK_IDS; i++) delete match.attackIds[ids[i]];
     }
     this._saveSeason(season);
@@ -1868,10 +2386,7 @@ class ClanStore {
         return c.name.toLowerCase().indexOf(q) >= 0 || c.tag.toLowerCase().indexOf(q) >= 0;
       });
     }
-    list.sort(function (a, b) {
-      if (b.rating !== a.rating) return b.rating - a.rating;
-      return a.createdAt - b.createdAt;
-    });
+    list.sort(compareRatingClans);
     return {
       ok: true,
       now: Math.floor(now),
@@ -1892,7 +2407,9 @@ class ClanStore {
         pts.set(m.bClanId, (pts.get(m.bClanId) || 0) + (m.pointsB || 0));
       }
     }
+    const createdMap = new Map();
     const list = Array.from(this.clans.values()).map(function (c) {
+      createdMap.set(c.id, c.createdAt || 0);
       return {
         id: c.id, name: c.name, tag: c.tag, description: c.description,
         members: c.members.length, maxMembers: MAX_MEMBERS,
@@ -1905,6 +2422,9 @@ class ClanStore {
       if (b.rating !== a.rating) return b.rating - a.rating;
       if (b.points !== a.points) return b.points - a.points;
       if (b.wins !== a.wins) return b.wins - a.wins;
+      const ac = createdMap.get(a.id) || 0;
+      const bc = createdMap.get(b.id) || 0;
+      if (ac !== bc) return ac - bc;
       return a.name.localeCompare(b.name);
     });
     return {
@@ -1924,77 +2444,107 @@ class ClanStore {
 
   removePlayer(player, now) {
     const p = String(player || '');
-    const clan = this._findClanOf(p);
-    if (clan) {
-      const me = this._memberOf(clan, p);
-      const wasLeader = !!(me && me.role === 'leader');
-      clan.members = clan.members.filter(function (m) { return m.player !== p; });
-      clan.applications = clan.applications.filter(function (a) { return a.player !== p; });
-      if (Array.isArray(clan.invites)) {
-        clan.invites = clan.invites.filter(function (i) { return i.player !== p; });
+    const t = Number.isFinite(Number(now)) ? Number(now) : nowMs();
+    if (!validPlayerKey(p)) return { ok: true, changed: false };
+    let changedAny = false;
+    const removedClanIds = new Set();
+    /* Чистим игрока во всех кланах (идемпотентно, даже если он уже не в клане). */
+    for (const clan of Array.from(this.clans.values())) {
+      const mem = this._memberOf(clan, p);
+      const hadApp = Array.isArray(clan.applications) && clan.applications.some(function (a) { return a && a.player === p; });
+      const hadInv = Array.isArray(clan.invites) && clan.invites.some(function (i) { return i && i.player === p; });
+      const hadChat = Array.isArray(clan.chat) && clan.chat.some(function (m) { return m && m.player === p; });
+      if (!mem && !hadApp && !hadInv && !hadChat) continue;
+      changedAny = true;
+      const wasLeader = !!(mem && mem.role === 'leader');
+      if (mem) {
+        clan.members = clan.members.filter(function (m) { return m.player !== p; });
+        this.byPlayer.delete(p);
+        if (wasLeader || !clan.members.some(function (m) { return m.role === 'leader'; })) {
+          const next = clan.members.find(function (m) { return m.role === 'officer'; }) ||
+            clan.members.find(function (m) { return m.role === 'member'; }) || null;
+          if (next) {
+            for (const m of clan.members) if (m.role === 'leader') m.role = 'member';
+            next.role = 'leader';
+          }
+        }
       }
-      clan.chat = clan.chat.filter(function (m) { return m.player !== p; });
-      this.byPlayer.delete(p);
-      if (wasLeader || !clan.members.some(function (m) { return m.role === 'leader'; })) {
-        let next = clan.members.find(function (m) { return m.role === 'officer'; }) ||
-          clan.members.find(function (m) { return m.role === 'member'; }) || null;
-        if (next) {
-          for (const m of clan.members) if (m.role === 'leader') m.role = 'member';
-          next.role = 'leader';
+      if (hadApp) clan.applications = clan.applications.filter(function (a) { return !a || a.player !== p; });
+      if (hadInv) clan.invites = clan.invites.filter(function (i) { return !i || i.player !== p; });
+      if (hadChat) {
+        for (const msg of clan.chat) {
+          if (msg && msg.player === p) {
+            msg.player = '';
+            msg.name = 'Игрок';
+          }
         }
       }
       if (!clan.members.length) {
         this._unindexClan(clan);
         this.clans.delete(clan.id);
         this._removeClanFile(clan.id);
+        removedClanIds.add(clan.id);
       } else {
-        clan.updatedAt = Math.floor(now);
+        clan.updatedAt = Math.floor(t);
         this._saveClan(clan);
       }
     }
-    this._removePlayerApplications(p, null);
-    for (const c of this.clans.values()) {
-      if (!Array.isArray(c.invites)) continue;
-      const beforeInv = c.invites.length;
-      c.invites = c.invites.filter(function (i) { return i.player !== p; });
-      if (c.invites.length !== beforeInv) this._saveClan(c);
-    }
-    delete this.meta.cooldowns[p];
-    this._saveMeta();
-    /* Чистим участие в сезонах/зеркалах (обезличиваем). */
+    /* Чистим участие в сезонах/зеркалах/наградах и обезличиваем логи. */
     for (const s of this.seasons.values()) {
       let changed = false;
       if (isPlainObject(s.entries)) {
         for (const cid of Object.keys(s.entries)) {
           const e = s.entries[cid];
-          if (!e || !Array.isArray(e.roster) || e.matchId) continue;
+          if (removedClanIds.has(cid)) {
+            delete s.entries[cid];
+            changed = true;
+            continue;
+          }
+          if (!e || !Array.isArray(e.roster)) continue;
           const before = e.roster.length;
-          e.roster = e.roster.filter(function (r) { return r.player !== p; });
+          e.roster = e.roster.filter(function (r) { return !r || r.player !== p; });
           if (e.roster.length !== before) changed = true;
-          if (!e.roster.length) { delete s.entries[cid]; changed = true; }
+          if (!e.matchId && e.roster.length === 0) {
+            delete s.entries[cid];
+            changed = true;
+          }
         }
       }
       for (const m of s.matches || []) {
+        if (!m) continue;
         for (const side of ['a', 'b']) {
           const rlist = m.rosters && m.rosters[side];
           if (Array.isArray(rlist)) {
             const before = rlist.length;
-            m.rosters[side] = rlist.filter(function (r) { return r.player !== p; });
+            m.rosters[side] = rlist.filter(function (r) { return !r || r.player !== p; });
             if (m.rosters[side].length !== before) changed = true;
           }
           const mlist = m.mirrors && m.mirrors[side];
           if (Array.isArray(mlist)) {
             const before2 = mlist.length;
-            m.mirrors[side] = mlist.filter(function (mir) { return mir.player !== p; });
+            m.mirrors[side] = mlist.filter(function (mir) { return !mir || mir.player !== p; });
             if (m.mirrors[side].length !== before2) changed = true;
           }
         }
-        if (m.participants && isPlainObject(m.participants) && m.participants[p]) {
-          delete m.participants[p]; changed = true;
+        if (m.participants && isPlainObject(m.participants) && hasOwn(m.participants, p)) {
+          delete m.participants[p];
+          changed = true;
+        }
+        if (m.rewards && isPlainObject(m.rewards) && hasOwn(m.rewards, p)) {
+          delete m.rewards[p];
+          changed = true;
+        }
+        if (m.tickets && isPlainObject(m.tickets) && hasOwn(m.tickets, p)) {
+          delete m.tickets[p];
+          changed = true;
         }
         if (m.attackIds && isPlainObject(m.attackIds)) {
           for (const k of Object.keys(m.attackIds)) {
-            if (m.attackIds[k] && m.attackIds[k].player === p) { delete m.attackIds[k]; changed = true; }
+            const v = m.attackIds[k];
+            if ((v && v.player === p) || k.indexOf(p + ':') === 0) {
+              delete m.attackIds[k];
+              changed = true;
+            }
           }
         }
         if (Array.isArray(m.log)) {
@@ -2003,9 +2553,30 @@ class ClanStore {
             if (e && e.defenderPlayer === p) { e.defenderName = 'Игрок'; delete e.defenderPlayer; changed = true; }
           }
         }
+        /* Если в активном матче у стороны не осталось зеркал/ростера или
+           клан исчез — матч не состоялся (voided). */
+        if (!m.finalized && !m.voided) {
+          const clanA = this._clanById(m.aClanId);
+          const clanB = this._clanById(m.bClanId);
+          const rosterA = m.rosters && Array.isArray(m.rosters.a) ? m.rosters.a : [];
+          const rosterB = m.rosters && Array.isArray(m.rosters.b) ? m.rosters.b : [];
+          const mirA = m.mirrors && Array.isArray(m.mirrors.a) ? m.mirrors.a : [];
+          const mirB = m.mirrors && Array.isArray(m.mirrors.b) ? m.mirrors.b : [];
+          if (!clanA || !clanB || !rosterA.length || !rosterB.length || !mirA.length || !mirB.length) {
+            if (this._markMatchVoid(m, t)) changed = true;
+          }
+        }
       }
       if (changed) this._saveSeason(s);
     }
+    /* meta.json: удаляем кулдаун игрока и подчищаем истёкшие. */
+    let metaChanged = false;
+    if (this.meta && isPlainObject(this.meta.cooldowns) && hasOwn(this.meta.cooldowns, p)) {
+      delete this.meta.cooldowns[p];
+      metaChanged = true;
+    }
+    if (metaChanged) this._saveMeta();
+    return { ok: true, changed: changedAny };
   }
 }
 
@@ -2031,6 +2602,8 @@ async function handleClanRequest(req, res, url, config, cloud, store, corsHeader
   }
   const now = nowMs();
   store.finalizeDue(now);
+  if (typeof store._pruneCooldowns === 'function') store._pruneCooldowns(now);
+  if (typeof store._prunePending === 'function') store._prunePending(now);
 
   if (pathname === '/clan/list') {
     if (method !== 'GET') { sendJson(res, 405, { ok: false, error: 'method_not_allowed' }, headers); return true; }
@@ -2063,7 +2636,7 @@ async function handleClanRequest(req, res, url, config, cloud, store, corsHeader
       startsAt: d.startsAt,
       endsAt: d.endsAt,
       days: SEASON_DAYS,
-      phase: now >= d.endsAt ? 'ended' : 'active',
+      phase: seasonPhaseOf(d, now),
       warDisabled: configWarDisabled(config)
     }, headers);
     return true;
@@ -2150,18 +2723,22 @@ async function handleClanRequest(req, res, url, config, cloud, store, corsHeader
              out.error === 'attack_limit' || out.error === 'pair_limit' || out.error === 'mirror_limit' || out.error === 'cooldown' ||
              out.error === 'chat_cooldown' || out.error === 'profile_cooldown' || out.error === 'too_many_applications' ||
              out.error === 'clan_full' || out.error === 'applications_full' || out.error === 'officers_full' ||
-             out.error === 'already_invited' || out.error === 'invites_full' || out.error === 'player_in_clan') status = 409;
+             out.error === 'already_invited' || out.error === 'invites_full' || out.error === 'player_in_clan' ||
+             out.error === 'not_in_war' || out.error === 'ticket_expired' || out.error === 'attack_conflict') status = 409;
     else if (out.error === 'need_citadel' || out.error === 'need_gems' || out.error === 'bad_name' || out.error === 'bad_tag' ||
              out.error === 'bad_description' || out.error === 'name_forbidden' || out.error === 'tag_forbidden' ||
              out.error === 'tag_reserved' || out.error === 'description_forbidden' || out.error === 'bad_application' ||
              out.error === 'bad_message' || out.error === 'message_forbidden' || out.error === 'empty_roster' ||
              out.error === 'roster_too_large' || out.error === 'bad_attack_id' || out.error === 'bad_role' ||
-             out.error === 'bad_target' || out.error === 'member_unavailable') status = 400;
+             out.error === 'bad_target' || out.error === 'member_unavailable' || out.error === 'bad_stars' ||
+             out.error === 'bad_ticket') status = 400;
     else if (out.error === 'not_officer' || out.error === 'not_leader' || out.error === 'not_in_roster' ||
              out.error === 'leader_cannot_leave' || out.error === 'not_allowed' || out.error === 'cannot_kick_leader' ||
              out.error === 'cannot_change_leader' || out.error === 'cannot_kick_self' || out.error === 'not_in_clan') status = 403;
     else if (out.error === 'flagged') status = 403;
-    else if (out.error === 'war_disabled' || out.error === 'not_configured') status = 503;
+    else if (out.error === 'payment_failed' || out.error === 'write_failed' || out.error === 'error') status = 500;
+    else if (out.error === 'war_disabled' || out.error === 'not_configured' || out.error === 'clans_disabled') status = 503;
+    else status = 500;
   }
   /* После мутаций отдаём свежее состояние, чтобы клиент не делал лишний запрос. */
   const needState = out.ok === true && pathname !== '/clan/state' &&

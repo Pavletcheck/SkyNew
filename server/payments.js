@@ -2736,9 +2736,14 @@ async function handleRequest(req, res, config, store, cloud, metrics, clanStore)
     const handled = await handleCloudRequest(req, res, url, config, cloud, corsHeaders,
       function (playerKey) {
         const forgotten = store.forgetPlayer(playerKey);
-        try {
-          if (clanStore) clanStore.removePlayer(playerKey, Date.now());
-        } catch (e) { /* удаление клановых данных не должно ломать /save/delete */ }
+        if (clanStore) {
+          try {
+            clanStore.removePlayer(playerKey, serverNow());
+          } catch (e) {
+            log('[clans] removePlayer failed: ' + (e && e.message ? e.message : String(e)));
+            throw e;
+          }
+        }
         return forgotten;
       });
     if (handled) return;

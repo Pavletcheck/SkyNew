@@ -1031,15 +1031,19 @@ function applyClaimInternal(save, record, spec, nowMs, cloudMaxBytes) {
     meta: ledgerMeta
   };
   // Журнал не должен разрастаться бесконечно.
+  // Ключи clanwar:* защищаем от вытеснения: они нужны для идемпотентности
+  // наград войн кланов; при переполнении удаляем сначала обычные ключи.
   const keys = Object.keys(eco.ledger);
   if (keys.length > MAX_LEDGER_KEYS) {
-    keys.sort(function (a, b) {
+    const excess = keys.length - MAX_LEDGER_KEYS;
+    const normal = keys.filter(function (k) { return k.indexOf('clanwar:') !== 0; });
+    normal.sort(function (a, b) {
       const av = Number(eco.ledger[a] && eco.ledger[a].at) || 0;
       const bv = Number(eco.ledger[b] && eco.ledger[b].at) || 0;
       return av - bv;
     });
-    const remove = keys.length - MAX_LEDGER_KEYS;
-    for (let i = 0; i < remove; i++) delete eco.ledger[keys[i]];
+    const remove = Math.min(excess, normal.length);
+    for (let i = 0; i < remove; i++) delete eco.ledger[normal[i]];
   }
 
   return {

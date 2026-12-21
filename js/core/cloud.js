@@ -1735,6 +1735,94 @@
     });
   };
 
+  /* Безопасное применение серверного сейва, который отличается от локального
+     только ресурсами. Вызывается кланом после сверки /clan/state с /save/get.
+     Не принимает решение за пользователя при расхождении других полей —
+     возвращает conflict, чтобы сработал штатный бэкап/перезагрузка. */
+  Cloud.applyServerSync = function (input) {
+    const i = input || {};
+    const serverSave = i.save && typeof i.save === 'object' && !Array.isArray(i.save) ? i.save : null;
+    const rev = Math.max(0, Math.floor(Number(i.rev) || 0));
+    if (!serverSave || !rev) return { ok: false, reason: 'bad_payload' };
+    if (rev <= (Number(Cloud.rev) || 0)) return { ok: false, reason: 'not_newer' };
+    if (Cloud.hasUnsynced() || Cloud._dirty || (Number(Cloud._saving) || 0) > 0) {
+      return { ok: false, reason: 'unsynced' };
+    }
+    const localRaw = Cloud.localRaw || '';
+    const local = parseSave(localRaw);
+    if (!local) return { ok: false, reason: 'no_local' };
+    const skipTop = { lastSeen: true, offlineSummary: true };
+    const keys = {};
+    Object.keys(local).forEach(function (k) { if (!skipTop[k]) keys[k] = 1; });
+    Object.keys(serverSave).forEach(function (k) { if (!skipTop[k]) keys[k] = 1; });
+    const diff = [];
+    for (const k of Object.keys(keys)) {
+      let same = false;
+      try {
+        same = canonicalSave(local[k], null, false) === canonicalSave(serverSave[k], null, false);
+      } catch (e) { same = false; }
+      if (!same) diff.push(k);
+    }
+    if (!diff.length) {
+      Cloud.rev = rev;
+      Cloud.updatedAt = i.updated_at || Cloud.updatedAt || null;
+      Cloud._lastError = '';
+      Cloud.offline = false;
+      Cloud._lastSyncAt = Date.now();
+      Cloud._lastPushed = localRaw;
+      Cloud.save = local;
+      metaWrite(rev, Cloud.updatedAt);
+      emitStatus();
+      return { ok: true, applied: false };
+    }
+    if (diff.length === 1 && diff[0] === 'resources' &&
+        serverSave.resources && typeof serverSave.resources === 'object' &&
+        !Array.isArray(serverSave.resources)) {
+      let appliedGame = false;
+      try {
+        const Eco = Sky.Economy;
+        if (Eco && typeof Eco.applyServerSave === 'function') {
+          appliedGame = Eco.applyServerSave({ resources: serverSave.resources }) !== false;
+        }
+      } catch (e) { appliedGame = false; }
+      if (!appliedGame) {
+        try {
+          const S = Sky.State;
+          const g = S && S.game;
+          if (g) {
+            if (!g.resources || typeof g.resources !== 'object') g.resources = {};
+            let changed = false;
+            for (const cur of ['gold', 'elixir', 'dark', 'gems']) {
+              if (!Object.prototype.hasOwnProperty.call(serverSave.resources, cur)) continue;
+              const v = Math.max(0, Math.floor(Number(serverSave.resources[cur]) || 0));
+              if (Number(g.resources[cur]) !== v) { g.resources[cur] = v; changed = true; }
+            }
+            if (changed && typeof S.changed === 'function') S.changed();
+          }
+        } catch (e) { /* ignore */ }
+      }
+      const merged = Object.assign({}, local, { resources: serverSave.resources });
+      let mergedRaw = '';
+      try { mergedRaw = JSON.stringify(merged); } catch (e) { return { ok: false, reason: 'bad_payload' }; }
+      Cloud.save = merged;
+      Cloud.localRaw = mergedRaw;
+      Cloud._lastPushed = mergedRaw;
+      Cloud._dirty = null;
+      Cloud._lastPushAt = Date.now();
+      Cloud.rev = rev;
+      Cloud.updatedAt = i.updated_at || Cloud.updatedAt || null;
+      Cloud._lastError = '';
+      Cloud.offline = false;
+      Cloud._lastSyncAt = Date.now();
+      try { writeSaveLocal(saveKeyName(), mergedRaw); } catch (e) { /* ignore */ }
+      metaWrite(rev, Cloud.updatedAt);
+      announceRev();
+      emitStatus();
+      return { ok: true, applied: true };
+    }
+    return { ok: false, conflict: true, diff: diff };
+  };
+
   /* Внутренние помощники для тестов сохранности локальных бэкапов. */
   Cloud._backupConflict = backupConflict;
   Cloud._pushConflictArchive = pushConflictArchive;

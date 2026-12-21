@@ -1,4 +1,4 @@
-﻿/* Кланы: создание/заявки/роли/чат/рейтинг/сезонные войны/награды.
+﻿/* Кланы: создание/заявки/роли/чат/настройки/рейтинг/сезонные войны/награды/билеты/удаление.
  * node tools/test_clans.js */
 'use strict';
 const crypto = require('node:crypto');
@@ -8,6 +8,7 @@ const path = require('node:path');
 const http = require('node:http');
 const { createPaymentsServer } = require('../server/payments.js');
 const clans = require('../server/clans.js');
+const dailyPrize = require('../server/daily_prize.js');
 
 let ok = 0, fail = 0;
 function check(name, cond, info) {
@@ -17,12 +18,24 @@ function check(name, cond, info) {
 }
 function hex(n) { return crypto.randomBytes(n).toString('hex'); }
 function tmpDir() { return fs.mkdtempSync(path.join(os.tmpdir(), 'skynew-clans-')); }
-function request(port, method, pathname, body) {
+const DAY_MS = 24 * 3600 * 1000;
+const T0 = Date.parse('2026-12-21T12:00:00+03:00');
+
+function request(port, method, pathname, body, extraHeaders) {
   return new Promise((resolve, reject) => {
-    const data = body == null ? null : Buffer.from(JSON.stringify(body), 'utf8');
+    let data = null;
+    if (body != null) {
+      if (Buffer.isBuffer(body)) data = body;
+      else if (typeof body === 'string') data = Buffer.from(body, 'utf8');
+      else data = Buffer.from(JSON.stringify(body), 'utf8');
+    }
+    const headers = Object.assign({}, extraHeaders || {});
+    if (data) {
+      headers['Content-Type'] = headers['Content-Type'] || 'application/json';
+      headers['Content-Length'] = data.length;
+    }
     const req = http.request({
-      host: '127.0.0.1', port, method, path: pathname,
-      headers: data ? { 'Content-Type': 'application/json', 'Content-Length': data.length } : {}
+      host: '127.0.0.1', port, method, path: pathname, headers
     }, (res) => {
       const chunks = [];
       res.on('data', (c) => chunks.push(c));
@@ -38,13 +51,14 @@ function request(port, method, pathname, body) {
     req.end();
   });
 }
+
 function mkSave(o) {
   o = o || {};
   const now = Date.now();
   const th = o.th || 4;
   return {
     v: 1, name: o.name || ('Игрок' + Math.floor(Math.random() * 1e9)),
-    playerId: 'p' + now, avatar: '', nameSet: true, nameEdits: 0, namePromptDone: false,
+    playerId: 'p' + now + hex(2), avatar: '', nameSet: true, nameEdits: 0, namePromptDone: false,
     createdAt: now, lastSeen: now, nextUid: 9,
     resources: { gold: o.gold == null ? 0 : o.gold, elixir: o.elixir == null ? 0 : o.elixir, dark: 0, gems: o.gems == null ? 100 : o.gems },
     xp: 0, xpAwards: {}, builders: 2, lastDaily: 0, lastAd: 0, adDay: '', adCount: 0,
@@ -72,76 +86,201 @@ function mkSave(o) {
   };
 }
 
-(async function main() {
-  const dir = tmpDir();
-  const server = createPaymentsServer({
+const allDirs = [];
+function walkJsonText(dir) {
+  let out = '';
+  if (!fs.existsSync(dir)) return out;
+  for (const name of fs.readdirSync(dir)) {
+    const full = path.join(dir, name);
+    let st;
+    try { st = fs.statSync(full); } catch (e) { continue; }
+    if (st.isDirectory()) out += walkJsonText(full);
+    else if (/\.json$/.test(name)) {
+      try { out += fs.readFileSync(full, 'utf8') + '\n'; } catch (e) { /* ignore */ }
+    }
+  }
+  return out;
+}
+function allJsonFiles(dir) {
+  const res = [];
+  if (!fs.existsSync(dir)) return res;
+  for (const name of fs.readdirSync(dir)) {
+    const full = path.join(dir, name);
+    let st;
+    try { st = fs.statSync(full); } catch (e) { continue; }
+    if (st.isDirectory()) res.push.apply(res, allJsonFiles(full));
+    else if (/\.json$/.test(name)) res.push(full);
+  }
+  return res;
+}
+
+async function startWorld(extraEnv, reuseDir) {
+  const dir = reuseDir || tmpDir();
+  if (!reuseDir) allDirs.push(dir);
+  const env = Object.assign({
     PORT: '0', HOST: '127.0.0.1', DATA_DIR: dir,
     VK_APP_ID: '51234567', VK_APP_SECRET: 'clan-test-secret',
     TELEGRAM_BOT_TOKEN: '', ALLOWED_ORIGINS: '*',
     ANALYTICS_DISABLED: '1', MIN_FREE_MB: '0'
-  });
+  }, extraEnv || {});
+  env.DATA_DIR = dir;
+  const server = createPaymentsServer(env);
   await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve); });
   const port = server.address().port;
-  const base = 'http://127.0.0.1:' + port;
+  /* Уникальный IP на запрос, чтобы функциональные сценарии не упирались
+     в общий rate-limit /clan/* (120/мин на IP). */
+  let ipCounter = (parseInt(hex(3), 16) & 0xFFFFFF) + 1;
+  const req = (method, pathname, body, headers) => {
+    ipCounter = (ipCounter + 1) & 0xFFFFFF;
+    const ip = '10.' + ((ipCounter >> 16) & 255) + '.' + ((ipCounter >> 8) & 255) + '.' + (ipCounter & 255);
+    return request(port, method, pathname, body, Object.assign({ 'x-real-ip': ip }, headers || {}));
+  };
 
-  async function mkPlayer(name, o) {
-    const player = 'web:' + hex(16);
-    const token = hex(32);
-    let r = await request(port, 'POST', '/save/register', { player, token });
-    if (r.status !== 200) throw new Error('register ' + r.status);
-    r = await request(port, 'POST', '/save/put', { player, token, rev: 0, save: mkSave(Object.assign({ name }, o || {})) });
-    if (r.status !== 200) throw new Error('put ' + r.status + ' ' + r.raw);
-    return { player, token, name, rev: r.json.rev };
-  }
-  async function saveOf(p) {
-    const r = await request(port, 'POST', '/save/get', { player: p.player, token: p.token });
-    return r.json;
-  }
-  async function setSave(p, save) {
-    const g = await saveOf(p);
-    const r = await request(port, 'POST', '/save/put', { player: p.player, token: p.token, rev: g.rev, save });
-    if (r.status !== 200) throw new Error('setSave ' + r.status + ' ' + r.raw);
-    p.rev = r.json.rev;
-    return g;
-  }
-  function auth(p) { return { player: p.player, token: p.token }; }
-  async function clanApi(p, pathname, body) {
-    return request(port, 'POST', '/clan/' + pathname, Object.assign(auth(p), body || {}));
-  }
+  const w = {
+    dir, server, port, base: 'http://127.0.0.1:' + port, req,
+    async close() { await new Promise((resolve) => server.close(resolve)); },
+    async restart(extra) {
+      await w.close();
+      const nw = await startWorld(extra || {}, dir);
+      return nw;
+    },
+    async mkPlayer(name, o) {
+      const player = 'web:' + hex(16);
+      const token = hex(32);
+      let r = await req('POST', '/save/register', { player, token });
+      if (r.status !== 200) throw new Error('register ' + r.status + ' ' + r.raw);
+      r = await req('POST', '/save/put', { player, token, rev: 0, save: mkSave(Object.assign({ name }, o || {})) });
+      if (r.status !== 200) throw new Error('put ' + r.status + ' ' + r.raw);
+      return { player, token, name, rev: r.json.rev };
+    },
+    async saveOf(p) {
+      const r = await req('POST', '/save/get', { player: p.player, token: p.token });
+      return r.json;
+    },
+    async setSave(p, save) {
+      const g = await w.saveOf(p);
+      const r = await req('POST', '/save/put', { player: p.player, token: p.token, rev: g.rev, save });
+      if (r.status !== 200) throw new Error('setSave ' + r.status + ' ' + r.raw);
+      p.rev = r.json.rev;
+      return g;
+    },
+    auth(p) { return { player: p.player, token: p.token }; },
+    async api(p, pathname, body) {
+      return req('POST', '/clan/' + pathname, Object.assign(w.auth(p), body || {}));
+    },
+    async state(p) { return w.api(p, 'state'); },
+    async createClan(p, name, tag, description) {
+      const r = await w.api(p, 'create', { name, tag, description: description || '' });
+      return r;
+    },
+    async joinByApply(leader, clanId, p, message) {
+      const ap = await w.api(p, 'apply', { clanId, message: message || '' });
+      if (!ap.json || ap.json.ok !== true) throw new Error('apply failed ' + ap.status + ' ' + ap.raw);
+      const ac = await w.api(leader, 'accept', { applicationId: ap.json.applicationId });
+      if (!ac.json || ac.json.ok !== true) throw new Error('accept failed ' + ac.status + ' ' + ac.raw);
+      return ap.json.applicationId;
+    }
+  };
+  return w;
+}
 
-  const t0 = Date.parse('2026-12-21T12:00:00+03:00');
-  clans._setNow(t0);
+function isErr(r, code, statuses) {
+  if (!r || !r.json || r.json.ok !== false || r.json.error !== code) return false;
+  if (statuses && statuses.length) return statuses.indexOf(r.status) >= 0;
+  return r.status >= 400;
+}
+function isErrAny(r, codes, statuses) {
+  if (!r || !r.json || r.json.ok !== false || codes.indexOf(r.json.error) < 0) return false;
+  if (statuses && statuses.length) return statuses.indexOf(r.status) >= 0;
+  return r.status >= 400;
+}
+function isTicketId(v) { return typeof v === 'string' && v.indexOf('t_') === 0 && v.length >= 6; }
 
-  const A = await mkPlayer('Альфа', { gems: 60, th: 4 });
-  const B = await mkPlayer('Браво', { gems: 100, th: 5 });
-  const C = await mkPlayer('Чарли', { gems: 100, th: 4 });
-  const D = await mkPlayer('Дельта', { gems: 100, th: 4 });
-  const low = await mkPlayer('Новичок', { gems: 100, th: 3 });
-  const poor = await mkPlayer('Бедный', { gems: 20, th: 4 });
+/* Обёртка атаки: получает билет через war/target (если сервер ещё не вернул ошибку)
+ * и отправляет war/result с ticketId. Возвращает ответ target или result. */
+async function attack(w, p, mirrorId, attackId, stars) {
+  const target = await w.api(p, 'war/target', { mirrorId });
+  if (!target.json || target.json.ok !== true) return target;
+  const ticketId = target.json.ticketId ||
+    (target.json.mirror && target.json.mirror.ticketId) || '';
+  return w.api(p, 'war/result', { mirrorId, attackId, stars, ticketId });
+}
+async function startClanWithMembers(w, setup, memberNames, leaderName) {
+  const leader = await w.mkPlayer(leaderName, { gems: 60, th: 4 });
+  const c = await w.createClan(leader, setup.name, setup.tag, setup.desc || '');
+  if (!c.json || c.json.ok !== true) throw new Error('create clan failed ' + c.status + ' ' + c.raw);
+  const clanId = c.json.clanId;
+  const members = [];
+  for (const nm of memberNames) {
+    const p = await w.mkPlayer(nm, { gems: 100, th: 4 });
+    await w.joinByApply(leader, clanId, p);
+    members.push(p);
+  }
+  return { leader, clanId, members };
+}
 
-  /* ---- авторизация/валидация/создание ---- */
+(async function main() {
+  try {
+
+  /* ================================================================== */
+  /* 1. Авторизация, валидация, создание, HTTP-защита                   */
+  /* ================================================================== */
   {
-    const r0 = await request(port, 'POST', '/clan/state', {});
+    const w = await startWorld();
+    clans._setNow(T0);
+    const A = await w.mkPlayer('Альфа', { gems: 60, th: 4 });
+    const B = await w.mkPlayer('Браво', { gems: 100, th: 5 });
+    const low = await w.mkPlayer('Новичок', { gems: 100, th: 3 });
+    const poor = await w.mkPlayer('Бедный', { gems: 20, th: 4 });
+
+    const r0 = await request(w.port, 'POST', '/clan/state', {});
     check('клановый API требует авторизацию', r0.status === 403 && r0.json && r0.json.ok === false, r0.status);
-    const rLow = await clanApi(low, 'create', { name: 'Низкая Цитадель', tag: 'LOW' });
-    check('создание клана: нужна Цитадель 4', rLow.status === 400 && rLow.json.error === 'need_citadel', rLow.json);
-    const rPoor = await clanApi(poor, 'create', { name: 'Без Алмазов', tag: 'P0OR' });
-    check('создание клана: нужно 50 алмазов', rPoor.status === 400 && rPoor.json.error === 'need_gems', rPoor.json);
-    const rBad = await clanApi(B, 'create', { name: 'a', tag: 'X' });
-    check('создание: невалидное имя/тег отклоняется', rBad.status === 400, rBad.json);
-    const rLink = await clanApi(B, 'create', { name: 'Клан http://vk.com', tag: 'SKY2' });
-    check('создание: ссылки/запрещённые имена отклоняются', rLink.status === 400, rLink.json);
-    const rTag = await clanApi(B, 'create', { name: 'Норм Клан', tag: 'ADM' });
-    check('создание: зарезервированный тег отклоняется', rTag.status === 400 && rTag.json.error === 'tag_reserved', rTag.json);
-  }
+    const vkBad = await request(w.port, 'POST', '/clan/state', {
+      vk_app_id: '51234567', vk_user_id: '42', vk_platform: 'web', sign: 'bad-sign'
+    });
+    check('VK-авторизация клана: неверная подпись -> 403 bad_sign',
+      vkBad.status === 403 && vkBad.json && vkBad.json.ok === false && vkBad.json.error === 'bad_sign', vkBad.json);
+    const tgNo = await request(w.port, 'POST', '/clan/state', { tg: { initData: 'query_id=1' } });
+    check('TG-авторизация клана без токена бота -> 503 not_configured',
+      tgNo.status === 503 && tgNo.json && tgNo.json.ok === false && tgNo.json.error === 'not_configured', tgNo.json);
 
-  /* ---- создание клана A, списание 50 алмазов ---- */
-  let clanAId = '';
-  {
-    const r = await clanApi(A, 'create', { name: 'Небесные Волки', tag: 'WOLF', description: 'Дружный клан' });
+    const getState = await request(w.port, 'GET', '/clan/state');
+    check('GET /clan/state -> 405 method_not_allowed',
+      getState.status === 405 && getState.json && getState.json.error === 'method_not_allowed', getState.json);
+    const postList = await request(w.port, 'POST', '/clan/list', {});
+    check('POST /clan/list -> 405 method_not_allowed',
+      postList.status === 405 && postList.json && postList.json.error === 'method_not_allowed', postList.json);
+    const badJson = await request(w.port, 'POST', '/clan/state', '{"player":');
+    check('битый JSON в /clan/state -> 400 bad_json',
+      badJson.status === 400 && badJson.json && badJson.json.error === 'bad_json', badJson.json);
+    const arrJson = await request(w.port, 'POST', '/clan/state', '[1,2,3]');
+    check('массив вместо объекта в /clan/state -> 400 bad_json',
+      arrJson.status === 400 && arrJson.json && arrJson.json.error === 'bad_json', arrJson.json);
+    let bigRes = null;
+    try {
+      bigRes = await w.req('POST', '/clan/state',
+        JSON.stringify({ player: 'web:' + hex(16), pad: 'x'.repeat(20000) }));
+    } catch (e) { bigRes = { status: 0, json: null, error: String(e && e.message || e) }; }
+    check('слишком большое тело /clan/state -> 413 too_large (или соединение закрыто)',
+      bigRes && ((bigRes.status === 413 && bigRes.json && bigRes.json.error === 'too_large') ||
+        (bigRes.status === 0 && /hang up|ECONNRESET|socket/i.test(bigRes.error || ''))),
+      bigRes && (bigRes.json || bigRes.error));
+
+    const rLow = await w.api(low, 'create', { name: 'Низкая Цитадель', tag: 'LOW' });
+    check('создание клана: нужна Цитадель 4', rLow.status === 400 && rLow.json.error === 'need_citadel', rLow.json);
+    const rPoor = await w.api(poor, 'create', { name: 'Без Алмазов', tag: 'P0OR' });
+    check('создание клана: нужно 50 алмазов', rPoor.status === 400 && rPoor.json.error === 'need_gems', rPoor.json);
+    const rBad = await w.api(B, 'create', { name: 'a', tag: 'X' });
+    check('создание: невалидное имя/тег отклоняется', rBad.status === 400, rBad.json);
+    const rLink = await w.api(B, 'create', { name: 'Клан http://vk.com', tag: 'SKY2' });
+    check('создание: ссылки/запрещённые имена отклоняются', rLink.status === 400, rLink.json);
+    const rTag = await w.api(B, 'create', { name: 'Норм Клан', tag: 'ADM' });
+    check('создание: зарезервированный тег отклоняется', rTag.status === 400 && rTag.json.error === 'tag_reserved', rTag.json);
+
+    const r = await w.createClan(A, 'Небесные Волки', 'WOLF', 'Дружный клан');
     check('создание клана успешно', r.status === 200 && r.json.ok === true && !!r.json.clanId, r.json);
-    clanAId = r.json.clanId;
-    const s = await saveOf(A);
+    const clanAId = r.json.clanId;
+    const s = await w.saveOf(A);
     check('за создание списано 50 алмазов (60 -> 10)', s.save.resources.gems === 10, s.save.resources.gems);
     check('лидер созданного клана — создатель, роль leader',
       r.json.state && r.json.state.clan && r.json.state.clan.members.length === 1 &&
@@ -149,255 +288,1097 @@ function mkSave(o) {
       r.json.state && r.json.state.role);
     check('публичный ответ не содержит player-ключей',
       r.raw.indexOf('web:') < 0 && r.raw.indexOf(A.player) < 0 && r.raw.indexOf(A.token) < 0);
-    const dup = await clanApi(B, 'create', { name: 'Небесные Волки', tag: 'WOLF2' });
+    const dup = await w.api(B, 'create', { name: 'Небесные Волки', tag: 'WOLF2' });
     check('дубликат названия клана отклоняется', dup.status === 409 && dup.json.error === 'name_taken', dup.json);
-    const dupTag = await clanApi(B, 'create', { name: 'Другие Волки', tag: 'WOLF' });
+    const dupTag = await w.api(B, 'create', { name: 'Другие Волки', tag: 'WOLF' });
     check('дубликат тега клана отклоняется', dupTag.status === 409 && dupTag.json.error === 'tag_taken', dupTag.json);
-  }
 
-  /* ---- заявки, сообщение, принятие, роли ---- */
-  let appB = '';
-  {
-    const r = await clanApi(B, 'apply', { clanId: clanAId, message: 'Привет! Хочу в клан' });
-    check('заявка с сообщением отправляется', r.status === 200 && r.json.ok, r.json);
-    appB = r.json.applicationId;
-    const rDup = await clanApi(B, 'apply', { clanId: clanAId, message: 'ещё раз' });
-    check('повторная заявка в тот же клан отклоняется', rDup.status === 409 && rDup.json.error === 'already_applied', rDup.json);
-    const stA = await clanApi(A, 'state');
-    check('лидер видит заявку с сообщением и именем',
-      stA.json.applications.length === 1 && stA.json.applications[0].message === 'Привет! Хочу в клан' &&
-      stA.json.applications[0].name === 'Браво', stA.json.applications);
-    const stB = await clanApi(B, 'state');
-    check('обычный игрок не видит заявки клана (не участник)', stB.json.applications.length === 0 && stB.json.clan === null, stB.json.applications);
-    const accept = await clanApi(A, 'accept', { applicationId: appB });
-    check('лидер принимает заявку', accept.status === 200 && accept.json.ok, accept.json);
-    const stB2 = await clanApi(B, 'state');
-    check('принятый игрок в клане с ролью member', stB2.json.role === 'member' && stB2.json.clan.members.length === 2, stB2.json.role);
-    const stA2 = await clanApi(A, 'state');
-    check('в составе клана нет внутренних ключей', stA2.raw.indexOf('web:') < 0 && stA2.raw.indexOf(A.player) < 0 && stA2.raw.indexOf(B.player) < 0);
-  }
-
-  /* ---- чат и фильтрация ---- */
-  {
-    const r = await clanApi(B, 'chat', { text: 'Привет всем!' });
-    check('участник пишет в общий чат', r.status === 200 && r.json.ok && r.json.message.text === 'Привет всем!', r.json);
-    clans._setNow(t0 + 2000);
-    const rLink = await clanApi(B, 'chat', { text: 'заходи на http://vk.com/x' });
-    check('ссылка в чате отклоняется', rLink.status === 400 && rLink.json.error === 'message_forbidden', rLink.json);
-    const rForbid = await clanApi(A, 'chat', { text: 'тут мат хуй' });
-    check('запрещённые слова в чате отклоняются', rForbid.status === 400 && rForbid.json.error === 'message_forbidden', rForbid.json);
-    const st = await clanApi(A, 'state');
-    check('чат виден участникам без player-ключей',
-      st.json.chat.length === 1 && st.json.chat[0].text === 'Привет всем!' &&
-      st.raw.indexOf(A.player) < 0 && st.raw.indexOf('"player":') < 0, st.json.chat);
-  }
-
-  /* ---- офицеры/кик/лидер/передача ---- */
-  {
-    const stA = await clanApi(A, 'state');
-    const mB = stA.json.clan.members.find(m => m.name === 'Браво');
-    check('у участника есть публичный memberId', !!mB && /^m_[a-f0-9]+$/.test(mB.id), mB);
-    const promote = await clanApi(A, 'role', { memberId: mB.id, role: 'officer' });
-    check('лидер назначает офицера', promote.status === 200 && promote.json.ok, promote.json);
-    const chat2 = await clanApi(A, 'chat', { text: 'Офицер на связи' });
-    check('офицер/лидер может писать', chat2.status === 200, chat2.json);
-    // третий игрок C подаёт заявку и офицер её принимает
-    const applyC = await clanApi(C, 'apply', { clanId: clanAId, message: 'Меня возьмите' });
-    const accC = await clanApi(B, 'accept', { applicationId: applyC.json.applicationId });
-    check('офицер может принимать заявки', accC.status === 200 && accC.json.ok, accC.json);
-    const stA2 = await clanApi(A, 'state');
-    const mB2 = stA2.json.clan.members.find(m => m.name === 'Браво');
-    const mC = stA2.json.clan.members.find(m => m.name === 'Чарли');
-    const offRole = await clanApi(B, 'role', { memberId: mC.id, role: 'officer' });
-    check('офицер не может назначать офицеров', offRole.status === 403 && offRole.json.error === 'not_leader', offRole.json);
-    const offKickLeader = await clanApi(B, 'kick', { memberId: stA2.json.memberId || stA2.json.clan.members.find(m => m.role === 'leader').id });
-    check('офицер не может исключить лидера', offKickLeader.status === 403, offKickLeader.json);
-    const offKick = await clanApi(B, 'kick', { memberId: mC.id });
-    check('офицер может исключить обычного участника', offKick.status === 200 && offKick.json.ok, offKick.json);
-    const rejoin = await clanApi(C, 'apply', { clanId: clanAId });
-    check('после исключения действует кулдаун на вступление', rejoin.status === 409 && rejoin.json.error === 'cooldown', rejoin.json);
-    const transfer = await clanApi(A, 'transfer', { memberId: mB2.id });
-    check('лидер передаёт лидерство', transfer.status === 200 && transfer.json.ok, transfer.json);
-    const stA3 = await clanApi(A, 'state');
-    const stB3 = await clanApi(B, 'state');
-    check('после передачи: B — лидер, A — офицер',
-      stB3.json.role === 'leader' && stA3.json.role === 'officer', { a: stA3.json.role, b: stB3.json.role });
-  }
-
-  /* ---- приглашение/создание второго клана и война ---- */
-  let clanBId = '';
-  {
-    clans._setNow(t0 + 5000);
-    // B — лидер клана A; создадим клан B игроком D
-    const r = await clanApi(D, 'create', { name: 'Грозовые Птицы', tag: 'BIRD', description: 'Война!' });
-    check('второй клан создан', r.status === 200 && r.json.ok, r.json);
-    clanBId = r.json.clanId;
-    const applyB = await clanApi(B, 'apply', { clanId: clanBId, message: 'вступить' });
-    // B в клане A, не может подать заявку
-    check('игрок из одного клана не может подать заявку в другой', applyB.status === 403 || applyB.status === 409, applyB.json);
-    // примем A в клан B? A пока в клане A; создадим игрока E для клана B
-    const E = await mkPlayer('Эхо', { gems: 100, th: 4 });
-    const extras = [];
-    for (const nm of ['Фокстрот', 'Гамма', 'Харитон']) {
-      const ex = await mkPlayer(nm, { gems: 100, th: 4 });
-      const ap = await clanApi(ex, 'apply', { clanId: clanBId, message: 'в строй' });
-      const ac = await clanApi(D, 'accept', { applicationId: ap.json.applicationId });
-      if (ac.status !== 200 || !ac.json.ok) throw new Error('extra join failed');
-      extras.push(ex);
+    /* rate limit 120/мин на /clan/* */
+    let lastRate = null;
+    for (let i = 0; i < 125; i++) {
+      lastRate = await request(w.port, 'GET', '/clan/list?q=x', null, { 'x-real-ip': '10.250.250.1' });
     }
-    const applyE = await clanApi(E, 'apply', { clanId: clanBId, message: 'второй' });
-    const accE = await clanApi(D, 'accept', { applicationId: applyE.json.applicationId });
-    check('второй клан набирает участников (5 бойцов)', accE.status === 200 && accE.json.ok, accE.json);
-    // сохранить для дальнейших проверок
-    global.__testPlayers = { A, B, C, D, E, extras, clanAId, clanBId };
+    check('rate limit /clan/* -> 429 rate_limited',
+      lastRate && lastRate.status === 429 && lastRate.json && lastRate.json.error === 'rate_limited',
+      lastRate && { status: lastRate.status, json: lastRate.json });
+    void clanAId;
+    await w.close();
   }
-  const { A: PA, B: PB, D: PD, E: PE, clanAId: cA, clanBId: cB } = global.__testPlayers;
 
-  /* обновим сейв B, чтобы у него был TH4 (он уже 5) */
+  /* ================================================================== */
+  /* 2. Роли, права, лимит офицеров, передача, disband                  */
+  /* ================================================================== */
   {
-    const stA = await clanApi(PA, 'state');
-    const leaderA = stA.json.clan.members.find(m => m.role === 'leader');
-    const offA = stA.json.clan.members.find(m => m.role === 'officer');
-    // Для войны нужен лидер/офицер; в клане A лидер B, офицер A
-    const rosterA = [leaderA.id, offA.id].filter(Boolean);
-    const enter1 = await clanApi(PA, 'war/enter', { roster: rosterA });
-    check('клан A входит в войну и ждёт соперника', enter1.status === 200 && enter1.json.ok && enter1.json.waiting === true, enter1.json);
-    const stB = await clanApi(PD, 'state');
-    const rosterB = stB.json.clan.members.map(m => m.id);
-    const enter2 = await clanApi(PD, 'war/enter', { roster: rosterB });
-    check('кланы подобраны в пару при входе второго', enter2.status === 200 && enter2.json.ok && enter2.json.matched === true, enter2.json);
-    const stA2 = await clanApi(PA, 'state');
-    const war = stA2.json.war;
-    check('матч создан, зеркала соперника доступны', war.matched && war.match && war.match.defenders.length === 5 &&
-      war.match.opponent.tag === 'BIRD', war.match && { defenders: war.match.defenders.length, opp: war.match.opponent });
-    check('зеркала не раскрывают player-ключи', stA2.raw.indexOf('web:') < 0);
+    const w = await startWorld();
+    clans._setNow(T0);
+    const L = await w.mkPlayer('ЛидерРолей', { gems: 100, th: 4 });
+    const r = await w.createClan(L, 'Клан Ролей', 'ROLE', 'Проверка прав');
+    check('клан для проверки ролей создан', r.status === 200 && r.json.ok && r.json.clanId, r.json);
+    const clanId = r.json.clanId;
+    const members = [];
+    for (let i = 0; i < 14; i++) {
+      const p = await w.mkPlayer('Роль' + i, { gems: 100, th: 4 });
+      await w.joinByApply(L, clanId, p);
+      members.push(p);
+    }
+    const st = await w.state(L);
+    const idByName = {};
+    for (const m of st.json.clan.members) idByName[m.name] = m.id;
+    const ids = members.map(p => idByName[p.name]);
+    check('лидер и 14 участников в клане', st.json.clan.members.length === 15, st.json.clan.members.length);
 
-    /* зеркало заморожено: улучшим башню/ратушу в сейве PD и проверим старый th/mirror */
-    const beforeTarget = await clanApi(PA, 'war/target', { mirrorId: war.match.defenders[0].mirrorId });
-    check('цель зеркала отдаётся для боя', beforeTarget.status === 200 && beforeTarget.json.ok && beforeTarget.json.opponent.buildings.length >= 2, beforeTarget.json);
+    const AppP = await w.mkPlayer('Заявитель', { gems: 100, th: 4 });
+    const apRes = await w.api(AppP, 'apply', { clanId, message: 'Хочу в клан' });
+    check('заявка от кандидата создана', apRes.status === 200 && apRes.json.ok, apRes.json);
+    const appId = apRes.json.applicationId;
+    const M0 = members[0], M1 = members[1];
+
+    /* member не может управлять кланом */
+    const mInvite = await w.api(M0, 'invite', { name: AppP.name });
+    const mAccept = await w.api(M0, 'accept', { applicationId: appId });
+    const mReject = await w.api(M0, 'reject', { applicationId: appId });
+    const mRole = await w.api(M0, 'role', { memberId: ids[1], role: 'officer' });
+    const mKick = await w.api(M0, 'kick', { memberId: ids[1] });
+    const mTransfer = await w.api(M0, 'transfer', { memberId: ids[1] });
+    const mDisband = await w.api(M0, 'disband', {});
+    const mSettings = await w.api(M0, 'settings', { description: 'Взлом' });
+    check('member: не может invite', isErr(mInvite, 'not_officer', [403]), mInvite.json);
+    check('member: не может accept заявку', isErr(mAccept, 'not_officer', [403]), mAccept.json);
+    check('member: не может reject заявку', isErr(mReject, 'not_officer', [403]), mReject.json);
+    check('member: не может менять роли', isErr(mRole, 'not_leader', [403]), mRole.json);
+    check('member: не может kick', isErr(mKick, 'not_officer', [403]), mKick.json);
+    check('member: не может transfer', isErr(mTransfer, 'not_leader', [403]), mTransfer.json);
+    check('member: не может disband', isErr(mDisband, 'not_leader', [403]), mDisband.json);
+    check('member: не может settings', isErr(mSettings, 'not_officer', [403]), mSettings.json);
+
+    const leaderLeave = await w.api(L, 'leave', {});
+    check('лидер не может выйти (leader_cannot_leave)',
+      isErr(leaderLeave, 'leader_cannot_leave', [403]), leaderLeave.json);
+
+    /* офицер: может принимать/отклонять/приглашать/кикать member, не может роль/чужого офицера */
+    const promote0 = await w.api(L, 'role', { memberId: ids[0], role: 'officer' });
+    check('лидер назначает офицера', promote0.status === 200 && promote0.json.ok, promote0.json);
+    const offReject = await w.api(M0, 'reject', { applicationId: appId });
+    check('офицер может отклонить заявку', offReject.status === 200 && offReject.json.ok, offReject.json);
+    const reapply = await w.api(AppP, 'apply', { clanId, message: 'Ещё раз' });
+    check('после отклонения можно подать заявку снова', reapply.status === 200 && reapply.json.ok, reapply.json);
+    const offAccept = await w.api(M0, 'accept', { applicationId: reapply.json.applicationId });
+    check('офицер может принять заявку', offAccept.status === 200 && offAccept.json.ok, offAccept.json);
+
+    const Outsider = await w.mkPlayer('Приглашаемый', { gems: 100, th: 4 });
+    const offInvite = await w.api(M0, 'invite', { name: Outsider.name });
+    check('офицер может пригласить игрока', offInvite.status === 200 && offInvite.json.ok && !!offInvite.json.inviteId, offInvite.json);
+
+    const promote1 = await w.api(L, 'role', { memberId: ids[1], role: 'officer' });
+    check('лидер назначает второго офицера', promote1.status === 200 && promote1.json.ok, promote1.json);
+    const offKickOfficer = await w.api(M0, 'kick', { memberId: ids[1] });
+    check('офицер не может исключить другого офицера', offKickOfficer.status === 403 && offKickOfficer.json.ok === false, offKickOfficer.json);
+    const offKickLeader = await w.api(M0, 'kick', { memberId: st.json.clan.members.find(m => m.role === 'leader').id });
+    check('офицер не может исключить лидера', offKickLeader.status === 403, offKickLeader.json);
+    const offRole = await w.api(M0, 'role', { memberId: ids[2], role: 'officer' });
+    check('офицер не может менять роли', isErr(offRole, 'not_leader', [403]), offRole.json);
+
+    const stApp = await w.state(L);
+    const appMember = stApp.json.clan.members.find(m => m.name === AppP.name);
+    const offKick = await w.api(M0, 'kick', { memberId: appMember.id });
+    check('офицер может исключить обычного участника', offKick.status === 200 && offKick.json.ok, offKick.json);
+
+    const offSettingsName = await w.api(M0, 'settings', { name: 'Нельзя Имя', description: 'Нельзя Описание' });
+    const stAfterOff = await w.state(L);
+    check('офицер не может менять name/tag (и описание атомарно не меняется)',
+      offSettingsName.status === 403 && offSettingsName.json.ok === false &&
+      stAfterOff.json.clan.name === 'Клан Ролей' && stAfterOff.json.clan.description === 'Проверка прав',
+      { res: offSettingsName.json, clan: stAfterOff.json.clan });
+    const offSettingsDesc = await w.api(M0, 'settings', { description: 'Описание офицера' });
+    check('офицер может менять только описание', offSettingsDesc.status === 200 && offSettingsDesc.json.ok, offSettingsDesc.json);
+
+    /* понижение офицера */
+    const demote0 = await w.api(L, 'role', { memberId: ids[0], role: 'member' });
+    check('лидер понижает офицера до member', demote0.status === 200 && demote0.json.ok, demote0.json);
+    const stDemoted = await w.state(M0);
+    const demotedInvite = await w.api(M0, 'invite', { name: Outsider.name });
+    check('пониженный офицер теряет права (not_officer)',
+      stDemoted.json.role === 'member' && isErr(demotedInvite, 'not_officer', [403]),
+      { role: stDemoted.json.role, res: demotedInvite.json });
+
+    /* лимит офицеров: не больше 12 */
+    let promoteFails = 0;
+    for (let i = 2; i <= 12; i++) {
+      const pr = await w.api(L, 'role', { memberId: ids[i], role: 'officer' });
+      if (!(pr.status === 200 && pr.json.ok)) promoteFails++;
+    }
+    check('лидер может назначить до 12 офицеров', promoteFails === 0, promoteFails);
+    const overOfficer = await w.api(L, 'role', { memberId: ids[13], role: 'officer' });
+    check('лимит офицеров 12: 13-й получает officers_full',
+      isErr(overOfficer, 'officers_full', [409]), overOfficer.json);
+    const demote12 = await w.api(L, 'role', { memberId: ids[12], role: 'member' });
+    const promote13 = await w.api(L, 'role', { memberId: ids[13], role: 'officer' });
+    check('после понижения одного офицера можно назначить другого',
+      demote12.status === 200 && demote12.json.ok && promote13.status === 200 && promote13.json.ok,
+      { demote12: demote12.json, promote13: promote13.json });
+
+    /* передача лидерства и disband (файл удалён) */
+    const transfer = await w.api(L, 'transfer', { memberId: ids[1] });
+    check('лидер передаёт лидерство', transfer.status === 200 && transfer.json.ok, transfer.json);
+    const stL = await w.state(L);
+    const stNewLeader = await w.state(M1);
+    check('после передачи: новый лидер leader, бывший — officer',
+      stNewLeader.json.role === 'leader' && stL.json.role === 'officer',
+      { old: stL.json.role, fresh: stNewLeader.json.role });
+    const newLeaderLeave = await w.api(M1, 'leave', {});
+    check('новый лидер тоже не может leave', isErr(newLeaderLeave, 'leader_cannot_leave', [403]), newLeaderLeave.json);
+    const clanFile = path.join(w.dir, 'clans', 'clans', clanId + '.json');
+    check('файл клана существует до disband', fs.existsSync(clanFile));
+    const disband = await w.api(M1, 'disband', {});
+    check('лидер распускает клан', disband.status === 200 && disband.json.ok, disband.json);
+    check('disband удаляет файл клана', !fs.existsSync(clanFile), clanFile);
+    const stAfterDisband = await w.state(M1);
+    const stAfterDisband2 = await w.state(L);
+    check('после disband участники больше не в клане',
+      stAfterDisband.json.clan === null && stAfterDisband2.json.clan === null,
+      { a: stAfterDisband.json.clan, b: stAfterDisband2.json.clan });
+    const list = await request(w.port, 'GET', '/clan/list?q=' + encodeURIComponent('Клан Ролей'));
+    check('распущенный клан исчез из поиска', list.status === 200 && list.json.clans.length === 0, list.json);
+    await w.close();
+  }
+
+  /* ================================================================== */
+  /* 3. Заявки, приглашения, лимиты, кулдаун, чистка при вступлении     */
+  /* ================================================================== */
+  {
+    const w = await startWorld();
+    clans._setNow(T0);
+    const LA = await w.mkPlayer('ЛидА', { gems: 100, th: 4 });
+    const LB = await w.mkPlayer('ЛидБ', { gems: 100, th: 4 });
+    const LC = await w.mkPlayer('ЛидВ', { gems: 100, th: 4 });
+    const LD = await w.mkPlayer('ЛидГ', { gems: 100, th: 4 });
+    const cA = (await w.createClan(LA, 'Клан Заявок', 'APP1')).json.clanId;
+    const cB = (await w.createClan(LB, 'Клан Приглашений', 'APP2')).json.clanId;
+    const cC = (await w.createClan(LC, 'Клан Старый', 'APP3')).json.clanId;
+    const cD = (await w.createClan(LD, 'Клан Четвёртый', 'APP4')).json.clanId;
+    check('4 клана для проверки заявок созданы', !!(cA && cB && cC && cD));
+
+    const P1 = await w.mkPlayer('Кандидат1', { gems: 100, th: 4 });
+    const ap1 = await w.api(P1, 'apply', { clanId: cA, message: 'Хочу в клан' });
+    check('заявка с сообщением отправляется', ap1.status === 200 && ap1.json.ok, ap1.json);
+    const stA1 = await w.state(LA);
+    check('лидер видит заявку с сообщением и именем',
+      stA1.json.applications.length === 1 && stA1.json.applications[0].message === 'Хочу в клан' &&
+      stA1.json.applications[0].name === P1.name, stA1.json.applications);
+    const stP1 = await w.state(P1);
+    check('обычный игрок не видит заявки клана (не участник)',
+      stP1.json.applications.length === 0 && stP1.json.clan === null, stP1.json);
+    const apDup = await w.api(P1, 'apply', { clanId: cA, message: 'ещё раз' });
+    check('повторная заявка в тот же клан отклоняется', isErr(apDup, 'already_applied', [409]), apDup.json);
+    const rej1 = await w.api(LA, 'reject', { applicationId: ap1.json.applicationId });
+    check('лидер отклоняет заявку', rej1.status === 200 && rej1.json.ok, rej1.json);
+    const rej1Again = await w.api(LA, 'reject', { applicationId: ap1.json.applicationId });
+    check('повторный reject -> application_not_found',
+      isErr(rej1Again, 'application_not_found', [404, 409]), rej1Again.json);
+    const stAClean = await w.state(LA);
+    check('отклонённая заявка исчезла', stAClean.json.applications.length === 0, stAClean.json.applications);
+
+    const P5 = await w.mkPlayer('Кандидат5', { gems: 100, th: 4 });
+    const apLong = await w.api(P5, 'apply', { clanId: cA, message: 'Я'.repeat(141) });
+    check('слишком длинное сообщение заявки -> bad_application',
+      isErr(apLong, 'bad_application', [400]), apLong.json);
+    const apLink = await w.api(P5, 'apply', { clanId: cA, message: 'пиши http://vk.com/x' });
+    check('ссылка в сообщении заявки -> bad_application',
+      isErr(apLink, 'bad_application', [400]), apLink.json);
+    const apEmpty = await w.api(P5, 'apply', { clanId: cA });
+    check('заявка без сообщения допустима', apEmpty.status === 200 && apEmpty.json.ok, apEmpty.json);
+    await w.api(LA, 'reject', { applicationId: apEmpty.json.applicationId });
+
+    /* лимит 3 активных заявок от игрока */
+    const P2 = await w.mkPlayer('Кандидат2', { gems: 100, th: 4 });
+    const a2A = await w.api(P2, 'apply', { clanId: cA });
+    const a2B = await w.api(P2, 'apply', { clanId: cB });
+    const a2C = await w.api(P2, 'apply', { clanId: cC });
+    check('игрок подаёт 3 заявки в разные кланы', a2A.json.ok && a2B.json.ok && a2C.json.ok,
+      { a: a2A.json, b: a2B.json, c: a2C.json });
+    const a2D = await w.api(P2, 'apply', { clanId: cD });
+    check('4-я заявка -> too_many_applications',
+      isErr(a2D, 'too_many_applications', [409]), a2D.json);
+    await w.api(LA, 'reject', { applicationId: a2A.json.applicationId });
+    const a2D2 = await w.api(P2, 'apply', { clanId: cD });
+    check('после отклонения одной заявки лимит освобождается', a2D2.status === 200 && a2D2.json.ok, a2D2.json);
+
+    /* лимит 50 заявок на клан */
+    const LE = await w.mkPlayer('ЛидЁ', { gems: 100, th: 4 });
+    const cE = (await w.createClan(LE, 'Клан Полный', 'APP5')).json.clanId;
+    let applyOk = 0;
+    for (let i = 0; i < 50; i++) {
+      const px = await w.mkPlayer('Лим' + i, { gems: 100, th: 4 });
+      const ar = await w.api(px, 'apply', { clanId: cE });
+      if (ar.status === 200 && ar.json.ok) applyOk++;
+    }
+    const P51 = await w.mkPlayer('Лим51', { gems: 100, th: 4 });
+    const a51 = await w.api(P51, 'apply', { clanId: cE });
+    check('лимит 50 заявок на клан: 50 приняты, 51-я -> applications_full',
+      applyOk === 50 && isErr(a51, 'applications_full', [409]), { applyOk, res: a51.json });
+
+    /* приглашения: decline, повтор, already_invited */
+    const P3 = await w.mkPlayer('Кандидат3', { gems: 100, th: 4 });
+    const inv1 = await w.api(LA, 'invite', { name: P3.name });
+    check('лидер приглашает игрока по имени', inv1.status === 200 && inv1.json.ok && !!inv1.json.inviteId, inv1.json);
+    const inv1Dup = await w.api(LA, 'invite', { name: P3.name });
+    check('повторное приглашение -> already_invited', isErr(inv1Dup, 'already_invited', [409]), inv1Dup.json);
+    const stInvite = await w.state(P3);
+    check('приглашённый видит приглашение в клан',
+      stInvite.json.clan === null && stInvite.json.invites.length === 1 &&
+      stInvite.json.invites[0].clan.tag === 'APP1' && stInvite.raw.indexOf(P3.player) < 0,
+      stInvite.json.invites);
+    const dec1 = await w.api(P3, 'invite-decline', { inviteId: inv1.json.inviteId });
+    check('игрок отклоняет приглашение', dec1.status === 200 && dec1.json.ok, dec1.json);
+    const stDeclined = await w.state(P3);
+    check('после decline приглашение исчезло', stDeclined.json.invites.length === 0, stDeclined.json.invites);
+    const accDeclined = await w.api(P3, 'invite-accept', { inviteId: inv1.json.inviteId });
+    check('принятие отклонённого приглашения -> invite_not_found',
+      isErr(accDeclined, 'invite_not_found', [404, 409]), accDeclined.json);
+
+    /* чистка заявок и приглашений при вступлении по приглашению */
+    const invP3A = await w.api(LA, 'invite', { name: P3.name });
+    const invP3B = await w.api(LB, 'invite', { name: P3.name });
+    const appP3C = await w.api(P3, 'apply', { clanId: cC, message: 'старая заявка' });
+    check('повторное приглашение после decline разрешено', invP3A.json.ok && invP3B.json.ok && appP3C.json.ok,
+      { a: invP3A.json, b: invP3B.json, c: appP3C.json });
+    const accP3A = await w.api(P3, 'invite-accept', { inviteId: invP3A.json.inviteId });
+    check('принятие приглашения вступает в клан', accP3A.status === 200 && accP3A.json.ok, accP3A.json);
+    const stP3In = await w.state(P3);
+    const stCApps = await w.state(LC);
+    check('при вступлении по приглашению чистятся другие приглашения и заявки',
+      stP3In.json.clan && stP3In.json.clan.tag === 'APP1' && stP3In.json.invites.length === 0 &&
+      !stCApps.json.applications.some(a => a.name === P3.name),
+      { invites: stP3In.json.invites, apps: stCApps.json.applications.map(a => a.name) });
+    const oldInviteAccept = await w.api(P3, 'invite-accept', { inviteId: invP3B.json.inviteId });
+    check('старое приглашение из другого клана больше не принимается',
+      oldInviteAccept.status !== 200 && oldInviteAccept.json.ok === false, oldInviteAccept.json);
+    const oldAppAccept = await w.api(LC, 'accept', { applicationId: appP3C.json.applicationId });
+    check('старая заявка из другого клана больше не принимается',
+      oldAppAccept.status !== 200 && oldAppAccept.json.ok === false, oldAppAccept.json);
+
+    /* выход из клана + кулдаун 24ч, обход через invite-accept/старую заявку */
+    const leaveP3 = await w.api(P3, 'leave', {});
+    check('member может выйти из клана', leaveP3.status === 200 && leaveP3.json.ok, leaveP3.json);
+    const stP3Out = await w.state(P3);
+    check('после выхода игрок вне клана, кулдаун выставлен',
+      stP3Out.json.clan === null && stP3Out.json.cooldownUntil >= T0 + DAY_MS, stP3Out.json.cooldownUntil);
+    const applyDuringCd = await w.api(P3, 'apply', { clanId: cB });
+    check('заявка во время кулдауна -> cooldown', isErr(applyDuringCd, 'cooldown', [409]), applyDuringCd.json);
+    const createDuringCd = await w.createClan(P3, 'Свой Клан', 'OWN1');
+    check('создание клана во время кулдауна -> cooldown', isErr(createDuringCd, 'cooldown', [409]), createDuringCd.json);
+
+    const invCd = await w.api(LB, 'invite', { name: P3.name });
+    if (invCd.status === 200 && invCd.json.ok) {
+      const accCd = await w.api(P3, 'invite-accept', { inviteId: invCd.json.inviteId });
+      check('обход кулдауна через invite-accept отклоняется',
+        isErr(accCd, 'cooldown', [409]), accCd.json);
+    } else {
+      check('обход кулдауна через invite-accept отклоняется (приглашение заблокировано)',
+        invCd.json && invCd.json.ok === false && invCd.json.error === 'cooldown', invCd.json);
+    }
+    const stP3AfterBypass = await w.state(P3);
+    check('после попытки обхода кулдауна игрок всё ещё вне клана', stP3AfterBypass.json.clan === null, stP3AfterBypass.json.clan);
+
+    const accOldDuringCd = await w.api(LC, 'accept', { applicationId: appP3C.json.applicationId });
+    check('обход кулдауна через старую заявку отклоняется',
+      accOldDuringCd.status !== 200 && accOldDuringCd.json.ok === false &&
+      ['cooldown', 'application_not_found'].indexOf(accOldDuringCd.json.error) >= 0, accOldDuringCd.json);
+    const stP3StillOut = await w.state(P3);
+    check('старая заявка не вернула игрока в клан в обход кулдауна', stP3StillOut.json.clan === null, stP3StillOut.json.clan);
+
+    clans._setNow(T0 + DAY_MS + 5000);
+    const applyAfterCd = await w.api(P3, 'apply', { clanId: cB });
+    check('после 24ч кулдаун проходит, заявка снова доступна',
+      applyAfterCd.status === 200 && applyAfterCd.json.ok, applyAfterCd.json);
+    await w.api(LB, 'reject', { applicationId: applyAfterCd.json.applicationId });
+
+    /* kick + кулдаун + чистка приглашений/заявок при accept */
+    const P4 = await w.mkPlayer('Кандидат4', { gems: 100, th: 4 });
+    const invP4B = await w.api(LB, 'invite', { name: P4.name });
+    const appP4C = await w.api(P4, 'apply', { clanId: cC });
+    const appP4A = await w.api(P4, 'apply', { clanId: cA });
+    check('приглашение/заявки P4 созданы', invP4B.json.ok && appP4C.json.ok && appP4A.json.ok,
+      { inv: invP4B.json, c: appP4C.json, a: appP4A.json });
+    const accP4A = await w.api(LA, 'accept', { applicationId: appP4A.json.applicationId });
+    check('лидер принимает заявку P4', accP4A.status === 200 && accP4A.json.ok, accP4A.json);
+    const stP4In = await w.state(P4);
+    const stCApps2 = await w.state(LC);
+    check('при вступлении по заявке чистятся приглашения и другие заявки',
+      stP4In.json.clan && stP4In.json.clan.tag === 'APP1' && stP4In.json.invites.length === 0 &&
+      !stCApps2.json.applications.some(a => a.name === P4.name),
+      { invites: stP4In.json.invites });
+    const invP4Try = await w.api(P4, 'invite-accept', { inviteId: invP4B.json.inviteId });
+    check('приглашение из другого клана удалено при вступлении',
+      invP4Try.status !== 200 && invP4Try.json.ok === false, invP4Try.json);
+    const stAForKick = await w.state(LA);
+    const p4member = stAForKick.json.clan.members.find(m => m.name === P4.name);
+    const kickP4 = await w.api(LA, 'kick', { memberId: p4member.id });
+    check('лидер исключает участника', kickP4.status === 200 && kickP4.json.ok, kickP4.json);
+    const appP4DuringCd = await w.api(P4, 'apply', { clanId: cB });
+    check('после kick действует кулдаун', isErr(appP4DuringCd, 'cooldown', [409]), appP4DuringCd.json);
+    const accOldP4 = await w.api(LC, 'accept', { applicationId: appP4C.json.applicationId });
+    check('старая заявка P4 после kick не принимается',
+      accOldP4.status !== 200 && accOldP4.json.ok === false, accOldP4.json);
+    await w.close();
+  }
+
+  /* ================================================================== */
+  /* 4. Чат и настройки клана                                           */
+  /* ================================================================== */
+  {
+    const w = await startWorld();
+    let now = T0;
+    clans._setNow(now);
+    const L = await w.mkPlayer('ЛидерЧата', { gems: 100, th: 4 });
+    const O = await w.mkPlayer('ОфицерЧата', { gems: 100, th: 4 });
+    const M = await w.mkPlayer('БоецЧата', { gems: 100, th: 4 });
+    const OUT = await w.mkPlayer('ЧужойЧат', { gems: 100, th: 4 });
+    const cr = await w.createClan(L, 'Клан Чата', 'CHAT', 'Дружный клан');
+    const cid = cr.json.clanId;
+    await w.joinByApply(L, cid, O);
+    await w.joinByApply(L, cid, M);
+    const st0 = await w.state(L);
+    const oId = st0.json.clan.members.find(m => m.name === O.name).id;
+    await w.api(L, 'role', { memberId: oId, role: 'officer' });
+    const advance = (ms) => { now += ms; clans._setNow(now); };
+
+    const chat1 = await w.api(M, 'chat', { text: 'Привет всем!' });
+    check('участник пишет в общий чат', chat1.status === 200 && chat1.json.ok && chat1.json.message.text === 'Привет всем!', chat1.json);
+    advance(1000);
+    const chatCd = await w.api(M, 'chat', { text: 'Слишком быстро' });
+    check('chat_cooldown (<1.5с) -> 409', isErr(chatCd, 'chat_cooldown', [409]) && chatCd.json.retryIn > 0, chatCd.json);
+    advance(700);
+    const chat2 = await w.api(M, 'chat', { text: 'Уже можно' });
+    check('после 1.5с сообщение снова отправляется', chat2.status === 200 && chat2.json.ok, chat2.json);
+
+    advance(2000);
+    const chatEmpty = await w.api(M, 'chat', { text: '   ' });
+    check('пустое сообщение -> bad_message', isErr(chatEmpty, 'bad_message', [400]), chatEmpty.json);
+    const chatLong = await w.api(M, 'chat', { text: 'а'.repeat(201) });
+    check('слишком длинное сообщение (>200) -> bad_message', isErr(chatLong, 'bad_message', [400]), chatLong.json);
+    const chatOut = await w.api(OUT, 'chat', { text: 'Я не в клане' });
+    check('non-member не может писать в чат -> not_in_clan', isErr(chatOut, 'not_in_clan', [403]), chatOut.json);
+    const chatLink = await w.api(M, 'chat', { text: 'заходи на http://vk.com/x' });
+    check('ссылка в чате отклоняется', isErr(chatLink, 'message_forbidden', [400]), chatLink.json);
+    const chatBad = await w.api(M, 'chat', { text: 'тут мат хуй' });
+    check('запрещённые слова в чате отклоняются', isErr(chatBad, 'message_forbidden', [400]), chatBad.json);
+
+    const obfuscated = [
+      'заходи vk . com/x',
+      'пиши t . me / abc',
+      'сайт www . example . ru',
+      'http : // vk.com/x'
+    ];
+    for (const text of obfuscated) {
+      advance(2000);
+      const rr = await w.api(M, 'chat', { text });
+      check('ссылка с разделителями отклоняется: ' + text,
+        isErr(rr, 'message_forbidden', [400]), rr.json);
+    }
+    advance(2000);
+    const chatXss = await w.api(M, 'chat', { text: '<script>alert(1)</script>' });
+    check('XSS-символы <> в чате отклоняются', isErr(chatXss, 'message_forbidden', [400]), chatXss.json);
+    advance(2000);
+    const chatXss2 = await w.api(M, 'chat', { text: 'a < b > c' });
+    check('угловые скобки в чате отклоняются', isErr(chatXss2, 'message_forbidden', [400]), chatXss2.json);
+
+    /* обрезка истории > 50 */
+    let trimFail = 0;
+    for (let i = 0; i < 55; i++) {
+      advance(2000);
+      const rr = await w.api(M, 'chat', { text: 'Сообщение ' + i });
+      if (!(rr.status === 200 && rr.json.ok)) trimFail++;
+    }
+    const stChat = await w.state(L);
+    check('история чата обрезается до 50 последних сообщений',
+      trimFail === 0 && stChat.json.chat.length === 50 &&
+      stChat.json.chat[0].text === 'Сообщение 5' &&
+      stChat.json.chat[49].text === 'Сообщение 54',
+      { fail: trimFail, len: stChat.json.chat.length, first: stChat.json.chat[0] && stChat.json.chat[0].text, last: stChat.json.chat[49] && stChat.json.chat[49].text });
+    check('чат виден участникам без player-ключей',
+      stChat.raw.indexOf(L.player) < 0 && stChat.raw.indexOf('"player":') < 0);
+
+    /* настройки: атомарность и 7-дневный кулдаун только при реальной смене name/tag */
+    const offName = await w.api(O, 'settings', { name: 'Чужое Имя', description: 'Новое описание' });
+    const stOff = await w.state(L);
+    check('офицер не может сменить name/tag и атомарно не меняет description',
+      offName.status === 403 && offName.json.ok === false &&
+      stOff.json.clan.name === 'Клан Чата' && stOff.json.clan.description === 'Дружный клан',
+      { res: offName.json, clan: { name: stOff.json.clan.name, desc: stOff.json.clan.description } });
+    const offDesc = await w.api(O, 'settings', { description: 'Описание офицера' });
+    check('офицер может сменить только description', offDesc.status === 200 && offDesc.json.ok, offDesc.json);
+    const memSettings = await w.api(M, 'settings', { description: 'Нельзя' });
+    check('member не может менять настройки', isErr(memSettings, 'not_officer', [403]), memSettings.json);
+
+    const badTag = await w.api(L, 'settings', { name: 'Новое Имя Клана', tag: 'X', description: 'Не менять' });
+    const stBadTag = await w.state(L);
+    check('невалидный tag не меняет name/description (атомарность)',
+      isErr(badTag, 'bad_tag', [400]) &&
+      stBadTag.json.clan.name === 'Клан Чата' && stBadTag.json.clan.tag === 'CHAT' &&
+      stBadTag.json.clan.description === 'Описание офицера',
+      { res: badTag.json, clan: stBadTag.json.clan });
+    const badDesc = await w.api(L, 'settings', { name: 'Новое Имя Клана', tag: 'NEW1', description: '<script>' });
+    const stBadDesc = await w.state(L);
+    check('невалидный description не меняет name/tag (атомарность)',
+      badDesc.status === 400 && badDesc.json.ok === false &&
+      stBadDesc.json.clan.name === 'Клан Чата' && stBadDesc.json.clan.tag === 'CHAT',
+      { res: badDesc.json, clan: stBadDesc.json.clan });
+
+    const descOnly = await w.api(L, 'settings', { description: 'Описание 2' });
+    check('смена только description проходит', descOnly.status === 200 && descOnly.json.ok, descOnly.json);
+    const tagChangeAt = now;
+    const tagChange = await w.api(L, 'settings', { tag: 'TAG2' });
+    check('смена tag сразу после description проходит (description не ставит cooldown)',
+      tagChange.status === 200 && tagChange.json.ok, tagChange.json);
+
+    advance(1000);
+    const descAgain = await w.api(L, 'settings', { description: 'Описание 3' });
+    check('description можно менять в период 7-дневного cooldown', descAgain.status === 200 && descAgain.json.ok, descAgain.json);
+    const sameNameTag = await w.api(L, 'settings', { name: 'Клан Чата', tag: 'TAG2' });
+    check('отправка тех же name/tag при cooldown не даёт profile_cooldown',
+      sameNameTag.status === 200 && sameNameTag.json.ok, sameNameTag.json);
+    const nameDuringCd = await w.api(L, 'settings', { name: 'Другое Имя' });
+    check('реальная смена name в течение 7 дней -> profile_cooldown',
+      isErr(nameDuringCd, 'profile_cooldown', [409]), nameDuringCd.json);
+    const tagDuringCd = await w.api(L, 'settings', { tag: 'TAG3' });
+    check('реальная смена tag в течение 7 дней -> profile_cooldown',
+      isErr(tagDuringCd, 'profile_cooldown', [409]), tagDuringCd.json);
+
+    now = tagChangeAt + 7 * DAY_MS - 3600 * 1000;
+    clans._setNow(now);
+    const descNearEnd = await w.api(L, 'settings', { description: 'Описание 4' });
+    check('description перед истечением 7 дней меняется', descNearEnd.status === 200 && descNearEnd.json.ok, descNearEnd.json);
+    now = tagChangeAt + 7 * DAY_MS + 1000;
+    clans._setNow(now);
+    const nameAfter7d = await w.api(L, 'settings', { name: 'Другое Имя', tag: 'TAG2' });
+    const stAfter7d = await w.state(L);
+    check('через 7 дней смена name снова доступна, description не сбрасывал cooldown',
+      nameAfter7d.status === 200 && nameAfter7d.json.ok && stAfter7d.json.clan.name === 'Другое Имя',
+      { res: nameAfter7d.json, name: stAfter7d.json.clan.name });
+    void st0;
+    await w.close();
+  }
+
+  /* ================================================================== */
+  /* 5. Война: билеты, лимиты, ростер, финализация, рестарт             */
+  /* ================================================================== */
+  {
+    const w0 = await startWorld();
+    let w = w0;
+    clans._setNow(T0);
+    const AL = await w.mkPlayer('ВойнаА', { gems: 60, th: 4 });
+    const AO = await w.mkPlayer('ВойнаОфицер', { gems: 100, th: 4 });
+    const AM = await w.mkPlayer('ВойнаВнеРостера', { gems: 100, th: 4 });
+    /* У проигравшего заранее ненулевой запас золота (>25% ёмкости): проверяем,
+       что поражение не уменьшает его и доводит пустой эликсир до 25%. */
+    const BL = await w.mkPlayer('ВойнаБ', { gems: 60, th: 4, gold: 90000, elixir: 0 });
+    const Bs = [];
+    for (let i = 0; i < 5; i++) Bs.push(await w.mkPlayer('ВойнаБоец' + i, { gems: 100, th: 4 }));
+    const crA = await w.createClan(AL, 'Клан Войны', 'WAR1');
+    const crB = await w.createClan(BL, 'Клан Грозы', 'WAR2');
+    check('два клана для войны созданы', crA.json.ok && crB.json.ok, { a: crA.json, b: crB.json });
+    const cA = crA.json.clanId, cB = crB.json.clanId;
+    await w.joinByApply(AL, cA, AO);
+    await w.joinByApply(AL, cA, AM);
+    for (const b of Bs) await w.joinByApply(BL, cB, b);
+
+    const stA0 = await w.state(AL);
+    const stB0 = await w.state(BL);
+    const idsA = {};
+    for (const m of stA0.json.clan.members) idsA[m.name] = m.id;
+    const idsB = {};
+    for (const m of stB0.json.clan.members) idsB[m.name] = m.id;
+    const rosterA = [idsA[AL.name], idsA[AO.name]];
+    const rosterB = stB0.json.clan.members.map(m => m.id);
+
+    /* not_in_war до входа */
+    const preTarget = await w.api(AL, 'war/target', { mirrorId: 'd_missing' });
+    const preResult = await w.api(AL, 'war/result', { mirrorId: 'd_missing', attackId: 'attack_pre0001', stars: 1 });
+    const preCancel = await w.api(AL, 'war/cancel', {});
+    check('war/target вне войны -> not_in_war', isErr(preTarget, 'not_in_war'), preTarget.json);
+    check('war/result вне войны -> not_in_war', isErr(preResult, 'not_in_war'), preResult.json);
+    check('war/cancel вне войны -> not_in_war', isErr(preCancel, 'not_in_war'), preCancel.json);
+
+    const nonRost = await w.state(AM);
+    check('state до войны: war не entered', nonRost.json.war.entered === false && nonRost.json.war.phase === 'active', nonRost.json.war);
+
+    const enter1 = await w.api(AL, 'war/enter', { roster: rosterA });
+    check('клан A входит в войну и ждёт соперника',
+      enter1.status === 200 && enter1.json.ok && enter1.json.waiting === true, enter1.json);
+    const enter2 = await w.api(BL, 'war/enter', { roster: rosterB });
+    check('кланы подобраны в пару при входе второго',
+      enter2.status === 200 && enter2.json.ok && enter2.json.matched === true, enter2.json);
+
+    const stA1 = await w.state(AL);
+    const war = stA1.json.war;
+    check('матч создан, зеркала соперника доступны',
+      war.matched && war.match && war.match.defenders.length === 6 &&
+      war.match.opponent.tag === 'WAR2', war.match && { defenders: war.match.defenders.length, opp: war.match.opponent });
+    check('зеркала не раскрывают player-ключи', stA1.raw.indexOf('web:') < 0);
+
+    /* зеркало заморожено */
+    const mirIds = war.match.defenders.map(d => d.mirrorId);
+    const beforeTarget = await w.api(AL, 'war/target', { mirrorId: mirIds[0] });
+    check('war/target отдаёт зеркало и ticketId (t_...)',
+      beforeTarget.status === 200 && beforeTarget.json.ok && isTicketId(beforeTarget.json.ticketId) &&
+      beforeTarget.json.opponent && beforeTarget.json.opponent.buildings.length >= 2, beforeTarget.json);
     const mirThBefore = beforeTarget.json.opponent.th;
-    const gD = await saveOf(PD);
-    gD.save.buildings.find(b => b.type === 'citadel').level = 6;
-    gD.save.name = 'НовоеИмя';
-    await request(port, 'POST', '/save/put', { player: PD.player, token: PD.token, rev: gD.rev, save: gD.save });
-    const afterTarget = await clanApi(PA, 'war/target', { mirrorId: war.match.defenders[0].mirrorId });
+    const gB = await w.saveOf(BL);
+    gB.save.buildings.find(b => b.type === 'citadel').level = 6;
+    gB.save.name = 'НовоеИмяB';
+    await request(w.port, 'POST', '/save/put', { player: BL.player, token: BL.token, rev: gB.rev, save: gB.save });
+    const afterTarget = await w.api(AL, 'war/target', { mirrorId: mirIds[0] });
     check('зеркало заморожено: улучшение базы после старта войны не меняет зеркало',
       afterTarget.status === 200 && afterTarget.json.opponent.th === mirThBefore &&
-      afterTarget.json.opponent.name !== 'НовоеИмя', { before: mirThBefore, after: afterTarget.json.opponent && afterTarget.json.opponent.th, name: afterTarget.json.opponent && afterTarget.json.opponent.name });
+      afterTarget.json.opponent.name !== 'НовоеИмяB',
+      { before: mirThBefore, after: afterTarget.json.opponent && afterTarget.json.opponent.th, name: afterTarget.json.opponent && afterTarget.json.opponent.name });
 
-    /* результат боя, лимиты, идемпотентность */
-    const mirrorId = war.match.defenders[0].mirrorId;
-    const res1 = await clanApi(PA, 'war/result', { mirrorId, attackId: 'attack_0001', stars: 3 });
-    check('результат войны засчитан (3★ = 3 очка)', res1.status === 200 && res1.json.ok && res1.json.points === 3 && res1.json.pointsSelf === 3, res1.json);
-    const dupRes = await clanApi(PA, 'war/result', { mirrorId, attackId: 'attack_0001', stars: 3 });
-    check('повтор attackId идемпотентен (очки не удваиваются)', dupRes.status === 200 && dupRes.json.duplicate === true, dupRes.json);
-    const pairRes = await clanApi(PA, 'war/result', { mirrorId, attackId: 'attack_0002', stars: 2 });
-    check('повторная атака того же зеркала в тот же день запрещена', pairRes.status === 409 && pairRes.json.error === 'pair_limit', pairRes.json);
-    const stAfter = await clanApi(PA, 'state');
-    check('очки клана обновлены', stAfter.json.war.match.pointsSelf === 3 && stAfter.json.war.match.myStats.points === 3 &&
-      stAfter.json.war.match.attacksToday === 1, stAfter.json.war.match);
+    /* состояние ростера/не-ростера */
+    const stateRost = await w.state(AL);
+    const stateNon = await w.state(AM);
+    check('state ростера: inRoster=true, canAttack=true, attacksLeftToday=5',
+      stateRost.json.war.inRoster === true && stateRost.json.war.match.canAttack === true &&
+      stateRost.json.war.match.attacksLeftToday === 5,
+      { inRoster: stateRost.json.war.inRoster, canAttack: stateRost.json.war.match.canAttack, left: stateRost.json.war.match.attacksLeftToday });
+    check('state не-ростера: inRoster=false, canAttack=false, attacksLeftToday=0',
+      stateNon.json.war.inRoster === false && stateNon.json.war.match.canAttack === false &&
+      stateNon.json.war.match.attacksLeftToday === 0,
+      { inRoster: stateNon.json.war.inRoster, canAttack: stateNon.json.war.match.canAttack, left: stateNon.json.war.match.attacksLeftToday });
+    const nonTarget = await w.api(AM, 'war/target', { mirrorId: mirIds[0] });
+    const nonResult = await w.api(AM, 'war/result', { mirrorId: mirIds[0], attackId: 'attack_non00001', stars: 1, ticketId: 't_bad' });
+    check('не-ростерный war/target -> not_in_roster', isErr(nonTarget, 'not_in_roster', [403]), nonTarget.json);
+    check('не-ростерный war/result -> not_in_roster', isErr(nonResult, 'not_in_roster', [403]), nonResult.json);
+
+    /* билеты: чужой, без, повторное использование, duplicate */
+    const foreignTarget = await w.api(AL, 'war/target', { mirrorId: mirIds[1] });
+    check('AL получил билет для mirror1', foreignTarget.json.ok && isTicketId(foreignTarget.json.ticketId), foreignTarget.json);
+    const tForeign = foreignTarget.json.ticketId;
+    const foreignUse = await w.api(AO, 'war/result', {
+      mirrorId: mirIds[1], attackId: 'attack_foreign1', stars: 3, ticketId: tForeign
+    });
+    check('чужой ticketId -> bad_ticket', isErrAny(foreignUse, ['bad_ticket', 'ticket_expired'], [400, 403, 409]), foreignUse.json);
+    const stAfterForeign = await w.state(AL);
+    check('чужой билет не изменил очки', stAfterForeign.json.war.match.pointsSelf === 0 && stAfterForeign.json.war.match.attacksToday === 0,
+      stAfterForeign.json.war.match);
+
+    const noTicket = await w.api(AL, 'war/result', {
+      mirrorId: mirIds[1], attackId: 'attack_noticket', stars: 3
+    });
+    check('war/result без ticketId -> bad_ticket', isErr(noTicket, 'bad_ticket', [400, 409]), noTicket.json);
+
+    const useOwn = await w.api(AL, 'war/result', {
+      mirrorId: mirIds[1], attackId: 'attack_0001', stars: 3, ticketId: tForeign
+    });
+    check('результат войны с билетом засчитан (3★ = 3 очка)',
+      useOwn.status === 200 && useOwn.json.ok && useOwn.json.points === 3 && useOwn.json.pointsSelf === 3, useOwn.json);
+    const dupAfterUse = await w.api(AL, 'war/result', {
+      mirrorId: mirIds[1], attackId: 'attack_0001', stars: 3, ticketId: tForeign
+    });
+    check('duplicate по attackId после использования билета -> ok duplicate',
+      dupAfterUse.status === 200 && dupAfterUse.json.ok === true && dupAfterUse.json.duplicate === true, dupAfterUse.json);
+    const stAfterDup = await w.state(AL);
+    check('очки после duplicate не удвоились',
+      stAfterDup.json.war.match.pointsSelf === 3 && stAfterDup.json.war.match.myStats.points === 3 &&
+      stAfterDup.json.war.match.attacksToday === 1, stAfterDup.json.war.match);
+
+    const reuseTicket = await w.api(AL, 'war/result', {
+      mirrorId: mirIds[2], attackId: 'attack_0002', stars: 2, ticketId: tForeign
+    });
+    check('повторное использование билета -> bad_ticket/ticket_expired',
+      isErrAny(reuseTicket, ['bad_ticket', 'ticket_expired'], [400, 409, 410]), reuseTicket.json);
+    const stAfterReuse = await w.state(AL);
+    check('повторный билет не добавил очки', stAfterReuse.json.war.match.pointsSelf === 3 && stAfterReuse.json.war.match.attacksToday === 1,
+      stAfterReuse.json.war.match);
+
+    const pairRes = await attack(w, AL, mirIds[1], 'attack_pair01', 2);
+    check('повторная атака того же зеркала в тот же день -> 409 pair_limit',
+      isErr(pairRes, 'pair_limit', [409]), pairRes.json);
 
     /* дневной лимит атак (5) */
-    for (let i = 1; i < 5; i++) {
-      const mir = war.match.defenders[i].mirrorId;
-      const rr = await clanApi(PA, 'war/result', { mirrorId: mir, attackId: 'attack_001' + i, stars: 1 });
-      if (i === 1) check('вторая цель доступна в тот же день', rr.status === 200 && rr.json.ok, rr.json);
-      else if (rr.status !== 200 || !rr.json.ok) { check('цель ' + i + ' доступна в тот же день', false, rr.json); }
+    let limitFail = 0;
+    for (let i = 0; i < 4; i++) {
+      const rr = await attack(w, AL, mirIds[[0, 2, 3, 4][i]], 'attack_limit' + i, 1);
+      if (!(rr.status === 200 && rr.json.ok)) limitFail++;
     }
-    const over = await clanApi(PA, 'war/result', { mirrorId, attackId: 'attack_9999', stars: 1 });
-    check('дневной лимит 5 атак работает', over.status === 409 && over.json.error === 'attack_limit', over.json);
-  }
+    const stLimit = await w.state(AL);
+    check('5 атак в день доступны, attacksLeftToday=0',
+      limitFail === 0 && stLimit.json.war.match.attacksToday === 5 &&
+      stLimit.json.war.match.attacksLeftToday === 0 && stLimit.json.war.match.pointsSelf === 7,
+      { limitFail, match: stLimit.json.war.match });
+    const over = await attack(w, AL, mirIds[5], 'attack_over001', 1);
+    check('дневной лимит 5 атак: 6-я -> 409 attack_limit', isErr(over, 'attack_limit', [409]), over.json);
+    const stAfterOver = await w.state(AL);
+    check('очки после attack_limit не изменились',
+      stAfterOver.json.war.match.pointsSelf === 7 && stAfterOver.json.war.match.attacksToday === 5,
+      stAfterOver.json.war.match);
 
-  /* ---- рейтинг и список ---- */
-  {
-    const list = await request(port, 'GET', '/clan/list?q=' + encodeURIComponent('волк'));
-    check('поиск клана по названию', list.status === 200 && list.json.ok && list.json.clans.length === 1 &&
-      list.json.clans[0].id === cA && list.json.clans[0].members === 2, list.json);
-    const rating = await request(port, 'GET', '/clan/rating');
-    check('рейтинг кланов доступен публично', rating.status === 200 && rating.json.clans.length === 2 &&
-      rating.json.clans.every(c => c.rank > 0 && typeof c.rating === 'number'), rating.json);
-    check('рейтинг не раскрывает player-ключи', rating.raw.indexOf('web:') < 0 && rating.raw.indexOf('vk:') < 0 && rating.raw.indexOf('tg:') < 0);
-  }
+    /* stars вне диапазона/строки */
+    const starBad1 = await attack(w, AO, mirIds[5], 'attack_stars01', 99);
+    if (starBad1.json && starBad1.json.ok === true) {
+      check('stars=99: сервер не начисляет больше 3 очков',
+        Number.isInteger(starBad1.json.points) && starBad1.json.points >= 0 && starBad1.json.points <= 3,
+        starBad1.json);
+    } else {
+      check('stars=99 отклоняется', starBad1.status >= 400 && starBad1.json && starBad1.json.ok === false, starBad1.json);
+    }
+    const starBad2 = await attack(w, AO, mirIds[0], 'attack_stars02', 'abc');
+    if (starBad2.json && starBad2.json.ok === true) {
+      check('stars="abc": не NaN и в пределах 0..3',
+        Number.isInteger(starBad2.json.points) && starBad2.json.points >= 0 && starBad2.json.points <= 3,
+        starBad2.json);
+    } else {
+      check('stars="abc" отклоняется', starBad2.status >= 400 && starBad2.json && starBad2.json.ok === false, starBad2.json);
+    }
+    const stStars = await w.state(AL);
+    const ptsStars = stStars.json.war.match.pointsSelf;
+    check('суммарные очки после невалидных stars корректны (целое 7..13)',
+      Number.isInteger(ptsStars) && ptsStars >= 7 && ptsStars <= 13, ptsStars);
 
-  /* ---- окончание сезона: победитель/проигравший, награды, рейтинг ---- */
-  {
-    const before = await saveOf(PD); // клан B (проигрывает 0:5)
-    const gDBefore = before.save.trophies;
-    const desc = clans.seasonDescriptor(t0 + 5000);
-    clans._setNow(desc.endsAt + 60 * 1000);
-    const endState = await request(port, 'GET', '/clan/season');
-    check('новый сезон начался после окончания 10-дневного', endState.status === 200 && endState.json.seasonId !== desc.seasonId &&
+    /* просроченный билет */
+    const expTarget = await w.api(AO, 'war/target', { mirrorId: mirIds[1] });
+    check('AO получил билет для проверки срока', expTarget.json.ok && isTicketId(expTarget.json.ticketId), expTarget.json);
+    const tExp = expTarget.json.ticketId;
+    clans._setNow(T0 + 2 * DAY_MS + 60000);
+    const expRes = await w.api(AO, 'war/result', {
+      mirrorId: mirIds[1], attackId: 'attack_expired1', stars: 1, ticketId: tExp
+    });
+    check('просроченный билет -> bad_ticket/ticket_expired',
+      isErrAny(expRes, ['bad_ticket', 'ticket_expired'], [400, 409, 410]), expRes.json);
+
+    /* запрет leave/kick/disband при активной войне */
+    const warLeave = await w.api(AM, 'leave', {});
+    const warKick = await w.api(AL, 'kick', { memberId: idsA[AM.name] });
+    const warDisband = await w.api(AL, 'disband', {});
+    check('leave во время активной войны -> war_active', isErr(warLeave, 'war_active', [409]), warLeave.json);
+    check('kick во время активной войны -> war_active', isErr(warKick, 'war_active', [409]), warKick.json);
+    check('disband во время активной войны -> war_active', isErr(warDisband, 'war_active', [409]), warDisband.json);
+    const stWarStill = await w.state(AL);
+    check('состав клана не изменился после запрещённых действий',
+      stWarStill.json.clan.members.length === 3, stWarStill.json.clan.members.length);
+
+    /* флаг suspicious: не в ростер и без награды */
+    const b1 = Bs[0];
+    const markFlag = w.server.cloud.mutateMeta(b1.player, function (rec) {
+      rec.trust = { suspicious: true, flags: ['test_flag'], at: T0, rev: rec.rev };
+      return { ok: true };
+    });
+    check('флаг suspicious выставлен', markFlag && markFlag.ok === true && w.server.cloud.isFlagged(b1.player) === true, markFlag);
+
+    /* поражение при ненулевом остатке: склады до 25% ёмкости, не выше текущего */
+    const bSaveBefore = await w.saveOf(BL);
+    const capGold = dailyPrize.storageCapacityOfSave(bSaveBefore.save, 'gold');
+    const capElixir = dailyPrize.storageCapacityOfSave(bSaveBefore.save, 'elixir');
+    const goldBefore = bSaveBefore.save.resources.gold;
+    const b1SaveBefore = await w.saveOf(b1);
+    const b1ResBefore = JSON.parse(JSON.stringify(b1SaveBefore.save.resources));
+
+    const winnerBefore = await w.saveOf(AL);
+    const aoBefore = await w.saveOf(AO);
+    const loserGemsBefore = (await w.saveOf(BL)).save.resources.gems;
+
+    const desc = clans.seasonDescriptor(T0 + 2 * DAY_MS);
+    const endTime = desc.endsAt + 60 * 1000;
+    clans._setNow(endTime);
+    const endState = await request(w.port, 'GET', '/clan/season');
+    check('новый сезон начался после окончания 10-дневного',
+      endState.status === 200 && endState.json.seasonId !== desc.seasonId &&
       endState.json.startsAt === desc.endsAt, { old: desc, now: endState.json });
-    // запрос состояния игрока клана A (лидер B? будем смотреть от PA/ PB)
-    const stWinner = await clanApi(PB, 'state');
-    const stLoser = await clanApi(PD, 'state');
+
+    const stWinner = await w.state(AL);
+    const stLoser = await w.state(BL);
+    const stFlagged = await w.state(b1);
     check('у победителя зафиксирован результат win', stWinner.json.lastWar && stWinner.json.lastWar.outcome === 'win', stWinner.json.lastWar);
     check('у проигравшего зафиксирован результат lose', stLoser.json.lastWar && stLoser.json.lastWar.outcome === 'lose', stLoser.json.lastWar);
-    // награды: победитель получил 25 алмазов и полные склады; проигравший 25% складов
-    const sWinner = await saveOf(PB); // PB в клане A (лидер) — участник ростера
-    const sLoser = await saveOf(PD);
-    const dailyPrize = require('../server/daily_prize.js');
+    check('flagged-участник получил skipped=flagged в награде',
+      stFlagged.json.lastWar && stFlagged.json.lastWar.reward && stFlagged.json.lastWar.reward.skipped === 'flagged',
+      stFlagged.json.lastWar);
+
+    const sWinner = await w.saveOf(AL);
+    const sAO = await w.saveOf(AO);
+    const sLoser = await w.saveOf(BL);
+    const sFlagged = await w.saveOf(b1);
     const winCapGold = dailyPrize.storageCapacityOfSave(sWinner.save, 'gold');
     const winCapElixir = dailyPrize.storageCapacityOfSave(sWinner.save, 'elixir');
-    const loseCapGold = dailyPrize.storageCapacityOfSave(sLoser.save, 'gold');
-    const loseCapElixir = dailyPrize.storageCapacityOfSave(sLoser.save, 'elixir');
-    check('победитель получил +25 алмазов', sWinner.save.resources.gems === 125, sWinner.save.resources.gems);
+    check('победитель получил +25 алмазов', sWinner.save.resources.gems === winnerBefore.save.resources.gems + 25,
+      { before: winnerBefore.save.resources.gems, after: sWinner.save.resources.gems });
+    check('участник-победитель (офицер) тоже получил +25 алмазов',
+      sAO.save.resources.gems === aoBefore.save.resources.gems + 25,
+      { before: aoBefore.save.resources.gems, after: sAO.save.resources.gems });
     check('победителю заполнены склады на 100% ёмкости',
       sWinner.save.resources.gold === winCapGold && sWinner.save.resources.elixir === winCapElixir,
       { gold: sWinner.save.resources.gold, elixir: sWinner.save.resources.elixir, caps: [winCapGold, winCapElixir] });
-    check('проигравший получил 25% от вместимости складов',
-      sLoser.save.resources.gold === Math.floor(loseCapGold * 0.25) &&
-      sLoser.save.resources.elixir === Math.floor(loseCapElixir * 0.25),
-      { gold: sLoser.save.resources.gold, elixir: sLoser.save.resources.elixir, caps: [loseCapGold, loseCapElixir] });
+    check('поражение: заполнение до 25% ёмкости (max(текущий, floor(cap*0.25)))',
+      sLoser.save.resources.gold === goldBefore &&
+      sLoser.save.resources.elixir === Math.floor(capElixir * 0.25) &&
+      sLoser.save.resources.gems === loserGemsBefore,
+      { gold: sLoser.save.resources.gold, goldBefore, elixir: sLoser.save.resources.elixir, expectedElixir: Math.floor(capElixir * 0.25), gems: sLoser.save.resources.gems });
+    check('flagged-участник не получил награду (ресурсы не изменились)',
+      sFlagged.save.resources.gold === b1ResBefore.gold &&
+      sFlagged.save.resources.elixir === b1ResBefore.elixir &&
+      sFlagged.save.resources.gems === b1ResBefore.gems,
+      { before: b1ResBefore, after: sFlagged.save.resources });
     check('рейтинг клана-победителя вырос, проигравшего упал',
       stWinner.json.clan.rating === 1050 && stLoser.json.clan.rating === 970,
       { win: stWinner.json.clan.rating, lose: stLoser.json.clan.rating });
-    // повторный запрос не начисляет награды второй раз
-    const again = await clanApi(PB, 'state');
-    const sWinner2 = await saveOf(PB);
-    check('повторное завершение сезона не дублирует награды', sWinner2.save.resources.gems === 125 && again.json.lastWar.outcome === 'win', sWinner2.save.resources.gems);
-    // в следующем сезоне можно снова вступить в войну
-    const stNew = await clanApi(PA, 'state');
-    check('в новом сезоне клан ещё не в войне', stNew.json.war.entered === false && stNew.json.war.phase === 'active', stNew.json.war);
+    check('счётчики войн/побед/поражений обновлены',
+      stWinner.json.clan.wars === 1 && stWinner.json.clan.wins === 1 && stWinner.json.clan.losses === 0 &&
+      stLoser.json.clan.wars === 1 && stLoser.json.clan.wins === 0 && stLoser.json.clan.losses === 1,
+      { win: stWinner.json.clan, lose: stLoser.json.clan });
+
+    /* повторное завершение не дублирует награды */
+    const stWinnerAgain = await w.state(AL);
+    const sWinner2 = await w.saveOf(AL);
+    check('повторное завершение сезона не дублирует награды',
+      sWinner2.save.resources.gems === sWinner.save.resources.gems &&
+      stWinnerAgain.json.lastWar.outcome === 'win' && stWinnerAgain.json.clan.rating === 1050,
+      sWinner2.save.resources.gems);
+
+    /* рестарт после полной финализации + частичная финализация (ended=false) */
+    const beforeRestart = {
+      winGems: sWinner.save.resources.gems,
+      loseGems: sLoser.save.resources.gems,
+      winRating: stWinner.json.clan.rating,
+      loseRating: stLoser.json.clan.rating
+    };
+    let wNext = await w.restart();
+    w = wNext;
+    const rtState = await w.state(AL);
+    const rtSave = await w.saveOf(AL);
+    const rtLoser = await w.state(BL);
+    const rtLoserSave = await w.saveOf(BL);
+    check('рестарт после полной финализации: рейтинг/награды не дублируются',
+      rtState.json.clan.rating === beforeRestart.winRating &&
+      rtLoser.json.clan.rating === beforeRestart.loseRating &&
+      rtSave.save.resources.gems === beforeRestart.winGems &&
+      rtLoserSave.save.resources.gems === beforeRestart.loseGems,
+      { winRating: rtState.json.clan.rating, loseRating: rtLoser.json.clan.rating, winGems: rtSave.save.resources.gems, loseGems: rtLoserSave.save.resources.gems });
+
+    await w.close();
+    const seasonFile = path.join(w.dir, 'clans', 'seasons', desc.seasonId + '.json');
+    let seasonDoc = JSON.parse(fs.readFileSync(seasonFile, 'utf8'));
+    seasonDoc.ended = false;
+    seasonDoc.endedAt = 0;
+    fs.writeFileSync(seasonFile, JSON.stringify(seasonDoc, null, 2));
+    const wPart = await startWorld({}, w.dir);
+    w = wPart;
+    const partRating = await request(w.port, 'GET', '/clan/rating');
+    const partState = await w.state(AL);
+    const partSave = await w.saveOf(AL);
+    check('рестарт после частичной финализации (ended=false) идемпотентен',
+      partRating.status === 200 && partRating.json.ok &&
+      partState.json.clan.rating === beforeRestart.winRating &&
+      partSave.save.resources.gems === beforeRestart.winGems,
+      { rating: partState.json.clan.rating, gems: partSave.save.resources.gems });
+    const stNewSeason = await w.state(AL);
+    check('в новом сезоне клан ещё не в войне',
+      stNewSeason.json.war.entered === false && stNewSeason.json.war.phase === 'active', stNewSeason.json.war);
+    await w.close();
   }
 
-  /* ---- удаление данных игрока вычищает из клана ---- */
+  /* ================================================================== */
+  /* 6. Ничья, suspicious при входе, удаление данных, voided            */
+  /* ================================================================== */
   {
-    const stB = await clanApi(PB, 'state');
-    const m = stB.json.clan.members.find(x => x.name === 'Эхо');
-    // E в клане B; удалим данные E через /save/delete
-    const del = await request(port, 'POST', '/save/delete', { player: PE.player, token: PE.token });
-    check('удаление данных игрока работает', del.status === 200 && del.json && del.json.ok === true, del.json);
-    const stB2 = await clanApi(PD, 'state');
-    check('удалённый игрок исчез из состава клана',
-      stB2.json.clan.members.length === 4 && stB2.json.clan.members.every(x => x.name !== 'Эхо') &&
-      stB2.json.clan.members.some(x => x.role === 'leader'), stB2.json.clan.members.map(x => x.name));
+    /* 6a. suspicious не попадает в ростер; ничья без рейтинга/наград */
+    const w = await startWorld();
+    clans._setNow(T0);
+    const L = await w.mkPlayer('ЛидерНичьей', { gems: 60, th: 4 });
+    const F = await w.mkPlayer('ФлагНичьей', { gems: 100, th: 4 });
+    const N = await w.mkPlayer('БоецНичьей', { gems: 100, th: 4 });
+    const BL = await w.mkPlayer('ВрагНичьей', { gems: 60, th: 4 });
+    const cA = (await w.createClan(L, 'Клан Ничьей', 'DRAW')).json.clanId;
+    const cB = (await w.createClan(BL, 'Клан Врага', 'DRAW2')).json.clanId;
+    await w.joinByApply(L, cA, F);
+    await w.joinByApply(L, cA, N);
+    const stA = await w.state(L);
+    const idsA = {};
+    for (const m of stA.json.clan.members) idsA[m.name] = m.id;
+    w.server.cloud.mutateMeta(F.player, function (rec) {
+      rec.trust = { suspicious: true, flags: ['test_flag'], at: T0, rev: rec.rev };
+      return { ok: true };
+    });
+    const flaggedEnter = await w.api(L, 'war/enter', { roster: [idsA[L.name], idsA[F.name]] });
+    check('suspicious-участник не допускается в ростер войны',
+      flaggedEnter.status >= 400 && flaggedEnter.json && flaggedEnter.json.ok === false &&
+      ['member_unavailable', 'flagged'].indexOf(flaggedEnter.json.error) >= 0, flaggedEnter.json);
+    const enterA = await w.api(L, 'war/enter', { roster: [idsA[L.name], idsA[N.name]] });
+    check('клан без flagged входит в войну', enterA.status === 200 && enterA.json.ok && enterA.json.waiting === true, enterA.json);
+    const stB = await w.state(BL);
+    const enterB = await w.api(BL, 'war/enter', { roster: [stB.json.clan.members[0].id] });
+    check('второй клан подобран для ничьей', enterB.status === 200 && enterB.json.ok && enterB.json.matched === true, enterB.json);
+    const beforeL = await w.saveOf(L);
+    const beforeBL = await w.saveOf(BL);
+    const desc = clans.seasonDescriptor(T0);
+    void desc;
+    clans._setNow(desc.endsAt + 60 * 1000);
+    await w.req('GET', '/clan/season');
+    const stL = await w.state(L);
+    const stBL = await w.state(BL);
+    check('ничья: outcome=draw у обоих кланов',
+      stL.json.lastWar && stL.json.lastWar.outcome === 'draw' &&
+      stBL.json.lastWar && stBL.json.lastWar.outcome === 'draw',
+      { a: stL.json.lastWar, b: stBL.json.lastWar });
+    check('ничья не меняет рейтинг и не начисляет победы/поражения/алмазы',
+      stL.json.clan.rating === 1000 && stBL.json.clan.rating === 1000 &&
+      stL.json.clan.wars === 1 && stL.json.clan.wins === 0 && stL.json.clan.losses === 0 &&
+      stBL.json.clan.wars === 1 && stBL.json.clan.wins === 0 && stBL.json.clan.losses === 0 &&
+      (await w.saveOf(L)).save.resources.gems === beforeL.save.resources.gems &&
+      (await w.saveOf(BL)).save.resources.gems === beforeBL.save.resources.gems,
+      { a: stL.json.clan, b: stBL.json.clan });
+    const drawSaveL = await w.saveOf(L);
+    check('ничья не заполняет склады',
+      drawSaveL.save.resources.gold === beforeL.save.resources.gold &&
+      drawSaveL.save.resources.elixir === beforeL.save.resources.elixir,
+      { before: beforeL.save.resources, after: drawSaveL.save.resources });
+    await w.close();
   }
 
-  /* ---- приглашение игрока лидером/офицером ---- */
   {
-    const Inv = await mkPlayer('Зета', { gems: 100, th: 4 });
-    const inv = await clanApi(PD, 'invite', { name: 'Зета' });
-    check('лидер приглашает игрока по имени', inv.status === 200 && inv.json.ok && !!inv.json.inviteId, inv.json);
-    const stInv = await clanApi(Inv, 'state');
-    check('приглашённый видит приглашение в клан',
-      stInv.json.clan === null && stInv.json.invites.length === 1 &&
-      stInv.json.invites[0].clan.tag === 'BIRD' && stInv.raw.indexOf(Inv.player) < 0,
-      stInv.json.invites);
-    const acc = await clanApi(Inv, 'invite-accept', { inviteId: stInv.json.invites[0].id });
-    check('принятие приглашения вступает в клан', acc.status === 200 && acc.json.ok, acc.json);
-    const stInv2 = await clanApi(Inv, 'state');
-    check('после принятия приглашения игрок в клане', stInv2.json.clan && stInv2.json.clan.tag === 'BIRD' && stInv2.json.role === 'member', stInv2.json.role);
-    const invAgain = await clanApi(PD, 'invite', { name: 'Зета' });
-    check('нельзя пригласить игрока, который уже в клане', invAgain.status === 409 && invAgain.json.error === 'player_in_clan', invAgain.json);
-    const invUnknown = await clanApi(PD, 'invite', { name: 'Несуществующий' });
-    check('приглашение несуществующего игрока отклоняется', invUnknown.status === 404 || invUnknown.status === 400, invUnknown.json);
+    /* 6b. /save/delete: полная очистка, передача лидерства, удаление последнего */
+    const w = await startWorld();
+    clans._setNow(T0);
+    const P1 = await w.mkPlayer('УдалЛидер', { gems: 60, th: 4 });
+    const P2 = await w.mkPlayer('УдалОфицер', { gems: 100, th: 4 });
+    const P3 = await w.mkPlayer('УдалБоец', { gems: 100, th: 4 });
+    const P4 = await w.mkPlayer('ОстатокКлан', { gems: 100, th: 4 });
+    const Q1 = await w.mkPlayer('ВрагУдал', { gems: 60, th: 4 });
+    const Q2 = await w.mkPlayer('ВрагУдал2', { gems: 100, th: 4 });
+    const P5 = await w.mkPlayer('ГостьУдал', { gems: 100, th: 4 });
+    const cA = (await w.createClan(P1, 'Клан Удаления', 'DEL1')).json.clanId;
+    const cB = (await w.createClan(Q1, 'Клан Врага Удал', 'DEL2')).json.clanId;
+    for (const p of [P2, P3, P4]) await w.joinByApply(P1, cA, p);
+    await w.joinByApply(Q1, cB, Q2);
+    const stA = await w.state(P1);
+    const idsA = {};
+    for (const m of stA.json.clan.members) idsA[m.name] = m.id;
+    await w.api(P1, 'role', { memberId: idsA[P2.name], role: 'officer' });
+    await w.api(P5, 'apply', { clanId: cA, message: 'заявка гостя' });
+    await w.api(P1, 'invite', { name: P5.name });
+    await w.api(P1, 'chat', { text: 'Сообщение лидера' });
+
+    const rosterA = stA.json.clan.members.map(m => m.id);
+    const stB = await w.state(Q1);
+    const rosterB = stB.json.clan.members.map(m => m.id);
+    const enterA = await w.api(P1, 'war/enter', { roster: rosterA });
+    const enterB = await w.api(Q1, 'war/enter', { roster: rosterB });
+    check('клан для удаления вступил в войну', enterA.json.ok && enterB.json.ok && enterB.json.matched, { a: enterA.json, b: enterB.json });
+    const warA = (await w.state(P1)).json.war;
+    const mirsB = warA.match.defenders.map(d => d.mirrorId);
+    const warB = (await w.state(Q1)).json.war;
+    const mirsA = warB.match.defenders.map(d => d.mirrorId);
+    const atk1 = await attack(w, P1, mirsB[0], 'delete_atk01', 3);
+    const atk2 = await attack(w, P2, mirsB[1], 'delete_atk02', 2);
+    const atkB = await attack(w, Q1, mirsA[0], 'delete_atkB1', 1);
+    check('атаки перед финализацией для данных удаления', atk1.json.ok && atk2.json.ok && atkB.json.ok,
+      { a1: atk1.json, a2: atk2.json, b: atkB.json });
+    const desc = clans.seasonDescriptor(T0);
+    clans._setNow(desc.endsAt + 60 * 1000);
+    await request(w.port, 'GET', '/clan/season');
+    const stAfterWar = await w.state(P2);
+    check('сезон финализирован, награды записаны', stAfterWar.json.lastWar && stAfterWar.json.lastWar.outcome === 'win', stAfterWar.json.lastWar);
+
+    const searchClansText = (key, name) => {
+      const text = walkJsonText(path.join(w.dir, 'clans'));
+      return { key: text.indexOf(key) >= 0, name: text.indexOf(name) >= 0 };
+    };
+
+    async function deletePlayer(p) {
+      return request(w.port, 'POST', '/save/delete', { player: p.player, token: p.token });
+    }
+
+    const delP1 = await deletePlayer(P1);
+    check('удаление данных лидера работает', delP1.status === 200 && delP1.json && delP1.json.ok === true, delP1.json);
+    const P1leaks = searchClansText(P1.player, P1.name);
+    check('/save/delete лидера: playerKey и имя удалены из всех clans/**/*.json',
+      !P1leaks.key && !P1leaks.name, P1leaks);
+    const stP2Leader = await w.state(P2);
+    check('после удаления лидера лидерство передано офицеру',
+      stP2Leader.json.role === 'leader' && stP2Leader.json.clan && stP2Leader.json.clan.members.every(m => m.name !== P1.name),
+      { role: stP2Leader.json.role, members: stP2Leader.json.clan && stP2Leader.json.clan.members.map(m => m.name) });
+
+    const delP5 = await deletePlayer(P5);
+    check('удаление данных гостя (заявка/приглашение) работает', delP5.status === 200 && delP5.json.ok, delP5.json);
+    const P5leaks = searchClansText(P5.player, P5.name);
+    const stAfterP5 = await w.state(P2);
+    check('/save/delete гостя: ключ/имя удалены, заявка и приглашение очищены',
+      !P5leaks.key && !P5leaks.name &&
+      !stAfterP5.json.applications.some(a => a.name === P5.name) &&
+      !stAfterP5.json.invites.some(i => i.name === P5.name),
+      { leaks: P5leaks, apps: stAfterP5.json.applications, invites: stAfterP5.json.invites });
+
+    const delP2 = await deletePlayer(P2);
+    check('удаление второго лидера работает', delP2.status === 200 && delP2.json.ok, delP2.json);
+    const P2leaks = searchClansText(P2.player, P2.name);
+    const stAfterP2 = await w.state(P4);
+    check('/save/delete лидера #2: очистка и передача лидерства',
+      !P2leaks.key && !P2leaks.name && stAfterP2.json.clan &&
+      stAfterP2.json.clan.members.some(m => m.role === 'leader' && m.name !== P2.name),
+      { leaks: P2leaks, role: stAfterP2.json.role });
+
+    const delP3 = await deletePlayer(P3);
+    check('удаление участника P3 работает', delP3.status === 200 && delP3.json.ok, delP3.json);
+    const P3leaks = searchClansText(P3.player, P3.name);
+    check('/save/delete участника: ключ/имя удалены',
+      !P3leaks.key && !P3leaks.name, P3leaks);
+
+    const clanFileA = path.join(w.dir, 'clans', 'clans', cA + '.json');
+    const delP4 = await deletePlayer(P4);
+    check('удаление последнего участника работает', delP4.status === 200 && delP4.json.ok, delP4.json);
+    const P4leaks = searchClansText(P4.player, P4.name);
+    check('/save/delete последнего участника: клан и файл удалены, ключ/имя очищены',
+      !P4leaks.key && !P4leaks.name && !fs.existsSync(clanFileA), P4leaks);
+    const listAfter = await request(w.port, 'GET', '/clan/list?q=' + encodeURIComponent('Удаления'));
+    check('удалённый клан отсутствует в списке', listAfter.status === 200 && listAfter.json.clans.length === 0, listAfter.json);
+
+    /* все удалённые ключи отсутствуют во всех файлах кланов (включая seasons) */
+    const finalText = walkJsonText(path.join(w.dir, 'clans'));
+    check('после удалений в clans/**/*.json нет ключей удалённых игроков',
+      [P1, P2, P3, P4, P5].every(p => finalText.indexOf(p.player) < 0 &&
+        finalText.indexOf(p.name) < 0));
+    check('файлы кланов читаются как JSON', allJsonFiles(path.join(w.dir, 'clans')).every(f => {
+      try { JSON.parse(fs.readFileSync(f, 'utf8')); return true; } catch (e) { return false; }
+    }));
+    await w.close();
   }
 
-  await new Promise((resolve) => server.close(resolve));
-  try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { /* ignore */ }
-  clans._resetForTests();
+  {
+    /* 6c. удаление последнего участника во время активной войны -> voided */
+    const w = await startWorld();
+    clans._setNow(T0);
+    const X = await w.mkPlayer('УдалВойнаX', { gems: 60, th: 4 });
+    const Y = await w.mkPlayer('ВрагВойнаY', { gems: 60, th: 4 });
+    const crX = await w.createClan(X, 'Клан Исчезнет', 'VOID1');
+    const crY = await w.createClan(Y, 'Клан Остаётся', 'VOID2');
+    const cX = crX.json.clanId;
+    await w.api(X, 'war/enter', { roster: [(await w.state(X)).json.clan.members[0].id] });
+    const enterY = await w.api(Y, 'war/enter', { roster: [(await w.state(Y)).json.clan.members[0].id] });
+    check('клан X и Y в активной войне', enterY.json.ok && enterY.json.matched === true, enterY.json);
+    const seasonId = clans.seasonDescriptor(T0).seasonId;
+    const seasonFile = path.join(w.dir, 'clans', 'seasons', seasonId + '.json');
+    const beforeDoc = JSON.parse(fs.readFileSync(seasonFile, 'utf8'));
+    const matchBefore = beforeDoc.matches.find(m => (m.aClanId === cX || m.bClanId === cX));
+    check('матч X-Y создан', !!matchBefore && matchBefore.finalized !== true, matchBefore && matchBefore.id);
+    const delX = await w.req('POST', '/save/delete', { player: X.player, token: X.token });
+    check('удаление последнего участника X в войне работает', delX.status === 200 && delX.json.ok, delX.json);
+    const afterDoc = JSON.parse(fs.readFileSync(seasonFile, 'utf8'));
+    const matchAfter = afterDoc.matches.find(m => m.id === (matchBefore && matchBefore.id));
+    check('матч с удалённым кланом помечен voided (не будет засчитан)',
+      !matchAfter || matchAfter.voided === true, matchAfter);
+    const stY = await w.state(Y);
+    check('соперник видит voided-матч без активной атаки (canAttack=false)',
+      !stY.json.war.match || stY.json.war.match.voided === true ||
+      stY.json.war.match.finalized === true || stY.json.war.matched === false,
+      stY.json.war && stY.json.war.match);
+    const descVoid = clans.seasonDescriptor(T0);
+    clans._setNow(descVoid.endsAt + 60 * 1000);
+    await w.req('GET', '/clan/season');
+    const afterSeasonDoc = JSON.parse(fs.readFileSync(seasonFile, 'utf8'));
+    const matchFinal = afterSeasonDoc.matches.find(m => m.id === (matchBefore && matchBefore.id));
+    const stYAfter = await w.state(Y);
+    check('voided-матч при финализации не начисляет поражение/рейтинг/награды',
+      !matchFinal || (matchFinal.voided === true && matchFinal.finalized === true &&
+        matchFinal.winner === null) &&
+      stYAfter.json.clan.rating === 1000 && stYAfter.json.clan.wars === 0 &&
+      stYAfter.json.clan.losses === 0 && !stYAfter.json.lastWar,
+      { match: matchFinal, clan: stYAfter.json.clan, lastWar: stYAfter.json.lastWar });
+    const disbandY = await w.api(Y, 'disband', {});
+    check('соперник может распустить клан после завершения voided-сезона',
+      disbandY.status === 200 && disbandY.json.ok, disbandY.json);
+    const txt = walkJsonText(path.join(w.dir, 'clans'));
+    check('после удаления X ключ/имя X отсутствуют в clans/**/*.json',
+      txt.indexOf(X.player) < 0 && txt.indexOf(X.name) < 0);
+    await w.close();
+  }
+
+  /* ================================================================== */
+  /* 7. mirror_limit: 10 атак на одно зеркало в день разными игроками   */
+  /* ================================================================== */
+  {
+    const w = await startWorld();
+    clans._setNow(T0);
+    const AL = await w.mkPlayer('МирЛидер', { gems: 60, th: 4 });
+    const attackers = [AL];
+    const cA = (await w.createClan(AL, 'Клан Зеркал', 'MIR1')).json.clanId;
+    for (let i = 0; i < 10; i++) {
+      const p = await w.mkPlayer('МирАтак' + i, { gems: 100, th: 4 });
+      await w.joinByApply(AL, cA, p);
+      attackers.push(p);
+    }
+    const BL = await w.mkPlayer('МирЖертва', { gems: 60, th: 4 });
+    const cB = (await w.createClan(BL, 'Клан Мишень', 'MIR2')).json.clanId;
+    const stA = await w.state(AL);
+    const rosterA = stA.json.clan.members.map(m => m.id);
+    const stB = await w.state(BL);
+    const enterA = await w.api(AL, 'war/enter', { roster: rosterA });
+    const enterB = await w.api(BL, 'war/enter', { roster: [stB.json.clan.members[0].id] });
+    check('11 бойцов против 1 зеркала: война создана',
+      enterA.json.ok && enterB.json.ok && enterB.json.matched === true, { a: enterA.json, b: enterB.json });
+    const warA = (await w.state(AL)).json.war;
+    const mirrorId = warA.match.defenders[0].mirrorId;
+    let success = 0, gotLimit = false, lastInfo = null;
+    for (let i = 0; i < attackers.length; i++) {
+      const rr = await attack(w, attackers[i], mirrorId, 'mirror_atk_' + i, 1);
+      if (rr.status === 200 && rr.json && rr.json.ok === true) success++;
+      else {
+        lastInfo = rr.json;
+        if (rr.status === 409 && rr.json && rr.json.error === 'mirror_limit') gotLimit = true;
+      }
+    }
+    check('mirror_limit 10/день: 10 атак прошли, 11-я -> 409 mirror_limit',
+      success === 10 && gotLimit, { success, gotLimit, lastInfo });
+    const stAfter = await w.state(AL);
+    check('очки и счётчик атак зеркала после mirror_limit',
+      stAfter.json.war.match.pointsSelf === 10 &&
+      stAfter.json.war.match.defenders[0].attacksToday === 10,
+      stAfter.json.war.match);
+    await w.close();
+  }
+
+  /* ================================================================== */
+  /* 8. Kill switch: CLANS_DISABLED / CLAN_WAR_DISABLED                 */
+  /* ================================================================== */
+  {
+    const wDis = await startWorld({ CLANS_DISABLED: '1' });
+    clans._setNow(T0);
+    const disState = await request(wDis.port, 'POST', '/clan/state', {});
+    const disList = await request(wDis.port, 'GET', '/clan/list');
+    check('CLANS_DISABLED=1: /clan/state -> 503 clans_disabled',
+      isErr(disState, 'clans_disabled', [503]), disState.json);
+    check('CLANS_DISABLED=1: /clan/list -> 503 clans_disabled',
+      isErr(disList, 'clans_disabled', [503]), disList.json);
+    await wDis.close();
+
+    const wWar = await startWorld({ CLAN_WAR_DISABLED: '1' });
+    clans._setNow(T0);
+    const P = await wWar.mkPlayer('КиллВойна', { gems: 100, th: 4 });
+    const cr = await wWar.createClan(P, 'Клан Без Войн', 'KILL');
+    check('CLAN_WAR_DISABLED: клан создать можно', cr.json.ok, cr.json);
+    const st = await wWar.state(P);
+    check('CLAN_WAR_DISABLED: war.warDisabled=true', st.json.war.warDisabled === true, st.json.war);
+    const mid = st.json.memberId;
+    const disEnter = await wWar.api(P, 'war/enter', { roster: [mid] });
+    const disTarget = await wWar.api(P, 'war/target', { mirrorId: 'x' });
+    const disResult = await wWar.api(P, 'war/result', { mirrorId: 'x', attackId: 'attack_kill01', stars: 1 });
+    const disSeason = await request(wWar.port, 'GET', '/clan/season');
+    check('CLAN_WAR_DISABLED: war/enter -> 503 war_disabled', isErr(disEnter, 'war_disabled', [503]), disEnter.json);
+    check('CLAN_WAR_DISABLED: war/target -> 503 war_disabled', isErr(disTarget, 'war_disabled', [503]), disTarget.json);
+    check('CLAN_WAR_DISABLED: war/result -> 503 war_disabled', isErr(disResult, 'war_disabled', [503]), disResult.json);
+    check('CLAN_WAR_DISABLED: /clan/season warDisabled=true',
+      disSeason.status === 200 && disSeason.json.warDisabled === true, disSeason.json);
+    await wWar.close();
+  }
+
+  } finally {
+    for (const d of allDirs) {
+      try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) { /* ignore */ }
+    }
+    try { clans._resetForTests(); } catch (e) { /* ignore */ }
+  }
   console.log('test_clans: ' + ok + ' passed, ' + fail + ' failed');
   if (fail) process.exit(1);
-})().catch((e) => { console.error(e); clans._resetForTests(); process.exit(1); });
-
+})().catch((e) => {
+  console.error(e);
+  try { clans._resetForTests(); } catch (e2) { /* ignore */ }
+  process.exit(1);
+});

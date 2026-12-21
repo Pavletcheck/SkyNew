@@ -26,7 +26,18 @@
 const crypto = require('crypto');
 const telegram = require('./telegram.js');
 const cosmeticsModule = require('./cosmetics.js');
-const { serverDayKey } = require('./time.js');
+const timeModule = require('./time.js');
+const { serverDayKey } = timeModule;
+
+/* Единое серверное время (как в economy/events/clans): тесты подменяют
+   time.serverNow(), поэтому обработчики не должны звать Date.now() напрямую. */
+function serverNowMs() {
+  try {
+    const n = Number(timeModule.serverNow());
+    if (Number.isFinite(n)) return n;
+  } catch (e) { /* ignore */ }
+  return Date.now();
+}
 
 const WEB_PLAYER_RE = /^web:[a-f0-9]{32}$/;
 const VK_PLAYER_RE = /^vk:\d+$/;
@@ -712,7 +723,7 @@ async function handlePvpRequest(req, res, url, config, cloud, corsHeaders) {
       return true;
     }
 
-    const now = Date.now();
+    const now = serverNowMs();
     const self = cloud.peek(auth.player);
     const attackerSave = self && self.save ? self.save : null;
     const attackerTH = attackerSave ? Math.max(1, townHallLevel(attackerSave)) : 2;
@@ -779,7 +790,7 @@ async function handlePvpRequest(req, res, url, config, cloud, corsHeaders) {
       sendJson(res, 400, { ok: false, error: 'self_attack' }, jsonHeaders);
       return true;
     }
-    const now = Date.now();
+    const now = serverNowMs();
     const self = cloud.peek(auth.player);
     const save = self && self.save ? self.save : null;
     const log = Array.isArray(save && save.defenseLog) ? save.defenseLog : [];
@@ -882,7 +893,7 @@ async function handlePvpRequest(req, res, url, config, cloud, corsHeaders) {
       ? body.attackerName.trim().slice(0, 32)
       : 'Игрок';
     const loot = isPlainObject(body.loot) ? body.loot : {};
-    const now = Date.now();
+    const now = serverNowMs();
     const today = serverDayKey(now);
     const pvpRead = readPvpState(cloud, auth.player);
     const pvp = pvpRead.state;

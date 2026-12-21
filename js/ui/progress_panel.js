@@ -1521,6 +1521,10 @@
     let title = 'Клан';
     let sub = 'Создай клан или вступи по заявке';
     let badge = '';
+    if (sm && sm.invites > 0 && !sm.inClan) {
+      sub = 'Приглашения в кланы: ' + sm.invites;
+      badge = 'Приглашения: ' + sm.invites;
+    }
     if (sm && sm.inClan) {
       title = '[' + sm.tag + '] ' + sm.name;
       sub = (C.roleLabel ? C.roleLabel(sm.role) : sm.role) + ' · ' + sm.members + '/' + sm.maxMembers +
@@ -1528,6 +1532,7 @@
       if (sm.warMatched) badge = 'Война идёт';
       else if (sm.warWaiting) badge = 'Ждём соперника';
       else if (sm.applications > 0) badge = 'Заявки: ' + sm.applications;
+      else if (sm.invites > 0) badge = 'Приглашения: ' + sm.invites;
     }
     return '<div class="pg-clan-card">' +
       '<div class="pg-clan-head">' + icon('shield') + '<div class="pg-clan-txt"><b>' + esc(title) + '</b><span>' + esc(sub) + '</span></div>' +

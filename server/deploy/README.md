@@ -7,9 +7,9 @@
 ```
 Интернет ──443──> Caddy (Let's Encrypt)
                     ├── /, /js/*, /assets3d/* ──> /var/www/skynew (статика игры)
-                    ├── /vk/*, /health, /static/* ──> 127.0.0.1:8787
-                    │                                 payments.js (systemd, user skynew)
-                    │                                 /var/lib/skynew-pay/*.json
+                    ├── /vk/*, /pay/*, /clan/*, /health, /static/* ──> 127.0.0.1:8787
+                    │                                 payments.js + clans.js (systemd, user skynew)
+                    │                                 /var/lib/skynew-pay/*.json и clans/
                     └── /var/log/caddy/skynew.log
 ```
 
@@ -37,7 +37,7 @@ Caddy слушает только 80/443. Node.js слушает только lo
 ```
 /var/www/skynew/                      статика игры, caddy:caddy, a+rX
 /opt/skynew-pay/*.js                   ВСЕ server/*.js, root:root 0644 (бэкап .bak-<ts>)
-/var/lib/skynew-pay/                  skynew:skynew 0750  (orders.json, players.json, web.json, cloud/)
+/var/lib/skynew-pay/                  skynew:skynew 0750  (orders.json, players.json, web.json, cloud/, clans/)
 /var/backups/skynew-pay/              архивы skynew-pay-*.tar.gz (600) + .sha256
 /etc/skynew-pay.env                   root:root 0600
 /etc/caddy/Caddyfile                  root:root 0644 (+ бэкап .bak-<дата>)
@@ -252,6 +252,8 @@ ALLOWED_ORIGINS=https://game.example.com
 # BACKUP_REMOTE=backup@host:/srv/skynew-backups  # офсайт-копия (rsync/cp)
 # BACKUP_KEEP_DAYS=14
 # PVP_TOKEN_SECRET=...      # отдельный секрет GCM-токенов PvP
+# CLANS_DISABLED=1          # /clan/* -> 503 clans_disabled (данные не удаляются)
+# CLAN_WAR_DISABLED=1       # только войны: /clan/war/* -> 503 war_disabled
 # NY_EVENT_DISABLED=1       # kill switch события ny2026 (fail-closed)
 # NY_EVENT_TEST=1 / NY_EVENT_NOW=2026-12-25T12:00:00+03:00  # ТОЛЬКО dev/test,
 #                           # в production игнорируются (не задавать на VPS)
@@ -264,7 +266,8 @@ ALLOWED_ORIGINS=https://game.example.com
 - `PUBLIC_URL` — без слэша на конце; из него строится
   `photo_url = {PUBLIC_URL}/static/gem.png`.
 - `DATA_DIR` — именно `/var/lib/skynew-pay`, иначе systemd не даст писать
-  (`ProtectSystem=strict` + `ReadWritePaths`).
+  (`ProtectSystem=strict` + `ReadWritePaths`). Внутри него кланы хранятся в
+  `DATA_DIR/clans/` (`clans/*.json`, `seasons/*.json`, `meta.json`).
 - `ALLOWED_ORIGINS` — домен, с которого открывается игра. Так как игра и API
   теперь на одном домене, это `https://game.example.com`. В проде `*`
   оставлять не нужно.
@@ -314,9 +317,13 @@ URL и секреты в лог не попадают. `skynew-backup.timer` д�
 
 Наблюдаемость: `GET /metrics` (JSON) закрыт токеном `METRICS_TOKEN` (если
 задан) или доступен только напрямую с loopback; Caddy отвечает на публичный
-`/metrics` 404. Метрики: запросы по статусам/эндпоинтам (5xx/409/429),
-задержки/перцентили, event-loop lag, память, uptime, число/размер сейвов и
-аналитики, свежесть бэкапа. Без имён игроков и секретов.
+`/metrics` 404. Метрики: запросы по статусам/эндпоинтам (5xx/409/429;
+клановые маршруты агрегируются в `/clan/*`), задержки/перцентили,
+event-loop lag, память, uptime, число/размер сейвов и аналитики/кланов,
+свежесть бэкапа. Без имён игроков и секретов. `/health` по-прежнему
+проверяет запись в `DATA_DIR` (включая кланы) и свободное место.
+Кланы: `CLANS_DISABLED=1` отключает `/clan/*` (`503 clans_disabled`),
+`CLAN_WAR_DISABLED=1` — только войны (`503 war_disabled`).
 
 Заголовки не должны содержать `X-Frame-Options` — иначе ВК не покажет игру.
 
@@ -463,12 +470,17 @@ ssh root@203.0.113.10 'systemctl restart skynew-pay && curl -fsS http://127.0.0.
 
 `orders.json` — источник истины (балансы пересчитываются из него при старте),
 `players.json` — кеш. Бэкапится весь `/var/lib/skynew-pay` (включая
-`web.json` и `cloud/`). `backup.sh` делает staging-снимок без `.tmp-*`/
-`.health-*`/мусора, проверяет целостность JSON до упаковки, пишет `.sha256`
+`web.json`, `cloud/` и `clans/`). `backup.sh` делает staging-снимок без `.tmp-*`/
+`.health-*`/мусора, проверяет целостность JSON до упаковки (включая
+`clans/clans/*.json`, `clans/seasons/*.json` и `clans/meta.json`: id/name/tag,
+members/роли, один leader, seasonId/matches, ссылки entries[].matchId), пишет `.sha256`
 и атомарно публикует архив. `restore_check.sh` дополнительно проверяет
 семантику: балансы VK = chargeable − refunded, ссылки `delivered`/`revoked`
-на существующие заказы, наличие токенов у web-сейвов, `seq`/счётчики;
-пустые и легаси-данные допускаются, ошибки возвращают ненулевой код.
+на существующие заказы, наличие токенов у web-сейвов, `seq`/счётчики, а для
+кланов — уникальность nameKey/tagKey, одного leader в клане, валидные
+player-ключи, отсутствие дублей игроков между кланами и ссылки
+`entries[].matchId` на существующий match; пустые и легаси-данные без
+`clans/` допускаются, ошибки возвращают ненулевой код.
 
 ```bash
 # вручную (также ставится в /usr/local/sbin/skynew-backup.sh):
@@ -515,6 +527,11 @@ Kill switch платежей (env-файл + `systemctl restart skynew-pay`):
   уже созданные web-платежи и возвраты через webhook продолжают работать,
   `/pay/purchases` работает. Проверка статуса: `GET /payments/status`
   (`{"ok":true,"vk":true,"web":true}`, `true` — приём новых включён).
+- `CLANS_DISABLED=1` — все `/clan/*` отвечают `503 clans_disabled` (данные
+  кланов в `/var/lib/skynew-pay/clans` сохраняются);
+- `CLAN_WAR_DISABLED=1` — отключаются только войны (`/clan/war/*` →
+  `503 war_disabled`, в `/clan/state` `war.warDisabled:true`), кланы/чат/
+  рейтинг продолжают работать.
 
 Логи:
 

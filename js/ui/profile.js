@@ -1379,9 +1379,14 @@
         const cs = m.clan;
         let label = 'Клан: найти или создать';
         let hasBadge = false;
+        if (cs && cs.invites > 0 && !cs.inClan) {
+          label = 'Клан: приглашения (' + cs.invites + ')';
+          hasBadge = true;
+        }
         if (cs && cs.inClan) {
           label = '[' + cs.tag + '] ' + cs.name + ' · ' + (Sky.Clan.roleLabel ? Sky.Clan.roleLabel(cs.role) : cs.role);
-          hasBadge = !!(cs.applications > 0 || cs.warMatched || (cs.lastWar && !cs.lastWarSeen));
+          hasBadge = !!(cs.applications > 0 || cs.invites > 0 || cs.warMatched || cs.warWaiting ||
+            (cs.lastWar && !cs.lastWarSeen));
         }
         return '  <button type="button" class="btn btn-dark prof-clan-btn" data-act="clan">' +
           icon('shield') + '<span class="prof-clan-txt">' + esc(label) + '</span>' +
@@ -1767,6 +1772,9 @@
       if (UI.toast) UI.toast('Профиль загружается…', 'bad', '#i-people');
       return;
     }
+    try {
+      if (Sky.Clan && typeof Sky.Clan.refreshIfStale === 'function') Sky.Clan.refreshIfStale(30000);
+    } catch (e) { /* кланы необязательны */ }
     if (el && el.parentNode) {
       render();
       return;

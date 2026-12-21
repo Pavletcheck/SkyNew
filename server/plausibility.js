@@ -247,6 +247,26 @@ function checkLedgerKeys(map, eventNow, flags) {
       }
       continue;
     }
+    if (k.indexOf('clanwar:') === 0) {
+      const cm = /^clanwar:(s\d{8}):(w_[a-f0-9]{6,24})$/.exec(k);
+      if (!cm) { flags.add('reward_ledger_bad'); continue; }
+      const centry = map[k];
+      if (!isObj(centry)) { flags.add('reward_ledger_bad'); continue; }
+      if (centry.kind != null && centry.kind !== 'clanwar') flags.add('reward_ledger_bad');
+      if (centry.id != null && centry.id !== cm[2]) flags.add('reward_ledger_bad');
+      if (centry.at != null && (!isFiniteNum(centry.at) || centry.at < 0 ||
+          centry.at > eventNow + 5 * 60 * 1000)) flags.add('reward_ledger_bad');
+      const crw = centry.reward;
+      if (!isObj(crw)) { flags.add('reward_ledger_bad'); continue; }
+      for (const cur of ['gems', 'gold', 'elixir', 'dark', 'xp']) {
+        if (crw[cur] == null) continue;
+        if (!isFiniteNum(crw[cur]) || !Number.isInteger(crw[cur]) ||
+            crw[cur] < 0 || crw[cur] > 10000000) {
+          flags.add('reward_ledger_bad');
+        }
+      }
+      continue;
+    }
     let m = /^streak:(\d{4}-\d{2}-\d{2}):([1-7])(:f)?$/.exec(k);
     if (m) {
       if (!isValidDayKey(m[1])) flags.add('reward_ledger_bad');
