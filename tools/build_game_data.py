@@ -509,6 +509,12 @@ def build_army(spec) -> dict:
         if th is None or th > MAX_TH:
             continue
         lvl = to_int(row["Уровень"])
+        # Тренировочный двор 3 ур. недоступен на Цитадели 1.
+        if spec["id"] == "training_yard" and lvl == 3:
+            th = max(th, 2)
+        # Небесная крепость открывается с 4-й Цитадели.
+        if spec["id"] == "sky_fortress" and lvl == 1:
+            th = max(th, 4)
         entry = {"lvl": lvl, "th": th, "hp": round_hp(to_float(row["HP"]))}
         capacity = to_int(row["Вместимость"])
         if capacity is not None and capacity > 0:
@@ -857,6 +863,7 @@ def synthetic_hero_levels(spec: dict) -> list[dict]:
     levels = []
     for lvl in range(1, 11):
         cost = 0 if lvl <= 1 else round(HERO_ELIXIR_CAPS[lvl] * 0.8)
+        half = cost // 2
         time = 0 if lvl <= 1 else 900 * (2 ** (lvl - 2))
         levels.append({
             "lvl": lvl,
@@ -864,7 +871,9 @@ def synthetic_hero_levels(spec: dict) -> list[dict]:
             "dps": round(spec["dps1"] * (1 + spec["dps_step"] * (lvl - 1))),
             "hp": round(spec["hp1"] * (1 + spec["hp_step"] * (lvl - 1))),
             "cost": cost,
-            "currency": "elixir",
+            "costGold": half,
+            "costElixir": cost - half,
+            "currency": "gold+elixir",
             "time": time,
             "trainTime": 0,
             "labLevel": 0,
@@ -905,6 +914,11 @@ def build_units() -> dict:
         rows = TROOP_BY_NAME[spec["src"]]
         first = rows[0]
         levels = build_unit_levels(spec)
+        # Тренировочный двор 3 ур. открывается со 2-й Цитадели,
+        # поэтому Великан (двор 3) тоже доступен только со 2-й.
+        if spec["id"] == "velikan":
+            for l in levels:
+                l["th"] = max(l["th"], 2)
         unlock_th = min(l["th"] for l in levels)
         units[spec["id"]] = {
             "id": spec["id"],

@@ -4280,8 +4280,8 @@
     },
 
     // Стоимость перехода на целевой уровень N (2..10): ровно 80% МАКС.
-    // ёмкости эликсира Цитадели уровня N. Централизованно, чтобы не зависеть
-    // от текущей заполненности или уровня Цитадели игрока.
+    // ёмкости эликсира Цитадели уровня N (общая сумма). Половина платится
+    // золотом, половина — эфиром (см. heroUpgradeCostParts).
     heroUpgradeCost(targetLevel) {
       const lvl = Math.floor(Number(targetLevel) || 0);
       if (lvl <= 1) return 0;
@@ -4289,6 +4289,12 @@
       const ld = levels[Math.min(levels.length, lvl) - 1];
       const cap = Number(ld && ld.storageCap && ld.storageCap.elixir) || 0;
       return cap > 0 ? Math.round(cap * 0.8) : 0;
+    },
+
+    heroUpgradeCostParts(targetLevel) {
+      const total = Math.max(0, this.heroUpgradeCost(targetLevel));
+      const gold = Math.floor(total / 2);
+      return { total: total, gold: gold, elixir: total - gold };
     },
 
     // Время перехода на уровень N: 15 мин × 2^(N−2).
@@ -4503,11 +4509,13 @@
       if (!ld) return { ok: false, error: 'Максимальный уровень' };
       const th = this.thLevel();
       if (next > th || (ld.th || 1) > th) return { ok: false, error: 'Нужна Цитадель выше' };
-      const cost = this.heroUpgradeCost(next);
-      const currency = ld.currency || 'elixir';
-      if (!this.canAfford(cost, currency)) return { ok: false, error: 'Не хватает ресурсов' };
+      const parts = this.heroUpgradeCostParts(next);
+      if (this.amount('gold') < parts.gold || this.amount('elixir') < parts.elixir) {
+        return { ok: false, error: 'Не хватает ресурсов', costGold: parts.gold, costElixir: parts.elixir };
+      }
       if (this.freeBuilders() <= 0) return { ok: false, error: 'Нет свободных бригад' };
-      this.spend(cost, currency);
+      this.game.resources.gold = this.amount('gold') - parts.gold;
+      this.game.resources.elixir = this.amount('elixir') - parts.elixir;
       const secs = Math.max(0, Math.round(this.heroUpgradeTime(next)));
       if (secs <= 0) {
         h.level = next;

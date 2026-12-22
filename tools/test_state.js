@@ -269,6 +269,7 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
 
 // №20: улучшение героя идёт по таймеру и занимает бригаду
 {
+  S.game.resources.gold = 1e7;
   S.game.resources.elixir = 1e7;
   S.game.resources.dark = 1e6;
   ok('№20 герои открыты автоматически на TH10 (5 героев, 1 ур.)',
@@ -293,14 +294,17 @@ for (const [id, def] of Object.entries(Sky.Data.buildings)) {
   cannon10.upEnd = Date.now() - 1;
   S.tick(true);
   const elixirBefore = S.amount('elixir');
+  const goldBefore = S.amount('gold');
   const upHero = S.upgradeHero('strazh');
   const h = S.game.heroes.strazh;
-  ok('№20 улучшение героя запускает таймер и занимает бригаду',
+  ok('№20 улучшение героя запускает таймер, занимает бригаду и стоит 3400 золота + 3400 эфира',
     upHero.ok && S.heroLevel('strazh') === 1 && h.upgrading === true &&
     h.upTo === 2 && h.upEnd > Date.now() && S.freeBuilders() === 0 &&
     S.activeJobs() === 2 && S.heroUpgradeLeft('strazh') > 0 &&
-    elixirBefore - S.amount('elixir') === 6800 && upHero.job.seconds === 900,
-    { upHero, h, free: S.freeBuilders(), jobs: S.activeJobs(), spent: elixirBefore - S.amount('elixir') });
+    elixirBefore - S.amount('elixir') === 3400 && goldBefore - S.amount('gold') === 3400 &&
+    upHero.job.seconds === 900,
+    { upHero, h, free: S.freeBuilders(), jobs: S.activeJobs(),
+      spentElixir: elixirBefore - S.amount('elixir'), spentGold: goldBefore - S.amount('gold') });
 
   // герой на улучшении не может в бой и на восстановление
   S.restHeroes(['strazh']);
@@ -2546,23 +2550,28 @@ const HERO_IDS5 = ['strazh', 'ohotnica', 'iskrozhrets', 'klinok', 'grozoderzhets
     HERO_IDS5.every(id => Sky.Data.units[id].levels.every((lv, i) =>
       lv.th === Math.max(Sky.Data.units[id].unlockTH, i + 1))));
 
-  // стоимость (80% макс. эликсира целевой Цитадели) и время ×2
+  // стоимость (80% макс. эликсира целевой Цитадели, половина золотом и эфиром) и время ×2
   const EXPECT_COST = [0, 6800, 80000, 400000, 800000, 1600000, 3200000, 4800000, 6400000, 6800000];
   const EXPECT_TIME = [0, 900, 1800, 3600, 7200, 14400, 28800, 57600, 115200, 230400];
-  let costOk = true, timeOk = true, dataOk = true;
+  let costOk = true, timeOk = true, dataOk = true, partsOk = true;
   for (const id of HERO_IDS5) {
     const h = Sky.Data.units[id];
     for (let lvl = 1; lvl <= 10; lvl++) {
+      const half = Math.floor(EXPECT_COST[lvl - 1] / 2);
       if (S.heroUpgradeCost(lvl) !== EXPECT_COST[lvl - 1]) costOk = false;
       if (S.heroUpgradeTime(lvl) !== EXPECT_TIME[lvl - 1]) timeOk = false;
+      const p = S.heroUpgradeCostParts(lvl);
+      if (!p || p.total !== EXPECT_COST[lvl - 1] || p.gold !== half || p.elixir !== EXPECT_COST[lvl - 1] - half) partsOk = false;
       const ld = h.levels[lvl - 1];
       if (ld.cost !== EXPECT_COST[lvl - 1] || ld.time !== EXPECT_TIME[lvl - 1] ||
-          ld.currency !== 'elixir' || ld.th !== Math.max(h.unlockTH, lvl)) dataOk = false;
+          ld.costGold !== half || ld.costElixir !== EXPECT_COST[lvl - 1] - half ||
+          ld.currency !== 'gold+elixir' || ld.th !== Math.max(h.unlockTH, lvl)) dataOk = false;
     }
   }
   ok('стоимость героя: 80% макс. эликсира целевой Цитадели (2..10)', costOk);
+  ok('стоимость героя: половина золотом и половина эфиром (1→2 = 3400 + 3400)', partsOk);
   ok('время героя: 15 мин × 2^(N−2), 9→10 = 230400 с', timeOk);
-  ok('данные уровней героев: цена/время/эликсир/th совпадают', dataOk);
+  ok('данные уровней героев: цена/время/gold+elixir/th совпадают', dataOk);
 
   // откат по уровням и шагам 0.10 / 0.12 / 0.15
   S.newGame();
@@ -2600,26 +2609,33 @@ const HERO_IDS5 = ['strazh', 'ohotnica', 'iskrozhrets', 'klinok', 'grozoderzhets
   g1.resources.elixir = 1e7;
   const noTH = S.upgradeHero('strazh');
   ok('герой: переход 1→2 требует Цитадель 2', !noTH.ok && /Цитадель/.test(noTH.error || ''), noTH);
-  ok('герой: helper стоимости 1→2 = 6800 даже на TH1', S.heroUpgradeCost(2) === 6800);
+  ok('герой: helper стоимости 1→2 = 6800 (3400 золота + 3400 эфира) даже на TH1',
+    S.heroUpgradeCost(2) === 6800 &&
+    S.heroUpgradeCostParts(2).gold === 3400 && S.heroUpgradeCostParts(2).elixir === 3400);
 }
 
 {
-  // особый тест: grozoderzhets на Цитадели 9, 1→2 стоит ровно 6800
+  // особый тест: grozoderzhets на Цитадели 9, 1→2 стоит 3400 золота + 3400 эфира
   S.newGame();
   const g = S.game;
   g.obstacles = [];
   S.th().level = 9;
   S.syncHeroUnlocks();
+  g.resources.gold = 1e7;
   g.resources.elixir = 1e7;
   const hall = S.place('heroes_hall', 0, 0, true);
   ok('Зал героев на TH9 поставлен', hall.ok, hall);
-  const before = S.amount('elixir');
+  const beforeGold = S.amount('gold');
+  const beforeElixir = S.amount('elixir');
   const up = S.upgradeHero('grozoderzhets');
-  ok('grozoderzhets TH9: 1→2 стоит ровно 6800 эфира и 900 с',
-    up.ok && before - S.amount('elixir') === 6800 && S.amount('elixir') === 1e7 - 6800 &&
+  ok('grozoderzhets TH9: 1→2 стоит 3400 золота + 3400 эфира и 900 с',
+    up.ok && beforeGold - S.amount('gold') === 3400 &&
+    beforeElixir - S.amount('elixir') === 3400 &&
+    S.amount('gold') === 1e7 - 3400 && S.amount('elixir') === 1e7 - 3400 &&
     up.job.seconds === 900 && g.heroes.grozoderzhets.upTo === 2 &&
     g.heroes.grozoderzhets.upTime === 900 * 1000,
-    { up, spent: before - S.amount('elixir'), elixir: S.amount('elixir') });
+    { up, spentGold: beforeGold - S.amount('gold'), spentElixir: beforeElixir - S.amount('elixir'),
+      gold: S.amount('gold'), elixir: S.amount('elixir') });
   g.heroes.grozoderzhets.upgrading = false;
   g.heroes.grozoderzhets.upTo = 0;
   g.heroes.grozoderzhets.upEnd = 0;
@@ -3255,7 +3271,7 @@ const HERO_IDS5 = ['strazh', 'ohotnica', 'iskrozhrets', 'klinok', 'grozoderzhets
   }
 
   const expectedLevels = {
-    training_yard: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+    training_yard: [2, 4, 5, 6, 7, 8, 9, 10, 11, 12],
     lair: [0, 0, 0, 0, 0, 0, 2, 4, 6, 7],
     spell_cauldron: [0, 0, 0, 0, 1, 2, 3, 3, 4, 5],
     dark_cauldron: [0, 0, 0, 0, 0, 0, 0, 2, 4, 5]

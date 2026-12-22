@@ -64,7 +64,6 @@
         "masters_house",
         "knight",
         "arbalest",
-        "velikan",
         "heroes_hall",
         "strazh"
       ]
@@ -112,14 +111,14 @@
         "spell_cauldron": 0,
         "dark_cauldron": 0,
         "troop_workshop": 0,
-        "sky_fortress": 1,
+        "sky_fortress": 0,
         "masters_house": 2,
         "heroes_hall": 1
       },
       "unlocks": [
         "wall",
         "arbalest_tower",
-        "sky_fortress",
+        "velikan",
         "skripun"
       ]
     },
@@ -166,7 +165,7 @@
         "spell_cauldron": 0,
         "dark_cauldron": 0,
         "troop_workshop": 1,
-        "sky_fortress": 1,
+        "sky_fortress": 0,
         "masters_house": 3,
         "heroes_hall": 1
       },
@@ -226,6 +225,7 @@
       },
       "unlocks": [
         "sky_shield",
+        "sky_fortress",
         "dirizhablik"
       ]
     },

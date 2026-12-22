@@ -1926,6 +1926,40 @@
     return { name: name, kind: kind, label: kind ? name + ' · ' + kind : name };
   }
 
+  /* Стоимость улучшения героя: половина золотом, половина эфиром. */
+  function heroUpgradeParts(next, targetLvl) {
+    let parts = null;
+    try {
+      if (Sky.State && typeof Sky.State.heroUpgradeCostParts === 'function') {
+        parts = Sky.State.heroUpgradeCostParts(targetLvl);
+      }
+    } catch (e) { parts = null; }
+    if (!parts || typeof parts !== 'object') {
+      let total = 0;
+      try {
+        if (Sky.State && typeof Sky.State.heroUpgradeCost === 'function') {
+          total = Number(Sky.State.heroUpgradeCost(targetLvl)) || 0;
+        }
+      } catch (e) { total = 0; }
+      if (!total && next) total = Number(next.cost) || 0;
+      let gold = next && next.costGold != null ? Number(next.costGold) || 0 : Math.floor(total / 2);
+      let elixir = next && next.costElixir != null ? Number(next.costElixir) || 0 : Math.max(0, total - gold);
+      parts = { total: gold + elixir, gold: gold, elixir: elixir };
+    }
+    const gold = Math.max(0, Number(parts.gold) || 0);
+    const elixir = Math.max(0, Number(parts.elixir) || 0);
+    const total = parts.total != null ? Math.max(0, Number(parts.total) || 0) : gold + elixir;
+    return { total: total, gold: gold, elixir: elixir };
+  }
+
+  function heroCostHTML(parts) {
+    if (!parts) return '';
+    return '<div class="uc-cost gold">' + icon(curIcon('gold')) +
+      '<span>' + fmt(parts.gold) + '</span></div>' +
+      '<div class="uc-cost elixir">' + icon(curIcon('elixir')) +
+      '<span>' + fmt(parts.elixir) + '</span></div>';
+  }
+
   function heroCardHTML(u, opts) {
     opts = opts || {};
     const lvl = (Sky.State.heroLevel && Sky.State.heroLevel(u.id)) || 0;
@@ -1950,10 +1984,7 @@
     const upPct = upTotal > 0 ? Math.max(0, Math.min(100, (1 - upLeft / upTotal) * 100)) : 0;
     const boost = upgrading ? ((Sky.State.heroBoostCost && Sky.State.heroBoostCost(u.id)) || 0) : 0;
     const gems = (Sky.State.amount && Sky.State.amount('gems')) || 0;
-    const nextCost = next
-      ? ((Sky.State.heroUpgradeCost && Sky.State.heroUpgradeCost(next.lvl || (lvl + 1))) || next.cost || 0)
-      : 0;
-    const nextCur = next ? (next.currency || 'elixir') : 'elixir';
+    const nextParts = next ? heroUpgradeParts(next, next.lvl || (lvl + 1)) : null;
     const nextTime = next
       ? (next.time || ((Sky.State.heroUpgradeTime && Sky.State.heroUpgradeTime(next.lvl || (lvl + 1))) || 0))
       : 0;
@@ -1972,8 +2003,7 @@
     } else {
       if (!upgrading) {
         costHTML = '<div class="uc-hero-meta">' +
-          '<div class="uc-cost ' + curClass(nextCur) + '">' + icon(curIcon(nextCur)) +
-          '<span>' + fmt(nextCost) + '</span></div>' +
+          heroCostHTML(nextParts) +
           '<div class="uc-hero-time">' + icon('clock') + '<span>' + timeStr(nextTime) + '</span></div>' +
           '</div>';
       }
@@ -1992,7 +2022,9 @@
         cls += ' poor';
       } else {
         label = 'Улучшить';
-        const afford = !!(Sky.State.canAfford && Sky.State.canAfford(nextCost, nextCur));
+        const afford = !!(Sky.State.canAfford &&
+          Sky.State.canAfford(nextParts.gold, 'gold') &&
+          Sky.State.canAfford(nextParts.elixir, 'elixir'));
         if (!afford) cls += ' poor';
       }
     }
@@ -2071,10 +2103,7 @@
     const heroState = (Sky.State.game && Sky.State.game.heroes && Sky.State.game.heroes[id]) || null;
     const upgrading = !!(heroState && heroState.upgrading && heroState.upTo);
     const upLeft = upgrading ? ((Sky.State.heroUpgradeLeft && Sky.State.heroUpgradeLeft(id)) || 0) : 0;
-    const nextCost = next
-      ? ((Sky.State.heroUpgradeCost && Sky.State.heroUpgradeCost(next.lvl || (lvl + 1))) || next.cost || 0)
-      : 0;
-    const nextCur = next ? (next.currency || 'elixir') : 'elixir';
+    const nextParts = next ? heroUpgradeParts(next, next.lvl || (lvl + 1)) : null;
     const nextTime = next
       ? (next.time || ((Sky.State.heroUpgradeTime && Sky.State.heroUpgradeTime(next.lvl || (lvl + 1))) || 0))
       : 0;
@@ -2121,8 +2150,7 @@
         (upgrading
           ? '<div class="hero-det-text">Идёт улучшение · осталось ' + timeStr(upLeft) + '</div>'
           : '<div class="hero-det-row">' +
-            '<div class="uc-cost ' + curClass(nextCur) + '">' + icon(curIcon(nextCur)) +
-            '<span>' + fmt(nextCost) + '</span></div>' +
+            heroCostHTML(nextParts) +
             '<div class="uc-hero-time">' + icon('clock') + '<span>' + timeStr(nextTime) + '</span></div>' +
             '</div>') +
         (warn ? '<div class="hero-det-sub">' + esc(warn) + '</div>' : '') + '</div>';
@@ -3328,7 +3356,7 @@
           html.push('<div class="fort-note">Соклановцы просят подкрепление: ' + fmt(openIncoming) + '</div>');
         }
         if (noFort) {
-          html.push('<div class="fort-note">Подкрепления принимаются в Небесной крепости. Построй её: «Строить» → «Армия» → «Небесная крепость» (Цитадель 2).</div>');
+          html.push('<div class="fort-note">Подкрепления принимаются в Небесной крепости. Построй её: «Строить» → «Армия» → «Небесная крепость» (Цитадель 4).</div>');
         } else if (full) {
           html.push('<div class="fort-note">Свободных мест нет: ' + fmt(used) + ' из ' + fmt(cap) + ' занято.</div>');
         }

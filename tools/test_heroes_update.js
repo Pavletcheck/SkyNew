@@ -313,9 +313,10 @@ if (hero1) {
   ok('карточка восстанавливающегося героя: кнопка отключена «Восстановление»',
     /class="btn btn-primary uc-add poor" disabled>Восстановление<\/button>/.test(body),
     (body.match(/uc-add[^>]*>[^<]*<\/button>/g) || []).slice(0, 3));
-  ok('карточка героя: кнопка улучшения с ценой и временем, закрытые без цены',
-    /class="uc-hero-meta"/.test(body) && /class="uc-cost elixir"/.test(body) &&
-    /80000/.test(body) && /30м/.test(body) && /Улучшить/.test(body));
+  ok('карточка героя: кнопка улучшения с ценой золотом и эфиром и временем',
+    /class="uc-hero-meta"/.test(body) && /class="uc-cost gold"/.test(body) &&
+    /class="uc-cost elixir"/.test(body) && /40000/.test(body) &&
+    /30м/.test(body) && /Улучшить/.test(body));
 
   // «Максимум» на 10 уровне.
   mockTh = 10;
@@ -355,8 +356,9 @@ if (hero1) {
     /Пассивка · Каменная плоть/.test(detBody) && /Получает на 20% меньше урона/.test(detBody) &&
     /Способность · Несокрушимый бастион/.test(detBody) && /8 сек: щит 35% макс\. HP/.test(detBody) &&
     /Откат: 30м/.test(detBody));
-  ok('«Подробнее»: стоимость и время следующего уровня + кнопка «Назад» к Залу героев',
-    /80000/.test(detBody) && /30м/.test(detBody) &&
+  ok('«Подробнее»: стоимость золотом/эфиром и время следующего уровня + кнопка «Назад» к Залу героев',
+    /40000/.test(detBody) && /class="uc-cost gold"/.test(detBody) &&
+    /class="uc-cost elixir"/.test(detBody) && /30м/.test(detBody) &&
     /Уровень 3/.test(detBody) &&
     Array.isArray(detOpts.actions) &&
     detOpts.actions.some(function (a) { return a.label === 'Назад' && typeof a.onClick === 'function'; }));

@@ -536,7 +536,7 @@ module.exports = {
     },
     "sky_fortress": {
       "maxLevel": 6,
-      "unlockTH": 2,
+      "unlockTH": 4,
       "size": [
         4,
         4
@@ -544,7 +544,7 @@ module.exports = {
       "category": "army",
       "resource": null,
       "th": [
-        2,
+        4,
         4,
         6,
         8,
@@ -646,7 +646,7 @@ module.exports = {
       "th": [
         1,
         1,
-        1,
+        2,
         2,
         3,
         4,
@@ -1025,7 +1025,7 @@ module.exports = {
         "spell_cauldron": 0,
         "dark_cauldron": 0,
         "troop_workshop": 0,
-        "sky_fortress": 1,
+        "sky_fortress": 0,
         "masters_house": 2,
         "heroes_hall": 1
       }
@@ -1066,7 +1066,7 @@ module.exports = {
         "spell_cauldron": 0,
         "dark_cauldron": 0,
         "troop_workshop": 1,
-        "sky_fortress": 1,
+        "sky_fortress": 0,
         "masters_house": 3,
         "heroes_hall": 1
       }
@@ -1651,10 +1651,10 @@ module.exports = {
     "velikan": {
       "kind": "troop",
       "maxLevel": 7,
-      "unlockTH": 1,
+      "unlockTH": 2,
       "housing": 5,
       "th": [
-        1,
+        2,
         4,
         6,
         7,

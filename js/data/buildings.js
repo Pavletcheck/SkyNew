@@ -1911,7 +1911,7 @@
       },
       {
         "lvl": 3,
-        "th": 1,
+        "th": 2,
         "hp": 250,
         "trainTime": 0.95,
         "cost": 2500,
@@ -2316,7 +2316,7 @@
     "name": "Небесная крепость",
     "category": "army",
     "size": [4, 4],
-    "unlockTH": 2,
+    "unlockTH": 4,
     "maxLevel": 6,
     "targets": "ground",
     "range": 0,
@@ -2330,7 +2330,7 @@
     "levels": [
       {
         "lvl": 1,
-        "th": 2,
+        "th": 4,
         "hp": 600,
         "capacity": 20,
         "cost": 10000,

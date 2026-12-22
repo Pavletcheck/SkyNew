@@ -108,7 +108,9 @@ function mkSave(o) {
     { uid: 7, type: 'heroes_hall', x: 26, y: 26, level: 1, upTo: null, upEnd: null },
     { uid: 8, type: 'wall', x: 10, y: 10, level: 1, upTo: null, upEnd: null }
   ];
-  if (!o.noFortress) {
+  /* Небесная крепость открывается только с Цитадели 4. */
+  const hasFortress = !o.noFortress && th >= 4;
+  if (hasFortress) {
     buildings.push({
       uid: 9, type: 'sky_fortress', x: 30, y: 20, level: 1, upTo: null, upEnd: null,
       spoils: Object.assign({ gold: 0, elixir: 0, dark: 0, gems: 0 }, o.spoils || {}),
@@ -118,7 +120,7 @@ function mkSave(o) {
   return {
     v: 1, name: o.name || ('Игрок' + Math.floor(Math.random() * 1e9)),
     playerId: 'p' + now + hex(2), avatar: '', nameSet: true, nameEdits: 0, namePromptDone: false,
-    createdAt: now, lastSeen: now, nextUid: o.noFortress ? 9 : 10,
+    createdAt: now, lastSeen: now, nextUid: hasFortress ? 10 : 9,
     resources: { gold: o.gold == null ? 0 : o.gold, elixir: o.elixir == null ? 0 : o.elixir, dark: o.dark == null ? 0 : o.dark, gems: o.gems == null ? 100 : o.gems },
     xp: 0, xpAwards: {}, builders: 2, lastDaily: 0, lastAd: 0, adDay: '', adCount: 0,
     obstacles: [], lastObstacle: now,

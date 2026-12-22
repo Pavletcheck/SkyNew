@@ -53,8 +53,13 @@ S.newGame();
 S.game.obstacles = [];
 const th = S.game.buildings.find(b => b.type === 'citadel');
 th.level = 2;
-ok('крепость: открывается со 2-й Цитадели', S.unlocked('sky_fortress') === true);
-ok('крепость: лимит 1 на TH2', S.limitOf('sky_fortress') === 1, S.limitOf('sky_fortress'));
+ok('крепость: на 2-й Цитадели ещё закрыта', S.unlocked('sky_fortress') === false);
+ok('крепость: лимит 0 на TH2', S.limitOf('sky_fortress') === 0, S.limitOf('sky_fortress'));
+th.level = 3;
+ok('крепость: на 3-й Цитадели ещё закрыта', S.unlocked('sky_fortress') === false && S.limitOf('sky_fortress') === 0);
+th.level = 4;
+ok('крепость: открывается с 4-й Цитадели', S.unlocked('sky_fortress') === true && def.unlockTH === 4 && def.levels[0].th === 4);
+ok('крепость: лимит 1 на TH4', S.limitOf('sky_fortress') === 1, S.limitOf('sky_fortress'));
 const placed = S.place('sky_fortress', 2, 2, true);
 ok('крепость: ставится на базу', placed.ok && placed.building && placed.building.level === 1, placed);
 const fort = placed.building;
@@ -128,6 +133,19 @@ ok('казна: недоступный склад не теряет наград
 /* Продажа крепости запрещена */
 const sold = S.sell(fort.uid);
 ok('крепость: продать нельзя', sold.ok === false && S.byUid(fort.uid) === fort, sold);
+
+/* Тренировочный двор 3 ур. недоступен на Цитадели 1 */
+{
+  const ty = Sky.Data.buildings.training_yard.levels.find(l => l.lvl === 3);
+  ok('двор: 3 уровень требует Цитадель 2', ty && ty.th === 2, ty);
+  S.newGame();
+  const tyb = S.game.buildings.find(b => b.type === 'training_yard');
+  tyb.level = 2; tyb.upTo = null; tyb.upEnd = null; tyb.upTime = 0;
+  S.game.resources.elixir = 10000;
+  const up = S.upgrade(tyb.uid);
+  ok('двор: на Цитадели 1 улучшение до 3 ур. запрещено',
+    up.ok === false && /Цитадель 2/.test(up.error || ''), up);
+}
 
 console.log('test_fortress: ' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

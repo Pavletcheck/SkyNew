@@ -266,7 +266,15 @@ for (const [key, u] of Object.entries(units)) {
         prevTh = lv.th;
         ok(isNum(lv.hp) && lv.hp > 0, `${ltag}: hp должно быть > 0`);
         ok(isNum(lv.cost) && lv.cost >= 0, `${ltag}: cost должен быть >= 0`);
-        ok(CURRENCIES.includes(lv.currency), `${ltag}: неизвестная валюта "${lv.currency}"`);
+        if (u.kind === 'hero') {
+            ok(isInt(lv.costGold) && lv.costGold >= 0, `${ltag}: costGold должен быть целым >= 0`);
+            ok(isInt(lv.costElixir) && lv.costElixir >= 0, `${ltag}: costElixir должен быть целым >= 0`);
+            ok(lv.costGold === lv.costElixir, `${ltag}: стоимость героя делится поровну золотом и эфиром`);
+            ok(lv.cost === lv.costGold + lv.costElixir, `${ltag}: cost != costGold + costElixir`);
+            ok(lv.currency === 'gold+elixir', `${ltag}: у героя валюта gold+elixir`);
+        } else {
+            ok(CURRENCIES.includes(lv.currency), `${ltag}: неизвестная валюта "${lv.currency}"`);
+        }
         ok(isNum(lv.trainTime) && lv.trainTime >= 0, `${ltag}: trainTime должен быть >= 0`);
         ok(isInt(lv.labLevel) && lv.labLevel >= 0, `${ltag}: labLevel должен быть >= 0`);
 
@@ -282,7 +290,7 @@ for (const [key, u] of Object.entries(units)) {
                 `${ltag}: researchTime должен быть целым >= 0`);
         }
         if (u.kind === 'hero') {
-            ok(lv.currency === 'elixir', `${ltag}: герой должен качаться за эликсир (currency "elixir")`);
+            ok(lv.currency === 'gold+elixir', `${ltag}: герой должен качаться за золото и эфир (currency "gold+elixir")`);
             ok(isNum(lv.time) && lv.time >= 0, `${ltag}: time героя должен быть >= 0`);
         }
     });
@@ -452,6 +460,7 @@ for (const b of Object.values(buildings)) {
     for (const lv of b.levels || []) if (lv.currency) usedCurrencies.add(lv.currency);
 }
 for (const u of Object.values(units)) {
+    if (u.kind === 'hero') continue; // у героев отдельная двухвалютная цена gold+elixir
     for (const lv of u.levels || []) if (lv.currency) usedCurrencies.add(lv.currency);
 }
 for (const s of Object.values(spells)) {
@@ -483,21 +492,33 @@ for (const id of HERO_IDS) {
     ok(Array.isArray(hero.levels) && hero.levels.length === 10, `units.${id}: должно быть 10 уровней`);
     hero.levels.forEach((lv, i) => {
         ok(lv.lvl === i + 1, `units.${id}.levels[${i}]: lvl ${lv.lvl} != ${i + 1}`);
-        ok(lv.currency === 'elixir', `units.${id}.levels[${i}]: currency должна быть "elixir"`);
+        ok(lv.currency === 'gold+elixir', `units.${id}.levels[${i}]: currency должна быть "gold+elixir"`);
         ok(lv.th === Math.max(hero.unlockTH, lv.lvl), `units.${id}.levels[${i}]: th ${lv.th} != max(${hero.unlockTH}, ${lv.lvl})`);
         const expectedCost = lv.lvl <= 1 ? 0 : Math.round(townHall.levels[lv.lvl - 1].storageCap.elixir * 0.8);
+        const expectedHalf = Math.floor(expectedCost / 2);
         const expectedTime = lv.lvl <= 1 ? 0 : 900 * Math.pow(2, lv.lvl - 2);
         ok(lv.cost === expectedCost, `units.${id}.levels[${i}]: cost ${lv.cost} != ${expectedCost}`);
+        ok(lv.costGold === expectedHalf && lv.costElixir === expectedCost - expectedHalf,
+            `units.${id}.levels[${i}]: costGold/costElixir ${lv.costGold}/${lv.costElixir} != ${expectedHalf}/${expectedCost - expectedHalf}`);
         ok(lv.time === expectedTime, `units.${id}.levels[${i}]: time ${lv.time} != ${expectedTime}`);
     });
-    ok(hero.levels[0].cost === 0, `units.${id}: 1 уровень должен открываться бесплатно (cost 0)`);
+    ok(hero.levels[0].cost === 0 && hero.levels[0].costGold === 0 && hero.levels[0].costElixir === 0,
+        `units.${id}: 1 уровень должен открываться бесплатно (cost 0)`);
     ok(hero.levels[9].dps === HERO_DPS10[id] && hero.levels[9].hp === HERO_HP10[id],
         `units.${id}: lvl10 DPS/HP ${hero.levels[9].dps}/${hero.levels[9].hp} != ${HERO_DPS10[id]}/${HERO_HP10[id]}`);
     ok(hero.ability && hero.ability.name && hero.passive && hero.passive.name,
         `units.${id}: должны быть описаны пассивка и способность`);
-    ok(hero.levels[1] && hero.levels[1].cost === 6800,
-        `units.${id}: переход 1→2 должен стоить 6800`);
+    ok(hero.levels[1] && hero.levels[1].cost === 6800 &&
+        hero.levels[1].costGold === 3400 && hero.levels[1].costElixir === 3400,
+        `units.${id}: переход 1→2 должен стоить 3400 золота и 3400 эфира`);
 }
+
+// Небесная крепость открывается с Цитадели 4; Тренировочный двор 3 ур. — со 2-й.
+ok(buildings.sky_fortress && buildings.sky_fortress.unlockTH === 4 &&
+    buildings.sky_fortress.levels[0] && buildings.sky_fortress.levels[0].th === 4,
+    'buildings.sky_fortress: должен открываться на Цитадели 4');
+const yardL3 = buildings.training_yard && buildings.training_yard.levels.find((l) => l.lvl === 3);
+ok(yardL3 && yardL3.th >= 2, 'buildings.training_yard: 3 уровень требует Цитадель 2');
 
 for (const id of ['yadrostrel', 'arbalest_tower', 'rock_thrower', 'sky_shield', 'charodey_tower',
     'lightning_rod', 'bomb_thrower', 'ballista', 'sun_lighthouse', 'windmill']) {
